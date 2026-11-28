@@ -2,10 +2,10 @@ import { test, expect, type Page } from '@playwright/test';
 import { withExternalDb } from '../../helpers/env';
 
 const studios = [
-  { name: 'SQLite (client)', path: '/examples/sqlite/client', quote: '"', missing: 'no such column: age' },
-  { name: 'SQLite (server)', path: '/examples/sqlite/server', quote: '"', missing: 'no such column: age' },
-  { name: 'Postgres', path: '/examples/postgres', quote: '"', missing: 'column "age" does not exist', external: true },
-  { name: 'MySQL', path: '/examples/mysql', quote: '`', missing: "Unknown column 'age' in 'field list'", external: true },
+  { name: 'SQLite (client)', path: '/examples/sqlite/client', missing: 'no such column: age' },
+  { name: 'SQLite (server)', path: '/examples/sqlite/server', missing: 'no such column: age' },
+  { name: 'Postgres', path: '/examples/postgres', missing: 'column "age" does not exist', external: true },
+  { name: 'MySQL', path: '/examples/mysql', missing: "Unknown column 'age' in 'field list'", external: true },
 ];
 
 for (const studio of studios) {
@@ -14,7 +14,7 @@ for (const studio of studios) {
 
     const open = async (page: Page) => {
       await page.goto(studio.path);
-      await expect(page.locator('.studio-table', { hasText: 'users' })).toBeVisible();
+      await expect(page.locator('.studio-table', { hasText: 'customers' })).toBeVisible();
       // Wait for the island to hydrate before typing.
       await page.waitForFunction(() => !!(globalThis as any).__zx_web);
       return page.locator('.studio-code > textarea');
@@ -22,14 +22,14 @@ for (const studio of studios) {
 
     test('opens and filters tables', async ({ page }) => {
       const editor = await open(page);
-      await page.locator('.studio-table', { hasText: 'users' }).click();
-      await expect(editor).toHaveValue(`SELECT * FROM ${studio.quote}users${studio.quote} LIMIT 100;`);
+      await page.locator('.studio-table', { hasText: 'customers' }).click();
+      await expect(editor).toHaveValue(`SELECT * FROM customers LIMIT 100;`);
       await expect(page.locator('.studio-grid th')).toHaveText(['id', 'name', 'email']);
       await expect(page.locator('.studio-grid td', { hasText: /^Ada$/ })).toBeVisible();
       await expect(page.locator('.studio-diagnostic')).toBeHidden();
 
       await page.locator('.studio-search').fill('zzz');
-      await expect(page.locator('.studio-table', { hasText: 'users' })).toBeHidden();
+      await expect(page.locator('.studio-table', { hasText: 'customers' })).toBeHidden();
     });
 
     test('highlights, completes and describes names', async ({ page }) => {
@@ -38,25 +38,25 @@ for (const studio of studios) {
       await page.keyboard.type('SELECT id, na');
       await expect(page.locator('.studio-suggest button.active')).toContainText('name');
       await page.keyboard.press('Enter');
-      await page.keyboard.type(' FROM users');
-      await expect(editor).toHaveValue('SELECT id, name FROM users');
+      await page.keyboard.type(' FROM customers');
+      await expect(editor).toHaveValue('SELECT id, name FROM customers');
       await expect(page.locator('.studio-highlight .tok-keyword').first()).toHaveText('SELECT');
 
       // The highlight layer sits under the textarea, so hover by position.
       const table = page.locator('.studio-highlight .tok-table');
-      await expect(table).toHaveText('users');
+      await expect(table).toHaveText('customers');
       await expect(async () => {
         const box = (await table.boundingBox())!;
         await page.mouse.move(box.x + 1, box.y + 1);
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await expect(page.locator('.studio-hover')).toContainText('table users', { timeout: 1000 });
+        await expect(page.locator('.studio-hover')).toContainText('table customers', { timeout: 1000 });
       }).toPass();
       await expect(page.locator('.studio-hover')).toContainText('email');
     });
 
     test('reports DB errors in place and runs each statement', async ({ page }) => {
       const editor = await open(page);
-      await editor.fill('SELECT id FROM users;\nSELECT age FROM users;');
+      await editor.fill('SELECT id FROM customers;\nSELECT age FROM customers;');
       await expect(page.locator('.studio-diagnostic')).toContainText(studio.missing);
       await expect(page.locator('.squiggle')).toHaveText(['age']);
 

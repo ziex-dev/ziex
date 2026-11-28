@@ -1,5 +1,5 @@
 const db = @import("db.zig");
-const P = @import("../../studio.zx").Server(db);
+const P = @import("../../DbStudio/editor.zx").Server(db);
 
 pub const Studio = P.Studio;
 pub const onRun = P.onRun;

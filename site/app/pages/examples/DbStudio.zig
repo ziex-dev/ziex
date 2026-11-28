@@ -1,10 +1,108 @@
-//! Shared SQL studio types and query execution for the examples.
+/// SQL studio for the examples: seeding, schema and checks for one database engine (queries are
+/// shared where the dialects agree), plus the editor's types and statement execution.
+const DbStudio = @This();
+
 const std = @import("std");
 const zx = @import("zx");
 
+engine: Engine,
+
+pub const Engine = enum { sqlite, d1, postgres, mysql };
+
+pub fn selectTable(gpa: std.mem.Allocator, name: []const u8) ![]u8 {
+    return gpa.print("SELECT * FROM {s} LIMIT 100;", .{name});
+}
+
+pub fn seed(self: DbStudio, database: *zx.Db) !void {
+    const create = "CREATE TABLE IF NOT EXISTS customers (id ";
+    const columns = ", name VARCHAR(255) NOT NULL, email VARCHAR(255) UNIQUE)";
+    _ = try database.run(switch (self.engine) {
+        .sqlite, .d1 => create ++ "INTEGER PRIMARY KEY" ++ columns,
+        .postgres => create ++ "SERIAL PRIMARY KEY" ++ columns,
+        .mysql => create ++ "INTEGER PRIMARY KEY AUTO_INCREMENT" ++ columns,
+    }, .empty);
+
+    // Ids are left to the DB so its sequence stays in step; re-seeding dedupes on `email`.
+    const rows =
+        \\INTO customers (name, email) VALUES
+        \\  ('Ada', 'ada@example.com'),
+        \\  ('Linus', 'linus@example.com'),
+        \\  ('Grace', 'grace@example.com')
+    ;
+    _ = try database.run(switch (self.engine) {
+        .sqlite, .d1, .postgres => "INSERT " ++ rows ++ " ON CONFLICT DO NOTHING",
+        .mysql => "INSERT IGNORE " ++ rows,
+    }, .empty);
+}
+
+pub fn schema(self: DbStudio, database: *zx.Db, arena: std.mem.Allocator) ![]const Table {
+    const sql = switch (self.engine) {
+        .sqlite, .d1 =>
+        \\SELECT m.name AS tbl, p.name AS col, p.type AS type, NOT p."notnull" AS nullable, p.pk > 0 AS pk
+        \\FROM sqlite_master m JOIN pragma_table_info(m.name) p
+        \\WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND m.name NOT LIKE '\_cf\_%' ESCAPE '\'
+        \\ORDER BY m.name, p.cid
+        ,
+        .postgres =>
+        \\SELECT c.table_name::text AS tbl, c.column_name::text AS col, c.data_type::text AS type,
+        \\  c.is_nullable = 'YES' AS nullable,
+        \\  EXISTS (
+        \\    SELECT 1 FROM information_schema.table_constraints t
+        \\    JOIN information_schema.key_column_usage k USING (constraint_schema, constraint_name)
+        \\    WHERE t.constraint_type = 'PRIMARY KEY' AND k.table_schema = c.table_schema
+        \\      AND k.table_name = c.table_name AND k.column_name = c.column_name
+        \\  ) AS pk
+        \\FROM information_schema.columns c
+        \\WHERE c.table_schema = 'public'
+        \\ORDER BY c.table_name, c.ordinal_position
+        ,
+        .mysql =>
+        \\SELECT table_name AS tbl, column_name AS col, column_type AS type,
+        \\  is_nullable = 'YES' AS nullable, column_key = 'PRI' AS pk
+        \\FROM information_schema.columns
+        \\WHERE table_schema = DATABASE()
+        \\ORDER BY table_name, ordinal_position
+        ,
+    };
+    return tablesFrom(arena, try database.all(arena, sql, .empty));
+}
+
+// Asks the DB to parse and describe the statement without running it.
+pub fn check(self: DbStudio, database: *zx.Db, arena: std.mem.Allocator, sql: []const u8, diagnostics: *zx.Db.Diagnostics) ?anyerror {
+    switch (self.engine) {
+        // D1 prepares lazily, so ask SQLite to compile the statement via EXPLAIN without running it.
+        .d1 => {
+            const prefix = "EXPLAIN ";
+            const explain = std.mem.concat(arena, u8, &.{ prefix, sql }) catch |err| return err;
+            var stmt = database.prepare(explain, .{ .diagnostics = diagnostics }) catch |err| return err;
+            defer stmt.deinit();
+            _ = stmt.all(arena, .empty) catch |err| {
+                // Offsets are into `explain`; make them relative to `sql`.
+                if (diagnostics.offset) |at| diagnostics.offset = if (at >= prefix.len) at - prefix.len else null;
+                return err;
+            };
+        },
+        .sqlite, .postgres, .mysql => {
+            var stmt = database.prepare(sql, .{ .diagnostics = diagnostics }) catch |err| return err;
+            defer stmt.deinit();
+            _ = stmt.columnNames() catch |err| return err;
+        },
+    }
+    return null;
+}
+
+pub fn diagnose(self: DbStudio, database: *zx.Db, arena: std.mem.Allocator, src: []const u8) ?Diagnostic {
+    const spans = split(arena, src) catch return null;
+    for (spans) |span| {
+        var diagnostics: zx.Db.Diagnostics = .{};
+        const err = self.check(database, arena, src[span.start..span.end], &diagnostics) orelse continue;
+        return describe(arena, src, span, err, &diagnostics);
+    }
+    return null;
+}
+
 pub const Diagnostic = struct {
     message: []const u8,
-    // Byte range in the editor text
     start: u32 = 0,
     end: u32 = 0,
 };
@@ -15,7 +113,6 @@ pub const Result = struct {
     rows: []const []const []const u8 = &.{},
     changes: usize = 0,
     err: ?Diagnostic = null,
-    // Time the database took, measured where the query runs
     micros: u64 = 0,
 };
 
@@ -60,11 +157,8 @@ pub const Span = struct { start: u32, end: u32 };
 // For the backends' process-lifetime connection, so it stays off the leak-checked allocator.
 pub const persistent = if (zx.platform.os == .wasi) zx.allocator else std.heap.smp_allocator;
 
-pub const Check = fn (*zx.Db, std.mem.Allocator, []const u8, *zx.Db.Diagnostics) ?anyerror;
-
 // Expects text columns `tbl`, `col`, `type` and boolean `nullable`, `pk`, ordered by table.
-pub fn schema(database: *zx.Db, arena: std.mem.Allocator, sql: []const u8) ![]const Table {
-    const rows = try database.all(arena, sql, .empty);
+fn tablesFrom(arena: std.mem.Allocator, rows: []const zx.Db.Row) ![]const Table {
     var tables: std.ArrayList(Table) = .empty;
     var columns: std.ArrayList(Column) = .empty;
     for (rows, 0..) |row, i| {
@@ -79,24 +173,6 @@ pub fn schema(database: *zx.Db, arena: std.mem.Allocator, sql: []const u8) ![]co
         try tables.append(arena, .{ .name = try arena.dupe(u8, name), .columns = try columns.toOwnedSlice(arena) });
     }
     return tables.items;
-}
-
-// Asks the DB to parse and describe the statement without running it.
-pub fn check(database: *zx.Db, _: std.mem.Allocator, sql: []const u8, diagnostics: *zx.Db.Diagnostics) ?anyerror {
-    var stmt = database.prepare(sql, .{ .diagnostics = diagnostics }) catch |err| return err;
-    defer stmt.deinit();
-    _ = stmt.columnNames() catch |err| return err;
-    return null;
-}
-
-pub fn diagnose(database: *zx.Db, arena: std.mem.Allocator, src: []const u8, comptime checkFn: Check) ?Diagnostic {
-    const spans = split(arena, src) catch return null;
-    for (spans) |span| {
-        var diagnostics: zx.Db.Diagnostics = .{};
-        const err = checkFn(database, arena, src[span.start..span.end], &diagnostics) orelse continue;
-        return describe(arena, src, span, err, &diagnostics);
-    }
-    return null;
 }
 
 // Runs each statement in `src`, stopping at the first failure.
@@ -174,7 +250,7 @@ fn word(src: []const u8, at: u32) Span {
     return .{ .start = at, .end = @max(end, @min(at + 1, @as(u32, @intCast(src.len)))) };
 }
 
-// First '…' or "…" in a message, e.g. MySQL's `near 'FORM users'` or `Unknown column 'age'`.
+// First '…' or "…" in a message, e.g. MySQL's `near 'FORM customers'` or `Unknown column 'age'`.
 fn quoted(message: []const u8) ?[]const u8 {
     const open = std.mem.findAny(u8, message, "'\"") orelse return null;
     const close = std.mem.findScalarPos(u8, message, open + 1, message[open]) orelse return null;

@@ -19,10 +19,6 @@ const Local = struct {
     var s: studio_ui.States = undefined;
     var loaded = false;
 
-    pub fn selectTable(gpa: std.mem.Allocator, name: []const u8) ![]u8 {
-        return gpa.print("SELECT * FROM \"{s}\" LIMIT 100;", .{name});
-    }
-
     pub fn handlers(_: anytype, states: studio_ui.States) studio_ui.Handlers {
         if (zx.platform.isClient()) {
             s = states;
@@ -41,7 +37,7 @@ const Local = struct {
     fn run() void {
         defer s.running.set(false);
         const results = repl.run(zx.allocator, s.query.get()) catch |err|
-            return s.results.set(zx.allocator.dupe(studio.Result, &.{.{ .err = .{ .message = @errorName(err) } }}) catch &.{});
+            return s.results.set(zx.allocator.dupe(DbStudio.Result, &.{.{ .err = .{ .message = @errorName(err) } }}) catch &.{});
         s.results.set(results);
         refresh();
     }
@@ -52,7 +48,7 @@ const Local = struct {
 };
 
 const repl = zx.worker(@import("worker.zig"));
-const studio_ui = @import("../../studio.zx");
-const studio = @import("../../studio_lib.zig");
+const studio_ui = @import("../../DbStudio/editor.zx");
+const DbStudio = @import("../../DbStudio.zig");
 const zx = @import("zx");
 const std = @import("std");

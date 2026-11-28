@@ -1,34 +1,26 @@
-//! Shared SQL studio UI: `Editor(Impl)` with server (`Server(Backend)`) or worker transports.
-
-const studio = @import("studio_lib.zig");
-const Result = studio.Result;
-const Table = studio.Table;
-const Diagnostic = studio.Diagnostic;
-const Hover = struct { kind: studio.Kind, name: []const u8, x: i32, y: i32 };
+const DbStudio = @import("../DbStudio.zig");
+const Result = DbStudio.Result;
+const Table = DbStudio.Table;
+const Diagnostic = DbStudio.Diagnostic;
+const Hover = struct { kind: DbStudio.Kind, name: []const u8, x: i32, y: i32 };
 const Tab = struct { name: []const u8, sql: []const u8 };
 const Saved = struct { tabs: []const Tab, active: usize };
 
 pub const States = struct {
     tables: *zx.State([]const Table),
     results: *zx.State([]const Result),
-    // The live editor text; never bind it to a server event, whose reply would revert newer typing
     text: *zx.State([]const u8),
-    // The SQL of the latest run, snapshotted from `text`
     query: *zx.State([]const u8),
     running: *zx.State(bool),
     diagnostic: *zx.State(?Diagnostic),
 };
 
-// Called with the triggering event; for `check` that's the editor's input, whose value is the SQL.
 pub const Handlers = struct {
     check: zx.EventHandler,
     run: zx.EventHandler,
     refresh: zx.EventHandler,
 };
 
-// Worker and client KV calls suspend the page's wasm, so they must start from a top-level entry
-// (a timer, not an event that may be nested) and never overlap. Jobs pushed meanwhile run after,
-// once each: a burst of keystrokes is one tokenize of the latest text.
 pub const queue = struct {
     var jobs: [8]*const fn () void = undefined;
     var len: usize = 0;
@@ -65,15 +57,12 @@ pub fn queued(comptime job: fn () void) zx.EventHandler {
 
 // Backend contract:
 // - `input_id`: []const u8
-// - `schema_sql`: []const u8, see `studio.schema`
+// - `studio`: DbStudio
 // - `open(io) !zx.Db`
-// - `check(db, arena, sql) ?anyerror`
-// - `selectTable(gpa, name) ![]u8`
 pub fn Server(comptime Backend: type) type {
     return struct {
         pub const Studio = Editor(@This()).Studio;
         pub const input_id = Backend.input_id;
-        pub const selectTable = Backend.selectTable;
 
         pub fn handlers(ctx: anytype, s: States) Handlers {
             return .{
@@ -87,7 +76,7 @@ pub fn Server(comptime Backend: type) type {
             var state = e.state(?Diagnostic);
             const ev = e.inner;
             var database = Backend.open(ev.io) catch |err| return state.set(.{ .message = @errorName(err) });
-            state.set(studio.diagnose(&database, ev.arena, e.value() orelse "", Backend.check));
+            state.set(Backend.studio.diagnose(&database, ev.arena, e.value() orelse ""));
         }
 
         pub fn onRun(e: *zx.server.Event.Stateful) void {
@@ -100,7 +89,7 @@ pub fn Server(comptime Backend: type) type {
 
             var database = Backend.open(ev.io) catch |err|
                 return results.set(ev.arena.dupe(Result, &.{.{ .err = .{ .message = @errorName(err) } }}) catch &.{});
-            results.set(studio.execAll(&database, ev.arena, ev.io, src.get()));
+            results.set(DbStudio.execAll(&database, ev.arena, ev.io, src.get()));
             if (schema(ev.arena, ev.io)) |t| schema_state.set(t) else |_| {}
         }
 
@@ -116,23 +105,20 @@ pub fn Server(comptime Backend: type) type {
 
         pub fn schema(arena: std.mem.Allocator, io: std.Io) ![]const Table {
             var database = try Backend.open(io);
-            return studio.schema(&database, arena, Backend.schema_sql);
+            return Backend.studio.schema(&database, arena);
         }
     };
 }
 
 // Impl contract:
 // - `input_id`: []const u8
-// - `selectTable(gpa, name) ![]u8`
 // - `handlers(ctx, States) Handlers`
 pub fn Editor(comptime Impl: type) type {
     return struct {
-        const tokenizer = zx.worker(@import("studio/worker.zig"));
+        const tokenizer = zx.worker(@import("worker.zig"));
         const store_key = "studio:" ++ Impl.input_id;
         const first_tab: []const Tab = &.{.{ .name = "Query 1", .sql = "" }};
 
-        // Render uses its own `Ui`; these copies are for client handlers only (the browser is
-        // single-threaded, while the server renders requests concurrently).
         var ui: Ui = undefined;
         var on: Handlers = undefined;
         var loaded = false;
@@ -144,14 +130,13 @@ pub fn Editor(comptime Impl: type) type {
             query: *zx.State([]const u8),
             running: *zx.State(bool),
             diagnostic: *zx.State(?Diagnostic),
-            tokens: *zx.State([]const studio.Token),
+            tokens: *zx.State([]const DbStudio.Token),
             caret: *zx.State(usize),
             pick: *zx.State(?usize),
             hover: *zx.State(?Hover),
             filter: *zx.State([]const u8),
             tabs: *zx.State([]const Tab),
             active: *zx.State(usize),
-            // null: follow the latest run (its first error, else its last result)
             result_tab: *zx.State(?usize),
         };
 
@@ -163,7 +148,7 @@ pub fn Editor(comptime Impl: type) type {
                 .query = ctx.state([]const u8, ""),
                 .running = ctx.state(bool, false),
                 .diagnostic = ctx.state(?Diagnostic, null),
-                .tokens = ctx.state([]const studio.Token, &.{}),
+                .tokens = ctx.state([]const DbStudio.Token, &.{}),
                 .caret = ctx.state(usize, 0),
                 .pick = ctx.state(?usize, null),
                 .hover = ctx.state(?Hover, null),
@@ -222,7 +207,7 @@ pub fn Editor(comptime Impl: type) type {
                                     id={Impl.input_id}
                                     spellcheck="false"
                                     wrap="off"
-                                    placeholder="SELECT * FROM users;"
+                                    placeholder="SELECT * FROM customers LIMIT 100;"
                                     onkeydown={onKeyDown}
                                     oninput={onInput}
                                     onkeyup={onCursor}
@@ -255,7 +240,7 @@ pub fn Editor(comptime Impl: type) type {
 
         fn TableRow(ctx: *zx.ComponentCtx(struct { name: []const u8, filter: []const u8 })) zx.Component {
             const name = ctx.props.name;
-            const hidden = ctx.props.filter.len > 0 and !studio.containsIgnoreCase(name, ctx.props.filter);
+            const hidden = ctx.props.filter.len > 0 and !DbStudio.containsIgnoreCase(name, ctx.props.filter);
             const value = name;
             return (
                 <li @allocator={ctx.allocator} {hidden}>
@@ -298,7 +283,7 @@ pub fn Editor(comptime Impl: type) type {
             );
         }
 
-        fn Suggestions(ctx: *zx.ComponentCtx(struct { items: []const studio.Suggestion, active: usize, line: usize, col: usize })) zx.Component {
+        fn Suggestions(ctx: *zx.ComponentCtx(struct { items: []const DbStudio.Suggestion, active: usize, line: usize, col: usize })) zx.Component {
             const p = ctx.props;
             return (
                 <ul @allocator={ctx.allocator} class="studio-suggest" style=`top: calc({p.line + 1} * 1.5em + .6rem); left: calc({p.col}ch + .5rem)`>
@@ -320,7 +305,7 @@ pub fn Editor(comptime Impl: type) type {
 
         fn onOpenTable(e: zx.client.Event) void {
             const name = e.value() orelse return;
-            const sql = Impl.selectTable(zx.allocator, name) catch return;
+            const sql = DbStudio.selectTable(zx.allocator, name) catch return;
             replace(0, ui.text.get().len, sql);
             onRun(e);
         }
@@ -458,15 +443,15 @@ pub fn Editor(comptime Impl: type) type {
             _ = input.ref.call(bool, "dispatchEvent", .{event}) catch {};
         }
 
-        fn suggestions(u: Ui) studio.Completion {
+        fn suggestions(u: Ui) DbStudio.Completion {
             const S = struct {
-                threadlocal var buf: [8]studio.Suggestion = undefined;
+                threadlocal var buf: [8]DbStudio.Suggestion = undefined;
             };
             if (u.pick.get() == null) return .{ .start = 0, .items = &.{} };
-            return studio.complete(&S.buf, u.tables.get(), u.text.get(), u.caret.get());
+            return DbStudio.complete(&S.buf, u.tables.get(), u.text.get(), u.caret.get());
         }
 
-        fn accept(completion: studio.Completion, i: usize) void {
+        fn accept(completion: DbStudio.Completion, i: usize) void {
             replace(completion.start, ui.caret.get(), completion.items[i].label);
             ui.pick.set(null);
         }
@@ -490,11 +475,11 @@ pub fn Editor(comptime Impl: type) type {
                 defer el.deinit();
                 const class = el.getAlloc(js.String, zx.allocator, "className") catch continue;
                 defer zx.allocator.free(class);
-                const kind: studio.Kind = if (std.mem.startsWith(u8, class, "tok-table")) .table else if (std.mem.startsWith(u8, class, "tok-column")) .column else continue;
+                const kind: DbStudio.Kind = if (std.mem.startsWith(u8, class, "tok-table")) .table else if (std.mem.startsWith(u8, class, "tok-column")) .column else continue;
                 const content = el.getAlloc(js.String, zx.allocator, "textContent") catch return null;
-                const name = studio.unquote(content);
+                const name = DbStudio.unquote(content);
                 const known = switch (kind) {
-                    .table => studio.findTable(ui.tables.get(), name) != null,
+                    .table => DbStudio.findTable(ui.tables.get(), name) != null,
                     else => for (ui.tables.get()) |t| {
                         if (t.column(name) != null) break true;
                     } else false,
@@ -546,9 +531,9 @@ fn resultTabClass(r: Result, selected: bool) []const u8 {
     return if (selected) "studio-tab active" else "studio-tab";
 }
 
-const Line = struct { label: []const u8, column: studio.Column };
+const Line = struct { label: []const u8, column: DbStudio.Column };
 
-fn hoverLines(gpa: std.mem.Allocator, tables: []const Table, kind: studio.Kind, name: []const u8) []const Line {
+fn hoverLines(gpa: std.mem.Allocator, tables: []const Table, kind: DbStudio.Kind, name: []const u8) []const Line {
     var lines: std.ArrayList(Line) = .empty;
     for (tables) |t| switch (kind) {
         .table => if (std.ascii.eqlIgnoreCase(t.name, name)) {
@@ -581,7 +566,7 @@ fn HoverCard(ctx: *zx.ComponentCtx(struct { hover: Hover, tables: []const Table 
 
 const Span = struct { text: []const u8, class: []const u8 = "" };
 
-fn Highlight(ctx: *zx.ComponentCtx(struct { text: []const u8, tokens: []const studio.Token, err: ?Diagnostic })) zx.Component {
+fn Highlight(ctx: *zx.ComponentCtx(struct { text: []const u8, tokens: []const DbStudio.Token, err: ?Diagnostic })) zx.Component {
     const src = ctx.props.text;
     const err = ctx.props.err;
     var spans: std.ArrayList(Span) = .empty;
@@ -603,7 +588,7 @@ fn Highlight(ctx: *zx.ComponentCtx(struct { text: []const u8, tokens: []const st
     );
 }
 
-fn tokenClass(kind: studio.Kind, squiggle: bool) []const u8 {
+fn tokenClass(kind: DbStudio.Kind, squiggle: bool) []const u8 {
     return switch (kind) {
         inline else => |k| if (squiggle) "tok-" ++ @tagName(k) ++ " squiggle" else "tok-" ++ @tagName(k),
     };

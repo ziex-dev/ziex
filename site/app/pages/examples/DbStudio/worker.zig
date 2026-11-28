@@ -2,13 +2,13 @@
 const std = @import("std");
 const ts = @import("tree_sitter");
 const ts_sql = @import("tree_sitter_sql");
-const studio = @import("../studio_lib.zig");
+const DbStudio = @import("../DbStudio.zig");
 
-const Kind = studio.Kind;
+const Kind = DbStudio.Kind;
 
 var parser: ?*ts.Parser = null;
 
-pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) ![]const studio.Token {
+pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) ![]const DbStudio.Token {
     const p = parser orelse blk: {
         const p = ts.Parser.create();
         try p.setLanguage(ts.Language.fromRaw(ts_sql.language()));
@@ -18,7 +18,7 @@ pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) ![]const studio.Token {
     const tree = p.parseString(src, null) orelse return error.ParseFailed;
     defer tree.destroy();
 
-    var tokens: std.ArrayList(studio.Token) = .empty;
+    var tokens: std.ArrayList(DbStudio.Token) = .empty;
     var cursor = tree.walk();
     defer cursor.destroy();
 
