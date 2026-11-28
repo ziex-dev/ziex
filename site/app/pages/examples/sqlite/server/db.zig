@@ -27,10 +27,15 @@ pub fn selectTable(gpa: std.mem.Allocator, name: []const u8) ![]u8 {
 // D1 prepares lazily, so ask SQLite to compile the statement via EXPLAIN without running it.
 pub fn check(database: *zx.Db, arena: std.mem.Allocator, sql: []const u8, diagnostics: *zx.Db.Diagnostics) ?anyerror {
     if (comptime zx.platform.os != .wasi) return studio.check(database, arena, sql, diagnostics);
-    const explain = arena.print("EXPLAIN {s}", .{sql}) catch |err| return err;
+    const prefix = "EXPLAIN ";
+    const explain = std.mem.concat(arena, u8, &.{ prefix, sql }) catch |err| return err;
     var stmt = database.prepare(explain, .{ .diagnostics = diagnostics }) catch |err| return err;
     defer stmt.deinit();
-    _ = stmt.all(arena, .empty) catch |err| return err;
+    _ = stmt.all(arena, .empty) catch |err| {
+        // Offsets are into `explain`; make them relative to `sql`.
+        if (diagnostics.offset) |at| diagnostics.offset = if (at >= prefix.len) at - prefix.len else null;
+        return err;
+    };
     return null;
 }
 
