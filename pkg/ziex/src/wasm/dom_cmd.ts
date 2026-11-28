@@ -17,6 +17,7 @@ import {
     DomOp_InsertBefore,
     DomOp_RemoveChild,
     DomOp_ReplaceChild,
+    DomOp_ClearChildren,
 } from "./constants";
 
 export type DomFlushContext = {
@@ -202,6 +203,13 @@ export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): vo
                     parent.replaceChild(newChild, oldChild);
                     cleanupDomNodes(oldChild);
                 }
+                break;
+            }
+            case DomOp_ClearChildren: {
+                const parent = domNodes.get(p0);
+                if (!parent) break;
+                for (let c = parent.firstChild; c !== null; c = c.nextSibling) cleanupDomNodes(c);
+                parent.textContent = "";
                 break;
             }
             default:

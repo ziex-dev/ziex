@@ -235,10 +235,10 @@ pub fn ComponentCtx(comptime PropsType: type) type {
                 .client => switch (FnType) {
                     // Client events
                     fn (*ClientEvent) void => zx.EventHandler.client(handler),
-                    fn (*ClientEvent.Stateful) void => zx.EventHandler.clientS(handler, alloc, self._internal.component_id),
+                    fn (*ClientEvent.Stateful) void => zx.EventHandler.clientS(handler, self._internal.component_id),
 
                     // Client actions
-                    fn (*ClientActionContext.Stateful) void => zx.EventHandler.actionClientStateful(handler, alloc, self._internal.component_id),
+                    fn (*ClientActionContext.Stateful) void => zx.EventHandler.actionClientStateful(handler, self._internal.component_id),
                     fn (*ClientActionContext) void => zx.EventHandler.actionClient(handler),
                     fn (ClientActionContext) void => zx.EventHandler.actionClient(handler),
 

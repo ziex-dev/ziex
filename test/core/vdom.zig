@@ -174,8 +174,83 @@ test "deletion" {
     var patches = try tree.diffWithComponent(allocator, comp2);
     defer patches.deinit(allocator);
 
+    // Removing every child of an element is a single clear.
     try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.DELETION, patches.items[0].type);
+    try testing.expectEqual(.CLEAR, patches.items[0].type);
+}
+
+fn keyedList(comptime keys: []const []const u8) zx.Component {
+    const items = comptime blk: {
+        var items: [keys.len]zx.Component = undefined;
+        for (keys, &items) |key, *item| {
+            item.* = .{ .element = .{ .tag = .li, .attributes = &[_]zx.Element.Attribute{.{ .name = "key", .value = key }} } };
+        }
+        const final = items;
+        break :blk final;
+    };
+    return .{ .element = .{ .tag = .ul, .children = &items } };
+}
+
+fn countPatches(patches: []const Patch, tag: zx.util.vdom.PatchType) usize {
+    var n: usize = 0;
+    for (patches) |patch| n += @intFromBool(patch.type == tag);
+    return n;
+}
+
+test "keyed swap moves only the swapped rows" {
+    const allocator = testing.allocator;
+
+    var tree = VDOMTree.init(allocator, keyedList(&.{ "a", "b", "c", "d", "e", "f" }));
+    defer tree.deinit(allocator);
+    const b_id = tree.vtree.children.items[1].id;
+    const e_id = tree.vtree.children.items[4].id;
+
+    var patches = try tree.diffWithComponent(allocator, keyedList(&.{ "a", "e", "c", "d", "b", "f" }));
+    defer patches.deinit(allocator);
+
+    try testing.expectEqual(@as(usize, 2), patches.items.len);
+    try testing.expectEqual(@as(usize, 2), countPatches(patches.items, .MOVE));
+    for (patches.items) |patch| {
+        const id = patch.data.MOVE.vnode_id;
+        try testing.expect(id == b_id or id == e_id);
+    }
+}
+
+test "keyed move to end references no sibling" {
+    const allocator = testing.allocator;
+
+    var tree = VDOMTree.init(allocator, keyedList(&.{ "a", "b", "c" }));
+    defer tree.deinit(allocator);
+    const a_id = tree.vtree.children.items[0].id;
+
+    var patches = try tree.diffWithComponent(allocator, keyedList(&.{ "b", "c", "a" }));
+    defer patches.deinit(allocator);
+
+    try testing.expectEqual(@as(usize, 1), patches.items.len);
+    const move = patches.items[0].data.MOVE;
+    try testing.expectEqual(a_id, move.vnode_id);
+    try testing.expectEqual(@as(?u64, null), move.reference_id);
+}
+
+test "keyed prepend places before the old first row" {
+    const allocator = testing.allocator;
+
+    var tree = VDOMTree.init(allocator, keyedList(&.{ "a", "b" }));
+    defer tree.deinit(allocator);
+    const a_id = tree.vtree.children.items[0].id;
+
+    var patches = try tree.diffWithComponent(allocator, keyedList(&.{ "x", "y", "a", "b" }));
+    defer {
+        for (patches.items) |patch| if (patch.type == .PLACEMENT) patch.data.PLACEMENT.vnode.deinit(allocator);
+        patches.deinit(allocator);
+    }
+
+    // Back to front: y goes before a, then x before y.
+    try testing.expectEqual(@as(usize, 2), patches.items.len);
+    const y = patches.items[0].data.PLACEMENT;
+    const x = patches.items[1].data.PLACEMENT;
+    try testing.expectEqual(@as(?u64, a_id), y.reference_id);
+    try testing.expectEqual(@as(?u64, y.vnode.id), x.reference_id);
 }
 
 test "conditional fragment preserves sibling vnodes" {
@@ -223,7 +298,7 @@ test "conditional fragment preserves sibling vnodes" {
     try testing.expectEqual(input_id_id, tree.vtree.children.items[3].id);
 }
 
-test "for-loop fragment deletes all keyed children" {
+test "for-loop fragment clears all keyed children" {
     const allocator = testing.allocator;
 
     const item1 = zx.Component{ .element = .{ .tag = .li, .attributes = &[_]zx.Element.Attribute{.{ .name = "key", .value = "1" }}, .children = &[_]zx.Component{.{ .text = "a" }} } };
@@ -242,11 +317,9 @@ test "for-loop fragment deletes all keyed children" {
     var patches = try tree.diffWithComponent(allocator, comp2);
     defer patches.deinit(allocator);
 
-    var deletions: usize = 0;
-    for (patches.items) |patch| {
-        if (patch.type == .DELETION) deletions += 1;
-    }
-    try testing.expectEqual(@as(usize, 3), deletions);
+    try testing.expectEqual(@as(usize, 1), patches.items.len);
+    try testing.expectEqual(.CLEAR, patches.items[0].type);
+    try testing.expectEqual(tree.vtree.children.items[0].id, patches.items[0].data.CLEAR.vnode_id);
 }
 
 test "conditional fragment placement into empty slot" {

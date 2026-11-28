@@ -274,12 +274,10 @@ pub fn client(comptime handler: anytype) Self {
 }
 
 /// Stateful client handler: fn(*zx.client.Event.Stateful) void
-pub fn clientS(comptime handler: anytype, alloc: Allocator, component_id: []const u8) Self {
-    const cid = alloc.create([]const u8) catch @panic("OOM");
-    cid.* = alloc.dupe(u8, component_id) catch @panic("OOM");
+pub fn clientS(comptime handler: anytype, component_id: []const u8) Self {
     const Wrap = struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
-            const p: *[]const u8 = @ptrCast(@alignCast(ctx));
+            const p: *const []const u8 = @ptrCast(@alignCast(ctx));
             var e = event;
             e._internal.component_id = p.*;
             var sf = zx.client.Event.Stateful{ .inner = &e };
@@ -288,7 +286,7 @@ pub fn clientS(comptime handler: anytype, alloc: Allocator, component_id: []cons
     };
     return .{
         .callback = &Wrap.w,
-        .context = @ptrCast(cid),
+        .context = @ptrCast(@constCast(reactivity.internComponentId(component_id))),
     };
 }
 
@@ -355,17 +353,11 @@ pub fn actionClient(comptime handler: anytype) Self {
 }
 
 /// Stateful client form action: fn(*zx.client.Action.Stateful) void
-pub fn actionClientStateful(
-    comptime handler: anytype,
-    alloc: Allocator,
-    component_id: []const u8,
-) Self {
-    const cid = alloc.create([]const u8) catch @panic("OOM");
-    cid.* = alloc.dupe(u8, component_id) catch @panic("OOM");
+pub fn actionClientStateful(comptime handler: anytype, component_id: []const u8) Self {
     const Wrap = struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
             event.preventDefault();
-            const p: *[]const u8 = @ptrCast(@alignCast(ctx));
+            const p: *const []const u8 = @ptrCast(@alignCast(ctx));
             var action_ctx = zx.client.Action.fromEvent(event, getGlobalAllocator());
             action_ctx._internal.component_id = p.*;
             var sf = zx.client.Action.Stateful{ .inner = &action_ctx };
@@ -374,7 +366,7 @@ pub fn actionClientStateful(
     };
     return .{
         .callback = &Wrap.w,
-        .context = @ptrCast(cid),
+        .context = @ptrCast(@constCast(reactivity.internComponentId(component_id))),
     };
 }
 

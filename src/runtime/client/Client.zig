@@ -163,8 +163,8 @@ handler_registry: IdMap(HandlerKey, zx.EventHandler, HandlerKeyContext),
 handler_bits: IdMap(u64, EventSet, IdContext),
 /// Reused across renders to retain DomCmd capacity.
 dom_cmds: dom_cmd.DomCmdBuffer,
-// Per-instance component output arenas, keyed like `vtrees`.
-render_arenas: std.StringHashMap(*RenderArenas),
+// Mounted islands, keyed like `vtrees`.
+instances: std.StringHashMap(*Instance),
 // Removals leave tombstones that std.HashMap never clears; see `compactMaps`.
 removed_since_rehash: usize = 0,
 
@@ -192,6 +192,14 @@ const RenderArenas = struct {
     }
 };
 
+// A mounted island. The marker is found once at mount: re-renders patch by vnode
+// id and must not rescan the document.
+const Instance = struct {
+    cmp: ComponentMeta,
+    marker: Document.CommentMarker,
+    arenas: RenderArenas,
+};
+
 /// Active component during `render` (for ComponentCtx / ifpl subscriptions).
 var current_render_id: []const u8 = "";
 
@@ -210,7 +218,7 @@ pub fn init(allocator: std.mem.Allocator, _: InitOptions) Client {
         .handler_registry = .init(allocator),
         .handler_bits = .init(allocator),
         .dom_cmds = dom_cmd.DomCmdBuffer.init(allocator),
-        .render_arenas = std.StringHashMap(*RenderArenas).init(allocator),
+        .instances = std.StringHashMap(*Instance).init(allocator),
     };
 }
 
@@ -224,25 +232,12 @@ pub fn deinit(self: *Client) void {
     self.handler_registry.deinit();
     self.handler_bits.deinit();
     self.dom_cmds.deinit();
-    var arenas_iter = self.render_arenas.valueIterator();
-    while (arenas_iter.next()) |ra| {
-        ra.*.deinit();
-        self.allocator.destroy(ra.*);
+    var inst_iter = self.instances.valueIterator();
+    while (inst_iter.next()) |inst| {
+        inst.*.arenas.deinit();
+        self.allocator.destroy(inst.*);
     }
-    self.render_arenas.deinit();
-}
-
-fn renderArenas(self: *Client, key: []const u8) !*RenderArenas {
-    const gop = try self.render_arenas.getOrPut(key);
-    if (!gop.found_existing) {
-        const ra = try self.allocator.create(RenderArenas);
-        ra.* = .{ .arenas = .{
-            std.heap.ArenaAllocator.init(self.allocator),
-            std.heap.ArenaAllocator.init(self.allocator),
-        } };
-        gop.value_ptr.* = ra;
-    }
-    return gop.value_ptr.*;
+    self.instances.deinit();
 }
 
 pub fn run() !void {
@@ -280,10 +275,6 @@ pub fn info(self: *Client) void {
 
 pub fn renderAll(self: *Client) void {
     global_client = self;
-
-    const console = Console.init();
-    defer console.deinit();
-
     for (self.components) |component| {
         // An island rendered in a loop repeats its call-site id; hydrate every copy.
         var occurrence: usize = 0;
@@ -296,42 +287,57 @@ pub fn renderAll(self: *Client) void {
     }
 }
 
+/// Re-render every mounted island without rescanning the document.
+pub fn rerenderAll(self: *Client) void {
+    var it = self.instances.iterator();
+    while (it.next()) |e| self.renderMounted(e.key_ptr.*, e.value_ptr.*) catch {};
+}
+
+/// Re-render the island mounted under `key`; false if there is none.
+pub fn rerenderKey(self: *Client, key: []const u8) bool {
+    const e = self.instances.getEntry(key) orelse return false;
+    self.renderMounted(e.key_ptr.*, e.value_ptr.*) catch {};
+    return true;
+}
+
 pub fn render(self: *Client, cmp: ComponentMeta) !void {
     return self.renderInstance(cmp, 0);
 }
 
-/// Key for the `occurrence`-th island with `cmp_id`: the bare id for the first, so
-/// single-instance islands keep their keys, then `id#1`, `id#2`, ... It scopes
-/// state, pending flags and the vtree to one instance.
-fn instanceKey(self: *Client, cmp_id: []const u8, occurrence: usize) ![]const u8 {
-    if (occurrence == 0) return cmp_id;
-    var buf: [128]u8 = undefined;
-    const key = try std.mem.print(&buf, "{s}#{d}", .{ cmp_id, occurrence });
-    if (self.vtrees.getKey(key)) |existing| return existing;
-    return try self.allocator.dupe(u8, key);
-}
-
-/// Splits an instance key from `instanceKey` back into id and occurrence.
-pub fn parseInstanceKey(key: []const u8) struct { id: []const u8, occurrence: usize } {
-    const hash = std.mem.findScalarLast(u8, key, '#') orelse return .{ .id = key, .occurrence = 0 };
-    const occurrence = std.fmt.parseInt(usize, key[hash + 1 ..], 10) catch return .{ .id = key, .occurrence = 0 };
-    return .{ .id = key[0..hash], .occurrence = occurrence };
-}
-
 pub fn renderInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !void {
-    const allocator = self.allocator;
-    const document = Document.init(allocator);
+    const entry = try self.mountInstance(cmp, occurrence);
+    try self.renderMounted(entry.key_ptr.*, entry.value_ptr.*);
+}
 
-    // Boundary: <!--$id--> or <!--$id|props-->
-    const marker = document.findCommentMarker(cmp.id, occurrence) catch return error.ContainerNotFound;
-    const key = try self.instanceKey(cmp.id, occurrence);
+/// Instance for the `occurrence`-th island with `cmp.id`, keyed by the bare id for
+/// the first so single-instance islands keep their keys, then `id#1`, `id#2`, ...
+/// The key scopes state, pending flags and the vtree to one instance.
+fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !std.StringHashMap(*Instance).Entry {
+    var buf: [128]u8 = undefined;
+    const lookup = if (occurrence == 0) cmp.id else try std.mem.print(&buf, "{s}#{d}", .{ cmp.id, occurrence });
+    if (self.instances.getEntry(lookup)) |e| return e;
+
+    // Boundary: <!--$id--> or <!--$id {props}-->
+    const marker = Document.init(self.allocator).findCommentMarker(cmp.id, occurrence) catch return error.ContainerNotFound;
+    const key = if (occurrence == 0) cmp.id else try self.allocator.dupe(u8, lookup);
+    const inst = try self.allocator.create(Instance);
+    inst.* = .{ .cmp = cmp, .marker = marker, .arenas = .{ .arenas = .{
+        .init(self.allocator),
+        .init(self.allocator),
+    } } };
+    const gop = try self.instances.getOrPut(key);
+    gop.value_ptr.* = inst;
+    return .{ .key_ptr = gop.key_ptr, .value_ptr = gop.value_ptr };
+}
+
+fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
+    const allocator = self.allocator;
 
     current_render_id = key;
     reactivity.active_component_id = key;
     core_vdom.current_component_owner = key;
-    const arenas = try self.renderArenas(key);
     reactivity.state_created = false;
-    const Component = cmp.import(arenas.next(), cmp.name, marker.props_zon);
+    const component = inst.cmp.import(inst.arenas.next(), inst.cmp.name, inst.marker.props_zon);
     reactivity.active_component_id = null;
 
     // Batch all DOM mutations for this render into one `__zx._flush`.
@@ -340,58 +346,31 @@ pub fn renderInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !voi
         self.dom_cmds.flush();
         dom_cmd.deactivate(prev_cmds);
         self.compactMaps();
-        if (reactivity.state_created) arenas.pinCurrent();
+        if (reactivity.state_created) inst.arenas.pinCurrent();
     }
 
-    const existing_vtree = self.vtrees.getPtr(key);
-
-    // Hydration: first render replaces SSR content.
-    if (existing_vtree == null) {
-        const new_vtree = VDOMTree.init(allocator, Component);
-        try self.vtrees.put(key, new_vtree);
-        const vtree_ptr = self.vtrees.getPtr(key).?;
-
-        const root_id = try vtree_mod.createPlatformNodes(allocator, vtree_ptr.vtree, self, .{ .marker = marker });
-        if (root_id) |id| {
-            marker.replaceContentById(id);
-        }
-        return;
-    }
-
-    // Re-render
-    if (existing_vtree) |old_vtree| {
-        const root_type_changed = !areComponentsSameType(old_vtree.vtree.component, Component);
-
-        if (root_type_changed) {
-            const new_vtree = VDOMTree.init(allocator, Component);
-            defer old_vtree.deinit(allocator);
-
-            try self.vtrees.put(key, new_vtree);
-            const vtree_ptr = self.vtrees.getPtr(key).?;
-
-            const root_id = try vtree_mod.createPlatformNodes(allocator, vtree_ptr.vtree, self, .{ .marker = marker });
-            if (root_id) |id| {
-                marker.replaceContentById(id);
-            }
-            return;
-        }
-
-        var patches = try old_vtree.diffWithComponent(allocator, Component);
+    const gop = try self.vtrees.getOrPut(key);
+    if (gop.found_existing and areComponentsSameType(gop.value_ptr.vtree.component, component)) {
+        var patches = try gop.value_ptr.diffWithComponent(allocator, component);
         defer {
-            for (patches.items) |*patch| {
-                switch (patch.type) {
-                    .UPDATE => {
-                        patch.data.UPDATE.attributes.deinit();
-                        patch.data.UPDATE.removed_attributes.deinit(allocator);
-                    },
-                    else => {},
-                }
-            }
+            for (patches.items) |*patch| if (patch.type == .UPDATE) {
+                patch.data.UPDATE.attributes.deinit();
+                patch.data.UPDATE.removed_attributes.deinit(allocator);
+            };
             patches.deinit(allocator);
         }
-
-        try vtree_mod.applyPatches(allocator, self, patches, .{});
+        return vtree_mod.applyPatches(allocator, self, patches, .{});
     }
+
+    // First render, or the root changed type: rebuild and swap the marker's content.
+    if (gop.found_existing) {
+        self.unregisterVElement(gop.value_ptr.vtree, true);
+        gop.value_ptr.deinit(allocator);
+    }
+    gop.value_ptr.* = VDOMTree.init(allocator, component);
+    _ = try vtree_mod.createPlatformNodes(allocator, gop.value_ptr.vtree, self, .{});
+    inst.marker.clearContent();
+    vtree_mod.eachDomRoot(gop.value_ptr.vtree, inst.marker, Document.CommentMarker.insertVNode);
 }
 
 pub fn registerVElement(self: *Client, velement: *vtree_mod.VElement) void {

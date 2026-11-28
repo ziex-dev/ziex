@@ -1,0 +1,39 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena}>
+            <h1>Table Benchmark</h1>
+            <TableBench @client />
+        </main>
+    );
+}
+
+const row_count = 100_000;
+
+pub fn TableBench(ctx: *zx.ComponentContext) zx.Component {
+    const input = ctx.state([]const u8, "");
+    const text = input.get();
+    return (
+        <div @allocator={ctx.allocator}>
+            <input oninput={ctx.bind(onInput)} placeholder="Type to re-render all rows" />
+            <table>
+                <tbody>
+                    {for (0..row_count) |i| (
+                        <tr>
+                            <td>{i}</td>
+                            <td>Row {i} {text}</td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+fn onInput(e: *zx.client.Event.Stateful) void {
+    const input = e.state([]const u8);
+    const prev = input.get();
+    input.set(e.value() orelse "");
+    if (prev.len > 0) zx.allocator.free(prev);
+}
+
+const zx = @import("zx");

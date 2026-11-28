@@ -10,6 +10,26 @@ fn getGlobalAllocator() std.mem.Allocator {
     return zx.allocator;
 }
 
+// Stateful handlers are rebuilt every render; they share one copy of their id.
+var interned_ids: std.StringHashMapUnmanaged(*const []const u8) = .empty;
+// Binds in one component come in a row, so most lookups repeat the last id.
+var last_interned: ?*const []const u8 = null;
+
+/// Stable copy of a component id (`ctx._internal.component_id` lives for one call).
+pub fn internComponentId(id: []const u8) *const []const u8 {
+    if (last_interned) |last| if (std.mem.eql(u8, last.*, id)) return last;
+    const gpa = getGlobalAllocator();
+    const gop = interned_ids.getOrPut(gpa, id) catch @panic("OOM");
+    if (!gop.found_existing) {
+        const box = gpa.create([]const u8) catch @panic("OOM");
+        box.* = gpa.dupe(u8, id) catch @panic("OOM");
+        gop.key_ptr.* = box.*;
+        gop.value_ptr.* = box;
+    }
+    last_interned = gop.value_ptr.*;
+    return gop.value_ptr.*;
+}
+
 const ComponentSubKey = struct {
     component_id: []const u8,
 
@@ -214,30 +234,18 @@ pub fn collectStateBoundEntries(
     return list.toOwnedSlice(alloc) catch &.{};
 }
 
-/// Re-render the whole page using VDOM diffing algorithm like react
+/// Re-render every mounted island (VDOM diff, like React).
 pub fn rerender() void {
     if (!is_wasm) return;
-    if (Client.global_client) |client| {
-        client.renderAll();
-    }
+    if (Client.global_client) |client| client.rerenderAll();
 }
 
-/// Request a re-render of a specific component by ID.
-/// If the component_id is not found in the registry (e.g. a nested ComponentCtx
-/// component without @client), falls back to re-rendering all components.
+/// Re-render the island owning `component_id`. Nested components inside a CSR
+/// parent are not islands themselves, so they fall back to re-rendering all.
 pub fn scheduleRender(component_id: []const u8) void {
     if (!is_wasm) return;
     if (Client.global_client) |client| {
-        const instance = Client.parseInstanceKey(component_id);
-        for (client.components) |cmp| {
-            if (std.mem.eql(u8, cmp.id, instance.id)) {
-                client.renderInstance(cmp, instance.occurrence) catch {};
-                return;
-            }
-        }
-        // component_id not registered - nested component inside a CSR parent.
-        // Re-render all so the parent picks up the state change.
-        client.renderAll();
+        if (!client.rerenderKey(component_id)) client.rerenderAll();
     }
 }
 

@@ -18,6 +18,7 @@ pub const DomOp = enum(u8) {
     insert_before = 10,
     remove_child = 11,
     replace_child = 12,
+    clear_children = 13,
 };
 
 pub const HEADER_SIZE: usize = 8;
@@ -192,210 +193,83 @@ pub const DomCmdBuffer = struct {
     pub fn replaceChild(self: *DomCmdBuffer, parent_id: u64, new_id: u64, old_id: u64) !void {
         try self.appendRecord(.replace_child, id32(parent_id), id32(new_id), id32(old_id), 0, 0);
     }
+
+    pub fn clearChildren(self: *DomCmdBuffer, parent_id: u64) !void {
+        try self.appendRecord(.clear_children, id32(parent_id), 0, 0, 0, 0);
+    }
 };
 
-fn flushOneshot(buf: *DomCmdBuffer) void {
-    buf.flush();
-    buf.deinit();
+/// Encode into the active buffer, or flush a one-off buffer right away. A one-off
+/// owns copies of its strings: callers may free theirs before JS reads them.
+fn emit(comptime method: []const u8, args: anytype) void {
+    const encode = @field(DomCmdBuffer, method);
+    if (active_buf) |buf| {
+        @call(.auto, encode, .{buf} ++ args) catch {};
+        return;
+    }
+    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
+    defer tmp.deinit();
+    var owned = args;
+    inline for (0..owned.len) |i| {
+        if (@TypeOf(owned[i]) == []const u8) owned[i] = tmp.dupe(owned[i]) catch return;
+    }
+    @call(.auto, encode, .{&tmp} ++ owned) catch return;
+    tmp.flush();
 }
 
 pub fn createElement(tag_id: usize, vnode_id: u64) void {
-    if (active_buf) |buf| {
-        buf.createElement(tag_id, vnode_id) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    tmp.createElement(tag_id, vnode_id) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("createElement", .{ tag_id, vnode_id });
 }
 
 pub fn createElementNamed(tag_id: usize, name: []const u8, vnode_id: u64) void {
-    if (active_buf) |buf| {
-        buf.createElementNamed(tag_id, name, vnode_id) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    tmp.createElementNamed(tag_id, name, vnode_id) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("createElementNamed", .{ tag_id, name, vnode_id });
 }
 
 pub fn createText(text: []const u8, vnode_id: u64) void {
-    if (active_buf) |buf| {
-        buf.createText(text, vnode_id) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    const kept = tmp.dupe(text) catch {
-        tmp.deinit();
-        return;
-    };
-    tmp.createText(kept, vnode_id) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("createText", .{ text, vnode_id });
 }
 
 pub fn hydrateInsert(vnode_id: u64, end_comment_ref: u32) void {
-    if (active_buf) |buf| {
-        buf.hydrateInsert(vnode_id, end_comment_ref) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    tmp.hydrateInsert(vnode_id, end_comment_ref) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("hydrateInsert", .{ vnode_id, end_comment_ref });
 }
 
 pub fn setAttr(vnode_id: u64, name: []const u8, val: []const u8) void {
-    if (active_buf) |buf| {
-        buf.setAttr(vnode_id, name, val) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    const n = tmp.dupe(name) catch {
-        tmp.deinit();
-        return;
-    };
-    const v = tmp.dupe(val) catch {
-        tmp.deinit();
-        return;
-    };
-    tmp.setAttr(vnode_id, n, v) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("setAttr", .{ vnode_id, name, val });
 }
 
 pub fn setProp(vnode_id: u64, name: []const u8, val: []const u8) void {
-    if (active_buf) |buf| {
-        buf.setProp(vnode_id, name, val) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    const n = tmp.dupe(name) catch {
-        tmp.deinit();
-        return;
-    };
-    const v = tmp.dupe(val) catch {
-        tmp.deinit();
-        return;
-    };
-    tmp.setProp(vnode_id, n, v) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("setProp", .{ vnode_id, name, val });
 }
 
 pub fn removeAttr(vnode_id: u64, name: []const u8) void {
-    if (active_buf) |buf| {
-        buf.removeAttr(vnode_id, name) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    const n = tmp.dupe(name) catch {
-        tmp.deinit();
-        return;
-    };
-    tmp.removeAttr(vnode_id, n) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("removeAttr", .{ vnode_id, name });
 }
 
 pub fn setNodeValue(vnode_id: u64, text: []const u8) void {
-    if (active_buf) |buf| {
-        buf.setNodeValue(vnode_id, text) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    const t = tmp.dupe(text) catch {
-        tmp.deinit();
-        return;
-    };
-    tmp.setNodeValue(vnode_id, t) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("setNodeValue", .{ vnode_id, text });
 }
 
 pub fn setInnerHtml(vnode_id: u64, html: []const u8) void {
-    if (active_buf) |buf| {
-        buf.setInnerHtml(vnode_id, html) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    const h = tmp.dupe(html) catch {
-        tmp.deinit();
-        return;
-    };
-    tmp.setInnerHtml(vnode_id, h) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("setInnerHtml", .{ vnode_id, html });
 }
 
 pub fn appendChild(parent_id: u64, child_id: u64) void {
-    if (active_buf) |buf| {
-        buf.appendChild(parent_id, child_id) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    tmp.appendChild(parent_id, child_id) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("appendChild", .{ parent_id, child_id });
 }
 
 pub fn insertBefore(parent_id: u64, child_id: u64, ref_id: u64) void {
-    if (active_buf) |buf| {
-        buf.insertBefore(parent_id, child_id, ref_id) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    tmp.insertBefore(parent_id, child_id, ref_id) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("insertBefore", .{ parent_id, child_id, ref_id });
 }
 
 pub fn removeChild(parent_id: u64, child_id: u64) void {
-    if (active_buf) |buf| {
-        buf.removeChild(parent_id, child_id) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    tmp.removeChild(parent_id, child_id) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("removeChild", .{ parent_id, child_id });
 }
 
 pub fn replaceChild(parent_id: u64, new_id: u64, old_id: u64) void {
-    if (active_buf) |buf| {
-        buf.replaceChild(parent_id, new_id, old_id) catch {};
-        return;
-    }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
-    tmp.replaceChild(parent_id, new_id, old_id) catch {
-        tmp.deinit();
-        return;
-    };
-    flushOneshot(&tmp);
+    emit("replaceChild", .{ parent_id, new_id, old_id });
+}
+
+/// Remove every child of `parent_id` in one go.
+pub fn clearChildren(parent_id: u64) void {
+    emit("clearChildren", .{parent_id});
 }

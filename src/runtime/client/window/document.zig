@@ -303,84 +303,53 @@ pub const CommentMarker = struct {
 pub fn findCommentMarker(self: Document, id: []const u8, occurrence: usize) error{ MarkerNotFound, NotInBrowser }!CommentMarker {
     const allocator = self.allocator;
 
-    // Build the patterns we're looking for
-    // Start marker: $id or $id {...}
-    const start_prefix = allocator.print("${s}", .{id}) catch return error.MarkerNotFound;
-    defer allocator.free(start_prefix);
-    // End marker: /$id
-    const end_marker = allocator.print("/${s}", .{id}) catch return error.MarkerNotFound;
-    defer allocator.free(end_marker);
-
-    // Use TreeWalker to find comment nodes
     const body: js.Object = self.ref.get(js.Object, "body") catch return error.MarkerNotFound;
-    const node_filter_show_comment: i32 = 128; // NodeFilter.SHOW_COMMENT
-    const walker: js.Object = self.ref.call(js.Object, "createTreeWalker", .{ body, node_filter_show_comment }) catch return error.MarkerNotFound;
+    defer body.deinit();
+    const show_comment: i32 = 128; // NodeFilter.SHOW_COMMENT
+    const walker: js.Object = self.ref.call(js.Object, "createTreeWalker", .{ body, show_comment }) catch return error.MarkerNotFound;
+    defer walker.deinit();
 
     var start_comment: ?js.Object = null;
-    var end_comment: ?js.Object = null;
+    errdefer if (start_comment) |c| c.deinit();
     var props_zon: ?[]const u8 = null;
+    errdefer if (props_zon) |p| allocator.free(p);
     // Islands sharing an id never nest, so the n-th start pairs with the n-th end.
     var starts_seen: usize = 0;
     var ends_seen: usize = 0;
 
-    // Iterate through all comment nodes
-    while (true) {
-        const node: js.Object = walker.call(js.Object, "nextNode", .{}) catch break;
-
-        // Get comment text content
+    while (walker.call(js.Object, "nextNode", .{})) |node| {
+        var keep = false;
+        defer if (!keep) node.deinit();
         const text = node.getAlloc(js.String, allocator, "textContent") catch continue;
+        defer allocator.free(text);
 
-        // Check for start marker: $id or $id {...} or $id [...]
-        const is_start = std.mem.startsWith(u8, text, start_prefix) and
-            (text.len == start_prefix.len or text[start_prefix.len] == ' ');
-        if (is_start and starts_seen < occurrence) {
-            starts_seen += 1;
-            allocator.free(text);
-        } else if (is_start and start_comment == null) {
-            start_comment = node;
-            // Extract JSON payload after $id (if present)
-            // Format: $id {"prop":"value"} or $id [val1, val2] -> extract JSON
-            const rest = text[start_prefix.len..];
-            if (rest.len > 0 and rest[0] == ' ') {
-                // Skip the space and get JSON (object or array format)
-                const json_obj_start = std.mem.find(u8, rest, "{");
-                const json_arr_start = std.mem.find(u8, rest, "[");
-                // Find the first occurrence of either { or [
-                const json_start = if (json_obj_start != null and json_arr_start != null)
-                    @min(json_obj_start.?, json_arr_start.?)
-                else if (json_obj_start) |idx|
-                    idx
-                else
-                    json_arr_start;
-                if (json_start) |idx| {
-                    props_zon = allocator.dupe(u8, rest[idx..]) catch null;
-                }
+        if (text.len > id.len and text[0] == '$' and std.mem.eql(u8, text[1 .. id.len + 1], id)) {
+            const rest = text[id.len + 1 ..];
+            if (rest.len > 0 and rest[0] != ' ') continue;
+            if (starts_seen < occurrence) {
+                starts_seen += 1;
+            } else if (start_comment == null) {
+                keep = true;
+                start_comment = node;
+                // `$id {"prop":"value"}` or `$id [val1, val2]`
+                if (std.mem.findAny(u8, rest, "{[")) |i| props_zon = allocator.dupe(u8, rest[i..]) catch null;
             }
-            allocator.free(text);
-        } else if (std.mem.eql(u8, text, end_marker) and ends_seen < occurrence) {
-            ends_seen += 1;
-            allocator.free(text);
-        } else if (std.mem.eql(u8, text, end_marker) and start_comment != null) {
-            allocator.free(text);
-            end_comment = node;
-            break; // Found both, stop searching
-        } else {
-            allocator.free(text);
+        } else if (text.len == id.len + 2 and std.mem.startsWith(u8, text, "/$") and std.mem.eql(u8, text[2..], id)) {
+            if (ends_seen < occurrence) {
+                ends_seen += 1;
+            } else if (start_comment) |start| {
+                const parent: js.Object = start.get(js.Object, "parentNode") catch return error.MarkerNotFound;
+                keep = true;
+                return .{
+                    .start_comment = start,
+                    .end_comment = node,
+                    .parent = parent,
+                    .allocator = allocator,
+                    .props_zon = props_zon,
+                };
+            }
         }
-    }
-
-    if (start_comment) |start| {
-        if (end_comment) |end| {
-            const parent: js.Object = start.get(js.Object, "parentNode") catch return error.MarkerNotFound;
-            return CommentMarker{
-                .start_comment = start,
-                .end_comment = end,
-                .parent = parent,
-                .allocator = allocator,
-                .props_zon = props_zon,
-            };
-        }
-    }
+    } else |_| {}
 
     return error.MarkerNotFound;
 }

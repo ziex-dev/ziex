@@ -21,45 +21,19 @@ pub const VNode = struct {
         return id;
     }
 
+    /// Host `key` attribute, or a component call's `key`.
     fn extractKey(component: zx.Component) ?[]const u8 {
-        switch (component) {
-            .element => |element| {
-                if (element.attributes) |attributes| {
-                    for (attributes) |attr| {
-                        if (std.mem.eql(u8, attr.name, "key")) {
-                            return attr.value;
-                        }
-                    }
-                }
-            },
-            .component_fn => |comp_fn| {
-                return comp_fn.key;
-            },
-            else => {},
-        }
-        return null;
+        return switch (component) {
+            .element => |element| findAttrValue(element.attributes orelse &.{}, "key"),
+            .component_fn => |comp_fn| comp_fn.key,
+            else => null,
+        };
     }
 
     /// Key for list identity: prefer unresolved `component_fn.key` (or host
     /// `key` attr) over the resolved host, which usually has no key.
     fn listKey(unresolved: zx.Component, resolved: zx.Component) ?[]const u8 {
         return extractKey(unresolved) orelse extractKey(resolved);
-    }
-
-    fn keysMatch(self: *const VElement, component: zx.Component) bool {
-        const key1 = self.key;
-        const key2 = extractKey(component);
-        if (key1 == null and key2 == null) return true;
-        if (key1 == null or key2 == null) return false;
-        return std.mem.eql(u8, key1.?, key2.?);
-    }
-
-    fn keysMatchChild(self: *const VElement, unresolved: zx.Component, resolved: zx.Component) bool {
-        const key1 = self.key;
-        const key2 = listKey(unresolved, resolved);
-        if (key1 == null and key2 == null) return true;
-        if (key1 == null or key2 == null) return false;
-        return std.mem.eql(u8, key1.?, key2.?);
     }
 
     fn createFromComponent(
@@ -83,15 +57,7 @@ pub const VNode = struct {
         switch (component) {
             .none => {},
             .element => |element| {
-                if (element.attributes) |attributes| {
-                    for (attributes) |attr| {
-                        if (std.mem.eql(u8, attr.name, "key")) {
-                            self.key = attr.value;
-                            break;
-                        }
-                    }
-                }
-
+                self.key = extractKey(component);
                 if (element.children) |children| {
                     try self.children.ensureTotalCapacity(allocator, children.len);
                     for (children, 0..) |child, child_index| {
@@ -100,16 +66,14 @@ pub const VNode = struct {
                     }
                 }
             },
-            .text => |text| {
-                _ = text;
-            },
+            .text => {},
             .component_fn => |comp_fn| {
                 // Client islands stay as leaves (SSR/hydration boundary).
                 if (comp_fn.isIsland()) {
                     self.key = comp_fn.key;
                     return self;
                 }
-                const next_owner_component_id = componentOwnerId(allocator, component, owner_component_id, sibling_index);
+                const next_owner_component_id = try ownerIdAlloc(allocator, comp_fn, owner_component_id, sibling_index);
                 errdefer allocator.free(next_owner_component_id);
                 const instance_key = comp_fn.key;
                 const resolved = try resolveComponent(allocator, component, owner_component_id, sibling_index);
@@ -175,6 +139,7 @@ pub const PatchType = enum {
     MOVE,
     TEXT,
     RAW_HTML,
+    CLEAR,
 };
 
 pub const PatchData = union(PatchType) {
@@ -183,6 +148,7 @@ pub const PatchData = union(PatchType) {
         attributes: std.StringHashMap([]const u8),
         removed_attributes: std.ArrayList([]const u8),
     },
+    /// `reference_id` is the next sibling vnode; without one, `index` places it.
     PLACEMENT: struct {
         vnode: *VNode,
         parent_id: u64,
@@ -198,11 +164,11 @@ pub const PatchData = union(PatchType) {
         new_vnode: *VNode,
         parent_id: u64,
     },
+    /// `reference_id` is the next sibling vnode (null: end of parent).
     MOVE: struct {
         vnode_id: u64,
         parent_id: u64,
         reference_id: ?u64,
-        new_index: usize,
     },
     TEXT: struct {
         vnode_id: u64,
@@ -211,6 +177,10 @@ pub const PatchData = union(PatchType) {
     RAW_HTML: struct {
         vnode_id: u64,
         html: []const u8,
+    },
+    /// Remove every child.
+    CLEAR: struct {
+        vnode_id: u64,
     },
 };
 
@@ -250,142 +220,46 @@ pub fn diff(
     const resolved_component = try resolveComponent(allocator, new_component, old_vnode.owner_component_id, 0);
 
     if (!areComponentsSameType(old_vnode.component, resolved_component)) {
-        if (parent) |p| {
-            try patches.append(allocator, Patch{
-                .type = .REPLACE,
-                .data = .{
-                    .REPLACE = .{
-                        .old_vnode_id = old_vnode.id,
-                        .new_vnode = try createVNodeFromComponent(allocator, resolved_component, old_vnode.owner_component_id),
-                        .parent_id = p.id,
-                    },
-                },
-            });
-        }
+        if (parent) |p| try patches.append(allocator, makePatch(.REPLACE, .{
+            .old_vnode_id = old_vnode.id,
+            .new_vnode = try VNode.createFromComponent(allocator, resolved_component, old_vnode.owner_component_id, 0),
+            .parent_id = p.id,
+        }));
         return;
     }
 
     switch (resolved_component) {
         .element => |new_element| {
-            switch (old_vnode.component) {
-                .element => |old_element| {
-                    var attributes_to_update = std.StringHashMap([]const u8).init(allocator);
-                    var attributes_to_remove = std.ArrayList([]const u8).empty;
+            // Same type, so the old vnode is an element too.
+            const old_element = old_vnode.component.element;
+            try diffAttributes(allocator, old_vnode.id, old_element.attributes orelse &.{}, new_element.attributes orelse &.{}, patches);
 
-                    if (old_element.attributes) |old_attrs| {
-                        for (old_attrs) |old_attr| {
-                            if (std.mem.eql(u8, old_attr.name, "key")) continue;
-                            if (old_attr.name.len >= 2 and std.mem.eql(u8, old_attr.name[0..2], "on")) continue;
-
-                            var found = false;
-                            if (new_element.attributes) |new_attrs| {
-                                for (new_attrs) |new_attr| {
-                                    if (std.mem.eql(u8, old_attr.name, new_attr.name)) {
-                                        found = true;
-                                        const old_val = old_attr.value orelse "";
-                                        const new_val = new_attr.value orelse "";
-                                        if (!std.mem.eql(u8, old_val, new_val)) {
-                                            try attributes_to_update.put(new_attr.name, new_val);
-                                        }
-                                        break;
-                                    }
-                                }
-                            }
-
-                            if (!found) {
-                                try attributes_to_remove.append(allocator, old_attr.name);
-                            }
-                        }
-                    }
-
-                    if (new_element.attributes) |new_attrs| {
-                        for (new_attrs) |new_attr| {
-                            if (std.mem.eql(u8, new_attr.name, "key")) continue;
-                            if (new_attr.name.len >= 2 and std.mem.eql(u8, new_attr.name[0..2], "on")) continue;
-
-                            var found = false;
-                            if (old_element.attributes) |old_attrs| {
-                                for (old_attrs) |old_attr| {
-                                    if (std.mem.eql(u8, old_attr.name, new_attr.name)) {
-                                        found = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            if (!found) {
-                                try attributes_to_update.put(new_attr.name, new_attr.value orelse "");
-                            }
-                        }
-                    }
-
-                    if (attributes_to_update.count() > 0 or attributes_to_remove.items.len > 0) {
-                        try patches.append(allocator, Patch{
-                            .type = .UPDATE,
-                            .data = .{
-                                .UPDATE = .{
-                                    .vnode_id = old_vnode.id,
-                                    .attributes = attributes_to_update,
-                                    .removed_attributes = attributes_to_remove,
-                                },
-                            },
-                        });
-                    }
-
-                    if (new_element.escaping == .none) {
-                        const old_html = try concatRawText(allocator, old_element.children);
-                        const new_html = try concatRawText(allocator, new_element.children orelse &.{});
-                        old_vnode.component = resolved_component;
-                        assignVNodeKey(old_vnode, resolved_component);
-                        const new_raw = new_element.children orelse &.{};
-                        for (old_vnode.children.items, 0..) |child, i| {
-                            if (i < new_raw.len) child.component = new_raw[i];
-                        }
-                        if (!std.mem.eql(u8, old_html, new_html)) {
-                            try patches.append(allocator, Patch{
-                                .type = .RAW_HTML,
-                                .data = .{ .RAW_HTML = .{
-                                    .vnode_id = old_vnode.id,
-                                    .html = new_html,
-                                } },
-                            });
-                        }
-                        return;
-                    }
-
-                    if (new_element.tag == .fragment) {
-                        old_vnode.component = resolved_component;
-                        assignVNodeKey(old_vnode, resolved_component);
-                        try reconcileChildren(allocator, old_vnode, resolved_component, old_vnode, patches);
-                        return;
-                    }
-
-                    old_vnode.component = resolved_component;
-                    assignVNodeKey(old_vnode, resolved_component);
-
-                    try reconcileChildren(allocator, old_vnode, resolved_component, old_vnode, patches);
-                },
-                else => {},
+            if (new_element.escaping == .none) {
+                const old_html = try concatRawText(allocator, old_element.children);
+                const new_html = try concatRawText(allocator, new_element.children);
+                old_vnode.component = resolved_component;
+                const new_raw = new_element.children orelse &.{};
+                for (old_vnode.children.items, 0..) |child, i| {
+                    if (i < new_raw.len) child.component = new_raw[i];
+                }
+                if (!std.mem.eql(u8, old_html, new_html)) {
+                    try patches.append(allocator, .{ .type = .RAW_HTML, .data = .{ .RAW_HTML = .{
+                        .vnode_id = old_vnode.id,
+                        .html = new_html,
+                    } } });
+                }
+                return;
             }
+
+            old_vnode.component = resolved_component;
+            try reconcileChildren(allocator, old_vnode, new_element.children orelse &.{}, patches);
         },
         .text => |new_text| {
-            switch (old_vnode.component) {
-                .text => |old_text| {
-                    if (!std.mem.eql(u8, old_text, new_text)) {
-                        try patches.append(allocator, Patch{
-                            .type = .TEXT,
-                            .data = .{
-                                .TEXT = .{
-                                    .vnode_id = old_vnode.id,
-                                    .new_text = new_text,
-                                },
-                            },
-                        });
-                    }
-                    // Always repoint: the old slice lives in the previous render's arena.
-                    old_vnode.component = .{ .text = new_text };
-                },
-                else => {},
+            if (!std.mem.eql(u8, old_vnode.component.text, new_text)) {
+                try patches.append(allocator, makePatch(.TEXT, .{ .vnode_id = old_vnode.id, .new_text = new_text }));
             }
+            // Always repoint: the old slice lives in the previous render's arena.
+            old_vnode.component = resolved_component;
         },
         .component_fn => old_vnode.component = resolved_component,
         else => {},
@@ -434,45 +308,98 @@ pub fn deinit(self: *VDOMTree, allocator: zx.Allocator) void {
 
 pub fn resolveComponent(allocator: zx.Allocator, component: zx.Component, owner_component_id: []const u8, sibling_index: usize) !zx.Component {
     var curr = component;
-    while (true) {
-        switch (curr) {
-            .component_fn => |comp_fn| {
-                // Client islands are hydration boundaries, do not call through.
-                if (comp_fn.isIsland()) return curr;
-                const component_id = componentOwnerId(allocator, curr, owner_component_id, sibling_index);
-                defer allocator.free(component_id);
-                curr = try comp_fn.callOwned(component_id);
-            },
-            else => return curr,
+    while (curr == .component_fn) {
+        const comp_fn = curr.component_fn;
+        // Client islands are hydration boundaries, do not call through.
+        if (comp_fn.isIsland()) return curr;
+        // The id only has to outlive the call: anything keeping it dupes it.
+        var buf: [256]u8 = undefined;
+        var w: std.Io.Writer = .fixed(&buf);
+        if (writeOwnerId(&w, comp_fn, owner_component_id, sibling_index)) {
+            curr = try comp_fn.callOwned(w.buffered());
+        } else |_| {
+            const id = try ownerIdAlloc(allocator, comp_fn, owner_component_id, sibling_index);
+            defer allocator.free(id);
+            curr = try comp_fn.callOwned(id);
         }
     }
-}
-
-fn createVNodeFromComponent(allocator: zx.Allocator, component: zx.Component, owner_component_id: []const u8) anyerror!*VNode {
-    return try VNode.createFromComponent(allocator, component, owner_component_id, 0);
-}
-
-/// Update vnode list key from a resolved host when it has one; otherwise keep
-/// any identity key that was copied from `component_fn.key`.
-fn assignVNodeKey(vnode: *VNode, resolved: zx.Component) void {
-    if (VNode.extractKey(resolved)) |k| vnode.key = k;
+    return curr;
 }
 
 fn concatRawText(allocator: zx.Allocator, children: ?[]const zx.Component) ![]const u8 {
-    const list = children orelse return "";
     var aw = std.Io.Writer.Allocating.init(allocator);
-    for (list) |child| {
-        switch (child) {
-            .text => |t| try aw.writer.writeAll(t),
-            else => {},
-        }
+    for (children orelse &.{}) |child| {
+        if (child == .text) try aw.writer.writeAll(child.text);
     }
     return aw.written();
 }
 
-fn componentIsFragment(component: zx.Component) bool {
-    if (component != .element) return false;
-    return component.element.tag == .fragment;
+fn isFragment(component: zx.Component) bool {
+    return component == .element and component.element.tag == .fragment;
+}
+
+fn makePatch(comptime tag: PatchType, payload: @FieldType(PatchData, @tagName(tag))) Patch {
+    return .{ .type = tag, .data = @unionInit(PatchData, @tagName(tag), payload) };
+}
+
+fn keyEql(a: ?[]const u8, b: ?[]const u8) bool {
+    const x = a orelse return b == null;
+    const y = b orelse return false;
+    return std.mem.eql(u8, x, y);
+}
+
+fn findAttrValue(attrs: []const zx.Element.Attribute, name: []const u8) ?[]const u8 {
+    for (attrs) |attr| {
+        if (std.mem.eql(u8, attr.name, name)) return attr.value orelse "";
+    }
+    return null;
+}
+
+/// `key` is vdom-only and `on*` are event handlers; neither is a DOM attribute.
+fn isDomAttr(name: []const u8) bool {
+    return !std.mem.eql(u8, name, "key") and !std.mem.startsWith(u8, name, "on");
+}
+
+fn diffAttributes(
+    allocator: zx.Allocator,
+    vnode_id: u64,
+    old: []const zx.Element.Attribute,
+    new: []const zx.Element.Attribute,
+    patches: *std.ArrayList(Patch),
+) !void {
+    var updates = std.StringHashMap([]const u8).init(allocator);
+    errdefer updates.deinit();
+    var removed = std.ArrayList([]const u8).empty;
+    errdefer removed.deinit(allocator);
+
+    const same_names = old.len == new.len and for (old, new) |o, n| {
+        if (!std.mem.eql(u8, o.name, n.name)) break false;
+    } else true;
+
+    if (same_names) {
+        // Same template: names line up, only values can differ.
+        for (old, new) |o, n| {
+            if (isDomAttr(n.name) and !std.mem.eql(u8, o.value orelse "", n.value orelse "")) {
+                try updates.put(n.name, n.value orelse "");
+            }
+        }
+    } else {
+        for (old) |o| {
+            if (isDomAttr(o.name) and findAttrValue(new, o.name) == null) try removed.append(allocator, o.name);
+        }
+        for (new) |n| {
+            if (!isDomAttr(n.name)) continue;
+            const prev = findAttrValue(old, n.name);
+            if (prev == null or !std.mem.eql(u8, prev.?, n.value orelse "")) try updates.put(n.name, n.value orelse "");
+        }
+    }
+
+    if (updates.count() == 0 and removed.items.len == 0) return;
+    try patches.append(allocator, makePatch(.UPDATE, .{
+        .vnode_id = vnode_id,
+        .attributes = updates,
+        .removed_attributes = removed,
+    }));
 }
 
 /// Reconcile children of a parent vnode. Mirrors React's reconcileChildrenArray.
@@ -484,249 +411,199 @@ fn componentIsFragment(component: zx.Component) bool {
 ///   Exit early if new or old children are exhausted after pass 1.
 ///   Pass 2: build key→old-index map (keyless children use their
 ///             absolute index as implicit key, per mapRemainingChildren).
-///             Iterate remaining new children; for each, look up old by key/index.
-///             Track reuse positions with lastPlacedIndex (placeChild logic):
-///               reused node whose old_index < lastPlacedIndex → MOVE.
-///               reused node whose old_index >= lastPlacedIndex → stays, update tracker.
-///               no match → PLACEMENT.
-///             Delete every old child not reused.
-///   Backward pass (our addition for reference_id) - emit PLACEMENT/MOVE patches
-///             back-to-front so each patch's reference_id points to an already-resolved node.
+///             Iterate remaining new children; for each, look up old by key/index,
+///             no match → PLACEMENT. Delete every old child not reused.
+///             Unlike React's lastPlacedIndex, reused children on a longest increasing
+///             run of old indices stay put and only the rest MOVE (as in Vue/Inferno),
+///             so swapping two rows is 2 moves rather than every row in between.
+///   Backward pass - emit PLACEMENT/MOVE back-to-front so each reference_id names
+///             the next sibling, which is already in its final place.
 fn reconcileChildren(
     allocator: zx.Allocator,
-    old_velement: *VElement,
-    new_component: zx.Component,
-    parent: *VElement,
+    parent: *VNode,
+    new_children: []const zx.Component,
     patches: *std.ArrayList(Patch),
 ) !void {
-    const old_children = old_velement.children.items;
-    const new_children_raw: []const zx.Component = if (new_component == .element) blk: {
-        const element = new_component.element;
-        if (element.children) |children| break :blk children else break :blk &[_]zx.Component{};
-    } else &[_]zx.Component{};
-    const new_children_slice = new_children_raw;
+    const old_children = parent.children.items;
+    const owner = parent.owner_component_id;
 
-    var old_idx: usize = 0;
-    var new_idx: usize = 0;
-    var last_placed_index: usize = 0;
-
-    // Pass 1: sync prefix while keys match
-    while (old_idx < old_children.len and new_idx < new_children_slice.len) {
-        const old_child = old_children[old_idx];
-        const unresolved = new_children_slice[new_idx];
-        const resolved = try resolveComponent(allocator, unresolved, old_velement.owner_component_id, new_idx);
-
-        if (!old_child.keysMatchChild(unresolved, resolved)) break;
+    // Pass 1: sync the common prefix while keys match.
+    var i: usize = 0;
+    while (i < old_children.len and i < new_children.len) : (i += 1) {
+        const old_child = old_children[i];
+        const unresolved = new_children[i];
+        const resolved = try resolveComponent(allocator, unresolved, owner, i);
+        const key = VNode.listKey(unresolved, resolved);
+        if (!keyEql(old_child.key, key)) break;
 
         if (areComponentsSameType(old_child.component, resolved)) {
             try diff(allocator, old_child, resolved, parent, patches);
-            // Keep list identity: resolved hosts often have no key attr.
-            if (VNode.listKey(unresolved, resolved)) |k| old_child.key = k;
-            last_placed_index = old_idx;
-        } else if (componentIsFragment(old_child.component) or componentIsFragment(resolved)) {
-            // Fragment↔element mismatches must not REPLACE - fragments have no DOM node.
-            try patches.append(allocator, Patch{
-                .type = .DELETION,
-                .data = .{ .DELETION = .{
-                    .vnode_id = old_child.id,
-                    .parent_id = parent.id,
-                } },
-            });
-            const new_vnode = try VNode.createFromComponent(
-                allocator,
-                unresolved,
-                old_velement.owner_component_id,
-                new_idx,
-            );
-            try patches.append(allocator, Patch{
-                .type = .PLACEMENT,
-                .data = .{ .PLACEMENT = .{
-                    .vnode = new_vnode,
-                    .parent_id = parent.id,
-                    .reference_id = null,
-                    .index = old_idx,
-                } },
-            });
+            // Repoint: the old key lives in the previous render's arena.
+            old_child.key = key;
+        } else if (isFragment(old_child.component) or isFragment(resolved)) {
+            // Fragments have no DOM node to REPLACE.
+            try patches.append(allocator, makePatch(.DELETION, .{ .vnode_id = old_child.id, .parent_id = parent.id }));
+            try patches.append(allocator, makePatch(.PLACEMENT, .{
+                .vnode = try VNode.createFromComponent(allocator, unresolved, owner, i),
+                .parent_id = parent.id,
+                .reference_id = null,
+                .index = i,
+            }));
         } else {
-            try patches.append(allocator, Patch{
-                .type = .REPLACE,
-                .data = .{ .REPLACE = .{
-                    .old_vnode_id = old_child.id,
-                    .new_vnode = try VNode.createFromComponent(allocator, unresolved, old_velement.owner_component_id, new_idx),
-                    .parent_id = parent.id,
-                } },
-            });
+            try patches.append(allocator, makePatch(.REPLACE, .{
+                .old_vnode_id = old_child.id,
+                .new_vnode = try VNode.createFromComponent(allocator, unresolved, owner, i),
+                .parent_id = parent.id,
+            }));
         }
-
-        old_idx += 1;
-        new_idx += 1;
     }
 
-    // New children exhausted → delete remaining old
-    if (new_idx >= new_children_slice.len) {
-        while (old_idx < old_children.len) : (old_idx += 1) {
-            try patches.append(allocator, Patch{
-                .type = .DELETION,
-                .data = .{ .DELETION = .{
-                    .vnode_id = old_children[old_idx].id,
-                    .parent_id = parent.id,
-                } },
-            });
+    // New children exhausted → delete remaining old.
+    if (i == new_children.len) {
+        if (i == old_children.len) return;
+        // Everything goes: one clear instead of a removal per child.
+        if (i == 0) return patches.append(allocator, makePatch(.CLEAR, .{ .vnode_id = parent.id }));
+        // Last first, so each removal is at the end of the parent's children.
+        var j = old_children.len;
+        while (j > i) {
+            j -= 1;
+            try patches.append(allocator, makePatch(.DELETION, .{ .vnode_id = old_children[j].id, .parent_id = parent.id }));
         }
         return;
     }
 
-    // Old children exhausted → insert remaining new
-    if (old_idx >= old_children.len) {
-        while (new_idx < new_children_slice.len) : (new_idx += 1) {
-            const unresolved = new_children_slice[new_idx];
-            const new_vnode = try VNode.createFromComponent(allocator, unresolved, old_velement.owner_component_id, new_idx);
-            try patches.append(allocator, Patch{
-                .type = .PLACEMENT,
-                .data = .{ .PLACEMENT = .{
-                    .vnode = new_vnode,
-                    .parent_id = parent.id,
-                    .reference_id = null,
-                    .index = new_idx,
-                } },
-            });
+    // Old children exhausted → insert remaining new.
+    if (i == old_children.len) {
+        for (new_children[i..], i..) |unresolved, ni| {
+            try patches.append(allocator, makePatch(.PLACEMENT, .{
+                .vnode = try VNode.createFromComponent(allocator, unresolved, owner, ni),
+                .parent_id = parent.id,
+                .reference_id = null,
+                .index = ni,
+            }));
         }
         return;
     }
 
-    // Map remaining old children
+    // Pass 2: match the rest by key; keyless children match the old child at the same index.
     var key_map = std.StringHashMap(usize).init(allocator);
     defer key_map.deinit();
-    var index_map = std.AutoHashMap(usize, usize).init(allocator);
-    defer index_map.deinit();
-
-    for (old_children[old_idx..], old_idx..) |old_child, oi| {
-        if (old_child.key) |k| {
-            try key_map.put(k, oi);
-        } else {
-            try index_map.put(oi, oi);
-        }
+    try key_map.ensureTotalCapacity(@intCast(old_children.len - i));
+    for (old_children[i..], i..) |old_child, oi| {
+        if (old_child.key) |k| key_map.putAssumeCapacity(k, oi);
     }
 
-    const remaining_new = new_children_slice[new_idx..];
-    const remaining_cnt = remaining_new.len;
+    const slots = try allocator.alloc(Slot, new_children.len - i);
+    defer allocator.free(slots);
+    var used = try std.DynamicBitSetUnmanaged.initEmpty(allocator, old_children.len - i);
+    defer used.deinit(allocator);
 
-    // Per-slot decision: source[i] = -1 (new), or >= 0 (matched old abs index).
-    var source = try allocator.alloc(isize, remaining_cnt);
-    defer allocator.free(source);
-    @memset(source, -1);
+    for (new_children[i..], slots, i..) |unresolved, *slot, ni| {
+        const resolved = try resolveComponent(allocator, unresolved, owner, ni);
+        const key = VNode.listKey(unresolved, resolved);
+        const match: ?usize = if (key) |k|
+            key_map.get(k)
+        else if (ni < old_children.len and old_children[ni].key == null) ni else null;
 
-    var needs_move = try allocator.alloc(bool, remaining_cnt);
-    defer allocator.free(needs_move);
-    @memset(needs_move, false);
-
-    // Pre-created VNodes for insertions (source[i] == -1).
-    var new_vnodes = try allocator.alloc(?*VNode, remaining_cnt);
-    defer allocator.free(new_vnodes);
-    @memset(new_vnodes, null);
-
-    var used_old = try allocator.alloc(bool, old_children.len - old_idx);
-    defer allocator.free(used_old);
-    @memset(used_old, false);
-
-    for (remaining_new, 0..) |nc, ni| {
-        const abs_new_idx = new_idx + ni;
-        const resolved = try resolveComponent(allocator, nc, old_velement.owner_component_id, abs_new_idx);
-        const new_key = VElement.listKey(nc, resolved);
-
-        const found_oi: ?usize = if (new_key) |k| key_map.get(k) else index_map.get(abs_new_idx);
-
-        if (found_oi) |oi| {
+        slot.* = reuse: {
+            const oi = match orelse break :reuse .{ .insert = try VNode.createFromComponent(allocator, unresolved, owner, ni) };
             const old_child = old_children[oi];
-            if (areComponentsSameType(old_child.component, resolved)) {
-                try diff(allocator, old_child, resolved, parent, patches);
-                if (new_key) |k| old_child.key = k;
-                source[ni] = @intCast(oi);
-                used_old[oi - old_idx] = true;
-                if (oi < last_placed_index) {
-                    needs_move[ni] = true;
-                } else {
-                    last_placed_index = oi;
-                }
-            } else {
-                used_old[oi - old_idx] = true;
-                try patches.append(allocator, Patch{
-                    .type = .DELETION,
-                    .data = .{ .DELETION = .{ .vnode_id = old_child.id, .parent_id = parent.id } },
-                });
-                new_vnodes[ni] = try VNode.createFromComponent(allocator, nc, old_velement.owner_component_id, abs_new_idx);
+            used.set(oi - i);
+            if (!areComponentsSameType(old_child.component, resolved)) {
+                try patches.append(allocator, makePatch(.DELETION, .{ .vnode_id = old_child.id, .parent_id = parent.id }));
+                break :reuse .{ .insert = try VNode.createFromComponent(allocator, unresolved, owner, ni) };
             }
-        } else {
-            new_vnodes[ni] = try VNode.createFromComponent(allocator, nc, old_velement.owner_component_id, abs_new_idx);
-        }
+            try diff(allocator, old_child, resolved, parent, patches);
+            old_child.key = key;
+            break :reuse .{ .reuse = oi };
+        };
     }
 
-    // Delete unused old children
-    for (used_old, 0..) |used, offset| {
-        if (!used) {
-            try patches.append(allocator, Patch{
-                .type = .DELETION,
-                .data = .{ .DELETION = .{
-                    .vnode_id = old_children[old_idx + offset].id,
-                    .parent_id = parent.id,
-                } },
-            });
-        }
+    var unused = used.iterator(.{ .kind = .unset, .direction = .reverse });
+    while (unused.next()) |offset| {
+        try patches.append(allocator, makePatch(.DELETION, .{ .vnode_id = old_children[i + offset].id, .parent_id = parent.id }));
     }
 
-    // Backward pass: emit PLACEMENT/MOVE with correct reference_ids
-    var last_ref_id: ?u64 = null;
-    var k: usize = remaining_cnt;
+    var stable = try longestIncreasingRun(allocator, slots);
+    defer stable.deinit(allocator);
+
+    var ref: ?u64 = null;
+    var k = slots.len;
     while (k > 0) {
         k -= 1;
-        if (source[k] == -1) {
-            const new_vnode = new_vnodes[k].?;
-            try patches.append(allocator, Patch{
-                .type = .PLACEMENT,
-                .data = .{ .PLACEMENT = .{
-                    .vnode = new_vnode,
+        switch (slots[k]) {
+            .insert => |vnode| {
+                try patches.append(allocator, makePatch(.PLACEMENT, .{
+                    .vnode = vnode,
                     .parent_id = parent.id,
-                    .reference_id = last_ref_id,
-                    .index = new_idx + k,
-                } },
-            });
-            last_ref_id = new_vnode.id;
-        } else if (needs_move[k]) {
-            const oi: usize = @intCast(source[k]);
-            try patches.append(allocator, Patch{
-                .type = .MOVE,
-                .data = .{ .MOVE = .{
-                    .vnode_id = old_children[oi].id,
+                    .reference_id = ref,
+                    .index = i + k,
+                }));
+                ref = vnode.id;
+            },
+            .reuse => |oi| {
+                const id = old_children[oi].id;
+                if (!stable.isSet(k)) try patches.append(allocator, makePatch(.MOVE, .{
+                    .vnode_id = id,
                     .parent_id = parent.id,
-                    .reference_id = last_ref_id,
-                    .new_index = new_idx + k,
-                } },
-            });
-            last_ref_id = old_children[oi].id;
-        } else {
-            const oi: usize = @intCast(source[k]);
-            last_ref_id = old_children[oi].id;
+                    .reference_id = ref,
+                }));
+                ref = id;
+            },
         }
     }
 }
 
-/// Stable instance id for nested `ComponentCtx` / `ctx.state` / `ctx.bind`.
-/// Prefer `key={…}` when present; otherwise fall back to sibling index
-fn componentOwnerId(allocator: zx.Allocator, component: zx.Component, owner_component_id: []const u8, sibling_index: usize) []const u8 {
-    return switch (component) {
-        .component_fn => |comp_fn| blk: {
-            const short = comp_fn.id.short();
-            if (comp_fn.key) |key| {
-                if (owner_component_id.len > 0) {
-                    break :blk allocator.print("{s}/c{x:0>8}:{s}", .{ owner_component_id, short, key }) catch @panic("OOM");
-                }
-                break :blk allocator.print("c{x:0>8}:{s}", .{ short, key }) catch @panic("OOM");
-            }
-            if (owner_component_id.len > 0) {
-                break :blk allocator.print("{s}/c{x:0>8}:{d}", .{ owner_component_id, short, sibling_index }) catch @panic("OOM");
-            }
-            break :blk allocator.print("c{x:0>8}:{d}", .{ short, sibling_index }) catch @panic("OOM");
-        },
-        else => owner_component_id,
-    };
+const Slot = union(enum) {
+    insert: *VNode,
+    /// Index of the matched old child.
+    reuse: usize,
+};
+
+/// Marks the reused slots on a longest run of increasing old indices: they keep
+/// their relative order, so everything else can move around them.
+fn longestIncreasingRun(allocator: zx.Allocator, slots: []const Slot) !std.DynamicBitSetUnmanaged {
+    var stable = try std.DynamicBitSetUnmanaged.initEmpty(allocator, slots.len);
+    errdefer stable.deinit(allocator);
+    // tails[n] ends the best run of length n + 1; prev links each slot to the one before it.
+    const tails = try allocator.alloc(usize, slots.len);
+    defer allocator.free(tails);
+    const prev = try allocator.alloc(usize, slots.len);
+    defer allocator.free(prev);
+
+    var len: usize = 0;
+    for (slots, 0..) |slot, si| {
+        if (slot != .reuse) continue;
+        var lo: usize = 0;
+        var hi = len;
+        while (lo < hi) {
+            const mid = (lo + hi) / 2;
+            if (slots[tails[mid]].reuse < slot.reuse) lo = mid + 1 else hi = mid;
+        }
+        if (lo > 0) prev[si] = tails[lo - 1];
+        tails[lo] = si;
+        if (lo == len) len += 1;
+    }
+
+    var si = if (len > 0) tails[len - 1] else return stable;
+    for (0..len) |n| {
+        stable.set(si);
+        if (n + 1 < len) si = prev[si];
+    }
+    return stable;
+}
+
+/// Stable instance id for nested `ComponentCtx` / `ctx.state` / `ctx.bind`:
+/// `owner/c<id>:<key>`, falling back to the sibling index without a key.
+fn writeOwnerId(w: *std.Io.Writer, comp_fn: zx.Component.ComponentFn, owner: []const u8, sibling_index: usize) std.Io.Writer.Error!void {
+    if (owner.len > 0) try w.print("{s}/", .{owner});
+    try w.print("c{x:0>8}:", .{comp_fn.id.short()});
+    if (comp_fn.key) |key| try w.writeAll(key) else try w.print("{d}", .{sibling_index});
+}
+
+fn ownerIdAlloc(allocator: zx.Allocator, comp_fn: zx.Component.ComponentFn, owner: []const u8, sibling_index: usize) ![]u8 {
+    var aw = std.Io.Writer.Allocating.init(allocator);
+    errdefer aw.deinit();
+    writeOwnerId(&aw.writer, comp_fn, owner, sibling_index) catch return error.OutOfMemory;
+    return aw.toOwnedSlice();
 }
