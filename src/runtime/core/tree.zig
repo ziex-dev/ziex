@@ -19,7 +19,7 @@ pub fn getElementByName(self: *Component, allocator: std.mem.Allocator, io: std.
             }
             return null;
         },
-        .component_fn => |*func| {
+        .component_fn => |func| {
             if (func.isIsland()) return null;
             const resolved = func.callIn(null, io) catch return null;
             self.* = resolved;

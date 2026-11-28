@@ -272,22 +272,16 @@ pub const CommentMarker = struct {
         _ = try self.parent.call(js.Object, "insertBefore", .{ node_ref, self.end_comment });
     }
 
-    /// Clear all content between start and end markers
+    /// Remove everything between the start and end markers, in one Range
+    /// operation (no JS handle per removed node).
     pub fn clearContent(self: CommentMarker) void {
-        // Remove nodes between start and end comments
-        while (true) {
-            const next_sibling: js.Object = self.start_comment.get(js.Object, "nextSibling") catch break;
-            // Check node type - comment nodes have nodeType === 8
-            const node_type = next_sibling.get(i32, "nodeType") catch break;
-            if (node_type == 8) {
-                // It's a comment node - check if it's our end marker
-                const text = next_sibling.getAlloc(js.String, self.allocator, "textContent") catch break;
-                defer self.allocator.free(text);
-                // End marker starts with '/'
-                if (text.len > 0 and text[0] == '/') break;
-            }
-            _ = self.parent.call(js.Object, "removeChild", .{next_sibling}) catch break;
-        }
+        const doc: js.Object = self.parent.get(js.Object, "ownerDocument") catch return;
+        defer doc.deinit();
+        const range: js.Object = doc.call(js.Object, "createRange", .{}) catch return;
+        defer range.deinit();
+        range.call(void, "setStartAfter", .{self.start_comment}) catch return;
+        range.call(void, "setEndBefore", .{self.end_comment}) catch return;
+        range.call(void, "deleteContents", .{}) catch {};
     }
 
     /// Replace all content between markers with new node

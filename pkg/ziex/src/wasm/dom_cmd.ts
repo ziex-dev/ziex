@@ -18,12 +18,21 @@ import {
     DomOp_RemoveChild,
     DomOp_ReplaceChild,
     DomOp_ClearChildren,
+    DomOp_Listen,
+    DomOp_Unlisten,
+    DOM_CMD_FLAG_MORE,
 } from "./constants";
 
 export type DomFlushContext = {
     domNodes: Map<number, Node>;
     cleanupDomNodes: (node: Node) => void;
+    /** Delegate an event type to a node / drop all of a node's. */
+    listen: (id: number, eventTypeId: number) => void;
+    unlisten: (id: number) => void;
 };
+
+/** Survives a render's batches: nodes may only connect in a later one. */
+const afterConnect: AfterConnectJob[] = [];
 
 /** IDL boolean properties assigned via DomOp_SetProp. */
 const BOOL_PROPS = new Set([
@@ -102,11 +111,11 @@ export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): vo
     // Read records via a DataView over the command region only.
     const view = new DataView(mem.buffer, mem.byteOffset + start, length);
     const count = view.getUint32(0, true);
+    const more = (view.getUint32(4, true) & DOM_CMD_FLAG_MORE) !== 0;
     const recordsBytes = count * DOM_CMD_RECORD_SIZE;
     if (DOM_CMD_HEADER_SIZE + recordsBytes > length) return;
 
-    const { domNodes, cleanupDomNodes } = ctx;
-    const afterConnect: AfterConnectJob[] = [];
+    const { domNodes, cleanupDomNodes, listen, unlisten } = ctx;
 
     for (let i = 0; i < count; i++) {
         const off = DOM_CMD_HEADER_SIZE + i * DOM_CMD_RECORD_SIZE;
@@ -212,10 +221,18 @@ export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): vo
                 parent.textContent = "";
                 break;
             }
+            case DomOp_Listen:
+                listen(p0, p1);
+                break;
+            case DomOp_Unlisten:
+                unlisten(p0);
+                break;
             default:
                 break;
         }
     }
 
+    if (more) return;
     runAfterConnect(afterConnect);
+    afterConnect.length = 0;
 }

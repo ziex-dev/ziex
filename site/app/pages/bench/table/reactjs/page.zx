@@ -1,0 +1,13 @@
+// React baseline for the table benchmark (`index.tsx`, bundled by site/build.zig).
+// TABLE_BENCH_FRAMEWORKS=ziex,react test/e2e/specs/bench/table-perf.spec.ts compares them.
+
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <fragment @allocator={ctx.arena}>
+            <div id="root"></div>
+            <script type="module" src="/assets/bench/table/index.js"></script>
+        </fragment>
+    );
+}
+
+const zx = @import("zx");

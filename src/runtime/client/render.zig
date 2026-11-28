@@ -9,6 +9,7 @@ const ext = @import("window/extern.zig");
 const window = @import("window.zig");
 
 const reactivity = @import("reactivity.zig");
+const EventType = @import("event_type.zig").EventType;
 
 const is_wasm = window.is_wasm;
 
@@ -22,9 +23,7 @@ pub const VDOMTree = vdom;
 pub const VNode = vdom.VNode;
 pub const VElement = vdom.VElement;
 pub const PatchType = vdom.PatchType;
-pub const PatchData = vdom.PatchData;
 pub const Patch = vdom.Patch;
-pub const DiffError = vdom.DiffError;
 pub const areComponentsSameType = vdom.areComponentsSameType;
 /// Base path for the application, read from build options at comptime.
 pub const base_path: ?[]const u8 = app_opts.app_base_path;
@@ -35,24 +34,27 @@ pub const base_path: ?[]const u8 = app_opts.app_base_path;
 pub fn applyPatches(
     allocator: zx.Allocator,
     client: anytype, // *Client
-    patches: std.ArrayList(Patch),
+    patches: []const Patch,
     options: RenderOptions,
 ) !void {
     dom_parent_cache = null;
     defer dom_parent_cache = null;
-    for (patches.items) |patch| switch (patch.data) {
-        .UPDATE => |data| {
-            var attr_iter = data.attributes.iterator();
-            while (attr_iter.next()) |entry| setAttrOrProp(data.vnode_id, entry.key_ptr.*, entry.value_ptr.*);
-            for (data.removed_attributes.items) |name| {
+    for (patches) |patch| switch (patch) {
+        .update => |data| {
+            for (data.attributes) |attr| setAttrOrProp(data.vnode_id, attr.name, attr.value);
+            for (data.removed_attributes) |name| {
                 dom_cmd.removeAttr(data.vnode_id, name);
                 // Reset the live property too (e.g. unchecking a checkbox).
                 if (isDomProperty(name)) dom_cmd.setProp(data.vnode_id, name, "false");
             }
+            if (data.handlers_changed) if (client.getVElementById(data.vnode_id)) |vnode| {
+                dom_cmd.unlisten(data.vnode_id);
+                listenHandlers(data.vnode_id, vnode.component.element);
+            };
         },
-        .TEXT => |data| dom_cmd.setNodeValue(data.vnode_id, data.new_text),
-        .RAW_HTML => |data| dom_cmd.setInnerHtml(data.vnode_id, data.html),
-        .CLEAR => |data| {
+        .text => |data| dom_cmd.setNodeValue(data.vnode_id, data.new_text),
+        .raw_html => |data| dom_cmd.setInnerHtml(data.vnode_id, data.html),
+        .clear => |data| {
             const parent = client.getVElementById(data.vnode_id) orelse continue;
             // A `{for}` list is a fragment, usually all its DOM parent holds.
             const exclusive = if (isFragment(parent.component)) exclusiveDomParent(client, parent.id) else parent.id;
@@ -69,7 +71,7 @@ pub fn applyPatches(
             }
             parent.children.clearRetainingCapacity();
         },
-        .PLACEMENT => |data| {
+        .placement => |data| {
             const parent = client.getVElementById(data.parent_id) orelse continue;
             const index = if (data.reference_id) |ref|
                 indexOfChild(parent, ref) orelse parent.children.items.len
@@ -79,7 +81,7 @@ pub fn applyPatches(
             insertDomRoots(data.vnode, resolveDomParentId(client, data.parent_id), insertReference(client, parent, index));
             try parent.children.insert(allocator, index, data.vnode);
         },
-        .MOVE => |data| {
+        .move => |data| {
             const parent = client.getVElementById(data.parent_id) orelse continue;
             const from = indexOfChild(parent, data.vnode_id) orelse continue;
             const moved = parent.children.orderedRemove(from);
@@ -87,7 +89,7 @@ pub fn applyPatches(
             insertDomRoots(moved, resolveDomParentId(client, data.parent_id), insertReference(client, parent, index));
             try parent.children.insert(allocator, index, moved);
         },
-        .DELETION => |data| {
+        .deletion => |data| {
             const parent = client.getVElementById(data.parent_id) orelse continue;
             const index = indexOfChild(parent, data.vnode_id) orelse continue;
             const vnode = parent.children.orderedRemove(index);
@@ -95,7 +97,7 @@ pub fn applyPatches(
             client.unregisterVElement(vnode, false);
             vnode.deinit(allocator);
         },
-        .REPLACE => |data| {
+        .replace => |data| {
             const parent = client.getVElementById(data.parent_id) orelse continue;
             const index = indexOfChild(parent, data.old_vnode_id) orelse continue;
             const old = parent.children.items[index];
@@ -163,25 +165,55 @@ pub fn eachDomRoot(vnode: *const VNode, ctx: anytype, comptime f: fn (@TypeOf(ct
     }
 }
 
-/// Context stored on the heap so formActionCallback can find the form by vnode_id.
-/// When `bound_states` is non-empty the submission is stateful: bound state values
-/// are serialised, sent as `__$states`, and the response updates those states.
-const FormActionCtx = struct {
-    vnode_id: u64,
-    action_id: u32 = 1,
-    bound_states: []const zx.EventHandler.Bound = &.{},
-    pending_state: ?*anyopaque = null,
-    on_settle: ?*const fn (zx.ActionHandle.Outcome) void = null,
-    reset_policy: zx.ActionHandle.Reset = .none,
+pub const Handler = union(enum) {
+    handler: zx.EventHandler,
+    /// A form's server action, run as its `submit` handler.
+    form_action: zx.EventHandler,
 };
 
+/// The handler `element` has for `event_type`: an `on*` attribute first, then for
+/// forms the `action={...}` handler on submit.
+pub fn handlerFor(element: zx.Element, event_type: EventType) ?Handler {
+    const attrs = element.attributes orelse return null;
+    for (attrs) |attr| {
+        const handler = attr.handler orelse continue;
+        if (EventType.fromAttributeName(attr.name) == event_type) return .{ .handler = handler.* };
+    }
+    if (event_type != .submit or element.tag != .form) return null;
+    for (attrs) |attr| {
+        const handler = attr.handler orelse continue;
+        if (handler.action_fn != null) return .{ .form_action = handler.* };
+        if (std.mem.eql(u8, attr.name, "action")) return .{ .handler = handler.* };
+    }
+    return null;
+}
+
+/// Tell JS which events `element` handles, so delegation dispatches them here.
+fn listenHandlers(vnode_id: u64, element: zx.Element) void {
+    const attrs = element.attributes orelse return;
+    var listened: std.EnumSet(EventType) = .empty;
+    for (attrs) |attr| {
+        const handler = attr.handler orelse continue;
+        if (EventType.fromAttributeName(attr.name)) |event_type| listened.insert(event_type);
+        if (element.tag == .form and (handler.action_fn != null or std.mem.eql(u8, attr.name, "action"))) listened.insert(.submit);
+    }
+    var it = listened.iterator();
+    while (it.next()) |event_type| dom_cmd.listen(vnode_id, @backingInt(event_type));
+}
+
 /// Callback context for form action responses (state round-trip and/or settle).
-const FormActionCallbackCtx = struct {
+const FormActionReply = struct {
     vnode_id: u64,
-    bound_states: []const zx.EventHandler.Bound,
-    pending_state: ?*anyopaque = null,
-    on_settle: ?*const fn (zx.ActionHandle.Outcome) void = null,
-    reset_policy: zx.ActionHandle.Reset = .none,
+    /// Owned copy: the handler's states live in a render arena.
+    bound_states: []zx.EventHandler.Bound,
+    pending_state: ?*anyopaque,
+    on_settle: ?*const fn (zx.ActionHandle.Outcome) void,
+    reset_policy: zx.ActionHandle.Reset,
+
+    fn deinit(self: *FormActionReply) void {
+        zx.allocator.free(self.bound_states);
+        zx.allocator.destroy(self);
+    }
 };
 
 fn pendingFromOpaque(ptr: *anyopaque) *reactivity.State(bool) {
@@ -190,102 +222,92 @@ fn pendingFromOpaque(ptr: *anyopaque) *reactivity.State(bool) {
 
 /// Called when a form action response arrives; applies state updates and settle UX.
 fn onFormActionResponse(ctx_ptr: *anyopaque, result: zx.http.Client.Error!zx.http.Client.Result) void {
-    const cb_ctx: *FormActionCallbackCtx = @ptrCast(@alignCast(ctx_ptr));
-    defer zx.allocator.destroy(cb_ctx);
+    const reply: *FormActionReply = @ptrCast(@alignCast(ctx_ptr));
+    defer reply.deinit();
 
     const outcome: zx.ActionHandle.Outcome = blk: {
         const resp = result catch break :blk .err;
         if (resp.status.class() != .success) break :blk .err;
-
-        if (cb_ctx.bound_states.len > 0 and resp.body.len > 0) {
-            const states = zx.util.zxon.parse([]const []const u8, zx.allocator, resp.body, .{}) catch break :blk .err;
-            for (states, 0..) |state_json, i| {
-                if (i >= cb_ctx.bound_states.len) break;
-                const bs = cb_ctx.bound_states[i];
-                bs.applyJson(bs.state_ptr, state_json);
-            }
+        if (reply.bound_states.len > 0 and resp.body.len > 0) {
+            var arena: std.heap.ArenaAllocator = .init(zx.allocator);
+            defer arena.deinit();
+            const states = zx.util.zxon.parse([]const []const u8, arena.allocator(), resp.body, .{}) catch break :blk .err;
+            const n = @min(states.len, reply.bound_states.len);
+            for (reply.bound_states[0..n], states[0..n]) |bs, json| bs.applyJson(bs.state_ptr, json);
         }
         break :blk .ok;
     };
 
-    if (cb_ctx.pending_state) |ps| {
-        pendingFromOpaque(ps).set(false);
-    }
-
-    const should_reset = switch (cb_ctx.reset_policy) {
+    if (reply.pending_state) |ps| pendingFromOpaque(ps).set(false);
+    const should_reset = switch (reply.reset_policy) {
         .none => false,
         .on_success => outcome == .ok,
         .on_complete => true,
     };
-    if (should_reset) {
-        ext._formReset(cb_ctx.vnode_id);
-    }
-
-    if (cb_ctx.on_settle) |settle| {
-        settle(outcome);
-    }
+    if (should_reset) ext._formReset(reply.vnode_id);
+    if (reply.on_settle) |settle| settle(outcome);
 }
 
-/// onsubmit handler for form elements that carry an action handler.
-/// Fire-and-forget when no states are bound and no settle UX is needed;
-/// async round-trip otherwise (so pending / reset / on_settle can complete).
+/// Submit form `vnode_id` to its server action. Fire-and-forget when no states are
+/// bound and no settle UX is needed; async round-trip otherwise (so pending /
+/// reset / on_settle can complete).
 ///
 /// Important: do not re-render (disable controls) until after JS builds
 /// `FormData` - disabled fields are omitted from multipart bodies.
-fn formActionCallback(ctx: *anyopaque, event: zx.client.Event) void {
+pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.client.Event) void {
     if (!is_wasm) return;
-    const form_ctx: *FormActionCtx = @ptrCast(@alignCast(ctx));
     event.preventDefault();
 
-    if (form_ctx.pending_state) |ps| {
+    if (handler.pending_state) |ps| {
         const pending = pendingFromOpaque(ps);
         if (pending.get()) return;
         // Mark in-flight without scheduleRender so inputs stay enabled for FormData.
         pending.value = true;
     }
 
-    const needs_settle = form_ctx.pending_state != null or
-        form_ctx.on_settle != null or
-        form_ctx.reset_policy != .none;
-
-    if (form_ctx.bound_states.len == 0 and !needs_settle) {
-        ext._submitFormAction(form_ctx.vnode_id, form_ctx.action_id);
+    const needs_settle = handler.pending_state != null or handler.on_settle != null or handler.reset_policy != .none;
+    if (handler.bound_states.len == 0 and !needs_settle) {
+        ext._submitFormAction(vnode_id, handler.handler_id);
         return;
     }
 
-    // Serialise bound-state values → JSON array → __$states field (may be `[]`).
-    const alloc = zx.allocator;
-    var states_list = std.ArrayList([]const u8).empty;
-    for (form_ctx.bound_states) |bs| {
-        states_list.append(alloc, bs.getJson(alloc, bs.state_ptr)) catch {};
-    }
-    var aw = std.Io.Writer.Allocating.init(alloc);
-    zx.util.zxon.serialize(states_list.items, &aw.writer, .{}) catch {};
+    const gpa = zx.allocator;
+    const reply = blk: {
+        const reply = gpa.create(FormActionReply) catch break :blk null;
+        const bound_states = gpa.dupe(zx.EventHandler.Bound, handler.bound_states) catch {
+            gpa.destroy(reply);
+            break :blk null;
+        };
+        reply.* = .{
+            .vnode_id = vnode_id,
+            .bound_states = bound_states,
+            .pending_state = handler.pending_state,
+            .on_settle = handler.on_settle,
+            .reset_policy = handler.reset_policy,
+        };
+        break :blk reply;
+    } orelse {
+        if (handler.pending_state) |ps| pendingFromOpaque(ps).set(false);
+        return;
+    };
+
+    // Bound-state values → JSON array → `__$states` field (may be `[]`).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const states = a.alloc([]const u8, handler.bound_states.len) catch return reply.deinit();
+    for (handler.bound_states, states) |bs, *json| json.* = bs.getJson(a, bs.state_ptr);
+    var aw = std.Io.Writer.Allocating.init(a);
+    zx.util.zxon.serialize(states, &aw.writer, .{}) catch return reply.deinit();
     const states_json = aw.written();
 
-    const cb_ctx = alloc.create(FormActionCallbackCtx) catch {
-        if (form_ctx.pending_state) |ps| pendingFromOpaque(ps).set(false);
-        return;
-    };
-    cb_ctx.* = .{
-        .vnode_id = form_ctx.vnode_id,
-        .bound_states = form_ctx.bound_states,
-        .pending_state = form_ctx.pending_state,
-        .on_settle = form_ctx.on_settle,
-        .reset_policy = form_ctx.reset_policy,
-    };
-
-    const client_fetch = @import("fetch.zig");
-    // On failure the callback has already run and released `cb_ctx`.
-    const fetch_id = client_fetch.register(alloc, @ptrCast(cb_ctx), onFormActionResponse) orelse return;
+    // On failure the callback has already run and released `reply`.
+    const fetch_id = @import("fetch.zig").register(gpa, @ptrCast(reply), onFormActionResponse) orelse return;
     // FormData is built synchronously inside this extern while inputs are still enabled.
-    ext._submitFormActionAsync(form_ctx.vnode_id, form_ctx.action_id, states_json.ptr, states_json.len, fetch_id);
+    ext._submitFormActionAsync(vnode_id, handler.handler_id, states_json.ptr, states_json.len, fetch_id);
 
     // Now flip pending UI (disabled / "Adding…").
-    if (form_ctx.pending_state) |ps| {
-        const pending = pendingFromOpaque(ps);
-        reactivity.scheduleRender(pending.component_id);
-    }
+    if (handler.pending_state) |ps| reactivity.scheduleRender(pendingFromOpaque(ps).component_id);
 }
 
 /// Build DOM nodes for a vnode subtree and register every vnode with `client`.
@@ -327,17 +349,15 @@ fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: 
     } else {
         dom_cmd.createElement(@backingInt(zx.ElementTag.div), vnode.id);
     }
-    if (elem.attributes) |attrs| try setAttributes(allocator, client, vnode.id, elem.tag, attrs, base);
+    try setAttributes(allocator, vnode.id, elem, base);
 
     // @escaping={.none}: text children are raw HTML and get no DOM nodes of their own.
     if (elem.escaping == .none) {
-        var aw = std.Io.Writer.Allocating.init(allocator);
-        defer aw.deinit();
+        var aw = std.Io.Writer.Allocating.init(dom_cmd.stringAllocator() orelse allocator);
         for (vnode.children.items) |child| {
             if (child.component == .text) try aw.writer.writeAll(child.component.text);
         }
-        // Copied: must outlive `aw` until the DomCmd flush.
-        dom_cmd.setInnerHtml(vnode.id, try dom_cmd.dupeActive(allocator, aw.written()));
+        dom_cmd.setInnerHtml(vnode.id, aw.written());
         for (vnode.children.items) |child| client.registerVElement(child);
         return;
     }
@@ -347,55 +367,26 @@ fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: 
     }
 }
 
-/// Set DOM attributes; on forms, also route `submit` to the action handler.
-fn setAttributes(
-    allocator: zx.Allocator,
-    client: anytype,
-    vnode_id: u64,
-    tag: zx.ElementTag,
-    attrs: []const zx.Element.Attribute,
-    base: ?[]const u8,
-) !void {
+fn setAttributes(allocator: zx.Allocator, vnode_id: u64, element: zx.Element, base: ?[]const u8) !void {
+    const attrs = element.attributes orelse return;
     const prefix = if (base) |bp| html_util.normalizeBasePathForPrefixing(bp) else null;
-    var server_action: ?zx.EventHandler = null;
-    var client_action: ?zx.EventHandler = null;
     var has_method = false;
-
+    var has_server_action = false;
     for (attrs) |attr| {
         if (attr.handler) |handler| {
-            if (handler.action_fn != null) {
-                server_action = handler;
-            } else if (std.mem.eql(u8, attr.name, "action")) {
-                client_action = handler;
-            }
+            has_server_action = has_server_action or handler.action_fn != null;
             continue;
         }
         if (std.mem.eql(u8, attr.name, "key")) continue;
         if (std.mem.eql(u8, attr.name, "method")) has_method = true;
         setAttrOrProp(vnode_id, attr.name, try withBasePath(allocator, prefix, attr.name, attr.value orelse ""));
     }
-
-    if (tag != .form) return;
-    const submit = @import("Client.zig").EventType.submit;
-    if (server_action) |handler| {
-        // Like Next.js: server action forms post multipart.
-        if (!has_method) {
-            dom_cmd.setAttr(vnode_id, "method", "post");
-            dom_cmd.setAttr(vnode_id, "enctype", "multipart/form-data");
-        }
-        const form_ctx = allocator.create(FormActionCtx) catch return;
-        form_ctx.* = .{
-            .vnode_id = vnode_id,
-            .action_id = handler.handler_id,
-            .bound_states = handler.bound_states,
-            .pending_state = handler.pending_state,
-            .on_settle = handler.on_settle,
-            .reset_policy = handler.reset_policy,
-        };
-        client.registerHandler(vnode_id, submit, .{ .callback = &formActionCallback, .context = @ptrCast(form_ctx) });
-    } else if (client_action) |handler| {
-        client.registerHandler(vnode_id, submit, handler);
+    // Like Next.js: server action forms post multipart.
+    if (element.tag == .form and has_server_action and !has_method) {
+        dom_cmd.setAttr(vnode_id, "method", "post");
+        dom_cmd.setAttr(vnode_id, "enctype", "multipart/form-data");
     }
+    listenHandlers(vnode_id, element);
 }
 
 /// `href`/`src`/`action` paths get the app's base path prepended.
@@ -403,8 +394,7 @@ fn withBasePath(allocator: zx.Allocator, prefix: ?[]const u8, name: []const u8, 
     const bp = prefix orelse return val;
     const prefixable = std.mem.eql(u8, name, "href") or std.mem.eql(u8, name, "src") or std.mem.eql(u8, name, "action");
     if (!prefixable or !html_util.shouldPrefixPathWithBasePath(bp, val)) return val;
-    // Owned by the DomCmd buffer until flush.
-    return dom_cmd.takeOwnedActive(try std.mem.concat(allocator, u8, &.{ bp, val }));
+    return std.mem.concat(dom_cmd.stringAllocator() orelse allocator, u8, &.{ bp, val });
 }
 
 fn isDomProperty(name: []const u8) bool {

@@ -228,12 +228,6 @@ export class ZxBridge extends ZxBridgeCore {
             ...base,
             __zx: {
                 ...base.__zx,
-                _registerEventHandler: (vnodeId: bigint, eventTypeId: number) => {
-                    bridgeRef[0]?.registerEventHandler(Number(vnodeId), eventTypeId);
-                },
-                _clearEventHandlers: (vnodeId: bigint) => {
-                    bridgeRef[0]?.clearEventHandlers(Number(vnodeId));
-                },
                 // WebSocket API
                 _wsConnect: (
                     wsId: bigint,
@@ -254,6 +248,8 @@ export class ZxBridge extends ZxBridgeCore {
                     flushDomCmds(ptr, len, {
                         domNodes,
                         cleanupDomNodes,
+                        listen: (id, eventTypeId) => bridgeRef[0]?.registerEventHandler(id, eventTypeId),
+                        unlisten: (id) => bridgeRef[0]?.clearEventHandlers(id),
                     });
                 },
                 _getLocationHref: (bufPtr: number, bufLen: number): number => {

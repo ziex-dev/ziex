@@ -43,7 +43,7 @@ pub fn build(b: *std.Build) !void {
             .build = .enabled,
         },
         .wasm = .{
-            .optimize = if (optimize == .debug) null else .small,
+            .optimize = if (optimize == .debug) .small else .small,
         },
     };
 
@@ -381,6 +381,30 @@ pub fn build(b: *std.Build) !void {
         });
         install_editor.step.name = "install playground editor";
         b.default_step.dependOn(&install_editor.step);
+    }
+
+    // React twins of the /bench benchmarks (CSR rows at /bench/react, table at /bench/table/reactjs).
+    for ([_][2][]const u8{
+        .{ "app/pages/bench/react/react.tsx", "static/assets/bench" },
+        .{ "app/pages/bench/table/reactjs/index.tsx", "static/assets/bench/table" },
+    }) |entry| {
+        const react_bench = esbuild.addBuild(b, .{
+            .name = "bench_react",
+            .config = .{
+                .entrypoints = &.{b.path(entry[0])},
+                .format = .esm,
+                .platform = .browser,
+                .minify = true,
+                .define = &.{.{ .key = "process.env.NODE_ENV", .value = "\"production\"" }},
+            },
+        });
+        const install_react_bench = b.addInstallDirectory(.{
+            .source_dir = react_bench.dir,
+            .install_dir = .prefix,
+            .install_subdir = entry[1],
+        });
+        install_react_bench.step.name = "install react bench";
+        b.default_step.dependOn(&install_react_bench.step);
     }
 
     if (true) {

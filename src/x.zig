@@ -199,6 +199,12 @@ const Context = struct {
         return text;
     }
 
+    fn boxHandler(self: *Context, handler: zx.EventHandler) *const zx.EventHandler {
+        const boxed = self.getAlloc().create(zx.EventHandler) catch @panic("OOM");
+        boxed.* = handler;
+        return boxed;
+    }
+
     /// Create an attribute with type-aware value handling
     /// Returns null for values that should omit the attribute (false booleans, null optionals)
     ///
@@ -233,7 +239,7 @@ const Context = struct {
                         if (src) |s| {
                             handler.stampId(self.getAlloc(), comptime Id.extendId(null, s, 0));
                         }
-                        break :blk .{ .name = name, .handler = handler };
+                        break :blk .{ .name = name, .handler = self.boxHandler(handler) };
                     }
                 }
                 @compileError("Unsupported pointer type for attribute: " ++ @typeName(T));
@@ -272,7 +278,7 @@ const Context = struct {
                 if (src) |s| {
                     handler.stampId(self.getAlloc(), comptime Id.extendId(null, s, 0));
                 }
-                break :blk .{ .name = name, .handler = handler };
+                break :blk .{ .name = name, .handler = self.boxHandler(handler) };
             },
             // Pre-built event handlers (e.g. from ctx.bind(...)) and ctx.action handles
             .@"struct" => if (T == zx.EventHandler) blk: {
@@ -280,13 +286,13 @@ const Context = struct {
                 if (src) |s| {
                     handler.stampId(self.getAlloc(), comptime Id.extendId(null, s, 0));
                 }
-                break :blk .{ .name = name, .handler = handler };
+                break :blk .{ .name = name, .handler = self.boxHandler(handler) };
             } else if (T == zx.ActionHandle) blk: {
                 var handler = val.handler;
                 if (src) |s| {
                     handler.stampId(self.getAlloc(), comptime Id.extendId(null, s, 0));
                 }
-                break :blk .{ .name = name, .handler = handler };
+                break :blk .{ .name = name, .handler = self.boxHandler(handler) };
             } else if (comptime @hasDecl(T, "format")) blk: {
                 const allocator = self.getAlloc();
                 const str = allocator.print("{f}", .{val}) catch @panic("OOM");
@@ -572,7 +578,7 @@ const Context = struct {
         // On Browser (already on the client), skip the island wrapper - just render
         // the component directly as a component_fn.
         if (options.client != null and zx.platform.role == .client) {
-            return .{ .component_fn = comp_fn };
+            return comp_fn.toComponent();
         }
         if (options.client) |client_opts| {
             const name_copy = allocator.alloc(u8, client_opts.name.len) catch @panic("OOM");
@@ -604,10 +610,10 @@ const Context = struct {
                 .id = id_copy,
                 .props = hydrate_props,
             };
-            return .{ .component_fn = comp_fn };
+            return comp_fn.toComponent();
         }
 
-        return .{ .component_fn = comp_fn };
+        return comp_fn.toComponent();
     }
 
     /// Allocates a Component and returns a pointer to it (used for @fallback)

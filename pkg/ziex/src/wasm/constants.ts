@@ -27,6 +27,10 @@ export const DomOp_InsertBefore = 10;
 export const DomOp_RemoveChild = 11;
 export const DomOp_ReplaceChild = 12;
 export const DomOp_ClearChildren = 13;
+export const DomOp_Listen = 14;
+export const DomOp_Unlisten = 15;
+/** Header flag: more records follow in this render. */
+export const DOM_CMD_FLAG_MORE = 1;
 
 // --- Host→guest `__zx_cb` type ids (must match `HostMsg` in src/runtime/wasm/host.zig) ---
 export const CallbackType_Event = 0;

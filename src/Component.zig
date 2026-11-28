@@ -14,7 +14,9 @@ pub const Component = union(enum) {
     none,
     text: []const u8,
     element: Element,
-    component_fn: ComponentFn,
+    /// Boxed: a `ComponentFn` is ~3× an `Element`, and every child slot and
+    /// vnode would otherwise pay for it.
+    component_fn: *const ComponentFn,
 
     pub const ComponentFn = struct {
         pub const Caller = *const fn (data: ?*const anyopaque, allocator: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component;
@@ -142,7 +144,12 @@ pub const Component = union(enum) {
                         // Reset slot counters on every call so hooks run in stable order.
                         if (@hasField(CtxType, "_internal")) {
                             ctx_ptr._internal.state_idx = 0;
-                            if (owner_id) |oid| ctx_ptr._internal.component_id = oid;
+                            if (@hasField(@FieldType(CtxType, "_internal"), "action_idx")) ctx_ptr._internal.action_idx = 0;
+                            if (owner_id) |oid| {
+                                // Valid only during the call; `bind` copies it when needed.
+                                ctx_ptr._internal.component_id = oid;
+                                if (@hasField(@FieldType(CtxType, "_internal"), "id_owned")) ctx_ptr._internal.id_owned = false;
+                            }
                             if (@hasField(@FieldType(CtxType, "_internal"), "section")) ctx_ptr._internal.section = section;
                         }
                         if (io) |i| ctx_ptr.io = i;
@@ -209,6 +216,13 @@ pub const Component = union(enum) {
             };
         }
 
+        /// Box into `self.allocator` as a `Component`.
+        pub fn toComponent(self: ComponentFn) Component {
+            const boxed = self.allocator.create(ComponentFn) catch @panic("OOM");
+            boxed.* = self;
+            return .{ .component_fn = boxed };
+        }
+
         pub fn call(self: ComponentFn) anyerror!Component {
             return self.vtable.call(self.data, self.allocator, null, null, null);
         }
@@ -248,11 +262,13 @@ pub const Component = union(enum) {
                     allocator.free(children);
                 }
                 if (elem.attributes) |attributes| {
+                    for (attributes) |attr| if (attr.handler) |h| allocator.destroy(h);
                     allocator.free(attributes);
                 }
             },
             .component_fn => |func| {
                 func.deinit();
+                func.allocator.destroy(func);
             },
             .none => {},
             .text => {},
@@ -273,7 +289,8 @@ pub const Element = struct {
     pub const Attribute = struct {
         name: []const u8,
         value: ?[]const u8 = null,
-        handler: ?zx.EventHandler = null,
+        /// Boxed: most attributes have none, and every attribute would pay for it.
+        handler: ?*const zx.EventHandler = null,
     };
 
     tag: ElementTag,

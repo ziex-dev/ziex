@@ -31,7 +31,7 @@ pub fn namedBoundary(allocator: Allocator, name: []const u8, child: zx.Component
             return ctx.children orelse .none;
         }
     };
-    return .{ .component_fn = zx.Component.ComponentFn.init(Boundary.render, name, allocator, .{ .children = child }) };
+    return zx.Component.ComponentFn.init(Boundary.render, name, allocator, .{ .children = child }).toComponent();
 }
 
 pub const ComponentSerializable = struct {
@@ -280,7 +280,7 @@ pub const ComponentSerializable = struct {
         return try allocator.print("{d}s", .{secs});
     }
 
-    fn serializeComponentBuiltins(allocator: Allocator, comp_fn: zx.Component.ComponentFn) !?[]const BuiltinSerializable {
+    fn serializeComponentBuiltins(allocator: Allocator, comp_fn: *const zx.Component.ComponentFn) !?[]const BuiltinSerializable {
         var list = std.ArrayList(BuiltinSerializable).empty;
         errdefer list.deinit(allocator);
 
@@ -336,7 +336,7 @@ pub const ComponentSerializable = struct {
         return try list.toOwnedSlice(allocator);
     }
 
-    fn serializeProps(allocator: Allocator, comp_fn: zx.Component.ComponentFn) !?[]const StateItem {
+    fn serializeProps(allocator: Allocator, comp_fn: *const zx.Component.ComponentFn) !?[]const StateItem {
         if (comptime builtin.optimize != .debug) return null;
         const json = comp_fn.dev.dump_props(allocator, comp_fn.data) orelse return null;
         return try stateItemsFromJson(allocator, json);

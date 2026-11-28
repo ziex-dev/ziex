@@ -15,10 +15,11 @@ test "same" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
-    try testing.expectEqual(@as(usize, 0), patches.items.len);
+    try testing.expectEqual(@as(usize, 0), patches.len);
 }
 
 test "replace tag" {
@@ -33,14 +34,15 @@ test "replace tag" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.REPLACE, patches.items[0].type);
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    try testing.expectEqual(.replace, std.meta.activeTag(patches[0]));
 
-    if (patches.items.len > 0) {
-        patches.items[0].data.REPLACE.new_vnode.deinit(allocator);
+    if (patches.len > 0) {
+        patches[0].replace.new_vnode.deinit(allocator);
     }
 }
 
@@ -53,11 +55,12 @@ test "root replace" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
     // Parent is null for root, so no REPLACE patch is appended.
-    try testing.expectEqual(@as(usize, 0), patches.items.len);
+    try testing.expectEqual(@as(usize, 0), patches.len);
 }
 
 test "text update" {
@@ -72,12 +75,13 @@ test "text update" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.TEXT, patches.items[0].type);
-    try testing.expectEqualStrings("World", patches.items[0].data.TEXT.new_text);
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    try testing.expectEqual(.text, std.meta.activeTag(patches[0]));
+    try testing.expectEqualStrings("World", patches[0].text.new_text);
 }
 
 test "attributes update" {
@@ -93,21 +97,18 @@ test "attributes update" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.UPDATE, patches.items[0].type);
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    try testing.expectEqual(.update, std.meta.activeTag(patches[0]));
 
-    var update_data = patches.items[0].data.UPDATE;
-    defer {
-        update_data.attributes.deinit();
-        update_data.removed_attributes.deinit(allocator);
-    }
+    const update_data = patches[0].update;
 
-    try testing.expectEqual(@as(usize, 2), update_data.attributes.count());
-    try testing.expectEqualStrings("app2", update_data.attributes.get("id").?);
-    try testing.expectEqualStrings("container", update_data.attributes.get("class").?);
+    try testing.expectEqual(@as(usize, 2), update_data.attributes.len);
+    try testing.expectEqualStrings("app2", attrValue(update_data.attributes, "id").?);
+    try testing.expectEqualStrings("container", attrValue(update_data.attributes, "class").?);
 }
 
 test "remove attr" {
@@ -121,21 +122,18 @@ test "remove attr" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.UPDATE, patches.items[0].type);
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    try testing.expectEqual(.update, std.meta.activeTag(patches[0]));
 
-    var update_data = patches.items[0].data.UPDATE;
-    defer {
-        update_data.attributes.deinit();
-        update_data.removed_attributes.deinit(allocator);
-    }
+    const update_data = patches[0].update;
 
-    try testing.expectEqual(@as(usize, 0), update_data.attributes.count());
-    try testing.expectEqual(@as(usize, 1), update_data.removed_attributes.items.len);
-    try testing.expectEqualStrings("class", update_data.removed_attributes.items[0]);
+    try testing.expectEqual(@as(usize, 0), update_data.attributes.len);
+    try testing.expectEqual(@as(usize, 1), update_data.removed_attributes.len);
+    try testing.expectEqualStrings("class", update_data.removed_attributes[0]);
 }
 
 test "placement" {
@@ -149,14 +147,15 @@ test "placement" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.PLACEMENT, patches.items[0].type);
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    try testing.expectEqual(.placement, std.meta.activeTag(patches[0]));
 
-    if (patches.items.len > 0) {
-        patches.items[0].data.PLACEMENT.vnode.deinit(allocator);
+    if (patches.len > 0) {
+        patches[0].placement.vnode.deinit(allocator);
     }
 }
 
@@ -171,12 +170,13 @@ test "deletion" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
     // Removing every child of an element is a single clear.
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.CLEAR, patches.items[0].type);
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    try testing.expectEqual(.clear, std.meta.activeTag(patches[0]));
 }
 
 fn keyedList(comptime keys: []const []const u8) zx.Component {
@@ -193,8 +193,13 @@ fn keyedList(comptime keys: []const []const u8) zx.Component {
 
 fn countPatches(patches: []const Patch, tag: zx.util.vdom.PatchType) usize {
     var n: usize = 0;
-    for (patches) |patch| n += @intFromBool(patch.type == tag);
+    for (patches) |patch| n += @intFromBool(patch == tag);
     return n;
+}
+
+fn attrValue(attrs: []const Patch.Attr, name: []const u8) ?[]const u8 {
+    for (attrs) |attr| if (std.mem.eql(u8, attr.name, name)) return attr.value;
+    return null;
 }
 
 test "keyed swap moves only the swapped rows" {
@@ -205,13 +210,14 @@ test "keyed swap moves only the swapped rows" {
     const b_id = tree.vtree.children.items[1].id;
     const e_id = tree.vtree.children.items[4].id;
 
-    var patches = try tree.diffWithComponent(allocator, keyedList(&.{ "a", "e", "c", "d", "b", "f" }));
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), keyedList(&.{ "a", "e", "c", "d", "b", "f" }));
 
-    try testing.expectEqual(@as(usize, 2), patches.items.len);
-    try testing.expectEqual(@as(usize, 2), countPatches(patches.items, .MOVE));
-    for (patches.items) |patch| {
-        const id = patch.data.MOVE.vnode_id;
+    try testing.expectEqual(@as(usize, 2), patches.len);
+    try testing.expectEqual(@as(usize, 2), countPatches(patches, .move));
+    for (patches) |patch| {
+        const id = patch.move.vnode_id;
         try testing.expect(id == b_id or id == e_id);
     }
 }
@@ -223,11 +229,12 @@ test "keyed move to end references no sibling" {
     defer tree.deinit(allocator);
     const a_id = tree.vtree.children.items[0].id;
 
-    var patches = try tree.diffWithComponent(allocator, keyedList(&.{ "b", "c", "a" }));
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), keyedList(&.{ "b", "c", "a" }));
 
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    const move = patches.items[0].data.MOVE;
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    const move = patches[0].move;
     try testing.expectEqual(a_id, move.vnode_id);
     try testing.expectEqual(@as(?u64, null), move.reference_id);
 }
@@ -239,16 +246,17 @@ test "keyed prepend places before the old first row" {
     defer tree.deinit(allocator);
     const a_id = tree.vtree.children.items[0].id;
 
-    var patches = try tree.diffWithComponent(allocator, keyedList(&.{ "x", "y", "a", "b" }));
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), keyedList(&.{ "x", "y", "a", "b" }));
     defer {
-        for (patches.items) |patch| if (patch.type == .PLACEMENT) patch.data.PLACEMENT.vnode.deinit(allocator);
-        patches.deinit(allocator);
+        for (patches) |patch| if (patch == .placement) patch.placement.vnode.deinit(allocator);
     }
 
     // Back to front: y goes before a, then x before y.
-    try testing.expectEqual(@as(usize, 2), patches.items.len);
-    const y = patches.items[0].data.PLACEMENT;
-    const x = patches.items[1].data.PLACEMENT;
+    try testing.expectEqual(@as(usize, 2), patches.len);
+    const y = patches[0].placement;
+    const x = patches[1].placement;
     try testing.expectEqual(@as(?u64, a_id), y.reference_id);
     try testing.expectEqual(@as(?u64, y.vnode.id), x.reference_id);
 }
@@ -273,24 +281,25 @@ test "conditional fragment preserves sibling vnodes" {
     const input_name_id = tree.vtree.children.items[2].id;
     const input_id_id = tree.vtree.children.items[3].id;
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
     defer {
-        for (patches.items) |patch| {
-            if (patch.type == .REPLACE) {
-                patch.data.REPLACE.new_vnode.deinit(allocator);
+        for (patches) |patch| {
+            if (patch == .replace) {
+                patch.replace.new_vnode.deinit(allocator);
             }
-            if (patch.type == .PLACEMENT) {
-                patch.data.PLACEMENT.vnode.deinit(allocator);
+            if (patch == .placement) {
+                patch.placement.vnode.deinit(allocator);
             }
         }
-        patches.deinit(allocator);
     }
 
     // Sibling inputs must not be replaced when a conditional fragment gains content.
-    for (patches.items) |patch| {
-        if (patch.type == .REPLACE) {
-            try testing.expect(patch.data.REPLACE.old_vnode_id != input_name_id);
-            try testing.expect(patch.data.REPLACE.old_vnode_id != input_id_id);
+    for (patches) |patch| {
+        if (patch == .replace) {
+            try testing.expect(patch.replace.old_vnode_id != input_name_id);
+            try testing.expect(patch.replace.old_vnode_id != input_id_id);
         }
     }
 
@@ -314,12 +323,13 @@ test "for-loop fragment clears all keyed children" {
     var tree = VDOMTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
-    defer patches.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
 
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.CLEAR, patches.items[0].type);
-    try testing.expectEqual(tree.vtree.children.items[0].id, patches.items[0].data.CLEAR.vnode_id);
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    try testing.expectEqual(.clear, std.meta.activeTag(patches[0]));
+    try testing.expectEqual(tree.vtree.children.items[0].id, patches[0].clear.vnode_id);
 }
 
 test "conditional fragment placement into empty slot" {
@@ -339,18 +349,19 @@ test "conditional fragment placement into empty slot" {
 
     const fragment_id = tree.vtree.children.items[0].id;
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
     defer {
-        for (patches.items) |patch| {
-            if (patch.type == .PLACEMENT) patch.data.PLACEMENT.vnode.deinit(allocator);
+        for (patches) |patch| {
+            if (patch == .placement) patch.placement.vnode.deinit(allocator);
         }
-        patches.deinit(allocator);
     }
 
-    try testing.expectEqual(@as(usize, 1), patches.items.len);
-    try testing.expectEqual(.PLACEMENT, patches.items[0].type);
-    try testing.expectEqual(fragment_id, patches.items[0].data.PLACEMENT.parent_id);
-    try testing.expectEqual(@as(usize, 0), patches.items[0].data.PLACEMENT.index);
+    try testing.expectEqual(@as(usize, 1), patches.len);
+    try testing.expectEqual(.placement, std.meta.activeTag(patches[0]));
+    try testing.expectEqual(fragment_id, patches[0].placement.parent_id);
+    try testing.expectEqual(@as(usize, 0), patches[0].placement.index);
 }
 
 test "if-without-else fragment to element uses placement not replace" {
@@ -374,27 +385,28 @@ test "if-without-else fragment to element uses placement not replace" {
     const fragment_id = tree.vtree.children.items[0].id;
     const msg_p_id = tree.vtree.children.items[1].id;
 
-    var patches = try tree.diffWithComponent(allocator, comp2);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), comp2);
     defer {
-        for (patches.items) |patch| {
-            switch (patch.type) {
-                .PLACEMENT => patch.data.PLACEMENT.vnode.deinit(allocator),
-                .REPLACE => patch.data.REPLACE.new_vnode.deinit(allocator),
+        for (patches) |patch| {
+            switch (patch) {
+                .placement => patch.placement.vnode.deinit(allocator),
+                .replace => patch.replace.new_vnode.deinit(allocator),
                 else => {},
             }
         }
-        patches.deinit(allocator);
     }
 
-    for (patches.items) |patch| {
-        try testing.expect(patch.type != .REPLACE);
+    for (patches) |patch| {
+        try testing.expect(patch != .replace);
     }
 
     var saw_deletion = false;
     var saw_placement = false;
-    for (patches.items) |patch| {
-        if (patch.type == .DELETION and patch.data.DELETION.vnode_id == fragment_id) saw_deletion = true;
-        if (patch.type == .PLACEMENT and patch.data.PLACEMENT.index == 0) saw_placement = true;
+    for (patches) |patch| {
+        if (patch == .deletion and patch.deletion.vnode_id == fragment_id) saw_deletion = true;
+        if (patch == .placement and patch.placement.index == 0) saw_placement = true;
     }
     try testing.expect(saw_deletion);
     try testing.expect(saw_placement);
@@ -417,23 +429,24 @@ test "keyed list prepend places new item without index-shifting reuse" {
     const a_id = tree.vtree.children.items[0].id;
     const b_id = tree.vtree.children.items[1].id;
 
-    var patches = try tree.diffWithComponent(allocator, list2);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), list2);
     defer {
-        for (patches.items) |patch| {
-            if (patch.type == .PLACEMENT) patch.data.PLACEMENT.vnode.deinit(allocator);
+        for (patches) |patch| {
+            if (patch == .placement) patch.placement.vnode.deinit(allocator);
         }
-        patches.deinit(allocator);
     }
 
     var placements: usize = 0;
     var placed_key: ?[]const u8 = null;
-    for (patches.items) |patch| {
-        try testing.expect(patch.type != .REPLACE);
-        try testing.expect(patch.type != .DELETION);
-        if (patch.type == .PLACEMENT) {
+    for (patches) |patch| {
+        try testing.expect(patch != .replace);
+        try testing.expect(patch != .deletion);
+        if (patch == .placement) {
             placements += 1;
-            placed_key = patch.data.PLACEMENT.vnode.key;
-            try testing.expectEqual(@as(usize, 0), patch.data.PLACEMENT.index);
+            placed_key = patch.placement.vnode.key;
+            try testing.expectEqual(@as(usize, 0), patch.placement.index);
         }
     }
     try testing.expectEqual(@as(usize, 1), placements);
@@ -454,7 +467,7 @@ test "keyed component_fn children preserve keys through resolve" {
         const vtable: zx.Component.ComponentFn.VTable = .{ .call = call, .destroy = destroy };
     };
 
-    const row_a = zx.Component{ .component_fn = .{
+    const row_a = zx.Component{ .component_fn = &.{
         .vtable = &Row.vtable,
         .data = null,
         .allocator = allocator,
@@ -462,7 +475,7 @@ test "keyed component_fn children preserve keys through resolve" {
         .key = "a",
         .id = .undef,
     } };
-    const row_b = zx.Component{ .component_fn = .{
+    const row_b = zx.Component{ .component_fn = &.{
         .vtable = &Row.vtable,
         .data = null,
         .allocator = allocator,
@@ -470,7 +483,7 @@ test "keyed component_fn children preserve keys through resolve" {
         .key = "b",
         .id = .undef,
     } };
-    const row_d = zx.Component{ .component_fn = .{
+    const row_d = zx.Component{ .component_fn = &.{
         .vtable = &Row.vtable,
         .data = null,
         .allocator = allocator,
@@ -490,22 +503,23 @@ test "keyed component_fn children preserve keys through resolve" {
     const a_id = tree.vtree.children.items[0].id;
     const b_id = tree.vtree.children.items[1].id;
 
-    var patches = try tree.diffWithComponent(allocator, tbody2);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), tbody2);
     defer {
-        for (patches.items) |patch| {
-            if (patch.type == .PLACEMENT) patch.data.PLACEMENT.vnode.deinit(allocator);
+        for (patches) |patch| {
+            if (patch == .placement) patch.placement.vnode.deinit(allocator);
         }
-        patches.deinit(allocator);
     }
 
     var placements: usize = 0;
-    for (patches.items) |patch| {
-        try testing.expect(patch.type != .REPLACE);
-        try testing.expect(patch.type != .DELETION);
-        if (patch.type == .PLACEMENT) {
+    for (patches) |patch| {
+        try testing.expect(patch != .replace);
+        try testing.expect(patch != .deletion);
+        if (patch == .placement) {
             placements += 1;
-            try testing.expectEqualStrings("d", patch.data.PLACEMENT.vnode.key.?);
-            try testing.expectEqual(@as(usize, 0), patch.data.PLACEMENT.index);
+            try testing.expectEqualStrings("d", patch.placement.vnode.key.?);
+            try testing.expectEqual(@as(usize, 0), patch.placement.index);
         }
     }
     try testing.expectEqual(@as(usize, 1), placements);
@@ -534,19 +548,20 @@ test "if before for list resolves insert reference to first list item" {
     const fragment_id = tree.vtree.children.items[1].id;
     const first_item_id = tree.vtree.children.items[2].children.items[0].id;
 
-    var patches = try tree.diffWithComponent(allocator, after);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), after);
     defer {
-        for (patches.items) |patch| {
-            if (patch.type == .PLACEMENT) patch.data.PLACEMENT.vnode.deinit(allocator);
+        for (patches) |patch| {
+            if (patch == .placement) patch.placement.vnode.deinit(allocator);
         }
-        patches.deinit(allocator);
     }
 
     var placement_index: ?usize = null;
     var saw_deletion = false;
-    for (patches.items) |patch| {
-        if (patch.type == .DELETION and patch.data.DELETION.vnode_id == fragment_id) saw_deletion = true;
-        if (patch.type == .PLACEMENT) placement_index = patch.data.PLACEMENT.index;
+    for (patches) |patch| {
+        if (patch == .deletion and patch.deletion.vnode_id == fragment_id) saw_deletion = true;
+        if (patch == .placement) placement_index = patch.placement.index;
     }
     try testing.expect(saw_deletion);
     try testing.expectEqual(@as(?usize, 1), placement_index);

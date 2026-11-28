@@ -44,6 +44,8 @@ const RowProps = struct { item: Item };
 
 fn Row(ctx: *zx.ComponentCtx(RowProps)) zx.Component {
     const is_selected = selected == ctx.props.item.id;
+    // The row's handlers read its id back from here.
+    _ = ctx.state(u32, ctx.props.item.id);
 
     return (
         <tr key={ctx.props.item.id} @allocator={ctx.allocator} class={if(is_selected) "danger" else ""}>
@@ -102,19 +104,15 @@ fn updateRows(_: *zx.client.Event) void {
     zx.client.rerender();
 }
 
-fn onSelect(ctx: *zx.client.Event.Stateful) void {
-    const item_state = ctx.state(Item);
-    const current = item_state.get();
-    selected = current.id;
+fn onSelect(e: *zx.client.Event.Stateful) void {
+    selected = e.state(u32).get();
+    zx.client.rerender();
 }
 
-fn onRemove(ctx: *zx.client.Event.Stateful) void {
-    const item_state = ctx.state(Item);
-    const item = item_state.get();
-    const id = item.id;
-
-    for (items.items, 0..) |itm, i| {
-        if (itm.id == id) {
+fn onRemove(e: *zx.client.Event.Stateful) void {
+    const id = e.state(u32).get();
+    for (items.items, 0..) |item, i| {
+        if (item.id == id) {
             _ = items.orderedRemove(i);
             break;
         }

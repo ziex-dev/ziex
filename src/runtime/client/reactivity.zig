@@ -10,52 +10,24 @@ fn getGlobalAllocator() std.mem.Allocator {
     return zx.allocator;
 }
 
-// Stateful handlers are rebuilt every render; they share one copy of their id.
-var interned_ids: std.StringHashMapUnmanaged(*const []const u8) = .empty;
-// Binds in one component come in a row, so most lookups repeat the last id.
-var last_interned: ?*const []const u8 = null;
-
-/// Stable copy of a component id (`ctx._internal.component_id` lives for one call).
-pub fn internComponentId(id: []const u8) *const []const u8 {
-    if (last_interned) |last| if (std.mem.eql(u8, last.*, id)) return last;
-    const gpa = getGlobalAllocator();
-    const gop = interned_ids.getOrPut(gpa, id) catch @panic("OOM");
-    if (!gop.found_existing) {
-        const box = gpa.create([]const u8) catch @panic("OOM");
-        box.* = gpa.dupe(u8, id) catch @panic("OOM");
-        gop.key_ptr.* = box.*;
-        gop.value_ptr.* = box;
-    }
-    last_interned = gop.value_ptr.*;
-    return gop.value_ptr.*;
-}
-
-const ComponentSubKey = struct {
-    component_id: []const u8,
-
-    const Context = struct {
-        pub fn hash(_: Context, k: ComponentSubKey) u64 {
-            var h = std.hash.Wyhash.init(0);
-            h.update(k.component_id);
-            return h.final();
-        }
-        pub fn eql(_: Context, a: ComponentSubKey, b: ComponentSubKey) bool {
-            return std.mem.eql(u8, a.component_id, b.component_id);
-        }
-    };
-};
-
-var component_subscriptions: std.HashMapUnmanaged(
-    ComponentSubKey,
-    void,
-    ComponentSubKey.Context,
-    std.hash_map.default_max_load_percentage,
-) = .empty;
-
-pub var active_component_id: ?[]const u8 = null;
-
-// Set when a render creates state; its initial value may live in the render arena.
+// Set when a render creates state whose initial value may live in the render arena.
 pub var state_created: bool = false;
+
+fn hasPointers(comptime T: type) bool {
+    return switch (@typeInfo(T)) {
+        .pointer => true,
+        .optional => |o| hasPointers(o.child),
+        .array => |a| hasPointers(a.child),
+        .error_union => |e| hasPointers(e.payload),
+        .@"struct" => |st| inline for (st.field_types) |F| {
+            if (hasPointers(F)) break true;
+        } else false,
+        .@"union" => |u| inline for (u.field_types) |F| {
+            if (hasPointers(F)) break true;
+        } else false,
+        else => false,
+    };
+}
 
 /// Key for the per-component per-slot state store.
 const StateKey = struct {
@@ -78,6 +50,7 @@ const StateKey = struct {
 /// Opaque blob of state with a serialization vtable for server event round-trips.
 const StateEntry = struct {
     ptr: *anyopaque,
+    destroy: *const fn (ptr: *anyopaque) void,
     /// Serialize current value to positional JSON. Only populated on WASM.
     getJson: *const fn (alloc: std.mem.Allocator, ptr: *anyopaque) []const u8 = &noopGetJson,
     /// Apply a positional JSON value back to the state (triggers re-render).
@@ -95,6 +68,35 @@ var state_store: std.HashMapUnmanaged(
     StateKey.Context,
     std.hash_map.default_max_load_percentage,
 ) = .empty;
+
+/// Every state key of a component instance, so unmounting can drop them together.
+var component_states: std.StringHashMapUnmanaged(std.ArrayList(StateKey)) = .empty;
+
+/// States of unmounted components. A handler may still hold one while the render
+/// it triggered unmounts its component, so they're freed at the next top-level
+/// render or event instead (`freeRetired`).
+var retired: std.ArrayList(struct { key: StateKey, entry: StateEntry }) = .empty;
+
+/// Retire the states of an unmounted component instance.
+pub fn dropComponentState(component_id: []const u8) void {
+    if (!is_wasm) return;
+    const gpa = getGlobalAllocator();
+    var kv = component_states.fetchRemove(component_id) orelse return;
+    defer kv.value.deinit(gpa);
+    for (kv.value.items) |key| {
+        const removed = state_store.fetchRemove(key) orelse continue;
+        retired.append(gpa, .{ .key = removed.key, .entry = removed.value }) catch removed.value.destroy(removed.value.ptr);
+    }
+}
+
+pub fn freeRetired() void {
+    const gpa = getGlobalAllocator();
+    for (retired.items) |r| {
+        r.entry.destroy(r.entry.ptr);
+        gpa.free(r.key.component_id);
+    }
+    retired.clearRetainingCapacity();
+}
 
 /// Slot base for `ctx.action` pending flags. Kept out of the normal
 /// `(1 << 20) + state_idx` range so pending is never round-tripped to the server.
@@ -161,13 +163,23 @@ pub fn State(comptime T: type) type {
                     return @ptrCast(@alignCast(entry.ptr));
                 }
 
-                state_created = true;
-                const state_ptr = try getGlobalAllocator().create(Self);
-                const id_copy = try getGlobalAllocator().dupe(u8, component_id);
+                // The initial value may point into this render's arena.
+                if (comptime hasPointers(T)) state_created = true;
+                const gpa = getGlobalAllocator();
+                const state_ptr = try gpa.create(Self);
+                const id_copy = try gpa.dupe(u8, component_id);
                 state_ptr.* = Self.init(initial, id_copy);
                 const stored_key = StateKey{ .component_id = id_copy, .slot = slot };
-                try state_store.put(getGlobalAllocator(), stored_key, .{
+                const slots = try component_states.getOrPut(gpa, id_copy);
+                if (!slots.found_existing) slots.value_ptr.* = .empty;
+                try slots.value_ptr.append(gpa, stored_key);
+                try state_store.put(gpa, stored_key, .{
                     .ptr = @ptrCast(state_ptr),
+                    .destroy = &struct {
+                        fn f(ptr: *anyopaque) void {
+                            getGlobalAllocator().destroy(@as(*Self, @ptrCast(@alignCast(ptr))));
+                        }
+                    }.f,
                     .getJson = &struct {
                         fn f(a: std.mem.Allocator, ptr: *anyopaque) []const u8 {
                             const s: *Self = @ptrCast(@alignCast(ptr));

@@ -1,0 +1,13 @@
+// React baseline for the CSR benchmark (`react.tsx`, bundled by site/build.zig).
+// CSR_BENCH_FRAMEWORKS=ziex,react test/e2e/specs/bench/csr-perf.spec.ts compares them.
+
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <fragment @allocator={ctx.arena}>
+            <div id="main"></div>
+            <script type="module" src="/assets/bench/react.js"></script>
+        </fragment>
+    );
+}
+
+const zx = @import("zx");

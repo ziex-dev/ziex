@@ -4,7 +4,6 @@ const testing = std.testing;
 const test_util = @import("./../util.zig");
 
 const VDOMTree = zx.util.vdom.VDOMTree;
-const Patch = zx.util.vdom.Patch;
 
 const ROW_COUNT: usize = 1000;
 /// Multiplier over local baseline (same style as SSR perf tests).
@@ -67,9 +66,8 @@ test "flaky: performance > csr" {
         const next = try buildTable(a, updated);
 
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var patches = try tree.diffWithComponent(a, next);
+        const patches = try tree.diffWithComponent(a, a, next);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        defer deinitPatches(a, &patches);
 
         const elapsed_ns: u64 = @intCast(end - start);
         const ms = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_ms;
@@ -77,10 +75,10 @@ test "flaky: performance > csr" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr update > {d:.2}ms | {f} ({d} patches)",
-            .{ ms, rate, patches.items.len },
+            .{ ms, rate, patches.len },
         );
         try expectLessThan(4.0 * BUDGET_MULT, ms);
-        try testing.expect(patches.items.len >= ROW_COUNT / 10);
+        try testing.expect(patches.len >= ROW_COUNT / 10);
     }
 
     // --- clear ---
@@ -95,9 +93,8 @@ test "flaky: performance > csr" {
 
         const empty = try buildTable(a, &[_]Item{});
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var patches = try tree.diffWithComponent(a, empty);
+        const patches = try tree.diffWithComponent(a, a, empty);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        defer deinitPatches(a, &patches);
 
         const elapsed_ns: u64 = @intCast(end - start);
         const ms = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_ms;
@@ -105,10 +102,11 @@ test "flaky: performance > csr" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr clear > {d:.2}ms | {f} ({d} patches)",
-            .{ ms, rate, patches.items.len },
+            .{ ms, rate, patches.len },
         );
         try expectLessThan(0.5 * BUDGET_MULT, ms);
-        try testing.expectEqual(@as(usize, ROW_COUNT), patches.items.len);
+        try testing.expectEqual(1, patches.len);
+        try testing.expectEqual(.clear, std.meta.activeTag(patches[0]));
     }
 
     // --- swap rows 1 and 998 ---
@@ -130,9 +128,8 @@ test "flaky: performance > csr" {
         const next = try buildTable(a, swapped);
 
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var patches = try tree.diffWithComponent(a, next);
+        const patches = try tree.diffWithComponent(a, a, next);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        defer deinitPatches(a, &patches);
 
         const elapsed_ns: u64 = @intCast(end - start);
         const ms = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_ms;
@@ -140,10 +137,10 @@ test "flaky: performance > csr" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr swap > {d:.2}ms | {f} ({d} patches)",
-            .{ ms, rate, patches.items.len },
+            .{ ms, rate, patches.len },
         );
         try expectLessThan(5.0 * BUDGET_MULT, ms);
-        try testing.expect(patches.items.len > 0);
+        try testing.expect(patches.len > 0);
     }
 
     // --- append 1000 onto 1000 ---
@@ -165,9 +162,8 @@ test "flaky: performance > csr" {
         const next = try buildTable(a, combined);
 
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var patches = try tree.diffWithComponent(a, next);
+        const patches = try tree.diffWithComponent(a, a, next);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        defer deinitPatches(a, &patches);
 
         const elapsed_ns: u64 = @intCast(end - start);
         const ms = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_ms;
@@ -175,10 +171,10 @@ test "flaky: performance > csr" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr append > {d:.2}ms | {f} ({d} patches)",
-            .{ ms, rate, patches.items.len },
+            .{ ms, rate, patches.len },
         );
         try expectLessThan(8.0 * BUDGET_MULT, ms);
-        try testing.expectEqual(@as(usize, ROW_COUNT), patches.items.len);
+        try testing.expectEqual(@as(usize, ROW_COUNT), patches.len);
     }
 }
 
@@ -238,9 +234,8 @@ test "flaky: performance > csr extreme" {
         const next = try buildTable(a, updated);
 
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var patches = try tree.diffWithComponent(a, next);
+        const patches = try tree.diffWithComponent(a, a, next);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        defer deinitPatches(a, &patches);
 
         const elapsed_ns: u64 = @intCast(end - start);
         const ms = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_ms;
@@ -248,10 +243,10 @@ test "flaky: performance > csr extreme" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr update 10k > {d:.2}ms | {f} ({d} patches)",
-            .{ ms, rate, patches.items.len },
+            .{ ms, rate, patches.len },
         );
         try expectLessThan(45.0 * BUDGET_MULT, ms);
-        try testing.expect(patches.items.len >= LARGE_ROW_COUNT / 10);
+        try testing.expect(patches.len >= LARGE_ROW_COUNT / 10);
     }
 
     // --- clear 10k ---
@@ -266,9 +261,8 @@ test "flaky: performance > csr extreme" {
 
         const empty = try buildTable(a, &[_]Item{});
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var patches = try tree.diffWithComponent(a, empty);
+        const patches = try tree.diffWithComponent(a, a, empty);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        defer deinitPatches(a, &patches);
 
         const elapsed_ns: u64 = @intCast(end - start);
         const ms = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_ms;
@@ -276,10 +270,11 @@ test "flaky: performance > csr extreme" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr clear 10k > {d:.2}ms | {f} ({d} patches)",
-            .{ ms, rate, patches.items.len },
+            .{ ms, rate, patches.len },
         );
         try expectLessThan(5.0 * BUDGET_MULT, ms);
-        try testing.expectEqual(@as(usize, LARGE_ROW_COUNT), patches.items.len);
+        try testing.expectEqual(1, patches.len);
+        try testing.expectEqual(.clear, std.meta.activeTag(patches[0]));
     }
 
     // --- swap on 10k ---
@@ -301,9 +296,8 @@ test "flaky: performance > csr extreme" {
         const next = try buildTable(a, swapped);
 
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var patches = try tree.diffWithComponent(a, next);
+        const patches = try tree.diffWithComponent(a, a, next);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        defer deinitPatches(a, &patches);
 
         const elapsed_ns: u64 = @intCast(end - start);
         const ms = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_ms;
@@ -311,10 +305,10 @@ test "flaky: performance > csr extreme" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr swap 10k > {d:.2}ms | {f} ({d} patches)",
-            .{ ms, rate, patches.items.len },
+            .{ ms, rate, patches.len },
         );
         try expectLessThan(55.0 * BUDGET_MULT, ms);
-        try testing.expect(patches.items.len > 0);
+        try testing.expect(patches.len > 0);
     }
 
     // --- append 1k onto 10k ---
@@ -336,9 +330,8 @@ test "flaky: performance > csr extreme" {
         const next = try buildTable(a, combined);
 
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var patches = try tree.diffWithComponent(a, next);
+        const patches = try tree.diffWithComponent(a, a, next);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        defer deinitPatches(a, &patches);
 
         const elapsed_ns: u64 = @intCast(end - start);
         const ms = @as(f64, @floatFromInt(elapsed_ns)) / std.time.ns_per_ms;
@@ -346,10 +339,10 @@ test "flaky: performance > csr extreme" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr append 1k→10k > {d:.2}ms | {f} ({d} patches)",
-            .{ ms, rate, patches.items.len },
+            .{ ms, rate, patches.len },
         );
         try expectLessThan(20.0 * BUDGET_MULT, ms);
-        try testing.expectEqual(@as(usize, ROW_COUNT), patches.items.len);
+        try testing.expectEqual(@as(usize, ROW_COUNT), patches.len);
     }
 }
 
@@ -475,21 +468,6 @@ fn attrs(allocator: std.mem.Allocator, pairs: []const struct { []const u8, []con
         out[i] = .{ .name = pair[0], .value = pair[1] };
     }
     return out;
-}
-
-fn deinitPatches(allocator: std.mem.Allocator, patches: *std.ArrayList(Patch)) void {
-    for (patches.items) |*patch| {
-        switch (patch.data) {
-            .UPDATE => |*u| {
-                u.attributes.deinit();
-                u.removed_attributes.deinit(allocator);
-            },
-            .PLACEMENT => |p| p.vnode.deinit(allocator),
-            .REPLACE => |r| r.new_vnode.deinit(allocator),
-            else => {},
-        }
-    }
-    patches.deinit(allocator);
 }
 
 fn expectLessThan(expected: f64, actual: f64) !void {

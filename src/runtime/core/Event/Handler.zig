@@ -273,21 +273,28 @@ pub fn client(comptime handler: anytype) Self {
     };
 }
 
-/// Stateful client handler: fn(*zx.client.Event.Stateful) void
-pub fn clientS(comptime handler: anytype, component_id: []const u8) Self {
+/// Stateful client handler: fn(*zx.client.Event.Stateful) void.
+/// `component_id` points into the component's render arena (see `ComponentCtx.bind`).
+pub fn clientS(comptime handler: anytype, component_id: *const []const u8) Self {
     const Wrap = struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
-            const p: *const []const u8 = @ptrCast(@alignCast(ctx));
+            var id_buf: [256]u8 = undefined;
             var e = event;
-            e._internal.component_id = p.*;
+            e._internal.component_id = copyId(&id_buf, ctx);
             var sf = zx.client.Event.Stateful{ .inner = &e };
             handler(&sf);
         }
     };
-    return .{
-        .callback = &Wrap.w,
-        .context = @ptrCast(@constCast(reactivity.internComponentId(component_id))),
-    };
+    return .{ .callback = &Wrap.w, .context = @ptrCast(@constCast(component_id)) };
+}
+
+/// A re-render inside a handler can recycle the arena the id lives in, so
+/// handlers work on a copy.
+fn copyId(buf: []u8, ctx: *anyopaque) []const u8 {
+    const id: *const []const u8 = @ptrCast(@alignCast(ctx));
+    if (id.len > buf.len) return id.*;
+    @memcpy(buf[0..id.len], id.*);
+    return buf[0..id.len];
 }
 
 /// Stateless server handler: fn(*zx.server.Event) void
@@ -353,21 +360,18 @@ pub fn actionClient(comptime handler: anytype) Self {
 }
 
 /// Stateful client form action: fn(*zx.client.Action.Stateful) void
-pub fn actionClientStateful(comptime handler: anytype, component_id: []const u8) Self {
+pub fn actionClientStateful(comptime handler: anytype, component_id: *const []const u8) Self {
     const Wrap = struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
             event.preventDefault();
-            const p: *const []const u8 = @ptrCast(@alignCast(ctx));
+            var id_buf: [256]u8 = undefined;
             var action_ctx = zx.client.Action.fromEvent(event, getGlobalAllocator());
-            action_ctx._internal.component_id = p.*;
+            action_ctx._internal.component_id = copyId(&id_buf, ctx);
             var sf = zx.client.Action.Stateful{ .inner = &action_ctx };
             handler(&sf);
         }
     };
-    return .{
-        .callback = &Wrap.w,
-        .context = @ptrCast(@constCast(reactivity.internComponentId(component_id))),
-    };
+    return .{ .callback = &Wrap.w, .context = @ptrCast(@constCast(component_id)) };
 }
 
 /// Stateful action handler: fn(*zx.server.Action.Stateful) void (auto-binds states from component)
@@ -498,92 +502,59 @@ pub fn init(
 pub fn actionHandler(ctx: *anyopaque, event: zx.client.Event) void {
     if (!is_wasm) return;
     event.preventDefault();
-    var handler_id: u32 = 0;
-    const bound_states: []const Bound = if (@intFromPtr(ctx) == 1)
-        &.{}
-    else blk: {
-        const ec: *Context = @ptrCast(@alignCast(ctx));
-        handler_id = ec.handler_id;
-        break :blk ec.bound_states;
-    };
-
-    var id_buf: [16]u8 = undefined;
-    const id_str = std.mem.print(&id_buf, "{d}", .{handler_id}) catch "0";
-    const headers = [_]zx.http.Header{
-        .{ .name = "Content-Type", .value = "application/json" },
-        .{ .name = Constants.action_header_name, .value = id_str },
-    };
-
-    if (bound_states.len > 0) {
-        var state_jsons = std.ArrayList([]const u8).empty;
-        for (bound_states) |bs| {
-            const json = bs.getJson(getGlobalAllocator(), bs.state_ptr);
-            state_jsons.append(getGlobalAllocator(), json) catch {};
-        }
-
-        var aw = std.Io.Writer.Allocating.init(getGlobalAllocator());
-        zx.util.zxon.serialize(state_jsons.items, &aw.writer, .{}) catch {};
-        const payload_buf = aw.written();
-
-        const cb_ctx = getGlobalAllocator().create(Context) catch return;
-        cb_ctx.* = .{ .bound_states = bound_states };
-        var page = pageClient();
-        page.fetchThen(.{ .url = "", .method = .POST, .headers = &headers, .payload = payload_buf }, cb_ctx, onEventResponse);
-    } else {
-        var page = pageClient();
-        page.fetchThen(.{ .url = "", .method = .GET, .headers = &headers, .payload = "{}" }, {}, onActionResponse);
-    }
+    const target = serverTarget(ctx);
+    sendToServer(Constants.action_header_name, target, null);
 }
 
 fn eventHandler(ctx: *anyopaque, event: zx.client.Event) void {
     if (comptime (!is_wasm)) return;
     event.preventDefault();
+    const target = serverTarget(ctx);
+    sendToServer(Constants.event_header_name, target, if (target.send_event_value) event.value() else null);
+}
 
-    var handler_id: u32 = 0;
-    const bound_states: []const Bound = if (@intFromPtr(ctx) == 1)
-        &.{}
-    else blk: {
-        const ec: *Context = @ptrCast(@alignCast(ctx));
-        handler_id = ec.handler_id;
-        break :blk ec.bound_states;
-    };
+/// What a server event/action handler sends. Stateless handlers have no `Context`.
+fn serverTarget(ctx: *anyopaque) Context {
+    if (@intFromPtr(ctx) == 1) return .{ .bound_states = &.{} };
+    const ec: *const Context = @ptrCast(@alignCast(ctx));
+    return ec.*;
+}
 
-    const send_event_value: bool = if (@intFromPtr(ctx) == 1) true else blk: {
-        const ec: *Context = @ptrCast(@alignCast(ctx));
-        break :blk ec.send_event_value;
-    };
-
-    var state_jsons = std.ArrayList([]const u8).empty;
-    for (bound_states) |bs| {
-        const json = bs.getJson(getGlobalAllocator(), bs.state_ptr);
-        state_jsons.append(getGlobalAllocator(), json) catch {};
-    }
+/// POST bound states (and, for events, the event value) to the current page;
+/// the response carries the states back. Request buffers only live for this call.
+fn sendToServer(header_name: []const u8, target: Context, event_value: ?[]const u8) void {
+    const is_event = std.mem.eql(u8, header_name, Constants.event_header_name);
+    var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
+    defer arena.deinit();
+    const a = arena.allocator();
 
     var id_buf: [16]u8 = undefined;
-    const id_str = std.mem.print(&id_buf, "{d}", .{handler_id}) catch "0";
     const headers = [_]zx.http.Header{
         .{ .name = "Content-Type", .value = "application/json" },
-        .{ .name = Constants.event_header_name, .value = id_str },
+        .{ .name = header_name, .value = std.mem.print(&id_buf, "{d}", .{target.handler_id}) catch "0" },
     };
 
-    const payload = Payload{
-        .value = if (send_event_value) event.value() else null,
-        .states = state_jsons.items,
-    };
-
-    var aw = std.Io.Writer.Allocating.init(getGlobalAllocator());
-    zx.util.zxon.serialize(payload, &aw.writer, .{}) catch {};
-    const payload_buf = aw.written();
-
-    if (bound_states.len > 0) {
-        const cb_ctx = getGlobalAllocator().create(Context) catch return;
-        cb_ctx.* = .{ .bound_states = bound_states };
+    // Stateless actions only notify the server.
+    if (!is_event and target.bound_states.len == 0) {
         var page = pageClient();
-        page.fetchThen(.{ .url = "", .method = .POST, .headers = &headers, .payload = payload_buf }, cb_ctx, onEventResponse);
-    } else {
-        var page = pageClient();
-        page.fetchThen(.{ .url = "", .method = .POST, .headers = &headers, .payload = payload_buf }, {}, onActionResponse);
+        return page.fetchThen(.{ .url = "", .method = .GET, .headers = &headers, .payload = "{}" }, {}, ignoreResponse);
     }
+
+    const states = a.alloc([]const u8, target.bound_states.len) catch return;
+    for (target.bound_states, states) |bs, *json| json.* = bs.getJson(a, bs.state_ptr);
+    var aw = std.Io.Writer.Allocating.init(a);
+    const serialized = if (is_event)
+        zx.util.zxon.serialize(Payload{ .value = event_value, .states = states }, &aw.writer, .{})
+    else
+        zx.util.zxon.serialize(states, &aw.writer, .{});
+    serialized catch return;
+    const request: zx.http.Client.FetchOptions = .{ .url = "", .method = .POST, .headers = &headers, .payload = aw.written() };
+
+    var page = pageClient();
+    if (target.bound_states.len == 0) return page.fetchThen(request, {}, ignoreResponse);
+    // The handler's states live in a render arena; the response may come later.
+    const pending = StateReply.create(target.bound_states) orelse return;
+    page.fetchThen(request, pending, StateReply.apply);
 }
 
 /// Client for requests back to the current page (`url = ""`), on the browser's `Io`.
@@ -591,18 +562,35 @@ fn pageClient() zx.http.Client {
     return .{ .io = zx.Io.Web.io(), .allocator = getGlobalAllocator() };
 }
 
-fn onActionResponse(_: void, _: zx.http.Client.Error!zx.http.Client.Result) void {}
+fn ignoreResponse(_: void, _: zx.http.Client.Error!zx.http.Client.Result) void {}
 
-fn onEventResponse(cb_ctx: *Context, result: zx.http.Client.Error!zx.http.Client.Result) void {
-    defer getGlobalAllocator().destroy(cb_ctx);
+/// Owns a copy of the bound states until the server's reply is applied to them.
+const StateReply = struct {
+    bound_states: []Bound,
 
-    const resp = result catch return;
-    const body = resp.body;
-    if (body.len == 0) return;
-
-    const states = zx.util.zxon.parse([]const []const u8, getGlobalAllocator(), body, .{}) catch return;
-    for (states, 0..) |state_json, i| {
-        if (i >= cb_ctx.bound_states.len) break;
-        cb_ctx.bound_states[i].applyJson(cb_ctx.bound_states[i].state_ptr, state_json);
+    fn create(bound_states: []const Bound) ?*StateReply {
+        const gpa = getGlobalAllocator();
+        const reply = gpa.create(StateReply) catch return null;
+        reply.bound_states = gpa.dupe(Bound, bound_states) catch {
+            gpa.destroy(reply);
+            return null;
+        };
+        return reply;
     }
-}
+
+    fn apply(reply: *StateReply, result: zx.http.Client.Error!zx.http.Client.Result) void {
+        const gpa = getGlobalAllocator();
+        defer {
+            gpa.free(reply.bound_states);
+            gpa.destroy(reply);
+        }
+        const resp = result catch return;
+        if (resp.body.len == 0) return;
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const states = zx.util.zxon.parse([]const []const u8, arena.allocator(), resp.body, .{}) catch return;
+        for (reply.bound_states[0..@min(states.len, reply.bound_states.len)], states[0..@min(states.len, reply.bound_states.len)]) |bs, json| {
+            bs.applyJson(bs.state_ptr, json);
+        }
+    }
+};

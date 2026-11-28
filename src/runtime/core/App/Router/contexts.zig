@@ -136,10 +136,22 @@ pub fn ComponentCtx(comptime PropsType: type) type {
 
         pub const Internal = struct {
             component_id: []const u8 = "",
+            /// `component_id` is a copy in `allocator` (see `stableComponentId`).
+            id_owned: bool = false,
             state_idx: u32 = 0,
             action_idx: u32 = 0,
             section: ?*zx.server.render.Section = null,
         };
+
+        /// `component_id` copied into `allocator` once, so handlers built this
+        /// render can point at it instead of allocating their own.
+        fn stableComponentId(self: *Self) *const []const u8 {
+            if (!self._internal.id_owned) {
+                self._internal.component_id = self.allocator.dupe(u8, self._internal.component_id) catch @panic("OOM");
+                self._internal.id_owned = true;
+            }
+            return &self._internal.component_id;
+        }
 
         // Shows `component` in the enclosing @async={.stream} section until this
         // component finishes; a no-op anywhere else.
@@ -197,13 +209,15 @@ pub fn ComponentCtx(comptime PropsType: type) type {
             comptime if (!(params.len == 1 and params[0].? == *ServerEvent.Stateful))
                 @compileError("sbind: handler must be fn(*zx.server.Event.Stateful) void");
 
-            const alloc = if (zx.platform.role == .client) zx.allocator else self.allocator;
+            const alloc = self.allocator;
             const bound_states = zx.EventHandler.buildStates(alloc, states);
             return zx.EventHandler.serverSS(handler, alloc, bound_states);
         }
 
+        /// Handlers are rebuilt every render and dispatched from the vnode's current
+        /// attributes, so their contexts live in the render arena like the attributes.
         pub fn bind(self: *Self, comptime handler: anytype) zx.EventHandler {
-            const alloc = if (zx.platform.role == .client) zx.allocator else self.allocator;
+            const alloc = self.allocator;
 
             const HandlerType = @TypeOf(handler);
             const FnType = switch (@typeInfo(HandlerType)) {
@@ -235,10 +249,10 @@ pub fn ComponentCtx(comptime PropsType: type) type {
                 .client => switch (FnType) {
                     // Client events
                     fn (*ClientEvent) void => zx.EventHandler.client(handler),
-                    fn (*ClientEvent.Stateful) void => zx.EventHandler.clientS(handler, self._internal.component_id),
+                    fn (*ClientEvent.Stateful) void => zx.EventHandler.clientS(handler, self.stableComponentId()),
 
                     // Client actions
-                    fn (*ClientActionContext.Stateful) void => zx.EventHandler.actionClientStateful(handler, self._internal.component_id),
+                    fn (*ClientActionContext.Stateful) void => zx.EventHandler.actionClientStateful(handler, self.stableComponentId()),
                     fn (*ClientActionContext) void => zx.EventHandler.actionClient(handler),
                     fn (ClientActionContext) void => zx.EventHandler.actionClient(handler),
 
