@@ -1,24 +1,32 @@
-// spec: specs/examples-applications.plan.md
-// seed: seed.spec.ts
-
 import { test, expect } from '@playwright/test';
 
-
+// Sections take ~700ms (profile), ~1600ms (posts) and ~500ms (stats). Native renders
+// them in parallel, edge one after another in page order: profile fills before posts on both.
 test.describe('Streaming Example', () => {
-  test('Streaming Content Loads', async ({ page }) => {
-    // 1. Navigate to /examples/streaming
-    //TODO:  navigate to the page without waiting for the page to load
-    await page.goto('/examples/streaming')
-    // expect: All sections (Instant Content, User Profile, Recent Posts, Site Statistics) are visible.
-    await expect(page.getByRole('heading', { name: 'User Profile' })).toBeVisible();
+  test('sections stream in as they resolve, not in one shot', async ({ page }) => {
+    // A static deploy prerenders the final HTML, so there is nothing to stream.
+    test.skip(!!process.env.BASE_URL, 'static deploys are prerendered');
 
-    // TODO: this should be streamed first and we can check
-    // await expect(page.getByRole('heading', { name: 'Recent Posts (.....)'})).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Site Statistics' })).toBeVisible();
+    // Start checking as soon as the response begins, before the stream finishes.
+    await page.goto('/examples/streaming', { waitUntil: 'commit' });
 
-    // Wait for the full page load complete
-    await page.waitForLoadState('networkidle');
+    // Placeholders arrive with the first chunk.
+    await expect(page.getByRole('heading', { name: 'Recent Posts (.....)' })).toBeVisible();
+
+    // Profile fills in while posts are still pending: a one-shot response would deliver both together.
+    await expect(page.getByText('Name: Ziguana')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recent Posts (.....)' })).toBeVisible();
+
+    // Then the rest replace their placeholders.
     await expect(page.getByRole('heading', { name: 'Recent Posts (3)' })).toBeVisible();
-  ;
+    await expect(page.getByText('Total Users: 12,847')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recent Posts (.....)' })).toHaveCount(0);
+  });
+
+  test('every section shows its final content', async ({ page }) => {
+    await page.goto('/examples/streaming');
+    await expect(page.getByText('Name: Ziguana')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recent Posts (3)' })).toBeVisible();
+    await expect(page.getByText('Total Users: 12,847')).toBeVisible();
   });
 });

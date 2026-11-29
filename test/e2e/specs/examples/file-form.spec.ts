@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -6,6 +7,7 @@ import os from 'os';
 test.describe('File Form Example', () => {
   test('uploads an image and shows name + preview', async ({ page }) => {
     await page.goto('/examples/form/file');
+    await waitForIslands(page);
 
     await expect(page.getByRole('button', { name: 'Submit' })).toBeVisible();
     await expect(page.locator('input[name="name"]')).toBeVisible();

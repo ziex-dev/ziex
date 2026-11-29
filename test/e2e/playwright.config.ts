@@ -78,7 +78,10 @@ export default defineConfig({
 
   ...(!process.env.BASE_URL && {
     webServer: {
-      command: process.env.TEMPLATE_TESTS
+      // CI sets E2E_SERVER_COMMAND to serve a prebuilt artifact instead of compiling.
+      command: process.env.E2E_SERVER_COMMAND
+        ? process.env.E2E_SERVER_COMMAND
+        : process.env.TEMPLATE_TESTS
         ? 'cd templates/_base && zig build dev'
         : process.env.CSR_BENCH
           ? 'cd bench/ziex && zig build dev'

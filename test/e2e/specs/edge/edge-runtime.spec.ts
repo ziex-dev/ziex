@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { isEdgeRuntime } from '../../helpers/env';
+import { isEdgeRuntime, optimize } from '../../helpers/env';
 
 /**
  * Edge runtime specifics for the site served by workerd (`E2E_RUNTIME=edge`).
@@ -20,7 +20,8 @@ import { isEdgeRuntime } from '../../helpers/env';
 const ITERS = Math.max(1, Number(process.env.EDGE_BENCH_ITERS ?? 200));
 const WARMUP = Math.max(0, Number(process.env.EDGE_BENCH_WARMUP ?? 30));
 const MAX_CPU_MS = process.env.EDGE_BENCH_MAX_CPU_MS ? Number(process.env.EDGE_BENCH_MAX_CPU_MS) : undefined;
-const MAX_INITIAL_MEMORY_BYTES = 4 * 1024 * 1024;
+// Debug builds carry more static data (5.1 MiB measured)
+const MAX_INITIAL_MEMORY_BYTES = (optimize === 'debug' ? 8 : 4) * 1024 * 1024;
 
 const siteOut = join(__dirname, '../../../../site/zig-out');
 const runner = join(__dirname, '../../helpers/edge-runner.mjs');

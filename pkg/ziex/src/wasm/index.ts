@@ -46,7 +46,7 @@ import { flushDomCmds } from "./dom_cmd";
 import { createKvHandlers } from "../runtime/kv/extern";
 import type { Handlers } from "../runtime/host";
 import { createBrowserKVBindings, type KVNamespace } from "../runtime/kv";
-import { createFsHandlers, mountBrowserFs, type Store, type Vfs } from "../runtime/fs";
+import { createFsHandlers, mountFs, type FileSystem, type Store } from "../runtime/io/fs";
 import { createWorkerHandlers } from "../runtime/worker";
 
 export { runWorker } from "../runtime/worker";
@@ -421,7 +421,7 @@ export type InitOptions = {
 };
 
 // Mounted once per page, so a dev reinit keeps unflushed writes.
-let browserFs: Promise<Vfs> | null = null;
+let browserFs: Promise<FileSystem> | null = null;
 
 type ActiveRuntime = {
     dispose: () => void;
@@ -542,7 +542,7 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
     const fsEnabled = (typeof __FEAT_FS__ === "undefined" || __FEAT_FS__) && options.fs !== false
         && WebAssembly.Module.exports(module).some((e) => e.name === "__zx_fs");
     if (fsEnabled) {
-        browserFs ??= mountBrowserFs(options.fs || undefined);
+        browserFs ??= mountFs(options.fs || undefined);
         Object.assign(handlers, createFsHandlers(await browserFs, getMemory));
     }
 

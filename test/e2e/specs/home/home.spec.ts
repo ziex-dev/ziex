@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 function collectErrors(page: Page) {
   const errors: string[] = [];
@@ -25,6 +26,7 @@ async function canvasHash(page: Page, feature: string) {
 test.describe('landing page', () => {
   test.skip('feature canvases draw and animate', async ({ page }) => {
     await page.goto('/');
+    await waitForIslands(page);
     const ids = await page.$$eval('canvas.feature-canvas', (els) => els.map((e) => e.getAttribute('data-feature')!));
     expect(ids.length).toBeGreaterThanOrEqual(8);
     for (const id of ids) {
@@ -41,6 +43,7 @@ test.describe('landing page', () => {
     test.skip(browserName !== 'chromium', 'clipboard permissions are chromium-only');
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
+    await waitForIslands(page);
     const button = page.locator('.install-box .copy-button').first();
     await expect(button).toBeAttached();
     // Reference: the command text exactly as clipboard.js built it.
@@ -64,6 +67,7 @@ test.describe('landing page', () => {
 
   test.skip('runners dash across sections and react to clicks', async ({ page }) => {
     await page.goto('/');
+    await waitForIslands(page);
     await expect(page.locator('.section-runner').first()).toBeAttached();
     // Section runners come first in the DOM; the footer runner gets the first persona.
     const wrap = page.locator('footer .footer-runner-wrap');
@@ -81,6 +85,7 @@ test.describe('landing page', () => {
 
   test('Ziggy patrols the code windows', async ({ page }) => {
     await page.goto('/');
+    await waitForIslands(page);
     const target = page.locator('#control-flow-tabs');
     await target.scrollIntoViewIfNeeded();
     const layers = page.locator('.ziggy-crawler');

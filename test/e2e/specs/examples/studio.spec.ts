@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 import { withExternalDb } from '../../helpers/env';
 
 const studios = [
@@ -14,9 +15,8 @@ for (const studio of studios) {
 
     const open = async (page: Page) => {
       await page.goto(studio.path);
+      await waitForIslands(page);
       await expect(page.locator('.studio-table', { hasText: 'customers' })).toBeVisible();
-      // Wait for the island to hydrate before typing.
-      await page.waitForFunction(() => !!(globalThis as any).__zx_web);
       return page.locator('.studio-code > textarea');
     };
 
@@ -82,6 +82,7 @@ for (const studio of studios) {
       await expect(page.locator('.studio-highlight .tok-keyword')).toHaveText(['SELECT', 'AS']);
 
       await page.reload();
+      await waitForIslands(page);
       await expect(tabs).toHaveText(['Query 1', 'Query 2']);
       await expect(editor).toHaveValue('SELECT 2 AS two;');
       await page.locator('.studio-tab > button', { hasText: 'Query 1' }).click();

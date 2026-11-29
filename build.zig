@@ -167,19 +167,25 @@ pub fn build(b: *std.Build) !void {
         testing_mod.addImport("html_hover", html_hover_mod);
 
         // One run over every test binary; test/all.zig prints a single summary.
-        const tests_run = b.addRunArtifact(b.addExecutable(.{
+        const test_all = b.addExecutable(.{
             .name = "test-all",
             .root_module = b.createModule(.{ .root_source_file = b.path("test/all.zig"), .target = b.graph.host }),
-        }));
+        });
+        const tests_run = b.addRunArtifact(test_all);
         tests_run.step.dependOn(b.getInstallStep());
         const test_step = b.step("test", "Run tests");
         test_step.dependOn(&tests_run.step);
 
-        addTestRun(b, tests_run, "zx", testing_mod);
+        // Compiles everything `test` runs, without running it (CI times build vs run).
+        const test_build_step = b.step("test-build", "Build tests without running them");
+        test_build_step.dependOn(b.getInstallStep());
+        test_build_step.dependOn(&test_all.step);
+
+        addTestRun(b, tests_run, test_build_step, "zx", testing_mod);
         // The DB packages' own tests; no database server needed
-        addTestRun(b, tests_run, "db-sqlite", b.dependency("db_sqlite", .{ .target = target, .optimize = optimize }).module("sqlite"));
-        addTestRun(b, tests_run, "db-postgres", b.dependency("db_postgres", .{ .target = target, .optimize = optimize }).module("postgres"));
-        addTestRun(b, tests_run, "db-mysql", b.dependency("db_mysql", .{ .target = target, .optimize = optimize }).module("mysql"));
+        addTestRun(b, tests_run, test_build_step, "db-sqlite", b.dependency("db_sqlite", .{ .target = target, .optimize = optimize }).module("sqlite"));
+        addTestRun(b, tests_run, test_build_step, "db-postgres", b.dependency("db_postgres", .{ .target = target, .optimize = optimize }).module("postgres"));
+        addTestRun(b, tests_run, test_build_step, "db-mysql", b.dependency("db_mysql", .{ .target = target, .optimize = optimize }).module("mysql"));
 
         // Zig's own runner, so `zig build test --fuzz` can fuzz these coverage-guided.
         const fuzz_zx = b.createModule(.{ .root_source_file = b.path("src/root.zig") });
@@ -198,6 +204,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{.{ .name = "zx", .module = fuzz_zx }},
         }) });
         test_step.dependOn(&b.addRunArtifact(fuzz_tests).step);
+        test_build_step.dependOn(&fuzz_tests.step);
     }
 
     // --- Steps: e2e (Runs e2e step for site/) --- //
@@ -264,10 +271,12 @@ pub const info = .{
 
 // A test binary for `m` (Zig runs only a build's root-module tests) on test/runner.zig, run by
 // test/all.zig; `name` prefixes its tests in the output.
-fn addTestRun(b: *std.Build, run: *std.Build.Step.Run, name: []const u8, m: *std.Build.Module) void {
-    run.addArtifactArg(b.addTest(.{
+fn addTestRun(b: *std.Build, run: *std.Build.Step.Run, build_step: *std.Build.Step, name: []const u8, m: *std.Build.Module) void {
+    const t = b.addTest(.{
         .name = name,
         .root_module = m,
         .test_runner = .{ .path = b.path("test/runner.zig"), .mode = .simple },
-    }));
+    });
+    run.addArtifactArg(t);
+    build_step.dependOn(&t.step);
 }

@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe('Client Action Example', () => {
   test('click increments stateful counter', async ({ page }) => {
     await page.goto('/examples/client-action');
+    await waitForIslands(page);
    
 
     const button = page.getByRole('button', { name: /Click Me \d+/ });
@@ -18,6 +20,7 @@ test.describe('Client Action Example', () => {
 
   test('client form action increments counter from shared state', async ({ page }) => {
     await page.goto('/examples/client-action');
+    await waitForIslands(page);
    
     
     const button = page.getByRole('button', { name: /Click Me \d+/ });

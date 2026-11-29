@@ -2,12 +2,14 @@
 // seed: seed.spec.ts
 
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 
 test.describe('Form Example', () => {
   test('Add and Search Users', async ({ page }) => {
     // 1. Navigate to /examples/form
     await page.goto('/examples/form');
+    await waitForIslands(page);
     // expect: Form UI loads with search and add user fields.
     await expect(page.getByRole('textbox', { name: /Search users/ })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /Name/ })).toBeVisible();

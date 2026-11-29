@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe('List Insert Example', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/examples/list-insert');
+    await waitForIslands(page);
   });
 
   test('if turning true before a for list is inserted above the list', async ({ page }) => {

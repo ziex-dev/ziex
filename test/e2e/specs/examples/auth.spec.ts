@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe('Auth Example (expanded)', () => {
   test('login unlocks protected page content', async ({ page }) => {
     await page.goto('/examples/auth');
+    await waitForIslands(page);
 
     await expect(page.getByRole('textbox', { name: /Username/ })).toBeVisible();
     await page.getByRole('textbox', { name: /Username/ }).fill('E2EUser');
@@ -20,6 +22,7 @@ test.describe('Auth Example (expanded)', () => {
 
   test('protected page without login still loads route', async ({ page }) => {
     await page.goto('/examples/auth/protected');
+    await waitForIslands(page);
     await expect(page).toHaveURL(/\/examples\/auth\/protected/);
   });
 });

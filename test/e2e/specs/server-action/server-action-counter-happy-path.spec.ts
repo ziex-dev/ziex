@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 import { skipOnRemoteStatic } from '../../helpers/env';
 // spec: .playwright-mcp/spec/server-action.plan.md
 
@@ -7,6 +8,7 @@ test.describe('Counter and Age Actions', () => {
     test.skip(skipOnRemoteStatic, 'Static deploy has no live server actions');
     // Navigate to the Server Action example page to begin test execution for Counter and Age Actions suite.
     await page.goto('/examples/server-action');
+    await waitForIslands(page);
 
     // Click '+ (Server)' button in first counter section. Expect: Count increases by 1. Server log: 'increment: <new count>'
     await page.getByRole('button', { name: '+ (Server)' }).first().click();

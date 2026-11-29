@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe('Event.as() Example', () => {
   test('page loads typed-event demo controls', async ({ page }) => {
     await page.goto('/examples/event');
+    await waitForIslands(page);
 
     await expect(page.getByRole('heading', { level: 1, name: 'Events' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Click me' })).toBeVisible();
@@ -14,6 +16,7 @@ test.describe('Event.as() Example', () => {
 
   test('pointer, keyboard, input, submit, and catch-all handlers stay interactive', async ({ page }) => {
     await page.goto('/examples/event');
+    await waitForIslands(page);
 
     await page.getByRole('button', { name: 'Click me' }).click();
 

@@ -131,6 +131,8 @@ fn onKeyDown(e: *zx.client.Event.Stateful) void {
     var buf: [max_results]Entry = undefined;
     const results = search(query.get(), &buf);
     if (std.mem.eql(u8, key, "Escape")) {
+        // Keep the query: Firefox clears type="search" inputs on Escape
+        e.preventDefault();
         open.set(false);
         blurTarget(e);
     } else if (std.mem.eql(u8, key, "ArrowDown") or std.mem.eql(u8, key, "ArrowUp")) {

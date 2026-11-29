@@ -1,0 +1,30 @@
+name: Setup Zig
+description: Install Zig, restore its cache, and cache fetched packages (zig-pkg)
+
+inputs:
+  cache-key:
+    description: 'Distinguishes caches of jobs sharing a job id (e.g. matrix target)'
+    required: false
+    default: ''
+  pkg-dir:
+    description: 'zig-pkg directory of the build root'
+    required: false
+    default: site/zig-pkg
+
+runs:
+  using: composite
+  steps:
+    - uses: mlugg/setup-zig@v2
+      with:
+        version: 0.17.0
+        cache-key: ${{ inputs.cache-key }}
+        cache-size-limit: 0
+        use-tool-cache: true
+
+    # Zig 0.17 fetches packages into the project's zig-pkg, which setup-zig doesn't cache.
+    # Package dirs are content-addressed, so keying on the zon files is safe.
+    - uses: actions/cache@v4
+      with:
+        path: ${{ inputs.pkg-dir }}
+        key: zig-pkg-${{ inputs.cache-key }}-${{ hashFiles('**/build.zig.zon') }}
+        restore-keys: zig-pkg-${{ inputs.cache-key }}-

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 /**
  * Call overhead of browser bindings: generated `zx.client.web` (one shim per
@@ -13,6 +14,7 @@ const ROUNDS = Number(process.env.WEB_BENCH_ROUNDS ?? 3);
 test('web bindings call overhead', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/bench/web');
+  await waitForIslands(page);
   await expect(page.getByRole('heading', { name: 'Web bindings benchmark' })).toBeVisible();
 
   type Result = Record<'fillRect' | 'fillStyle' | 'setAttribute' | 'width', number[]>;

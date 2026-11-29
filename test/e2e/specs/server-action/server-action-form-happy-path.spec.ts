@@ -1,11 +1,13 @@
 
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 // spec: .playwright-mcp/spec/server-action.plan.md
 
 test.describe('Form and Event Actions', () => {
   test('Form submissions and event actions (happy path)', async ({ page }) => {
     // Navigate to the Server Action example page to begin test execution for Form and Event Actions suite.
     await page.goto('/examples/server-action');
+    await waitForIslands(page);
 
     // Enter valid username in first block for login test.
     await page.getByRole('textbox', { name: 'Username:' }).first().fill('testuser');

@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe('CRUD Task Manager Example', () => {
   test('page loads task manager shell and accepts input', async ({ page }) => {
     await page.goto('/examples/crud');
+    await waitForIslands(page);
 
     await expect(page.getByRole('heading', { level: 1, name: 'CRUD' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add Task' })).toBeVisible();
@@ -17,6 +19,7 @@ test.describe('CRUD Task Manager Example', () => {
 
   test('empty title is blocked by required validation', async ({ page }) => {
     await page.goto('/examples/crud');
+    await waitForIslands(page);
    
     
     const before = await page.locator('tbody tr').count();

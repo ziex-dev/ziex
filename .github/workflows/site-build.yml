@@ -1,0 +1,43 @@
+name: Site Build
+
+# Debug-builds the site once per target and uploads it as `site-<target>`.
+# E2E jobs download these instead of rebuilding. Node modules auto-install during `zig build`.
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: 'JSON array of zig targets to build (x86_64-linux, wasm32-wasi)'
+        required: false
+        type: string
+        default: '["x86_64-linux","wasm32-wasi"]'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.targets) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: ./.github/actions/setup-zig
+        with:
+          cache-key: ${{ matrix.target }}
+
+      # An explicit target builds for a baseline CPU, so the binary runs on other runners.
+      - name: Build
+        working-directory: site
+        run: zig build -Dtarget=${{ matrix.target }} --prefix zig-out
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-${{ matrix.target }}
+          path: ./site/zig-out
+          if-no-files-found: error
+          retention-days: 1

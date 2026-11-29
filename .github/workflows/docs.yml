@@ -7,6 +7,8 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/docs.yml'
+      - '.github/workflows/site-build.yml'
+      - '.github/actions/**'
       - 'src/runtime/**'
 
   workflow_dispatch:
@@ -29,17 +31,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Zig
-        uses: mlugg/setup-zig@v2
+        uses: ./.github/actions/setup-zig
         with:
-          version: 0.17.0
-          cache-size-limit: 0
-          use-tool-cache: true
+          cache-key: ssg
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
-
-      - name: Install Node Dependencies
-        run: cd site && npm ci
 
       - name: Build Site
         run: cd site && zig build zx -- build --static
@@ -49,6 +46,7 @@ jobs:
         with:
           path: ./site/dist
 
+  # Builds every target and runs all browsers; gates both deploys.
   pre_deploy:
     name: Pre-deploy
     uses: ./.github/workflows/e2e.yml
@@ -85,6 +83,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       base_url: ${{ needs.deploy_ssg.outputs.page_url }}
+      browsers: '["chromium"]'
       report_name: playwright-report-post-deploy
 
   build_ssr:
@@ -166,6 +165,7 @@ jobs:
       # - name: Connect to npm network
       #   run: docker network connect npm ziex.dev || true
 
+  # Release worker for Deploy (Edge); runs alongside the e2e builds.
   build_edge:
     runs-on: ubuntu-latest
     name: Build (Edge)
@@ -173,17 +173,12 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Zig
-        uses: mlugg/setup-zig@v2
+        uses: ./.github/actions/setup-zig
         with:
-          version: 0.17.0
-          cache-size-limit: 0
-          use-tool-cache: true
-
-      - name: Install Node Dependencies
-        run: cd site && npm ci
+          cache-key: edge
 
       - name: Build Edge bundle artifact
-        run: cd site && npx wrangler deploy --dry-run --outdir .wrangler-artifact --assets ./zig-out/static
+        run: cd site && npx -y wrangler@4 deploy --dry-run --outdir .wrangler-artifact --assets ./zig-out/static
 
       - name: Upload Edge build artifact
         uses: actions/upload-artifact@v4

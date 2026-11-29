@@ -1,16 +1,98 @@
-import { i64, type Handlers } from "./host";
 import {
-    basename, EBADF, EBUSY, EEXIST, EINVAL, EISDIR, ENOENT, ENOSPC, ENOTDIR, ENOTEMPTY, join, parent,
+    EBADF, EBUSY, EEXIST, EINVAL, EISDIR, ENOENT, ENOSPC, ENOTDIR, ENOTEMPTY,
     O_ALLOW_DIRECTORY, O_CREATE, O_DIRECTORY, O_EXCLUSIVE, O_READ, O_TRUNCATE, O_WRITE, ROOT_FD,
-} from "./fs";
+} from "./constants";
+import type { FileSystem, Kind, Listing, Stat } from "./handlers";
+import type { Store } from "./memory";
+import { basename, join, parent } from "./path";
 
-// `Io.Web`'s file system inside a Worker: OPFS sync access handles, so file data is
-// never mirrored in memory and writes are durable once `fs_sync` returns. Path ops
-// (open, stat, mkdir, ...) are async and suspend the guest through JSPI.
-// A file has one sync access handle at a time, shared by every fd open on it here;
-// another tab holding it makes `open` fail with EBUSY.
+// Origin Private File System. Directory ops are async on every thread; file data has
+// sync access handles only in Workers. Everything lives under one subdirectory.
+const DIR = "zx";
 
-type Kind = "file" | "dir";
+function storage(): StorageManager | undefined {
+    return (globalThis as { navigator?: Navigator }).navigator?.storage;
+}
+
+const notFound = (err: unknown) => (err as DOMException)?.name === "NotFoundError";
+
+/** Whether OPFS accepts writes; Safari's Private Browsing exposes it but rejects them. */
+export async function opfsWritable(): Promise<boolean> {
+    const s = storage();
+    if (!s?.getDirectory) return false;
+    try {
+        const root = await s.getDirectory();
+        await root.getFileHandle(".zx-probe", { create: true });
+        await root.removeEntry(".zx-probe");
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Whether this thread has sync access handles (dedicated Workers). */
+export function hasSyncAccessHandles(): boolean {
+    return typeof FileSystemFileHandle !== "undefined" && "createSyncAccessHandle" in FileSystemFileHandle.prototype;
+}
+
+/** Persists a `MemoryFs` under the OPFS subdirectory `dir`. */
+export function opfsStore(dir = DIR): Store | null {
+    const s = storage();
+    if (!s?.getDirectory) return null;
+
+    // Created on first write, so apps that never use files leave nothing behind.
+    const walk = async (path: string, create: boolean): Promise<FileSystemDirectoryHandle | null> => {
+        let handle = await s.getDirectory();
+        for (const seg of [dir, ...path.split("/").filter(Boolean)]) {
+            try {
+                handle = await handle.getDirectoryHandle(seg, { create });
+            } catch (err) {
+                if (!create && notFound(err)) return null;
+                throw err;
+            }
+        }
+        return handle;
+    };
+
+    return {
+        async load() {
+            const out: { path: string; data?: Uint8Array }[] = [];
+            const visit = async (handle: FileSystemDirectoryHandle, path: string): Promise<void> => {
+                for await (const [name, child] of (handle as unknown as AsyncIterable<[string, FileSystemHandle]>)) {
+                    const p = `${path}/${name}`;
+                    if (child.kind === "directory") {
+                        out.push({ path: p });
+                        await visit(child as FileSystemDirectoryHandle, p);
+                    } else {
+                        const file = await (child as FileSystemFileHandle).getFile();
+                        out.push({ path: p, data: new Uint8Array(await file.arrayBuffer()) });
+                    }
+                }
+            };
+            const root = await walk("/", false);
+            if (root) await visit(root, "");
+            return out.sort((a, b) => a.path.split("/").length - b.path.split("/").length);
+        },
+        async write(path, data) {
+            const dirHandle = (await walk(parent(path), true))!;
+            const file = await dirHandle.getFileHandle(basename(path), { create: true });
+            const w = await file.createWritable();
+            await w.write(data as Uint8Array<ArrayBuffer>);
+            await w.close();
+        },
+        async mkdir(path) {
+            await walk(path, true);
+        },
+        async remove(path) {
+            const dirHandle = await walk(parent(path), false);
+            try {
+                await dirHandle?.removeEntry(basename(path), { recursive: true });
+            } catch (err) {
+                if (!notFound(err)) throw err;
+            }
+        },
+    };
+}
 
 // Worker-only OPFS API, missing from the DOM typings.
 interface FileSystemSyncAccessHandle {
@@ -33,7 +115,7 @@ type OpenFile = {
 
 type Fd =
     | { kind: "file"; path: string; file: OpenFile; read: boolean; write: boolean; pos: number }
-    | { kind: "dir"; path: string; entries?: [string, Kind][]; cursor: number };
+    | { kind: "dir"; path: string; listing?: Listing };
 
 function errno(err: unknown, typeMismatch = ENOTDIR): number {
     switch ((err as DOMException)?.name) {
@@ -43,20 +125,25 @@ function errno(err: unknown, typeMismatch = ENOTDIR): number {
         case "InvalidModificationError": return ENOTEMPTY;
         case "QuotaExceededError": return ENOSPC;
         default:
-            console.error("zx: worker fs:", err);
+            console.error("zx: opfs:", err);
             return EINVAL;
     }
 }
 
-export class WorkerFs {
-    private fds = new Map<number, Fd>([[ROOT_FD, { kind: "dir", path: "/", cursor: 0 }]]);
-    private open = new Map<string, OpenFile>();
+/**
+ * OPFS through sync access handles (Workers only): file data is never held in memory and
+ * writes are durable once `sync` returns. Path ops are async and need JSPI.
+ * A file has one sync access handle at a time, shared by every fd open on it here;
+ * another tab holding it makes `open` fail with EBUSY.
+ */
+export class OpfsFs implements FileSystem {
+    private fds = new Map<number, Fd>([[ROOT_FD, { kind: "dir", path: "/" }]]);
+    private openFiles = new Map<string, OpenFile>();
     private nextFd = ROOT_FD + 1;
     private root: Promise<FileSystemDirectoryHandle>;
 
-    // Same OPFS directory as the page's file system.
-    constructor(dir = "zx") {
-        this.root = navigator.storage.getDirectory().then((r) => r.getDirectoryHandle(dir, { create: true }));
+    constructor(dir = DIR) {
+        this.root = storage()!.getDirectory().then((r) => r.getDirectoryHandle(dir, { create: true }));
     }
 
     private resolve(dirFd: number, sub: string): string | number {
@@ -96,7 +183,7 @@ export class WorkerFs {
         return n;
     }
 
-    async openAt(dirFd: number, sub: string, flags: number): Promise<number> {
+    async open(dirFd: number, sub: string, flags: number): Promise<number> {
         const path = this.resolve(dirFd, sub);
         if (typeof path === "number") return path;
         try {
@@ -104,18 +191,18 @@ export class WorkerFs {
             if (existing && flags & O_CREATE && flags & O_EXCLUSIVE) return EEXIST;
             if (existing?.kind === "dir") {
                 if (flags & O_WRITE || !(flags & (O_DIRECTORY | O_ALLOW_DIRECTORY))) return EISDIR;
-                return this.add({ kind: "dir", path, cursor: 0 });
+                return this.add({ kind: "dir", path });
             }
             if (flags & O_DIRECTORY) return existing ? ENOTDIR : ENOENT;
             if (!existing && !(flags & O_CREATE)) return ENOENT;
 
-            let file = this.open.get(path);
+            let file = this.openFiles.get(path);
             if (!file) {
                 const handle = (existing
                     ? existing.handle
                     : await (await this.dir(parent(path))).getFileHandle(basename(path), { create: true })) as SyncFileHandle;
                 file = { access: await handle.createSyncAccessHandle(), refs: 0, unlinked: false };
-                this.open.set(path, file);
+                this.openFiles.set(path, file);
             }
             file.refs += 1;
             if (flags & O_TRUNCATE && flags & O_WRITE) file.access.truncate(0);
@@ -138,8 +225,8 @@ export class WorkerFs {
         file.refs -= 1;
         if (file.refs > 0) return;
         file.access.close();
-        if (this.open.get(path) === file) this.open.delete(path);
-        if (file.unlinked) void this.removeEntry(path).catch((err) => console.error("zx: worker fs unlink:", err));
+        if (this.openFiles.get(path) === file) this.openFiles.delete(path);
+        if (file.unlinked) void this.removeEntry(path).catch((err) => console.error("zx: opfs unlink:", err));
     }
 
     private file(n: number): Extract<Fd, { kind: "file" }> | number {
@@ -192,8 +279,7 @@ export class WorkerFs {
         return 0;
     }
 
-    // Empty `sub` stats the open fd itself.
-    async stat(dirFd: number, sub: string): Promise<{ kind: Kind; size: number; mtime: number } | number> {
+    async stat(dirFd: number, sub: string): Promise<Stat | number> {
         let path: string;
         if (sub === "") {
             const fd = this.fds.get(dirFd);
@@ -205,7 +291,7 @@ export class WorkerFs {
             if (typeof resolved === "number") return resolved;
             path = resolved;
         }
-        const open = this.open.get(path);
+        const open = this.openFiles.get(path);
         if (open) return { kind: "file", size: open.access.getSize(), mtime: 0 };
         try {
             const entry = await this.entry(path);
@@ -218,7 +304,6 @@ export class WorkerFs {
         }
     }
 
-    // 1 when it already existed (`recursive` only).
     async mkdir(dirFd: number, sub: string, recursive: boolean): Promise<number> {
         const path = this.resolve(dirFd, sub);
         if (typeof path === "number") return path;
@@ -244,11 +329,11 @@ export class WorkerFs {
         const path = this.resolve(dirFd, sub);
         if (typeof path === "number") return path;
         if (path === "/") return EINVAL;
-        const open = this.open.get(path);
+        const open = this.openFiles.get(path);
         if (open) {
             if (isDir) return ENOTDIR;
             open.unlinked = true;
-            this.open.delete(path);
+            this.openFiles.delete(path);
             return 0;
         }
         try {
@@ -270,7 +355,7 @@ export class WorkerFs {
         const to = this.resolve(newFd, newSub);
         if (typeof to === "number") return to;
         if (from === to) return 0;
-        if (this.open.has(from) || this.open.has(to)) return EBUSY;
+        if (this.openFiles.has(from) || this.openFiles.has(to)) return EBUSY;
         try {
             const src = await this.entry(from);
             if (!src) return ENOENT;
@@ -303,12 +388,12 @@ export class WorkerFs {
         }
     }
 
-    // Packs `[kind: u8 (1 = dir)][len: u16 le][name]` records; 0 at the end. Async only on reset.
-    readdir(n: number, reset: boolean, out: () => Uint8Array): number | Promise<number> {
+    // Async only on reset; later calls continue the cached listing.
+    readdir(n: number, reset: boolean): Listing | number | Promise<Listing | number> {
         const fd = this.fds.get(n);
         if (!fd) return EBADF;
         if (fd.kind !== "dir") return ENOTDIR;
-        if (!reset && fd.entries) return pack(fd, out());
+        if (!reset && fd.listing) return fd.listing;
         return (async () => {
             try {
                 const entries: [string, Kind][] = [];
@@ -317,59 +402,11 @@ export class WorkerFs {
                     entries.push([name, handle.kind === "directory" ? "dir" : "file"]);
                 }
                 entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-                fd.entries = entries;
-                fd.cursor = 0;
-                return pack(fd, out());
+                fd.listing = { entries, cursor: 0 };
+                return fd.listing;
             } catch (err) {
                 return errno(err);
             }
         })();
     }
-}
-
-function pack(fd: Extract<Fd, { kind: "dir" }>, out: Uint8Array): number {
-    const encoder = new TextEncoder();
-    let off = 0;
-    while (fd.cursor < fd.entries!.length) {
-        const [name, kind] = fd.entries![fd.cursor]!;
-        const bytes = encoder.encode(name);
-        if (off + 3 + bytes.length > out.length) return off === 0 ? EINVAL : off;
-        out[off] = kind === "dir" ? 1 : 0;
-        out[off + 1] = bytes.length & 0xff;
-        out[off + 2] = bytes.length >> 8;
-        out.set(bytes, off + 3);
-        off += 3 + bytes.length;
-        fd.cursor += 1;
-    }
-    return off;
-}
-
-// Host ops backing `Io/Web/fs.zig` in a Worker. Views are taken after any await,
-// since wasm memory can grow while the guest is suspended.
-export function createWorkerFsHandlers(fs: WorkerFs, getMemory: () => WebAssembly.Memory): Handlers {
-    const bytes = (ptr: number, len: number) => new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
-    const decoder = new TextDecoder();
-    const str = (ptr: number, len: number) => (len === 0 ? "" : decoder.decode(bytes(ptr, len)));
-
-    return {
-        fs_open: (dir, p, l, flags) => fs.openAt(dir, str(p, l), flags),
-        fs_close: (fd) => fs.close(fd),
-        fs_read: (fd, p, l, lo, hi) => fs.read(fd, bytes(p, l), i64(lo, hi)),
-        fs_write: (fd, p, l, lo, hi) => fs.write(fd, bytes(p, l), i64(lo, hi)),
-        fs_stat: (dir, p, l, out) => fs.stat(dir, str(p, l)).then((st) => {
-            if (typeof st === "number") return st;
-            const view = new DataView(getMemory().buffer, out >>> 0, 24);
-            view.setUint32(0, st.kind === "dir" ? 1 : 0, true);
-            view.setBigUint64(8, BigInt(st.size), true);
-            view.setBigInt64(16, BigInt(st.mtime) * 1_000_000n, true);
-            return 0;
-        }),
-        fs_set_len: (fd, lo, hi) => fs.setLength(fd, i64(lo, hi)),
-        fs_seek: (fd, lo, hi, whence) => fs.seek(fd, i64(lo, hi), whence),
-        fs_mkdir: (dir, p, l, recursive) => fs.mkdir(dir, str(p, l), recursive !== 0),
-        fs_remove: (dir, p, l, isDir) => fs.remove(dir, str(p, l), isDir !== 0),
-        fs_rename: (od, op, ol, nd, np, nl, replace) => fs.rename(od, str(op, ol), nd, str(np, nl), replace !== 0),
-        fs_readdir: (fd, reset, p, l) => fs.readdir(fd, reset !== 0, () => bytes(p, l)),
-        fs_sync: (fd) => fs.sync(fd),
-    };
 }

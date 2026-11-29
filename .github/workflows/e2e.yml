@@ -13,84 +13,114 @@ on:
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/e2e.yml'
-      
+      - '.github/workflows/site-build.yml'
+      - '.github/actions/**'
+
   workflow_dispatch:
     inputs:
       base_url:
-        description: 'Base URL to run tests against (skips local dev server when set)'
+        description: 'App URL'
         required: false
         type: string
         default: ''
   workflow_call:
     inputs:
       base_url:
-        description: 'Base URL to run tests against (skips local dev server when set)'
+        description: 'App URL'
         required: false
         type: string
         default: ''
+      targets:
+        description: 'JSON array of zig targets (x86_64-linux, wasm32-wasi); ignored when base_url is set'
+        required: false
+        type: string
+        default: '["x86_64-linux","wasm32-wasi"]'
+      browsers:
+        description: 'JSON array of Playwright browsers (chromium, firefox, webkit)'
+        required: false
+        type: string
+        default: '["chromium","firefox","webkit"]'
       report_name:
         description: 'Name for the Playwright report artifact'
         required: false
         type: string
         default: 'playwright-report'
 
+# A newer push to the same PR supersedes the running checks; other runs never cancel.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  build:
+    if: ${{ !inputs.base_url }}
+    uses: ./.github/workflows/site-build.yml
+    with:
+      targets: ${{ inputs.targets || '["x86_64-linux","wasm32-wasi"]' }}
+
   e2e:
+    needs: build
+    # Runs when `build` succeeded or was skipped (base_url).
+    if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: ubuntu-latest
-    name: E2E Tests (${{ matrix.runtime }})
+    name: E2E (${{ matrix.target }}, ${{ matrix.browser }})
     strategy:
       fail-fast: false
       matrix:
-        # Edge serves the same site through workerd (wasm32-wasi), so it needs a local build.
-        runtime: ${{ fromJSON(inputs.base_url && '["native"]' || '["native","edge"]') }}
+        # `remote` = the deployed site at base_url.
+        target: ${{ fromJSON(inputs.base_url && '["remote"]' || inputs.targets || '["x86_64-linux","wasm32-wasi"]') }}
+        browser: ${{ fromJSON(inputs.browsers || '["chromium","firefox","webkit"]') }}
+        # Browser behaviour doesn't depend on the server runtime: Firefox/WebKit run on native only.
+        exclude:
+          - target: wasm32-wasi
+            browser: firefox
+          - target: wasm32-wasi
+            browser: webkit
+    env:
+      CI: true
+      BASE_URL: ${{ inputs.base_url }}
+      # wasm32-wasi is served through workerd (the edge runtime)
+      E2E_RUNTIME: ${{ matrix.target == 'wasm32-wasi' && 'edge' || 'native' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Zig
+      - name: Download app
         if: ${{ !inputs.base_url }}
-        uses: mlugg/setup-zig@v2
+        uses: actions/download-artifact@v4
         with:
-          version: 0.17.0
-          cache-size-limit: 0
-          use-tool-cache: true
+          name: site-${{ matrix.target }}
+          path: ./site/zig-out
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      - name: Prepare app (native)
+        if: ${{ !inputs.base_url && matrix.target != 'wasm32-wasi' }}
+        run: |
+          chmod +x site/zig-out/bin/*
+          echo "E2E_SERVER_COMMAND=cd site && ZIEX_ROOT_DIR=zig-out PORT=3000 ./zig-out/bin/ziex_dev" >> "$GITHUB_ENV"
 
-      - name: Install Site Dependencies
-        working-directory: site
+      - name: Prepare app (wasi)
+        if: ${{ !inputs.base_url && matrix.target == 'wasm32-wasi' }}
+        run: |
+          # The wasm is prebuilt: drop wrangler's custom build so it doesn't recompile
+          sed -i '/"build": {/,/^\t},$/d' site/wrangler.jsonc
+          echo "E2E_SERVER_COMMAND=cd site && npx -y wrangler@4 dev --port 8788 --ip 127.0.0.1" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        working-directory: test/e2e
         run: npm ci
 
-      - name: Install E2E Dependencies
+      - name: Install browser
         working-directory: test/e2e
-        run: npm install
+        run: npx playwright install --with-deps ${{ matrix.browser }}
 
-      - name: Install Playwright Browsers
+      - name: Run tests
         working-directory: test/e2e
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright test --reporter=html,github --browser ${{ matrix.browser }}
 
-      - name: Run E2E Tests (Chromium)
-        working-directory: test/e2e
-        run: npx playwright test --reporter=html,github --browser chromium
-        env:
-          CI: true
-          BASE_URL: ${{ inputs.base_url }}
-          E2E_RUNTIME: ${{ matrix.runtime }}
-
-      # - name: Run E2E Tests (WebKit)
-      #   working-directory: test/e2e
-      #   run: npx playwright test --reporter=html,github --browser webkit
-      #   env:
-      #     CI: true
-      #     BASE_URL: ${{ inputs.base_url }}
-
-      - name: Upload Playwright Report
+      - name: Upload report
         uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
-          name: ${{ inputs.report_name || 'playwright-report' }}-${{ matrix.runtime }}
+          name: ${{ inputs.report_name || 'playwright-report' }}-${{ matrix.target }}-${{ matrix.browser }}
           path: test/e2e/playwright-report/
           retention-days: 30

@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe.skip('React Integration Example', () => {
   test('page loads and mounts react counter when available', async ({ page }) => {
     await page.goto('/examples/react');
+    await waitForIslands(page);
     await expect(page).toHaveURL(/\/examples\/react/);
 
     // React island may take a moment; if the example is temporarily empty,

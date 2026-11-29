@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 import {
   createDocsSnippetFilesFromEntries,
   isPlaygroundOpenable,
@@ -30,7 +31,7 @@ test.describe('Docs pages', () => {
     test.skip(browserName !== 'chromium', 'clipboard permissions are chromium-only');
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/reference');
-    await page.waitForFunction(() => !!(globalThis as any).__zx_web);
+    await waitForIslands(page);
     await page.locator('h3#expr-strings .section-anchor').click();
     await expect(page).toHaveURL(/#expr-strings$/);
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/reference#expr-strings$/);
@@ -38,7 +39,7 @@ test.describe('Docs pages', () => {
 
   test('sidebar highlights the section in view', async ({ page }) => {
     await page.goto('/reference');
-    await page.waitForFunction(() => !!(globalThis as any).__zx_web);
+    await waitForIslands(page);
     // The active section is the last one whose top passed 120px from the top.
     await page.evaluate(() => scrollTo(0, document.getElementById('control-flow')!.getBoundingClientRect().top + scrollY - 60));
     await expect(page.locator('.sidebar a.active[href*="#control-flow"], .right-sidebar a.active[href*="#control-flow"]').first()).toBeAttached();
