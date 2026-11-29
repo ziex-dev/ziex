@@ -1,12 +1,12 @@
 // spec: playground test plan
 import { test, expect } from '@playwright/test';
-import { skipOnRemoteStatic, hasOpfs } from '../../helpers/env';
+import { skipOnRemoteStatic, hasJspi } from '../../helpers/env';
 
 
 test.describe('Ziex Playground', () => {
   test.describe.configure({ timeout: 180_000 });
-  // The compiler's worker keeps its files in OPFS.
-  test.beforeEach(async ({ page }) => test.skip(!(await hasOpfs(page)), 'needs OPFS (unavailable in ephemeral WebKit contexts)'));
+  // The compiler runs in a worker that suspends on promises.
+  test.beforeEach(async ({ page }) => test.skip(!(await hasJspi(page)), 'needs WebAssembly JSPI'));
   test('Page Load & Initial State', async ({ page }) => {
     await page.goto('/playground');
     await expect(page.getByRole('button', { name: 'Run' })).toBeVisible();
