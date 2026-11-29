@@ -390,6 +390,28 @@ function detachListener(eventTypeId: number): void {
     delegationState!.attached.delete(eventTypeId);
 }
 
+// Interactions while the wasm loads would otherwise be lost (e.g. the first click on a slow load).
+const EARLY_EVENTS = ["click", "input", "change", "keydown"] as const;
+
+/** Records early events until the returned stop fn is called; it returns them in order. */
+function captureEarlyEvents(): () => Event[] {
+    const queue: Event[] = [];
+    const record = (event: Event) => void queue.push(event);
+    for (const type of EARLY_EVENTS) document.addEventListener(type, record, true);
+    return () => {
+        for (const type of EARLY_EVENTS) document.removeEventListener(type, record, true);
+        return queue;
+    };
+}
+
+/** Runs recorded events through the delegated listeners hydration attached. */
+function replayEarlyEvents(events: Event[]): void {
+    for (const event of events) {
+        const eventTypeId = DELEGATED_EVENTS.indexOf(event.type as (typeof DELEGATED_EVENTS)[number]);
+        delegationState?.attached.get(eventTypeId)?.listener(event);
+    }
+}
+
 /** Initialize event delegation */
 export function initEventDelegation(bridge: ZxBridge, rootSelector: string = 'body'): () => void {
     const root = document.querySelector(rootSelector);
@@ -515,6 +537,7 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
 
     const url = options.url ?? (document.getElementById("__$wasmlink") as HTMLLinkElement | null)?.href;
     if (!url) throw new Error("WASM URL is not set");
+    const stopCapture = captureEarlyEvents();
     const bridgeRef: [ZxBridge | null] = [null];
     let wasmMemory: WebAssembly.Memory | null = null;
 
@@ -569,6 +592,8 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
 
     const main = wrapPromisingExport(instance.exports.__zx_main as (() => void) | undefined);
     invokeWasmExport(main);
+    // Same task as hydration: no live event can interleave, so nothing is handled twice.
+    replayEarlyEvents(stopCapture());
 
     activeRuntime = {
         options: normalizedOptions,
