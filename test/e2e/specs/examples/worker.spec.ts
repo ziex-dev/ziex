@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { waitForIslands } from '../../helpers/islands';
-import { hasJspi } from '../../helpers/env';
+import { hasOpfs } from '../../helpers/env';
 
 test.describe('Worker Example', () => {
-  // SQLite in the worker suspends on OPFS promises.
-  test.beforeEach(async ({ page }) => test.skip(!(await hasJspi(page)), 'needs WebAssembly JSPI'));
+  // SQLite in the worker stores its database in OPFS.
+  test.beforeEach(async ({ page }) => test.skip(!(await hasOpfs(page)), 'needs OPFS (unavailable in ephemeral WebKit contexts)'));
 
   test('adding a note runs SQLite in a Web Worker', async ({ page }) => {
     await page.goto('/examples/worker');
