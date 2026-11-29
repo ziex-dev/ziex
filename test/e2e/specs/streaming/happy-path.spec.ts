@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-// Sections resolve at ~500ms (stats), ~700ms (profile) and ~1600ms (posts).
+// Sections take ~700ms (profile), ~1600ms (posts) and ~500ms (stats). Native renders
+// them in parallel, edge one after another in page order: profile fills before posts on both.
 test.describe('Streaming Example', () => {
   test('sections stream in as they resolve, not in one shot', async ({ page }) => {
     // A static deploy prerenders the final HTML, so there is nothing to stream.
@@ -12,13 +13,13 @@ test.describe('Streaming Example', () => {
     // Placeholders arrive with the first chunk.
     await expect(page.getByRole('heading', { name: 'Recent Posts (.....)' })).toBeVisible();
 
-    // Faster sections fill in while the slowest is still pending.
-    await expect(page.getByText('Total Users: 12,847')).toBeVisible();
+    // Profile fills in while posts are still pending: a one-shot response would deliver both together.
     await expect(page.getByText('Name: Ziguana')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Recent Posts (.....)' })).toBeVisible();
 
-    // The slowest section replaces its placeholder last.
+    // Then the rest replace their placeholders.
     await expect(page.getByRole('heading', { name: 'Recent Posts (3)' })).toBeVisible();
+    await expect(page.getByText('Total Users: 12,847')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Recent Posts (.....)' })).toHaveCount(0);
   });
 

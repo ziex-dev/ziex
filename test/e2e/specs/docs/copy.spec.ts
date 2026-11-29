@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 // Copy buttons on docs pages come from Zig (site/app/pages/components/copy.zig),
 // not the old assets/clipboard.js.
@@ -7,6 +8,7 @@ test.describe('Docs copy buttons', () => {
     test.skip(browserName !== 'chromium', 'clipboard permissions are chromium-only');
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/learn');
+    await waitForIslands(page);
 
     // Some blocks sit in inactive tabs; use one that is on screen.
     const pre = page.locator('pre:visible').filter({ has: page.locator('.copy-button') }).first();
@@ -23,6 +25,7 @@ test.describe('Docs copy buttons', () => {
 
   test('each code block gets exactly one button', async ({ page }) => {
     await page.goto('/learn');
+    await waitForIslands(page);
     await expect(page.locator('pre .copy-button').first()).toBeAttached();
     const counts = await page.$$eval('pre', (pres) => pres.map((p) => p.querySelectorAll(':scope > .copy-button').length));
     expect(Math.max(...counts)).toBe(1);

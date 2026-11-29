@@ -1,11 +1,13 @@
 
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 // spec: .playwright-mcp/spec/server-action.plan.md
 
 test.describe('Negative and Edge Cases', () => {
   test('Edge and negative scenarios', async ({ page }) => {
     // Navigate to the Server Action example page to begin test execution for Negative and Edge Cases suite.
     await page.goto('/examples/server-action');
+    await waitForIslands(page);
 
     // Click all increment and event buttons rapidly in succession to check for errors and race conditions.
     await page.getByRole('button', { name: '+ (Server)' }).first().click();

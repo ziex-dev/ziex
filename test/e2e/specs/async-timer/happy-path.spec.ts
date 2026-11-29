@@ -2,10 +2,12 @@
 // seed: seed.spec.ts
 
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe('Async Timer Example', () => {
   test('Timer and Interval Functionality', async ({ page }) => {
     await page.goto('/examples/async');
+    await waitForIslands(page);
 
     await expect(page.getByRole('button', { name: 'setTimeout (2s)' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start Interval (1s)' })).toBeVisible();

@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe('Form Example (expanded)', () => {
   test('add user and find them via search', async ({ page }) => {
     await page.goto('/examples/form');
+    await waitForIslands(page);
 
     const unique = `User-${Date.now()}`;
     await expect(page.getByRole('textbox', { name: /Name/ })).toBeVisible();

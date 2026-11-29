@@ -2,6 +2,7 @@
 // seed: seed.spec.ts
 
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 
 test.describe('Progress Bar Example', () => {
@@ -9,6 +10,7 @@ test.describe('Progress Bar Example', () => {
     return;
     // 1. Navigate to /examples/progress
     await page.goto('/examples/progress');
+    await waitForIslands(page);
     // expect: Progress bar and control buttons are visible.
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
