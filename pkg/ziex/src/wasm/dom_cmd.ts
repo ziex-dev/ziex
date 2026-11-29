@@ -1,5 +1,6 @@
 import { getMemoryView, readString } from "./core";
 import { deref } from "./js";
+import * as hydrate from "./hydrate";
 import { TAG_NAMES } from "./generated/tags";
 import { SVG_TAG_START_INDEX, CUSTOM_TAG_INDEX } from "./generated/tag_indices";
 import {
@@ -7,7 +8,7 @@ import {
     DOM_CMD_RECORD_SIZE,
     DomOp_CreateElement,
     DomOp_CreateText,
-    DomOp_HydrateInsert,
+    DomOp_MarkerInsert,
     DomOp_SetAttr,
     DomOp_SetProp,
     DomOp_RemoveAttr,
@@ -20,6 +21,11 @@ import {
     DomOp_ClearChildren,
     DomOp_Listen,
     DomOp_Unlisten,
+    DomOp_ClaimElement,
+    DomOp_ClaimText,
+    DomOp_HydrateEnter,
+    DomOp_HydrateRange,
+    DomOp_HydrateExit,
     DOM_CMD_FLAG_MORE,
 } from "./constants";
 
@@ -99,6 +105,21 @@ function assignProp(el: any, name: string, val: string): void {
     el[name] = val;
 }
 
+function tagNameOf(tagId: number, namePtr: number, nameLen: number): string {
+    return tagId === CUSTOM_TAG_INDEX ? readString(namePtr, nameLen) : TAG_NAMES[tagId]!;
+}
+
+function createElement(tagId: number, tagName: string): Element {
+    return tagId >= SVG_TAG_START_INDEX && tagId !== CUSTOM_TAG_INDEX
+        ? document.createElementNS("http://www.w3.org/2000/svg", tagName)
+        : document.createElement(tagName);
+}
+
+function register(domNodes: Map<number, Node>, id: number, node: Node): void {
+    (node as any).__zx$ref = id;
+    domNodes.set(id, node);
+}
+
 /** Apply a DomCmd buffer written at `ptr` with byte length `len`. */
 export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): void {
     const start = ptr >>> 0;
@@ -127,23 +148,32 @@ export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): vo
         const p4 = view.getUint32(off + 20, true);
 
         switch (op) {
-            case DomOp_CreateElement: {
-                const isCustom = p0 === CUSTOM_TAG_INDEX;
-                const tagName = isCustom ? readString(p2, p3) : TAG_NAMES[p0]!;
-                const el = !isCustom && p0 >= SVG_TAG_START_INDEX
-                    ? document.createElementNS("http://www.w3.org/2000/svg", tagName)
-                    : document.createElement(tagName);
-                (el as any).__zx$ref = p1;
-                domNodes.set(p1, el);
+            case DomOp_CreateElement:
+                register(domNodes, p1, createElement(p0, tagNameOf(p0, p2, p3)));
+                break;
+            case DomOp_CreateText:
+                register(domNodes, p2, document.createTextNode(readString(p0, p1)));
+                break;
+            case DomOp_ClaimElement: {
+                const tagName = tagNameOf(p0, p2, p3);
+                register(domNodes, p1, hydrate.claimElement(tagName, () => createElement(p0, tagName)));
                 break;
             }
-            case DomOp_CreateText: {
-                const node = document.createTextNode(readString(p0, p1));
-                (node as any).__zx$ref = p2;
-                domNodes.set(p2, node);
+            case DomOp_ClaimText: {
+                const text = readString(p0, p1);
+                register(domNodes, p2, hydrate.claimText(text, () => document.createTextNode(text)));
                 break;
             }
-            case DomOp_HydrateInsert: {
+            case DomOp_HydrateEnter:
+                hydrate.enter(domNodes.get(p0)!);
+                break;
+            case DomOp_HydrateRange:
+                hydrate.enterRange(deref(p0) as Node, deref(p1) as Node);
+                break;
+            case DomOp_HydrateExit:
+                hydrate.exit();
+                break;
+            case DomOp_MarkerInsert: {
                 const child = domNodes.get(p0);
                 const end = deref(p1) as ChildNode | null | undefined;
                 if (!child || !end?.parentNode) break;
@@ -155,6 +185,8 @@ export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): vo
                 if (!el) break;
                 const name = readString(p1, p2);
                 const val = readString(p3, p4);
+                // Server HTML already has it; rewriting can reload e.g. an iframe `src`.
+                if (hydrate.hydrating() && el.getAttribute(name) === val) break;
                 el.setAttribute(name, val);
                 // Parse-time-only activation: queue until node is connected.
                 if (name === "autofocus") {
@@ -179,7 +211,9 @@ export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): vo
             }
             case DomOp_SetInnerHtml: {
                 const el = domNodes.get(p0) as Element | undefined;
-                if (el) el.innerHTML = readString(p1, p2);
+                if (!el) break;
+                const html = readString(p1, p2);
+                if (!hydrate.hydrating() || el.innerHTML !== html) el.innerHTML = html;
                 break;
             }
             case DomOp_AppendChild: {

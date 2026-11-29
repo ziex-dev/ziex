@@ -1,5 +1,8 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(ctx: zx.PageContext) !zx.Component {
     const meta: Meta = .{ .source = "server", .version = 1 };
+
+    const visits = (ctx.request.cookies.as("visits", i32) orelse 0) +| 1;
+    ctx.response.cookies.set("visits", try ctx.fmt("{d}", .{visits}), .{ .path = "/examples/hydration" });
 
     return (
         <main @allocator={ctx.arena} class="example-page">
@@ -7,8 +10,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
             <Counter
                 @client
-                initial={42}
-                label="Hydrated counter"
+                initial={visits}
                 enabled={true}
                 meta={meta}
             />
@@ -23,7 +25,6 @@ pub const Meta = struct {
 
 pub const CounterProps = struct {
     initial: i32,
-    label: []const u8,
     enabled: bool,
     meta: Meta,
 };
@@ -33,7 +34,6 @@ pub fn Counter(ctx: *zx.ComponentCtx(CounterProps)) zx.Component {
 
     return (
         <section @allocator={ctx.allocator} class="example-test">
-            <h2>{ctx.props.label}</h2>
             <p>Initial prop: {ctx.props.initial}</p>
             <p>Enabled: {ctx.props.enabled}</p>
             <p>Metadata: {ctx.props.meta.source} v{ctx.props.meta.version}</p>
@@ -46,5 +46,6 @@ fn increment(value: i32) i32 {
     return value + 1;
 }
 
+const std = @import("std");
 const zx = @import("zx");
 const Header = @import("../header.zx").Header;

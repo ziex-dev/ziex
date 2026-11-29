@@ -16,7 +16,7 @@ export const DOM_CMD_RECORD_SIZE = 24;
 // --- DomCmd opcodes (`DomOp` in dom_cmd.zig) ---
 export const DomOp_CreateElement = 1;
 export const DomOp_CreateText = 2;
-export const DomOp_HydrateInsert = 3;
+export const DomOp_MarkerInsert = 3;
 export const DomOp_SetAttr = 4;
 export const DomOp_SetProp = 5;
 export const DomOp_RemoveAttr = 6;
@@ -29,6 +29,11 @@ export const DomOp_ReplaceChild = 12;
 export const DomOp_ClearChildren = 13;
 export const DomOp_Listen = 14;
 export const DomOp_Unlisten = 15;
+export const DomOp_ClaimElement = 16;
+export const DomOp_ClaimText = 17;
+export const DomOp_HydrateEnter = 18;
+export const DomOp_HydrateRange = 19;
+export const DomOp_HydrateExit = 20;
 /** Header flag: more records follow in this render. */
 export const DOM_CMD_FLAG_MORE = 1;
 

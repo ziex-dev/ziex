@@ -379,11 +379,15 @@ fn renderMountedOnce(self: *Client, key: []const u8, inst: *Instance) !void {
         return vtree_mod.applyPatches(allocator, self, patches, .{});
     }
 
-    // First render, or the root changed type: rebuild and swap the marker's content.
-    if (gop.found_existing) {
-        self.unregisterVElement(gop.value_ptr.vtree, true);
-        gop.value_ptr.deinit(allocator);
+    // First render adopts the server HTML.
+    if (!gop.found_existing) {
+        gop.value_ptr.* = VDOMTree.init(allocator, component);
+        return inst.marker.hydrate(allocator, gop.value_ptr.vtree, self);
     }
+
+    // The root changed type: rebuild and swap the marker's content.
+    self.unregisterVElement(gop.value_ptr.vtree, true);
+    gop.value_ptr.deinit(allocator);
     gop.value_ptr.* = VDOMTree.init(allocator, component);
     _ = try vtree_mod.createPlatformNodes(allocator, gop.value_ptr.vtree, self, .{});
     inst.marker.clear();

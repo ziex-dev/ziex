@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 /**
  * Waits until the page's islands are interactive. Call after `goto`/`reload` before
- * clicking or typing: islands mount by replacing their server HTML, so earlier input is lost.
+ * clicking or typing: handlers attach when an island hydrates, so earlier events do nothing.
  * The wasm response alone isn't enough; compiling and mounting take longer than the download.
  */
 export async function waitForIslands(page: Page): Promise<void> {
@@ -12,7 +12,7 @@ export async function waitForIslands(page: Page): Promise<void> {
       let hasIsland = false;
       for (let n = walker.nextNode(); n && !hasIsland; n = walker.nextNode()) hasIsland = (n as Comment).data.startsWith('$');
       if (!hasIsland) return true;
-      // Islands mount in one pass; the client tags nodes it creates with `__zx$ref`.
+      // Islands mount in one pass; the client tags nodes it adopts or creates with `__zx$ref`.
       for (const el of document.querySelectorAll('*')) if ((el as any).__zx$ref !== undefined) return true;
       return false;
     },

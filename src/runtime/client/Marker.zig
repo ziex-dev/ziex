@@ -5,6 +5,7 @@ const Marker = @This();
 const std = @import("std");
 const js = @import("js.zig");
 const dom_cmd = @import("dom_cmd.zig");
+const render = @import("render.zig");
 
 start: js.Object,
 end: js.Object,
@@ -58,9 +59,16 @@ pub fn find(allocator: std.mem.Allocator, id: []const u8, occurrence: usize) err
     return error.MarkerNotFound;
 }
 
+/// Adopt the server-rendered nodes between the comments as `vnode`'s DOM.
+pub fn hydrate(self: Marker, allocator: std.mem.Allocator, vnode: *render.VNode, client: anytype) !void {
+    dom_cmd.hydrateRange(@backingInt(self.start.value), @backingInt(self.end.value));
+    defer dom_cmd.hydrateExit();
+    _ = try render.createPlatformNodes(allocator, vnode, client, .{ .hydrate = true });
+}
+
 /// Insert a vnode's DOM node (from JS `domNodes`) before the end comment.
 pub fn insert(self: Marker, vnode_id: u64) void {
-    dom_cmd.hydrateInsert(vnode_id, @backingInt(self.end.value));
+    dom_cmd.markerInsert(vnode_id, @backingInt(self.end.value));
 }
 
 /// Remove everything between the comments in one Range operation (no JS handle

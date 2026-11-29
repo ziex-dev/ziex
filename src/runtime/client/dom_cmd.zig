@@ -9,7 +9,8 @@ const is_wasm = @import("../../platform.zig").platform.role == .client;
 pub const DomOp = enum(u8) {
     create_element = 1,
     create_text = 2,
-    hydrate_insert = 3,
+    /// Insert before an island's end comment (a JS handle).
+    marker_insert = 3,
     set_attr = 4,
     set_prop = 5,
     remove_attr = 6,
@@ -24,6 +25,14 @@ pub const DomOp = enum(u8) {
     listen = 14,
     /// Drop every delegated event type of this node.
     unlisten = 15,
+    /// Like `create_*`, but adopt the server node at the hydration cursor if it matches.
+    claim_element = 16,
+    claim_text = 17,
+    /// Push a hydration cursor over a node's children, or between two comments.
+    hydrate_enter = 18,
+    hydrate_range = 19,
+    /// Pop the cursor, dropping server nodes nothing claimed.
+    hydrate_exit = 20,
 };
 
 /// `u32` record count, then `u32` flags.
@@ -127,8 +136,29 @@ pub const DomCmdBuffer = struct {
         try self.appendRecord(.create_text, ptr32(text), len32(text), id32(vnode_id), 0, 0);
     }
 
-    pub fn hydrateInsert(self: *DomCmdBuffer, vnode_id: u64, end_comment_ref: u32) !void {
-        try self.appendRecord(.hydrate_insert, id32(vnode_id), end_comment_ref, 0, 0, 0);
+    pub fn markerInsert(self: *DomCmdBuffer, vnode_id: u64, end_comment_ref: u32) !void {
+        try self.appendRecord(.marker_insert, id32(vnode_id), end_comment_ref, 0, 0, 0);
+    }
+
+    /// `name` is the tag name for `Tag.custom`, else empty.
+    pub fn claimElement(self: *DomCmdBuffer, tag_id: usize, name: []const u8, vnode_id: u64) !void {
+        try self.appendRecord(.claim_element, @intCast(tag_id), id32(vnode_id), ptr32(name), len32(name), 0);
+    }
+
+    pub fn claimText(self: *DomCmdBuffer, text: []const u8, vnode_id: u64) !void {
+        try self.appendRecord(.claim_text, ptr32(text), len32(text), id32(vnode_id), 0, 0);
+    }
+
+    pub fn hydrateEnter(self: *DomCmdBuffer, vnode_id: u64) !void {
+        try self.appendRecord(.hydrate_enter, id32(vnode_id), 0, 0, 0, 0);
+    }
+
+    pub fn hydrateRange(self: *DomCmdBuffer, start_comment_ref: u32, end_comment_ref: u32) !void {
+        try self.appendRecord(.hydrate_range, start_comment_ref, end_comment_ref, 0, 0, 0);
+    }
+
+    pub fn hydrateExit(self: *DomCmdBuffer) !void {
+        try self.appendRecord(.hydrate_exit, 0, 0, 0, 0, 0);
     }
 
     pub fn setAttr(self: *DomCmdBuffer, vnode_id: u64, name: []const u8, val: []const u8) !void {
@@ -210,8 +240,28 @@ pub fn createText(text: []const u8, vnode_id: u64) void {
     emit("createText", .{ text, vnode_id });
 }
 
-pub fn hydrateInsert(vnode_id: u64, end_comment_ref: u32) void {
-    emit("hydrateInsert", .{ vnode_id, end_comment_ref });
+pub fn markerInsert(vnode_id: u64, end_comment_ref: u32) void {
+    emit("markerInsert", .{ vnode_id, end_comment_ref });
+}
+
+pub fn claimElement(tag_id: usize, name: []const u8, vnode_id: u64) void {
+    emit("claimElement", .{ tag_id, name, vnode_id });
+}
+
+pub fn claimText(text: []const u8, vnode_id: u64) void {
+    emit("claimText", .{ text, vnode_id });
+}
+
+pub fn hydrateEnter(vnode_id: u64) void {
+    emit("hydrateEnter", .{vnode_id});
+}
+
+pub fn hydrateRange(start_comment_ref: u32, end_comment_ref: u32) void {
+    emit("hydrateRange", .{ start_comment_ref, end_comment_ref });
+}
+
+pub fn hydrateExit() void {
+    emit("hydrateExit", .{});
 }
 
 pub fn setAttr(vnode_id: u64, name: []const u8, val: []const u8) void {

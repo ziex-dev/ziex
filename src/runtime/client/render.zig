@@ -16,6 +16,8 @@ pub const RenderOptions = struct {
     base_path: ?[]const u8 = base_path,
     /// Append created nodes here (fragment children have no DOM parent of their own).
     dom_parent_id: ?u64 = null,
+    /// Adopt server-rendered nodes at the hydration cursor instead of creating them.
+    hydrate: bool = false,
 };
 
 pub const VDOMTree = vdom;
@@ -312,16 +314,17 @@ pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.clien
 /// Build DOM nodes for a vnode subtree and register every vnode with `client`.
 /// Returns the root id, or null for a fragment root, whose children are appended
 /// to `options.dom_parent_id` (if any) like any other created node.
+/// With `options.hydrate`, nodes come from the hydration cursor instead.
 pub fn createPlatformNodes(allocator: zx.Allocator, vnode: *VNode, client: anytype, options: RenderOptions) anyerror!?u64 {
     if (!is_wasm) return vnode.id;
 
     switch (vnode.component) {
-        .none => dom_cmd.createText("", vnode.id),
-        .text => |text| dom_cmd.createText(text, vnode.id),
+        .none => newText("", vnode.id, options.hydrate),
+        .text => |text| newText(text, vnode.id, options.hydrate),
         .component_fn => |comp_fn| {
             // Client islands: plain <div id="..." data-name="..."> placeholder.
             const island = comp_fn.island orelse unreachable;
-            dom_cmd.createElement(@backingInt(zx.ElementTag.div), vnode.id);
+            newElement(.div, "", vnode.id, options.hydrate);
             dom_cmd.setAttr(vnode.id, "id", island.id);
             dom_cmd.setAttr(vnode.id, "data-name", comp_fn.name);
         },
@@ -331,7 +334,7 @@ pub fn createPlatformNodes(allocator: zx.Allocator, vnode: *VNode, client: anyty
                 for (vnode.children.items) |child| _ = try createPlatformNodes(allocator, child, client, options);
                 return null;
             }
-            try createElement(allocator, client, vnode, elem, options.base_path);
+            try createElement(allocator, client, vnode, elem, options);
         },
     }
     if (options.dom_parent_id) |parent_id| dom_cmd.appendChild(parent_id, vnode.id);
@@ -340,14 +343,27 @@ pub fn createPlatformNodes(allocator: zx.Allocator, vnode: *VNode, client: anyty
     return vnode.id;
 }
 
-fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: zx.Element, base: ?[]const u8) !void {
-    if (elem.tag != .custom) {
-        dom_cmd.createElement(@backingInt(elem.tag), vnode.id);
-    } else if (elem.custom_tag) |name| {
-        dom_cmd.createElementNamed(@backingInt(elem.tag), name, vnode.id);
+fn newText(text: []const u8, vnode_id: u64, hydrate: bool) void {
+    if (hydrate) dom_cmd.claimText(text, vnode_id) else dom_cmd.createText(text, vnode_id);
+}
+
+/// `name` is the tag name for `.custom`.
+fn newElement(tag: zx.ElementTag, name: []const u8, vnode_id: u64, hydrate: bool) void {
+    if (hydrate) {
+        dom_cmd.claimElement(@backingInt(tag), name, vnode_id);
+    } else if (tag == .custom) {
+        dom_cmd.createElementNamed(@backingInt(tag), name, vnode_id);
     } else {
-        dom_cmd.createElement(@backingInt(zx.ElementTag.div), vnode.id);
+        dom_cmd.createElement(@backingInt(tag), vnode_id);
     }
+}
+
+fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: zx.Element, options: RenderOptions) !void {
+    const base = options.base_path;
+    const tag: zx.ElementTag, const name: []const u8 = if (elem.tag != .custom)
+        .{ elem.tag, "" }
+    else if (elem.custom_tag) |custom| .{ .custom, custom } else .{ .div, "" };
+    newElement(tag, name, vnode.id, options.hydrate);
     try setAttributes(allocator, vnode.id, elem, base);
 
     // @escaping={.none}: text children are raw HTML and get no DOM nodes of their own.
@@ -361,8 +377,14 @@ fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: 
         return;
     }
 
+    if (options.hydrate) dom_cmd.hydrateEnter(vnode.id);
+    defer if (options.hydrate) dom_cmd.hydrateExit();
+    const child_options: RenderOptions = if (options.hydrate)
+        .{ .base_path = base, .hydrate = true }
+    else
+        .{ .base_path = base, .dom_parent_id = vnode.id };
     for (vnode.children.items) |child| {
-        _ = try createPlatformNodes(allocator, child, client, .{ .base_path = base, .dom_parent_id = vnode.id });
+        _ = try createPlatformNodes(allocator, child, client, child_options);
     }
 }
 
