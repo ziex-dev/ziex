@@ -39,8 +39,3 @@ export const optimize = (process.env.E2E_OPTIMIZE ?? 'debug').toLowerCase();
 
 /** Postgres/MySQL examples need `POSTGRES_URL`/`MYSQL_URL`; their specs run only with `E2E_EXTERNAL_DB=1`. */
 export const withExternalDb = !!process.env.E2E_EXTERNAL_DB;
-
-/** Whether the browser has WebAssembly JSPI (WebKit doesn't); wasm that awaits promises needs it. */
-export async function hasJspi(page: import('@playwright/test').Page): Promise<boolean> {
-  return page.evaluate(() => typeof (WebAssembly as any).Suspending === 'function');
-}

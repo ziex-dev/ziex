@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { waitForIslands } from '../../helpers/islands';
-import { withExternalDb, hasJspi } from '../../helpers/env';
+import { withExternalDb } from '../../helpers/env';
 
 const studios = [
   { name: 'SQLite (client)', path: '/examples/sqlite/client', missing: 'no such column: age' },
@@ -12,11 +12,6 @@ const studios = [
 for (const studio of studios) {
   test.describe(`${studio.name} Studio`, () => {
     test.skip(!!studio.external && !withExternalDb, 'needs E2E_EXTERNAL_DB=1 and a database URL');
-    // Client SQLite (OPFS) and the editor's tokenizer worker suspend on promises.
-    test.beforeEach(async ({ page }, info) => {
-      const usesJspi = studio.name === 'SQLite (client)' || info.title !== 'opens and filters tables';
-      test.skip(usesJspi && !(await hasJspi(page)), 'needs WebAssembly JSPI');
-    });
 
     const open = async (page: Page) => {
       await page.goto(studio.path);
