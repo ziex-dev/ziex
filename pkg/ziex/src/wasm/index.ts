@@ -27,7 +27,6 @@ import {
     wasm,
     mem,
     wrapPromisingExport,
-    invokeWasmExport,
     readString,
     textDecoder,
     textEncoder,
@@ -568,7 +567,15 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
     const disposeDelegation = initEventDelegation(bridge, options.eventDelegationRoot ?? 'body');
 
     const main = wrapPromisingExport(instance.exports.__zx_main as (() => void) | undefined);
-    invokeWasmExport(main);
+    // Islands mount by replacing the server HTML; `data-zx-ready` marks when they're interactive.
+    // `main` may suspend (JSPI) before rendering, so wait for it to settle.
+    const markReady = () => document.documentElement.setAttribute("data-zx-ready", "");
+    const mounted: unknown = main?.();
+    if (mounted && typeof (mounted as PromiseLike<unknown>).then === "function") {
+        void (mounted as PromiseLike<unknown>).then(markReady, (error) => console.error(error));
+    } else {
+        markReady();
+    }
 
     activeRuntime = {
         options: normalizedOptions,
