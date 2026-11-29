@@ -632,6 +632,15 @@ fn dispatch(
                 return .response_ready;
             },
             .event_handled => |r| return stateReply(http, r.body),
+            .stale => {
+                http.resSetStatus(409);
+                return .response_ready;
+            },
+            .stale_native => {
+                http.resSetStatus(303);
+                http.resHeaderSet("Location", request.pathname);
+                return .response_ready;
+            },
             .event_not_found => {
                 http.resSetStatus(404);
                 http.resSetBody("No server event handler registered for this route");

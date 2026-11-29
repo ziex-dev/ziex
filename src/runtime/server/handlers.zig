@@ -1,10 +1,13 @@
 //! Static registry of server actions and events, built at comptime from `app.modules`.
 //!
 //! Every `pub fn` returning `void` with a server handler signature in a listed
-//! module is an endpoint, callable from any route. Its id hashes
-//! "module path:decl name", so the server and the browser agree without
+//! module is an endpoint, callable from any route. Its key hashes the module
+//! path, decl name and signature, so the server and the browser agree without
 //! runtime state. Handlers declared in a `.zig` file are registered by
 //! re-exporting them from a `.zx` file: `pub const save = handlers.save;`.
+//!
+//! On the wire an id is `<build>-<key>` (`IdString`): a request from another
+//! build is stale, and the client reloads instead of calling the wrong handler.
 const std = @import("std");
 const zx = @import("../../root.zig");
 const app = @import("app");
@@ -20,6 +23,37 @@ pub const ActionFn = *const fn (*Action) void;
 pub const EventFn = *const fn (*Event) void;
 
 pub const Kind = enum { action, event };
+
+/// Identifies the build, so ids from another deploy are rejected; see `InitOptions.skew`.
+pub const build_id: u32 = if (@hasDecl(app, "build_id")) app.build_id else 0;
+pub const build_hex = std.fmt.comptimePrint("{x:0>8}", .{build_id});
+
+/// A handler id on the wire: `<build>-<key>`, each 8 lowercase hex digits.
+pub const IdString = [17]u8;
+
+pub fn idString(key: u32) IdString {
+    var out: IdString = undefined;
+    _ = std.fmt.bufPrint(&out, build_hex ++ "-{x:0>8}", .{key}) catch unreachable;
+    return out;
+}
+
+/// The key of an id from this build; null for another build's or a malformed one.
+pub fn parseId(wire: []const u8) ?u32 {
+    if (wire.len != @sizeOf(IdString) or wire[8] != '-') return null;
+    if (parseHex(wire[0..8]) != build_id) return null;
+    return parseHex(wire[9..17]);
+}
+
+// Stricter than `std.fmt.parseInt`: exactly lowercase hex digits.
+fn parseHex(digits: *const [8]u8) ?u32 {
+    var value: u32 = 0;
+    for (digits) |c| value = value << 4 | switch (c) {
+        '0'...'9' => c - '0',
+        'a'...'f' => c - 'a' + 10,
+        else => return null,
+    };
+    return value;
+}
 
 // `.{ .{ "path.zig", module, has_client_components }, ... }`, generated into `app.zig`.
 const modules = if (@hasDecl(app, "modules")) app.modules else .{};
@@ -102,7 +136,7 @@ fn find(comptime h: anytype) u32 {
         for (@typeInfo(m[1]).@"struct".decl_names) |name| {
             const T = @TypeOf(@field(m[1], name));
             if (kind(T) == null or T != @TypeOf(h)) continue;
-            if (Key(@field(m[1], name)) == Key(h)) return hash(m[0], name);
+            if (Key(@field(m[1], name)) == Key(h)) return hash(m[0], name, T);
         }
     }
     @compileError("server handler `" ++ @typeName(@TypeOf(h)) ++ "` is not registered: declare it as a `pub fn` " ++
@@ -112,10 +146,11 @@ fn find(comptime h: anytype) u32 {
 
 /// The action registered under `handler_id`, if any.
 pub fn action(handler_id: u32) ?ActionFn {
+    @setEvalBranchQuota(1_000_000);
     inline for (modules) |m| {
         inline for (comptime @typeInfo(m[1]).@"struct".decl_names) |name| {
             if (comptime kind(@TypeOf(@field(m[1], name))) == .action) {
-                if (handler_id == comptime hash(m[0], name)) return comptime actionFn(@field(m[1], name));
+                if (handler_id == comptime hash(m[0], name, @TypeOf(@field(m[1], name)))) return comptime actionFn(@field(m[1], name));
             }
         }
     }
@@ -124,10 +159,11 @@ pub fn action(handler_id: u32) ?ActionFn {
 
 /// The event registered under `handler_id`, if any.
 pub fn event(handler_id: u32) ?EventFn {
+    @setEvalBranchQuota(1_000_000);
     inline for (modules) |m| {
         inline for (comptime @typeInfo(m[1]).@"struct".decl_names) |name| {
             if (comptime kind(@TypeOf(@field(m[1], name))) == .event) {
-                if (handler_id == comptime hash(m[0], name)) return comptime eventFn(@field(m[1], name));
+                if (handler_id == comptime hash(m[0], name, @TypeOf(@field(m[1], name)))) return comptime eventFn(@field(m[1], name));
             }
         }
     }
@@ -204,8 +240,15 @@ fn Key(comptime f: anytype) type {
     };
 }
 
-// Always evaluated at comptime by its callers.
-fn hash(comptime path: []const u8, comptime name: []const u8) u32 {
+// Always evaluated at comptime by its callers. The signature is part of the key,
+// so a changed handler contract gets a new id even within one build.
+fn hash(comptime path: []const u8, comptime name: []const u8, comptime F: type) u32 {
     @setEvalBranchQuota(100_000);
-    return std.hash.Fnv1a_32.hash(path ++ ":" ++ name);
+    var h: std.hash.Fnv1a_32 = .init();
+    h.update(path ++ ":" ++ name);
+    for (@typeInfo(FnOf(F)).@"fn".param_types) |P| {
+        // Form data by shape; contexts by name.
+        h.update(if (isFormData(P.?)) &std.mem.toBytes(zx.util.zxon.schema(P.?).hash) else @typeName(P.?));
+    }
+    return h.final();
 }

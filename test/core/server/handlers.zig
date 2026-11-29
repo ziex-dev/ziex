@@ -13,6 +13,7 @@ const Harness = zx.testing.Harness;
 const Header = zx.testing.Header;
 const FetchResult = zx.testing.FetchResult;
 const zxon = zx.util.zxon;
+const handlers = zx.server.handlers;
 
 const events = app.pages.events;
 const actions = app.pages.actions;
@@ -119,7 +120,7 @@ test "event > repeated dispatch" {
 test "event > unknown id 404" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", "123", try eventBody(arena, null, &.{}));
+            const res = try postEvent(h, arena, "/events", &handlers.idString(0x123), try eventBody(arena, null, &.{}));
             try expectEqual(@as(u16, 404), res.status);
             try expectEqualStrings("No server event handler registered for this route", res.body);
             try expectNoEventCalls();
@@ -127,11 +128,14 @@ test "event > unknown id 404" {
     }.run);
 }
 
-test "event > non-numeric id 404" {
+test "event > id of another build or format is stale" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", "not-a-number", try eventBody(arena, null, &.{}));
-            try expectEqual(@as(u16, 404), res.status);
+            for ([_][]const u8{ try otherBuildId(arena, events.onPing), "1234567", "not-a-number", "" }) |id| {
+                const res = try postEvent(h, arena, "/events", id, try eventBody(arena, null, &.{}));
+                try expectEqual(@as(u16, 409), res.status);
+                try expectEqualStrings("", res.body);
+            }
             try expectNoEventCalls();
         }
     }.run);
@@ -182,8 +186,23 @@ test "event > handler re-exported from a .zig file" {
     }.run);
 }
 
+test "id > wire format" {
+    const id = handlers.idString(0xdeadbeef);
+    try expectEqualStrings(handlers.build_hex ++ "-deadbeef", &id);
+    try expectEqual(@as(?u32, 0xdeadbeef), handlers.parseId(&id));
+    const malformed = [_][]const u8{
+        "",
+        "3735928559",
+        handlers.build_hex ++ "-DEADBEEF",
+        handlers.build_hex ++ "_deadbeef",
+        handlers.build_hex ++ "-deadbee",
+        handlers.build_hex ++ "-+eadbeef",
+        handlers.build_hex ++ "-deadbeef0",
+    };
+    for (malformed) |wire| try expectEqual(@as(?u32, null), handlers.parseId(wire));
+}
+
 test "registry > kind by signature" {
-    const handlers = zx.server.handlers;
     const Upload = struct { name: []const u8, subscribe: bool, age: ?i32 };
     const Ctx = struct { io: std.Io, allocator: Allocator };
 
@@ -202,7 +221,6 @@ test "registry > kind by signature" {
 }
 
 test "registry > lookup by kind and id" {
-    const handlers = zx.server.handlers;
     try expect(handlers.action(handlers.id(actions.onProfile)) != null);
     try expect(handlers.event(handlers.id(actions.onProfile)) == null);
     try expect(handlers.event(handlers.id(events.onInc)) != null);
@@ -370,11 +388,12 @@ test "action > form field beats header" {
 test "action > unknown id 400" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const native = try postMultipart(h, arena, "/actions", null, &.{.{ "__$action", "123" }});
+            const unknown = &handlers.idString(0x123);
+            const native = try postMultipart(h, arena, "/actions", null, &.{.{ "__$action", unknown }});
             try expectEqual(@as(u16, 400), native.status);
             try expectEqualStrings("No action handler registered for this route", native.body);
 
-            const progressive = try postMultipart(h, arena, "/actions", "123", &.{.{ "name", "x" }});
+            const progressive = try postMultipart(h, arena, "/actions", unknown, &.{.{ "name", "x" }});
             try expectEqual(@as(u16, 400), progressive.status);
 
             try expectNoActionCalls();
@@ -382,12 +401,24 @@ test "action > unknown id 400" {
     }.run);
 }
 
-test "action > non-numeric id ignored" {
+test "action > stale native post redirects to the page" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postMultipart(h, arena, "/actions", null, &.{.{ "__$action", "abc" }});
-            try expectEqual(@as(u16, 200), res.status);
-            try expect(std.mem.find(u8, res.body, "<form") != null);
+            for ([_][]const u8{ try otherBuildId(arena, actions.onProfile), "abc" }) |id| {
+                const res = try postMultipart(h, arena, "/actions", null, &.{ .{ "__$action", id }, .{ "name", "Ada" } });
+                try expectEqual(@as(u16, 303), res.status);
+                try expectEqualStrings("/actions", res.header("location").?);
+            }
+            try expectNoActionCalls();
+        }
+    }.run);
+}
+
+test "action > stale progressive post is a conflict" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const res = try postMultipart(h, arena, "/actions", try otherBuildId(arena, actions.onGreet), &.{.{ "name", "Ada" }});
+            try expectEqual(@as(u16, 409), res.status);
             try expectNoActionCalls();
         }
     }.run);
@@ -420,10 +451,14 @@ fn runOn(backend: Backend, comptime body: *const fn (*Harness, Allocator) anyerr
     try body(&harness, arena_state.allocator());
 }
 
-/// Handler/action id the runtime derives from an attribute's `@src()`.
+/// The wire id the runtime sends for `handler`.
 fn idStr(arena: Allocator, comptime handler: anytype) []const u8 {
-    const id = comptime zx.server.handlers.id(handler);
-    return arena.print("{d}", .{id}) catch @panic("OOM");
+    return arena.dupe(u8, &handlers.idString(comptime handlers.id(handler))) catch @panic("OOM");
+}
+
+/// `handler`'s id as a page from another build sends it.
+fn otherBuildId(arena: Allocator, comptime handler: anytype) ![]const u8 {
+    return arena.print("{x:0>8}-{x:0>8}", .{ handlers.build_id +% 1, comptime handlers.id(handler) });
 }
 
 fn raws(arena: Allocator, states: []const []const u8) ![]const zxon.Raw {

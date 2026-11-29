@@ -240,6 +240,16 @@ pub const transpile: Command = .{
             .default_value = "",
             .help = "Base path for the application (e.g., /test)",
         }),
+        Argument.init(.@"build-id", []const u8, .{
+            .default_value = "",
+            .hidden = true,
+            .help = "Build id (8 hex digits) server action and event ids carry",
+        }),
+        Argument.init(.@"hash-sources", bool, .{
+            .default_value = false,
+            .hidden = true,
+            .help = "Mix a hash of the app sources into the build id",
+        }),
         Argument.init(.manifest, []const u8, .{
             .default_value = "",
             .hidden = true,

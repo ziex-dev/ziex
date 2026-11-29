@@ -14,29 +14,26 @@ pub const DispatchResult = union(enum) {
     ok_native,
     /// Handler was triggered but no handler is registered under its id.
     not_found,
+    /// The id is from another build: the client must reload.
+    stale,
+    /// Like `stale`, for a native form post.
+    stale_native,
 };
 
-fn parseActionId(request: zx.server.Request) !u32 {
+// The form field wins: hydrated forms send both, and the field matches the page.
+fn actionId(request: zx.server.Request) ?[]const u8 {
     const content_type = request.headers.get("content-type") orelse "";
-    const is_multipart = std.mem.find(u8, content_type, "multipart/form-data") != null;
+    if (std.mem.find(u8, content_type, "multipart/form-data") != null) {
+        if (request.multiFormData().getValue(Constants.action_form_name)) |id| return id;
+    }
+    return request.formData().get(Constants.action_form_name) orelse
+        request.headers.get(Constants.action_header_name);
+}
 
-    const action_id = blk: {
-        // Multi-part Form
-        if (is_multipart) if (request.multiFormData().getValue(Constants.action_form_name)) |raw|
-            break :blk try std.fmt.parseInt(u32, raw, 10);
-
-        // Form
-        if (request.formData().get(Constants.action_form_name)) |raw|
-            break :blk try std.fmt.parseInt(u32, raw, 10);
-
-        // Client Form
-        if (request.headers.get(Constants.action_header_name)) |raw|
-            break :blk try std.fmt.parseInt(u32, raw, 10);
-
-        return error.NotServerAction;
-    };
-
-    return action_id;
+/// The handler registered under wire id `id`.
+fn lookup(comptime F: type, comptime find: fn (u32) ?F, id: []const u8) error{ Stale, NotFound }!F {
+    const key = handlers.parseId(id) orelse return error.Stale;
+    return find(key) orelse error.NotFound;
 }
 
 /// Dispatches a server action request through the static handler registry.
@@ -48,8 +45,12 @@ pub fn dispatchAction(
     arena: std.mem.Allocator,
     pagectx: zx.PageContext,
 ) !DispatchResult {
-    const action_id = parseActionId(request) catch return .not_triggered;
+    const id = actionId(request) orelse return .not_triggered;
     const is_progressive = request.headers.has(Constants.action_header_name);
+    const af = lookup(handlers.ActionFn, handlers.action, id) catch |err| return switch (err) {
+        error.Stale => if (is_progressive) .stale else .stale_native,
+        error.NotFound => .not_found,
+    };
     const mfd = request.multiFormData();
 
     const action_states: ?[]const zx.util.zxon.Raw = if (mfd.getValue(Constants.states_form_name)) |raw|
@@ -57,19 +58,17 @@ pub fn dispatchAction(
     else
         null;
 
-    if (handlers.action(action_id)) |af| {
-        var action_ctx = zx.server.Action{
-            .request = request,
-            .response = response,
-            .allocator = allocator,
-            .arena = arena,
-            .io = pagectx.io,
-            ._internal = .{ .inputs = action_states },
-        };
-        af(&action_ctx);
-        const body = if (action_ctx._internal.state_ctx) |sc| try sc.reply() else null;
-        return if (is_progressive) .{ .ok = .{ .body = body } } else .ok_native;
-    } else return .not_found;
+    var action_ctx = zx.server.Action{
+        .request = request,
+        .response = response,
+        .allocator = allocator,
+        .arena = arena,
+        .io = pagectx.io,
+        ._internal = .{ .inputs = action_states },
+    };
+    af(&action_ctx);
+    const body = if (action_ctx._internal.state_ctx) |sc| try sc.reply() else null;
+    return if (is_progressive) .{ .ok = .{ .body = body } } else .ok_native;
 }
 
 /// Dispatches a server event request through the static handler registry.
@@ -80,19 +79,20 @@ pub fn dispatchServerEvent(
     arena: std.mem.Allocator,
     pagectx: zx.PageContext,
 ) !DispatchResult {
-    const raw_handler_id = request.headers.get(Constants.event_header_name) orelse return .not_triggered;
-    const handler_id = std.fmt.parseInt(u32, raw_handler_id, 10) catch return .not_found;
+    const id = request.headers.get(Constants.event_header_name) orelse return .not_triggered;
+    const ef = lookup(handlers.EventFn, handlers.event, id) catch |err| return switch (err) {
+        error.Stale => .stale,
+        error.NotFound => .not_found,
+    };
     const payload = zx.util.zxon.parse(zx.EventHandler.Payload, arena, request.text() orelse return .not_found, .{}) catch return .not_found;
 
-    if (handlers.event(handler_id)) |ef| {
-        var event_ctx = zx.server.Event{
-            .allocator = allocator,
-            .arena = arena,
-            .io = pagectx.io,
-            ._internal = .{ .payload = payload },
-        };
-        ef(&event_ctx);
-        const body = if (event_ctx._internal.state_ctx) |sc| try sc.reply() else null;
-        return .{ .ok = .{ .body = body } };
-    } else return .not_found;
+    var event_ctx = zx.server.Event{
+        .allocator = allocator,
+        .arena = arena,
+        .io = pagectx.io,
+        ._internal = .{ .payload = payload },
+    };
+    ef(&event_ctx);
+    const body = if (event_ctx._internal.state_ctx) |sc| try sc.reply() else null;
+    return .{ .ok = .{ .body = body } };
 }

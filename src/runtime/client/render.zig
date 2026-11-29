@@ -8,6 +8,7 @@ const dom_cmd = @import("dom_cmd.zig");
 const ext = @import("../wasm/browser.zig");
 
 const reactivity = @import("reactivity.zig");
+const Client = @import("Client.zig");
 const EventType = @import("event_type.zig").EventType;
 
 const is_wasm = zx.platform.role == .client;
@@ -211,6 +212,23 @@ const FormActionReply = struct {
     on_settle: ?*const fn (zx.ActionHandle.Outcome) void,
     reset_policy: zx.ActionHandle.Reset,
 
+    fn create(vnode_id: u64, handler: zx.EventHandler) ?*FormActionReply {
+        const gpa = zx.allocator;
+        const reply = gpa.create(FormActionReply) catch return null;
+        const bound_states = gpa.dupe(zx.EventHandler.Bound, handler.bound_states) catch {
+            gpa.destroy(reply);
+            return null;
+        };
+        reply.* = .{
+            .vnode_id = vnode_id,
+            .bound_states = bound_states,
+            .pending_state = handler.pending_state,
+            .on_settle = handler.on_settle,
+            .reset_policy = handler.reset_policy,
+        };
+        return reply;
+    }
+
     fn deinit(self: *FormActionReply) void {
         zx.allocator.free(self.bound_states);
         zx.allocator.destroy(self);
@@ -228,6 +246,7 @@ fn onFormActionResponse(ctx_ptr: *anyopaque, result: zx.http.Client.Error!zx.htt
 
     const outcome: zx.ActionHandle.Outcome = blk: {
         const resp = result catch break :blk .err;
+        if (resp.status == .conflict) Client.reloadStale();
         if (resp.status.class() != .success) break :blk .err;
         zx.EventHandler.applyChanges(reply.bound_states, resp.body) catch break :blk .err;
         break :blk .ok;
@@ -243,9 +262,8 @@ fn onFormActionResponse(ctx_ptr: *anyopaque, result: zx.http.Client.Error!zx.htt
     if (reply.on_settle) |settle| settle(outcome);
 }
 
-/// Submit form `vnode_id` to its server action. Fire-and-forget when no states are
-/// bound and no settle UX is needed; async round-trip otherwise (so pending /
-/// reset / on_settle can complete).
+/// Submit form `vnode_id` to its server action. The reply applies changed states,
+/// settles pending / reset / on_settle, or reloads a stale page.
 ///
 /// Important: do not re-render (disable controls) until after JS builds
 /// `FormData` - disabled fields are omitted from multipart bodies.
@@ -260,45 +278,24 @@ pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.clien
         pending.value = true;
     }
 
-    const needs_settle = handler.pending_state != null or handler.on_settle != null or handler.reset_policy != .none;
-    if (handler.bound_states.len == 0 and !needs_settle) {
-        ext.submitForm(vnode_id, handler.handler_id, "".ptr, 0, 0);
-        return;
-    }
-
-    const gpa = zx.allocator;
-    const reply = blk: {
-        const reply = gpa.create(FormActionReply) catch break :blk null;
-        const bound_states = gpa.dupe(zx.EventHandler.Bound, handler.bound_states) catch {
-            gpa.destroy(reply);
-            break :blk null;
-        };
-        reply.* = .{
-            .vnode_id = vnode_id,
-            .bound_states = bound_states,
-            .pending_state = handler.pending_state,
-            .on_settle = handler.on_settle,
-            .reset_policy = handler.reset_policy,
-        };
-        break :blk reply;
-    } orelse {
+    const reply = FormActionReply.create(vnode_id, handler) orelse {
         if (handler.pending_state) |ps| pendingFromOpaque(ps).set(false);
         return;
     };
 
-    // Bound states go in the `__$states` field (may be `[]`).
-    var arena: std.heap.ArenaAllocator = .init(gpa);
+    // Bound states go in the `__$states` field.
+    var arena: std.heap.ArenaAllocator = .init(zx.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     const states = zx.EventHandler.encodeStates(a, handler.bound_states) catch return reply.deinit();
     var aw = std.Io.Writer.Allocating.init(a);
-    zx.util.zxon.serialize(states, &aw.writer, .{}) catch return reply.deinit();
-    const states_json = aw.written();
+    if (states.len > 0) zx.util.zxon.serialize(states, &aw.writer, .{}) catch return reply.deinit();
 
     // On failure the callback has already run and released `reply`.
-    const fetch_id = @import("fetch.zig").register(gpa, @ptrCast(reply), onFormActionResponse) orelse return;
+    const fetch_id = @import("fetch.zig").register(zx.allocator, @ptrCast(reply), onFormActionResponse) orelse return;
+    const id = zx.server.handlers.idString(handler.handler_id);
     // FormData is built synchronously inside this extern while inputs are still enabled.
-    ext.submitForm(vnode_id, handler.handler_id, states_json.ptr, states_json.len, fetch_id);
+    ext.submitForm(vnode_id, &id, id.len, aw.written().ptr, aw.written().len, fetch_id);
 
     // Now flip pending UI (disabled / "Adding…").
     if (handler.pending_state) |ps| reactivity.scheduleRender(pendingFromOpaque(ps).component_id);

@@ -12,9 +12,9 @@ pub extern "__zx" fn wsClose(ws_id: u64, code: u16, reason_ptr: [*]const u8, rea
 /// host allocated (`out_ptr`); returns its length, 0 without a form.
 pub extern "__zx" fn formData(event_ref: u32, out_ptr: *[*]u8) usize;
 
-/// POSTs form `vnode_id` to server action `action_id`. With a `fetch_id` the reply
-/// arrives through `__zx_cb` and the bound states go along as `__$states` (JSON).
-pub extern "__zx" fn submitForm(vnode_id: u64, action_id: u32, states_ptr: [*]const u8, states_len: usize, fetch_id: u64) void;
+/// POSTs form `vnode_id` to server action `id` (a `handlers.IdString`), with the
+/// bound states as `__$states` when there are any; the reply arrives through `__zx_cb`.
+pub extern "__zx" fn submitForm(vnode_id: u64, id_ptr: [*]const u8, id_len: usize, states_ptr: [*]const u8, states_len: usize, fetch_id: u64) void;
 
 /// `HTMLFormElement.reset()` on form `vnode_id`.
 pub extern "__zx" fn resetForm(vnode_id: u64) void;

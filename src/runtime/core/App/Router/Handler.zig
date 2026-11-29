@@ -35,6 +35,10 @@ pub const PageResult = union(enum) {
     action_not_found: void,
     /// Event handler not found.
     event_not_found: void,
+    /// Action or event id from another build; the client reloads.
+    stale: void,
+    /// Native form post from another build; redirected to load the current one.
+    stale_native: void,
 };
 
 /// Result of API handling.
@@ -117,14 +121,17 @@ pub fn handlePage(
         .ok => |r| return .{ .action_handled = .{ .body = r.body } },
         .ok_native => {},
         .not_found => return .action_not_found,
+        .stale => return .stale,
+        .stale_native => return .stale_native,
     }
 
     // -- Server event dispatch --
     switch (try server_dispatch.dispatchServerEvent(request, allocator, arena, pagectx)) {
         .not_triggered => {},
         .ok => |r| return .{ .event_handled = .{ .body = r.body } },
-        .ok_native => {},
+        .ok_native, .stale_native => {},
         .not_found => return .event_not_found,
+        .stale => return .stale,
     }
 
     if (!pageMethodAllowed(route, request.method)) return .not_found;

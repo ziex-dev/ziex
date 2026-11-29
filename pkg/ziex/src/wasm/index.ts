@@ -83,20 +83,18 @@ export class ZxBridge extends ZxBridgeCore {
     }
 
     /**
-     * POSTs `form` to server action `actionId`. With a `fetchId` (non-zero) the bound
-     * `states` go along as `__$states` and the reply completes through `__zx_cb`.
+     * POSTs `form` to server action `actionId`, with the bound `states` as `__$states`
+     * when there are any; the reply completes `fetchId` through `__zx_cb`.
      */
-    submitForm(form: HTMLFormElement, actionId: number, states: string | null, fetchId: bigint): void {
+    submitForm(form: HTMLFormElement, actionId: string, states: string | null, fetchId: bigint): void {
         const formData = new FormData(form);
         if (states !== null) formData.append('__$states', states);
-        const sent = fetch(window.location.href, {
+        fetch(window.location.href, {
             method: 'POST',
-            // `>>> 0` reinterprets the i32 from wasm as u32 (ids can exceed 2^31).
-            headers: { 'x-action': String(actionId >>> 0) },
+            headers: { 'x-action': actionId },
             body: formData,
-        });
-        if (!fetchId) return void sent.catch(() => {});
-        sent.then(async (response) => {
+        })
+        .then(async (response) => {
             const text = await response.text();
             this._notifyFetchComplete(fetchId, response.status, text, false);
         })
@@ -263,11 +261,11 @@ export class ZxBridge extends ZxBridgeCore {
                     mem.data().setUint32(outPtrAddr >>> 0, ptr, true);
                     return len;
                 },
-                submitForm: (vnodeId: bigint, actionId: number, statesPtr: number, statesLen: number, fetchId: bigint): void => {
+                submitForm: (vnodeId: bigint, idPtr: number, idLen: number, statesPtr: number, statesLen: number, fetchId: bigint): void => {
                     const form = domNodes.get(Number(vnodeId));
                     if (!(form instanceof HTMLFormElement)) return;
-                    const states = fetchId ? (statesLen > 0 ? readString(statesPtr, statesLen) : '[]') : null;
-                    bridgeRef[0]?.submitForm(form, actionId, states, fetchId);
+                    const states = statesLen > 0 ? readString(statesPtr, statesLen) : null;
+                    bridgeRef[0]?.submitForm(form, readString(idPtr, idLen), states, fetchId);
                 },
                 resetForm: (vnodeId: bigint): void => {
                     const form = domNodes.get(Number(vnodeId));

@@ -2,6 +2,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const zx = @import("../../../root.zig");
 const reactivity = @import("../../client/reactivity.zig");
+const Client = @import("../../client/Client.zig");
 const handlers = @import("../../server/handlers.zig");
 
 const is_wasm = zx.platform.role == .client;
@@ -540,16 +541,16 @@ fn sendToServer(header_name: []const u8, target: Context, event_value: ?[]const 
     defer arena.deinit();
     const a = arena.allocator();
 
-    var id_buf: [16]u8 = undefined;
+    const id = handlers.idString(target.handler_id);
     const headers = [_]zx.http.Header{
-        .{ .name = header_name, .value = std.mem.print(&id_buf, "{d}", .{target.handler_id}) catch "0" },
+        .{ .name = header_name, .value = &id },
         .{ .name = "Content-Type", .value = "application/json" },
     };
     var request: zx.http.Client.FetchOptions = .{ .url = "", .method = .POST, .headers = headers[0..1] };
     var page = pageClient();
 
     // Stateless actions only notify the server.
-    if (!is_event and target.bound_states.len == 0) return page.fetchThen(request, {}, ignoreResponse);
+    if (!is_event and target.bound_states.len == 0) return page.fetchThen(request, {}, reloadIfStale);
 
     const states = encodeStates(a, target.bound_states) catch return;
     var aw = std.Io.Writer.Allocating.init(a);
@@ -561,7 +562,7 @@ fn sendToServer(header_name: []const u8, target: Context, event_value: ?[]const 
     request.headers = &headers;
     request.payload = aw.written();
 
-    if (target.bound_states.len == 0) return page.fetchThen(request, {}, ignoreResponse);
+    if (target.bound_states.len == 0) return page.fetchThen(request, {}, reloadIfStale);
     // The handler's states live in a render arena; the response may come later.
     const pending = StateReply.create(target.bound_states) orelse return;
     page.fetchThen(request, pending, StateReply.apply);
@@ -572,7 +573,10 @@ fn pageClient() zx.http.Client {
     return .{ .io = zx.Io.Web.io(), .allocator = getGlobalAllocator() };
 }
 
-fn ignoreResponse(_: void, _: zx.http.Client.Error!zx.http.Client.Result) void {}
+fn reloadIfStale(_: void, result: zx.http.Client.Error!zx.http.Client.Result) void {
+    const resp = result catch return;
+    if (resp.status == .conflict) Client.reloadStale();
+}
 
 /// Owns a copy of the bound states until the server's reply is applied to them.
 const StateReply = struct {
@@ -594,6 +598,7 @@ const StateReply = struct {
             gpa.free(reply.bound_states);
             gpa.destroy(reply);
         }
+        reloadIfStale({}, result);
         const resp = result catch return;
         applyChanges(reply.bound_states, resp.body) catch {};
     }

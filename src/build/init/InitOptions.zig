@@ -340,9 +340,17 @@ experimental: ?ExperimentalOptions = null,
 /// If `null`, defaults to `zig-out/static` in your project root.
 static_path: ?LazyPath = null,
 
-/// App version string (reserved for build metadata; asset URLs are content-hashed).
-///
-/// ```zig
-/// .version = @import("build.zig.zon").version,
-/// ```
+/// App version, part of the build id that server action and event ids carry.
+/// If `null`, the `.version` of the project's `build.zig.zon` is used.
 version: ?[]const u8 = null,
+
+/// What must change between deploys for open pages to reload before their next
+/// server action or event, instead of calling a handler of another build.
+skew: Skew = .source,
+
+pub const Skew = enum {
+    /// Any change to the app's sources, Ziex or `version`.
+    source,
+    /// Only a change of Ziex or `version`.
+    version,
+};

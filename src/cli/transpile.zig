@@ -37,6 +37,8 @@ pub fn run(ctx: CommandContext, args: anytype) !void {
         .build_injections = nonEmpty(args.@"build-injections"),
         .exe_path = nonEmpty(args.@"exe-path"),
         .client_dir = nonEmpty(args.@"client-dir"),
+        .build_id = std.fmt.parseInt(u32, args.@"build-id", 16) catch 0,
+        .hash_sources = args.@"hash-sources",
     };
 
     if (verbose) {
@@ -363,6 +365,32 @@ fn writeInlinePositionMap(
     defer file.close(io);
     const len = try file.length(io);
     try file.writePositionalAll(io, comment, len);
+}
+
+// ---- Build Id ---- //
+
+/// `seed` mixed with each source's contents and path below `root`, so any edit
+/// changes the id while the same sources give the same id on any machine.
+fn hashSources(io: std.Io, allocator: std.mem.Allocator, seed: u32, root: []const u8, paths: []const []const u8) !u32 {
+    const abs_root = try std.Io.Dir.cwd().realPathFileAlloc(io, root, allocator);
+    defer allocator.free(abs_root);
+    const sorted = try allocator.dupe([]const u8, paths);
+    defer allocator.free(sorted);
+    std.mem.sort([]const u8, sorted, {}, struct {
+        fn less(_: void, a: []const u8, b: []const u8) bool {
+            return std.mem.lessThan(u8, a, b);
+        }
+    }.less);
+
+    var h: std.hash.Fnv1a_32 = .init();
+    h.update(&std.mem.toBytes(seed));
+    for (sorted) |path| {
+        const contents = try std.Io.Dir.cwd().readFileAlloc(io, path, allocator, .unlimited);
+        defer allocator.free(contents);
+        h.update(if (std.mem.startsWith(u8, path, abs_root)) path[abs_root.len..] else path);
+        h.update(contents);
+    }
+    return h.final();
 }
 
 // ---- Dep File ---- //
@@ -1219,7 +1247,7 @@ fn mergeBuildInjectionsFromFile(
     try manifest.mergeBuildInjections(build_injections);
 }
 
-fn genRoutes(io: std.Io, allocator: std.mem.Allocator, output_dir: []const u8, _: ?[]const u8, client_components: []const ClientComponentSerializable, modules: []const HandlerModule, manifest: ?*Manifest, verbose: bool) !void {
+fn genRoutes(io: std.Io, allocator: std.mem.Allocator, output_dir: []const u8, build_id: u32, client_components: []const ClientComponentSerializable, modules: []const HandlerModule, manifest: ?*Manifest, verbose: bool) !void {
     var routes: std.ArrayList(Route) = .empty;
     defer {
         for (routes.items) |*route| route.deinit(allocator);
@@ -1304,6 +1332,7 @@ fn genRoutes(io: std.Io, allocator: std.mem.Allocator, output_dir: []const u8, _
     try writer.writeAll("};\n\n");
     try writeWorkers(io, allocator, writer, output_dir);
 
+    try writer.print("pub const build_id: u32 = 0x{x:0>8};\n\n", .{build_id});
     try writer.writeAll("const zx = @import(\"zx\");\n");
 
     const meta_path = try std.Io.Dir.path.join(allocator, &.{ output_dir, "app.zig" });
@@ -1925,6 +1954,9 @@ const TranspileOptions = struct {
     build_injections: ?[]const u8 = null,
     exe_path: ?[]const u8 = null,
     client_dir: ?[]const u8 = null,
+    build_id: u32 = 0,
+    /// Mix the sources into `build_id`; see `InitOptions.skew`.
+    hash_sources: bool = false,
 };
 
 fn transpileCommand(io: std.Io, allocator: std.mem.Allocator, opts: TranspileOptions) !void {
@@ -2104,7 +2136,8 @@ fn transpileCommand(io: std.Io, allocator: std.mem.Allocator, opts: TranspileOpt
         }
     }.less);
 
-    genRoutes(io, allocator, opts.outdir, opts.base_path, client_cmps.items, handler_modules.items, if (manifest) |*m| m else null, opts.verbose) catch |err| switch (err) {
+    const build_id = if (opts.hash_sources) try hashSources(io, allocator, opts.build_id, opts.path, input_files.items) else opts.build_id;
+    genRoutes(io, allocator, opts.outdir, build_id, client_cmps.items, handler_modules.items, if (manifest) |*m| m else null, opts.verbose) catch |err| switch (err) {
         error.NoPagesOrRoutes => {}, // No routes to generate is not an error
         else => std.debug.print("Warning: Failed to generate app.zig: {}\n", .{err}),
     };

@@ -17,6 +17,7 @@ const RenderArena = @import("RenderArena.zig");
 const Marker = @import("Marker.zig");
 const js = @import("js.zig");
 const SlabAllocator = @import("SlabAllocator.zig");
+const handlers = @import("../server/handlers.zig");
 
 const is_dev = App.mode == .dev;
 
@@ -457,6 +458,23 @@ pub fn dispatchEvent(velement_id: u64, event_type: EventType, event_ref: u32) vo
         .handler => |handler| handler.callback(handler.context, event),
         .form_action => |handler| vtree_mod.submitFormAction(velement_id, handler, event),
     }
+}
+
+/// The server runs another build: reload to load it. A second stale reply right
+/// after reloading (e.g. a CDN still serving old assets) is logged, not looped on.
+pub fn reloadStale() void {
+    const key = "__zx$stale_build";
+    const storage = js.global.get(js.Object, "sessionStorage") catch return;
+    defer storage.deinit();
+    const reloaded_from = storage.callAlloc(?js.String, zx.allocator, "getItem", .{js.string(key)}) catch return;
+    defer if (reloaded_from) |b| zx.allocator.free(b);
+    if (reloaded_from != null and std.mem.eql(u8, reloaded_from.?, handlers.build_hex)) {
+        return zx.log.err("zx: the server runs another build, and reloading didn't load it", .{});
+    }
+    storage.call(void, "setItem", .{ js.string(key), js.string(handlers.build_hex) }) catch return;
+    const location = js.global.get(js.Object, "location") catch return;
+    defer location.deinit();
+    location.call(void, "reload", .{}) catch {};
 }
 
 /// Browser `std.log` sink via `__zx.log`.

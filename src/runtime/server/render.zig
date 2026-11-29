@@ -281,7 +281,7 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
 
             // Handle attributes
             var has_action_handler = false;
-            var action_id: u32 = 1;
+            var action_id: u32 = 0;
             const base_path_normalized = if (options.base_path) |bp|
                 html_util.normalizeBasePathForPrefixing(bp)
             else
@@ -339,7 +339,7 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
             // Inject hidden field so no-JS form submissions can be identified as action requests
             if (elem.tag == .form and has_action_handler) {
                 try writer.writeAll("<input type=\"hidden\" name=\"__$action\" value=\"");
-                try writer.print("{d}", .{action_id});
+                try writer.writeAll(&zx.server.handlers.idString(action_id));
                 try writer.writeAll("\">");
             }
 

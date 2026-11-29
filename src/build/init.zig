@@ -112,7 +112,6 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         .client = client,
         .static_path = options.static_path,
         .ziex_js_root = ziex_js_root,
-        .version = options.version,
         .zig_path = zig_path,
         .zx_module_path = blk: {
             const dep_root = zx_dep.builder.root.root_dir.path orelse ".";
@@ -189,6 +188,11 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
     // Imports are tracked by the dep file; the route list covers added/removed routes.
     transpile_cmd.addArg("--roots");
     transpile_cmd.addFileArg(b.addWriteFiles().add("routes", routeRoots(b, opts.site_path)));
+    // Server action and event ids carry the build, so a page from another deploy reloads.
+    const app_version = options.version orelse projectVersion(b);
+    const build_seed = std.hash.Fnv1a_32.hash(b.fmt("{s}:{s}", .{ build_zon.version, app_version }));
+    transpile_cmd.addArgs(&.{ "--build-id", b.fmt("{x:0>8}", .{build_seed}) });
+    if (options.skew == .source) transpile_cmd.addArg("--hash-sources");
 
     const uses_local_bindings = opts.client.bindings.href == null;
     const use_stable_assets = is_dev_build or optimize == .debug;
@@ -845,7 +849,6 @@ const Resolved = struct {
     /// Root of the JS bindings package (`pkg/ziex` prebuilt or esbuild output when `bindings.build` is set).
     ziex_js_root: LazyPath,
     element_injections: []const AddElementOptions = &.{},
-    version: ?[]const u8 = null,
     zig_path: []const u8,
     /// Absolute/cwd-relative path to the ziex `src/root.zig` module for LSP.
     zx_module_path: []const u8,
@@ -1106,6 +1109,21 @@ fn withFdHandles(b: *std.Build, compile: *std.Build.Step.Compile) void {
         \\haiku_dir=
         \\
     ));
+}
+
+/// `.version` of the project's `build.zig.zon`, or "" without one.
+fn projectVersion(b: *std.Build) []const u8 {
+    const path = b.root.joinString(b.allocator, "build.zig.zon") catch @panic("OOM");
+    const source = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, path, b.allocator, .limited(1 << 20), .of(u8), 0) catch return "";
+    var diagnostics: std.zon.parse.Diagnostics = undefined;
+    const zon = std.zon.parse.fromSlice(struct { version: []const u8 = "" }, .{
+        .gpa = b.allocator,
+        .arena = b.allocator,
+        .source = source,
+        .diagnostics = &diagnostics,
+        .ignore_unknown_fields = true,
+    }) catch return "";
+    return zon.version;
 }
 
 fn findZxInPath(b: *std.Build, expected_version: []const u8) ?[]const u8 {
