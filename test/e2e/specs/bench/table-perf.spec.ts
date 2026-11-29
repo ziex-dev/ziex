@@ -53,7 +53,8 @@ test.use({ video: 'off', screenshot: 'off', trace: 'off' });
 test.describe('Table re-render performance', () => {
   test.describe.configure({ mode: 'serial', retries: 0, timeout: 600_000 });
 
-  test(`100k rows: re-render on input (${FRAMEWORKS.join(', ')})`, async ({ browser }) => {
+  test(`100k rows: re-render on input (${FRAMEWORKS.join(', ')})`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'CDP performance metrics are chromium-only');
     const results: Record<string, BenchResult<Op>> = {};
     for (const name of FRAMEWORKS) {
       const context = await browser.newContext();

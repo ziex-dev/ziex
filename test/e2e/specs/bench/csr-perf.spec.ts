@@ -54,7 +54,8 @@ test.use({ video: 'off', screenshot: 'off', trace: 'off' });
 test.describe('CSR performance (stable)', () => {
   test.describe.configure({ mode: 'serial', retries: 0, timeout: 600_000 });
 
-  test(`stress: 10k → update → append → swap → clear (${FRAMEWORKS.join(', ')})`, async ({ browser }) => {
+  test(`stress: 10k → update → append → swap → clear (${FRAMEWORKS.join(', ')})`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'CDP performance metrics are chromium-only');
     const results: Record<string, BenchResult<Op>> = {};
     for (const name of FRAMEWORKS) {
       // Fresh context per framework: no shared heap, cache or JIT state.
