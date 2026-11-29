@@ -19,14 +19,14 @@ on:
   workflow_dispatch:
     inputs:
       base_url:
-        description: 'Base URL to run tests against (skips local build when set)'
+        description: 'App URL'
         required: false
         type: string
         default: ''
   workflow_call:
     inputs:
       base_url:
-        description: 'Base URL to run tests against (skips local build when set)'
+        description: 'App URL'
         required: false
         type: string
         default: ''
@@ -85,39 +85,39 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download build
+      - name: Download app
         if: ${{ !inputs.base_url }}
         uses: actions/download-artifact@v4
         with:
           name: site-${{ matrix.target }}
           path: ./site/zig-out
 
-      - name: Prepare native server
+      - name: Prepare app (native)
         if: ${{ !inputs.base_url && matrix.target != 'wasm32-wasi' }}
         run: |
           chmod +x site/zig-out/bin/*
           echo "E2E_SERVER_COMMAND=cd site && ZIEX_ROOT_DIR=zig-out PORT=3000 ./zig-out/bin/ziex_dev" >> "$GITHUB_ENV"
 
-      - name: Prepare edge server
+      - name: Prepare app (wasi)
         if: ${{ !inputs.base_url && matrix.target == 'wasm32-wasi' }}
         run: |
           # The wasm is prebuilt: drop wrangler's custom build so it doesn't recompile
           sed -i '/"build": {/,/^\t},$/d' site/wrangler.jsonc
           echo "E2E_SERVER_COMMAND=cd site && npx -y wrangler@4 dev --port 8788 --ip 127.0.0.1" >> "$GITHUB_ENV"
 
-      - name: Install E2E Dependencies
+      - name: Install dependencies
         working-directory: test/e2e
         run: npm ci
 
-      - name: Install Playwright Browser
+      - name: Install browser
         working-directory: test/e2e
         run: npx playwright install --with-deps ${{ matrix.browser }}
 
-      - name: Run E2E Tests
+      - name: Run tests
         working-directory: test/e2e
         run: npx playwright test --reporter=html,github --browser ${{ matrix.browser }}
 
-      - name: Upload Playwright Report
+      - name: Upload report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
