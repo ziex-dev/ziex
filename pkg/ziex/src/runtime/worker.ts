@@ -1,7 +1,6 @@
 import { writeBytesOut, type WasmAllocRef } from "../wasm/core";
 import { ZxBridgeCore, wrapPromisingExport } from "../wasm/core";
-import { createWorkerFsHandlers, WorkerFs } from "./fs_worker";
-import { createFsHandlers, opfsWritable, Vfs } from "./fs";
+import { createFsHandlers, mountFs } from "./io/fs";
 import { hasJspi } from "./jspi";
 import { unsupported, type Handlers } from "./host";
 import { fn as jsFunction } from "../wasm/js";
@@ -153,10 +152,7 @@ function reply(id: number, bytes: Uint8Array | null): [Reply, Transferable[]] {
 async function start(url: string): Promise<WorkerExports> {
     let memory: WebAssembly.Memory;
     const getMemory = () => memory;
-    // OPFS can be present but read-only (Private Browsing): fall back to memory, like the page.
-    const opfs = await opfsWritable();
-    if (!opfs) console.warn("zx: OPFS unavailable in worker, files will not persist");
-    const handlers: Handlers = opfs ? createWorkerFsHandlers(new WorkerFs(), getMemory) : createFsHandlers(new Vfs(null), getMemory);
+    const handlers: Handlers = createFsHandlers(await mountFs(), getMemory);
     const response = await fetch(url);
     if (!response.ok) throw new Error(`zx: worker wasm ${url}: HTTP ${response.status}`);
     const module = response.headers.get("content-type")?.startsWith("application/wasm")

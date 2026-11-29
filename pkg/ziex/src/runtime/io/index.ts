@@ -1,5 +1,5 @@
-import { Suspending } from "./jspi";
-import { i64, type Handlers } from "./host";
+import { Suspending } from "../jspi";
+import { i64, type Handlers } from "../host";
 
 /** An `Io.Web.concurrent` task as JS tracks it. */
 type Task = { done: boolean; joiners: (() => void)[]; wake: (() => void) | null };

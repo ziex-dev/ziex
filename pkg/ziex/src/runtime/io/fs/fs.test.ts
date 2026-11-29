@@ -4,10 +4,11 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createFsHandlers, ROOT_FD, Vfs, type Store } from "./fs";
-import { createHostImports } from "./host";
-import { createIoHandlers } from "./io";
-import { promising } from "./jspi";
+import { createFsHandlers, MemoryFs, ROOT_FD, type Store } from "./index";
+import { packListing, type Listing } from "./handlers";
+import { createHostImports } from "../../host";
+import { createIoHandlers } from "../../io";
+import { promising } from "../../jspi";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array | undefined) => (b ? new TextDecoder().decode(b) : undefined);
@@ -53,14 +54,14 @@ function memoryStore(slow = false) {
     return { store, files, dirs, log };
 }
 
-function writeFile(vfs: Vfs, path: string, text: string) {
+function writeFile(vfs: MemoryFs, path: string, text: string) {
     const fd = vfs.open(ROOT_FD, path, O.write | O.create | O.truncate);
     assert.ok(fd > ROOT_FD);
     vfs.write(fd, enc(text), -1);
     vfs.close(fd);
 }
 
-function readFile(vfs: Vfs, path: string): string | number {
+function readFile(vfs: MemoryFs, path: string): string | number {
     const fd = vfs.open(ROOT_FD, path, O.read);
     if (fd < 0) return fd;
     const st = vfs.stat(fd, "") as { size: number };
@@ -70,9 +71,9 @@ function readFile(vfs: Vfs, path: string): string | number {
     return new TextDecoder().decode(out);
 }
 
-describe("Vfs", () => {
+describe("MemoryFs", () => {
     test("positional and streaming reads/writes", () => {
-        const vfs = new Vfs();
+        const vfs = new MemoryFs();
         const fd = vfs.open(ROOT_FD, "f", O.read | O.write | O.create);
         assert.equal(vfs.write(fd, enc("hello"), -1), 5);
         assert.equal(vfs.write(fd, enc("J"), 0), 1);
@@ -88,7 +89,7 @@ describe("Vfs", () => {
     });
 
     test("errno results", () => {
-        const vfs = new Vfs();
+        const vfs = new MemoryFs();
         assert.equal(vfs.open(ROOT_FD, "missing", O.read), -2);
         assert.equal(vfs.open(ROOT_FD, "a/b", O.write | O.create), -2);
         writeFile(vfs, "file", "x");
@@ -110,7 +111,7 @@ describe("Vfs", () => {
     });
 
     test("paths resolve against the open directory and clamp at the root", () => {
-        const vfs = new Vfs();
+        const vfs = new MemoryFs();
         vfs.mkdir(ROOT_FD, "a/b", true);
         const b = vfs.open(ROOT_FD, "./a//b/", O.read | O.directory);
         writeFile(vfs, "a/b/f", "in b");
@@ -121,7 +122,7 @@ describe("Vfs", () => {
     });
 
     test("rename moves trees and keeps open handles working", () => {
-        const vfs = new Vfs();
+        const vfs = new MemoryFs();
         vfs.mkdir(ROOT_FD, "src/sub", true);
         writeFile(vfs, "src/sub/f", "data");
         const sub = vfs.open(ROOT_FD, "src/sub", O.read | O.directory);
@@ -139,14 +140,15 @@ describe("Vfs", () => {
     });
 
     test("readdir pages entries through a small buffer", () => {
-        const vfs = new Vfs();
+        const vfs = new MemoryFs();
         vfs.mkdir(ROOT_FD, "d/zdir", true);
         for (const n of ["b", "a", "ccc"]) writeFile(vfs, `d/${n}`, "");
         const fd = vfs.open(ROOT_FD, "d", O.read | O.directory);
         const seen: string[] = [];
         const buf = new Uint8Array(7);
         for (let reset = true; ; reset = false) {
-            const n = vfs.readdir(fd, reset, buf);
+            const listing = vfs.readdir(fd, reset);
+            const n = typeof listing === "number" ? listing : packListing(listing, buf);
             assert.ok(n >= 0);
             if (n === 0) break;
             for (let i = 0; i < n;) {
@@ -156,14 +158,14 @@ describe("Vfs", () => {
             }
         }
         assert.deepEqual(seen, ["f:a", "f:b", "f:ccc", "d:zdir"]);
-        assert.equal(vfs.readdir(fd, true, new Uint8Array(2)), -22);
+        assert.equal(packListing(vfs.readdir(fd, true) as Listing, new Uint8Array(2)), -22);
     });
 });
 
 describe("persistence", () => {
     test("writes coalesce and the store ends up matching the mirror", async () => {
         const { store, files, log } = memoryStore(true);
-        const vfs = new Vfs(store);
+        const vfs = new MemoryFs(store);
         const fd = vfs.open(ROOT_FD, "f", O.write | O.create);
         for (let i = 0; i < 100; i++) vfs.write(fd, enc(String(i % 10)), -1);
         await vfs.flush();
@@ -173,7 +175,7 @@ describe("persistence", () => {
 
     test("removes are not reordered past later creates", async () => {
         const { store, files, dirs } = memoryStore(true);
-        const vfs = new Vfs(store);
+        const vfs = new MemoryFs(store);
         vfs.mkdir(ROOT_FD, "a", false);
         writeFile(vfs, "a/old", "old");
         await vfs.flush();
@@ -193,13 +195,13 @@ describe("persistence", () => {
 
     test("a fresh mount loads what was persisted", async () => {
         const { store } = memoryStore();
-        const first = new Vfs(store);
+        const first = new MemoryFs(store);
         first.mkdir(ROOT_FD, "kv/ns", true);
         writeFile(first, "kv/ns/key", "value");
         first.mkdir(ROOT_FD, "empty", false);
         await first.flush();
 
-        const second = new Vfs(store);
+        const second = new MemoryFs(store);
         await second.load();
         assert.equal(readFile(second, "kv/ns/key"), "value");
         assert.partialDeepStrictEqual(second.stat(ROOT_FD, "empty"), { kind: "dir" });
@@ -208,7 +210,7 @@ describe("persistence", () => {
 
 /** Builds test/fs.zig against a copy of the runtime sources it needs, laid out as in src/runtime. */
 function buildFixture(): Uint8Array | null {
-    const repo = new URL("../../../../", import.meta.url).pathname;
+    const repo = new URL("../../../../../../", import.meta.url).pathname;
     const dir = mkdtempSync(join(tmpdir(), "zx-fs-"));
     const rt = join(dir, "src/runtime");
     for (const f of ["core/Io/Web.zig", "core/Io/Web/fs.zig", "wasm/imports.zig"]) {
@@ -238,7 +240,7 @@ const wasm = buildFixture();
 
 describe("std.Io through zx.Io.Web (needs zig on PATH)", { skip: !wasm }, async () => {
     const { store, files } = memoryStore();
-    const vfs = new Vfs(store);
+    const vfs = new MemoryFs(store);
     let memory: WebAssembly.Memory;
     const getMemory = () => memory;
     const host = createHostImports({ ...createIoHandlers(getMemory), ...createFsHandlers(vfs, getMemory) });

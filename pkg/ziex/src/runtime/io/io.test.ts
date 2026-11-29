@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createIoHandlers } from "./io";
+import { createIoHandlers } from "./index";
 
 const memory = new WebAssembly.Memory({ initial: 1 });
 const io = createIoHandlers(() => memory, () => {});

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { createFsHandlers, Vfs, type Store } from "./fs";
+import { createFsHandlers, MemoryFs, type Store } from "./io/fs";
 import { createHostImports } from "./host";
 import { createIoHandlers } from "./io";
 import { promising } from "./jspi";
@@ -80,7 +80,7 @@ function mapStore() {
     return { store, files };
 }
 
-async function instantiate(wasm: Uint8Array, vfs: Vfs) {
+async function instantiate(wasm: Uint8Array, vfs: MemoryFs) {
     let memory: WebAssembly.Memory;
     const getMemory = () => memory;
     const host = createHostImports({ ...createIoHandlers(getMemory), ...createFsHandlers(vfs, getMemory) });
@@ -105,14 +105,14 @@ describe("zx.Db.Sqlite on the browser file system (needs zig on PATH)", { skip: 
 
     test("writes persist and a fresh mount reads them back", async () => {
         const { store, files } = mapStore();
-        const first = new Vfs(store);
+        const first = new MemoryFs(store);
         assert.equal(await (await instantiate(wasm!, first))("write"), "");
         await first.flush();
         assert.ok(files.get("/db/default.db")?.length > 0);
         // Exclusive WAL is checkpointed and removed on close; no journal files are left.
         assert.deepEqual([...files.keys()].filter((p) => p !== "/db/default.db"), []);
 
-        const second = new Vfs(store);
+        const second = new MemoryFs(store);
         await second.load();
         assert.equal(await (await instantiate(wasm!, second))("read"), "");
     }, 120_000);

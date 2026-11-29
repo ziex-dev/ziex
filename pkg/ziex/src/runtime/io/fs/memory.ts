@@ -1,43 +1,19 @@
-import { i64, type Handlers } from "./host";
+import {
+    EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY,
+    O_ALLOW_DIRECTORY, O_CREATE, O_DIRECTORY, O_EXCLUSIVE, O_READ, O_TRUNCATE, O_WRITE, ROOT_FD,
+} from "./constants";
+import type { FileSystem, Kind, Listing, Stat } from "./handlers";
+import { basename, isUnder, join, parent } from "./path";
 
-// Guest file ops run sync against an in-memory mirror; a Store persists it in the background.
-
-// Negative results; mapped back in `Io/Web/fs.zig`.
-export const ENOENT = -2;
-export const EBADF = -9;
-export const EBUSY = -16;
-export const EEXIST = -17;
-export const ENOTDIR = -20;
-export const EISDIR = -21;
-export const EINVAL = -22;
-export const ENOSPC = -28;
-export const ENOTEMPTY = -39;
-
-// Mirrored in `Io/Web/fs.zig`.
-export const O_READ = 1;
-export const O_WRITE = 2;
-export const O_CREATE = 4;
-export const O_EXCLUSIVE = 8;
-export const O_TRUNCATE = 16;
-export const O_DIRECTORY = 32;
-export const O_ALLOW_DIRECTORY = 64;
-
-export const ROOT_FD = 3;
+// Guest file ops run sync against an in-memory tree; a Store persists it in the background.
 
 type FileNode = { kind: "file"; path: string | null; data: Uint8Array; size: number; mtime: number };
 type DirNode = { kind: "dir"; path: string | null; mtime: number };
 type Node = FileNode | DirNode;
 
-type Handle = {
-    node: Node;
-    read: boolean;
-    write: boolean;
-    pos: number;
-    entries?: [string, Node["kind"]][];
-    cursor?: number;
-};
+type Handle = { node: Node; read: boolean; write: boolean; pos: number; listing?: Listing };
 
-/** Persists the browser file system. Paths are absolute, like `/a/b.txt`. */
+/** Persists the in-memory file system. Paths are absolute, like `/a/b.txt`. */
 export interface Store {
     load(): Promise<{ path: string; data?: Uint8Array }[]>;
     write(path: string, data: Uint8Array): Promise<void>;
@@ -48,30 +24,7 @@ export interface Store {
 
 type Op = { kind: "write" | "mkdir" | "remove"; path: string };
 
-export function parent(path: string): string {
-    const i = path.lastIndexOf("/");
-    return i <= 0 ? "/" : path.slice(0, i);
-}
-
-export function basename(path: string): string {
-    return path.slice(path.lastIndexOf("/") + 1);
-}
-
-export function join(dir: string, sub: string): string {
-    const parts = sub.startsWith("/") ? [] : dir.split("/").filter(Boolean);
-    for (const seg of sub.split("/")) {
-        if (seg === "" || seg === ".") continue;
-        if (seg === "..") parts.pop();
-        else parts.push(seg);
-    }
-    return `/${parts.join("/")}`;
-}
-
-function isUnder(path: string, dir: string): boolean {
-    return dir === "/" ? path !== "/" : path.startsWith(`${dir}/`);
-}
-
-export class Vfs {
+export class MemoryFs implements FileSystem {
     private nodes = new Map<string, Node>();
     private handles = new Map<number, Handle>();
     private nextFd = ROOT_FD + 1;
@@ -138,7 +91,6 @@ export class Vfs {
         return this.handles.delete(fd) ? 0 : EBADF;
     }
 
-    // `offset` -1 uses and advances the handle's position.
     read(fd: number, out: Uint8Array, offset: number): number {
         const h = this.handles.get(fd);
         if (!h || !h.read) return EBADF;
@@ -157,6 +109,7 @@ export class Vfs {
         if (node.kind !== "file") return EISDIR;
         const at = offset < 0 ? h.pos : offset;
         this.resize(node, Math.max(node.size, at + bytes.length));
+        // Copies out of `bytes`, which may be a view into guest memory.
         node.data.set(bytes, at);
         node.mtime = Date.now();
         if (offset < 0) h.pos = at + bytes.length;
@@ -164,8 +117,7 @@ export class Vfs {
         return bytes.length;
     }
 
-    // Empty `sub` stats the open handle itself.
-    stat(dirFd: number, sub: string): { kind: Node["kind"]; size: number; mtime: number } | number {
+    stat(dirFd: number, sub: string): Stat | number {
         let node: Node | undefined;
         if (sub === "") {
             node = this.handles.get(dirFd)?.node;
@@ -189,7 +141,6 @@ export class Vfs {
         return 0;
     }
 
-    // `whence` 0 from the start, 1 from the current position.
     seek(fd: number, offset: number, whence: number): number {
         const h = this.handles.get(fd);
         if (!h) return EBADF;
@@ -200,7 +151,6 @@ export class Vfs {
         return 0;
     }
 
-    // 1 when it already existed (`recursive` only).
     mkdir(dirFd: number, sub: string, recursive: boolean): number {
         const path = this.resolve(dirFd, sub);
         if (typeof path === "number") return path;
@@ -277,39 +227,22 @@ export class Vfs {
         return 0;
     }
 
-    // Packs `[kind: u8 (1 = dir)][len: u16 le][name]` records; 0 at the end.
-    readdir(fd: number, reset: boolean, out: Uint8Array): number {
+    readdir(fd: number, reset: boolean): Listing | number {
         const h = this.handles.get(fd);
         if (!h) return EBADF;
         if (h.node.kind !== "dir") return ENOTDIR;
-        if (reset || !h.entries) {
+        if (reset || !h.listing) {
             const dir = h.node.path;
-            h.entries = [];
-            h.cursor = 0;
+            const entries: [string, Kind][] = [];
             if (dir) {
                 for (const [p, n] of this.nodes) {
-                    if (p !== "/" && parent(p) === dir) h.entries.push([basename(p), n.kind]);
+                    if (p !== "/" && parent(p) === dir) entries.push([basename(p), n.kind]);
                 }
-                h.entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+                entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
             }
+            h.listing = { entries, cursor: 0 };
         }
-        const encoder = new TextEncoder();
-        let off = 0;
-        while (h.cursor! < h.entries.length) {
-            const [name, kind] = h.entries[h.cursor!]!;
-            const bytes = encoder.encode(name);
-            if (off + 3 + bytes.length > out.length) {
-                if (off === 0) return EINVAL;
-                break;
-            }
-            out[off] = kind === "dir" ? 1 : 0;
-            out[off + 1] = bytes.length & 0xff;
-            out[off + 2] = bytes.length >> 8;
-            out.set(bytes, off + 3);
-            off += 3 + bytes.length;
-            h.cursor! += 1;
-        }
-        return off;
+        return h.listing;
     }
 
     sync(fd: number): number {
@@ -367,7 +300,7 @@ export class Vfs {
         });
     }
 
-    // Ops read the mirror when they run, so the latest state wins.
+    // Ops read the tree when they run, so the latest state wins.
     private async apply(store: Store, op: Op): Promise<void> {
         const node = this.nodes.get(op.path);
         switch (op.kind) {
@@ -381,124 +314,4 @@ export class Vfs {
                 return;
         }
     }
-}
-
-export function createFsHandlers(vfs: Vfs, getMemory: () => WebAssembly.Memory): Handlers {
-    const bytes = (ptr: number, len: number) => new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
-    const decoder = new TextDecoder();
-    const str = (ptr: number, len: number) => (len === 0 ? "" : decoder.decode(bytes(ptr, len)));
-
-    return {
-        fs_open: (dir, p, l, flags) => vfs.open(dir, str(p, l), flags),
-        fs_close: (fd) => vfs.close(fd),
-        fs_read: (fd, p, l, lo, hi) => vfs.read(fd, bytes(p, l), i64(lo, hi)),
-        // Copied: the mirror keeps the bytes.
-        fs_write: (fd, p, l, lo, hi) => vfs.write(fd, bytes(p, l).slice(), i64(lo, hi)),
-        fs_stat: (dir, p, l, out) => {
-            const st = vfs.stat(dir, str(p, l));
-            if (typeof st === "number") return st;
-            const view = new DataView(getMemory().buffer, out >>> 0, 24);
-            view.setUint32(0, st.kind === "dir" ? 1 : 0, true);
-            view.setBigUint64(8, BigInt(st.size), true);
-            view.setBigInt64(16, BigInt(st.mtime) * 1_000_000n, true);
-            return 0;
-        },
-        fs_set_len: (fd, lo, hi) => vfs.setLength(fd, i64(lo, hi)),
-        fs_seek: (fd, lo, hi, whence) => vfs.seek(fd, i64(lo, hi), whence),
-        fs_mkdir: (dir, p, l, recursive) => vfs.mkdir(dir, str(p, l), recursive !== 0),
-        fs_remove: (dir, p, l, isDir) => vfs.remove(dir, str(p, l), isDir !== 0),
-        fs_rename: (od, op, ol, nd, np, nl, replace) => vfs.rename(od, str(op, ol), nd, str(np, nl), replace !== 0),
-        fs_readdir: (fd, reset, p, l) => vfs.readdir(fd, reset !== 0, bytes(p, l)),
-        fs_sync: (fd) => vfs.sync(fd),
-    };
-}
-
-/** Persists under the OPFS subdirectory `dir`. */
-export function opfsStore(dir = "zx"): Store | null {
-    const storage = (globalThis as { navigator?: Navigator }).navigator?.storage;
-    if (!storage?.getDirectory) return null;
-    const notFound = (err: unknown) => (err as DOMException).name === "NotFoundError";
-
-    // Created on first write, so apps that never use files leave nothing behind.
-    const walk = async (path: string, create: boolean): Promise<FileSystemDirectoryHandle | null> => {
-        let handle = await storage.getDirectory();
-        for (const seg of [dir, ...path.split("/").filter(Boolean)]) {
-            try {
-                handle = await handle.getDirectoryHandle(seg, { create });
-            } catch (err) {
-                if (!create && notFound(err)) return null;
-                throw err;
-            }
-        }
-        return handle;
-    };
-
-    return {
-        async load() {
-            const out: { path: string; data?: Uint8Array }[] = [];
-            const visit = async (handle: FileSystemDirectoryHandle, path: string): Promise<void> => {
-                for await (const [name, child] of (handle as unknown as AsyncIterable<[string, FileSystemHandle]>)) {
-                    const p = `${path}/${name}`;
-                    if (child.kind === "directory") {
-                        out.push({ path: p });
-                        await visit(child as FileSystemDirectoryHandle, p);
-                    } else {
-                        const file = await (child as FileSystemFileHandle).getFile();
-                        out.push({ path: p, data: new Uint8Array(await file.arrayBuffer()) });
-                    }
-                }
-            };
-            const root = await walk("/", false);
-            if (root) await visit(root, "");
-            return out.sort((a, b) => a.path.split("/").length - b.path.split("/").length);
-        },
-        async write(path, data) {
-            const dirHandle = (await walk(parent(path), true))!;
-            const file = await dirHandle.getFileHandle(basename(path), { create: true });
-            const w = await file.createWritable();
-            await w.write(data as Uint8Array<ArrayBuffer>);
-            await w.close();
-        },
-        async mkdir(path) {
-            await walk(path, true);
-        },
-        async remove(path) {
-            const dirHandle = await walk(parent(path), false);
-            try {
-                await dirHandle?.removeEntry(basename(path), { recursive: true });
-            } catch (err) {
-                if (!notFound(err)) throw err;
-            }
-        },
-    };
-}
-
-/** Whether OPFS accepts writes; Safari's Private Browsing exposes it but rejects them. */
-export async function opfsWritable(): Promise<boolean> {
-    const storage = (globalThis as { navigator?: Navigator }).navigator?.storage;
-    if (!storage?.getDirectory) return false;
-    try {
-        const root = await storage.getDirectory();
-        await root.getFileHandle(".zx-probe", { create: true });
-        await root.removeEntry(".zx-probe");
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-/** Mounts the browser file system: OPFS when writable, memory only otherwise. */
-export async function mountBrowserFs(store?: Store | null): Promise<Vfs> {
-    if (store === undefined) {
-        store = (await opfsWritable()) ? opfsStore() : null;
-        if (!store) console.warn("zx: OPFS unavailable, files will not persist");
-    }
-    const vfs = new Vfs(store);
-    try {
-        await vfs.load();
-    } catch (err) {
-        console.warn("zx: OPFS unavailable, files will not persist:", err);
-        return new Vfs(null);
-    }
-    return vfs;
 }
