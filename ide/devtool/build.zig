@@ -29,8 +29,7 @@ pub fn build(b: *std.Build) !void {
         }),
     });
 
-    exe.root_module.addOptions("build_options", build_options);
-    var ziex_b = try ziex.init(b, exe, .{
+    const ziex_b = try ziex.init(b, exe, .{
         .cli = .{ .build = .enabled, .optimize = optimize },
         .app = .{
             .base_path = switch (platform) {
@@ -44,7 +43,7 @@ pub fn build(b: *std.Build) !void {
             },
         },
     });
-    ziex_b = ziex_b;
+    ziex_b.addImport("build_options", build_options.createModule());
 
     const is_release = optimize != .debug;
     const client_scripts = esbuild.addBuild(b, .{

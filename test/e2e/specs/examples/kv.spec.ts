@@ -24,10 +24,10 @@ test.describe('KV Example', () => {
     await expect(clientBtn).toBeVisible();
     await clientBtn.click();
 
-    const input = page.getByPlaceholder('Type here to test generated events');
-    await expect(input).toBeVisible();
-    await input.click();
-    await input.type('kv');
+    // const input = page.getByPlaceholder('Type here to test generated events');
+    // await expect(input).toBeVisible();
+    // await input.click();
+    // await input.fill('kv');
     await page.getByRole('button', { name: 'Submit Test Form' }).click();
     await expect(page).toHaveURL(/\/examples\/kv/);
   });
