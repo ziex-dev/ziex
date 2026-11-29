@@ -2,10 +2,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     const starts = [_]i32{ 0, 10, 20 };
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>Counter list</h1>
-                <p>The same island rendered in a loop: each copy hydrates with its own state.</p>
-            </header>
+            <Header title="Counter List">The same counter rendered three times, each keeping its own count.</Header>
             {for (starts) |start| (
                 <Counter @client initial={start} />
             )}
@@ -16,3 +13,4 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 pub const Counter = @import("../counter/client_counter.zx").Counter;
 
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;

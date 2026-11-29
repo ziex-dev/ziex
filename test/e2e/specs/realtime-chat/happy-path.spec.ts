@@ -9,11 +9,13 @@ test.describe('Realtime Chat Example', () => {
     // 1. Navigate to /examples/realtime
     await page.goto('/examples/realtime');
     // expect: Chat UI loads with name input and join button.
-    await expect(page.getByRole('textbox', { name: /Enter your name/ })).toBeVisible();
+    const name = page.getByRole('textbox', { name: /name/i });
+    await expect(name).toBeVisible();
     await expect(page.getByRole('button', { name: 'Join room' })).toBeVisible();
     // 2. Enter a name and click 'Join room'
-    await page.getByRole('textbox', { name: /Enter your name/ }).fill('TestUser');
+    await name.fill('TestUser');
     await page.getByRole('button', { name: 'Join room' }).click();
-    // Optionally, assert user joins chat
+    // expect: the chat composer replaces the join form.
+    await expect(page.getByRole('button', { name: 'Send' })).toBeVisible({ timeout: 10_000 });
   });
 });

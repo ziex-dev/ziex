@@ -1,10 +1,7 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>std.Io in the browser</h1>
-                <p>Plain std.Io calls through zx.Io.Web. Sleeping, awaiting and fetching suspend only the code that waits (WebAssembly JSPI); the page keeps running.</p>
-            </header>
+            <Header title="std.Io">Read clocks, sleep, run tasks, fetch and read files in the browser with the standard <code>std.Io</code> API.</Header>
             <IoDemo @client />
         </main>
     );
@@ -71,8 +68,6 @@ pub fn IoDemo(ctx: *zx.ComponentContext) zx.Component {
     );
 }
 
-// Two buffers per output, alternated: a new slice, so `set` sees the change even
-// when the text has the same length.
 var bufs: [6][2][1024]u8 = undefined;
 var flip: [6]u1 = @splat(0);
 
@@ -109,7 +104,6 @@ fn readRandom(_: zx.client.Event) void {
 
 // --- Waiting ---
 
-// Suspends only this handler.
 fn sleepTwoSeconds(_: zx.client.Event) void {
     const io = zx.Io.default();
     const start = std.Io.Clock.awake.now(io);
@@ -215,3 +209,4 @@ fn clearFile(_: zx.client.Event) void {
 
 const std = @import("std");
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;

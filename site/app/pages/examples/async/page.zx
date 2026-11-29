@@ -1,10 +1,7 @@
 pub fn Page(ctx: zx.PageContext) !zx.Component {
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>Async APIs</h1>
-                <p>Browser timers and callback fetch updating component state. They work without WebAssembly JSPI; for sleep, tasks and blocking fetch see <a href="/examples/io">std.Io</a>.</p>
-            </header>
+            <Header title="Timers & Fetch">Timers and fetch requests that update the page when they finish. For sleeping and blocking calls, see <a href="/examples/io">std.Io</a>.</Header>
             <AsyncDemo @client />
         </main>
     );
@@ -105,3 +102,4 @@ const zx = @import("zx");
 const std = @import("std");
 const js = zx.client.js;
 const web = zx.client.web;
+const Header = @import("../header.zx").Header;

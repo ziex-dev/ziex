@@ -16,10 +16,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>Realtime chat</h1>
-                <p>WebSocket room with live typing drafts, same studio shell as the DB examples.</p>
-            </header>
+            <Header title="WebSocket Chat">Chat with everyone on this page over a WebSocket and see what others are typing. History stays in your browser.</Header>
             {if (chat_username.len > 0) (<ChatRoom username={chat_username} @client />) else (<JoinScreen />)}
         </main>
     );
@@ -27,12 +24,28 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 fn JoinScreen(allocator: zx.Allocator) zx.Component {
     return (
-        <form @allocator={allocator} class="chat-join">
-            <input type="text" name="username" placeholder="Enter your name" required autofocus />
-            <div class="chat-join-actions">
-                <button type="submit" class="chat-send">Join room</button>
+        <div @allocator={allocator} class="chat chat-join">
+            <chat.Bar allocator={allocator} title="Room" />
+            <div class="chat-join-body">
+                <form class="chat-join-form">
+                    <label for="chat-username">Pick a display name</label>
+                    <div class="chat-join-row">
+                        <input
+                            type="text"
+                            id="chat-username"
+                            name="username"
+                            class="demo-input"
+                            placeholder="Your name"
+                            maxlength="32"
+                            autocomplete="off"
+                            required
+                            autofocus
+                        />
+                        <button type="submit" class="demo-button demo-button-primary">Join room</button>
+                    </div>
+                </form>
             </div>
-        </form>
+        </div>
     );
 }
 
@@ -93,6 +106,7 @@ fn joinChat(username: []const u8) void {
     if (zx.platform.role != .client) return;
 
     current_username = zx.allocator.dupe(u8, username) catch return;
+    loadHistory();
     ws = .{ .io = zx.Io.default(), .allocator = zx.allocator };
 
     if (ws) |*w| {
@@ -103,8 +117,33 @@ fn joinChat(username: []const u8) void {
         w.connect(.{ .url = "/examples/realtime/ws" }) catch {};
     }
 
-    if (messages) |msgs_state| msgs_state.set(msgs_state.get());
 }
+
+fn chatKv() zx.Kv {
+    return zx.kv.scoped(.@"examples/realtime");
+}
+
+fn loadHistory() void {
+    const msgs_state = messages orelse return;
+    const saved = chatKv().as(zx.allocator, HISTORY_KEY, []chat.Message) catch null orelse return;
+    // Re-derive sides so history follows whoever is signed in now.
+    for (saved) |*m| m.kind = if (std.mem.eql(u8, m.author, current_username)) .user else .peer;
+    msgs_state.set(saved);
+}
+
+fn saveHistory(all: []const chat.Message) void {
+    var kept: std.ArrayList(chat.Message) = .empty;
+    for (all) |m| {
+        if (m.kind == .system) continue;
+        kept.append(zx.allocator, m) catch return;
+    }
+    const items = kept.items;
+    const start = items.len -| MAX_HISTORY;
+    chatKv().putAs(HISTORY_KEY, items[start..], .{}) catch {};
+}
+
+const HISTORY_KEY = "messages";
+const MAX_HISTORY = 100;
 
 fn sendMessage(e: zx.client.Event) void {
     if (zx.platform.role != .client) return;
@@ -309,9 +348,11 @@ fn appendMessage(msg: chat.Message) void {
     @memcpy(next[0..prev.len], prev);
     next[prev.len] = msg;
     msgs_state.set(next);
+    if (msg.kind != .system) saveHistory(next);
 }
 
 const zx = @import("zx");
 const std = @import("std");
 const js = zx.client.js;
 const web = zx.client.web;
+const Header = @import("../header.zx").Header;

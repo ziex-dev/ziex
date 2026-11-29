@@ -6,11 +6,11 @@ test.describe('Examples Overview', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Examples' })).toBeVisible();
     const directory = page.locator('.examples-directory');
-    await expect(directory.getByRole('heading', { name: 'Rendering' })).toBeVisible();
-    await expect(directory.getByRole('heading', { name: 'Data & APIs' })).toBeVisible();
-    await expect(directory.getByRole('heading', { name: 'Forms & Actions' })).toBeVisible();
+    for (const name of ['Components', 'Browser', 'Data', 'Realtime & AI', 'Forms & Actions']) {
+      await expect(directory.getByRole('heading', { name, exact: true })).toBeVisible();
+    }
     await expect(page.getByRole('link', { name: /Counter.*zx\.State/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /DB \(client\).*zx\.Db\.Sqlite/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /SQLite.*zx\.Db\.Sqlite/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /DB \(server\)/ })).toHaveCount(0);
   });
 
@@ -25,7 +25,7 @@ test.describe('Examples Overview', () => {
     await expect(page).toHaveURL(/\/examples\/todo$/);
 
     await page.goto('/examples');
-    await page.getByRole('link', { name: 'Auth Form', exact: true }).click();
+    await page.getByRole('link', { name: 'Auth', exact: true }).click();
     await expect(page).toHaveURL(/\/examples\/auth/);
   });
 

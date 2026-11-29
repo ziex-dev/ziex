@@ -1,5 +1,3 @@
-//! Shared studio-styled chat pieces used by realtime and AI examples.
-
 pub const Message = struct {
     pub const Kind = enum { user, assistant, peer, system };
 
@@ -95,14 +93,12 @@ fn Typing(allocator: zx.Allocator, props: struct { drafts: []const TypingDraft }
     return (
         <div @allocator={allocator} class="chat-typing-list" aria-live="polite">
             {for (props.drafts) |d| (
-                <div class="chat-typing">
-                    <div class="chat-typing-head">
-                        <span class="chat-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-                        <span class="chat-typing-label">{d.name} is typing</span>
-                    </div>
-                    {if (d.draft.len > 0) (
-                        <p class="chat-typing-draft">{d.draft}</p>
-                    )}
+                <div class="chat-bubble chat-bubble-peer chat-bubble-typing">
+                    <span class="chat-bubble-author">
+                        {d.name}
+                        <span class="chat-typing-dots" aria-label="typing"><span></span><span></span><span></span></span>
+                    </span>
+                    {if (d.draft.len > 0) (<p class="chat-bubble-text">{d.draft}</p>)}
                 </div>
             )}
         </div>

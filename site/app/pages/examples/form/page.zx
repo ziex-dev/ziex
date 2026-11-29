@@ -3,7 +3,8 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     const request_info = handler.handleRequest(ctx);
 
     return (
-        <div @allocator={allocator}>
+        <main @allocator={allocator} class="example-page">
+            <Header title="Forms">Add, search and delete users with plain HTML forms handled on the server.</Header>
             <Form />
 
             {if (request_info.is_reset) (<p>Reset successful</p>) else (<p> </p>)}
@@ -19,13 +20,13 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
                 )}
             </div>
             <form method="get"><button type="submit" name="reset" value="true">Reset</button></form>
-        </div>
+        </main>
     );
 }
 
 pub fn Form(allocator: zx.Allocator) zx.Component {
     return (
-        <main @allocator={allocator}>
+        <div @allocator={allocator}>
             <form method="get">
                 <input type="text" name="search" placeholder="Search users..." />
                 <button>Search</button>
@@ -35,10 +36,11 @@ pub fn Form(allocator: zx.Allocator) zx.Component {
                 <input type="text" name="name" placeholder="Name" />
                 <button>Add User</button>
             </form>
-        </main>
+        </div>
     );
 }
 
 const zx = @import("zx");
 const std = @import("std");
 const handler = @import("handler.zig");
+const Header = @import("../header.zx").Header;

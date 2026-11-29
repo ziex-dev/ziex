@@ -5,10 +5,7 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>WebGPU</h1>
-                <p>A shader embedded with @embedFile, rendered every frame from Zig.</p>
-            </header>
+            <Header title="WebGPU">A WebGPU shader drawn on every frame, set up and driven from Zig.</Header>
             <WebGpuDemo @client />
         </main>
     );
@@ -151,3 +148,4 @@ pub const options: zx.PageOptions = .{
 
 const zx = @import("zx");
 const std = @import("std");
+const Header = @import("../header.zx").Header;

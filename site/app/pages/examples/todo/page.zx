@@ -1,6 +1,7 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Todo">Add, check off and remove items. The list lives in the browser with <code>zx.State</code>.</Header>
             <TodoApp @client />
         </main>
     );
@@ -21,11 +22,6 @@ pub fn TodoApp(ctx: *zx.ComponentCtx(void)) !zx.Component {
 
     return (
         <div @allocator={ctx.allocator} class="todo-app">
-            <header class="demo-header">
-                <h1>Todo app</h1>
-                <p>A small interactive list using zx.State, zx.client.Event and zx.client.web.</p>
-            </header>
-
             <form class="demo-row demo-row-mobile-stack todo-form" onsubmit={ctx.bind(&addTodo)}>
                 <input type="text" class="demo-input" id="todo-input" placeholder="Add a new todo" required />
                 <button class="demo-button demo-button-primary" type="submit">Add</button>
@@ -155,3 +151,4 @@ fn countCompleted(list: TodoList) u32 {
 
 const zx = @import("zx");
 const std = @import("std");
+const Header = @import("../header.zx").Header;

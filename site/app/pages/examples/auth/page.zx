@@ -7,9 +7,8 @@ pub fn Page(ctx: zx.PageContext, _: void, state: AuthState) zx.Component {
     handleAction(ctx);
 
     return (
-        <div @{allocator}>
-            <h2>Auth Example</h2>
-            <p>Demonstrates login/logout using proxy state.</p>
+        <main @{allocator} class="example-page">
+            <Header title="Auth">Log in with any name to open a protected page. Your session is kept in a cookie.</Header>
 
             <p style="color: red">{msg}</p>
 
@@ -31,7 +30,7 @@ pub fn Page(ctx: zx.PageContext, _: void, state: AuthState) zx.Component {
             )}
 
             <p>Try visiting <a href="/examples/auth/protected">the protected page</a></p>
-        </div>
+        </main>
     );
 }
 
@@ -67,3 +66,4 @@ pub const options = zx.PageOptions{
 
 const zx = @import("zx");
 const std = @import("std");
+const Header = @import("../header.zx").Header;

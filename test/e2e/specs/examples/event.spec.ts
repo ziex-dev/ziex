@@ -4,7 +4,7 @@ test.describe('Event.as() Example', () => {
   test('page loads typed-event demo controls', async ({ page }) => {
     await page.goto('/examples/event');
 
-    await expect(page.getByRole('heading', { name: /Event\.as\(\) type-safety demo/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Events' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Click me' })).toBeVisible();
     await expect(page.getByPlaceholder('Type here')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Submit form' })).toBeVisible();

@@ -1,13 +1,14 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Server Actions">Buttons and forms that run Zig on the server and update the page with the result.</Header>
             <input type="text" name="name" value="Jodhn Doe" />
             <ProfileForm @client />
             <br />
             <hr />
             <br />
             <ProfileForm @client />
-        </div>
+        </main>
     );
 }
 
@@ -158,3 +159,4 @@ pub const options: zx.PageOptions = .{
 
 const log = zx.log;
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;

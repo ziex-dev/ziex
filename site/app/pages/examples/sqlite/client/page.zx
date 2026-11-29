@@ -1,10 +1,7 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>SQLite Studio (client)</h1>
-                <p>zx.Db.Sqlite running in a Web Worker, persisted to OPFS.</p>
-            </header>
+            <Header title="SQLite">Query a SQLite database that runs in your browser and is saved between visits.</Header>
             <Studio @client />
         </main>
     );
@@ -52,3 +49,4 @@ const studio_ui = @import("../../DbStudio/editor.zx");
 const DbStudio = @import("../../DbStudio.zig");
 const zx = @import("zx");
 const std = @import("std");
+const Header = @import("../../header.zx").Header;

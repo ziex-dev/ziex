@@ -2,12 +2,14 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     const allocator = ctx.arena;
 
     return (
-        <div @{allocator}>
+        <main @{allocator} class="example-page">
+            <Header title="Protected Page">Only visible while you are logged in.</Header>
             <p>Super Secret Protected Content!</p>
 
             <a href="/examples/auth">Back to Auth page</a>
-        </div>
+        </main>
     );
 }
 
 const zx = @import("zx");
+const Header = @import("../../header.zx").Header;

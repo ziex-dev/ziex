@@ -3,10 +3,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>Hydration</h1>
-                <p>A server-rendered component keeps its typed props and becomes interactive in the browser.</p>
-            </header>
+            <Header title="Hydration">A component rendered on the server becomes interactive in the browser and keeps the props it was given.</Header>
 
             <Counter
                 @client
@@ -50,3 +47,4 @@ fn increment(value: i32) i32 {
 }
 
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;

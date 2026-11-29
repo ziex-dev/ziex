@@ -4,7 +4,8 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     try zx.kv.putAs("c", count, .{});
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="KV">Two counters saved with <code>zx.kv</code>: page visits stored on the server, and clicks stored in your browser.</Header>
             <p>Visit count: {count}</p>
             <ClientCounter @client />
         </main>
@@ -116,3 +117,4 @@ fn tryonclick(ctx: *zx.client.Event.Stateful) !void {
 
 const zx = @import("zx");
 const std = @import("std");
+const Header = @import("../header.zx").Header;

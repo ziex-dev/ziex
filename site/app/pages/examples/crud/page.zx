@@ -37,10 +37,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
 
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>Task manager</h1>
-                <p>Full-stack CRUD demonstration with Ziex</p>
-            </header>
+            <Header title="CRUD">Create, complete and delete tasks stored in a database.</Header>
 
             <TaskBoard tasks={tasks.items} @client />
         </main>
@@ -197,3 +194,4 @@ pub const options: zx.PageOptions = .{
 
 const std = @import("std");
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;

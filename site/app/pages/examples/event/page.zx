@@ -14,9 +14,8 @@
 
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
-            <h1>Event.as() type-safety demo</h1>
-            <p>Open the console, then interact with each control below.</p>
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Events">Read typed data from clicks, key presses, input and form submits. Open the browser console to see each event.</Header>
             <EventDemo @client />
         </main>
     );
@@ -131,3 +130,4 @@ pub const options: zx.PageOptions = .{
 };
 
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;

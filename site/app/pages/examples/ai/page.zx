@@ -4,10 +4,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     const has_server_key = hasServerAi(ctx.arena);
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>AI chat</h1>
-                <p>Studio-styled chat over <code>zx.ai</code>. Text streams token-by-token; image generates from the latest prompt.</p>
-            </header>
+            <Header title="AI Chat">Chat with an AI model or generate an image from your prompt. Replies stream in as they are written, and history stays in your browser.</Header>
             <AiChat server_ai={has_server_key} @client />
         </main>
     );
@@ -28,6 +25,7 @@ pub fn AiChat(ctx: *zx.ComponentCtx(struct { server_ai: bool })) zx.Component {
     if (zx.platform.role == .client and !key_loaded) {
         key_loaded = true;
         loadClientKey();
+        loadHistory();
     }
 
     return (
@@ -97,6 +95,8 @@ var server_ai = false;
 var expect_image_bin = false;
 
 const KEY_STORE = "openai_api_key";
+const HISTORY_KEY = "messages";
+const MAX_HISTORY = 50;
 
 fn aiKv() zx.Kv {
     return zx.kv.scoped(.@"examples/ai");
@@ -109,6 +109,29 @@ fn loadClientKey() void {
     client_api_key = key;
     // Nudge a re-render so the input reflects the saved key.
     if (streaming_state) |s| s.set(s.get());
+}
+
+fn loadHistory() void {
+    const msgs = messages_state orelse return;
+    const saved = aiKv().as(zx.allocator, HISTORY_KEY, []chat.Message) catch null orelse return;
+    msgs.set(saved);
+}
+
+fn saveHistory() void {
+    const msgs = messages_state orelse return;
+    const all = msgs.get();
+    var kept: std.ArrayList(chat.Message) = .empty;
+    for (all) |m| {
+        if (m.kind == .system) continue;
+        if (m.kind == .assistant and m.text.len == 0 and m.image_src == null) continue;
+        kept.append(zx.allocator, m) catch return;
+    }
+    const items = kept.items[kept.items.len -| MAX_HISTORY..];
+    aiKv().putAs(HISTORY_KEY, items, .{}) catch {
+        // Images can exceed browser storage quota; keep the text.
+        for (items) |*m| m.image_src = null;
+        aiKv().putAs(HISTORY_KEY, items, .{}) catch {};
+    };
 }
 
 fn saveClientKey(_: zx.client.Event) void {
@@ -188,6 +211,7 @@ fn startRequest(mode: Mode) void {
 
     const user_text = zx.allocator.dupe(u8, prompt) catch return;
     appendClient(msgs, .{ .kind = .user, .author = "You", .text = user_text });
+    saveHistory();
     appendClient(msgs, .{ .kind = .assistant, .author = "AI", .text = "" });
 
     streaming.set(true);
@@ -307,6 +331,7 @@ fn finishStream(err_msg: ?chat.Message) void {
     const was_streaming = if (streaming_state) |s| s.get() else false;
     if (!was_streaming and err_msg == null) return;
     if (streaming_state) |s| s.set(false);
+    if (was_streaming) saveHistory();
     // Ignore late socket errors after a clean `[DONE]`.
     if (err_msg) |msg| {
         if (was_streaming) {
@@ -371,3 +396,4 @@ pub const options: zx.PageOptions = .{
 
 const zx = @import("zx");
 const std = @import("std");
+const Header = @import("../header.zx").Header;

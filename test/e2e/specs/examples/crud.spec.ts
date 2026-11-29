@@ -4,8 +4,7 @@ test.describe('CRUD Task Manager Example', () => {
   test('page loads task manager shell and accepts input', async ({ page }) => {
     await page.goto('/examples/crud');
 
-    await expect(page.getByRole('heading', { name: 'Task manager' })).toBeVisible();
-    await expect(page.getByText('Full-stack CRUD demonstration with Ziex')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'CRUD' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add Task' })).toBeVisible();
     await expect(page.getByPlaceholder('What needs to be done?')).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Done' })).toBeVisible();

@@ -5,10 +5,7 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>Browser APIs</h1>
-                <p>Canvas, drag and drop, and animation frames from Zig via zx.client.web.</p>
-            </header>
+            <Header title="Web APIs">Draw on a canvas, drag and drop items and run animations, all written in Zig.</Header>
             <WebDemo @client />
         </main>
     );
@@ -134,3 +131,4 @@ pub const options: zx.PageOptions = .{
 
 const zx = @import("zx");
 const std = @import("std");
+const Header = @import("../header.zx").Header;

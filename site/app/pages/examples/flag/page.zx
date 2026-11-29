@@ -9,10 +9,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
 
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>Feature Flags</h1>
-                <p>OpenFeature-style flags through <code>zx.flag</code>, backed by OFREP, Cloudflare Flagship or <code>zx.kv</code> as set by the <code>.flag</code> feature. Evaluation never fails; errors fall back to the default.</p>
-            </header>
+            <Header title="Flags">Turn features on or off per user with <code>zx.flag</code>. Enter a user to see how each flag evaluates.</Header>
 
             <section class="example-section">
                 <form method="get">
@@ -70,3 +67,4 @@ fn toggle(variant: []const u8) !void {
 
 const zx = @import("zx");
 const std = @import("std");
+const Header = @import("../header.zx").Header;

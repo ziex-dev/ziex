@@ -1,8 +1,7 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
-            <h1>Streaming SSR</h1>
-            <p>This shell is rendered immediately, and then more content is streamed in over time.</p>
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Streaming">The page shows right away with placeholders, and each card fills in as its data is ready.</Header>
 
             <section
                 @async={.stream}
@@ -84,3 +83,4 @@ pub const options = zx.PageOptions{
 
 const std = @import("std");
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;

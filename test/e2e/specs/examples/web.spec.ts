@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 test.describe('Browser APIs Example', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/examples/web');
-    await expect(page.getByRole('heading', { name: 'Browser APIs' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Web APIs' })).toBeVisible();
   });
 
   async function pixel(page: Page, x: number, y: number) {

@@ -1,6 +1,7 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Client Actions">A button and a form handled entirely in the browser. Each submit is logged to the console.</Header>
             <EventForm @client />
         </main>
     );
@@ -39,3 +40,4 @@ pub const options: zx.PageOptions = .{
 };
 
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;

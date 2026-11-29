@@ -1,0 +1,13 @@
+const Props = struct { title: []const u8, children: zx.Component };
+
+// Title and one-line description shown at the top of every example.
+pub fn Header(allocator: zx.Allocator, props: Props) zx.Component {
+    return (
+        <header @allocator={allocator} class="example-header">
+            <h1>{props.title}</h1>
+            <p>{props.children}</p>
+        </header>
+    );
+}
+
+const zx = @import("zx");

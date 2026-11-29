@@ -30,7 +30,7 @@ const pages: Record<string, { status: number; marker: string }> = {
   '/learn': { status: 200, marker: '<h1>Quick Start' },
   '/reference': { status: 200, marker: '<h1>API Reference' },
   '/examples/counter': { status: 200, marker: '<h1>Counter' },
-  '/examples/todo': { status: 200, marker: '<h1>Todo app' },
+  '/examples/todo': { status: 200, marker: '<h1>Todo' },
   '/does-not-exist': { status: 404, marker: '404 - Page Not Found' },
 };
 const BENCH_PATHS = ['/', '/examples/counter'];

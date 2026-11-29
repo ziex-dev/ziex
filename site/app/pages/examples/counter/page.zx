@@ -1,10 +1,7 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
         <main @allocator={ctx.arena} class="example-page">
-            <header class="example-header">
-                <h1>Counter</h1>
-                <p>A minimal state example with bound updates and derived output.</p>
-            </header>
+            <Header title="Counter">A button that keeps its own count and updates as soon as you click it.</Header>
             <Counter @client initial={0} />
         </main>
     );
@@ -13,3 +10,4 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 pub const Counter = @import("./client_counter.zx").Counter;
 
 const zx = @import("zx");
+const Header = @import("../header.zx").Header;
