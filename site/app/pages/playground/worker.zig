@@ -13,12 +13,18 @@ const assets = @import("assets.zig");
 const Node = wasi.Node;
 const gpa = zx.allocator;
 
-/// The page gets replies through callbacks, so a build never holds up other calls.
-pub const options: zx.Worker.Options = .{ .calls = .post };
-
 pub const File = tpl.File;
 pub const Mode = tpl.Mode;
-pub const Template = tpl.Template;
+
+pub const Request = struct {
+    path: []const u8 = "/",
+    method: []const u8 = "GET",
+    /// `Name: value` lines.
+    headers: []const u8 = "",
+    body: []const u8 = "",
+    /// Return HTML as sent instead of a document for the preview iframe.
+    raw: bool = false,
+};
 
 pub const Preview = struct {
     ok: bool,
@@ -27,6 +33,8 @@ pub const Preview = struct {
     kind: Kind = .none,
     status: u16 = 0,
     content_type: []const u8 = "",
+    /// `Name: value` lines.
+    headers: []const u8 = "",
     /// An HTML document for the iframe (`kind == .html`) or a response body.
     body: []const u8 = "",
 
@@ -34,10 +42,6 @@ pub const Preview = struct {
 };
 
 // --- Worker API ---
-
-pub fn templates(a: std.mem.Allocator) ![]const Template {
-    return tpl.all(a);
-}
 
 /// Files in a `#data=` share payload.
 pub fn openShare(a: std.mem.Allocator, data: []const u8) ![]const File {
@@ -58,8 +62,8 @@ pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
     return share.encodePairs(a, names, contents);
 }
 
-/// Builds `files` (reusing the last build when nothing changed) and renders `path`.
-pub fn run(a: std.mem.Allocator, mode: Mode, files: []const File, path: []const u8) !Preview {
+/// Builds `files` (reusing the last build when nothing changed) and serves `req`.
+pub fn run(a: std.mem.Allocator, mode: Mode, files: []const File, req: Request) !Preview {
     var log: std.Io.Writer.Allocating = .init(a);
     const w = &log.writer;
     for (files) |f| if (std.mem.endsWith(u8, f.name, ".zx") and std.mem.trim(u8, f.content, &std.ascii.whitespace).len == 0) {
@@ -88,7 +92,7 @@ pub fn run(a: std.mem.Allocator, mode: Mode, files: []const File, path: []const 
 
     var preview = switch (last_build.?.output) {
         .program => |module| try renderProgram(a, w, module),
-        .app => |*app| try renderApp(a, w, app, path),
+        .app => |*app| try renderApp(a, w, app, req),
     };
     preview.log = log.written();
     return preview;
@@ -313,6 +317,7 @@ fn renderProgram(a: std.mem.Allocator, w: *std.Io.Writer, module: js.Value) !Pre
 const Response = struct {
     status: u16 = 200,
     content_type: []const u8 = "",
+    headers: std.ArrayList(u8) = .empty,
     body: std.ArrayList(u8) = .empty,
     log: *std.Io.Writer,
     arena: std.mem.Allocator,
@@ -320,8 +325,8 @@ const Response = struct {
 
 var response: ?*Response = null;
 
-fn renderApp(a: std.mem.Allocator, w: *std.Io.Writer, app: *Build.App, raw_path: []const u8) !Preview {
-    const path = if (raw_path.len == 0) "/" else raw_path;
+fn renderApp(a: std.mem.Allocator, w: *std.Io.Writer, app: *Build.App, req: Request) !Preview {
+    const path = if (req.path.len == 0) "/" else req.path;
     const q = std.mem.findScalar(u8, path, '?');
     const pathname = path[0 .. q orelse path.len];
     const search = if (q) |i| path[i..] else "";
@@ -331,9 +336,18 @@ fn renderApp(a: std.mem.Allocator, w: *std.Io.Writer, app: *Build.App, raw_path:
     response = &res;
     defer response = null;
 
+    var argv: std.ArrayList([]const u8) = .empty;
+    try argv.appendSlice(a, &.{ "ziex_ssr.wasm", "--pathname", pathname, "--method", req.method, "--search", search, "--url", url });
+    var lines = std.mem.splitScalar(u8, req.headers, '\n');
+    while (lines.next()) |line| {
+        const header = std.mem.trim(u8, line, &std.ascii.whitespace);
+        if (std.mem.findScalar(u8, header, ':') != null) try argv.appendSlice(a, &.{ "--header", header });
+    }
+
     const cwd = try Node.newDir(a);
-    var p = try wasi.Process.init(&.{ "ziex_ssr.wasm", "--pathname", pathname, "--method", "GET", "--search", search, "--url", url }, &.{.{ .name = ".", .dir = cwd }});
+    var p = try wasi.Process.init(argv.items, &.{.{ .name = ".", .dir = cwd }});
     defer p.deinit();
+    p.stdin = req.body;
     const ran = try wasi.run(&p, app.ssr, .{ .imports = &.{
         .{ .module = "__zx", .name = "call", .@"export" = "pg_zx_call" },
         .{ .module = "__zx", .name = "wait", .@"export" = "pg_zx_call" },
@@ -346,14 +360,15 @@ fn renderApp(a: std.mem.Allocator, w: *std.Io.Writer, app: *Build.App, raw_path:
     }
 
     const ct = res.content_type;
-    const is_html = ct.len == 0 or std.ascii.findIgnoreCase(ct, "html") != null;
+    const preview = !req.raw and (ct.len == 0 or std.ascii.findIgnoreCase(ct, "html") != null);
     return .{
         .ok = true,
         .log = "",
-        .kind = if (is_html) .html else .text,
+        .kind = if (preview) .html else .text,
         .status = res.status,
         .content_type = ct,
-        .body = if (is_html) try previewDocument(a, res.body.items, app) else res.body.items,
+        .headers = res.headers.items,
+        .body = if (preview) try previewDocument(a, res.body.items, app) else res.body.items,
     };
 }
 
@@ -435,9 +450,10 @@ fn zxCall(op: u32, a: u32, b: u32, c: u32, _: u32, _: u32, _: u32, _: u32) callc
             const meta = wasi.readGuest(res.arena, b, c) catch return 0;
             const Meta = struct { headers: []const [2][]const u8 = &.{} };
             const parsed = std.json.parseFromSliceLeaky(Meta, res.arena, meta, .{ .ignore_unknown_fields = true }) catch return 0;
-            for (parsed.headers) |h| if (std.ascii.eqlIgnoreCase(h[0], "content-type")) {
-                res.content_type = h[1];
-            };
+            for (parsed.headers) |h| {
+                if (std.ascii.eqlIgnoreCase(h[0], "content-type")) res.content_type = h[1];
+                res.headers.print(res.arena, "{s}: {s}\n", .{ h[0], h[1] }) catch return 0;
+            }
             return 0;
         },
         .http_write => {

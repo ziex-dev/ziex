@@ -83,8 +83,8 @@ fn nextIno() u64 {
     return ino_counter;
 }
 
-/// Unpacks a `.tar.gz`; entries under `strip` (e.g. `lib/`) land in `root` without it.
-pub fn untarGz(root: *Node, tgz: []const u8, strip: []const u8) !void {
+/// Unpacks the files of a `.tar.gz` into `root`.
+pub fn untarGz(root: *Node, tgz: []const u8) !void {
     var in: std.Io.Reader = .fixed(tgz);
     const window = try gpa.alloc(u8, std.compress.flate.max_window_len);
     defer gpa.free(window);
@@ -97,14 +97,13 @@ pub fn untarGz(root: *Node, tgz: []const u8, strip: []const u8) !void {
     defer content.deinit(gpa);
     while (try it.next()) |entry| {
         if (entry.kind != .file) continue;
-        if (!std.mem.startsWith(u8, entry.name, strip)) continue;
         content.clearRetainingCapacity();
         const size: usize = @intCast(entry.size);
         try content.ensureTotalCapacity(gpa, size);
         content.items.len = size;
         try it.reader.readSliceAll(content.items);
         it.unread_file_bytes = 0;
-        try root.writePath(entry.name[strip.len..], content.items);
+        try root.writePath(entry.name, content.items);
     }
 }
 

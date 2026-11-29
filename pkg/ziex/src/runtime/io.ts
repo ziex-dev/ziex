@@ -11,6 +11,8 @@ type Task = { done: boolean; joiners: (() => void)[]; wake: (() => void) | null 
  */
 export function createIoHandlers(getMemory: () => WebAssembly.Memory, runTask?: (id: number) => void): Handlers {
     const tasks = new Map<number, Task>();
+    // Futex waiters per address, in arrival order.
+    const futexes = new Map<number, (() => void)[]>();
     // `getRandomValues` fills at most 64 KiB per call.
     const maxRandomChunk = 65536;
     let warnedSleep = false;
@@ -81,6 +83,35 @@ export function createIoHandlers(getMemory: () => WebAssembly.Memory, runTask?: 
             return taskSleep(tasks.get(id), ns < 0 ? -1 : ns / 1e6);
         },
         task_wake: (id) => tasks.get(id)?.wake?.(),
+        // Called once the guest has checked the value; nothing runs in between, so no
+        // wake is missed. A task's `cancel` (task id non-zero) also ends the wait.
+        futex_wait: (addr, id, lo, hi) => {
+            if (!Suspending) return -38;
+            const ns = i64(lo, hi);
+            const task = id ? tasks.get(id) : undefined;
+            return new Promise<void>((resolve) => {
+                const waiters = futexes.get(addr) ?? [];
+                futexes.set(addr, waiters);
+                const timer = ns >= 0 ? setTimeout(() => wake(), ns / 1e6) : undefined;
+                const wake = () => {
+                    clearTimeout(timer);
+                    const i = waiters.indexOf(wake);
+                    if (i >= 0) waiters.splice(i, 1);
+                    if (waiters.length === 0 && futexes.get(addr) === waiters) futexes.delete(addr);
+                    if (task) task.wake = null;
+                    resolve();
+                };
+                waiters.push(wake);
+                if (task) task.wake = wake;
+            });
+        },
+        futex_wake: (addr, max) => {
+            const waiters = futexes.get(addr);
+            if (!waiters) return 0;
+            const woken = waiters.slice(0, max >>> 0);
+            for (const wake of woken) wake();
+            return woken.length;
+        },
         io_random: (ptr, len) => {
             const bytes = new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
             const crypto = globalThis.crypto;

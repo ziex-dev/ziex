@@ -15,13 +15,15 @@ type Init = { init: string };
 
 class WorkerClient {
     private worker: Worker;
+    private entry: string;
     private pending = new Map<number, (reply: Uint8Array | number) => void>();
     private nextId = 1;
 
     constructor(scriptUrl: string, wasmUrl: string) {
         // A blob entry lets the bindings come from another origin; they start `runWorker` themselves.
         const source = `importScripts(${JSON.stringify(scriptUrl)});`;
-        this.worker = new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
+        this.entry = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+        this.worker = new Worker(this.entry);
         this.worker.onmessage = ({ data }: MessageEvent<Reply>) => {
             const resolve = this.pending.get(data.id);
             if (!resolve) return;
@@ -31,10 +33,20 @@ class WorkerClient {
         };
         this.worker.onerror = (event) => {
             console.error(`zx: worker ${wasmUrl} failed:`, event.message);
-            for (const resolve of this.pending.values()) resolve(unsupported);
-            this.pending.clear();
+            this.failPending();
         };
         this.worker.postMessage({ init: wasmUrl } satisfies Init);
+    }
+
+    terminate(): void {
+        this.worker.terminate();
+        URL.revokeObjectURL(this.entry);
+        this.failPending();
+    }
+
+    private failPending(): void {
+        for (const resolve of this.pending.values()) resolve(unsupported);
+        this.pending.clear();
     }
 
     call(fn: number, args: Uint8Array): Promise<Uint8Array | number> {
@@ -47,7 +59,12 @@ class WorkerClient {
     }
 }
 
-export function createWorkerHandlers(getMemory: () => WebAssembly.Memory, allocRef: WasmAllocRef, scriptUrl: string | undefined): Handlers {
+/** `dispose` terminates the workers, whose wasm would otherwise outlive the page's instance. */
+export function createWorkerHandlers(
+    getMemory: () => WebAssembly.Memory,
+    allocRef: WasmAllocRef,
+    scriptUrl: string | undefined,
+): { handlers: Handlers; dispose(): void } {
     const workers = new Map<string, WorkerClient>();
     const decoder = new TextDecoder();
     const clientFor = (urlPtr: number, urlLen: number): WorkerClient | null => {
@@ -63,7 +80,7 @@ export function createWorkerHandlers(getMemory: () => WebAssembly.Memory, allocR
         }
         return client;
     };
-    return {
+    const handlers: Handlers = {
         worker_call: (urlPtr, urlLen, fn, argsPtr, argsLen, out) => {
             if (!hasJspi || typeof Worker === "undefined") return unsupported;
             const client = clientFor(urlPtr, urlLen);
@@ -80,6 +97,13 @@ export function createWorkerHandlers(getMemory: () => WebAssembly.Memory, allocR
             const args = new Uint8Array(getMemory().buffer, argsPtr >>> 0, argsLen >>> 0);
             void client.call(fn, args).then((reply) => jsFunction(callback)?.(reply));
             return 0;
+        },
+    };
+    return {
+        handlers,
+        dispose() {
+            for (const client of workers.values()) client.terminate();
+            workers.clear();
         },
     };
 }

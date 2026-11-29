@@ -535,7 +535,8 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
         ? await WebAssembly.compileStreaming(response)
         : await WebAssembly.compile(await response.arrayBuffer());
 
-    Object.assign(handlers, createWorkerHandlers(getMemory, allocRef, options.workerScript));
+    const workers = createWorkerHandlers(getMemory, allocRef, options.workerScript);
+    Object.assign(handlers, workers.handlers);
 
     // Only for wasm built with the `fs` feature (it exports `__zx_fs`).
     const fsEnabled = (typeof __FEAT_FS__ === "undefined" || __FEAT_FS__) && options.fs !== false
@@ -574,6 +575,7 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
         dispose: () => {
             disposeDelegation();
             bridge.dispose();
+            workers.dispose();
             domNodes.clear();
         },
     };

@@ -246,12 +246,10 @@ pub const Options = struct {
 
     pub const Calls = enum {
         /// `handle.f(args)` returns the result; the caller suspends (JSPI) until the
-        /// worker replies. Simple, but suspended calls resume in reverse order, so a
-        /// long call holds up the replies of calls made after it.
+        /// worker replies, while other calls and handlers keep running.
         wait,
         /// `handle.f(args, &done)` returns at once and `done(result)` runs when the
-        /// worker replies. Needs no JSPI and calls never hold each other up; use it
-        /// for long jobs (builds) or chatty ones (a language server).
+        /// worker replies. For pages that must work without JSPI.
         post,
     };
 };

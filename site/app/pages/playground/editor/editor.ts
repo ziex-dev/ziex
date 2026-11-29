@@ -1,11 +1,5 @@
-// The playground's editor island: CodeMirror plus LSP features. This is the only
-// hand-written JS on the page. Everything else (files, tabs, build, preview) is the Zig
-// component in ../page.zx, which mounts the editor through `globalThis.PlaygroundEditor`
-// and receives edits through the hooks it passes in. The language server (tree-sitter
-// highlighting via semantic tokens, ZLS completion, hover, diagnostics) runs in the Zig
-// worker; `hooks.lsp` forwards each JSON-RPC message there and resolves with its replies.
-import { EditorState, Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { Compartment, EditorState, Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, keymap, lineNumbers, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { autocompletion } from "@codemirror/autocomplete";
 import { indentWithTab } from "@codemirror/commands";
@@ -13,6 +7,7 @@ import { indentUnit } from "@codemirror/language";
 import { setDiagnostics } from "@codemirror/lint";
 import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
+import { json } from "@codemirror/lang-json";
 import {
     LSPClient,
     LSPPlugin,
@@ -341,5 +336,91 @@ const semanticTokens = ViewPlugin.fromClass(
     { decorations: (v) => v.decorations },
 );
 
-(globalThis as { PlaygroundEditor?: unknown }).PlaygroundEditor = { mount };
+/** A read-only, highlighted view of an HTTP response body. */
+function viewer(parent: HTMLElement) {
+    const language = new Compartment();
+    const view = new EditorView({
+        parent,
+        state: EditorState.create({
+            extensions: [
+                lineNumbers(),
+                EditorState.readOnly.of(true),
+                EditorView.editable.of(false),
+                EditorView.lineWrapping,
+                editorTheme,
+                editorHighlightStyle,
+                language.of([]),
+            ],
+        }),
+    });
+    return {
+        set(text: string, contentType: string) {
+            view.dispatch({
+                changes: { from: 0, to: view.state.doc.length, insert: pretty(contentType, text) },
+                effects: language.reconfigure(languageFor(contentType, text)),
+            });
+        },
+        attachedTo: (el: HTMLElement) => view.dom.isConnected && view.dom.parentNode === el,
+    };
+}
+
+function isHtml(contentType: string, text: string): boolean {
+    return /html|xml/i.test(contentType) || (!contentType && /^\s*</.test(text));
+}
+
+function pretty(contentType: string, text: string): string {
+    if (/json/i.test(contentType)) {
+        try {
+            return JSON.stringify(JSON.parse(text), null, 2);
+        } catch {
+            return text;
+        }
+    }
+    return isHtml(contentType, text) ? formatHtml(text) : text;
+}
+
+const voidTags = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+
+/** One tag per line, indented by nesting; `<b>text</b>` runs stay on one line. */
+function formatHtml(src: string): string {
+    // script/style/pre/textarea are kept whole, as written.
+    const tokens = src.match(/<(script|style|pre|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->|<[^>]+>|[^<]+/gi) ?? [];
+    const tagName = (t: string) => /^<\/?\s*([\w-]+)/.exec(t)?.[1]?.toLowerCase() ?? "";
+    const out: string[] = [];
+    let depth = 0;
+    const line = (s: string) => out.push("  ".repeat(depth) + s);
+    for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i]!;
+        if (!t.startsWith("<")) {
+            if (t.trim()) line(t.trim());
+            continue;
+        }
+        if (t.startsWith("</")) {
+            depth = Math.max(0, depth - 1);
+            line(t);
+            continue;
+        }
+        const name = tagName(t);
+        const opens = !t.startsWith("<!") && !t.endsWith("/>") && !voidTags.has(name) && !/<\/[\w-]+\s*>$/.test(t);
+        const text = tokens[i + 1];
+        const close = tokens[i + 2];
+        if (opens && text && !text.startsWith("<") && close?.startsWith("</") && tagName(close) === name) {
+            line(t + text.trim() + close);
+            i += 2;
+            continue;
+        }
+        line(t);
+        if (opens) depth++;
+    }
+    return out.join("\n");
+}
+
+function languageFor(contentType: string, text: string): Extension {
+    if (/json/i.test(contentType)) return json();
+    if (/css/i.test(contentType)) return css();
+    if (isHtml(contentType, text)) return html();
+    return [];
+}
+
+(globalThis as { PlaygroundEditor?: unknown }).PlaygroundEditor = { mount, viewer };
 dispatchEvent(new Event("pg-editor-ready"));

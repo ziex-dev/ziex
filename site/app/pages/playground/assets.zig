@@ -1,7 +1,6 @@
-//! The compilers and sources the playground workers run. Downloads go through Cache
-//! Storage (one cache per playground version, shared by both workers and kept across
-//! reloads) and run concurrently: every request starts before the first is awaited, and
-//! the wasm modules compile in the background while the tarballs unpack.
+//! The compilers and sources the playground workers run, cached in Cache Storage (one
+//! cache per playground version, shared by both workers). Requests start before any is
+//! awaited, and the wasm modules compile while the sources unpack.
 const std = @import("std");
 const zx = @import("zx");
 const js = zx.client.js;
@@ -23,8 +22,7 @@ pub var compiler_rt: *Node = undefined;
 
 const base = "/assets/playground/";
 const zx_wasm = base ++ "zx-" ++ versions.zx_version ++ ".wasm";
-const zx_tar = base ++ "zx-" ++ versions.zx_version ++ ".tar.gz";
-const zig_tar = base ++ "zig-" ++ versions.zig_version ++ ".tar.gz";
+const sources_tar = base ++ "sources-" ++ versions.zx_version ++ ".tar.gz";
 const zig_wasm = base ++ "zig-" ++ versions.zig_version ++ ".wasm";
 const compiler_rt_lib = base ++ "libcompiler_rt-" ++ versions.zig_version ++ ".a";
 
@@ -34,12 +32,12 @@ const cache_name = cache_prefix ++ versions.zx_version;
 /// `zx.wasm` plus the sources it needs: enough to transpile, format and serve LSP.
 pub fn loadTools() !void {
     if (tools_loaded) return;
-    const got = try fetchAll(&.{ zx_wasm, zig_tar, zx_tar });
+    const got = try fetchAll(&.{ zx_wasm, sources_tar });
     const compiling = try compileStart(got[0]);
-    lib_dir = try Node.newDir(gpa);
-    try unpack(lib_dir, got[1], "lib/");
-    zx_dir = try Node.newDir(gpa);
-    try unpack(zx_dir, got[2], "");
+    const root = try Node.newDir(gpa);
+    try unpack(root, got[1]);
+    lib_dir = root.get("lib") orelse return error.MissingSources;
+    zx_dir = root.get("zx") orelse return error.MissingSources;
     zx_module = try js.awaitValue(compiling);
     tools_loaded = true;
 }
@@ -66,11 +64,11 @@ fn compileStart(buffer: js.Value) !js.Value {
     return wa.call(js.Value, "compile", .{buffer});
 }
 
-fn unpack(root: *Node, buffer: js.Value, strip: []const u8) !void {
+fn unpack(root: *Node, buffer: js.Value) !void {
     defer buffer.deinit();
     const bytes = try buffer.bytesAlloc(gpa);
     defer gpa.free(bytes);
-    try wasi.untarGz(root, bytes, strip);
+    try wasi.untarGz(root, bytes);
 }
 
 /// A blob-URL worker can't resolve root-relative URLs.

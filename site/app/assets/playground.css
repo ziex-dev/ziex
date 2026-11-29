@@ -12,6 +12,30 @@
     display: none;
 }
 
+.pg-terminal.collapsed .pg-terminal-header {
+    border-bottom: 0;
+}
+
+.pg-spinner {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: pg-spin 0.7s linear infinite;
+}
+
+@keyframes pg-spin {
+    to { transform: rotate(360deg); }
+}
+
+#pg-share-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
 /* Playground IDE Styles - re-uses home.css design tokens */
 
 :root {
@@ -584,15 +608,97 @@ body {
 
 .pg-browser-response-body {
     flex: 1 1 auto;
-    margin: 0;
-    padding: 0.9rem;
+    min-height: 0;
     overflow: auto;
     white-space: pre-wrap;
-    word-break: break-word;
     font: 0.78rem/1.55 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-    background: transparent;
-    border: none;
     color: #d4d4d4;
+}
+
+.pg-browser-response-body .cm-editor {
+    height: 100%;
+}
+
+.pg-browser-response-headers {
+    flex: 0 0 auto;
+    margin: 0;
+    max-height: 30%;
+    overflow: auto;
+    padding: 0.5rem 0.9rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font: 0.7rem/1.5 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    color: rgba(255, 255, 255, 0.55);
+    white-space: pre-wrap;
+}
+
+/* ─── HTTP mode ─── */
+
+.pg-http-method,
+.pg-http-send,
+.pg-http-toggle {
+    appearance: none;
+    height: 24px;
+    padding: 0 0.55rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.6);
+    font: 650 0.65rem/1 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    cursor: pointer;
+}
+
+.pg-http-method {
+    color: var(--zx-primary);
+}
+
+.pg-http-method option {
+    background: #101217;
+}
+
+.pg-http-send:hover,
+.pg-http-toggle:hover {
+    color: var(--zx-white);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.pg-http-send:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.pg-http-toggle[aria-pressed="true"] {
+    color: var(--zx-primary);
+    border-color: rgba(74, 222, 128, 0.45);
+    background: rgba(74, 222, 128, 0.1);
+}
+
+.pg-http-request {
+    display: flex;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(13, 16, 22, 0.98);
+}
+
+.pg-http-field {
+    flex: 1;
+    min-width: 0;
+    height: 72px;
+    resize: vertical;
+    margin: 0;
+    padding: 0.45rem 0.75rem;
+    border: 0;
+    background: transparent;
+    color: rgba(230, 237, 243, 0.85);
+    font: 0.7rem/1.5 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    outline: none;
+}
+
+.pg-http-field + .pg-http-field {
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pg-http-field::placeholder {
+    color: rgba(255, 255, 255, 0.25);
 }
 
 /* Placeholder content when no preview */
@@ -620,11 +726,13 @@ body {
     flex-shrink: 0;
 }
 
+/* Same height as the editor's status bar. */
 .pg-terminal-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.1rem 0.75rem;
+    height: 26px;
+    padding: 0 0.55rem 0 0.75rem;
     background: rgba(16, 18, 23, 0.95);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     flex-shrink: 0;
@@ -781,7 +889,14 @@ body {
     height: 100%;
 }
 
-/* Server-rendered code, until CodeMirror mounts in its place. */
+/* docs.css styles every <pre>. */
+:where(.pg-ide) pre {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    max-width: none;
+}
+
 .pg-code-fallback {
     margin: 0;
     padding: 0.5rem 1rem 0.5rem 3.4rem;

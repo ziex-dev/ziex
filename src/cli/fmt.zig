@@ -75,7 +75,7 @@ fn formatFromStdin(io: std.Io, allocator: std.mem.Allocator, writer: *std.Io.Wri
         for (format_result.diagnostics.items) |d| {
             log.err("{}:{}: {s}", .{ d.start_line + 1, d.start_column + 1, d.message });
         }
-        return;
+        std.process.exit(1);
     }
 
     try writer.writeAll(format_result.source.?);
@@ -111,6 +111,8 @@ fn formatFile(
         for (format_result.diagnostics.items) |d| {
             log.err("{s}:{}:{}: {s}", .{ full_path, d.start_line + 1, d.start_column + 1, d.message });
         }
+        // Empty output on success would read as an empty file.
+        if (use_stdout) std.process.exit(1);
         return;
     }
 

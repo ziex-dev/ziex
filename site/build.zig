@@ -74,33 +74,15 @@ pub fn build(b: *std.Build) !void {
         const zx_wasm_dep = b.dependency("ziex", .{ .target = wasm_target, .optimize = wasm_optimize, .lsp = true });
         const zx_exe = zx_wasm_dep.artifact("zx");
 
-        // -- zx.tar.gz (only include files needed for playground compilation)
-        const run_zx_tar = b.addSystemCommand(&.{ "tar", "-czf" });
-        run_zx_tar.setName("pack zx sources (playground)");
-        run_zx_tar.has_side_effects = true;
-        const zx_tar_gz = run_zx_tar.addOutputFileArg2("zx.tar.gz", .{});
-        run_zx_tar.addArgs(&.{
-            "--exclude",
-            "src/cli",
-            "--exclude",
-            "src/cli.zig",
-            "--exclude",
-            "src/lsp",
-            "--exclude",
-            "src/tui",
-            "--exclude",
-            "src/main.zig",
-        });
-        run_zx_tar.addArg("-C");
-        run_zx_tar.addDirectoryArg2(zx_wasm_dep.path("."), .{});
-        run_zx_tar.addArg("src");
+        // -- sources.tar.gz: Zig's lib/ and the zx sources (zx/src), always loaded together
+        const sources = b.addWriteFiles();
+        _ = sources.addCopyDirectory(zx_wasm_dep.path("src"), "zx/src", .{});
 
         const ziex_js_files = ziex_js_dep.namedWriteFiles("ziex_js");
         const pg_init_js = ziex_js_files.getDirectory().path(b, "wasm/init.js");
 
         const playground_assets = b.addNamedWriteFiles("playground_assets");
         _ = playground_assets.addCopyFile(zx_exe.getEmittedBin(), b.fmt("zx-{s}-{s}.wasm", .{ ziex.info.version, id }));
-        _ = playground_assets.addCopyFile(zx_tar_gz, b.fmt("zx-{s}-{s}.tar.gz", .{ ziex.info.version, id }));
         _ = playground_assets.addCopyFile(pg_init_js, "init.js");
 
         if (build_zig) {
@@ -123,17 +105,14 @@ pub fn build(b: *std.Build) !void {
             });
             const zig_exe = zig_dep.artifact("zig");
 
-            // -- zig.tar.gz
-            const run_tar = b.addSystemCommand(&.{ "tar", "-czf" });
-            run_tar.setName("pack zig stdlib (playground)");
-            const zig_tar_gz = run_tar.addOutputFileArg2("zig.tar.gz", .{});
-            run_tar.addArg("-C");
-            run_tar.addDirectoryArg2(zig_dep.path("."), .{});
-            run_tar.addArgs(&.{ "lib/std", "lib/ubsan_rt.zig", "lib/compiler_rt.zig", "lib/compiler_rt", "lib/c.zig", "lib/fuzzer.zig", "lib/zig.h", "lib/compiler/test_runner.zig" });
+            const lib = zig_dep.path("lib");
+            _ = sources.addCopyDirectory(lib.path(b, "std"), "lib/std", .{});
+            _ = sources.addCopyDirectory(lib.path(b, "compiler_rt"), "lib/compiler_rt", .{});
+            for ([_][]const u8{ "ubsan_rt.zig", "compiler_rt.zig", "c.zig", "fuzzer.zig", "zig.h", "compiler/test_runner.zig" }) |f|
+                _ = sources.addCopyFile(lib.path(b, f), b.fmt("lib/{s}", .{f}));
 
             _ = playground_assets.addCopyFile(zig_exe.getEmittedBin(), b.fmt("zig-{s}.wasm", .{playground_zig_version}));
             _ = playground_assets.addCopyFile(lib_compiler_rt.getEmittedBin(), b.fmt("libcompiler_rt-{s}.a", .{playground_zig_version}));
-            _ = playground_assets.addCopyFile(zig_tar_gz, b.fmt("zig-{s}.tar.gz", .{playground_zig_version}));
         } else {
             const zigc_wasm = try b.dependencyLazy("zigc_wasm", .{});
             const zigc_lib = try b.dependencyLazy("zigc_lib", .{});
@@ -148,22 +127,10 @@ pub fn build(b: *std.Build) !void {
                 }),
             });
 
-            const lib_stage = b.addWriteFiles();
-            _ = lib_stage.addCopyDirectory(zigc_lib.path("std"), "lib/std", .{});
-            _ = lib_stage.addCopyDirectory(zigc_lib.path("compiler_rt"), "lib/compiler_rt", .{});
-            _ = lib_stage.addCopyFile(zigc_lib.path("ubsan_rt.zig"), "lib/ubsan_rt.zig");
-            _ = lib_stage.addCopyFile(zigc_lib.path("compiler_rt.zig"), "lib/compiler_rt.zig");
-            _ = lib_stage.addCopyFile(zigc_lib.path("c.zig"), "lib/c.zig");
-            _ = lib_stage.addCopyFile(zigc_lib.path("fuzzer.zig"), "lib/fuzzer.zig");
-            _ = lib_stage.addCopyFile(zigc_lib.path("zig.h"), "lib/zig.h");
-            _ = lib_stage.addCopyFile(zigc_lib.path("compiler/test_runner.zig"), "lib/compiler/test_runner.zig");
-
-            const run_tar = b.addSystemCommand(&.{ "tar", "-czf" });
-            run_tar.setName("pack zig stdlib (playground)");
-            const zig_tar_gz = run_tar.addOutputFileArg2("zig.tar.gz", .{});
-            run_tar.addArg("-C");
-            run_tar.addDirectoryArg2(lib_stage.getDirectory(), .{});
-            run_tar.addArg("lib");
+            _ = sources.addCopyDirectory(zigc_lib.path("std"), "lib/std", .{});
+            _ = sources.addCopyDirectory(zigc_lib.path("compiler_rt"), "lib/compiler_rt", .{});
+            for ([_][]const u8{ "ubsan_rt.zig", "compiler_rt.zig", "c.zig", "fuzzer.zig", "zig.h", "compiler/test_runner.zig" }) |f|
+                _ = sources.addCopyFile(zigc_lib.path(f), b.fmt("lib/{s}", .{f}));
 
             _ = playground_assets.addCopyFile(
                 zigc_wasm.path("bin/zig.wasm"),
@@ -173,11 +140,15 @@ pub fn build(b: *std.Build) !void {
                 lib_compiler_rt.getEmittedBin(),
                 b.fmt("libcompiler_rt-{s}.a", .{playground_zig_version}),
             );
-            _ = playground_assets.addCopyFile(
-                zig_tar_gz,
-                b.fmt("zig-{s}.tar.gz", .{playground_zig_version}),
-            );
         }
+
+        const run_tar = b.addSystemCommand(&.{ "tar", "-czf" });
+        run_tar.setName("pack playground sources");
+        const sources_tar = run_tar.addOutputFileArg2("sources.tar.gz", .{});
+        run_tar.addArgs(&.{ "--exclude", "zx/src/cli", "--exclude", "zx/src/cli.zig", "--exclude", "zx/src/lsp", "--exclude", "zx/src/tui", "--exclude", "zx/src/main.zig", "-C" });
+        run_tar.addDirectoryArg2(sources.getDirectory(), .{});
+        run_tar.addArgs(&.{ "lib", "zx" });
+        _ = playground_assets.addCopyFile(sources_tar, b.fmt("sources-{s}-{s}.tar.gz", .{ ziex.info.version, id }));
 
         const install_pg = b.addInstallDirectory(.{
             .source_dir = playground_assets.getDirectory(),

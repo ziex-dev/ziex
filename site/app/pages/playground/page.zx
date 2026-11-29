@@ -1,7 +1,5 @@
-// The playground: an editor, an output panel and a preview iframe. All the heavy
-// lifting (zx transpile, zig build, running the result, the language server) happens
-// in Zig in a Web Worker (`worker.zig`). This component keeps the UI state; the editor
-// itself is CodeMirror (`editor/editor.ts`), mounted from here and fed by Zig hooks.
+// The playground UI. Builds and the language server run in workers (`worker.zig`,
+// `tools/worker.zig`); the editor is CodeMirror (`editor/editor.ts`).
 
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
@@ -40,10 +38,24 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                         title="Run (Ctrl+Enter)"
                         aria-label="Run"
                         onclick={ctx.bind(onRun)}
-                    >Run</button>
-                    <button type="button" class="pg-nav-btn" id="pg-share-btn" disabled={!model.ready} title="Copy a link to this code" aria-label="Share" onclick={ctx.bind(onShare)}>
-                        <span class="pg-mono" aria-hidden="true">{"</>"}</span>
-                        Share
+                    >{if (model.running) (<span class="pg-spinner" aria-hidden="true"></span>) else "Run"}</button>
+                    <button
+                        type="button"
+                        class={if (model.sharing) "pg-nav-btn is-busy" else "pg-nav-btn"}
+                        id="pg-share-btn"
+                        disabled={!model.ready or model.sharing}
+                        title="Copy a link to this code"
+                        aria-label="Share"
+                        onclick={ctx.bind(onShare)}
+                    >
+                        {if (model.sharing) (
+                            <span class="pg-spinner" aria-hidden="true"></span>
+                        ) else if (model.copied) (
+                            <CheckIcon />
+                        ) else (
+                            <span class="pg-mono" aria-hidden="true">{"</>"}</span>
+                        )}
+                        {if (model.copied) "Copied" else "Share"}
                     </button>
                 </div>
             </nav>
@@ -74,31 +86,33 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                     <div class="pg-editor-status">
                         <div class="pg-editor-status-left">
                             <span class="pg-editor-status-item" id="pg-cursor-pos">Ln 1, Col 1</span>
-                            <div class="pg-template-menu" data-menu="templates">
-                                <button
-                                    type="button"
-                                    id="pg-template-select"
-                                    class="pg-template-select"
-                                    aria-label="Select template"
-                                    aria-haspopup="listbox"
-                                    aria-expanded={if (model.menu == .templates) "true" else "false"}
-                                    onclick={ctx.bind(onTemplateMenu)}
-                                >{if (model.loaded) templateLabel() else ""}</button>
-                                {if (model.menu == .templates) (
-                                    <div class="pg-template-list" role="listbox" aria-label="Templates">
-                                        {for (templatesFor(model.mode)) |t| (
-                                            <button
-                                                type="button"
-                                                role="option"
-                                                class="pg-template-option"
-                                                aria-selected={if (std.mem.eql(u8, t.id, model.template)) "true" else "false"}
-                                                value={t.id}
-                                                onclick={ctx.bind(onTemplate)}
-                                            >{t.label}</button>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
+                            {if (model.ready) (
+                                <div class="pg-template-menu" data-menu="templates">
+                                    <button
+                                        type="button"
+                                        id="pg-template-select"
+                                        class="pg-template-select"
+                                        aria-label="Select template"
+                                        aria-haspopup="listbox"
+                                        aria-expanded={if (model.menu == .templates) "true" else "false"}
+                                        onclick={ctx.bind(onTemplateMenu)}
+                                    >{templateLabel()}</button>
+                                    {if (model.menu == .templates) (
+                                        <div class="pg-template-list" role="listbox" aria-label="Templates">
+                                            {for (templatesFor(model.mode)) |t| (
+                                                <button
+                                                    type="button"
+                                                    role="option"
+                                                    class="pg-template-option"
+                                                    aria-selected={if (std.mem.eql(u8, t.id, model.template)) "true" else "false"}
+                                                    value={t.id}
+                                                    onclick={ctx.bind(onTemplate)}
+                                                >{t.label}</button>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                             <span class="pg-editor-status-msg" role="status">{model.message}</span>
                         </div>
                         <div class="pg-editor-status-right">
@@ -143,7 +157,6 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                                     </div>
                                 )}
                             </div>
-                            <span class="pg-editor-status-item">{languageLabel(active.name)}</span>
                         </div>
                     </div>
                 </div>
@@ -154,10 +167,16 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                     <div class="pg-browser">
                         {if (model.mode == .app) (
                             <div class="pg-browser-toolbar">
-                                <div class="pg-browser-nav">
-                                    <button class="pg-browser-nav-btn" type="button" aria-label="Back" disabled={model.history_at == 0 or model.running} onclick={ctx.bind(onBack)}>◀</button>
-                                    <button class="pg-browser-nav-btn" type="button" aria-label="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={ctx.bind(onForward)}>▶</button>
-                                </div>
+                                {if (model.http) (
+                                    <select class="pg-http-method" aria-label="Method" onchange={ctx.bind(onMethod)}>
+                                        {for (methods) |m| (<option value={m} selected={std.mem.eql(u8, m, model.method)}>{m}</option>)}
+                                    </select>
+                                ) else (
+                                    <div class="pg-browser-nav">
+                                        <button class="pg-browser-nav-btn" type="button" aria-label="Back" disabled={model.history_at == 0 or model.running} onclick={ctx.bind(onBack)}>◀</button>
+                                        <button class="pg-browser-nav-btn" type="button" aria-label="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={ctx.bind(onForward)}>▶</button>
+                                    </div>
+                                )}
                                 <form class="pg-browser-url" onsubmit={ctx.bind(onUrlSubmit)}>
                                     <span class="pg-browser-url-lock" aria-hidden="true"></span>
                                     <input
@@ -170,7 +189,24 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                                         aria-label="Preview URL"
                                     />
                                 </form>
-                                <button class="pg-browser-refresh-btn" type="button" aria-label="Refresh" disabled={!model.ready or model.running} onclick={ctx.bind(onRefresh)}>⟳</button>
+                                {if (model.http) (
+                                    <button class="pg-http-send" type="button" disabled={!model.ready or model.running} onclick={ctx.bind(onRun)}>Send</button>
+                                ) else (
+                                    <button class="pg-browser-refresh-btn" type="button" aria-label="Refresh" disabled={!model.ready or model.running} onclick={ctx.bind(onRefresh)}>⟳</button>
+                                )}
+                                <button
+                                    class="pg-http-toggle"
+                                    type="button"
+                                    aria-pressed={if (model.http) "true" else "false"}
+                                    title="HTTP mode: send any method, headers and body, and see the raw response"
+                                    onclick={ctx.bind(onToggleHttp)}
+                                >HTTP</button>
+                            </div>
+                        )}
+                        {if (model.mode == .app and model.http) (
+                            <div class="pg-http-request">
+                                <textarea class="pg-http-field" placeholder="Headers, one per line: Name: value" spellcheck="false" oninput={ctx.bind(onRequestHeaders)}>{model.request_headers}</textarea>
+                                <textarea class="pg-http-field" placeholder="Body" spellcheck="false" oninput={ctx.bind(onRequestBody)}>{model.request_body}</textarea>
                             </div>
                         )}
                         <div class="pg-browser-viewport">
@@ -179,12 +215,13 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                                 .text => (
                                     <div class="pg-browser-response">
                                         <div class="pg-browser-response-head">{responseHead(ctx.allocator)}</div>
-                                        <pre class="pg-browser-response-body">{model.preview.body}</pre>
+                                        {if (model.http and model.preview.headers.len > 0) (<pre class="pg-browser-response-headers">{model.preview.headers}</pre>)}
+                                        <div class="pg-browser-response-body" id="pg-response"></div>
                                     </div>
                                 ),
                                 .none => (
                                     <div class="pg-browser-placeholder">
-                                        {if (model.running) "Building…" else "Press Run to see preview"}
+                                        {if (model.running) "Building…" else if (model.http) "Press Send to see the response" else "Press Run to see preview"}
                                     </div>
                                 ),
                             }}
@@ -224,6 +261,14 @@ fn FormatIcon(allocator: zx.Allocator) zx.Component {
     );
 }
 
+fn CheckIcon(allocator: zx.Allocator) zx.Component {
+    return (
+        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
+            <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/>
+        </svg>
+    );
+}
+
 fn GearIcon(allocator: zx.Allocator) zx.Component {
     return (
         <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
@@ -255,16 +300,15 @@ const Model = struct {
     templates: []const Template = &.{},
     ready: bool = false,
     running: bool = false,
+    sharing: bool = false,
+    copied: bool = false,
     formatting: bool = false,
     failed: bool = false,
     panel_open: bool = false,
-    /// The open popover, if any (closed by clicking elsewhere).
     menu: enum { none, templates, settings } = .none,
     panel_height: u32 = 200,
     persist: bool = false,
     preview_owned: bool = false,
-    pending_path: []const u8 = "",
-    formatting_name: []const u8 = "",
     editor_mounted: bool = false,
     /// Set once the files to show are known (persisted, shared or the default).
     loaded: bool = false,
@@ -274,6 +318,10 @@ const Model = struct {
     run_id: u32 = 0,
     history: std.ArrayList([]const u8) = .empty,
     history_at: usize = 0,
+    http: bool = false,
+    method: []const u8 = "GET",
+    request_headers: []const u8 = "",
+    request_body: []const u8 = "",
 
     fn list(m: *const Model) []const File {
         return if (m.files.items.len == 0) &tpl.default_files else m.files.items;
@@ -336,8 +384,30 @@ fn ensureFiles() void {
     if (model.files.items.len == 0) setFiles(&tpl.default_files, .playground, "playground");
 }
 
+// Status messages clear themselves after a few seconds.
+var message_timer: ?std.Io.Future(void) = null;
+
 fn setMessage(msg: []const u8) void {
+    const io = zx.Io.default();
+    stop(&message_timer, io);
     model.message = msg;
+    if (msg.len > 0) message_timer = io.concurrent(clearMessageLater, .{io}) catch null;
+}
+
+// `cancel` suspends, and another event may start a timer meanwhile, so detach each
+// one before canceling it.
+fn stop(timer: *?std.Io.Future(void), io: std.Io) void {
+    while (timer.*) |t| {
+        timer.* = null;
+        var future = t;
+        future.cancel(io);
+    }
+}
+
+fn clearMessageLater(io: std.Io) void {
+    io.sleep(.fromSeconds(4), .awake) catch return;
+    model.message = "";
+    refresh();
 }
 
 // --- Startup ---
@@ -357,53 +427,46 @@ fn start(_: []const js.Value) void {
 
     if (sharedFromHash()) |data| {
         clearHash();
-        engine.openShare(data, &onOpenShare);
-    } else {
-        if (model.persist) loadFiles();
-        showFiles();
-    }
-    engine.templates(&onTemplates);
-}
-
-/// The first render only has what every visit shares; files appear once known.
-fn showFiles() void {
-    ensureFiles();
-    model.loaded = true;
-    refresh();
-    showActive();
-}
-
-fn onOpenShare(result: zx.Worker.Result(Engine, "openShare")) void {
-    if (result) |files| {
-        setFiles(files, modeOf(files), "");
-    } else |_| setMessage("Couldn't open the shared link");
+        if (engine.openShare(gpa, data)) |files| {
+            setFiles(files, modeOf(files), "");
+        } else |_| setMessage("Couldn't open the shared link");
+    } else if (model.persist) loadFiles();
     showFiles();
-}
 
-fn onTemplates(result: zx.Worker.Result(Engine, "templates")) void {
-    model.templates = result catch |err| {
-        model.log = gpa.print("The playground worker failed to start ({t}).", .{err}) catch "";
-        model.failed = true;
-        model.panel_open = true;
-        refresh();
-        return;
-    };
+    model.templates = fetchTemplates() catch &.{};
     model.ready = true;
     refresh();
     mountEditor();
     const doc = web.document();
     defer doc.deinit();
     doc.addEventListener("click", .fromFn(onDocumentClick, .{}), .{ .capture = true });
-    // Fetch the compilers in the background so the first Run is quicker.
-    tools.warm(&onToolsWarm);
+    web.window().addEventListener("pagehide", .fromFn(onPageHide, .{}), null);
+
+    // The language server's files first; the compiler reuses those downloads.
+    tools.warm() catch |err| return workerFailed(err);
+    engine.warm() catch |err| return workerFailed(err);
 }
 
-fn ignoreDone(_: zx.Worker.Result(Engine, "warm")) void {}
+fn workerFailed(err: anyerror) void {
+    model.log = gpa.print("The playground worker failed to start ({t}).", .{err}) catch "";
+    model.failed = true;
+    model.panel_open = true;
+    refresh();
+}
 
-/// The language server's files first (the editor needs them now), then the compiler,
-/// which reuses those downloads from the cache.
-fn onToolsWarm(_: zx.Worker.Result(Tools, "warm")) void {
-    engine.warm(&ignoreDone);
+fn fetchTemplates() ![]const Template {
+    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = gpa };
+    const res = try client.fetch(.{ .url = "/templates.json?v=" ++ assets.zx_version });
+    if (@backingInt(res.status) != 200) return error.TemplatesUnavailable;
+    // Templates live as long as the page, so `res` is never freed.
+    return zx.util.zxon.parse([]const Template, gpa, res.body, .{});
+}
+
+fn showFiles() void {
+    ensureFiles();
+    model.loaded = true;
+    refresh();
+    showActive();
 }
 
 fn modeOf(files: []const File) Mode {
@@ -442,6 +505,30 @@ fn saveFiles() void {
     const storage = web.window().localStorage();
     defer storage.deinit();
     storage.setItem(files_key, out.written());
+}
+
+// Typing saves once it pauses, instead of on every keystroke.
+var save_timer: ?std.Io.Future(void) = null;
+
+fn saveSoon() void {
+    if (!model.persist) return;
+    const io = zx.Io.default();
+    stop(&save_timer, io);
+    save_timer = io.concurrent(saveLater, .{io}) catch {
+        save_timer = null;
+        return saveFiles();
+    };
+}
+
+fn saveLater(io: std.Io) void {
+    io.sleep(.fromMilliseconds(400), .awake) catch return;
+    saveFiles();
+}
+
+// Leaving mid-pause still saves.
+fn onPageHide(_: []const js.Value) void {
+    if (save_timer == null) return;
+    saveFiles();
 }
 
 fn loadFiles() void {
@@ -487,7 +574,6 @@ fn mountEditor() void {
     hooks.set("cursor", js.Callback.fromFn(onEditorCursor, .{})) catch return;
     hooks.set("run", js.Callback.fromFn(onEditorRun, .{})) catch return;
     hooks.set("format", js.Callback.fromFn(onEditorFormat, .{})) catch return;
-    // Answers come back to CodeMirror as a Promise: Zig suspends on the worker meanwhile.
     hooks.set("lsp", js.Callback.returning(onLspMessage, .{})) catch return;
     hooks.set("openFile", js.Callback.fromFn(onOpenFile, .{})) catch return;
 
@@ -501,7 +587,6 @@ fn onEditorReady(_: []const js.Value) void {
     mountEditor();
 }
 
-/// Opens the active file in the editor.
 fn showActive() void {
     const api = editor_api orelse return;
     const f = model.list()[model.active];
@@ -509,8 +594,7 @@ fn showActive() void {
     revealActiveTab();
 }
 
-/// A vertical mouse wheel scrolls the tab bar sideways, like editor tab strips do;
-/// horizontal wheels and trackpads already scroll it natively.
+/// A vertical wheel scrolls the tab bar sideways.
 fn onTabsWheel(e: *zx.client.Event.Stateful) void {
     const ev = e.native(web.WheelEvent);
     const dy = ev.deltaY();
@@ -528,7 +612,6 @@ fn onTabsWheel(e: *zx.client.Event.Stateful) void {
     tabs.setScrollLeft(tabs.scrollLeft() + dy * step);
 }
 
-/// Scrolls the tab bar so the active tab is visible.
 fn revealActiveTab() void {
     const doc = web.document();
     defer doc.deinit();
@@ -545,39 +628,21 @@ fn onOpenFile(args: []const js.Value) void {
     const raw = args[0].string(gpa) catch return;
     defer gpa.free(raw);
     const path = std.mem.trimStart(u8, raw, "/");
-    pending_goto = .{
-        .line = @intFromFloat(args[1].float() catch 0),
-        .col = @intFromFloat(args[2].float() catch 0),
-    };
+    const line: u32 = @intFromFloat(args[1].float() catch 0);
+    const col: u32 = @intFromFloat(args[2].float() catch 0);
     ensureFiles();
-    for (model.files.items, 0..) |f, i| if (std.mem.eql(u8, f.name, path)) {
-        model.active = i;
-        refresh();
-        showActive();
-        return gotoPending();
+    const index = for (model.files.items, 0..) |f, i| {
+        if (std.mem.eql(u8, f.name, path)) break i;
+    } else blk: {
+        const file = tools.readFile(gpa, path) catch return setMessage("That file isn't available here");
+        model.files.append(gpa, .{ .name = file.name, .content = file.content, .readonly = true }) catch return;
+        break :blk model.files.items.len - 1;
     };
-    tools.readFile(path, &onReadFile);
-}
-
-var pending_goto: ?struct { line: u32, col: u32 } = null;
-
-fn gotoPending() void {
-    const at = pending_goto orelse return;
-    pending_goto = null;
-    const api = editor_api orelse return;
-    api.call(void, "goto", .{ at.line, at.col }) catch {};
-}
-
-fn onReadFile(result: zx.Worker.Result(Tools, "readFile")) void {
-    const file = result catch {
-        pending_goto = null;
-        return setMessage("That file isn't available here");
-    };
-    model.files.append(gpa, .{ .name = file.name, .content = file.content, .readonly = true }) catch return;
-    model.active = model.files.items.len - 1;
+    model.active = index;
     refresh();
     showActive();
-    gotoPending();
+    const api = editor_api orelse return;
+    api.call(void, "goto", .{ line, col }) catch {};
 }
 
 fn onEditorChange(args: []const js.Value) void {
@@ -589,7 +654,7 @@ fn onEditorChange(args: []const js.Value) void {
     for (model.files.items) |*f| if (std.mem.eql(u8, f.name, name)) {
         gpa.free(f.content);
         f.content = text;
-        saveFiles();
+        saveSoon();
         return;
     };
     gpa.free(text);
@@ -615,45 +680,22 @@ fn onEditorFormat(_: []const js.Value) void {
     format();
 }
 
-/// One JSON-RPC message from CodeMirror's LSP client. Returns a Promise of the server's
-/// replies at once; the tools worker answers in order, so replies settle the oldest one.
+/// One LSP message from CodeMirror; it gets a Promise of the replies.
 fn onLspMessage(args: []const js.Value) js.Value {
     if (args.len == 0) return .undefined;
     const message = args[0].string(gpa) catch return .undefined;
     defer gpa.free(message);
-
-    const Promise = js.global.get(js.Object, "Promise") catch return .undefined;
-    defer Promise.deinit();
-    const pending = Promise.call(js.Object, "withResolvers", .{}) catch return .undefined;
-    defer pending.deinit();
-    const resolve = pending.get(js.Value, "resolve") catch return .undefined;
-    lsp_waiting.append(gpa, resolve) catch {
-        resolve.deinit();
-        return .undefined;
-    };
-    tools.lsp(message, &onLspReply);
-    return pending.get(js.Value, "promise") catch .undefined;
-}
-
-var lsp_waiting: std.ArrayList(js.Value) = .empty;
-
-fn onLspReply(result: zx.Worker.Result(Tools, "lsp")) void {
-    if (lsp_waiting.items.len == 0) return;
-    const resolve = lsp_waiting.orderedRemove(0);
-    defer resolve.deinit();
-    const replies = result catch &.{};
+    const replies = tools.lsp(gpa, message) catch &.{};
     defer {
         for (replies) |r| gpa.free(r);
         if (replies.len > 0) gpa.free(replies);
     }
-    const Array = js.global.get(js.Object, "Array") catch return;
+    const Array = js.global.get(js.Object, "Array") catch return .undefined;
     defer Array.deinit();
-    const out = Array.new(.{}) catch return;
-    defer out.deinit();
+    // JS takes ownership of the returned handle.
+    const out = Array.new(.{}) catch return .undefined;
     for (replies) |r| _ = out.call(f64, "push", .{js.string(r)}) catch {};
-    var call_args = [_]js.Value{out.value};
-    const r = resolve.apply(.undefined, &call_args) catch return;
-    r.deinit();
+    return out.value;
 }
 
 // --- Tabs ---
@@ -823,7 +865,6 @@ fn templateLabel() []const u8 {
     return if (model.mode == .app) "Custom app" else "Custom";
 }
 
-/// Clicking outside an open popover closes it.
 fn onDocumentClick(args: []const js.Value) void {
     if (model.menu == .none or args.len == 0) return;
     const ev: web.Event = .{ .h = args[0] };
@@ -881,7 +922,7 @@ fn onClearCache(_: *zx.client.Event.Stateful) void {
     const storage = web.window().localStorage();
     defer storage.deinit();
     storage.removeItem(files_key);
-    engine.clearCache(&ignoreDone);
+    engine.clearCache() catch {};
     setMessage("Cache cleared");
     refresh();
 }
@@ -896,49 +937,51 @@ fn onRefresh(_: *zx.client.Event.Stateful) void {
     run(currentPath());
 }
 
-/// Builds and renders `path` (or the URL bar's path in app mode).
 fn run(path: ?[]const u8) void {
     if (!model.ready or model.running) return;
     const target = gpa.dupe(u8, path orelse urlBarPath()) catch return;
+    defer gpa.free(target);
     model.running = true;
     model.failed = false;
-    model.message = "";
+    setMessage("");
     model.log = "Building…";
-    model.pending_path = target;
     refresh();
-    // Doesn't suspend: the editor and its language server keep answering meanwhile.
-    engine.run(model.mode, projectFiles(), target, &onRunDone);
-}
-
-fn onRunDone(result: zx.Worker.Result(Engine, "run")) void {
+    defer refresh();
+    // Only this handler waits: the editor and its language server keep answering.
+    const result = engine.run(gpa, model.mode, projectFiles(), .{
+        .path = target,
+        .method = if (model.http) model.method else "GET",
+        .headers = if (model.http) model.request_headers else "",
+        .body = if (model.http) model.request_body else "",
+        .raw = model.http,
+    });
     model.running = false;
-    const target = model.pending_path;
-    defer gpa.free(target);
-    model.pending_path = "";
-    if (result) |p| {
-        model.log = p.log;
-        model.failed = !p.ok;
-        if (p.ok) {
-            freePreview();
-            model.preview = p;
-            model.preview_owned = true;
-            model.run_id +%= 1;
-            if (model.mode == .app) visit(target);
-        } else {
-            model.panel_open = true;
-        }
-    } else |err| {
+    const p = result catch |err| {
         model.log = gpa.print("The playground worker stopped ({t}).", .{err}) catch "";
         model.failed = true;
         model.panel_open = true;
+        return;
+    };
+    model.log = p.log;
+    model.failed = !p.ok;
+    if (!p.ok) {
+        model.panel_open = true;
+        return;
     }
+    freePreview();
+    model.preview = p;
+    model.preview_owned = true;
+    model.run_id +%= 1;
+    if (model.mode == .app) visit(target);
     refresh();
+    showResponse();
 }
 
 /// Previews come from the worker reply; each field is its own allocation.
 fn freePreview() void {
     if (!model.preview_owned) return;
     gpa.free(model.preview.content_type);
+    gpa.free(model.preview.headers);
     gpa.free(model.preview.body);
     model.preview_owned = false;
 }
@@ -951,23 +994,16 @@ fn format() void {
     if (!model.ready or model.formatting) return;
     ensureFiles();
     const f = model.files.items[model.active];
-    model.formatting = true;
-    model.message = "";
-    model.formatting_name = gpa.dupe(u8, f.name) catch return;
-    refresh();
-    tools.format(f.name, f.content, &onFormatDone);
-}
-
-fn onFormatDone(result: zx.Worker.Result(Tools, "format")) void {
-    model.formatting = false;
-    const name = model.formatting_name;
+    // Renaming the tab meanwhile frees `f.name`.
+    const name = gpa.dupe(u8, f.name) catch return;
     defer gpa.free(name);
-    model.formatting_name = "";
+    model.formatting = true;
+    setMessage("");
+    refresh();
     defer refresh();
-    const formatted = result catch |err| {
-        model.message = gpa.print("Format unavailable ({t})", .{err}) catch "";
-        return;
-    };
+    const result = tools.format(gpa, f.name, f.content);
+    model.formatting = false;
+    const formatted = result catch |err| return setMessage(gpa.print("Format unavailable ({t})", .{err}) catch "");
     if (!formatted.ok) {
         model.log = formatted.text;
         model.failed = true;
@@ -981,17 +1017,18 @@ fn onFormatDone(result: zx.Worker.Result(Tools, "format")) void {
             if (editor_api) |api| api.call(void, "setText", .{ cur.name, cur.content }) catch {};
             saveFiles();
         }
-        model.message = gpa.print("Formatted {s}", .{cur.name}) catch "";
-        return;
+        return setMessage(gpa.print("Formatted {s}", .{cur.name}) catch "");
     };
 }
 
-fn onShare(_: *zx.client.Event.Stateful) void {
-    engine.shareData(projectFiles(), &onShareData);
-}
+var copied_timer: ?std.Io.Future(void) = null;
 
-fn onShareData(result: zx.Worker.Result(Engine, "shareData")) void {
+fn onShare(_: *zx.client.Event.Stateful) void {
+    model.sharing = true;
+    refresh();
     defer refresh();
+    const result = engine.shareData(gpa, projectFiles());
+    model.sharing = false;
     const data = result catch return setMessage("Couldn't create a link");
     defer gpa.free(data);
     const loc = web.window().location();
@@ -1006,7 +1043,16 @@ fn onShareData(result: zx.Worker.Result(Engine, "shareData")) void {
     defer clipboard.deinit();
     const copied = clipboard.writeText(url);
     copied.deinit();
-    setMessage("Link copied");
+    const io = zx.Io.default();
+    stop(&copied_timer, io);
+    model.copied = true;
+    copied_timer = io.concurrent(clearCopiedLater, .{io}) catch null;
+}
+
+fn clearCopiedLater(io: std.Io) void {
+    io.sleep(.fromMilliseconds(1500), .awake) catch return;
+    model.copied = false;
+    refresh();
 }
 
 // --- Output panel ---
@@ -1028,6 +1074,59 @@ fn responseHead(a: std.mem.Allocator) []const u8 {
     const p = model.preview;
     if (p.content_type.len == 0) return a.print("HTTP {d}", .{p.status}) catch "";
     return a.print("HTTP {d} • {s}", .{ p.status, p.content_type }) catch "";
+}
+
+// --- HTTP mode ---
+
+const methods = [_][]const u8{ "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS" };
+
+fn onToggleHttp(_: *zx.client.Event.Stateful) void {
+    model.http = !model.http;
+    refresh();
+    run(currentPath());
+}
+
+fn onMethod(e: *zx.client.Event.Stateful) void {
+    const value = e.value() orelse return;
+    for (methods) |m| if (std.mem.eql(u8, m, value)) {
+        model.method = m;
+    };
+    gpa.free(value);
+}
+
+fn onRequestHeaders(e: *zx.client.Event.Stateful) void {
+    replace(&model.request_headers, e.value() orelse return);
+}
+
+fn onRequestBody(e: *zx.client.Event.Stateful) void {
+    replace(&model.request_body, e.value() orelse return);
+}
+
+fn replace(slot: *[]const u8, value: []const u8) void {
+    if (slot.len > 0) gpa.free(slot.*);
+    slot.* = value;
+}
+
+/// Highlighted by a read-only CodeMirror view once editor.js loads.
+var response_view: ?js.Object = null;
+
+fn showResponse() void {
+    if (model.preview.kind != .text) return;
+    const doc = web.document();
+    defer doc.deinit();
+    const el = doc.getElementById("pg-response") orelse return;
+    defer el.deinit();
+    if (response_view) |v| if (!(v.call(bool, "attachedTo", .{el}) catch false)) {
+        v.deinit();
+        response_view = null;
+    };
+    if (response_view == null) {
+        const pe = (js.global.get(?js.Object, "PlaygroundEditor") catch null) orelse return el.setTextContent(model.preview.body);
+        defer pe.deinit();
+        el.setTextContent("");
+        response_view = pe.call(js.Object, "viewer", .{el}) catch return el.setTextContent(model.preview.body);
+    }
+    response_view.?.call(void, "set", .{ model.preview.body, model.preview.content_type }) catch {};
 }
 
 // --- Preview navigation (app mode) ---
@@ -1199,15 +1298,6 @@ fn onPanelResizeEnd(_: *zx.client.Event.Stateful) void {
 }
 
 // --- Labels ---
-
-fn languageLabel(name: []const u8) []const u8 {
-    if (std.mem.endsWith(u8, name, ".zx")) return "ZX";
-    if (std.mem.endsWith(u8, name, ".zig")) return "Zig";
-    if (std.mem.endsWith(u8, name, ".zon")) return "ZON";
-    if (std.mem.endsWith(u8, name, ".css")) return "CSS";
-    if (std.mem.endsWith(u8, name, ".html")) return "HTML";
-    return "Text";
-}
 
 fn fileClass(name: []const u8) []const u8 {
     if (std.mem.endsWith(u8, name, ".zx")) return "pg-tab-icon type-zx";

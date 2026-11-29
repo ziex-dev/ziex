@@ -1,5 +1,4 @@
-//! Playground starter templates: hand-written ones plus snippets cut from the
-//! feature examples. Plain data, shared by the page (default files) and the worker.
+//! Playground starter templates, served by app/routes/templates.json.
 const std = @import("std");
 const util = @import("../reference/util.zig");
 

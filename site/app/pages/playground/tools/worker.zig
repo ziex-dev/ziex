@@ -9,9 +9,6 @@ const assets = @import("../assets.zig");
 const Node = wasi.Node;
 const gpa = zx.allocator;
 
-/// The page gets replies through callbacks, so a build never holds up other calls.
-pub const options: zx.Worker.Options = .{ .calls = .post };
-
 pub const Formatted = struct { ok: bool, text: []const u8 };
 
 /// Formats a `.zx` file with `zx fmt`, or `.zig`/`.zon` with the Zig formatter.
@@ -41,7 +38,9 @@ pub fn format(a: std.mem.Allocator, name: []const u8, content: []const u8) !Form
     var p = try wasi.Process.init(&.{ "zx", "fmt", "--stdout", name }, &.{.{ .name = ".", .dir = cwd }});
     defer p.deinit();
     _ = try wasi.run(&p, assets.zx_module, .{});
-    if (p.exit_code != 0) return .{ .ok = false, .text = try a.dupe(u8, orDefault(p.stderr(), "zx fmt failed")) };
+    // Older zx exits 0 with no output when the file doesn't parse.
+    const failed = p.exit_code != 0 or (p.stdout().len == 0 and content.len > 0);
+    if (failed) return .{ .ok = false, .text = try a.dupe(u8, orDefault(p.stderr(), "zx fmt failed")) };
     return .{ .ok = true, .text = try a.dupe(u8, p.stdout()) };
 }
 

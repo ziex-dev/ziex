@@ -4,8 +4,12 @@
 //!
 //! `sleep` suspends the calling handler through JSPI, like a blocking `Client.fetch`.
 //! Without JSPI it busy-waits. `concurrent` runs a task on its own JSPI stack, so it
-//! can sleep and wait while the page keeps going; `cancel` interrupts its sleep with
-//! `error.Canceled`. Without JSPI it fails with `error.ConcurrencyUnavailable`.
+//! can sleep and wait while the page keeps going; `cancel` interrupts its sleep or
+//! futex wait with `error.Canceled`. Without JSPI it fails with
+//! `error.ConcurrencyUnavailable`, and `async` runs the function inline.
+//!
+//! Futexes back `Io.Mutex`, `Condition`, `Event` and `Queue` between tasks; the page
+//! is single-threaded, so a wait can't miss a wake.
 const Web = @This();
 
 const std = @import("std");
@@ -27,15 +31,24 @@ pub fn io() Io {
 
 const vtable: Io.VTable = blk: {
     var vt = Io.failing.vtable.*;
+    vt.async = &async;
     vt.concurrent = &concurrent;
     vt.await = &await;
     vt.cancel = &cancel;
+    vt.recancel = &recancel;
     vt.swapCancelProtection = &swapCancelProtection;
+    vt.futexWait = &futexWait;
+    vt.futexWaitUncancelable = &futexWaitUncancelable;
+    vt.futexWake = &futexWake;
     vt.checkCancel = &checkCancel;
     vt.now = &now;
     vt.clockResolution = &clockResolution;
     vt.sleep = &sleep;
     vt.random = &random;
+    // `failing` traps on these; std asks them before printing to a file.
+    vt.fileIsTty = &noTerminal;
+    vt.fileSupportsAnsiEscapeCodes = &noTerminal;
+    vt.fileEnableAnsiEscapeCodes = &noAnsiEscapeCodes;
     vt.randomSecure = &randomSecure;
     if (has_fs) fs.install(&vt);
     break :blk vt;
@@ -118,6 +131,21 @@ fn concurrent(
     return @ptrCast(task);
 }
 
+// Concurrent when possible; inline otherwise, which `async` allows.
+fn async(
+    userdata: ?*anyopaque,
+    result: []u8,
+    result_alignment: std.mem.Alignment,
+    context: []const u8,
+    context_alignment: std.mem.Alignment,
+    start: *const fn (context: *const anyopaque, result: *anyopaque) void,
+) ?*Io.AnyFuture {
+    return concurrent(userdata, result.len, result_alignment, context, context_alignment, start) catch {
+        start(context.ptr, result.ptr);
+        return null;
+    };
+}
+
 /// Runs a spawned task (`__zx_cb`), on its own JSPI stack.
 pub fn runTask(id: u64) void {
     const task: *Task = @ptrFromInt(@as(usize, @intCast(id)));
@@ -144,6 +172,11 @@ fn cancel(userdata: ?*anyopaque, any_future: *Io.AnyFuture, result: []u8, result
     await(userdata, any_future, result, result_alignment);
 }
 
+// A task's cancel request is never consumed, so it's still pending.
+fn recancel(_: ?*anyopaque) void {
+    if (Task.current()) |task| task.canceled = true;
+}
+
 // Outside a task nothing cancels, but std code still saves and restores the protection.
 var cancel_protection: Io.CancelProtection = .unblocked;
 
@@ -156,6 +189,28 @@ fn swapCancelProtection(_: ?*anyopaque, new: Io.CancelProtection) Io.CancelProte
 fn checkCancel(_: ?*anyopaque) Io.Cancelable!void {
     const task = Task.current() orelse return;
     if (task.canceled and task.protection == .unblocked) return error.Canceled;
+}
+
+fn futexWait(_: ?*anyopaque, ptr: *const u32, expected: u32, timeout: Io.Timeout) Io.Cancelable!void {
+    try checkCancel(null);
+    if (@atomicLoad(u32, ptr, .acquire) != expected) return;
+    const ns: i64 = if (timeout.toDurationFromNow(io())) |d| @intCast(@max(0, d.raw.nanoseconds)) else -1;
+    if (ns == 0) return;
+    const task = Task.current();
+    const id: u32 = if (task) |t| (if (t.protection == .unblocked) t.id() else 0) else 0;
+    // Without JSPI there's nothing to wait for: return as a spurious wake.
+    _ = host.wait(.futex_wait, .{ @as(u32, @truncate(@intFromPtr(ptr))), id, ns });
+    return checkCancel(null);
+}
+
+fn futexWaitUncancelable(_: ?*anyopaque, ptr: *const u32, expected: u32) void {
+    if (@atomicLoad(u32, ptr, .acquire) != expected) return;
+    _ = host.wait(.futex_wait, .{ @as(u32, @truncate(@intFromPtr(ptr))), @as(u32, 0), @as(i64, -1) });
+}
+
+fn futexWake(_: ?*anyopaque, ptr: *const u32, max_waiters: u32) void {
+    if (max_waiters == 0) return;
+    _ = host.call(.futex_wake, .{ @as(u32, @truncate(@intFromPtr(ptr))), max_waiters });
 }
 
 fn now(_: ?*anyopaque, clock: Io.Clock) Io.Timestamp {
@@ -184,6 +239,14 @@ fn sleep(_: ?*anyopaque, timeout: Io.Timeout) Io.Cancelable!void {
     // `cancel` ends it early.
     _ = host.wait(.task_sleep, .{ task.id(), ns });
     return checkCancel(null);
+}
+
+fn noTerminal(_: ?*anyopaque, _: Io.File) Io.Cancelable!bool {
+    return false;
+}
+
+fn noAnsiEscapeCodes(_: ?*anyopaque, _: Io.File) Io.File.EnableAnsiEscapeCodesError!void {
+    return error.NotTerminalDevice;
 }
 
 fn random(_: ?*anyopaque, buffer: []u8) void {

@@ -71,6 +71,8 @@ pub const Op = enum(u32) {
     task_done,
     task_sleep,
     task_wake,
+    futex_wait,
+    futex_wake,
 };
 
 // Returned by hosts that don't implement an op.
