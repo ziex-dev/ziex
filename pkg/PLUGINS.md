@@ -1,6 +1,6 @@
 # Using build plugins
 
-Ziex ships Zig build plugins for Tailwind CSS, esbuild, and TypeScript. They are
+Ziex ships Zig build plugins for Tailwind CSS, esbuild, TypeScript, and npm. They are
 developed in this monorepo (`pkg/plugin-*`) and published on each Ziex release
 to standalone repos so apps outside the monorepo can `zig fetch` them.
 
@@ -10,6 +10,7 @@ to standalone repos so apps outside the monorepo can `zig fetch` them.
 | `pkg/plugin-tailwindcss` | [ziex-dev/plugin-tailwindcss](https://github.com/ziex-dev/plugin-tailwindcss) | `tailwindcss` |
 | `pkg/plugin-esbuild` | [ziex-dev/plugin-esbuild](https://github.com/ziex-dev/plugin-esbuild) | `esbuild` |
 | `pkg/plugin-typescript` | [ziex-dev/plugin-typescript](https://github.com/ziex-dev/plugin-typescript) | `typescript` |
+| `pkg/plugin-npm` | [ziex-dev/plugin-npm](https://github.com/ziex-dev/plugin-npm) | `npm` |
 
 Inside this repo, keep using path dependencies (as `site/` and the plugin
 examples do). For a third-party app, depend on the published package.
@@ -56,6 +57,14 @@ The same pattern applies to `esbuild` and `typescript` (`addBuild` /
 `addBuilds`). See each package's `example/` directory and the snippets in
 [`site/app/assets/snippets/plugin_examples.zig`](../site/app/assets/snippets/plugin_examples.zig).
 
+`npm` (`addInstall`) runs a cached `npm install` with a Zig-managed Node.js;
+make steps that read `node_modules` depend on it:
+
+```zig
+const deps = npm.addInstall(b, .{ .config = .{ .cwd = b.path("") } });
+deps.dependOn(&esbuild_out.run.step);
+```
+
 CI builds those examples on plugin changes (`.github/workflows/plugin.yml`) and
 again before plugin sync on release.
 
@@ -66,7 +75,7 @@ runs `tools/syncplugin`, which:
 
 1. Pushes `plugin-system` and tags it (`vX.Y.Z` + moving `latest`)
 2. Rewrites dependents' `.plugin_system = .{ .path = ... }` to that version tag's url+hash
-3. Pushes/tags `plugin-tailwindcss`, `plugin-typescript`, and `plugin-esbuild` the same way
+3. Pushes/tags `plugin-tailwindcss`, `plugin-typescript`, `plugin-esbuild`, and `plugin-npm` the same way
 
 Patch one dependent without bumping `plugin-system` (reuses its latest release,
 or pass `--plugin-system-tag vX.Y.Z`):

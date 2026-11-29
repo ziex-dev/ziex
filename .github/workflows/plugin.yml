@@ -9,6 +9,7 @@ on:
       - 'pkg/plugin-tailwindcss/**'
       - 'pkg/plugin-esbuild/**'
       - 'pkg/plugin-typescript/**'
+      - 'pkg/plugin-npm/**'
       - 'tools/syncplugin'
       - '.github/workflows/plugin.yml'
   pull_request:
@@ -19,6 +20,7 @@ on:
       - 'pkg/plugin-tailwindcss/**'
       - 'pkg/plugin-esbuild/**'
       - 'pkg/plugin-typescript/**'
+      - 'pkg/plugin-npm/**'
       - 'tools/syncplugin'
       - '.github/workflows/plugin.yml'
   workflow_dispatch:
@@ -35,7 +37,7 @@ jobs:
       - id: set-plugins
         run: |
           # Plugins that ship an example/ build used as the smoke test.
-          ALL_PLUGINS=$'plugin-tailwindcss\nplugin-esbuild\nplugin-typescript'
+          ALL_PLUGINS=$'plugin-tailwindcss\nplugin-esbuild\nplugin-typescript\nplugin-npm'
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             PLUGINS=$(echo "$ALL_PLUGINS" | jq -R -s -c 'split("\n") | map(select(. != ""))')

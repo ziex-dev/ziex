@@ -31,8 +31,7 @@ pub fn addOptionalDependencyFetches(
     };
     if (optional != .object) std.debug.panic("optionalDependencies must be an object", .{});
 
-    const Item = struct { dep_name: []const u8, url: []const u8 };
-    var items: std.ArrayList(Item) = .empty;
+    var items: std.ArrayList(UrlFetch) = .empty;
     var it = optional.object.iterator();
     while (it.next()) |entry| {
         const pkg_name = entry.key_ptr.*;
@@ -45,10 +44,17 @@ pub fn addOptionalDependencyFetches(
             .url = npmTarballUrl(b, pkg_name, version),
         }) catch @panic("OOM");
     }
+    addUrlFetches(b, parent, items.items);
+}
 
+pub const UrlFetch = struct { dep_name: []const u8, url: []const u8 };
+
+/// Parallel `zig fetch` for each url, then sequential `zig fetch --save=`
+/// so `build.zig.zon` updates do not race.
+pub fn addUrlFetches(b: *std.Build, parent: *std.Build.Step, items: []const UrlFetch) void {
     var fetch_steps: std.ArrayList(*std.Build.Step) = .empty;
-    fetch_steps.ensureTotalCapacity(b.allocator, items.items.len) catch @panic("OOM");
-    for (items.items) |item| {
+    fetch_steps.ensureTotalCapacity(b.allocator, items.len) catch @panic("OOM");
+    for (items) |item| {
         const fetch = b.addSystemCommand(&.{ b.graph.zig_exe, "fetch", item.url });
         fetch.setName(b.fmt("fetch {s}", .{item.dep_name}));
         fetch.setCwd(b.path(""));
@@ -59,7 +65,7 @@ pub fn addOptionalDependencyFetches(
     }
 
     var prev_save: ?*std.Build.Step = null;
-    for (items.items) |item| {
+    for (items) |item| {
         const save = b.addSystemCommand(&.{
             b.graph.zig_exe,
             "fetch",

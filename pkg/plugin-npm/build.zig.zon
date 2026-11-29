@@ -1,0 +1,53 @@
+.{
+    .name = .npm,
+    .version = "26.13.1",
+    .fingerprint = 0xa1345b2b2d4b0914,
+    .dependencies = .{
+        .plugin_system = .{ .path = "../plugin-system" },
+        .node_darwin_arm64 = .{
+            .url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-darwin-arm64.tar.xz",
+            .hash = "N-V-__8AAOaxMw3jaoB9mTgKrTcm2RHIPhp7TVpMLt4SMAN3",
+            .lazy = true,
+        },
+        .node_darwin_x64 = .{
+            .url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-darwin-x64.tar.xz",
+            .hash = "N-V-__8AANaFXQ0ctT4N5HBX7gGALuxOTJRr_c-brRX1Ntyr",
+            .lazy = true,
+        },
+        .node_linux_arm64 = .{
+            .url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-arm64.tar.xz",
+            .hash = "N-V-__8AAITrYA0_rqNCTX_2qFBccW86SYXpgg7UiM-PQ0Ms",
+            .lazy = true,
+        },
+        .node_linux_x64 = .{
+            .url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-x64.tar.xz",
+            .hash = "N-V-__8AAEg1YQ3Lg9gxg1G95lCg06wGZtBlJYI_wdhudnML",
+            .lazy = true,
+        },
+        .node_linux_ppc64le = .{
+            .url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-ppc64le.tar.xz",
+            .hash = "N-V-__8AAKWaCA7chwC9idwFMBI3dwU54nbzK-Ja9bxSJ_Uq",
+            .lazy = true,
+        },
+        .node_linux_s390x = .{
+            .url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-s390x.tar.xz",
+            .hash = "N-V-__8AAKtQCA58YXnKwUhj_z-nLqstO2ibhMTCTANFS-nX",
+            .lazy = true,
+        },
+        .node_win_arm64 = .{
+            .url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-win-arm64.zip",
+            .hash = "N-V-__8AAPBTCAZarqecTKmcGl70OG81XY2I-X2LJA372h6B",
+            .lazy = true,
+        },
+        .node_win_x64 = .{
+            .url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-win-x64.zip",
+            .hash = "N-V-__8AAPC_ugbB4wqzfo-LZvUzZue_ddq135dZjCcvZAWs",
+            .lazy = true,
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

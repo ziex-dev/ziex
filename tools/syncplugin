@@ -34,7 +34,7 @@ FILTERS=()
 
 PLUGIN_SYSTEM="plugin-system"
 # Dependents that path-depend on plugin-system in the monorepo.
-DEPENDENT_PLUGINS=(plugin-tailwindcss plugin-typescript plugin-esbuild)
+DEPENDENT_PLUGINS=(plugin-tailwindcss plugin-typescript plugin-esbuild plugin-npm)
 ALL_PLUGINS=("$PLUGIN_SYSTEM" "${DEPENDENT_PLUGINS[@]}")
 
 usage() {

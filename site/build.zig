@@ -305,6 +305,10 @@ pub fn build(b: *std.Build) !void {
         zx.addImport("bench_csr", bench_csr_mod);
     }
 
+    // node_modules for tailwind/esbuild; reruns only when package.json/lockfile change.
+    const npm_install = npm.addInstall(b, .{ .config = .{ .cwd = b.path("") } });
+    if (npm.nodePath(b)) |node| tailwindcss.setNodePath(node);
+
     if (true) {
         const tailwindcss_b = tailwindcss.addBuild(b, .{
             .config = .{
@@ -314,6 +318,7 @@ pub fn build(b: *std.Build) !void {
                 // .map = false,
             },
         });
+        npm_install.dependOn(&tailwindcss_b.run.step);
         const css_install = b.addInstallFile(tailwindcss_b.file, "static/assets/_/tailwind.css");
         css_install.step.name = "install tailwind.css";
         b.default_step.dependOn(&css_install.step);
@@ -342,6 +347,7 @@ pub fn build(b: *std.Build) !void {
         });
 
         for (css_builds) |css_build| {
+            npm_install.dependOn(&css_build.run.step);
             const css_fn = css_build.name orelse return error.MissingName;
             const css_install = b.addInstallFile(css_build.file, b.fmt("static/assets/_/{s}.css", .{css_fn}));
             css_install.step.name = b.fmt("install {s}.css", .{css_fn});
@@ -374,6 +380,7 @@ pub fn build(b: *std.Build) !void {
                 .minify = optimize != .debug,
             },
         });
+        npm_install.dependOn(&editor.run.step);
         const install_editor = b.addInstallDirectory(.{
             .source_dir = editor.dir,
             .install_dir = .prefix,
@@ -398,6 +405,7 @@ pub fn build(b: *std.Build) !void {
                 .define = &.{.{ .key = "process.env.NODE_ENV", .value = "\"production\"" }},
             },
         });
+        npm_install.dependOn(&react_bench.run.step);
         const install_react_bench = b.addInstallDirectory(.{
             .source_dir = react_bench.dir,
             .install_dir = .prefix,
@@ -515,3 +523,4 @@ fn addBrandingModule(b: *std.Build) *std.Build.Module {
 
 const esbuild = @import("esbuild");
 const tailwindcss = @import("tailwindcss");
+const npm = @import("npm");

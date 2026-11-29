@@ -1,0 +1,12 @@
+.{
+    .name = .npm_example,
+    .version = "0.0.1",
+    .dependencies = .{
+        .npm = .{
+            .path = "../",
+        },
+    },
+    .minimum_zig_version = "0.17.0",
+    .paths = .{""},
+    .fingerprint = 0x4dc64a32dc4001fd,
+}
