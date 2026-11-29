@@ -6,12 +6,10 @@
     "purgecss": "npx purgecss --css ./app/assets/docs.css --content dist/learn.html dist/reference.html  zig-out/static/assets/home.js --output ./app/assets/docs.css"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "4.3.3",
     "@tailwindcss/node": "^4.3.3",
     "@types/node": "^26.1.2",
     "@types/react": "19.2.18",
-    "@types/react-dom": "19.2.4",
-    "wrangler": "4.151.1"
+    "@types/react-dom": "19.2.4"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
