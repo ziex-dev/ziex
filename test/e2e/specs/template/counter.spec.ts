@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 import { templateUrl } from '../../helpers/env';
 
 test.describe('Template Hybrid Counter', () => {
   test('Counter supports increment, decrement, and reset from any numeric state', async ({ page }) => {
     await page.goto(templateUrl());
+    await waitForIslands(page);
     const counter = page.locator('main h5');
     const baseline = Number((await counter.textContent()) ?? 'NaN');
     expect(Number.isInteger(baseline)).toBeTruthy();

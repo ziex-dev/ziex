@@ -1,9 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 // Typed browser bindings (`zx.client.web`) driven from Zig.
 test.describe('Browser APIs Example', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/examples/web');
+    await waitForIslands(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Web APIs' })).toBeVisible();
   });
 

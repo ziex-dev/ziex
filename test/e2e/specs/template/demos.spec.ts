@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 import { templateUrl } from '../../helpers/env';
 
 /** The demo card whose heading matches `name`. */
@@ -8,6 +9,7 @@ const card = (page: Page, name: string) =>
 test.describe('Template Demos', () => {
   test('Events: client and server handlers update state', async ({ page }) => {
     await page.goto(templateUrl('/events'));
+    await waitForIslands(page);
 
     for (const side of ['Client', 'Server']) {
       const button = card(page, side).getByRole('button');
@@ -19,6 +21,7 @@ test.describe('Template Demos', () => {
 
   test('Forms: validates input and keeps server state', async ({ page }) => {
     await page.goto(templateUrl('/form'));
+    await waitForIslands(page);
     await expect(page.getByText('Please log in.')).toBeVisible();
 
     await page.getByPlaceholder('Enter name').fill('Ada');
@@ -35,6 +38,7 @@ test.describe('Template Demos', () => {
 
   test('Actions: client and server forms submit to the same action', async ({ page }) => {
     await page.goto(templateUrl('/actions'));
+    await waitForIslands(page);
 
     for (const [side, name] of [['Client-rendered', 'Ziex Client'], ['Server-rendered', 'Ziex Server']]) {
       const form = card(page, side);
@@ -47,12 +51,14 @@ test.describe('Template Demos', () => {
   test('Database: added note is persisted and listed', async ({ page }) => {
     const note = `e2e note ${Date.now()}`;
     await page.goto(templateUrl('/db'));
+    await waitForIslands(page);
 
     await page.getByPlaceholder('Write a note').fill(note);
     await page.getByRole('button', { name: 'Add note' }).click();
     await expect(page.getByText(new RegExp(`^#\\d+ ${note}$`))).toBeVisible();
 
     await page.goto(templateUrl('/db'));
+    await waitForIslands(page);
     await expect(page.getByText(note)).toBeVisible();
   });
 
@@ -61,8 +67,10 @@ test.describe('Template Demos', () => {
       Number((await page.getByText(/viewed \d+ times/).textContent())?.match(/\d+/)?.[0]);
 
     await page.goto(templateUrl('/kv'));
+    await waitForIslands(page);
     const first = await visits();
     await page.reload();
+    await waitForIslands(page);
     expect(await visits()).toBeGreaterThan(first);
 
     const message = `e2e message ${Date.now()}`;

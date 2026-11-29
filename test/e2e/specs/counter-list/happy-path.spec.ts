@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { waitForIslands } from '../../helpers/islands';
 
 test.describe('Counter List Example', () => {
   test('every island rendered in a loop hydrates with its own state', async ({ page }) => {
     await page.goto('/examples/counter-list');
+    await waitForIslands(page);
 
     const counters = page.locator('.example-test');
     await expect(counters).toHaveCount(3);
