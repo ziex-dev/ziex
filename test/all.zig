@@ -26,7 +26,7 @@ pub fn main(init: std.process.Init) !void {
     std.debug.print("\r\x1b[0K\x1b[1mRunning:\x1b[0m\n", .{});
     for (binaries) |bin| {
         var child = try std.process.spawn(io, .{
-            .argv = &.{ bin, "--report", try std.fmt.allocPrint(arena, "--scope={s}", .{std.fs.path.stem(bin)}) },
+            .argv = &.{ bin, "--report", try arena.print("--scope={s}", .{std.fs.path.stem(bin)}) },
             .stdin = .ignore,
             .stdout = .pipe,
             .stderr = .inherit,

@@ -86,7 +86,7 @@ jobs:
         E2E: 1
 
   js-test:
-    name: JS tests
+    name: Test (web)
     runs-on: ubuntu-latest
 
     steps:

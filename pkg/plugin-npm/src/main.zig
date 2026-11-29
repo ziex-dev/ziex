@@ -2,6 +2,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const plugin_system = @import("plugin_system");
 const Options = @import("util.zig").Options;
+const estimate = @import("estimate.zig");
 
 pub fn main(init: std.process.Init) !void {
     var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
@@ -66,8 +67,9 @@ pub fn main(init: std.process.Init) !void {
     } else {
         try argv.append(arena, if (builtin.os.tag == .windows) "npm.cmd" else "npm");
     }
-    try argv.appendSlice(arena, &.{ command, "--no-audit", "--no-fund", "--loglevel=error" });
-    for (opts.omit) |o| try argv.append(arena, try std.fmt.allocPrint(arena, "--omit={t}", .{o}));
+    // silly logs one line per package, parsed below for progress.
+    try argv.appendSlice(arena, &.{ command, "--no-audit", "--no-fund", "--loglevel=silly" });
+    for (opts.omit) |o| try argv.append(arena, try arena.print("--omit={t}", .{o}));
     if (opts.ignore_scripts) try argv.append(arena, "--ignore-scripts");
     try argv.appendSlice(arena, opts.args);
 
@@ -77,20 +79,22 @@ pub fn main(init: std.process.Init) !void {
         const node_dir = std.fs.path.dirname(node) orelse ".";
         const path_key = if (builtin.os.tag == .windows) "Path" else "PATH";
         const new_path = if (env.get(path_key)) |old|
-            try std.fmt.allocPrint(arena, "{s}{c}{s}", .{ node_dir, std.fs.path.delimiter, old })
+            try arena.print("{s}{c}{s}", .{ node_dir, std.fs.path.delimiter, old })
         else
             node_dir;
         try env.put(path_key, new_path);
     }
     try env.put("npm_config_update_notifier", "false");
 
-    var progress = std.Progress.start(io, .{ .root_name = "npm", .estimated_total_items = 1 });
-    defer progress.end();
-    const node_prog = progress.start(name, 0);
-    defer {
-        node_prog.end();
-        progress.completeOne();
-    }
+    // Root node replaces the step's node in `zig build`: "[n/total] <name>" > current package.
+    const is_ci = std.mem.eql(u8, command, "ci");
+    const total = estimate.tarballCount(arena, io, project_dir, opts.omit, !is_ci);
+    const root_name = if (std.mem.eql(u8, name, "npm"))
+        try arena.print("npm {s}", .{command})
+    else
+        try arena.print("npm {s} ({s})", .{ command, name });
+    const node_prog = std.Progress.start(io, .{ .root_name = root_name, .estimated_total_items = total });
+    defer node_prog.end();
 
     var child = std.process.spawn(io, .{
         .argv = argv.items,
@@ -98,11 +102,12 @@ pub fn main(init: std.process.Init) !void {
         .environ_map = &env,
         .stdin = .ignore,
         .stdout = .inherit,
-        .stderr = .inherit,
+        .stderr = .pipe,
     }) catch |err| {
         std.debug.print("npm [{s}] failed to spawn '{s}': {t}\n", .{ name, argv.items[0], err });
         return err;
     };
+    try reportProgress(arena, io, child.stderr.?, node_prog, total);
     const term = try child.wait(io);
     const ok = switch (term) {
         .exited => |c| c == 0,
@@ -121,6 +126,75 @@ pub fn main(init: std.process.Init) !void {
         }
         try plugin_system.writeDepFile(arena, io, dfp, "node_modules", deps.items);
     }
+}
+
+/// Maps npm's silly log to progress; forwards errors and non-log output to stderr.
+/// Counts tarball fetches: `ADD` lines are only logged in a burst after reify.
+fn reportProgress(arena: std.mem.Allocator, io: std.Io, stderr: std.Io.File, node: std.Progress.Node, total: usize) !void {
+    // A cold cache logs a `cache` lookup and a `fetch` for the same tarball; count each url once.
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    var buf: [64 * 1024]u8 = undefined;
+    var reader = stderr.readerStreaming(io, &buf);
+    const r = &reader.interface;
+    const activity = node.start("resolving", 0);
+    defer activity.end();
+
+    while (true) {
+        const line = r.takeDelimiter('\n') catch |err| switch (err) {
+            error.StreamTooLong => {
+                _ = r.discardDelimiterInclusive('\n') catch break;
+                continue;
+            },
+            else => |e| return e,
+        } orelse break;
+
+        if (after(line, "npm http ")) |rest| {
+            if (tarballUrl(rest)) |url| {
+                const entry = try seen.getOrPut(arena, url);
+                if (entry.found_existing) continue;
+                entry.key_ptr.* = try arena.dupe(u8, url);
+                // Keep a stale lockfile estimate from showing e.g. 3/1.
+                if (total != 0 and seen.count() > total) node.setEstimatedTotalItems(seen.count());
+                node.completeOne();
+                const pkg = tarballName(rest, url);
+                activity.setName(pkg);
+            }
+        } else if (after(line, "npm info run ")) |rest| {
+            // "<pkg>@<ver> <event> ..." -> "<pkg>@<ver> <event>"
+            var it = std.mem.tokenizeScalar(u8, rest, ' ');
+            _ = it.next();
+            _ = it.next();
+            activity.setName(rest[0..it.index]);
+        } else if (std.mem.startsWith(u8, line, "npm silly reify")) {
+            activity.setName("fetching");
+        } else if (std.mem.startsWith(u8, line, "npm error") or !std.mem.startsWith(u8, line, "npm ")) {
+            std.debug.print("{s}\n", .{line});
+        }
+    }
+}
+
+fn tarballUrl(rest: []const u8) ?[]const u8 {
+    const url_start = std.mem.find(u8, rest, "https://") orelse std.mem.find(u8, rest, "http://") orelse return null;
+    const url_end = std.mem.findScalarPos(u8, rest, url_start, ' ') orelse rest.len;
+    const url = rest[url_start..url_end];
+    return if (std.mem.endsWith(u8, url, ".tgz")) url else null;
+}
+
+/// "cache foo@https://.../foo-1.0.0.tgz 0ms" -> "foo"; "fetch GET 200 https://.../foo-1.0.0.tgz" -> "foo-1.0.0".
+fn tarballName(rest: []const u8, url: []const u8) []const u8 {
+    const url_start = @intFromPtr(url.ptr) - @intFromPtr(rest.ptr);
+    const head = rest[0..url_start];
+    if (std.mem.endsWith(u8, head, "@")) {
+        const name_start = if (std.mem.findScalarLast(u8, head, ' ')) |i| i + 1 else 0;
+        if (name_start < head.len - 1) return head[name_start .. head.len - 1];
+    }
+    const base = url[(std.mem.findScalarLast(u8, url, '/') orelse 0) + 1 ..];
+    return base[0 .. base.len - ".tgz".len];
+}
+
+fn after(line: []const u8, prefix: []const u8) ?[]const u8 {
+    if (!std.mem.startsWith(u8, line, prefix)) return null;
+    return line[prefix.len..];
 }
 
 fn exists(io: std.Io, dir_path: []const u8, sub_path: []const u8) bool {
