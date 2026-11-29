@@ -64,6 +64,10 @@ jobs:
         cache-key: ${{ matrix.target }}
         pkg-dir: zig-pkg
 
+    # Separate steps so build and test time show up apart
+    - name: Build tests
+      run: zig build test-build
+
     - name: Run tests
       run: zig build test
       env:
