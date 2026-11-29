@@ -43,7 +43,7 @@ pub fn build(b: *std.Build) !void {
             .build = .enabled,
         },
         .wasm = .{
-            .optimize = if (optimize == .debug) .small else .small,
+            .optimize = if (optimize == .debug) null else .small,
         },
     };
 
