@@ -391,23 +391,48 @@ function detachListener(eventTypeId: number): void {
 }
 
 // Interactions while the wasm loads would otherwise be lost (e.g. the first click on a slow load).
-const EARLY_EVENTS = ["click", "input", "change", "keydown"] as const;
+const EARLY_EVENTS = ["click", "input", "change", "keydown", "submit"] as const;
 
-/** Records early events until the returned stop fn is called; it returns them in order. */
-function captureEarlyEvents(): () => Event[] {
+/** Records early events until `stop`, which returns them in order (idempotent). */
+function captureEarlyEvents(): { stop: () => Event[] } {
     const queue: Event[] = [];
-    const record = (event: Event) => void queue.push(event);
-    for (const type of EARLY_EVENTS) document.addEventListener(type, record, true);
-    return () => {
-        for (const type of EARLY_EVENTS) document.removeEventListener(type, record, true);
-        return queue;
+    let stopped = false;
+    const record = (event: Event) => {
+        // Held so a client handler can take it; submitted natively later if none does.
+        if (event.type === "submit") event.preventDefault();
+        queue.push(event);
     };
+    for (const type of EARLY_EVENTS) document.addEventListener(type, record, true);
+    return {
+        stop: () => {
+            if (!stopped) for (const type of EARLY_EVENTS) document.removeEventListener(type, record, true);
+            stopped = true;
+            return queue.splice(0);
+        },
+    };
+}
+
+function submitNatively(event: Event): void {
+    const form = event.target as HTMLFormElement | null;
+    if (form?.isConnected) form.requestSubmit((event as SubmitEvent).submitter);
+}
+
+function hasDelegatedHandler(event: Event, eventTypeId: number): boolean {
+    const bridge = delegationState?.bridge;
+    for (let el = event.target as HTMLElement | null; bridge && el; el = el.parentElement) {
+        if (typeof el.__zx_ref === "number" && bridge.hasEventHandler(el.__zx_ref, eventTypeId)) return true;
+    }
+    return false;
 }
 
 /** Runs recorded events through the delegated listeners hydration attached. */
 function replayEarlyEvents(events: Event[]): void {
     for (const event of events) {
         const eventTypeId = DELEGATED_EVENTS.indexOf(event.type as (typeof DELEGATED_EVENTS)[number]);
+        if (event.type === "submit" && !hasDelegatedHandler(event, eventTypeId)) {
+            submitNatively(event);
+            continue;
+        }
         delegationState?.attached.get(eventTypeId)?.listener(event);
     }
 }
@@ -529,6 +554,17 @@ function createWebImports(module: WebAssembly.Module): Record<string, Function> 
 
 /** Initialize WASM with the Ziex Bridge */
 export async function init(options: InitOptions = {}): Promise<{ source: WebAssembly.WebAssemblyInstantiatedSource; bridge: ZxBridge }> {
+    const capture = captureEarlyEvents();
+    try {
+        return await initRuntime(options, capture);
+    } catch (err) {
+        // No client handlers to take them: let held submits go through
+        for (const event of capture.stop()) if (event.type === "submit") submitNatively(event);
+        throw err;
+    }
+}
+
+async function initRuntime(options: InitOptions, capture: { stop: () => Event[] }): Promise<{ source: WebAssembly.WebAssemblyInstantiatedSource; bridge: ZxBridge }> {
     const normalizedOptions = normalizeOptions(options);
     if (activeRuntime) {
         activeRuntime.dispose();
@@ -537,7 +573,6 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
 
     const url = options.url ?? (document.getElementById("__$wasmlink") as HTMLLinkElement | null)?.href;
     if (!url) throw new Error("WASM URL is not set");
-    const stopCapture = captureEarlyEvents();
     const bridgeRef: [ZxBridge | null] = [null];
     let wasmMemory: WebAssembly.Memory | null = null;
 
@@ -593,7 +628,7 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
     const main = wrapPromisingExport(instance.exports.__zx_main as (() => void) | undefined);
     invokeWasmExport(main);
     // Same task as hydration: no live event can interleave, so nothing is handled twice.
-    replayEarlyEvents(stopCapture());
+    replayEarlyEvents(capture.stop());
 
     activeRuntime = {
         options: normalizedOptions,
