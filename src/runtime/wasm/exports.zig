@@ -1,5 +1,13 @@
+//! Every wasm export, except a worker's (`Worker.serve`, generic over its module).
 const std = @import("std");
 const builtin = @import("builtin");
+const platform = @import("../../platform.zig");
+
+const host = @import("host.zig");
+const js = @import("../client/js.zig");
+const Client = @import("../client/Client.zig");
+const Web = @import("../core/Io/Web.zig");
+const Edge = @import("../core/App/Server/Wasm.zig");
 
 fn alloc(size: usize) callconv(.c) ?[*]u8 {
     if (size == 0) return null;
@@ -16,9 +24,12 @@ comptime {
     if (builtin.cpu.arch.isWasm()) {
         @export(&alloc, .{ .name = "__zx_alloc" });
         @export(&free, .{ .name = "__zx_free" });
+        @export(&host.callback, .{ .name = "__zx_cb" });
     }
-}
-
-comptime {
-    _ = @import("host.zig");
+    if (platform.platform.role == .client) {
+        @export(&js.Callback.dispatch, .{ .name = "__zx_js_cb" });
+        if (Web.has_fs) @export(&Web.fs_marker, .{ .name = "__zx_fs" });
+    }
+    if (platform.has_dom) @export(&Client.main, .{ .name = "__zx_main" });
+    if (builtin.os.tag == .wasi) @export(&Edge.serveCurrent, .{ .name = "__zx_serve" });
 }

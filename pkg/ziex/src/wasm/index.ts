@@ -2,8 +2,6 @@ export {
     CallbackType_Event,
     CallbackType_FetchSuccess,
     CallbackType_FetchError,
-    CallbackType_Timeout,
-    CallbackType_Interval,
     CallbackType_WebSocketOpen,
     CallbackType_WebSocketMessage,
     CallbackType_WebSocketError,
@@ -38,6 +36,7 @@ import {
 import { bindWasmAlloc, type WasmAllocRef } from "./core";
 import { ref, deref, unref, resetRefs, webHelpers, bindCallbacks, type WebHelpers } from "./js";
 import {
+    CallbackType_Event,
     CallbackType_WebSocketOpen,
     CallbackType_WebSocketMessage,
     CallbackType_WebSocketError,
@@ -62,16 +61,6 @@ import { EVENT_FLAGS } from "./generated/event_bits";
 export class ZxBridge extends ZxBridgeCore {
     #websockets: Map<bigint, WebSocket> = new Map();
 
-    // Every handler may suspend (fetch, sleep); the gate keeps suspended handlers safe.
-    readonly #eventbridge: ((velementId: bigint, eventTypeId: number, eventRef: number) => void) | undefined;
-
-    constructor(exports: WebAssembly.Exports) {
-        super(exports);
-        this.#eventbridge = wrapPromisingExport(
-            exports.__zx_eventbridge as ((velementId: bigint, eventTypeId: number, eventRef: number) => void) | undefined
-        );
-    }
-
     hasEventHandler(velementId: number, eventTypeId: number): boolean {
         return hasBit(eventHandlersPresent.get(velementId), eventTypeId);
     }
@@ -79,28 +68,35 @@ export class ZxBridge extends ZxBridgeCore {
     registerEventHandler(velementId: number, eventTypeId: number): void {
         let present = eventHandlersPresent.get(velementId);
         if (!present) eventHandlersPresent.set(velementId, present = new Uint32Array(EVENT_WORDS));
-        present[eventTypeId >>> 5]! |= 1 << (eventTypeId & 31);
+        const bit = 1 << (eventTypeId & 31);
+        if (present[eventTypeId >>> 5]! & bit) return;
+        present[eventTypeId >>> 5]! |= bit;
+        handlerCounts[eventTypeId]!++;
         ensureDelegatedListener(eventTypeId);
     }
 
     clearEventHandlers(velementId: number): void {
         const present = eventHandlersPresent.get(velementId);
+        if (!present) return;
         eventHandlersPresent.delete(velementId);
-        // Drop high-freq listeners when no vnode still needs them.
-        if (present) releaseHighFreq(present);
+        releaseHandlers(present);
     }
 
-    /** Submit a form action with bound-state round-trip. */
-    submitFormActionAsync(form: HTMLFormElement, actionId: number, statesJson: string, fetchId: bigint): void {
+    /**
+     * POSTs `form` to server action `actionId`. With a `fetchId` (non-zero) the bound
+     * `states` go along as `__$states` and the reply completes through `__zx_cb`.
+     */
+    submitForm(form: HTMLFormElement, actionId: number, states: string | null, fetchId: bigint): void {
         const formData = new FormData(form);
-        formData.append('__$states', statesJson);
-        fetch(window.location.href, {
+        if (states !== null) formData.append('__$states', states);
+        const sent = fetch(window.location.href, {
             method: 'POST',
             // `>>> 0` reinterprets the i32 from wasm as u32 (ids can exceed 2^31).
             headers: { 'x-action': String(actionId >>> 0) },
             body: formData,
-        })
-        .then(async (response) => {
+        });
+        if (!fetchId) return void sent.catch(() => {});
+        sent.then(async (response) => {
             const text = await response.text();
             this._notifyFetchComplete(fetchId, response.status, text, false);
         })
@@ -199,6 +195,7 @@ export class ZxBridge extends ZxBridgeCore {
     override dispose(): void {
         super.dispose();
         eventHandlersPresent.clear();
+        handlerCounts.fill(0);
         for (const ws of this.#websockets.values()) {
             try {
                 ws.close();
@@ -213,12 +210,9 @@ export class ZxBridge extends ZxBridgeCore {
      * Dispatch to WASM for one vnode. Caller owns `eventRef` lifetime
      * (store once per bubble, release after sync/async work completes).
      */
-    eventbridge(velementId: number, eventTypeId: number, eventRef: number): void | Promise<void> {
-        const run = this.#eventbridge;
-        if (!run) return;
-        const result = run(BigInt(velementId >>> 0), eventTypeId, eventRef) as void | Promise<void>;
+    dispatchEvent(velementId: number, eventTypeId: number, eventRef: number): PromiseLike<unknown> | undefined {
         // Returned so the caller keeps `eventRef` alive until a suspended handler finishes.
-        return result?.catch((error) => console.error(error));
+        return this._invoke(CallbackType_Event, BigInt(velementId >>> 0), BigInt(eventTypeId), BigInt(eventRef));
     }
 
     /** Create the full browser import object for WASM instantiation (includes DOM + WebSocket). */
@@ -228,8 +222,7 @@ export class ZxBridge extends ZxBridgeCore {
             ...base,
             __zx: {
                 ...base.__zx,
-                // WebSocket API
-                _wsConnect: (
+                wsConnect: (
                     wsId: bigint,
                     urlPtr: number,
                     urlLen: number,
@@ -238,13 +231,13 @@ export class ZxBridge extends ZxBridgeCore {
                 ) => {
                     bridgeRef[0]?.wsConnect(wsId, urlPtr, urlLen, protocolsPtr, protocolsLen);
                 },
-                _wsSend: (wsId: bigint, dataPtr: number, dataLen: number, isBinary: number) => {
+                wsSend: (wsId: bigint, dataPtr: number, dataLen: number, isBinary: number) => {
                     bridgeRef[0]?.wsSend(wsId, dataPtr, dataLen, isBinary);
                 },
-                _wsClose: (wsId: bigint, code: number, reasonPtr: number, reasonLen: number) => {
+                wsClose: (wsId: bigint, code: number, reasonPtr: number, reasonLen: number) => {
                     bridgeRef[0]?.wsClose(wsId, code, reasonPtr, reasonLen);
                 },
-                _flush: (ptr: number, len: number): void => {
+                flushDom: (ptr: number, len: number): void => {
                     flushDomCmds(ptr, len, {
                         domNodes,
                         cleanupDomNodes,
@@ -252,13 +245,7 @@ export class ZxBridge extends ZxBridgeCore {
                         unlisten: (id) => bridgeRef[0]?.clearEventHandlers(id),
                     });
                 },
-                _getLocationHref: (bufPtr: number, bufLen: number): number => {
-                    const bytes = textEncoder.encode(window.location.href);
-                    const len = Math.min(bytes.length, bufLen);
-                    mem.writeBytes(bufPtr, bytes.subarray(0, len));
-                    return len;
-                },
-                _getFormData: (eventRef: number, outPtrAddr: number): number => {
+                formData: (eventRef: number, outPtrAddr: number): number => {
                     const event = deref(eventRef) as Event | undefined;
                     const el = event?.target as Element | null | undefined;
                     const form = el instanceof HTMLFormElement
@@ -276,24 +263,13 @@ export class ZxBridge extends ZxBridgeCore {
                     mem.data().setUint32(outPtrAddr >>> 0, ptr, true);
                     return len;
                 },
-                _submitFormAction: (vnodeId: bigint, actionId: number): void => {
-                    const form = domNodes.get(Number(vnodeId)) as HTMLFormElement | undefined;
-                    if (!form || !(form instanceof HTMLFormElement)) return;
-                    const formData = new FormData(form);
-                    fetch(window.location.href, {
-                        method: 'POST',
-                        // `>>> 0` reinterprets the i32 from wasm as u32 (ids can exceed 2^31).
-                        headers: { 'x-action': String(actionId >>> 0) },
-                        body: formData,
-                    }).catch(() => {});
+                submitForm: (vnodeId: bigint, actionId: number, statesPtr: number, statesLen: number, fetchId: bigint): void => {
+                    const form = domNodes.get(Number(vnodeId));
+                    if (!(form instanceof HTMLFormElement)) return;
+                    const states = fetchId ? (statesLen > 0 ? readString(statesPtr, statesLen) : '[]') : null;
+                    bridgeRef[0]?.submitForm(form, actionId, states, fetchId);
                 },
-                _submitFormActionAsync: (vnodeId: bigint, actionId: number, statesPtr: number, statesLen: number, fetchId: bigint): void => {
-                    const form = domNodes.get(Number(vnodeId)) as HTMLFormElement | undefined;
-                    if (!form || !(form instanceof HTMLFormElement)) return;
-                    const statesJson = statesLen > 0 ? readString(statesPtr, statesLen) : '[]';
-                    bridgeRef[0]?.submitFormActionAsync(form, actionId, statesJson, fetchId);
-                },
-                _formReset: (vnodeId: bigint): void => {
+                resetForm: (vnodeId: bigint): void => {
                     const form = domNodes.get(Number(vnodeId));
                     if (form instanceof HTMLFormElement) form.reset();
                 },
@@ -318,19 +294,21 @@ function hasBit(set: Uint32Array | undefined, id: number): boolean {
 
 /** Bitset per vnode: which event types have a handler. */
 const eventHandlersPresent = new Map<number, Uint32Array>();
+/** Vnodes with a handler, per event type. */
+const handlerCounts = new Uint32Array(DELEGATED_EVENTS.length);
 
-/** Detach high-freq listeners in `set` that no vnode needs any more. */
-function releaseHighFreq(set: Uint32Array): void {
+/** Uncount the handlers in `set`; detach high-freq listeners no vnode needs any more. */
+function releaseHandlers(set: Uint32Array): void {
     for (let w = 0; w < EVENT_WORDS; w++) {
-        for (let bits = set[w]! & HIGH_FREQ_WORDS[w]!; bits !== 0; bits &= bits - 1) {
-            maybeRemoveHighFreqListener(w * 32 + 31 - Math.clz32(bits & -bits));
+        for (let bits = set[w]!; bits !== 0; bits &= bits - 1) {
+            const id = w * 32 + 31 - Math.clz32(bits & -bits);
+            if (--handlerCounts[id]! === 0 && (HIGH_FREQ_WORDS[w]! & (1 << (id & 31)))) detachListener(id);
         }
     }
 }
 
 /** Remove a detached DOM subtree from domNodes + handler bitsets */
 function cleanupDomNodes(node: Node): void {
-    let removed: Uint32Array | undefined;
     // Pre-order walk via sibling links: no stack array or NodeList access.
     let n: Node | null = node;
     while (n !== null) {
@@ -338,9 +316,8 @@ function cleanupDomNodes(node: Node): void {
         if (typeof ref === "number") {
             const present = eventHandlersPresent.get(ref);
             if (present !== undefined) {
-                removed ??= new Uint32Array(EVENT_WORDS);
-                for (let w = 0; w < EVENT_WORDS; w++) removed[w]! |= present[w]!;
                 eventHandlersPresent.delete(ref);
+                releaseHandlers(present);
             }
             domNodes.delete(ref);
         }
@@ -351,7 +328,6 @@ function cleanupDomNodes(node: Node): void {
         while (n !== node && n!.nextSibling === null) n = n!.parentNode;
         n = n === node ? null : n!.nextSibling;
     }
-    if (removed) releaseHighFreq(removed);
 }
 
 type DelegatedListenerState = {
@@ -373,7 +349,7 @@ function makeDelegatedListener(bridge: ZxBridge, eventTypeId: number, targetOnly
                 if (eventRef === undefined) eventRef = ref(event);
                 // `currentTarget` is the delegation root; handlers mean the element they're on.
                 (event as { __zx_currentTarget?: Element }).__zx_currentTarget = target;
-                const result = bridge.eventbridge(zxRef, eventTypeId, eventRef);
+                const result = bridge.dispatchEvent(zxRef, eventTypeId, eventRef);
                 if (result && typeof (result as Promise<unknown>).then === "function") {
                     pending.push(result as Promise<unknown>);
                 }
@@ -407,23 +383,11 @@ function ensureDelegatedListener(eventTypeId: number): void {
     state.attached.set(eventTypeId, { listener, options });
 }
 
-function anyHandlerForType(eventTypeId: number): boolean {
-    for (const set of eventHandlersPresent.values()) {
-        if (hasBit(set, eventTypeId)) return true;
-    }
-    return false;
-}
-
-function maybeRemoveHighFreqListener(eventTypeId: number): void {
-    if (((EVENT_FLAGS[eventTypeId] ?? 0) & F_HIGH_FREQ) === 0) return;
-    if (anyHandlerForType(eventTypeId)) return;
-    const state = delegationState;
-    if (!state) return;
-    const entry = state.attached.get(eventTypeId);
+function detachListener(eventTypeId: number): void {
+    const entry = delegationState?.attached.get(eventTypeId);
     if (!entry) return;
-    const domType = DELEGATED_EVENTS[eventTypeId]!;
-    state.root.removeEventListener(domType, entry.listener, entry.options);
-    state.attached.delete(eventTypeId);
+    delegationState!.root.removeEventListener(DELEGATED_EVENTS[eventTypeId]!, entry.listener, entry.options);
+    delegationState!.attached.delete(eventTypeId);
 }
 
 /** Initialize event delegation */
@@ -602,7 +566,7 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
 
     const disposeDelegation = initEventDelegation(bridge, options.eventDelegationRoot ?? 'body');
 
-    const main = wrapPromisingExport(instance.exports.mainClient as (() => void) | undefined);
+    const main = wrapPromisingExport(instance.exports.__zx_main as (() => void) | undefined);
     invokeWasmExport(main);
 
     activeRuntime = {

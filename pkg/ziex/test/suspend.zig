@@ -41,6 +41,12 @@ export fn runFailing(id: u32) u32 {
     return changed(&buf, id);
 }
 
+/// Stacks for calls that suspend concurrently (`SuspendGate.attach`).
+export fn alloc(size: usize) ?[*]u8 {
+    const buf = std.heap.wasm_allocator.alloc(u8, size) catch return null;
+    return buf.ptr;
+}
+
 /// A plain call that overwrites whatever stack space is free.
 export fn scribble() void {
     var junk: [256]u32 = undefined;

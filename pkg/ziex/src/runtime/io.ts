@@ -1,8 +1,16 @@
 import { Suspending } from "./jspi";
 import { i64, type Handlers } from "./host";
 
-/** Host ops backing `zx.Io.Web`: clocks, entropy and sleep. */
-export function createIoHandlers(getMemory: () => WebAssembly.Memory): Handlers {
+/** An `Io.Web.concurrent` task as JS tracks it. */
+type Task = { done: boolean; joiners: (() => void)[]; wake: (() => void) | null };
+
+/**
+ * Host ops backing `zx.Io.Web`: clocks, entropy, sleep and concurrent tasks.
+ * `runTask` enters the wasm to run a task (`__zx_cb`); without it, or without JSPI,
+ * `concurrent` reports that concurrency is unavailable.
+ */
+export function createIoHandlers(getMemory: () => WebAssembly.Memory, runTask?: (id: number) => void): Handlers {
+    const tasks = new Map<number, Task>();
     // `getRandomValues` fills at most 64 KiB per call.
     const maxRandomChunk = 65536;
     let warnedSleep = false;
@@ -19,6 +27,18 @@ export function createIoHandlers(getMemory: () => WebAssembly.Memory): Handlers 
 
     const sleepAsync = (ms: number): Promise<void> =>
         new Promise((resolve) => { if (ms >= 0) setTimeout(resolve, ms); });
+
+    // Like `sleepAsync`, but `task_wake` ends it early.
+    const taskSleep = (task: Task | undefined, ms: number): Promise<void> =>
+        new Promise((resolve) => {
+            const timer = ms >= 0 ? setTimeout(() => wake(), ms) : undefined;
+            const wake = () => {
+                clearTimeout(timer);
+                if (task) task.wake = null;
+                resolve();
+            };
+            if (task) task.wake = wake;
+        });
 
     const nowNs = (source: number): bigint => {
         const ms = source === 0 ? performance.timeOrigin + performance.now() : performance.now();
@@ -38,6 +58,29 @@ export function createIoHandlers(getMemory: () => WebAssembly.Memory): Handlers 
             const ms = ns < 0 ? -1 : ns / 1e6;
             return Suspending ? sleepAsync(ms) : sleepSync(ms);
         },
+        task_spawn: (id) => {
+            if (!Suspending || !runTask) return -1;
+            tasks.set(id, { done: false, joiners: [], wake: null });
+            setTimeout(() => runTask(id), 0);
+            return 0;
+        },
+        task_done: (id) => {
+            const task = tasks.get(id);
+            if (!task) return;
+            task.done = true;
+            for (const resume of task.joiners) resume();
+        },
+        // The awaiter; JS forgets the task once it is joined.
+        task_join: (id) => {
+            const task = tasks.get(id);
+            if (!task || task.done) return void tasks.delete(id);
+            return new Promise<void>((resolve) => task.joiners.push(resolve)).then(() => void tasks.delete(id));
+        },
+        task_sleep: (id, lo, hi) => {
+            const ns = i64(lo, hi);
+            return taskSleep(tasks.get(id), ns < 0 ? -1 : ns / 1e6);
+        },
+        task_wake: (id) => tasks.get(id)?.wake?.(),
         io_random: (ptr, len) => {
             const bytes = new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
             const crypto = globalThis.crypto;

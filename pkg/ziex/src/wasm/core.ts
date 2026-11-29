@@ -5,17 +5,17 @@ import { createSuspendGate, type SuspendGate } from "../runtime/jspi";
 import { BaseBridge, baseImports, type CallbackHandler } from "./base";
 import { createJsImports } from "./js";
 import { memoryIO, textEncoder } from "./mem";
+import { CallbackType_Task } from "./constants";
 
 export {
     CallbackType_Event,
     CallbackType_FetchSuccess,
     CallbackType_FetchError,
-    CallbackType_Timeout,
-    CallbackType_Interval,
     CallbackType_WebSocketOpen,
     CallbackType_WebSocketMessage,
     CallbackType_WebSocketError,
     CallbackType_WebSocketClose,
+    CallbackType_Task,
 } from "./constants";
 export { textDecoder, textEncoder } from "./mem";
 export type { CallbackHandler } from "./base";
@@ -25,10 +25,13 @@ export const wasm: {
     memory: WebAssembly.Memory | null;
     alloc: ((size: number) => number) | null;
     exports: WebAssembly.Exports | null;
+    /** `__zx_cb`, able to suspend. */
+    callback: CallbackHandler | null;
 } = {
     memory: null,
     alloc: null,
     exports: null,
+    callback: null,
 };
 
 export const mem = memoryIO(() => wasm.memory);
@@ -79,7 +82,9 @@ export class ZxBridgeCore extends BaseBridge {
         if (exports.memory) wasm.memory = exports.memory as WebAssembly.Memory;
         wasm.alloc = exports.__zx_alloc as (size: number) => number;
         wasm.exports = exports;
-        super(mem, wasm.alloc, wrapPromisingExport(exports.__zx_cb as CallbackHandler | undefined));
+        gate?.attach(exports.__stack_pointer as WebAssembly.Global | undefined, wasm.alloc);
+        wasm.callback = wrapPromisingExport(exports.__zx_cb as CallbackHandler | undefined) ?? null;
+        super(mem, wasm.alloc, wasm.callback ?? undefined);
     }
 
     /** `__zx.call`/`__zx.wait` with the io and fetch ops plus `handlers`. */
@@ -89,7 +94,11 @@ export class ZxBridgeCore extends BaseBridge {
             return wasm.memory;
         };
         return createHostImports(
-            { ...createIoHandlers(memory), ...createFetchHandlers(memory), ...handlers },
+            {
+                ...createIoHandlers(memory, (id) => invokeWasmExport(wasm.callback ?? undefined, CallbackType_Task, BigInt(id), 0n, 0n, 0n)),
+                ...createFetchHandlers(memory),
+                ...handlers,
+            },
             resetSuspendGate(),
         );
     }

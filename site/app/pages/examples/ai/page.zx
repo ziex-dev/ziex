@@ -113,9 +113,11 @@ fn loadClientKey() void {
 
 fn saveClientKey(_: zx.client.Event) void {
     if (zx.platform.role != .client) return;
-    const document = zx.client.Document.init(zx.allocator);
-    const input = document.getElementById("ai-api-key") catch return;
-    const raw = input.ref.getAlloc(zx.client.js.String, zx.allocator, "value") catch return;
+    const doc = zx.client.web.document();
+    defer doc.deinit();
+    const input = (doc.getElementById("ai-api-key") orelse return).as(zx.client.web.HTMLInputElement);
+    defer input.deinit();
+    const raw = input.value(zx.allocator) catch return;
     const key = std.mem.trim(u8, raw, " \t\r\n");
     if (key.len == 0) return;
 
@@ -174,13 +176,15 @@ fn startRequest(mode: Mode) void {
     if (streaming.get()) return;
     if (!ensureApiKey()) return;
 
-    const document = zx.client.Document.init(zx.allocator);
-    const input = document.getElementById("ai-prompt") catch return;
-    const prompt_raw = input.ref.getAlloc(zx.client.js.String, zx.allocator, "value") catch return;
+    const doc = zx.client.web.document();
+    defer doc.deinit();
+    const input = (doc.getElementById("ai-prompt") orelse return).as(zx.client.web.HTMLInputElement);
+    defer input.deinit();
+    const prompt_raw = input.value(zx.allocator) catch return;
     const prompt = std.mem.trim(u8, prompt_raw, " \t\r\n");
     if (prompt.len == 0) return;
 
-    input.ref.set("value", zx.client.js.string("")) catch {};
+    input.setValue("");
 
     const user_text = zx.allocator.dupe(u8, prompt) catch return;
     appendClient(msgs, .{ .kind = .user, .author = "You", .text = user_text });

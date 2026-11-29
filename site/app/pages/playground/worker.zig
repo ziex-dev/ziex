@@ -337,7 +337,7 @@ fn renderApp(a: std.mem.Allocator, w: *std.Io.Writer, app: *Build.App, raw_path:
     const ran = try wasi.run(&p, app.ssr, .{ .imports = &.{
         .{ .module = "__zx", .name = "call", .@"export" = "pg_zx_call" },
         .{ .module = "__zx", .name = "wait", .@"export" = "pg_zx_call" },
-        .{ .module = "__zx", .name = "_log", .@"export" = "pg_zx_log" },
+        .{ .module = "__zx", .name = "log", .@"export" = "pg_zx_log" },
     } });
     try w.writeAll(p.stderr());
     if (!ran) {

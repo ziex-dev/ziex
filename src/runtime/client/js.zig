@@ -297,7 +297,11 @@ pub const global: Object = .{ .value = .global };
 /// awaiting the first to have them run concurrently. Release the result with `deinit`.
 pub fn awaitValue(v: Value) Error!Value {
     var out: Raw = undefined;
+    const host = @import("../wasm/imports.zig");
+    const task = host.task;
+    host.task = null;
     const ok = ext.@"await"(@backingInt(v), &out);
+    host.task = task;
     const result = fromHandleRaw(out);
     if (!ok) {
         result.deinit();
@@ -478,7 +482,7 @@ pub const Callback = struct {
     }
 
     /// Returns a handle JS takes ownership of (0 = undefined) for returning callbacks.
-    fn dispatch(raw_id: u32, n: u32, a0: u32, a1: u32, a2: u32) callconv(.c) u32 {
+    pub fn dispatch(raw_id: u32, n: u32, a0: u32, a1: u32, a2: u32) callconv(.c) u32 {
         const id = raw_id & ~returns_bit;
         if (id == 0 or id > slots.items.len) return 0;
         const slot = slots.items[id - 1];
@@ -488,10 +492,6 @@ pub const Callback = struct {
         if (slot.ret) |ret| return @backingInt(ret(slot.ctx, args));
         if (slot.func) |func| func(slot.ctx, args);
         return 0;
-    }
-
-    comptime {
-        if (is_client) @export(&dispatch, .{ .name = "__zx_js_cb" });
     }
 };
 

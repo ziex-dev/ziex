@@ -95,7 +95,7 @@ pub const Bucket = @import("runtime/core/Bucket.zig");
 pub const Worker = @import("runtime/core/Worker.zig");
 
 // Proxies in the main client wasm; direct calls on the server and inside the worker itself.
-const worker_proxy = plfm.platform.role == .client and !@hasDecl(@import("root"), "zx_worker");
+const worker_proxy = plfm.has_dom;
 
 // Runs `M`'s `pub fn`s (e.g. `@import("worker.zig")`) in its own browser Worker.
 // `pub const options: zx.Worker.Options` in `M` picks waiting or callback calls.

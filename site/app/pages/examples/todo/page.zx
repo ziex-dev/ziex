@@ -23,7 +23,7 @@ pub fn TodoApp(ctx: *zx.ComponentCtx(void)) !zx.Component {
         <div @allocator={ctx.allocator} class="todo-app">
             <header class="demo-header">
                 <h1>Todo app</h1>
-                <p>A small interactive list using zx.State, zx.client.Event and zx.client.js.</p>
+                <p>A small interactive list using zx.State, zx.client.Event and zx.client.web.</p>
             </header>
 
             <form class="demo-row demo-row-mobile-stack todo-form" onsubmit={ctx.bind(&addTodo)}>
@@ -86,9 +86,11 @@ fn addTodo(e: *zx.client.Event.Stateful) void {
     const todos_state = e.state(TodoList);
     const id_state = e.state(u32);
 
-    const document = zx.client.Document.init(zx.allocator);
-    const input = document.getElementById("todo-input") catch return;
-    const text = input.ref.getAlloc(js.String, zx.allocator, "value") catch return;
+    const doc = zx.client.web.document();
+    defer doc.deinit();
+    const input = (doc.getElementById("todo-input") orelse return).as(zx.client.web.HTMLInputElement);
+    defer input.deinit();
+    const text = input.value(zx.allocator) catch return;
     if (text.len == 0) return;
 
     const id = id_state.get();
@@ -98,7 +100,7 @@ fn addTodo(e: *zx.client.Event.Stateful) void {
     list.append(zx.allocator, .{ .id = id, .text = text, .completed = false }) catch return;
     todos_state.set(list);
 
-    input.ref.set("value", js.string("")) catch return;
+    input.setValue("");
 }
 
 fn toggleTodo(e: *zx.client.Event.Stateful) void {
@@ -106,15 +108,7 @@ fn toggleTodo(e: *zx.client.Event.Stateful) void {
     const todos_state = e.state(TodoList);
     _ = e.state(u32); // skip next_id
 
-    const event = e.getEvent();
-    defer event.deinit();
-    var id: ?u32 = null;
-    if (event.getTarget()) |target| {
-        defer target.deinit();
-        if (target.getAlloc(js.String, zx.allocator, "value") catch null) |v| {
-            id = std.fmt.parseInt(u32, v, 10) catch null;
-        }
-    }
+    const id: ?u32 = if (e.value()) |v| std.fmt.parseInt(u32, v, 10) catch null else null;
 
     const list = todos_state.get();
     for (list.items) |*todo| {
@@ -138,15 +132,7 @@ fn deleteTodo(e: *zx.client.Event.Stateful) void {
     const todos_state = e.state(TodoList);
     _ = e.state(u32); // skip next_id
 
-    const event = e.getEvent();
-    defer event.deinit();
-    var id: ?u32 = null;
-    if (event.getTarget()) |target| {
-        defer target.deinit();
-        if (target.getAlloc(js.String, zx.allocator, "value") catch null) |v| {
-            id = std.fmt.parseInt(u32, v, 10) catch null;
-        }
-    }
+    const id: ?u32 = if (e.value()) |v| std.fmt.parseInt(u32, v, 10) catch null else null;
 
     var list = todos_state.get();
     for (list.items, 0..) |todo, i| {
@@ -166,7 +152,6 @@ fn countCompleted(list: TodoList) u32 {
     return count;
 }
 
-const js = zx.client.js;
 
 const zx = @import("zx");
 const std = @import("std");

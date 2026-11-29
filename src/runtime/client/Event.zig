@@ -4,11 +4,10 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 const zx = @import("../../root.zig");
-const client = @import("window.zig");
 const generated_events = @import("events/generated.zig");
 
 const js = zx.client.js;
-const reactivity = client.reactivity;
+const reactivity = @import("reactivity.zig");
 const Allocator = zx.Allocator;
 pub const Kind = generated_events.Kind;
 const platform_role = zx.platform.role;
@@ -25,27 +24,21 @@ pub fn init(event_ref: u32) Event {
     return .{ ._internal = .{ .event_ref = event_ref } };
 }
 
-/// Get the underlying js.Object for the event
-pub fn getEvent(self: Event) client.Event {
-    return client.Event.fromRef(self._internal.event_ref);
+// JS owns the handle and releases it after dispatch.
+fn object(self: Event) js.Object {
+    return .{ .value = @fromBackingInt(self._internal.event_ref) };
 }
 
 pub fn preventDefault(self: Event) void {
-    if (platform_role != .client) return;
-
-    self.getEvent().preventDefault();
+    if (platform_role == .client) self.object().call(void, "preventDefault", .{}) catch {};
 }
 
 pub fn stopPropagation(self: Event) void {
-    if (platform_role != .client) return;
-
-    self.getEvent().stopPropagation();
+    if (platform_role == .client) self.object().call(void, "stopPropagation", .{}) catch {};
 }
 
 pub fn stopImmediatePropagation(self: Event) void {
-    if (platform_role != .client) return;
-
-    self.getEvent().stopImmediatePropagation();
+    if (platform_role == .client) self.object().call(void, "stopImmediatePropagation", .{}) catch {};
 }
 
 /// The live DOM event as a `zx.client.web` interface, e.g. `ctx.native(web.DragEvent)`.
@@ -62,7 +55,7 @@ pub fn value(self: Event) ?[]const u8 {
         if (owner.getAlloc(js.String, zx.allocator, "value") catch null) |v| return v;
     }
     // A handler on a container reads the input the event came from.
-    const target = self.getEvent().ref.get(js.Object, "target") catch return null;
+    const target = self.object().get(js.Object, "target") catch return null;
     defer target.deinit();
     return target.getAlloc(js.String, zx.allocator, "value") catch null;
 }
@@ -71,25 +64,24 @@ pub fn value(self: Event) ?[]const u8 {
 /// root), e.g. the button when the click landed on an icon inside it. Release with `deinit`.
 pub fn currentTarget(self: Event) ?js.Object {
     if (platform_role != .client) return null;
-    const event = self.getEvent();
-    if (event.ref.get(?js.Object, "__zx_currentTarget") catch null) |owner| return owner;
-    return event.ref.get(?js.Object, "target") catch null;
+    const event = self.object();
+    if (event.get(?js.Object, "__zx_currentTarget") catch null) |owner| return owner;
+    return event.get(?js.Object, "target") catch null;
 }
 
 /// Get the key from keyboard event
 pub fn key(self: Event) ?[]const u8 {
     if (platform_role != .client) return null;
-    const event = self.getEvent();
-    return event.ref.getAlloc(js.String, zx.allocator, "key") catch null;
+    return self.object().getAlloc(js.String, zx.allocator, "key") catch null;
 }
 
 /// Get the event data by providing zx.client.events.<Type>.
 pub fn as(self: Event, comptime T: type, allocator: Allocator) T {
     _ = allocator;
     if (platform_role != .client) return std.mem.zeroInit(T, .{});
-    const event = self.getEvent();
+    const event = self.object();
     if (comptime (builtin.optimize == .debug)) assertType(T, event);
-    return readStruct(T, scratchAllocator(), event.ref);
+    return readStruct(T, scratchAllocator(), event);
 }
 
 var scratch_arena: std.heap.ArenaAllocator = undefined;
@@ -106,10 +98,10 @@ fn scratchAllocator() Allocator {
 }
 
 /// Debug-only guard: validates that requested struct `T` matches the live event.
-inline fn assertType(comptime T: type, event: client.Event) void {
+inline fn assertType(comptime T: type, event: js.Object) void {
     if (comptime T == generated_events.Event) return;
 
-    const type_str = event.getType(zx.allocator) orelse return;
+    const type_str = event.getAlloc(js.String, zx.allocator, "type") catch return;
     defer zx.allocator.free(type_str);
 
     const kind = generated_events.kindForType(type_str) orelse return; // custom event
@@ -180,10 +172,6 @@ pub const Stateful = struct {
         const slot = (1 << 20) + self.inner._internal.state_idx;
         self.inner._internal.state_idx += 1;
         return reactivity.State(T).getExisting(self.inner._internal.component_id, slot);
-    }
-
-    pub fn getEvent(self: Stateful) client.Event {
-        return self.inner.getEvent();
     }
 
     pub fn preventDefault(self: Stateful) void {

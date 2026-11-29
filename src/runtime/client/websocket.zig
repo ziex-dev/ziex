@@ -2,7 +2,7 @@
 //! through `__zx_cb(ws_open | ws_message | ws_error | ws_close)`.
 const std = @import("std");
 const builtin = @import("builtin");
-const ext = @import("window/extern.zig");
+const ext = @import("../wasm/browser.zig");
 const Client = @import("../core/websocket/Client.zig");
 
 const is_wasm = builtin.cpu.arch.isWasm();
@@ -35,19 +35,19 @@ pub fn connect(client: *Client) Client.Error!void {
     slot.* = .{ .id = id, .client = client };
     client._internal.backend.id = id;
 
-    ext._wsConnect(id, client.url.ptr, client.url.len, protocols.ptr, protocols.len);
+    ext.wsConnect(id, client.url.ptr, client.url.len, protocols.ptr, protocols.len);
 }
 
 pub fn send(client: *Client, message: Client.Message) Client.Error!void {
     const id = client._internal.backend.id orelse return error.NotConnected;
     const data = message.bytes();
-    ext._wsSend(id, data.ptr, data.len, @intFromBool(message == .binary));
+    ext.wsSend(id, data.ptr, data.len, message == .binary);
 }
 
 pub fn close(client: *Client, options: Client.CloseOptions) void {
     const id = client._internal.backend.id orelse return;
     const reason = options.reason orelse "";
-    ext._wsClose(id, options.code orelse 1000, reason.ptr, reason.len);
+    ext.wsClose(id, options.code orelse 1000, reason.ptr, reason.len);
 }
 
 /// Events JS still sends for this socket are dropped.

@@ -2,7 +2,7 @@
 //! through `__zx_cb(fetch_success | fetch_error)`.
 const std = @import("std");
 const builtin = @import("builtin");
-const ext = @import("window/extern.zig");
+const ext = @import("../wasm/browser.zig");
 const Client = @import("../core/http/Client.zig");
 
 const is_wasm = builtin.cpu.arch.isWasm();
@@ -32,7 +32,7 @@ pub fn fetchThen(allocator: std.mem.Allocator, options: Client.FetchOptions, tim
     const method = options.methodName();
     const payload = options.payload orelse "";
 
-    ext._fetchAsync(
+    ext.fetch(
         options.url.ptr,
         options.url.len,
         method.ptr,

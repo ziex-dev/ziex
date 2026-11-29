@@ -1,6 +1,9 @@
 var progress: *zx.State(u32) = undefined;
 var running: *zx.State(bool) = undefined;
-var interval_id: ?u64 = null;
+var interval: ?Interval = null;
+
+// An interval keeps its callback registered until cleared.
+const Interval = struct { id: i32, callback: js.Callback };
 var action_id: u64 = 0;
 
 pub fn Page(ctx: zx.PageContext) !zx.Component {
@@ -30,10 +33,10 @@ pub fn ProgressDemo(ctx: *zx.ComponentContext) zx.Component {
             </div>
 
             <div class="demo-row demo-row-wrap">
-                <button class="demo-button" onclick={start} disabled={interval_id != null}>
-                    {if (interval_id != null) ("Running...") else ("Start")}
+                <button class="demo-button" onclick={start} disabled={interval != null}>
+                    {if (interval != null) ("Running...") else ("Start")}
                 </button>
-                <button class="demo-button" onclick={stop} disabled={interval_id == null}>Stop</button>
+                <button class="demo-button" onclick={stop} disabled={interval == null}>Stop</button>
                 <button class="demo-button" onclick={reset}>Reset</button>
             </div>
 
@@ -47,25 +50,32 @@ pub fn ProgressDemo(ctx: *zx.ComponentContext) zx.Component {
 }
 
 fn start(_: zx.client.Event) void {
-    if (interval_id != null) return;
+    if (interval != null) return;
     progress.set(0);
     fetch();
-    interval_id = zx.client.setInterval(&fetch, .fromMilliseconds(1200));
+    const callback = js.Callback.fromFn(onTick, .{});
+    interval = .{ .id = web.window().setInterval(callback, 1200, .{}), .callback = callback };
+}
+
+fn onTick(_: []const js.Value) void {
+    fetch();
+}
+
+fn stopInterval() void {
+    const i = interval orelse return;
+    web.window().clearInterval(i.id);
+    i.callback.release();
+    interval = null;
 }
 
 fn stop(_: zx.client.Event) void {
-    if (interval_id) |id| {
-        zx.client.clearInterval(id);
-        interval_id = null;
-        running.set(false);
-    }
+    if (interval == null) return;
+    stopInterval();
+    running.set(false);
 }
 
 fn reset(_: zx.client.Event) void {
-    if (interval_id) |id| {
-        zx.client.clearInterval(id);
-        interval_id = null;
-    }
+    stopInterval();
     action_id = 1;
     fetch();
     progress.set(0);
@@ -85,10 +95,7 @@ fn onFetch(_: void, result: zx.http.Client.Error!zx.http.Client.Result) void {
     const p = r.json(struct { progress: u32, completed: bool }, zx.allocator) catch return;
     defer p.deinit();
     progress.set(p.value.progress);
-    if (p.value.completed) {
-        if (interval_id) |id| zx.client.clearInterval(id);
-        interval_id = null;
-    }
+    if (p.value.completed) stopInterval();
 }
 
 const css =
@@ -114,3 +121,5 @@ const css =
 
 const zx = @import("zx");
 const std = @import("std");
+const js = zx.client.js;
+const web = zx.client.web;

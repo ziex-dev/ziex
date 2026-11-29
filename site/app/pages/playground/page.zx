@@ -347,10 +347,10 @@ var started = false;
 fn startOnce() void {
     if (started) return;
     started = true;
-    _ = zx.client.setTimeout(start, .zero);
+    _ = web.window().setTimeout(js.Callback.fromFn(start, .{ .once = true }), 0, .{});
 }
 
-fn start() void {
+fn start(_: []const js.Value) void {
     const storage = web.window().localStorage();
     defer storage.deinit();
     model.persist = if (storage.getItem(gpa, persist_key) catch null) |v| std.mem.eql(u8, v, "1") else false;

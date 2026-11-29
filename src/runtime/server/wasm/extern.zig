@@ -6,7 +6,7 @@ const is_wasm = builtin.cpu.arch.isWasm();
 const host = @import("../../wasm/imports.zig");
 
 const zx_ext = struct {
-    extern "__zx" fn _log(level: u8, ptr: [*]const u8, len: usize) void;
+    extern "__zx" fn log(level: u8, ptr: [*]const u8, len: usize) void;
 };
 
 pub const ws = struct {
@@ -81,5 +81,5 @@ pub fn log(level: std.log.Level, message: []const u8) void {
         .info => 2,
         .debug => 3,
     };
-    zx_ext._log(code, message.ptr, message.len);
+    zx_ext.log(code, message.ptr, message.len);
 }

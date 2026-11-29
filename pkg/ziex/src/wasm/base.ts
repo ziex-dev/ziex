@@ -1,10 +1,5 @@
-// Timers, callback fetch and logging shared by the browser and edge bridges.
-import {
-    CallbackType_FetchSuccess,
-    CallbackType_FetchError,
-    CallbackType_Timeout,
-    CallbackType_Interval,
-} from "./constants";
+// Callback fetch and logging shared by the browser and edge bridges.
+import { CallbackType_FetchSuccess, CallbackType_FetchError } from "./constants";
 import { fetchMeta, performFetch } from "../runtime/fetch";
 import { logMessage, textEncoder, type MemoryIO } from "./mem";
 
@@ -12,7 +7,6 @@ import { logMessage, textEncoder, type MemoryIO } from "./mem";
 export type CallbackHandler = (callbackType: number, id: bigint, a: bigint, b: bigint, c: bigint) => unknown;
 
 export class BaseBridge {
-    readonly #intervals: Map<bigint, ReturnType<typeof setInterval>> = new Map();
     readonly #cb: CallbackHandler | undefined;
     protected readonly mem: MemoryIO;
     protected readonly _alloc: (size: number) => number;
@@ -24,11 +18,11 @@ export class BaseBridge {
         if (!cb) console.warn("__zx_cb not exported from WASM");
     }
 
-    protected _invoke(type: number, id: bigint, a: bigint = 0n, b: bigint = 0n, c: bigint = 0n): void {
+    /** Returns the pending promise when the callback suspended (JSPI). */
+    protected _invoke(type: number, id: bigint, a: bigint = 0n, b: bigint = 0n, c: bigint = 0n): PromiseLike<unknown> | undefined {
         const result = this.#cb?.(type, id, a, b, c);
-        // JSPI-wrapped callbacks return a promise.
         if (result && typeof (result as PromiseLike<unknown>).then === "function") {
-            void (result as PromiseLike<unknown>).then(undefined, (error) => console.error(error));
+            return (result as PromiseLike<unknown>).then(undefined, (error) => console.error(error));
         }
     }
 
@@ -79,26 +73,7 @@ export class BaseBridge {
         this._invoke(type, fetchId, fetchMeta(statusCode, headLen), BigInt(ptr), BigInt(encoded.length));
     }
 
-    setTimeout(callbackId: bigint, delayMs: number): void {
-        setTimeout(() => this._invoke(CallbackType_Timeout, callbackId), delayMs);
-    }
-
-    setInterval(callbackId: bigint, intervalMs: number): void {
-        const handle = setInterval(() => this._invoke(CallbackType_Interval, callbackId), intervalMs);
-        this.#intervals.set(callbackId, handle);
-    }
-
-    clearInterval(callbackId: bigint): void {
-        const handle = this.#intervals.get(callbackId);
-        if (handle === undefined) return;
-        clearInterval(handle);
-        this.#intervals.delete(callbackId);
-    }
-
-    dispose(): void {
-        for (const handle of this.#intervals.values()) clearInterval(handle);
-        this.#intervals.clear();
-    }
+    dispose(): void {}
 
     /** Copies `data` into a fresh `__zx_alloc` buffer, returning `[ptr, len]`. */
     writeBytesToWasm(data: Uint8Array): [number, number] {
@@ -117,8 +92,8 @@ export class BaseBridge {
 /** The `__zx` imports every bridge provides. */
 export function baseImports(bridgeRef: [BaseBridge | null]) {
     return {
-        _log: (level: number, ptr: number, len: number) => bridgeRef[0]?.log(level, ptr, len),
-        _fetchAsync: (
+        log: (level: number, ptr: number, len: number) => bridgeRef[0]?.log(level, ptr, len),
+        fetch: (
             urlPtr: number, urlLen: number,
             methodPtr: number, methodLen: number,
             headersPtr: number, headersLen: number,
@@ -130,8 +105,5 @@ export function baseImports(bridgeRef: [BaseBridge | null]) {
             urlPtr, urlLen, methodPtr, methodLen, headersPtr, headersLen,
             bodyPtr, bodyLen, timeoutMs, redirect, fetchId,
         ),
-        _setTimeout: (callbackId: bigint, delayMs: number) => bridgeRef[0]?.setTimeout(callbackId, delayMs),
-        _setInterval: (callbackId: bigint, intervalMs: number) => bridgeRef[0]?.setInterval(callbackId, intervalMs),
-        _clearInterval: (callbackId: bigint) => bridgeRef[0]?.clearInterval(callbackId),
     };
 }

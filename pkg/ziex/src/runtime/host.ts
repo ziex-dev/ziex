@@ -64,6 +64,11 @@ export const ops = [
     "bucket_upload_abort",
     "worker_post",
     "ws_set_publish_to_self",
+    "task_spawn",
+    "task_join",
+    "task_done",
+    "task_sleep",
+    "task_wake",
 ] as const;
 
 export type Op = (typeof ops)[number];

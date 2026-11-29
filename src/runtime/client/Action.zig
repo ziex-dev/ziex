@@ -2,7 +2,7 @@ const Action = @This();
 
 const std = @import("std");
 const zx = @import("../../root.zig");
-const ext = @import("window/extern.zig");
+const ext = @import("../wasm/browser.zig");
 const reactivity = @import("reactivity.zig");
 
 const Allocator = std.mem.Allocator;
@@ -31,7 +31,7 @@ pub fn fromEvent(event: zx.client.Event, alloc: Allocator) Action {
 
 fn readFormEntries(alloc: Allocator, event_ref: u32) []const []const u8 {
     var ptr: [*]u8 = undefined;
-    const len = ext._getFormData(event_ref, &ptr);
+    const len = ext.formData(event_ref, &ptr);
     if (len == 0) return &.{};
     defer std.heap.wasm_allocator.free(ptr[0..len]);
     return zx.util.zxon.parse([]const []const u8, alloc, ptr[0..len], .{}) catch &.{};

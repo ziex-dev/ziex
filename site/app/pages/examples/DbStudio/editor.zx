@@ -33,10 +33,10 @@ pub const queue = struct {
         len += 1;
         if (busy) return;
         busy = true;
-        _ = zx.client.setTimeout(&pump, .fromMilliseconds(0));
+        _ = web.window().setTimeout(js.Callback.fromFn(pump, .{ .once = true }), 0, .{});
     }
 
-    fn pump() void {
+    fn pump(_: []const js.Value) void {
         defer busy = false;
         while (len > 0) {
             const job = jobs[0];
@@ -435,12 +435,11 @@ pub fn Editor(comptime Impl: type) type {
         // A synthetic `input` re-syncs, re-tokenizes and re-checks like typing does.
         fn setEditor(sql: []const u8) void {
             const input = editor() orelse return;
-            input.ref.set("value", js.string(sql)) catch return;
-            const Event = js.global.get(js.Object, "Event") catch return;
-            defer Event.deinit();
-            const event = Event.new(.{ js.string("input"), .{ .bubbles = true } }) catch return;
+            defer input.deinit();
+            input.setValue(sql);
+            const event = web.Event.new("input", .{ .bubbles = true });
             defer event.deinit();
-            _ = input.ref.call(bool, "dispatchEvent", .{event}) catch {};
+            _ = input.dispatchEvent(event);
         }
 
         fn suggestions(u: Ui) DbStudio.Completion {
@@ -459,24 +458,27 @@ pub fn Editor(comptime Impl: type) type {
         // execCommand keeps native undo and fires `input`, which re-syncs and re-checks.
         fn replace(start: usize, end: usize, str: []const u8) void {
             const input = editor() orelse return;
-            input.focus() catch {};
-            input.ref.call(void, "setSelectionRange", .{ start, end }) catch return;
-            const document = zx.client.Document.init(zx.allocator);
-            _ = document.ref.call(bool, "execCommand", .{ js.string("insertText"), false, js.string(str) }) catch {};
+            defer input.deinit();
+            input.focus(null);
+            input.setSelectionRange(@intCast(start), @intCast(end), null);
+            const doc = web.document();
+            defer doc.deinit();
+            _ = doc.execCommand("insertText", false, str);
         }
 
         // The highlight layer sits under the textarea; elementsFromPoint sees through it.
         fn hoverAt(x: i32, y: i32) ?Hover {
-            const document = zx.client.Document.init(zx.allocator);
-            const hits = document.ref.call(js.Object, "elementsFromPoint", .{ x, y }) catch return null;
+            const doc = web.document();
+            defer doc.deinit();
+            const hits = doc.elementsFromPoint(@floatFromInt(x), @floatFromInt(y));
             defer hits.deinit();
-            for (0..hits.value.len()) |i| {
-                const el: js.Object = .{ .value = hits.value.at(i) };
+            for (0..hits.len()) |i| {
+                const el: web.Element = .{ .h = hits.at(i) };
                 defer el.deinit();
-                const class = el.getAlloc(js.String, zx.allocator, "className") catch continue;
+                const class = el.className(zx.allocator) catch continue;
                 defer zx.allocator.free(class);
                 const kind: DbStudio.Kind = if (std.mem.startsWith(u8, class, "tok-table")) .table else if (std.mem.startsWith(u8, class, "tok-column")) .column else continue;
-                const content = el.getAlloc(js.String, zx.allocator, "textContent") catch return null;
+                const content = (el.textContent(zx.allocator) catch return null) orelse return null;
                 const name = DbStudio.unquote(content);
                 const known = switch (kind) {
                     .table => DbStudio.findTable(ui.tables.get(), name) != null,
@@ -495,14 +497,17 @@ pub fn Editor(comptime Impl: type) type {
 
         fn sync() void {
             const input = editor() orelse return;
-            ui.text.set(input.ref.getAlloc(js.String, zx.allocator, "value") catch return);
-            ui.caret.set(@intFromFloat(input.ref.get(f64, "selectionStart") catch 0));
+            defer input.deinit();
+            ui.text.set(input.value(zx.allocator) catch return);
+            ui.caret.set(input.selectionStart());
         }
 
-        fn editor() ?zx.client.Document.HTMLElement {
+        fn editor() ?web.HTMLTextAreaElement {
             if (!zx.platform.isClient()) return null;
-            const document = zx.client.Document.init(zx.allocator);
-            return document.getElementById(Impl.input_id) catch null;
+            const doc = web.document();
+            defer doc.deinit();
+            const el = doc.getElementById(Impl.input_id) orelse return null;
+            return el.as(web.HTMLTextAreaElement);
         }
     };
 }
@@ -514,9 +519,11 @@ fn shortcut() []const u8 {
     };
     if (!zx.platform.isClient()) return "⌘↵";
     if (S.label) |l| return l;
-    const navigator = js.global.get(js.Object, "navigator") catch return "⌘↵";
+    const window = web.window();
+    defer window.deinit();
+    const navigator = window.navigator();
     defer navigator.deinit();
-    const agent = navigator.getAlloc(js.String, zx.allocator, "userAgent") catch return "⌘↵";
+    const agent = navigator.userAgent(zx.allocator) catch return "⌘↵";
     defer zx.allocator.free(agent);
     S.label = if (std.mem.find(u8, agent, "Mac") != null) "⌘↵" else "Ctrl↵";
     return S.label.?;
@@ -639,5 +646,6 @@ fn ResultView(ctx: *zx.ComponentCtx(struct { result: Result, src: []const u8 }))
 }
 
 const js = zx.client.js;
+const web = zx.client.web;
 const zx = @import("zx");
 const std = @import("std");

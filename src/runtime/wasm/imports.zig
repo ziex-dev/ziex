@@ -66,6 +66,11 @@ pub const Op = enum(u32) {
     bucket_upload_abort,
     worker_post,
     ws_set_publish_to_self,
+    task_spawn,
+    task_join,
+    task_done,
+    task_sleep,
+    task_wake,
 };
 
 // Returned by hosts that don't implement an op.
@@ -80,8 +85,15 @@ pub fn call(op: Op, args: anytype) i32 {
 
 pub fn wait(op: Op, args: anytype) i32 {
     const s = slots(args);
+    const t = task;
+    task = null;
+    defer task = t;
     return ext.wait(@backingInt(op), s[0], s[1], s[2], s[3], s[4], s[5], s[6]);
 }
+
+/// The `Io.Web.concurrent` task whose code is running. Cleared while it waits, so
+/// calls that run meanwhile don't inherit it.
+pub var task: ?*anyopaque = null;
 
 pub const Bytes = extern struct {
     ptr: [*]const u8,

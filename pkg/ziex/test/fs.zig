@@ -5,6 +5,10 @@ const Web = @import("core/Io/Web.zig");
 
 pub const std_options_cwd = Web.cwd;
 
+comptime {
+    if (Web.has_fs) @export(&Web.fs_marker, .{ .name = "__zx_fs" });
+}
+
 const io = Web.io();
 const Dir = std.Io.Dir;
 

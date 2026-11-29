@@ -86,7 +86,7 @@ var ws: ?zx.websocket.Client = null;
 var current_username: []const u8 = "";
 var am_typing = false;
 var last_typing_draft: []const u8 = "";
-var typing_watch_id: ?u64 = null;
+var typing_watch: ?struct { id: i32, callback: js.Callback } = null;
 var typing_idle_ticks: u32 = 0;
 
 fn joinChat(username: []const u8) void {
@@ -110,16 +110,18 @@ fn sendMessage(e: zx.client.Event) void {
     if (zx.platform.role != .client) return;
     e.preventDefault();
 
-    const document = zx.client.Document.init(zx.allocator);
-    const input = document.getElementById("message-input") catch return;
-    const text = input.ref.getAlloc(zx.client.js.String, zx.allocator, "value") catch return;
+    const doc = zx.client.web.document();
+    defer doc.deinit();
+    const input = (doc.getElementById("message-input") orelse return).as(zx.client.web.HTMLInputElement);
+    defer input.deinit();
+    const text = input.value(zx.allocator) catch return;
     if (text.len == 0) return;
 
     stopTyping();
     if (ws) |*w| {
         if (w.isConnected()) {
             w.send(.{ .text = text }) catch {};
-            input.ref.set("value", zx.client.js.string("")) catch {};
+            input.setValue("");
         }
     }
 }
@@ -127,9 +129,11 @@ fn sendMessage(e: zx.client.Event) void {
 fn onTypingInput(_: zx.client.Event) void {
     if (zx.platform.role != .client) return;
 
-    const document = zx.client.Document.init(zx.allocator);
-    const input = document.getElementById("message-input") catch return;
-    const text = input.ref.getAlloc(zx.client.js.String, zx.allocator, "value") catch return;
+    const doc = zx.client.web.document();
+    defer doc.deinit();
+    const input = (doc.getElementById("message-input") orelse return).as(zx.client.web.HTMLInputElement);
+    defer input.deinit();
+    const text = input.value(zx.allocator) catch return;
 
     if (text.len == 0) {
         stopTyping();
@@ -138,8 +142,9 @@ fn onTypingInput(_: zx.client.Event) void {
 
     typing_idle_ticks = 0;
     sendTypingDraft(text);
-    if (typing_watch_id == null) {
-        typing_watch_id = zx.client.setInterval(&onTypingWatch, .fromMilliseconds(400));
+    if (typing_watch == null) {
+        const callback = js.Callback.fromFn(onTypingWatch, .{});
+        typing_watch = .{ .id = web.window().setInterval(callback, 400, .{}), .callback = callback };
     }
 }
 
@@ -147,7 +152,7 @@ fn onTypingBlur(_: zx.client.Event) void {
     stopTyping();
 }
 
-fn onTypingWatch() void {
+fn onTypingWatch(_: []const js.Value) void {
     typing_idle_ticks += 1;
     // ~1.2s of silence (3 × 400ms)
     if (typing_idle_ticks < 3) return;
@@ -155,9 +160,10 @@ fn onTypingWatch() void {
 }
 
 fn stopTyping() void {
-    if (typing_watch_id) |id| {
-        zx.client.clearInterval(id);
-        typing_watch_id = null;
+    if (typing_watch) |w| {
+        web.window().clearInterval(w.id);
+        w.callback.release();
+        typing_watch = null;
     }
     if (!am_typing) return;
     am_typing = false;
@@ -307,3 +313,5 @@ fn appendMessage(msg: chat.Message) void {
 
 const zx = @import("zx");
 const std = @import("std");
+const js = zx.client.js;
+const web = zx.client.web;

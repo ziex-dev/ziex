@@ -55,3 +55,6 @@ pub const platform: Platform = .{
         else => .server,
     },
 };
+
+/// Browser main thread: a client build that isn't a Worker (worker roots declare `zx_worker`).
+pub const has_dom = platform.role == .client and !@hasDecl(@import("root"), "zx_worker");

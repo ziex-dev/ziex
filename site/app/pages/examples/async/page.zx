@@ -3,7 +3,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
         <main @allocator={ctx.arena} class="example-page">
             <header class="example-header">
                 <h1>Async APIs</h1>
-                <p>Observe timeout, interval, and fetch callbacks update component state.</p>
+                <p>Browser timers and callback fetch updating component state. They work without WebAssembly JSPI; for sleep, tasks and blocking fetch see <a href="/examples/io">std.Io</a>.</p>
             </header>
             <AsyncDemo @client />
         </main>
@@ -12,7 +12,10 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
 
 var interval_count: *zx.State(u32) = undefined;
 var status: *zx.State([]const u8) = undefined;
-var interval_id: ?u64 = null;
+var interval: ?Interval = null;
+
+// An interval keeps its callback registered until cleared.
+const Interval = struct { id: i32, callback: js.Callback };
 
 pub fn AsyncDemo(ctx: *zx.ComponentContext) zx.Component {
     interval_count = ctx.state(u32, 0);
@@ -23,9 +26,11 @@ pub fn AsyncDemo(ctx: *zx.ComponentContext) zx.Component {
             <div class="example-actions">
                 <button onclick={startTimeout}>setTimeout (2s)</button>
                 <button onclick={toggleInterval}>
-                    {if (interval_id != null) "Stop Interval" else "Start Interval (1s)"}
+                    {if (interval != null) "Stop Interval" else "Start Interval (1s)"}
                 </button>
                 <button onclick={doFetch}>Fetch API</button>
+            </div>
+            <div class="example-actions">
                 <button onclick={reset}>Reset</button>
             </div>
             <p>Status: <strong>{status}</strong></p>
@@ -37,28 +42,34 @@ pub fn AsyncDemo(ctx: *zx.ComponentContext) zx.Component {
 fn startTimeout(_: zx.client.Event) void {
     status.set("Waiting for timeout");
     std.log.info("setTimeout started (2 seconds)...", .{});
-    _ = zx.client.setTimeout(&onTimeoutFired, .fromSeconds(2));
+    _ = web.window().setTimeout(js.Callback.fromFn(onTimeoutFired, .{ .once = true }), 2000, .{});
 }
 
 fn toggleInterval(_: zx.client.Event) void {
-    if (interval_id) |id| {
-        zx.client.clearInterval(id);
-        interval_id = null;
+    if (interval) |i| {
+        stopInterval(i);
+        interval = null;
         status.set("Interval stopped");
         std.log.info("Interval stopped", .{});
     } else {
         interval_count.set(0);
-        interval_id = zx.client.setInterval(&onIntervalTick, .fromSeconds(1));
+        const callback = js.Callback.fromFn(onIntervalTick, .{});
+        interval = .{ .id = web.window().setInterval(callback, 1000, .{}), .callback = callback };
         status.set("Interval running");
         std.log.info("Interval started (every 1 second)", .{});
     }
 }
 
-fn onIntervalTick() void {
+fn stopInterval(i: Interval) void {
+    web.window().clearInterval(i.id);
+    i.callback.release();
+}
+
+fn onIntervalTick(_: []const js.Value) void {
     interval_count.set(interval_count.get() + 1);
 }
 
-fn onTimeoutFired() void {
+fn onTimeoutFired(_: []const js.Value) void {
     status.set("Timeout complete");
     std.log.info("setTimeout fired after 2 seconds!", .{});
 }
@@ -84,11 +95,13 @@ fn doFetch(_: zx.client.Event) void {
 }
 
 fn reset(_: zx.client.Event) void {
-    if (interval_id) |id| zx.client.clearInterval(id);
-    interval_id = null;
+    if (interval) |i| stopInterval(i);
+    interval = null;
     interval_count.set(0);
     status.set("Ready");
 }
 
 const zx = @import("zx");
 const std = @import("std");
+const js = zx.client.js;
+const web = zx.client.web;

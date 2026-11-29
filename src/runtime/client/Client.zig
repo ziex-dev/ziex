@@ -9,22 +9,19 @@ const app = @import("app");
 const app_opts = @import("app_opts");
 const App = @import("../core/App.zig");
 
-const window = @import("window.zig");
 const vtree_mod = @import("render.zig");
 const dom_cmd = @import("dom_cmd.zig");
 const core_vdom = @import("../core/vdom.zig");
 const reactivity = @import("reactivity.zig");
 const RenderArena = @import("RenderArena.zig");
+const Marker = @import("Marker.zig");
+const js = @import("js.zig");
 const SlabAllocator = @import("SlabAllocator.zig");
 
-const is_wasm = window.is_wasm;
 const is_dev = App.mode == .dev;
 
 const VDOMTree = vtree_mod.VDOMTree;
-const Document = window.Document;
-const Console = window.Console;
 const areComponentsSameType = vtree_mod.areComponentsSameType;
-const js = window.js;
 
 pub const EventType = @import("event_type.zig").EventType;
 
@@ -184,7 +181,7 @@ const RenderArenas = struct {
 // id and must not rescan the document.
 const Instance = struct {
     cmp: ComponentMeta,
-    marker: Document.CommentMarker,
+    marker: Marker,
     arenas: RenderArenas,
 };
 
@@ -193,7 +190,7 @@ var current_render_id: []const u8 = "";
 /// Nested event dispatches; retired component state waits until none run.
 var dispatch_depth: u32 = 0;
 
-/// Set in `renderAll` for WASM event/callback exports.
+/// Set in `renderAll`; host callbacks reach the client through it.
 pub var global_client: ?*Client = null;
 
 var kv_wasm: if (app_opts.feat_kv_client) zx.Kv.Wasm else void = if (app_opts.feat_kv_client) .{} else {};
@@ -230,13 +227,8 @@ pub fn deinit(self: *Client) void {
     self.instances.deinit();
 }
 
-pub fn run() !void {
-    @export(&mainClient, .{ .name = "mainClient" });
-}
-
-fn mainClient() callconv(.c) void {
-    if (zx.platform.role != .client) return;
-
+/// Host entry point (`__zx_main`): opens client storage and hydrates every island.
+pub fn main() callconv(.c) void {
     if (comptime app_opts.feat_kv_client) {
         zx.kv = kv_wasm.kv();
     }
@@ -246,21 +238,17 @@ fn mainClient() callconv(.c) void {
             break :blk zx.db;
         };
     }
-    if (is_dev) clnt.info();
+    if (is_dev) info();
     clnt.renderAll();
 }
 
-pub fn info(self: *Client) void {
-    const console = Console.init();
+/// Dev banner in the browser console.
+fn info() void {
+    const console = js.global.get(js.Object, "console") catch return;
     defer console.deinit();
-
     const title_css = "background-color: #00a8cc; color: white; font-weight: bold; padding: 3px 5px;";
     const version_css = "background-color: #141414; color: white; font-weight: normal; padding: 3px 5px;";
-
-    const format_str = self.allocator.print("%cZX%c{s}", .{zx_info.version}) catch unreachable;
-    defer self.allocator.free(format_str);
-
-    console.log(.{ js.string(format_str), js.string(title_css), js.string(version_css) });
+    console.call(void, "log", .{ js.string("%cZX%c" ++ zx_info.version), js.string(title_css), js.string(version_css) }) catch {};
 }
 
 pub fn renderAll(self: *Client) void {
@@ -308,7 +296,7 @@ fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !std.Stri
     if (self.instances.getEntry(lookup)) |e| return e;
 
     // Boundary: <!--$id--> or <!--$id {props}-->
-    const marker = Document.init(self.allocator).findCommentMarker(cmp.id, occurrence) catch return error.ContainerNotFound;
+    const marker = Marker.find(self.allocator, cmp.id, occurrence) catch return error.ContainerNotFound;
     const key = if (occurrence == 0) cmp.id else try self.allocator.dupe(u8, lookup);
     const inst = try self.allocator.create(Instance);
     inst.* = .{ .cmp = cmp, .marker = marker, .arenas = .init(self.allocator) };
@@ -326,7 +314,7 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
     reactivity.state_created = false;
     const component = inst.cmp.import(inst.arenas.next(), inst.cmp.name, inst.marker.props_zon);
 
-    // Batch all DOM mutations for this render into one `__zx._flush`.
+    // Batch all DOM mutations for this render into one `__zx.flushDom`.
     const prev_cmds = dom_cmd.activate(&self.dom_cmds);
     defer {
         self.dom_cmds.flush();
@@ -349,8 +337,8 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
     }
     gop.value_ptr.* = VDOMTree.init(allocator, component);
     _ = try vtree_mod.createPlatformNodes(allocator, gop.value_ptr.vtree, self, .{});
-    inst.marker.clearContent();
-    vtree_mod.eachDomRoot(gop.value_ptr.vtree, inst.marker, Document.CommentMarker.insertVNode);
+    inst.marker.clear();
+    vtree_mod.eachDomRoot(gop.value_ptr.vtree, inst.marker, Marker.insert);
 }
 
 pub fn registerVElement(self: *Client, velement: *vtree_mod.VElement) void {
@@ -384,15 +372,13 @@ pub fn getVElementById(self: *Client, id: u64) ?*vtree_mod.VElement {
     return self.id_to_velement.get(id);
 }
 
-/// Runs the handler the vnode's current render gave it for `event_type`, if any.
-/// `event_ref` is a JS handle to the event object. Returns true if a handler ran.
-pub fn dispatchEvent(self: *Client, velement_id: u64, event_type: EventType, event_ref: u32) bool {
-    const vnode = self.getVElementById(velement_id) orelse return false;
-    const element = switch (vnode.component) {
-        .element => |element| element,
-        else => return false,
-    };
-    const found = vtree_mod.handlerFor(element, event_type) orelse return false;
+/// Runs the handler `velement_id`'s current render gave it for `event_type`, if any.
+/// `event_ref` is a JS handle to the event object.
+pub fn dispatchEvent(velement_id: u64, event_type: EventType, event_ref: u32) void {
+    const self = global_client orelse return;
+    const vnode = self.getVElementById(velement_id) orelse return;
+    if (vnode.component != .element) return;
+    const found = vtree_mod.handlerFor(vnode.component.element, event_type) orelse return;
     if (dispatch_depth == 0) reactivity.freeRetired();
     dispatch_depth += 1;
     defer dispatch_depth -= 1;
@@ -402,23 +388,9 @@ pub fn dispatchEvent(self: *Client, velement_id: u64, event_type: EventType, eve
         .handler => |handler| handler.callback(handler.context, event),
         .form_action => |handler| vtree_mod.submitFormAction(velement_id, handler, event),
     }
-    return true;
 }
 
-pub fn dispatchEventByName(self: *Client, velement_id: u64, event_type_name: []const u8, event_ref: u32) bool {
-    const event_type = std.meta.stringToEnum(EventType, event_type_name) orelse return false;
-    return self.dispatchEvent(velement_id, event_type, event_ref);
-}
-
-export fn __zx_eventbridge(velement_id: u64, event_type_id: u8, event_ref: u32) void {
-    if (zx.platform.role != .client) return;
-    if (global_client) |client| {
-        const event_type: EventType = @fromBackingInt(@intCast(event_type_id));
-        _ = client.dispatchEvent(velement_id, event_type, event_ref);
-    }
-}
-
-/// Browser `std.log` sink via `__zx._log`.
+/// Browser `std.log` sink via `__zx.log`.
 pub fn logFn(
     comptime message_level: std.log.Level,
     comptime scope: @TypeOf(.enum_literal),
@@ -434,5 +406,5 @@ pub fn logFn(
     const prefix = if (scope == .default) "" else "(" ++ @tagName(scope) ++ ") ";
     const msg = zx.allocator.print(prefix ++ format, args) catch return;
     defer zx.allocator.free(msg);
-    @import("window/extern.zig")._log(level, msg.ptr, msg.len);
+    @import("../wasm/browser.zig").log(level, msg.ptr, msg.len);
 }

@@ -1,10 +1,9 @@
 //! DOM mutations encoded as fixed-size records and applied by JS in batches
 //! (`pkg/ziex/src/wasm/dom_cmd.ts`), one wasm→JS call per batch.
 const std = @import("std");
-const ext = @import("window/extern.zig");
-const window = @import("window.zig");
+const ext = @import("../wasm/browser.zig");
 
-pub const is_wasm = window.is_wasm;
+const is_wasm = @import("../../platform.zig").platform.role == .client;
 
 /// Wire opcodes -> `pkg/ziex/src/wasm/dom_cmd.ts`.
 pub const DomOp = enum(u8) {
@@ -85,7 +84,7 @@ pub const DomCmdBuffer = struct {
         if (is_wasm and self.count > 0) {
             std.mem.writeInt(u32, self.bytes.items[0..4], self.count, .little);
             std.mem.writeInt(u32, self.bytes.items[4..8], if (more) FLAG_MORE else 0, .little);
-            ext._flush(self.bytes.items.ptr, self.bytes.items.len);
+            ext.flushDom(self.bytes.items.ptr, self.bytes.items.len);
         }
         self.clear();
     }

@@ -8,12 +8,10 @@ pub fn isDark() bool {
 pub fn apply(dark: bool) void {
     if (zx.platform.role != .client) return;
 
-    const document = zx.client.Document.init(zx.allocator);
+    const document = zx.client.web.document();
     defer document.deinit();
-
-    const root = document.querySelector("html") catch return;
+    const root = document.documentElement() orelse return;
     defer root.deinit();
-
     root.setAttribute("data-theme", if (dark) "dark" else "light");
     root.setAttribute("style", if (dark) "color-scheme: dark;" else "color-scheme: light;");
 

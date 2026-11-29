@@ -33,6 +33,7 @@ async function setup() {
     });
     const { instance } = await WebAssembly.instantiate(wasm as BufferSource, { env: { wait, fail } });
     const ex = instance.exports as Record<string, any>;
+    gate.attach(ex.__stack_pointer, ex.alloc);
     const settle = () => new Promise((r) => setTimeout(r, 5));
     const release = async (id: number) => {
         await settle();
@@ -43,8 +44,16 @@ async function setup() {
         run: gate.promising(ex.run) as (id: number) => Promise<number>,
         runTwice: gate.promising(ex.runTwice) as (id: number) => Promise<number>,
         runFailing: gate.promising(ex.runFailing) as (id: number) => Promise<number>,
+        scribbleTracked: gate.promising(ex.scribble) as () => Promise<unknown>,
         scribble: ex.scribble as () => void,
+        sp: () => ex.__stack_pointer.value as number,
         release,
+        // Several promises settle in the same tick.
+        releaseTogether: async (...ids: number[]) => {
+            await settle();
+            for (const id of ids) waits.get(id)!();
+            await settle();
+        },
     };
 }
 
@@ -82,15 +91,30 @@ test("gate > a resumed call that suspends again", { skip }, async () => {
     assert.deepEqual(await Promise.all([a, b]), [0, 0]);
 });
 
-test("gate > calls made while another waits for its turn still run", { skip }, async () => {
+test("gate > an older call finishes while a newer one stays suspended", { skip }, async () => {
     const w = await setup();
     const a = w.run(1);
     const b = w.run(2);
-    await w.release(1); // a is done but must wait for b
+    await w.release(1);
+    assert.equal(await a, 0); // no waiting for b
     const c = w.run(3); // a new call can still start and suspend
     await w.release(3);
+    assert.equal(await c, 0);
+    w.scribble();
     await w.release(2);
-    assert.deepEqual(await Promise.all([a, b, c]), [0, 0, 0]);
+    assert.equal(await b, 0);
+});
+
+test("gate > two long-lived loops interleave", { skip }, async () => {
+    const w = await setup();
+    const a = w.runTwice(1);
+    const b = w.runTwice(2);
+    await w.release(1); // a resumes under b and suspends again
+    w.scribble();
+    await w.release(2);
+    await w.release(101);
+    await w.release(102);
+    assert.deepEqual(await Promise.all([a, b]), [0, 0]);
 });
 
 test("gate > a failing import rejects the call and the gate keeps working", { skip }, async () => {
@@ -99,4 +123,33 @@ test("gate > a failing import rejects the call and the gate keeps working", { sk
     const b = w.run(2);
     await w.release(2);
     assert.equal(await b, 0);
+});
+
+test("gate > calls released in the same tick each resume on their own stack", { skip }, async () => {
+    const w = await setup();
+    const calls = [w.runTwice(1), w.runTwice(2), w.run(3)];
+    await w.releaseTogether(1, 2, 3);
+    w.scribble();
+    await w.releaseTogether(102, 101);
+    assert.deepEqual(await Promise.all(calls), [0, 0, 0]);
+});
+
+test("gate > the stack pointer is back at the top once every call finished", { skip }, async () => {
+    const w = await setup();
+    const top = w.sp();
+    const calls = [w.runTwice(1), w.run(2)];
+    await w.release(1);
+    await w.release(2);
+    await w.release(101);
+    await Promise.all(calls);
+    assert.equal(w.sp(), top);
+});
+
+test("gate > a call that never suspends leaves the stack pointer at the top", { skip }, async () => {
+    const w = await setup();
+    const top = w.sp();
+    const pending = w.scribbleTracked();
+    assert.equal(w.sp(), top); // checked before its promise settles
+    await pending;
+    assert.equal(w.sp(), top);
 });

@@ -1,25 +1,25 @@
 const std = @import("std");
-const builtin = @import("builtin");
 const platform = @import("../../platform.zig");
 
-const is_wasm_arch = builtin.cpu.arch.isWasm();
 const is_client = platform.platform.role == .client;
 
 const fetch = @import("../client/fetch.zig");
-const window = @import("../client/window.zig");
 const websocket = @import("../client/websocket.zig");
+const Client = @import("../client/Client.zig");
+const Web = @import("../core/Io/Web.zig");
 
 // Must match CallbackType_* in `pkg/ziex/src/wasm/constants.ts`.
 pub const HostMsg = enum(u8) {
+    /// id: vnode, a: `EventType`, b: JS event handle.
     event = 0,
     fetch_success = 1,
     fetch_error = 2,
-    timeout = 3,
-    interval = 4,
-    ws_open = 5,
-    ws_message = 6,
-    ws_error = 7,
-    ws_close = 8,
+    ws_open = 3,
+    ws_message = 4,
+    ws_error = 5,
+    ws_close = 6,
+    /// id: an `Io.Web.concurrent` task to run.
+    task = 7,
 };
 
 // JS passes empty payloads as (0, 0) and `@ptrFromInt(0)` panics.
@@ -29,33 +29,26 @@ fn hostBytes(addr: u64, len: usize) []const u8 {
     return ptr[0..len];
 }
 
-fn hostCb(msg_type: u8, id: u64, a: u64, b: u64, c: u64) callconv(.c) void {
-    const msg: HostMsg = @fromBackingInt(@intCast(msg_type));
+/// Host-to-guest callback (`__zx_cb`); a, b and c depend on `msg`.
+pub fn callback(msg: HostMsg, id: u64, a: u64, b: u64, c: u64) callconv(.c) void {
     switch (msg) {
         .fetch_success, .fetch_error => {
             fetch.onFetchComplete(id, a, hostBytes(b, @truncate(c)), msg == .fetch_error);
         },
         // Browser-only callbacks.
-        else => if (comptime is_client) dispatchClient(msg, id, a, b, c),
+        else => if (comptime is_client) clientCallback(msg, id, a, b, c),
     }
 }
 
-fn dispatchClient(msg: HostMsg, id: u64, a: u64, b: u64, c: u64) void {
+fn clientCallback(msg: HostMsg, id: u64, a: u64, b: u64, c: u64) void {
     switch (msg) {
-        .timeout, .interval, .event => {
-            _ = window.dispatchCallback(msg, id, a, std.heap.wasm_allocator);
-        },
+        .event => if (comptime platform.has_dom) Client.dispatchEvent(id, @fromBackingInt(@as(u8, @truncate(a))), @truncate(b)),
         .ws_open => websocket.onOpen(id, hostBytes(a, @truncate(b))),
         .ws_message => websocket.onMessage(id, hostBytes(a, @truncate(b)), c != 0),
         .ws_error => websocket.onError(id, hostBytes(a, @truncate(b))),
         // c: reason length (low 32 bits) | wasClean (high bits).
+        .task => Web.runTask(id),
         .ws_close => websocket.onClose(id, @truncate(a), hostBytes(b, @truncate(c)), c >> 32 != 0),
         .fetch_success, .fetch_error => unreachable,
-    }
-}
-
-comptime {
-    if (is_wasm_arch) {
-        @export(&hostCb, .{ .name = "__zx_cb" });
     }
 }

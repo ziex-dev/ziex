@@ -50,11 +50,7 @@ fn start(_: ?*anyopaque) anyerror!void {
     return run(g_inita);
 }
 
-comptime {
-    if (builtin.os.tag == .wasi) @export(&serveCurrent, .{ .name = "__zx_serve" });
-}
-
-fn serveCurrent() callconv(.c) void {
+pub fn serveCurrent() callconv(.c) void {
     defer _ = g_request_arena.reset(.retain_capacity);
     serve(g_inita, g_request_arena.allocator()) catch |err| {
         std.log.err("request failed: {s}", .{@errorName(err)});

@@ -1,0 +1,217 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena} class="example-page">
+            <header class="example-header">
+                <h1>std.Io in the browser</h1>
+                <p>Plain std.Io calls through zx.Io.Web. Sleeping, awaiting and fetching suspend only the code that waits (WebAssembly JSPI); the page keeps running.</p>
+            </header>
+            <IoDemo @client />
+        </main>
+    );
+}
+
+var clock: *zx.State([]const u8) = undefined;
+var random: *zx.State([]const u8) = undefined;
+var sleep: *zx.State([]const u8) = undefined;
+var task: *zx.State([]const u8) = undefined;
+var fetch: *zx.State([]const u8) = undefined;
+var files: *zx.State([]const u8) = undefined;
+
+pub fn IoDemo(ctx: *zx.ComponentContext) zx.Component {
+    clock = ctx.state([]const u8, "-");
+    random = ctx.state([]const u8, "-");
+    sleep = ctx.state([]const u8, "-");
+    task = ctx.state([]const u8, "-");
+    fetch = ctx.state([]const u8, "-");
+    files = ctx.state([]const u8, "-");
+
+    return (
+        <section @allocator={ctx.allocator}>
+            <h2>Clocks</h2>
+            <div class="example-actions">
+                <button onclick={readClocks}>io.now</button>
+            </div>
+            <p><strong>{clock}</strong></p>
+
+            <h2>Random</h2>
+            <div class="example-actions">
+                <button onclick={readRandom}>io.random / io.randomSecure</button>
+            </div>
+            <p><strong>{random}</strong></p>
+
+            <h2>Sleep</h2>
+            <div class="example-actions">
+                <button onclick={sleepTwoSeconds}>io.sleep (2s)</button>
+            </div>
+            <p><strong>{sleep}</strong></p>
+
+            <h2>Concurrent task</h2>
+            <div class="example-actions">
+                <button onclick={toggleTicker}>
+                    {if (ticker != null) "future.cancel" else "io.concurrent (1s loop)"}
+                </button>
+            </div>
+            <p><strong>{task}</strong></p>
+
+            <h2>Fetch</h2>
+            <div class="example-actions">
+                <button onclick={fetchOne}>client.fetch</button>
+                <button onclick={fetchSequential}>Two in a row</button>
+                <button onclick={fetchParallel}>Two with io.concurrent</button>
+            </div>
+            <p><strong>{fetch}</strong></p>
+
+            <h2>Files (in a worker)</h2>
+            <div class="example-actions">
+                <button onclick={appendLine}>Append a line</button>
+                <button onclick={clearFile}>Delete the file</button>
+            </div>
+            <pre>{files}</pre>
+        </section>
+    );
+}
+
+// Two buffers per output, alternated: a new slice, so `set` sees the change even
+// when the text has the same length.
+var bufs: [6][2][1024]u8 = undefined;
+var flip: [6]u1 = @splat(0);
+
+fn show(state: *zx.State([]const u8), comptime fmt: []const u8, args: anytype) void {
+    const i = for ([_]*zx.State([]const u8){ clock, random, sleep, task, fetch, files }, 0..) |s, i| {
+        if (s == state) break i;
+    } else unreachable;
+    flip[i] +%= 1;
+    state.set(std.fmt.bufPrint(&bufs[i][flip[i]], fmt, args) catch "(too long)");
+}
+
+fn elapsed(io: std.Io, start: std.Io.Timestamp) i64 {
+    return start.untilNow(io, .awake).toMilliseconds();
+}
+
+// --- Clocks and randomness ---
+
+fn readClocks(_: zx.client.Event) void {
+    const io = zx.Io.default();
+    show(clock, "real: {d} ms since 1970, awake: {d} ms since page load", .{
+        std.Io.Clock.real.now(io).toMilliseconds(),
+        std.Io.Clock.awake.now(io).toMilliseconds(),
+    });
+}
+
+fn readRandom(_: zx.client.Event) void {
+    const io = zx.Io.default();
+    var bytes: [8]u8 = undefined;
+    io.random(&bytes);
+    var secure: [8]u8 = undefined;
+    io.randomSecure(&secure) catch return show(random, "no secure entropy", .{});
+    show(random, "random: {x}, secure: {x}", .{ &bytes, &secure });
+}
+
+// --- Waiting ---
+
+// Suspends only this handler.
+fn sleepTwoSeconds(_: zx.client.Event) void {
+    const io = zx.Io.default();
+    const start = std.Io.Clock.awake.now(io);
+    show(sleep, "sleeping...", .{});
+    io.sleep(.fromSeconds(2), .awake) catch return;
+    show(sleep, "woke after {d} ms", .{elapsed(io, start)});
+}
+
+var ticker: ?std.Io.Future(void) = null;
+var ticks: u32 = 0;
+
+fn toggleTicker(_: zx.client.Event) void {
+    const io = zx.Io.default();
+    if (ticker) |*future| {
+        future.cancel(io);
+        ticker = null;
+        return show(task, "canceled after {d} ticks", .{ticks});
+    }
+    ticks = 0;
+    ticker = io.concurrent(tick, .{io}) catch return show(task, "io.concurrent needs WebAssembly JSPI", .{});
+    show(task, "running", .{});
+}
+
+// Runs on its own stack until canceled: `cancel` turns the pending sleep into error.Canceled.
+fn tick(io: std.Io) void {
+    while (true) {
+        io.sleep(.fromSeconds(1), .awake) catch return;
+        ticks += 1;
+        show(task, "ticks: {d}", .{ticks});
+    }
+}
+
+// --- Fetch ---
+
+const Client = zx.http.Client;
+
+fn url(comptime name: []const u8) []const u8 {
+    return "/examples/io/api?delay=600&name=" ++ name;
+}
+
+fn fetchOne(_: zx.client.Event) void {
+    const io = zx.Io.default();
+    var client: Client = .{ .io = io, .allocator = zx.allocator };
+    const start = std.Io.Clock.awake.now(io);
+    show(fetch, "fetching...", .{});
+    const res = client.fetch(.{ .url = url("users") }) catch |err| return show(fetch, "failed: {t}", .{err});
+    defer res.deinit(zx.allocator);
+    show(fetch, "{s} in {d} ms", .{ res.body, elapsed(io, start) });
+}
+
+fn fetchSequential(_: zx.client.Event) void {
+    const io = zx.Io.default();
+    var client: Client = .{ .io = io, .allocator = zx.allocator };
+    const start = std.Io.Clock.awake.now(io);
+    show(fetch, "fetching one, then the other...", .{});
+    const users = client.fetch(.{ .url = url("users") }) catch |err| return show(fetch, "failed: {t}", .{err});
+    defer users.deinit(zx.allocator);
+    const posts = client.fetch(.{ .url = url("posts") }) catch |err| return show(fetch, "failed: {t}", .{err});
+    defer posts.deinit(zx.allocator);
+    show(fetch, "two 600 ms requests in a row: {d} ms", .{elapsed(io, start)});
+}
+
+// Both requests are in flight at once; each `await` waits for its own.
+fn fetchParallel(_: zx.client.Event) void {
+    const io = zx.Io.default();
+    var client: Client = .{ .io = io, .allocator = zx.allocator };
+    const start = std.Io.Clock.awake.now(io);
+    show(fetch, "fetching both...", .{});
+    var users = io.concurrent(Client.fetch, .{ &client, Client.FetchOptions{ .url = url("users") } }) catch
+        return show(fetch, "io.concurrent needs WebAssembly JSPI", .{});
+    var posts = io.concurrent(Client.fetch, .{ &client, Client.FetchOptions{ .url = url("posts") } }) catch {
+        if (users.cancel(io)) |res| res.deinit(zx.allocator) else |_| {}
+        return show(fetch, "io.concurrent needs WebAssembly JSPI", .{});
+    };
+    const u = users.await(io);
+    defer if (u) |res| res.deinit(zx.allocator) else |_| {};
+    const p = posts.await(io);
+    defer if (p) |res| res.deinit(zx.allocator) else |_| {};
+    _ = u catch |err| return show(fetch, "failed: {t}", .{err});
+    _ = p catch |err| return show(fetch, "failed: {t}", .{err});
+    show(fetch, "two 600 ms requests at once: {d} ms", .{elapsed(io, start)});
+}
+
+// --- Files ---
+
+const notes = zx.worker(@import("worker.zig"));
+
+fn appendLine(_: zx.client.Event) void {
+    const io = zx.Io.default();
+    var line: [64]u8 = undefined;
+    const text = std.fmt.bufPrint(&line, "written at {d}", .{std.Io.Clock.real.now(io).toMilliseconds()}) catch unreachable;
+    // The caller's allocator owns what the worker returns.
+    var arena: std.heap.ArenaAllocator = .init(zx.allocator);
+    defer arena.deinit();
+    const all = notes.append(arena.allocator(), text) catch |err| return show(files, "worker: {t}", .{err});
+    show(files, "{s}", .{all});
+}
+
+fn clearFile(_: zx.client.Event) void {
+    notes.clear() catch |err| return show(files, "worker: {t}", .{err});
+    show(files, "(deleted)", .{});
+}
+
+const std = @import("std");
+const zx = @import("zx");

@@ -5,13 +5,12 @@ const zx = @import("../../root.zig");
 const html_util = @import("../../util/html.zig");
 const vdom = @import("../core/vdom.zig");
 const dom_cmd = @import("dom_cmd.zig");
-const ext = @import("window/extern.zig");
-const window = @import("window.zig");
+const ext = @import("../wasm/browser.zig");
 
 const reactivity = @import("reactivity.zig");
 const EventType = @import("event_type.zig").EventType;
 
-const is_wasm = window.is_wasm;
+const is_wasm = zx.platform.role == .client;
 
 pub const RenderOptions = struct {
     base_path: ?[]const u8 = base_path,
@@ -244,7 +243,7 @@ fn onFormActionResponse(ctx_ptr: *anyopaque, result: zx.http.Client.Error!zx.htt
         .on_success => outcome == .ok,
         .on_complete => true,
     };
-    if (should_reset) ext._formReset(reply.vnode_id);
+    if (should_reset) ext.resetForm(reply.vnode_id);
     if (reply.on_settle) |settle| settle(outcome);
 }
 
@@ -267,7 +266,7 @@ pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.clien
 
     const needs_settle = handler.pending_state != null or handler.on_settle != null or handler.reset_policy != .none;
     if (handler.bound_states.len == 0 and !needs_settle) {
-        ext._submitFormAction(vnode_id, handler.handler_id);
+        ext.submitForm(vnode_id, handler.handler_id, "".ptr, 0, 0);
         return;
     }
 
@@ -304,7 +303,7 @@ pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.clien
     // On failure the callback has already run and released `reply`.
     const fetch_id = @import("fetch.zig").register(gpa, @ptrCast(reply), onFormActionResponse) orelse return;
     // FormData is built synchronously inside this extern while inputs are still enabled.
-    ext._submitFormActionAsync(vnode_id, handler.handler_id, states_json.ptr, states_json.len, fetch_id);
+    ext.submitForm(vnode_id, handler.handler_id, states_json.ptr, states_json.len, fetch_id);
 
     // Now flip pending UI (disabled / "Adding…").
     if (handler.pending_state) |ps| reactivity.scheduleRender(pendingFromOpaque(ps).component_id);

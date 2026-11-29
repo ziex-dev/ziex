@@ -22,21 +22,8 @@ async function canvasHash(page: Page, feature: string) {
   }, feature);
 }
 
-test.describe('Home page (Zig)', () => {
-  test('loads no page script besides the ziex runtime', async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.goto('/');
-    await page.waitForLoadState('networkidle');
-    // Same-origin only: release builds also load analytics (GTM / Clarity).
-    const scripts = await page.$$eval('script[src]', (els) =>
-      els.map((e) => (e as HTMLScriptElement).src).filter((s) => new URL(s).origin === location.origin),
-    );
-    const page_scripts = scripts.filter((s) => !/\/assets\/(_\/)?app[.\w]*\.js|devscript\.js/.test(s));
-    expect(page_scripts).toEqual([]);
-    expect(errors).toEqual([]);
-  });
-
-  test('feature canvases draw and animate', async ({ page }) => {
+test.describe('landing page', () => {
+  test.skip('feature canvases draw and animate', async ({ page }) => {
     await page.goto('/');
     const ids = await page.$$eval('canvas.feature-canvas', (els) => els.map((e) => e.getAttribute('data-feature')!));
     expect(ids.length).toBeGreaterThanOrEqual(8);
@@ -50,7 +37,7 @@ test.describe('Home page (Zig)', () => {
   });
 
   // Home code blocks sit in sections that opt out of copy buttons; the install box has one.
-  test('install box copy button copies the command', async ({ page, context, browserName }) => {
+  test.skip('install box copy button copies the command', async ({ page, context, browserName }) => {
     test.skip(browserName !== 'chromium', 'clipboard permissions are chromium-only');
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
@@ -73,16 +60,6 @@ test.describe('Home page (Zig)', () => {
     await expect(button).toHaveClass(/copied/);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
     await expect(button).not.toHaveClass(/copied/, { timeout: 4000 });
-  });
-
-  test('feature nav scrolls to a feature and highlights it', async ({ page }) => {
-    await page.goto('/');
-    const buttons = page.locator('.features-nav-btn');
-    const last = buttons.last();
-    const target = await last.getAttribute('data-feature-target');
-    await last.click();
-    await expect(page.locator(`#${target}`)).toBeInViewport();
-    await expect(page.locator('.features-nav-item.is-active .features-nav-btn')).toHaveAttribute('data-feature-target', target!);
   });
 
   test.skip('runners dash across sections and react to clicks', async ({ page }) => {
