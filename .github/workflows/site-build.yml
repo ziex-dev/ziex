@@ -25,11 +25,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Zig
-        uses: mlugg/setup-zig@v2
+        uses: ./.github/actions/setup-zig
         with:
-          version: 0.17.0
-          cache-size-limit: 0
-          use-tool-cache: true
+          cache-key: ${{ matrix.target }}
 
       # An explicit target builds for a baseline CPU, so the binary runs on other runners.
       - name: Build

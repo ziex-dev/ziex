@@ -14,6 +14,7 @@ on:
       - 'build.zig.zon'
       - '.github/workflows/e2e.yml'
       - '.github/workflows/site-build.yml'
+      - '.github/actions/**'
 
   workflow_dispatch:
     inputs:
@@ -57,14 +58,13 @@ jobs:
     # Runs when `build` succeeded or was skipped (base_url).
     if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: ubuntu-latest
-    name: E2E (${{ matrix.target }}, ${{ matrix.browser }}, ${{ matrix.shard }}/3)
+    name: E2E (${{ matrix.target }}, ${{ matrix.browser }})
     strategy:
       fail-fast: false
       matrix:
         # `remote` = the deployed site at base_url.
         target: ${{ fromJSON(inputs.base_url && '["remote"]' || inputs.targets || '["x86_64-linux","wasm32-wasi"]') }}
         browser: ${{ fromJSON(inputs.browsers || '["chromium","firefox","webkit"]') }}
-        shard: [1, 2, 3]
         # Browser behaviour doesn't depend on the server runtime: Firefox/WebKit run on native only.
         exclude:
           - target: wasm32-wasi
@@ -110,12 +110,12 @@ jobs:
 
       - name: Run E2E Tests
         working-directory: test/e2e
-        run: npx playwright test --reporter=html,github --browser ${{ matrix.browser }} --shard ${{ matrix.shard }}/3
+        run: npx playwright test --reporter=html,github --browser ${{ matrix.browser }}
 
       - name: Upload Playwright Report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: ${{ inputs.report_name || 'playwright-report' }}-${{ matrix.target }}-${{ matrix.browser }}-${{ matrix.shard }}
+          name: ${{ inputs.report_name || 'playwright-report' }}-${{ matrix.target }}-${{ matrix.browser }}
           path: test/e2e/playwright-report/
           retention-days: 30
