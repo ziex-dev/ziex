@@ -183,10 +183,16 @@ const Instance = struct {
     cmp: ComponentMeta,
     marker: Marker,
     arenas: RenderArenas,
+    // State changed while a render was running; re-rendered once it finishes.
+    dirty: bool = false,
 };
 
 /// Active component during `render` (for ComponentCtx / ifpl subscriptions).
 var current_render_id: []const u8 = "";
+// Renders must not nest: a nested one flips the outer's arena and render globals.
+var rendering = false;
+// Bounds follow-up renders, so a component that sets state every render can't spin.
+const max_dirty_passes = 16;
 /// Nested event dispatches; retired component state waits until none run.
 var dispatch_depth: u32 = 0;
 
@@ -306,6 +312,33 @@ fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !std.Stri
 }
 
 fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
+    // e.g. `state.set` from a component function while its island renders.
+    if (rendering) {
+        inst.dirty = true;
+        return;
+    }
+    rendering = true;
+    defer rendering = false;
+
+    inst.dirty = false;
+    try self.renderMountedOnce(key, inst);
+
+    var pass: usize = 0;
+    while (pass < max_dirty_passes) : (pass += 1) {
+        var any = false;
+        var it = self.instances.iterator();
+        while (it.next()) |e| {
+            if (!e.value_ptr.*.dirty) continue;
+            any = true;
+            e.value_ptr.*.dirty = false;
+            self.renderMountedOnce(e.key_ptr.*, e.value_ptr.*) catch {};
+        }
+        if (!any) return;
+    }
+    zx.log.warn("zx: state still changing after {d} re-renders; stopped", .{max_dirty_passes});
+}
+
+fn renderMountedOnce(self: *Client, key: []const u8, inst: *Instance) !void {
     const allocator = self.vnodes.allocator();
 
     if (dispatch_depth == 0) reactivity.freeRetired();
