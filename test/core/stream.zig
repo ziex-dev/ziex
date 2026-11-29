@@ -33,7 +33,8 @@ fn Ticker(ctx: *zx.ComponentCtx(TickerProps)) zx.Component {
     const digits = "0123456789";
     for (0..ctx.props.steps) |i| {
         ctx.flush(x.txt(digits[i .. i + 1]));
-        wait(ctx.props.pause);
+        // sleep(0) still takes a ~15ms timer tick on Windows, enough to escape the throttle
+        if (ctx.props.pause > 0) wait(ctx.props.pause);
     }
     return x.txt("done");
 }
