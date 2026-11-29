@@ -4,3 +4,4 @@
 # Nodejs
 node_modules
 dist
+zig-out

@@ -8,6 +8,9 @@ on:
       - 'test/**'
       - '!test/e2e/**'
       - 'pkg/adapters/**'
+      - 'pkg/ziex/**'
+      - 'pkg/create-ziex/**'
+      - 'pkg/plugin-esbuild/**'
       - 'pkg/tree-sitter-zx/**'
       - 'pkg/tree-sitter-mdzx/**'
       - 'vendor/**'
@@ -20,6 +23,9 @@ on:
       - 'test/**'
       - '!test/e2e/**'
       - 'pkg/adapters/**'
+      - 'pkg/ziex/**'
+      - 'pkg/create-ziex/**'
+      - 'pkg/plugin-esbuild/**'
       - 'pkg/tree-sitter-zx/**'
       - 'pkg/tree-sitter-mdzx/**'
       - 'vendor/**'
@@ -78,3 +84,34 @@ jobs:
       run: zig build test
       env:
         E2E: 1
+
+  js-test:
+    name: JS tests
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Zig
+      uses: mlugg/setup-zig@v2
+      with:
+        version: 0.17.0
+        cache-size-limit: 0
+
+    # Node runs the TypeScript directly (type stripping) and has WebAssembly JSPI.
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 26
+
+    - name: ziex
+      working-directory: pkg/ziex
+      run: npm test
+
+    - name: create-ziex
+      working-directory: pkg/create-ziex
+      run: |
+        npm ci
+        npm test
+        npm run build

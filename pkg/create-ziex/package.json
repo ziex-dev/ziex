@@ -8,13 +8,12 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE",
-    "build.zig",
-    "build.zig.zon"
+    "LICENSE"
   ],
   "scripts": {
-    "start": "node bin/index.js",
-    "build": "bun run scripts/build.js",
+    "start": "node src/index.js",
+    "build": "zig build -p dist -Doptimize=small",
+    "test": "node --test test/",
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {

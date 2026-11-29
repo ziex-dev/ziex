@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import { type BucketBinding, createBucketHandlers, createMemoryBucket } from "./bucket";
 
 const enc = new TextEncoder();
@@ -63,8 +64,8 @@ function guest(bindings: Record<string, BucketBinding> | undefined) {
         },
         upload: async (req: object, parts: string[], rest: string) => {
             const handle = alloc(4);
-            expect(await h.bucket_upload!(...name, ...json(req), handle, 0, 0)).toBe(0);
-            for (const p of parts) expect(await h.bucket_upload_part!(u32(handle), ...put(p), 0, 0, 0, 0)).toBe(0);
+            assert.equal(await h.bucket_upload!(...name, ...json(req), handle, 0, 0), 0);
+            for (const p of parts) assert.equal(await h.bucket_upload_part!(u32(handle), ...put(p), 0, 0, 0, 0), 0);
             return h.bucket_upload_finish!(u32(handle), ...put(rest), 0, 0, 0, 0);
         },
     };
@@ -73,22 +74,22 @@ function guest(bindings: Record<string, BucketBinding> | undefined) {
 describe("bucket host ops", () => {
     test("put/head/get/delete roundtrip with metadata", async () => {
         const g = guest({ default: createMemoryBucket() });
-        expect(await g.put({ key: "a/b.txt", contentType: "text/plain", metadata: [["owner", "ana"]] }, "hello")).toBe(0);
+        assert.equal(await g.put({ key: "a/b.txt", contentType: "text/plain", metadata: [["owner", "ana"]] }, "hello"), 0);
 
         const head = await g.head("a/b.txt");
-        expect(head.key).toBe("a/b.txt");
-        expect(head.size).toBe(5);
-        expect(head.contentType).toBe("text/plain");
-        expect(head.metadata).toEqual([["owner", "ana"]]);
-        expect(head.lastModified).toBeGreaterThan(0);
+        assert.equal(head.key, "a/b.txt");
+        assert.equal(head.size, 5);
+        assert.equal(head.contentType, "text/plain");
+        assert.deepEqual(head.metadata, [["owner", "ana"]]);
+        assert.ok(head.lastModified > 0);
 
         const got = await g.get({ key: "a/b.txt", range: { offset: 1, length: 3 } });
-        expect(got.body).toBe("ell");
-        expect(got.meta.size).toBe(5);
+        assert.equal(got.body, "ell");
+        assert.equal(got.meta.size, 5);
 
-        expect(await g.del("a/b.txt")).toBe(0);
-        expect(await g.head("a/b.txt")).toBe(-1);
-        expect(await g.get({ key: "a/b.txt" })).toBe(-1);
+        assert.equal(await g.del("a/b.txt"), 0);
+        assert.equal(await g.head("a/b.txt"), -1);
+        assert.equal(await g.get({ key: "a/b.txt" }), -1);
     });
 
     test("list rolls up prefixes and pages", async () => {
@@ -96,49 +97,49 @@ describe("bucket host ops", () => {
         for (const k of ["p/1", "p/2", "p/q/3", "x"]) await g.put({ key: k }, "v");
 
         const level = await g.list({ prefix: "p/", delimiter: "/", limit: 1000 });
-        expect(level.objects.map((o: { key: string }) => o.key)).toEqual(["p/1", "p/2"]);
-        expect(level.prefixes).toEqual(["p/q/"]);
-        expect(level.cursor).toBeNull();
+        assert.deepEqual(level.objects.map((o: { key: string }) => o.key), ["p/1", "p/2"]);
+        assert.deepEqual(level.prefixes, ["p/q/"]);
+        assert.equal(level.cursor, null);
 
         const first = await g.list({ prefix: "", limit: 2 });
-        expect(first.objects.length).toBe(2);
+        assert.equal(first.objects.length, 2);
         const second = await g.list({ prefix: "", limit: 2, cursor: first.cursor });
-        expect(second.objects.map((o: { key: string }) => o.key)).toEqual(["p/q/3", "x"]);
-        expect(second.cursor).toBeNull();
+        assert.deepEqual(second.objects.map((o: { key: string }) => o.key), ["p/q/3", "x"]);
+        assert.equal(second.cursor, null);
     });
 
     test("open streams the body", async () => {
         const g = guest({ default: createMemoryBucket() });
         await g.put({ key: "s" }, "abcdefg");
         const r = (await g.open({ key: "s", range: { offset: 1 } }))!;
-        expect(r.meta.size).toBe(7);
+        assert.equal(r.meta.size, 7);
         let text = "";
         for (let chunk = await g.read(r.handle); chunk.length > 0; chunk = await g.read(r.handle)) text += chunk;
-        expect(text).toBe("bcdefg");
-        expect(await g.open({ key: "missing" })).toBeNull();
+        assert.equal(text, "bcdefg");
+        assert.equal(await g.open({ key: "missing" }), null);
     });
 
     test("uploads go multipart, or one put without it", async () => {
         const mem = createMemoryBucket();
         const g = guest({ default: mem });
-        expect(await g.upload({ key: "m", contentType: "x/y" }, ["ab", "cd"], "e")).toBe(0);
+        assert.equal(await g.upload({ key: "m", contentType: "x/y" }, ["ab", "cd"], "e"), 0);
         const got = await g.get({ key: "m" });
-        expect(got.body).toBe("abcde");
-        expect(got.meta.contentType).toBe("x/y");
+        assert.equal(got.body, "abcde");
+        assert.equal(got.meta.contentType, "x/y");
 
         const { createMultipartUpload: _, ...plain } = mem;
         const g2 = guest({ default: plain as BucketBinding });
-        expect(await g2.upload({ key: "n" }, ["12", "34"], "5")).toBe(0);
-        expect((await g2.get({ key: "n" })).body).toBe("12345");
+        assert.equal(await g2.upload({ key: "n" }, ["12", "34"], "5"), 0);
+        assert.equal((await g2.get({ key: "n" })).body, "12345");
     });
 
     test("missing bindings and failures are reported", async () => {
-        expect(await guest(undefined).head("a")).toBe(-2);
+        assert.equal(await guest(undefined).head("a"), -2);
         const broken = { ...createMemoryBucket(), get: async () => { throw new Error("boom"); } };
         const orig = console.error;
         console.error = () => {};
         try {
-            expect(await guest({ default: broken }).get({ key: "a" })).toBe(-3);
+            assert.equal(await guest({ default: broken }).get({ key: "a" }), -3);
         } finally {
             console.error = orig;
         }
@@ -156,9 +157,9 @@ describe("bucket host ops", () => {
             }),
         };
         const head = await guest({ default: r2 }).head("k");
-        expect(head.etag).toBe("abc");
-        expect(head.lastModified).toBe(1000);
-        expect(head.contentType).toBe("a/b");
-        expect(head.cacheControl).toBe("no-store");
+        assert.equal(head.etag, "abc");
+        assert.equal(head.lastModified, 1000);
+        assert.equal(head.contentType, "a/b");
+        assert.equal(head.cacheControl, "no-store");
     });
 });

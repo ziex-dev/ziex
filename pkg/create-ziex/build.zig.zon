@@ -1,7 +1,10 @@
 .{
     .name = .create_ziex,
-    .version = "0.0.1",
+    .version = "0.1.0",
     .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .esbuild = .{ .path = "../plugin-esbuild" },
+    },
     .paths = .{""},
     .fingerprint = 0xa53594cec9c2ad31,
 }

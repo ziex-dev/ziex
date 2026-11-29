@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import { createEmailHandlers, decodeMessage, type EmailBinding, type EmailMessage } from "./email";
 
 const enc = new TextEncoder();
@@ -50,25 +51,25 @@ describe("email host op", () => {
         let got: EmailMessage | undefined;
         const g = guest({ default: { send: (m) => void (got = m) } });
 
-        expect(await g.send(wireMessage)).toEqual({ messageId: null });
+        assert.deepEqual(await g.send(wireMessage), { messageId: null });
         const [pdf, logo] = got!.attachments!;
-        expect(pdf!.content).toBeInstanceOf(Uint8Array);
-        expect(Array.from(pdf!.content)).toEqual(Array.from(binary));
-        expect(pdf!.filename).toBe("payslip.pdf");
-        expect(pdf!.disposition).toBe("attachment");
-        expect(dec.decode(logo!.content)).toBe("logo");
-        expect(logo!.contentId).toBe("logo");
-        expect(got!.subject).toBe("Your payslip");
+        assert.ok(pdf!.content instanceof Uint8Array);
+        assert.deepEqual(Array.from(pdf!.content), Array.from(binary));
+        assert.equal(pdf!.filename, "payslip.pdf");
+        assert.equal(pdf!.disposition, "attachment");
+        assert.equal(dec.decode(logo!.content), "logo");
+        assert.equal(logo!.contentId, "logo");
+        assert.equal(got!.subject, "Your payslip");
     });
 
     test("messages without attachments pass through unchanged", () => {
         const m = { from: "a@acme.test", to: ["b@acme.test"], subject: "Hi", text: "Hello" };
-        expect(decodeMessage(JSON.stringify(m))).toEqual(m);
+        assert.deepEqual(decodeMessage(JSON.stringify(m)), m);
     });
 
     test("returns the binding's message id and reports its errors", async () => {
         const sent = guest({ default: { send: async () => ({ messageId: "m-1" }) } });
-        expect(await sent.send(wireMessage)).toEqual({ messageId: "m-1" });
+        assert.deepEqual(await sent.send(wireMessage), { messageId: "m-1" });
 
         const failing = guest({
             default: {
@@ -77,10 +78,10 @@ describe("email host op", () => {
                 },
             },
         });
-        expect(await failing.send(wireMessage)).toEqual({ error: { code: "E_RATE_LIMIT_EXCEEDED", message: "slow down" } });
+        assert.deepEqual(await failing.send(wireMessage), { error: { code: "E_RATE_LIMIT_EXCEEDED", message: "slow down" } });
     });
 
     test("a missing binding is reported", async () => {
-        expect(await guest(undefined).send(wireMessage)).toBe(-2);
+        assert.equal(await guest(undefined).send(wireMessage), -2);
     });
 });

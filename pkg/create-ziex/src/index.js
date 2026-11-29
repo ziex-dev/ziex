@@ -6,9 +6,9 @@ import { downloadTemplate } from 'giget';
 import { replaceInFile } from 'replace-in-file';
 
 import path from 'node:path';
-import { randomInt } from 'node:crypto';
-import { crc32 } from 'node:zlib';
 import process from 'node:process';
+
+import { generateZigFingerprint } from './fingerprint.js';
 
 const STATIC_TEMPLATES = [
   { value: 'starter', label: 'Starter', hint: 'Ziex starter app' },
@@ -264,15 +264,6 @@ async function main() {
 // Make sure project name is suported Zig identifier
 function sanitizeProjectName(name) {
   return name.replace(/[^a-zA-Z0-9_]/g, '_');
-}
-
-// Generate a Zig package fingerprint: packed u64 with
-// lower 32 bits = random id in [1, 0xFFFFFFFE], upper 32 bits = CRC-32 of name
-export function generateZigFingerprint(name) {
-  const id = BigInt(randomInt(1, 0xfffffffe));
-  const checksum = BigInt(crc32(Buffer.from(name)) >>> 0);
-  const fingerprint = (checksum << 32n) | id;
-  return '0x' + fingerprint.toString(16).padStart(16, '0');
 }
 
 main().catch(console.error);

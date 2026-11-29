@@ -79,8 +79,10 @@ export class Vfs {
     // Writes queued since the last structural op; later writes to the same file coalesce.
     private queuedWrites = new Set<string>();
     private draining: Promise<void> | null = null;
+    private store: Store | null;
 
-    constructor(private store: Store | null = null) {
+    constructor(store: Store | null = null) {
+        this.store = store;
         const root: DirNode = { kind: "dir", path: "/", mtime: Date.now() };
         this.nodes.set("/", root);
         this.handles.set(ROOT_FD, { node: root, read: true, write: false, pos: 0 });

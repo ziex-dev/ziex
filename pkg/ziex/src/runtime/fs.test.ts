@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,6 +7,7 @@ import { join } from "node:path";
 import { createFsHandlers, ROOT_FD, Vfs, type Store } from "./fs";
 import { createHostImports } from "./host";
 import { createIoHandlers } from "./io";
+import { promising } from "./jspi";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array | undefined) => (b ? new TextDecoder().decode(b) : undefined);
@@ -53,7 +55,7 @@ function memoryStore(slow = false) {
 
 function writeFile(vfs: Vfs, path: string, text: string) {
     const fd = vfs.open(ROOT_FD, path, O.write | O.create | O.truncate);
-    expect(fd).toBeGreaterThan(ROOT_FD);
+    assert.ok(fd > ROOT_FD);
     vfs.write(fd, enc(text), -1);
     vfs.close(fd);
 }
@@ -72,39 +74,39 @@ describe("Vfs", () => {
     test("positional and streaming reads/writes", () => {
         const vfs = new Vfs();
         const fd = vfs.open(ROOT_FD, "f", O.read | O.write | O.create);
-        expect(vfs.write(fd, enc("hello"), -1)).toBe(5);
-        expect(vfs.write(fd, enc("J"), 0)).toBe(1);
-        expect(vfs.write(fd, enc("!"), 7)).toBe(1); // gap is zero-filled
+        assert.equal(vfs.write(fd, enc("hello"), -1), 5);
+        assert.equal(vfs.write(fd, enc("J"), 0), 1);
+        assert.equal(vfs.write(fd, enc("!"), 7), 1); // gap is zero-filled
         const out = new Uint8Array(16);
-        expect(vfs.read(fd, out, 0)).toBe(8);
-        expect([...out.subarray(0, 8)]).toEqual([...enc("Jello"), 0, 0, 0x21]);
-        expect(vfs.seek(fd, 1, 0)).toBe(0);
-        expect(vfs.read(fd, out.subarray(0, 2), -1)).toBe(2);
-        expect(dec(out.subarray(0, 2))).toBe("el");
-        expect(vfs.setLength(fd, 2)).toBe(0);
-        expect(vfs.read(fd, out, 0)).toBe(2);
+        assert.equal(vfs.read(fd, out, 0), 8);
+        assert.deepEqual([...out.subarray(0, 8)], [...enc("Jello"), 0, 0, 0x21]);
+        assert.equal(vfs.seek(fd, 1, 0), 0);
+        assert.equal(vfs.read(fd, out.subarray(0, 2), -1), 2);
+        assert.equal(dec(out.subarray(0, 2)), "el");
+        assert.equal(vfs.setLength(fd, 2), 0);
+        assert.equal(vfs.read(fd, out, 0), 2);
     });
 
     test("errno results", () => {
         const vfs = new Vfs();
-        expect(vfs.open(ROOT_FD, "missing", O.read)).toBe(-2);
-        expect(vfs.open(ROOT_FD, "a/b", O.write | O.create)).toBe(-2);
+        assert.equal(vfs.open(ROOT_FD, "missing", O.read), -2);
+        assert.equal(vfs.open(ROOT_FD, "a/b", O.write | O.create), -2);
         writeFile(vfs, "file", "x");
-        expect(vfs.open(ROOT_FD, "file", O.write | O.create | O.exclusive)).toBe(-17);
-        expect(vfs.open(ROOT_FD, "file/x", O.write | O.create)).toBe(-20);
-        expect(vfs.open(ROOT_FD, "file", O.read | O.directory)).toBe(-20);
-        expect(vfs.mkdir(ROOT_FD, "d/e", false)).toBe(-2);
-        expect(vfs.mkdir(ROOT_FD, "d/e", true)).toBe(0);
-        expect(vfs.mkdir(ROOT_FD, "d/e", true)).toBe(1);
-        expect(vfs.mkdir(ROOT_FD, "d", false)).toBe(-17);
-        expect(vfs.mkdir(ROOT_FD, "file", true)).toBe(-20);
-        expect(vfs.open(ROOT_FD, "d", O.read)).toBe(-21);
-        expect(vfs.remove(ROOT_FD, "d", true)).toBe(-39);
-        expect(vfs.remove(ROOT_FD, "d", false)).toBe(-21);
-        expect(vfs.remove(ROOT_FD, "file", true)).toBe(-20);
-        expect(vfs.read(999, new Uint8Array(1), 0)).toBe(-9);
+        assert.equal(vfs.open(ROOT_FD, "file", O.write | O.create | O.exclusive), -17);
+        assert.equal(vfs.open(ROOT_FD, "file/x", O.write | O.create), -20);
+        assert.equal(vfs.open(ROOT_FD, "file", O.read | O.directory), -20);
+        assert.equal(vfs.mkdir(ROOT_FD, "d/e", false), -2);
+        assert.equal(vfs.mkdir(ROOT_FD, "d/e", true), 0);
+        assert.equal(vfs.mkdir(ROOT_FD, "d/e", true), 1);
+        assert.equal(vfs.mkdir(ROOT_FD, "d", false), -17);
+        assert.equal(vfs.mkdir(ROOT_FD, "file", true), -20);
+        assert.equal(vfs.open(ROOT_FD, "d", O.read), -21);
+        assert.equal(vfs.remove(ROOT_FD, "d", true), -39);
+        assert.equal(vfs.remove(ROOT_FD, "d", false), -21);
+        assert.equal(vfs.remove(ROOT_FD, "file", true), -20);
+        assert.equal(vfs.read(999, new Uint8Array(1), 0), -9);
         const ro = vfs.open(ROOT_FD, "file", O.read);
-        expect(vfs.write(ro, enc("x"), 0)).toBe(-9);
+        assert.equal(vfs.write(ro, enc("x"), 0), -9);
     });
 
     test("paths resolve against the open directory and clamp at the root", () => {
@@ -112,10 +114,10 @@ describe("Vfs", () => {
         vfs.mkdir(ROOT_FD, "a/b", true);
         const b = vfs.open(ROOT_FD, "./a//b/", O.read | O.directory);
         writeFile(vfs, "a/b/f", "in b");
-        expect(readFile(vfs, "/a/b/f")).toBe("in b");
+        assert.equal(readFile(vfs, "/a/b/f"), "in b");
         const fd = vfs.open(b, "../../../a/b/f", O.read);
-        expect(fd).toBeGreaterThan(0);
-        expect(vfs.stat(b, "f")).toMatchObject({ kind: "file", size: 4 });
+        assert.ok(fd > 0);
+        assert.partialDeepStrictEqual(vfs.stat(b, "f"), { kind: "file", size: 4 });
     });
 
     test("rename moves trees and keeps open handles working", () => {
@@ -123,17 +125,17 @@ describe("Vfs", () => {
         vfs.mkdir(ROOT_FD, "src/sub", true);
         writeFile(vfs, "src/sub/f", "data");
         const sub = vfs.open(ROOT_FD, "src/sub", O.read | O.directory);
-        expect(vfs.rename(ROOT_FD, "src", ROOT_FD, "dst", true)).toBe(0);
-        expect(readFile(vfs, "src/sub/f")).toBe(-2);
-        expect(readFile(vfs, "dst/sub/f")).toBe("data");
-        expect(vfs.stat(sub, "f")).toMatchObject({ size: 4 });
+        assert.equal(vfs.rename(ROOT_FD, "src", ROOT_FD, "dst", true), 0);
+        assert.equal(readFile(vfs, "src/sub/f"), -2);
+        assert.equal(readFile(vfs, "dst/sub/f"), "data");
+        assert.partialDeepStrictEqual(vfs.stat(sub, "f"), { size: 4 });
 
         writeFile(vfs, "x", "x");
         writeFile(vfs, "y", "y");
-        expect(vfs.rename(ROOT_FD, "x", ROOT_FD, "y", false)).toBe(-17);
-        expect(vfs.rename(ROOT_FD, "x", ROOT_FD, "y", true)).toBe(0);
-        expect(readFile(vfs, "y")).toBe("x");
-        expect(vfs.rename(ROOT_FD, "dst", ROOT_FD, "dst/sub/inside", true)).toBe(-22);
+        assert.equal(vfs.rename(ROOT_FD, "x", ROOT_FD, "y", false), -17);
+        assert.equal(vfs.rename(ROOT_FD, "x", ROOT_FD, "y", true), 0);
+        assert.equal(readFile(vfs, "y"), "x");
+        assert.equal(vfs.rename(ROOT_FD, "dst", ROOT_FD, "dst/sub/inside", true), -22);
     });
 
     test("readdir pages entries through a small buffer", () => {
@@ -145,7 +147,7 @@ describe("Vfs", () => {
         const buf = new Uint8Array(7);
         for (let reset = true; ; reset = false) {
             const n = vfs.readdir(fd, reset, buf);
-            expect(n).toBeGreaterThanOrEqual(0);
+            assert.ok(n >= 0);
             if (n === 0) break;
             for (let i = 0; i < n;) {
                 const len = buf[i + 1]! | (buf[i + 2]! << 8);
@@ -153,8 +155,8 @@ describe("Vfs", () => {
                 i += 3 + len;
             }
         }
-        expect(seen).toEqual(["f:a", "f:b", "f:ccc", "d:zdir"]);
-        expect(vfs.readdir(fd, true, new Uint8Array(2))).toBe(-22);
+        assert.deepEqual(seen, ["f:a", "f:b", "f:ccc", "d:zdir"]);
+        assert.equal(vfs.readdir(fd, true, new Uint8Array(2)), -22);
     });
 });
 
@@ -165,8 +167,8 @@ describe("persistence", () => {
         const fd = vfs.open(ROOT_FD, "f", O.write | O.create);
         for (let i = 0; i < 100; i++) vfs.write(fd, enc(String(i % 10)), -1);
         await vfs.flush();
-        expect(log.filter((l) => l === "write /f").length).toBeLessThanOrEqual(2);
-        expect(dec(files.get("/f"))?.length).toBe(100);
+        assert.ok(log.filter((l) => l === "write /f").length <= 2);
+        assert.equal(dec(files.get("/f"))?.length, 100);
     });
 
     test("removes are not reordered past later creates", async () => {
@@ -177,16 +179,16 @@ describe("persistence", () => {
         await vfs.flush();
 
         // Rename `a` away, then recreate `a` with different contents before anything persists.
-        expect(vfs.rename(ROOT_FD, "a", ROOT_FD, "b", true)).toBe(0);
+        assert.equal(vfs.rename(ROOT_FD, "a", ROOT_FD, "b", true), 0);
         vfs.mkdir(ROOT_FD, "a", false);
         writeFile(vfs, "a/new", "new");
         writeFile(vfs, "tmp", "t");
         vfs.rename(ROOT_FD, "tmp", ROOT_FD, "a/new", true);
         await vfs.flush();
 
-        expect([...files.keys()].sort()).toEqual(["/a/new", "/b/old"]);
-        expect(dec(files.get("/a/new"))).toBe("t");
-        expect(dirs.has("/a")).toBe(true);
+        assert.deepEqual([...files.keys()].sort(), ["/a/new", "/b/old"]);
+        assert.equal(dec(files.get("/a/new")), "t");
+        assert.equal(dirs.has("/a"), true);
     });
 
     test("a fresh mount loads what was persisted", async () => {
@@ -199,8 +201,8 @@ describe("persistence", () => {
 
         const second = new Vfs(store);
         await second.load();
-        expect(readFile(second, "kv/ns/key")).toBe("value");
-        expect(second.stat(ROOT_FD, "empty")).toMatchObject({ kind: "dir" });
+        assert.equal(readFile(second, "kv/ns/key"), "value");
+        assert.partialDeepStrictEqual(second.stat(ROOT_FD, "empty"), { kind: "dir" });
     });
 });
 
@@ -234,7 +236,7 @@ function buildFixture(): Uint8Array | null {
 
 const wasm = buildFixture();
 
-describe.skipIf(!wasm)("std.Io through zx.Io.Web (needs zig on PATH)", async () => {
+describe("std.Io through zx.Io.Web (needs zig on PATH)", { skip: !wasm }, async () => {
     const { store, files } = memoryStore();
     const vfs = new Vfs(store);
     let memory: WebAssembly.Memory;
@@ -244,24 +246,25 @@ describe.skipIf(!wasm)("std.Io through zx.Io.Web (needs zig on PATH)", async () 
     const ex = instance.exports as Record<string, (() => number)> & { memory: WebAssembly.Memory };
     memory = ex.memory;
 
-    const run = (name: string) => {
-        const rc = ex[name]!();
+    const run = async (name: string) => {
+        // With JSPI, the fs imports suspend, so exports must be entered through `promising`.
+        const rc = Number(await (promising ? promising(ex[name]!) : ex[name]!)());
         const err = rc === 0 ? "" : new TextDecoder().decode(
             new Uint8Array(memory.buffer, ex.errPtr!() >>> 0, ex.errLen!()),
         );
-        expect(err).toBe("");
+        assert.equal(err, "");
     };
 
     test("exports the marker the browser host mounts on", () => {
-        expect(ex.__zx_fs).toBeInstanceOf(WebAssembly.Global);
+        assert.ok(ex.__zx_fs instanceof WebAssembly.Global);
     });
 
     test("createFileAtomic + replace, read back, delete (what Kv.Fs does)", async () => {
-        run("atomicRoundtrip");
+        await run("atomicRoundtrip");
         await vfs.flush();
         // Temp files were renamed away; only the directories remain.
-        expect([...files.keys()].filter((p) => p.startsWith("/kv"))).toEqual([]);
-        expect(vfs.stat(ROOT_FD, "kv/ns")).toMatchObject({ kind: "dir" });
+        assert.deepEqual([...files.keys()].filter((p) => p.startsWith("/kv")), []);
+        assert.partialDeepStrictEqual(vfs.stat(ROOT_FD, "kv/ns"), { kind: "dir" });
     });
 
     test("Dir.iterate", () => run("iterate"));
@@ -269,9 +272,9 @@ describe.skipIf(!wasm)("std.Io through zx.Io.Web (needs zig on PATH)", async () 
     test("buffered File.Writer/Reader and seek", () => run("streaming"));
 
     test("relative dirs, stat and cross-dir rename persist", async () => {
-        run("relative");
+        await run("relative");
         await vfs.flush();
-        expect(dec(files.get("/rel/moved"))).toBe("abc");
-        expect(files.has("/rel/deep/f")).toBe(false);
+        assert.equal(dec(files.get("/rel/moved")), "abc");
+        assert.equal(files.has("/rel/deep/f"), false);
     });
 });

@@ -1,4 +1,5 @@
-import { afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
+import assert from "node:assert/strict";
+import { afterEach, before, describe, mock, test } from "node:test";
 import type { KVNamespace } from "./kv";
 import { createKvHandlers } from "./kv/extern";
 import * as idb from "./kv/indexdb";
@@ -13,7 +14,7 @@ const t0 = new Date("2026-01-01T00:00:00Z");
 
 function bytes(v: unknown): Uint8Array {
     if (typeof v === "string") return new TextEncoder().encode(v);
-    expect(v).toBeInstanceOf(Uint8Array);
+    assert.ok(v instanceof Uint8Array);
     return v as Uint8Array;
 }
 
@@ -93,10 +94,16 @@ function installFakeIndexedDB() {
     return { raw: (k: string) => stores.get("kv")?.get(k), seed: (k: string, v: unknown) => stores.get("kv")!.set(k, v) };
 }
 
+/** Fakes `Date` at `date`; no argument restores the real clock. Timers stay real. */
+function setSystemTime(date?: Date) {
+    mock.timers.reset();
+    if (date) mock.timers.enable({ apis: ["Date"], now: date });
+}
+
 const storage = new MemoryStorage();
 let fakeIdb: ReturnType<typeof installFakeIndexedDB>;
 
-beforeAll(() => {
+before(() => {
     (globalThis as Record<string, unknown>).localStorage = storage;
     fakeIdb = installFakeIndexedDB();
 });
@@ -119,7 +126,7 @@ const backends: [string, Backend][] = [
     ["indexedDB", idb],
 ];
 
-describe.each(backends)("%s backend", (name, b) => {
+for (const [name, b] of backends) describe(`${name} backend`, () => {
     const names = async (prefix?: string) =>
         ((await b.list(prefix === undefined ? undefined : { prefix })) as { keys: { name: string }[] }).keys
             .map((k) => k.name).sort();
@@ -130,21 +137,21 @@ describe.each(backends)("%s backend", (name, b) => {
         await b.put(`${name}:keep`, "v");
 
         setSystemTime(new Date(t0.getTime() + 9_999));
-        expect(await b.get(`${name}:ttl`)).toBe("v");
-        expect(await names(`${name}:`)).toEqual([`${name}:keep`, `${name}:ttl`]);
+        assert.equal(await b.get(`${name}:ttl`), "v");
+        assert.deepEqual(await names(`${name}:`), [`${name}:keep`, `${name}:ttl`]);
 
         setSystemTime(new Date(t0.getTime() + 10_000));
-        expect(await b.get(`${name}:ttl`)).toBeNull();
-        expect(await names(`${name}:`)).toEqual([`${name}:keep`]);
-        expect(await b.get(`${name}:keep`)).toBe("v");
+        assert.equal(await b.get(`${name}:ttl`), null);
+        assert.deepEqual(await names(`${name}:`), [`${name}:keep`]);
+        assert.equal(await b.get(`${name}:keep`), "v");
     });
 
     test("absolute expiration", async () => {
         setSystemTime(t0);
         await b.put(`${name}:abs`, "v", { expiration: t0.getTime() / 1000 + 5 });
-        expect(await b.get(`${name}:abs`)).toBe("v");
+        assert.equal(await b.get(`${name}:abs`), "v");
         setSystemTime(new Date(t0.getTime() + 5_000));
-        expect(await b.get(`${name}:abs`)).toBeNull();
+        assert.equal(await b.get(`${name}:abs`), null);
     });
 
     test("overwriting without a TTL clears the old expiry", async () => {
@@ -152,66 +159,66 @@ describe.each(backends)("%s backend", (name, b) => {
         await b.put(`${name}:re`, "a", { expirationTtl: 1 });
         await b.put(`${name}:re`, "b");
         setSystemTime(new Date(t0.getTime() + 60_000));
-        expect(await b.get(`${name}:re`)).toBe("b");
+        assert.equal(await b.get(`${name}:re`), "b");
     });
 
     test("binary values round-trip byte for byte", async () => {
         await b.put(`${name}:bin`, binary);
-        expect(bytes(await b.get(`${name}:bin`))).toEqual(binary);
+        assert.deepEqual(bytes(await b.get(`${name}:bin`)), binary);
 
         const big = new Uint8Array(100_000).map((_, i) => (i * 31) & 0xff);
         await b.put(`${name}:big`, big);
-        expect(bytes(await b.get(`${name}:big`))).toEqual(big);
+        assert.deepEqual(bytes(await b.get(`${name}:big`)), big);
     });
 
     test("stored bytes don't alias the caller's buffer", async () => {
         const src = new Uint8Array([1, 2, 3, 4, 5]);
         await b.put(`${name}:alias`, src.subarray(1, 4));
         src.fill(0);
-        expect(bytes(await b.get(`${name}:alias`))).toEqual(new Uint8Array([2, 3, 4]));
+        assert.deepEqual(bytes(await b.get(`${name}:alias`)), new Uint8Array([2, 3, 4]));
     });
 
     test("text stays text", async () => {
         await b.put(`${name}:txt`, "héllo ✓");
-        expect(await b.get(`${name}:txt`)).toBe("héllo ✓");
+        assert.equal(await b.get(`${name}:txt`), "héllo ✓");
     });
 });
 
 describe("legacy entries", () => {
     test("localStorage plain strings read as text that never expires", () => {
         storage.setItem("ziex-kv:default:old", "plain");
-        expect(ls.get("old")).toBe("plain");
-        expect(ls.list({ prefix: "old" }).keys).toEqual([{ name: "old" }]);
+        assert.equal(ls.get("old"), "plain");
+        assert.deepEqual(ls.list({ prefix: "old" }).keys, [{ name: "old" }]);
     });
 
     test("IndexedDB bare string rows read as text", async () => {
         await idb.put("seed", "x"); // opens the db
         fakeIdb.seed("default:old", "plain");
-        expect(await idb.get("old")).toBe("plain");
-        expect((await idb.list({ prefix: "old" })).keys).toEqual([{ name: "old" }]);
+        assert.equal(await idb.get("old"), "plain");
+        assert.deepEqual((await idb.list({ prefix: "old" })).keys, [{ name: "old" }]);
     });
 
     test("IndexedDB removes expired rows on read", async () => {
         setSystemTime(t0);
         await idb.put("gone", "v", { expirationTtl: 1 });
         setSystemTime(new Date(t0.getTime() + 2_000));
-        expect(await idb.get("gone")).toBeNull();
-        expect(fakeIdb.raw("default:gone")).toBeUndefined();
+        assert.equal(await idb.get("gone"), null);
+        assert.equal(fakeIdb.raw("default:gone"), undefined);
     });
 
     test("localStorage removes expired items on read", () => {
         setSystemTime(t0);
         ls.put("gone", "v", { expirationTtl: 1 });
         setSystemTime(new Date(t0.getTime() + 2_000));
-        expect(ls.list().keys).toEqual([]);
-        expect(storage.getItem("ziex-kv:default:gone")).toBeNull();
+        assert.deepEqual(ls.list().keys, []);
+        assert.equal(storage.getItem("ziex-kv:default:gone"), null);
     });
 });
 
 test("textOrBytes keeps a leading BOM and rejects invalid UTF-8", () => {
-    expect(bytes(textOrBytes(bom))).toEqual(bom);
-    expect(textOrBytes(binary)).toBeInstanceOf(Uint8Array);
-    expect(textOrBytes(new TextEncoder().encode("ok"))).toBe("ok");
+    assert.deepEqual(bytes(textOrBytes(bom)), bom);
+    assert.ok(textOrBytes(binary) instanceof Uint8Array);
+    assert.equal(textOrBytes(new TextEncoder().encode("ok")), "ok");
 });
 
 /** Drives the host ops the way `Kv.Wasm` does, against a real wasm memory. */
@@ -250,19 +257,19 @@ describe("host ops", () => {
         g.put("bin", binary);
         g.put("bom", bom);
         g.put("empty", new Uint8Array(0));
-        expect(g.get("bin")).toEqual(binary);
-        expect(g.get("bom")).toEqual(bom);
-        expect(g.get("empty")).toEqual(new Uint8Array(0));
-        expect(g.get("missing")).toBeNull();
+        assert.deepEqual(g.get("bin"), binary);
+        assert.deepEqual(g.get("bom"), bom);
+        assert.deepEqual(g.get("empty"), new Uint8Array(0));
+        assert.equal(g.get("missing"), null);
     });
 
     test("ttl from the guest expires the entry", () => {
         setSystemTime(t0);
         const g = guest({ default: ls });
         g.put("t", new TextEncoder().encode("v"), 3);
-        expect(g.get("t")).toEqual(new TextEncoder().encode("v"));
+        assert.deepEqual(g.get("t"), new TextEncoder().encode("v"));
         setSystemTime(new Date(t0.getTime() + 3_000));
-        expect(g.get("t")).toBeNull();
+        assert.equal(g.get("t"), null);
     });
 
     test("Cloudflare-style bindings get text or bytes and are read as arrayBuffer", () => {
@@ -286,9 +293,9 @@ describe("host ops", () => {
         const g = guest({ default: cf });
         g.put("txt", new TextEncoder().encode("hi"));
         g.put("bin", binary);
-        expect(seen[0]).toBe("hi");
-        expect(seen[1]).toBeInstanceOf(Uint8Array);
-        expect(g.get("bin")).toEqual(binary);
-        expect(types).toEqual(["arrayBuffer"]);
+        assert.equal(seen[0], "hi");
+        assert.ok(seen[1] instanceof Uint8Array);
+        assert.deepEqual(g.get("bin"), binary);
+        assert.deepEqual(types, ["arrayBuffer"]);
     });
 });

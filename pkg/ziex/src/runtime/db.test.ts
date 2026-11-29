@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -95,24 +96,24 @@ async function instantiate(wasm: Uint8Array, vfs: Vfs) {
 
 const wasm = buildFixture();
 
-describe.skipIf(!wasm)("zx.Db.Sqlite on the browser file system (needs zig on PATH)", () => {
+describe("zx.Db.Sqlite on the browser file system (needs zig on PATH)", { skip: !wasm }, () => {
     test("sqlite and libzigc add no host imports or exports", () => {
         const mod = new WebAssembly.Module(wasm!);
-        expect(WebAssembly.Module.imports(mod).every((i) => i.module === "__zx")).toBe(true);
-        expect(WebAssembly.Module.exports(mod).map((e) => e.name)).not.toContain("errno");
+        assert.equal(WebAssembly.Module.imports(mod).every((i) => i.module === "__zx"), true);
+        assert.ok(!WebAssembly.Module.exports(mod).map((e) => e.name).includes("errno"));
     });
 
     test("writes persist and a fresh mount reads them back", async () => {
         const { store, files } = mapStore();
         const first = new Vfs(store);
-        expect(await (await instantiate(wasm!, first))("write")).toBe("");
+        assert.equal(await (await instantiate(wasm!, first))("write"), "");
         await first.flush();
-        expect(files.get("/db/default.db")?.length).toBeGreaterThan(0);
+        assert.ok(files.get("/db/default.db")?.length > 0);
         // Exclusive WAL is checkpointed and removed on close; no journal files are left.
-        expect([...files.keys()].filter((p) => p !== "/db/default.db")).toEqual([]);
+        assert.deepEqual([...files.keys()].filter((p) => p !== "/db/default.db"), []);
 
         const second = new Vfs(store);
         await second.load();
-        expect(await (await instantiate(wasm!, second))("read")).toBe("");
+        assert.equal(await (await instantiate(wasm!, second))("read"), "");
     }, 120_000);
 });

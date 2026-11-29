@@ -1,6 +1,9 @@
 export class ProcExit extends Error {
-    constructor(public readonly code: number) {
+    readonly code: number;
+
+    constructor(code: number) {
         super(`proc_exit(${code})`);
+        this.code = code;
     }
 }
 
