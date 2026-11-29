@@ -1,25 +1,25 @@
 name: Site Build
 
-# Builds the site once per runtime and uploads it as `site-<runtime>`.
-# E2E and deploy jobs download these instead of rebuilding.
+# Debug-builds the site once per target and uploads it as `site-<target>`.
+# E2E jobs download these instead of rebuilding. Node modules auto-install during `zig build`.
 
 on:
   workflow_call:
     inputs:
-      runtimes:
-        description: 'JSON array of runtimes to build (native, edge)'
+      targets:
+        description: 'JSON array of zig targets to build (x86_64-linux, wasm32-wasi)'
         required: false
         type: string
-        default: '["native","edge"]'
+        default: '["x86_64-linux","wasm32-wasi"]'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    name: Build (${{ matrix.runtime }})
+    name: Build (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
-        runtime: ${{ fromJSON(inputs.runtimes) }}
+        target: ${{ fromJSON(inputs.targets) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,29 +31,15 @@ jobs:
           cache-size-limit: 0
           use-tool-cache: true
 
-      - name: Install Node Dependencies
+      # An explicit target builds for a baseline CPU, so the binary runs on other runners.
+      - name: Build
         working-directory: site
-        run: npm ci
-
-      # `zig build serve` build in debug (release takes ~2x longer), without starting the server.
-      # Baseline CPU: the binary runs on other runners (native CPU features crash there).
-      - name: Build (native)
-        if: matrix.runtime == 'native'
-        working-directory: site
-        run: zig build '-Dziex-config=.{.command=.serve}' -Dcpu=baseline --prefix zig-out
-
-      - name: Build (edge)
-        if: matrix.runtime == 'edge'
-        working-directory: site
-        run: npx wrangler deploy --dry-run --outdir .wrangler-artifact --assets ./zig-out/static
+        run: zig build -Dtarget=${{ matrix.target }} --prefix zig-out
 
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
-          name: site-${{ matrix.runtime }}
-          path: |
-            ./site/zig-out
-            ./site/.wrangler-artifact
-          include-hidden-files: true
+          name: site-${{ matrix.target }}
+          path: ./site/zig-out
           if-no-files-found: error
           retention-days: 1

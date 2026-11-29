@@ -30,15 +30,15 @@ on:
         type: string
         default: ''
       prebuilt:
-        description: 'The caller already ran site-build.yml; reuse its `site-<runtime>` artifacts'
+        description: 'The caller already ran site-build.yml; reuse its `site-<target>` artifacts'
         required: false
         type: boolean
         default: false
-      runtimes:
-        description: 'JSON array of runtimes (native, edge); ignored when base_url is set'
+      targets:
+        description: 'JSON array of zig targets (x86_64-linux, wasm32-wasi); ignored when base_url is set'
         required: false
         type: string
-        default: '["native","edge"]'
+        default: '["x86_64-linux","wasm32-wasi"]'
       browsers:
         description: 'JSON array of Playwright browsers (chromium, firefox, webkit)'
         required: false
@@ -55,54 +55,49 @@ jobs:
     if: ${{ !inputs.base_url && !inputs.prebuilt }}
     uses: ./.github/workflows/site-build.yml
     with:
-      runtimes: ${{ inputs.runtimes || '["native","edge"]' }}
+      targets: ${{ inputs.targets || '["x86_64-linux","wasm32-wasi"]' }}
 
   e2e:
     needs: build
     # Runs when `build` succeeded or was skipped (prebuilt / base_url).
     if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: ubuntu-latest
-    name: E2E (${{ matrix.runtime }}, ${{ matrix.browser }}, ${{ matrix.shard }}/3)
+    name: E2E (${{ matrix.target }}, ${{ matrix.browser }}, ${{ matrix.shard }}/3)
     strategy:
       fail-fast: false
       matrix:
-        runtime: ${{ fromJSON(inputs.base_url && '["native"]' || inputs.runtimes || '["native","edge"]') }}
+        # `remote` = the deployed site at base_url.
+        target: ${{ fromJSON(inputs.base_url && '["remote"]' || inputs.targets || '["x86_64-linux","wasm32-wasi"]') }}
         browser: ${{ fromJSON(inputs.browsers || '["chromium"]') }}
         shard: [1, 2, 3]
     env:
       CI: true
       BASE_URL: ${{ inputs.base_url }}
-      E2E_RUNTIME: ${{ matrix.runtime }}
+      # wasm32-wasi is served through workerd (the edge runtime)
+      E2E_RUNTIME: ${{ matrix.target == 'wasm32-wasi' && 'edge' || 'native' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
 
       - name: Download build
         if: ${{ !inputs.base_url }}
         uses: actions/download-artifact@v4
         with:
-          name: site-${{ matrix.runtime }}
-          path: ./site
+          name: site-${{ matrix.target }}
+          path: ./site/zig-out
 
       - name: Prepare native server
-        if: ${{ !inputs.base_url && matrix.runtime == 'native' }}
+        if: ${{ !inputs.base_url && matrix.target != 'wasm32-wasi' }}
         run: |
           chmod +x site/zig-out/bin/*
           echo "E2E_SERVER_COMMAND=cd site && ZIEX_ROOT_DIR=zig-out PORT=3000 ./zig-out/bin/ziex_dev" >> "$GITHUB_ENV"
 
       - name: Prepare edge server
-        if: ${{ !inputs.base_url && matrix.runtime == 'edge' }}
+        if: ${{ !inputs.base_url && matrix.target == 'wasm32-wasi' }}
         run: |
-          cd site
-          npm ci
-          # Artifact is prebuilt: drop the custom build so wrangler doesn't recompile
-          sed -i '/"build": {/,/^\t},$/d' wrangler.jsonc
-          echo "E2E_SERVER_COMMAND=cd site && npx wrangler dev .wrangler-artifact/main.js --no-bundle --assets ./zig-out/static --port 8788 --ip 127.0.0.1" >> "$GITHUB_ENV"
+          # The wasm is prebuilt: drop wrangler's custom build so it doesn't recompile
+          sed -i '/"build": {/,/^\t},$/d' site/wrangler.jsonc
+          echo "E2E_SERVER_COMMAND=cd site && npx -y wrangler@4 dev --port 8788 --ip 127.0.0.1" >> "$GITHUB_ENV"
 
       - name: Install E2E Dependencies
         working-directory: test/e2e
@@ -120,6 +115,6 @@ jobs:
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: ${{ inputs.report_name || 'playwright-report' }}-${{ matrix.runtime }}-${{ matrix.browser }}-${{ matrix.shard }}
+          name: ${{ inputs.report_name || 'playwright-report' }}-${{ matrix.target }}-${{ matrix.browser }}-${{ matrix.shard }}
           path: test/e2e/playwright-report/
           retention-days: 30

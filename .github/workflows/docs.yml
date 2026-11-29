@@ -39,9 +39,6 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Install Node Dependencies
-        run: cd site && npm ci
-
       - name: Build Site
         run: cd site && zig build zx -- build --static
 
@@ -50,12 +47,12 @@ jobs:
         with:
           path: ./site/dist
 
-  # Native + edge built once; reused by e2e and Deploy (Edge).
+  # Debug builds per target, shared by the e2e jobs below.
   build:
     name: Build
     uses: ./.github/workflows/site-build.yml
 
-  # Gates deploy: chromium on both runtimes.
+  # Gates deploy: chromium on every target.
   pre_deploy:
     name: Pre-deploy
     needs: build
@@ -71,7 +68,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       prebuilt: true
-      runtimes: '["native"]'
+      targets: '["x86_64-linux"]'
       browsers: '["firefox","webkit"]'
       report_name: playwright-report-cross-browser
 
@@ -186,20 +183,47 @@ jobs:
       # - name: Connect to npm network
       #   run: docker network connect npm ziex.dev || true
 
+  # Release worker for Deploy (Edge); runs alongside the e2e builds.
+  build_edge:
+    runs-on: ubuntu-latest
+    name: Build (Edge)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+          cache-size-limit: 0
+          use-tool-cache: true
+
+      - name: Build Edge bundle artifact
+        run: cd site && npx -y wrangler@4 deploy --dry-run --outdir .wrangler-artifact --assets ./zig-out/static
+
+      - name: Upload Edge build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-build-artifact
+          path: |
+            ./site/.wrangler-artifact
+            ./site/zig-out/static
+          include-hidden-files: true
+          retention-days: 1
+
   deploy_edge:
     environment:
       name: edge
       url: https://site.ziex.workers.dev
     runs-on: ubuntu-latest
     name: Deploy (Edge)
-    needs: [build, pre_deploy]
+    needs: [build_edge, pre_deploy]
     steps:
       - uses: actions/checkout@v4
 
       - name: Download Edge build artifact
         uses: actions/download-artifact@v4
         with:
-          name: site-edge
+          name: edge-build-artifact
           path: ./site
 
       - name: Disable custom build (artifact is prebuilt)
