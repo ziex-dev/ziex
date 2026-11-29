@@ -47,30 +47,12 @@ jobs:
         with:
           path: ./site/dist
 
-  # Debug builds per target, shared by the e2e jobs below.
-  build:
-    name: Build
-    uses: ./.github/workflows/site-build.yml
-
-  # Gates deploy: chromium on every target.
+  # Builds every target and runs all browsers; gates both deploys.
   pre_deploy:
     name: Pre-deploy
-    needs: build
     uses: ./.github/workflows/e2e.yml
     with:
-      prebuilt: true
       report_name: playwright-report-pre-deploy
-
-  # Firefox/WebKit run alongside but don't block deploy.
-  cross_browser:
-    name: Cross-browser
-    needs: build
-    uses: ./.github/workflows/e2e.yml
-    with:
-      prebuilt: true
-      targets: '["x86_64-linux"]'
-      browsers: '["firefox","webkit"]'
-      report_name: playwright-report-cross-browser
 
   deploy_ssg:
     environment:
@@ -102,6 +84,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       base_url: ${{ needs.deploy_ssg.outputs.page_url }}
+      browsers: '["chromium"]'
       report_name: playwright-report-post-deploy
 
   build_ssr:

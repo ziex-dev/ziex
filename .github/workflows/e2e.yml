@@ -29,11 +29,6 @@ on:
         required: false
         type: string
         default: ''
-      prebuilt:
-        description: 'The caller already ran site-build.yml; reuse its `site-<target>` artifacts'
-        required: false
-        type: boolean
-        default: false
       targets:
         description: 'JSON array of zig targets (x86_64-linux, wasm32-wasi); ignored when base_url is set'
         required: false
@@ -43,7 +38,7 @@ on:
         description: 'JSON array of Playwright browsers (chromium, firefox, webkit)'
         required: false
         type: string
-        default: '["chromium"]'
+        default: '["chromium","firefox","webkit"]'
       report_name:
         description: 'Name for the Playwright report artifact'
         required: false
@@ -52,14 +47,14 @@ on:
 
 jobs:
   build:
-    if: ${{ !inputs.base_url && !inputs.prebuilt }}
+    if: ${{ !inputs.base_url }}
     uses: ./.github/workflows/site-build.yml
     with:
       targets: ${{ inputs.targets || '["x86_64-linux","wasm32-wasi"]' }}
 
   e2e:
     needs: build
-    # Runs when `build` succeeded or was skipped (prebuilt / base_url).
+    # Runs when `build` succeeded or was skipped (base_url).
     if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: ubuntu-latest
     name: E2E (${{ matrix.target }}, ${{ matrix.browser }}, ${{ matrix.shard }}/3)
@@ -68,8 +63,14 @@ jobs:
       matrix:
         # `remote` = the deployed site at base_url.
         target: ${{ fromJSON(inputs.base_url && '["remote"]' || inputs.targets || '["x86_64-linux","wasm32-wasi"]') }}
-        browser: ${{ fromJSON(inputs.browsers || '["chromium"]') }}
+        browser: ${{ fromJSON(inputs.browsers || '["chromium","firefox","webkit"]') }}
         shard: [1, 2, 3]
+        # Browser behaviour doesn't depend on the server runtime: Firefox/WebKit run on native only.
+        exclude:
+          - target: wasm32-wasi
+            browser: firefox
+          - target: wasm32-wasi
+            browser: webkit
     env:
       CI: true
       BASE_URL: ${{ inputs.base_url }}
