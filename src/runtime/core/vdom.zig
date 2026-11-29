@@ -131,6 +131,30 @@ pub fn firstDomNodeIdFrom(siblings: []const *VNode) ?u64 {
     return null;
 }
 
+/// Where an insert right after a vnode lands in the DOM.
+pub const After = union(enum) {
+    before: u64,
+    /// Nothing follows within the enclosing DOM element.
+    append,
+    /// A fragment ran out: keep looking after it.
+    open,
+};
+
+/// What follows `target` in the DOM, climbing out of enclosing fragments.
+/// Null: `target` is not under `node`.
+pub fn domNodeAfter(node: *const VNode, target: u64) ?After {
+    for (node.children.items, 0..) |child, i| {
+        if (child.id != target) {
+            const after = domNodeAfter(child, target) orelse continue;
+            if (after != .open) return after;
+        }
+        if (firstDomNodeIdFrom(node.children.items[i + 1 ..])) |id| return .{ .before = id };
+        const fragment = node.component == .element and node.component.element.tag == .fragment;
+        return if (fragment) .open else .append;
+    }
+    return null;
+}
+
 /// DOM changes from one diff. Slices live in the diff's scratch allocator; vnodes
 /// handed over (`placement`, `replace`) belong to the tree's allocator.
 pub const Patch = union(enum) {

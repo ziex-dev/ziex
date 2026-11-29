@@ -604,3 +604,28 @@ test "first dom node descends into nested fragments" {
     const text_id = outer.children.items[1].children.items[0].id;
     try testing.expectEqual(@as(?u64, text_id), zx.util.vdom.firstDomNodeId(outer));
 }
+
+test "domNodeAfter: stops at the enclosing element" {
+    const allocator = testing.allocator;
+
+    // <div>{for}<div>{for}{if}</div>{/for}{if}<p/></div>: an insert into the
+    // inner `{if}` must append to the inner <div>, not land before the outer <p>.
+    const empty_if = zx.Component{ .element = .{ .tag = .fragment } };
+    const inner_for = zx.Component{ .element = .{ .tag = .fragment, .children = &.{empty_if} } };
+    const column = zx.Component{ .element = .{ .tag = .div, .children = &.{inner_for} } };
+    const outer_for = zx.Component{ .element = .{ .tag = .fragment, .children = &.{column} } };
+    const trailing = zx.Component{ .element = .{ .tag = .p } };
+    const root = zx.Component{ .element = .{ .tag = .div, .children = &.{ outer_for, trailing } } };
+
+    var tree = VDOMTree.init(allocator, root);
+    defer tree.deinit(allocator);
+
+    const column_vnode = tree.vtree.children.items[0].children.items[0];
+    const if_vnode = column_vnode.children.items[0].children.items[0];
+    try testing.expectEqual(zx.util.vdom.After.append, zx.util.vdom.domNodeAfter(tree.vtree, if_vnode.id).?);
+
+    // Climbing out of a fragment within the same element finds the next sibling.
+    const outer_for_vnode = tree.vtree.children.items[0];
+    const trailing_vnode = tree.vtree.children.items[1];
+    try testing.expectEqual(zx.util.vdom.After{ .before = trailing_vnode.id }, zx.util.vdom.domNodeAfter(tree.vtree, outer_for_vnode.id).?);
+}

@@ -466,21 +466,10 @@ fn exclusiveIn(node: *const VNode, target: u64, dom: ?u64) ??u64 {
 fn findFragmentInsertReference(client: anytype, fragment_id: u64) ?u64 {
     var trees = client.vtrees.valueIterator();
     while (trees.next()) |tree| {
-        if (domNodeAfter(tree.vtree, fragment_id)) |after| return after;
-    }
-    return null;
-}
-
-/// Outer null: `target` is not under `node`. Inner null: nothing follows it inside
-/// `node`'s DOM range, so it ends the enclosing DOM element.
-fn domNodeAfter(node: *const VNode, target: u64) ??u64 {
-    for (node.children.items, 0..) |child, i| {
-        if (child.id != target) {
-            const after = domNodeAfter(child, target) orelse continue;
-            // Found inside an element, or something after it there: settled.
-            if (after != null or !isFragment(child.component)) return after;
-        }
-        return vdom.firstDomNodeIdFrom(node.children.items[i + 1 ..]);
+        if (vdom.domNodeAfter(tree.vtree, fragment_id)) |after| return switch (after) {
+            .before => |id| id,
+            .append, .open => null,
+        };
     }
     return null;
 }
