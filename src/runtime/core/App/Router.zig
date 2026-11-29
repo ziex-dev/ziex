@@ -625,13 +625,12 @@ fn dispatch(
         );
 
         switch (page_result) {
-            .action_handled => |r| return stateReply(http, r.body),
-            .action_not_found => {
-                http.resSetStatus(400);
-                http.resSetBody("No action handler registered for this route");
+            .handled => |r| return stateReply(http, r.body),
+            .handler_not_found => {
+                http.resSetStatus(404);
+                http.resSetBody("No server action or event registered under this id");
                 return .response_ready;
             },
-            .event_handled => |r| return stateReply(http, r.body),
             .stale => {
                 http.resSetStatus(409);
                 return .response_ready;
@@ -639,11 +638,6 @@ fn dispatch(
             .stale_native => {
                 http.resSetStatus(303);
                 http.resHeaderSet("Location", request.pathname);
-                return .response_ready;
-            },
-            .event_not_found => {
-                http.resSetStatus(404);
-                http.resSetBody("No server event handler registered for this route");
                 return .response_ready;
             },
             .page_error => |err| return errorOutcome(opts, err),

@@ -59,7 +59,7 @@ export function claimText(text: string, create: () => Text): Text {
 // The server adds this field for no-JS submits; the client tree has no vnode for it.
 function isActionField(n: Node): boolean {
     return n.nodeType === ELEMENT_NODE && (n as Element).localName === "input" &&
-        (n as Element).getAttribute("name") === "__$action";
+        (n as Element).getAttribute("name") === "__$handler-id";
 }
 
 function peek(): Node | null {

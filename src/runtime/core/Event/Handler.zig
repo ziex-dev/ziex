@@ -24,10 +24,11 @@ pub const ActionReset = enum {
 };
 
 pub const Constants = struct {
-    pub const action_form_name = "__$action";
-    pub const states_form_name = "__$states";
-    pub const action_header_name = "x-action";
-    pub const event_header_name = "x-event";
+    /// Header naming the server action or event a request runs.
+    pub const handler_id = "handler-id";
+    /// The same id as a form field (native posts); prefixed so it can't clash with app fields.
+    pub const handler_id_field = "__$" ++ handler_id;
+    pub const states_field = "__$states";
 };
 
 pub const Bound = struct {
@@ -72,7 +73,7 @@ pub fn applyChanges(bound_states: []const Bound, body: []const u8) !void {
 
 /// Opaque context stored per-request when bound states need round-tripping.
 pub const Context = struct {
-    handler_id: u32 = 0,
+    handler_id: u64 = 0,
     bound_states: []const Bound,
     /// When false (state-only handlers), event value is omitted from the payload.
     send_event_value: bool = true,
@@ -85,8 +86,8 @@ context: *anyopaque,
 action_fn: ?*const fn (*zx.server.Action) void = null,
 /// Server-side handler; takes *ServerEventContext so the wrapper can set state.
 server_event_fn: ?*const fn (*zx.server.Event) void = null,
-/// Server handlers: the registry id (`zx.server.handlers.id`). Others: the attribute site id.
-handler_id: u32 = 0,
+/// Server handlers: `zx.server.handlers.id`, build and key. Others: the attribute site id.
+handler_id: u64 = 0,
 /// States to serialize/deserialize for server event round-trips.
 bound_states: []const Bound = &.{},
 /// Stable, unique id for this handler/action instance, derived from the parent
@@ -490,7 +491,7 @@ fn finalizeServer(
     alloc: Allocator,
     comptime wrap_fn: *const fn (*zx.server.Event) void,
     bound_states: []const Bound,
-    handler_id: u32,
+    handler_id: u64,
 ) Self {
     const ctx = alloc.create(Context) catch @panic("OOM");
     ctx.* = .{ .handler_id = handler_id, .bound_states = bound_states };
@@ -516,14 +517,14 @@ pub fn actionHandler(ctx: *anyopaque, event: zx.client.Event) void {
     if (!is_wasm) return;
     event.preventDefault();
     const target = serverTarget(ctx);
-    sendToServer(Constants.action_header_name, target, null);
+    sendToServer(.action, target, null);
 }
 
 fn eventHandler(ctx: *anyopaque, event: zx.client.Event) void {
     if (comptime (!is_wasm)) return;
     event.preventDefault();
     const target = serverTarget(ctx);
-    sendToServer(Constants.event_header_name, target, if (target.send_event_value) event.value() else null);
+    sendToServer(.event, target, if (target.send_event_value) event.value() else null);
 }
 
 /// What a server event/action handler sends. Stateless handlers have no `Context`.
@@ -535,26 +536,25 @@ fn serverTarget(ctx: *anyopaque) Context {
 
 /// POST bound states (and, for events, the event value) to the current page;
 /// the reply carries the states the server changed.
-fn sendToServer(header_name: []const u8, target: Context, event_value: ?[]const u8) void {
-    const is_event = std.mem.eql(u8, header_name, Constants.event_header_name);
+fn sendToServer(kind: handlers.Kind, target: Context, event_value: ?[]const u8) void {
     var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
     defer arena.deinit();
     const a = arena.allocator();
 
     const id = handlers.idString(target.handler_id);
     const headers = [_]zx.http.Header{
-        .{ .name = header_name, .value = &id },
+        .{ .name = Constants.handler_id, .value = &id },
         .{ .name = "Content-Type", .value = "application/json" },
     };
     var request: zx.http.Client.FetchOptions = .{ .url = "", .method = .POST, .headers = headers[0..1] };
     var page = pageClient();
 
     // Stateless actions only notify the server.
-    if (!is_event and target.bound_states.len == 0) return page.fetchThen(request, {}, reloadIfStale);
+    if (kind == .action and target.bound_states.len == 0) return page.fetchThen(request, {}, reloadIfStale);
 
     const states = encodeStates(a, target.bound_states) catch return;
     var aw = std.Io.Writer.Allocating.init(a);
-    const serialized = if (is_event)
+    const serialized = if (kind == .event)
         zxon.serialize(Payload{ .value = event_value, .states = states }, &aw.writer, .{})
     else
         zxon.serialize(states, &aw.writer, .{});

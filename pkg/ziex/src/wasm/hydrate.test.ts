@@ -132,7 +132,7 @@ test("rewrites text that differs on the client", () => {
 });
 
 test("skips and keeps the server action field", () => {
-    const field = el("input", [], { type: "hidden", name: "__$action" });
+    const field = el("input", [], { type: "hidden", name: "__$handler-id" });
     const input = el("input", [], { name: "title" });
     const form = el("form", [field, input]);
     island(form);

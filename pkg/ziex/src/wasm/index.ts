@@ -88,10 +88,12 @@ export class ZxBridge extends ZxBridgeCore {
      */
     submitForm(form: HTMLFormElement, actionId: string, states: string | null, fetchId: bigint): void {
         const formData = new FormData(form);
+        // The id goes in the header; the server-rendered field is for native posts only.
+        formData.delete('__$handler-id');
         if (states !== null) formData.append('__$states', states);
         fetch(window.location.href, {
             method: 'POST',
-            headers: { 'x-action': actionId },
+            headers: { 'handler-id': actionId },
             body: formData,
         })
         .then(async (response) => {

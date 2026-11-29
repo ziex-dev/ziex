@@ -31,9 +31,10 @@ pub const build_hex = std.fmt.comptimePrint("{x:0>8}", .{build_id});
 /// A handler id on the wire: `<build>-<key>`, each 8 lowercase hex digits.
 pub const IdString = [17]u8;
 
-pub fn idString(key: u32) IdString {
+/// Formats an `id`. It carries its build, so this needs no `app` module.
+pub fn idString(handler_id: u64) IdString {
     var out: IdString = undefined;
-    _ = std.fmt.bufPrint(&out, build_hex ++ "-{x:0>8}", .{key}) catch unreachable;
+    _ = std.fmt.bufPrint(&out, "{x:0>8}-{x:0>8}", .{ handler_id >> 32, @as(u32, @truncate(handler_id)) }) catch unreachable;
     return out;
 }
 
@@ -124,8 +125,13 @@ fn isFormData(comptime T: type) bool {
     return true;
 }
 
-/// The registered id of `handler`; a compile error when it is not registered.
-pub fn id(comptime handler: anytype) u32 {
+/// The id of `handler`: this build in the high half, its `key` in the low half.
+pub fn id(comptime handler: anytype) u64 {
+    return comptime @as(u64, build_id) << 32 | key(handler);
+}
+
+/// The registered key of `handler`; a compile error when it is not registered.
+pub fn key(comptime handler: anytype) u32 {
     return comptime find(fnOf(handler));
 }
 
@@ -144,26 +150,26 @@ fn find(comptime h: anytype) u32 {
         "(in a `@client` component's own .zx file when bound from one)");
 }
 
-/// The action registered under `handler_id`, if any.
-pub fn action(handler_id: u32) ?ActionFn {
+/// The action registered under `handler_key`, if any.
+pub fn action(handler_key: u32) ?ActionFn {
     @setEvalBranchQuota(1_000_000);
     inline for (modules) |m| {
         inline for (comptime @typeInfo(m[1]).@"struct".decl_names) |name| {
             if (comptime kind(@TypeOf(@field(m[1], name))) == .action) {
-                if (handler_id == comptime hash(m[0], name, @TypeOf(@field(m[1], name)))) return comptime actionFn(@field(m[1], name));
+                if (handler_key == comptime hash(m[0], name, @TypeOf(@field(m[1], name)))) return comptime actionFn(@field(m[1], name));
             }
         }
     }
     return null;
 }
 
-/// The event registered under `handler_id`, if any.
-pub fn event(handler_id: u32) ?EventFn {
+/// The event registered under `handler_key`, if any.
+pub fn event(handler_key: u32) ?EventFn {
     @setEvalBranchQuota(1_000_000);
     inline for (modules) |m| {
         inline for (comptime @typeInfo(m[1]).@"struct".decl_names) |name| {
             if (comptime kind(@TypeOf(@field(m[1], name))) == .event) {
-                if (handler_id == comptime hash(m[0], name, @TypeOf(@field(m[1], name)))) return comptime eventFn(@field(m[1], name));
+                if (handler_key == comptime hash(m[0], name, @TypeOf(@field(m[1], name)))) return comptime eventFn(@field(m[1], name));
             }
         }
     }

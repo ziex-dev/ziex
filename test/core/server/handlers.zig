@@ -25,7 +25,7 @@ const backends = [_]Backend{ .httpz, .std, .wasm };
 test "event > stateless handler" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", idStr(arena, events.onPing), try eventBody(arena, "hello", &.{}));
+            const res = try postJson(h, arena, "/events", idStr(arena, events.onPing), try eventBody(arena, "hello", &.{}));
             try expectEqual(@as(u16, 204), res.status);
             try expectEqualStrings("", res.body);
             try expectEqual(@as(u32, 1), events.calls.ping);
@@ -37,7 +37,7 @@ test "event > stateless handler" {
 test "event > null value" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", idStr(arena, events.onPing), try eventBody(arena, null, &.{}));
+            const res = try postJson(h, arena, "/events", idStr(arena, events.onPing), try eventBody(arena, null, &.{}));
             try expectEqual(@as(u16, 204), res.status);
             try expectEqual(@as(u32, 1), events.calls.ping);
             try expectEqual(@as(?[]const u8, null), events.calls.lastValue());
@@ -48,7 +48,7 @@ test "event > null value" {
 test "event > stateful round-trip" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, &.{ "41", "\"initial\"" }));
+            const res = try postJson(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, &.{ "41", "\"initial\"" }));
             try expectEqual(@as(u16, 200), res.status);
             try expectContentType(res, "application/json");
             try expectChanges(arena, res.body, &.{.{ 0, "42" }});
@@ -62,13 +62,13 @@ test "event > header id selects sibling" {
         fn run(h: *Harness, arena: Allocator) !void {
             const states = &.{ "41", "\"initial\"" };
 
-            const dec = try postEvent(h, arena, "/events", idStr(arena, events.onDec), try eventBody(arena, null, states));
+            const dec = try postJson(h, arena, "/events", idStr(arena, events.onDec), try eventBody(arena, null, states));
             try expectEqual(@as(u16, 200), dec.status);
             try expectChanges(arena, dec.body, &.{.{ 0, "40" }});
             try expectEqual(@as(u32, 0), events.calls.inc);
             try expectEqual(@as(u32, 1), events.calls.dec);
 
-            const inc = try postEvent(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, states));
+            const inc = try postJson(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, states));
             try expectEqual(@as(u16, 200), inc.status);
             try expectChanges(arena, inc.body, &.{.{ 0, "42" }});
             try expectEqual(@as(u32, 1), events.calls.inc);
@@ -80,7 +80,7 @@ test "event > header id selects sibling" {
 test "event > replies with changed states only" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", idStr(arena, events.onLabel), try eventBody(arena, "typed", &.{ "7", "\"initial\"" }));
+            const res = try postJson(h, arena, "/events", idStr(arena, events.onLabel), try eventBody(arena, "typed", &.{ "7", "\"initial\"" }));
             try expectEqual(@as(u16, 200), res.status);
             try expectChanges(arena, res.body, &.{.{ 1, "\"typed\"" }});
             try expectEqual(@as(u32, 1), events.calls.label);
@@ -92,7 +92,7 @@ test "event > replies with changed states only" {
 test "event > setting the same value is no change" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", idStr(arena, events.onLabel), try eventBody(arena, "initial", &.{ "7", "\"initial\"" }));
+            const res = try postJson(h, arena, "/events", idStr(arena, events.onLabel), try eventBody(arena, "initial", &.{ "7", "\"initial\"" }));
             try expectEqual(@as(u16, 204), res.status);
             try expectEqualStrings("", res.body);
             try expectEqual(@as(u32, 1), events.calls.label);
@@ -106,7 +106,7 @@ test "event > repeated dispatch" {
             var count: i32 = 0;
             for (1..4) |expected| {
                 const states = &.{ try arena.print("{d}", .{count}), "\"initial\"" };
-                const res = try postEvent(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, states));
+                const res = try postJson(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, states));
                 try expectEqual(@as(u16, 200), res.status);
                 const changes = try zxon.parse([]const zx.EventHandler.StateChange, arena, res.body, .{});
                 count = try zxon.parse(i32, arena, changes[0].value.bytes, .{});
@@ -120,9 +120,9 @@ test "event > repeated dispatch" {
 test "event > unknown id 404" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", &handlers.idString(0x123), try eventBody(arena, null, &.{}));
+            const res = try postJson(h, arena, "/events", &handlers.idString(thisBuild(0x123)), try eventBody(arena, null, &.{}));
             try expectEqual(@as(u16, 404), res.status);
-            try expectEqualStrings("No server event handler registered for this route", res.body);
+            try expectEqualStrings("No server action or event registered under this id", res.body);
             try expectNoEventCalls();
         }
     }.run);
@@ -132,7 +132,7 @@ test "event > id of another build or format is stale" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             for ([_][]const u8{ try otherBuildId(arena, events.onPing), "1234567", "not-a-number", "" }) |id| {
-                const res = try postEvent(h, arena, "/events", id, try eventBody(arena, null, &.{}));
+                const res = try postJson(h, arena, "/events", id, try eventBody(arena, null, &.{}));
                 try expectEqual(@as(u16, 409), res.status);
                 try expectEqualStrings("", res.body);
             }
@@ -146,10 +146,10 @@ test "event > bad body 404" {
         fn run(h: *Harness, arena: Allocator) !void {
             const id = idStr(arena, events.onPing);
 
-            const empty = try postEvent(h, arena, "/events", id, "");
+            const empty = try postJson(h, arena, "/events", id, "");
             try expectEqual(@as(u16, 404), empty.status);
 
-            const garbage = try postEvent(h, arena, "/events", id, "{not zxon");
+            const garbage = try postJson(h, arena, "/events", id, "{not zxon");
             try expectEqual(@as(u16, 404), garbage.status);
 
             try expectNoEventCalls();
@@ -162,11 +162,11 @@ test "event > ids dispatch from any page route" {
         fn run(h: *Harness, arena: Allocator) !void {
             const id = idStr(arena, events.onPing);
 
-            const other_page = try postEvent(h, arena, "/actions", id, try eventBody(arena, null, &.{}));
+            const other_page = try postJson(h, arena, "/actions", id, try eventBody(arena, null, &.{}));
             try expectEqual(@as(u16, 204), other_page.status);
             try expectEqual(@as(u32, 1), events.calls.ping);
 
-            const other_route = try postEvent(h, arena, "/events/other", id, try eventBody(arena, null, &.{}));
+            const other_route = try postJson(h, arena, "/events/other", id, try eventBody(arena, null, &.{}));
             try expectEqual(@as(u16, 204), other_route.status);
             try expectEqual(@as(u32, 2), events.calls.ping);
         }
@@ -179,7 +179,7 @@ test "event > handler re-exported from a .zig file" {
 
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postEvent(h, arena, "/events", idStr(arena, events.shared.onShared), try eventBody(arena, null, &.{}));
+            const res = try postJson(h, arena, "/events", idStr(arena, events.shared.onShared), try eventBody(arena, null, &.{}));
             try expectEqual(@as(u16, 204), res.status);
             try expectEqual(@as(u32, 1), events.shared.calls);
         }
@@ -187,7 +187,7 @@ test "event > handler re-exported from a .zig file" {
 }
 
 test "id > wire format" {
-    const id = handlers.idString(0xdeadbeef);
+    const id = handlers.idString(thisBuild(0xdeadbeef));
     try expectEqualStrings(handlers.build_hex ++ "-deadbeef", &id);
     try expectEqual(@as(?u32, 0xdeadbeef), handlers.parseId(&id));
     const malformed = [_][]const u8{
@@ -221,9 +221,9 @@ test "registry > kind by signature" {
 }
 
 test "registry > lookup by kind and id" {
-    try expect(handlers.action(handlers.id(actions.onProfile)) != null);
-    try expect(handlers.event(handlers.id(actions.onProfile)) == null);
-    try expect(handlers.event(handlers.id(events.onInc)) != null);
+    try expect(handlers.action(handlers.key(actions.onProfile)) != null);
+    try expect(handlers.event(handlers.key(actions.onProfile)) == null);
+    try expect(handlers.event(handlers.key(events.onInc)) != null);
     try expect(handlers.action(0) == null and handlers.event(0) == null);
 }
 
@@ -257,7 +257,7 @@ test "action > forms carry id" {
             try expectEqual(@as(u16, 200), res.status);
             try expect(std.mem.find(u8, res.body, "method=\"post\" enctype=\"multipart/form-data\"") != null);
             inline for (.{ actions.onProfile, actions.onGreet, actions.onAdd, actions.onDirect }) |s| {
-                const needle = try arena.print("name=\"__$action\" value=\"{s}\"", .{idStr(arena, s)});
+                const needle = try arena.print("name=\"__$handler-id\" value=\"{s}\"", .{idStr(arena, s)});
                 if (std.mem.find(u8, res.body, needle) == null) {
                     std.debug.print("missing `{s}` in:\n{s}\n", .{ needle, res.body });
                     return error.MissingActionId;
@@ -272,7 +272,7 @@ test "action > native multipart" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postMultipart(h, arena, "/actions", null, &.{
-                .{ "__$action", idStr(arena, actions.onProfile) },
+                .{ "__$handler-id", idStr(arena, actions.onProfile) },
                 .{ "name", "Ada Lovelace" },
                 .{ "age", "36" },
                 .{ "subscribe", "on" },
@@ -292,7 +292,7 @@ test "action > native multipart" {
 test "action > native urlencoded" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const body = try arena.print("__%24action={s}&name=Grace+Hopper&age=85", .{idStr(arena, actions.onProfile)});
+            const body = try arena.print("__%24handler-id={s}&name=Grace+Hopper&age=85", .{idStr(arena, actions.onProfile)});
             const res = try h.fetch(arena, .{
                 .method = .POST,
                 .path = "/actions",
@@ -314,7 +314,7 @@ test "action > direct typed attribute" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postMultipart(h, arena, "/actions", null, &.{
-                .{ "__$action", idStr(arena, actions.onDirect) },
+                .{ "__$handler-id", idStr(arena, actions.onDirect) },
                 .{ "name", "Linus" },
                 .{ "age", "21" },
             });
@@ -371,11 +371,11 @@ test "action > progressive stateless" {
     }.run);
 }
 
-test "action > form field beats header" {
+test "action > header beats a stale form field" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try postMultipart(h, arena, "/actions", idStr(arena, actions.onGreet), &.{
-                .{ "__$action", idStr(arena, actions.onProfile) },
+            const res = try postMultipart(h, arena, "/actions", idStr(arena, actions.onProfile), &.{
+                .{ "__$handler-id", idStr(arena, actions.onGreet) },
                 .{ "name", "Ada" },
             });
             try expectEqual(@as(u16, 204), res.status);
@@ -385,18 +385,29 @@ test "action > form field beats header" {
     }.run);
 }
 
-test "action > unknown id 400" {
+test "action > unknown id 404" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const unknown = &handlers.idString(0x123);
-            const native = try postMultipart(h, arena, "/actions", null, &.{.{ "__$action", unknown }});
-            try expectEqual(@as(u16, 400), native.status);
-            try expectEqualStrings("No action handler registered for this route", native.body);
+            const unknown = &handlers.idString(thisBuild(0x123));
+            const native = try postMultipart(h, arena, "/actions", null, &.{.{ "__$handler-id", unknown }});
+            try expectEqual(@as(u16, 404), native.status);
+            try expectEqualStrings("No server action or event registered under this id", native.body);
 
             const progressive = try postMultipart(h, arena, "/actions", unknown, &.{.{ "name", "x" }});
-            try expectEqual(@as(u16, 400), progressive.status);
+            try expectEqual(@as(u16, 404), progressive.status);
 
             try expectNoActionCalls();
+        }
+    }.run);
+}
+
+test "action > states in a JSON body" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const res = try postJson(h, arena, "/actions", idStr(arena, actions.onDouble), "[21]");
+            try expectEqual(@as(u16, 200), res.status);
+            try expectChanges(arena, res.body, &.{.{ 0, "42" }});
+            try expectEqual(@as(u32, 1), actions.calls.double);
         }
     }.run);
 }
@@ -405,7 +416,7 @@ test "action > stale native post redirects to the page" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             for ([_][]const u8{ try otherBuildId(arena, actions.onProfile), "abc" }) |id| {
-                const res = try postMultipart(h, arena, "/actions", null, &.{ .{ "__$action", id }, .{ "name", "Ada" } });
+                const res = try postMultipart(h, arena, "/actions", null, &.{ .{ "__$handler-id", id }, .{ "name", "Ada" } });
                 try expectEqual(@as(u16, 303), res.status);
                 try expectEqualStrings("/actions", res.header("location").?);
             }
@@ -456,9 +467,14 @@ fn idStr(arena: Allocator, comptime handler: anytype) []const u8 {
     return arena.dupe(u8, &handlers.idString(comptime handlers.id(handler))) catch @panic("OOM");
 }
 
+/// An id of this build for `key`.
+fn thisBuild(key: u32) u64 {
+    return @as(u64, handlers.build_id) << 32 | key;
+}
+
 /// `handler`'s id as a page from another build sends it.
 fn otherBuildId(arena: Allocator, comptime handler: anytype) ![]const u8 {
-    return arena.print("{x:0>8}-{x:0>8}", .{ handlers.build_id +% 1, comptime handlers.id(handler) });
+    return arena.print("{x:0>8}-{x:0>8}", .{ handlers.build_id +% 1, comptime handlers.key(handler) });
 }
 
 fn raws(arena: Allocator, states: []const []const u8) ![]const zxon.Raw {
@@ -479,13 +495,13 @@ fn statesJson(arena: Allocator, states: []const []const u8) ![]const u8 {
     return aw.written();
 }
 
-fn postEvent(h: *Harness, arena: Allocator, path: []const u8, handler_id: []const u8, body: []const u8) !FetchResult {
+fn postJson(h: *Harness, arena: Allocator, path: []const u8, handler_id: []const u8, body: []const u8) !FetchResult {
     return h.fetch(arena, .{
         .method = .POST,
         .path = path,
         .headers = &.{
             .{ .name = "Content-Type", .value = "application/json" },
-            .{ .name = "x-event", .value = handler_id },
+            .{ .name = "handler-id", .value = handler_id },
         },
         .body = body,
     });
@@ -493,7 +509,7 @@ fn postEvent(h: *Harness, arena: Allocator, path: []const u8, handler_id: []cons
 
 const boundary = "----ziex-test-boundary";
 
-/// POSTs a multipart form; `action_header` mirrors the browser's progressive `x-action` submit.
+/// POSTs a multipart form; `action_header` mirrors the browser's `handler-id` header.
 fn postMultipart(h: *Harness, arena: Allocator, path: []const u8, action_header: ?[]const u8, fields: []const [2][]const u8) !FetchResult {
     var aw: std.Io.Writer.Allocating = .init(arena);
     for (fields) |f| {
@@ -503,7 +519,7 @@ fn postMultipart(h: *Harness, arena: Allocator, path: []const u8, action_header:
 
     var headers: std.ArrayList(Header) = .empty;
     try headers.append(arena, .{ .name = "Content-Type", .value = "multipart/form-data; boundary=" ++ boundary });
-    if (action_header) |id| try headers.append(arena, .{ .name = "x-action", .value = id });
+    if (action_header) |id| try headers.append(arena, .{ .name = "handler-id", .value = id });
 
     return h.fetch(arena, .{
         .method = .POST,
@@ -543,4 +559,5 @@ fn expectNoActionCalls() !void {
     try expectEqual(@as(u32, 0), actions.calls.greet);
     try expectEqual(@as(u32, 0), actions.calls.add);
     try expectEqual(@as(u32, 0), actions.calls.direct);
+    try expectEqual(@as(u32, 0), actions.calls.double);
 }

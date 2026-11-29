@@ -23,18 +23,14 @@ pub const Options = struct {
 pub const PageResult = union(enum) {
     /// Successfully rendered page component (with layouts + injections applied).
     component: Component,
-    /// Request was handled by JS action dispatch. Response body is set.
-    action_handled: struct { body: ?[]u8 = null },
-    /// Request was handled by server event dispatch.
-    event_handled: struct { body: ?[]u8 = null },
+    /// A server action or event ran; `body` holds the changed states, null if none.
+    handled: struct { body: ?[]u8 = null },
     /// No page handler for this route.
     not_found: void,
     /// Error during page rendering.
     page_error: anyerror,
-    /// Action handler not found.
-    action_not_found: void,
-    /// Event handler not found.
-    event_not_found: void,
+    /// No server action or event is registered under the request's id.
+    handler_not_found: void,
     /// Action or event id from another build; the client reloads.
     stale: void,
     /// Native form post from another build; redirected to load the current one.
@@ -115,23 +111,13 @@ pub fn handlePage(
 
     const page_fn = route.page orelse return .not_found;
 
-    // -- Server action dispatch --
-    switch (try server_dispatch.dispatchAction(request, response, allocator, arena, pagectx)) {
-        .not_triggered => {},
-        .ok => |r| return .{ .action_handled = .{ .body = r.body } },
-        .ok_native => {},
-        .not_found => return .action_not_found,
+    // -- Server action / event dispatch --
+    switch (try server_dispatch.dispatch(request, response, allocator, arena, pagectx)) {
+        .not_triggered, .ok_native => {},
+        .ok => |r| return .{ .handled = .{ .body = r.body } },
+        .not_found => return .handler_not_found,
         .stale => return .stale,
         .stale_native => return .stale_native,
-    }
-
-    // -- Server event dispatch --
-    switch (try server_dispatch.dispatchServerEvent(request, allocator, arena, pagectx)) {
-        .not_triggered => {},
-        .ok => |r| return .{ .event_handled = .{ .body = r.body } },
-        .ok_native, .stale_native => {},
-        .not_found => return .event_not_found,
-        .stale => return .stale,
     }
 
     if (!pageMethodAllowed(route, request.method)) return .not_found;

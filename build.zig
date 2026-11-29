@@ -182,6 +182,17 @@ pub fn build(b: *std.Build) !void {
         test_build_step.dependOn(&test_all.step);
 
         addTestRun(b, tests_run, test_build_step, "zx", testing_mod);
+        const bare = b.addExecutable(.{
+            .name = "bare",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("test/bare.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{.{ .name = "zx", .module = b.createModule(.{ .root_source_file = b.path("src/root.zig") }) }},
+            }),
+        });
+        test_step.dependOn(&bare.step);
+        test_build_step.dependOn(&bare.step);
         // The DB packages' own tests; no database server needed
         addTestRun(b, tests_run, test_build_step, "db-sqlite", b.dependency("db_sqlite", .{ .target = target, .optimize = optimize }).module("sqlite"));
         addTestRun(b, tests_run, test_build_step, "db-postgres", b.dependency("db_postgres", .{ .target = target, .optimize = optimize }).module("postgres"));

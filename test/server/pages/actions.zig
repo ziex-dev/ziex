@@ -37,6 +37,7 @@ pub const calls = struct {
     pub var greet: u32 = 0;
     pub var add: u32 = 0;
     pub var direct: u32 = 0;
+    pub var double: u32 = 0;
 
     pub var name_buf: [128]u8 = undefined;
     pub var name_len: usize = 0;
@@ -50,6 +51,7 @@ pub const calls = struct {
         greet = 0;
         add = 0;
         direct = 0;
+        double = 0;
         name_len = 0;
         nickname_len = null;
         age = 0;
@@ -162,6 +164,13 @@ pub fn onAdd(ctx: *zx.server.Action.Stateful) void {
     calls.add += 1;
     const total = ctx.state(i32);
     total.set(total.get() + ctx.data(AmountInput).amount);
+}
+
+// Bound to a button: its state arrives as the JSON body, not a form field.
+pub fn onDouble(ctx: *zx.server.Action.Stateful) void {
+    calls.double += 1;
+    const total = ctx.state(i32);
+    total.set(total.get() * 2);
 }
 
 pub fn onDirect(data: ProfileInput) void {

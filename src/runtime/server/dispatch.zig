@@ -2,17 +2,17 @@ const std = @import("std");
 const zx = @import("../../root.zig");
 const handlers = @import("handlers.zig");
 
-const EventHandler = zx.EventHandler;
-const Constants = EventHandler.Constants;
+const Constants = zx.EventHandler.Constants;
+const Raw = zx.util.zxon.Raw;
 
 pub const DispatchResult = union(enum) {
-    /// Request did not match this handler type - continue normal handling.
+    /// Not a server action or event request - continue normal handling.
     not_triggered,
     /// Handler was invoked successfully. `body` holds the changed states, null if none.
     ok: struct { body: ?[]u8 = null },
     /// Action was invoked natively (form POST). Continue rendering the page.
     ok_native,
-    /// Handler was triggered but no handler is registered under its id.
+    /// No handler is registered under the id.
     not_found,
     /// The id is from another build: the client must reload.
     stale,
@@ -20,79 +20,68 @@ pub const DispatchResult = union(enum) {
     stale_native,
 };
 
-// The form field wins: hydrated forms send both, and the field matches the page.
-fn actionId(request: zx.server.Request) ?[]const u8 {
-    const content_type = request.headers.get("content-type") orelse "";
-    if (std.mem.find(u8, content_type, "multipart/form-data") != null) {
-        if (request.multiFormData().getValue(Constants.action_form_name)) |id| return id;
-    }
-    return request.formData().get(Constants.action_form_name) orelse
-        request.headers.get(Constants.action_header_name);
-}
-
-/// The handler registered under wire id `id`.
-fn lookup(comptime F: type, comptime find: fn (u32) ?F, id: []const u8) error{ Stale, NotFound }!F {
-    const key = handlers.parseId(id) orelse return error.Stale;
-    return find(key) orelse error.NotFound;
-}
-
-/// Dispatches a server action request through the static handler registry.
-/// Returns `not_triggered` if the request is not a server action.
-pub fn dispatchAction(
+/// Runs the server action or event named by the request's handler id.
+pub fn dispatch(
     request: zx.server.Request,
     response: zx.server.Response,
     allocator: std.mem.Allocator,
     arena: std.mem.Allocator,
     pagectx: zx.PageContext,
 ) !DispatchResult {
-    const id = actionId(request) orelse return .not_triggered;
-    const is_progressive = request.headers.has(Constants.action_header_name);
-    const af = lookup(handlers.ActionFn, handlers.action, id) catch |err| return switch (err) {
-        error.Stale => if (is_progressive) .stale else .stale_native,
-        error.NotFound => .not_found,
-    };
-    const mfd = request.multiFormData();
+    const id = handlerId(request) orelse return .not_triggered;
+    const is_progressive = request.headers.has(Constants.handler_id);
+    const key = handlers.parseId(id) orelse return if (is_progressive) .stale else .stale_native;
 
-    const action_states: ?[]const zx.util.zxon.Raw = if (mfd.getValue(Constants.states_form_name)) |raw|
-        zx.util.zxon.parse([]const zx.util.zxon.Raw, arena, raw, .{}) catch null
-    else
-        null;
+    if (handlers.action(key)) |af| {
+        var ctx = zx.server.Action{
+            .request = request,
+            .response = response,
+            .allocator = allocator,
+            .arena = arena,
+            .io = pagectx.io,
+            ._internal = .{ .inputs = actionStates(request, arena) },
+        };
+        af(&ctx);
+        const body = if (ctx._internal.state_ctx) |sc| try sc.reply() else null;
+        return if (is_progressive) .{ .ok = .{ .body = body } } else .ok_native;
+    }
 
-    var action_ctx = zx.server.Action{
-        .request = request,
-        .response = response,
-        .allocator = allocator,
-        .arena = arena,
-        .io = pagectx.io,
-        ._internal = .{ .inputs = action_states },
-    };
-    af(&action_ctx);
-    const body = if (action_ctx._internal.state_ctx) |sc| try sc.reply() else null;
-    return if (is_progressive) .{ .ok = .{ .body = body } } else .ok_native;
-}
-
-/// Dispatches a server event request through the static handler registry.
-/// Returns `not_triggered` if the request is not a server event.
-pub fn dispatchServerEvent(
-    request: zx.server.Request,
-    allocator: std.mem.Allocator,
-    arena: std.mem.Allocator,
-    pagectx: zx.PageContext,
-) !DispatchResult {
-    const id = request.headers.get(Constants.event_header_name) orelse return .not_triggered;
-    const ef = lookup(handlers.EventFn, handlers.event, id) catch |err| return switch (err) {
-        error.Stale => .stale,
-        error.NotFound => .not_found,
-    };
+    // Events only come from the client runtime, never as a native post.
+    const ef = (if (is_progressive) handlers.event(key) else null) orelse return .not_found;
     const payload = zx.util.zxon.parse(zx.EventHandler.Payload, arena, request.text() orelse return .not_found, .{}) catch return .not_found;
-
-    var event_ctx = zx.server.Event{
+    var ctx = zx.server.Event{
         .allocator = allocator,
         .arena = arena,
         .io = pagectx.io,
         ._internal = .{ .payload = payload },
     };
-    ef(&event_ctx);
-    const body = if (event_ctx._internal.state_ctx) |sc| try sc.reply() else null;
+    ef(&ctx);
+    const body = if (ctx._internal.state_ctx) |sc| try sc.reply() else null;
     return .{ .ok = .{ .body = body } };
+}
+
+// The header wins: the client runtime knows the form's current handler, while the
+// server-rendered field (for native posts) is never updated after hydration.
+fn handlerId(request: zx.server.Request) ?[]const u8 {
+    if (request.headers.get(Constants.handler_id)) |id| return id;
+    if (isMultipart(request)) {
+        if (request.multiFormData().getValue(Constants.handler_id_field)) |id| return id;
+    }
+    return request.formData().get(Constants.handler_id_field);
+}
+
+// Forms send them as `__$states`; actions bound to other events as the JSON body.
+fn actionStates(request: zx.server.Request, arena: std.mem.Allocator) ?[]const Raw {
+    const encoded = if (isMultipart(request))
+        request.multiFormData().getValue(Constants.states_field)
+    else if (std.mem.startsWith(u8, request.headers.get("content-type") orelse "", "application/json"))
+        request.text()
+    else
+        null;
+    return zx.util.zxon.parse([]const Raw, arena, encoded orelse return null, .{}) catch null;
+}
+
+fn isMultipart(request: zx.server.Request) bool {
+    const content_type = request.headers.get("content-type") orelse return false;
+    return std.mem.find(u8, content_type, "multipart/form-data") != null;
 }
