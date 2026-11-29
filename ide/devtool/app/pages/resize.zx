@@ -1,0 +1,100 @@
+//! Splitter between the tree and the side panel. The saved size is applied before
+//! the wasm loads, by assets/devtools-ui.js.
+
+pub fn ResizeHandle(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+    return (
+        <div
+            @allocator={ctx.allocator}
+            class="devtools-resize-handle"
+            onpointerdown={onStart}
+            onpointermove={onMove}
+            onpointerup={onEnd}
+            onpointercancel={onEnd}
+        ></div>
+    );
+}
+
+const storage_key = "zx-devtool-tree-pane-pct";
+
+var dragging = false;
+var pct: f64 = 70;
+
+fn onStart(e: zx.client.Event) void {
+    const ev = e.native(web.PointerEvent);
+    const handle = handleOf(e) orelse return;
+    defer handle.deinit();
+    const container = handle.parentElement() orelse return;
+    defer container.deinit();
+    e.preventDefault();
+    handle.setPointerCapture(ev.pointerId());
+    dragging = true;
+    setClass(handle, "active", true);
+    setClass(container, if (isColumn(container)) "devtools-dragging-v" else "devtools-dragging", true);
+}
+
+fn onMove(e: zx.client.Event) void {
+    if (!dragging) return;
+    const ev = e.native(web.PointerEvent);
+    const handle = handleOf(e) orelse return;
+    defer handle.deinit();
+    const container = handle.parentElement() orelse return;
+    defer container.deinit();
+    const rect = container.getBoundingClientRect();
+    defer rect.deinit();
+    if (rect.width() <= 0 or rect.height() <= 0) return;
+    const ratio = if (isColumn(container))
+        (ev.clientY() - rect.top()) / rect.height()
+    else
+        (ev.clientX() - rect.left()) / rect.width();
+    pct = std.math.clamp(ratio * 100, 15, 85);
+
+    const doc = web.document();
+    defer doc.deinit();
+    const root = doc.documentElement() orelse return;
+    defer root.deinit();
+    const style = root.as(web.HTMLElement).style();
+    defer style.deinit();
+    var buf: [32]u8 = undefined;
+    style.setProperty("--zx-tree-pane-pct", std.fmt.bufPrint(&buf, "{d:.1}", .{pct}) catch return, null);
+}
+
+fn onEnd(e: zx.client.Event) void {
+    if (!dragging) return;
+    dragging = false;
+    const handle = handleOf(e) orelse return;
+    defer handle.deinit();
+    setClass(handle, "active", false);
+    if (handle.parentElement()) |container| {
+        defer container.deinit();
+        setClass(container, "devtools-dragging", false);
+        setClass(container, "devtools-dragging-v", false);
+    }
+    const ls = web.window().localStorage();
+    defer ls.deinit();
+    var buf: [32]u8 = undefined;
+    ls.setItem(storage_key, std.fmt.bufPrint(&buf, "{d:.1}", .{pct}) catch return);
+}
+
+fn handleOf(e: zx.client.Event) ?web.Element {
+    const target = e.currentTarget() orelse return null;
+    return .{ .h = target.value };
+}
+
+// Stacked layout on narrow panels.
+fn isColumn(el: web.Element) bool {
+    const style = web.window().getComputedStyle(el, null);
+    defer style.deinit();
+    const dir = style.getPropertyValue(zx.allocator, "flex-direction") catch return false;
+    defer zx.allocator.free(dir);
+    return std.mem.eql(u8, dir, "column");
+}
+
+fn setClass(el: web.Element, name: []const u8, on: bool) void {
+    const list = el.classList();
+    defer list.deinit();
+    _ = list.toggle(name, on);
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const web = zx.client.web;

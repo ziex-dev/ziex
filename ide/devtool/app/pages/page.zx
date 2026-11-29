@@ -9,6 +9,8 @@ const format = @import("format.zig");
 const connection = @import("connection.zig");
 const ConnectionFallback = @import("connection_fallback.zx");
 const icons = @import("./components/icons.zx");
+const panel = @import("panel.zig");
+pub const ResizeHandle = @import("resize.zx").ResizeHandle;
 
 const Component = data.Component;
 const StateItem = data.StateItem;
@@ -110,12 +112,7 @@ pub fn ComponentState(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
 
     if (maybe_component) |comp| {
         const open_btn = if (comp.source.len > 0) (
-            <button
-                @allocator={ctx.allocator}
-                class="prefs-chip"
-                data-open-file={comp.source}
-                data-open-line={ctx.allocator.print("{d}", .{comp.line}) catch "1"}
-            >Open</button>
+            <button @allocator={ctx.allocator} class="prefs-chip" onclick={handleOpenInEditor}>Open</button>
         ) else (
             <span @allocator={ctx.allocator}></span>
         );
@@ -181,7 +178,43 @@ pub fn ComponentStateFilter(ctx: *zx.ComponentCtx(struct {})) zx.Component {
 
 pub fn handleComponentClick(ctx: zx.client.Event) void {
     store.setSelected(ctx.value());
+    panel.focus(store.selected_component);
     zx.client.rerender();
+}
+
+pub fn handleComponentHover(ctx: zx.client.Event) void {
+    const id = ctx.value() orelse return;
+    defer zx.allocator.free(id);
+    panel.hover(id);
+}
+
+pub fn handleComponentUnhover(_: zx.client.Event) void {
+    panel.unhover();
+}
+
+pub fn handleOpenInEditor(_: zx.client.Event) void {
+    const comp = tree.findComponentById(store.components, store.selected_component) orelse return;
+    if (comp.source.len > 0) panel.openInEditor(comp.source, comp.line);
+}
+
+pub fn PickButton(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+    const active = panel.picking;
+    return (
+        <button
+            @allocator={ctx.allocator}
+            onclick={handlePick}
+            class={if (active) "native-toggle-btn picker-btn picker-btn-active" else "native-toggle-btn picker-btn"}
+            title="Select an element in the page to inspect"
+            aria-label="Pick an element in the page"
+            aria-pressed={if (active) "true" else "false"}
+        >
+            {icons.Inspect(ctx.allocator)}
+        </button>
+    );
+}
+
+pub fn handlePick(_: zx.client.Event) void {
+    panel.togglePick();
 }
 
 pub fn NativeToggle(ctx: *zx.ComponentCtx(struct {})) zx.Component {
@@ -213,22 +246,14 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
                     <div class="search-wrapper">
                         <ComponentSearchInput @client />
                         <NativeToggle @client />
-                        <button
-                            id="zx-devtool-pick-btn"
-                            class="native-toggle-btn picker-btn"
-                            title="Select an element in the page to inspect"
-                            aria-label="Pick an element in the page"
-                            aria-pressed="false"
-                        >
-                            {icons.Inspect(ctx.arena)}
-                        </button>
+                        <PickButton @client />
                         <RoutePathSelector @client />
                     </div>
                 </div>
                 <ComponentTree @client />
             </div>
 
-            <div class="devtools-resize-handle"></div>
+            <ResizeHandle @client />
 
             <div class="state-panel">
                 <div class="state-header">
@@ -289,7 +314,7 @@ fn ComponentItem(allocator: zx.Allocator, props: ComponentItemProps) zx.Componen
     const padding = props.depth * 12 + 8;
     const style_str = allocator.print("padding-left: {d}px", .{padding}) catch "";
     const is_selected = std.mem.eql(u8, props.id, sel);
-    const idx_str = allocator.print("{d}", .{props.occurrence}) catch "0";
+    const node_id = allocator.print("node-{s}", .{props.id}) catch "";
     const item_class = if (is_selected) "component-root" else "component-item";
     const name_class = if (is_selected) "component-name-root" else "component-name";
     const group_class = tree.getComponentGroupClass(props.name, props.has_children, props.children, store.inputvalue);
@@ -299,7 +324,7 @@ fn ComponentItem(allocator: zx.Allocator, props: ComponentItemProps) zx.Componen
         return (
             <div @allocator={allocator} class={group_class}>
                 <div class={item_class} style={style_str}>
-                    <button value={props.id} data-sel={props.selector} data-idx={idx_str} onclick={handleComponentClick} class="component-select-btn-leaf">
+                    <button id={node_id} value={props.id} onclick={handleComponentClick} onmouseenter={handleComponentHover} onmouseleave={handleComponentUnhover} class="component-select-btn-leaf">
                         <span class="tree-arrow-spacer"></span>
                         <span class="bracket">{"<"}</span>
                         <span class={name_class}>{props.name}</span>
@@ -319,7 +344,7 @@ fn ComponentItem(allocator: zx.Allocator, props: ComponentItemProps) zx.Componen
                 <label for={dom_id} class="component-toggle-label">
                     <span class="tree-arrow">{icons.ChevronRight(allocator)}</span>
                 </label>
-                <button value={props.id} data-sel={props.selector} data-idx={idx_str} onclick={handleComponentClick} class="component-select-btn">
+                <button id={node_id} value={props.id} onclick={handleComponentClick} onmouseenter={handleComponentHover} onmouseleave={handleComponentUnhover} class="component-select-btn">
                     <span class="bracket">{"<"}</span>
                     <span class={name_class}>{props.name}</span>
                     <span class="bracket">{">"}</span>

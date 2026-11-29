@@ -24,6 +24,7 @@ var components_fetch_started = false;
 var app_info_fetch_started = false;
 var runtime_info_fetch_started = false;
 var data_allocator: ?std.mem.Allocator = null;
+var arena: std.heap.ArenaAllocator = .init(zx.allocator);
 
 const DevAppInfo = struct {
     outer_port: u16 = 0,
@@ -71,10 +72,12 @@ fn adopt(owned: *?[]const u8, view: *[]const u8, value: ?[]const u8) void {
     }
 }
 
-pub fn ensureCountsFetch(allocator: std.mem.Allocator) void {
+pub fn ensureCountsFetch(_: std.mem.Allocator) void {
     if (comptime zx.platform.isServer()) return;
     if (!data.loadSettings()) return;
-    _ = connection.applyUrlConfig(allocator);
+    // Called on every render; only reset before a fresh round of fetches.
+    if (!components_fetch_started and !app_info_fetch_started and !runtime_info_fetch_started) _ = arena.reset(.free_all);
+    const allocator = arena.allocator();
     data_allocator = allocator;
     fetchComponentsCount(allocator);
     fetchAppInfo(allocator);

@@ -4,7 +4,8 @@ The Ziex DevTools panel is a Ziex app. It ships as a browser extension for
 Chrome, Firefox and Safari, and as a website (devtool.ziex.dev).
 
 ```
-app/                  panel app (pages, client.ts)
+app/                  panel app, all Zig (panel.zig talks to the inspected page)
+  pages/inspected.js  helper the panel evals in the inspected page
 extension/
   background.ts       relays SPA navigations and logs
   content.ts          isolated-world bridge (in Safari, it also injects page.js)

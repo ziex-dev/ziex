@@ -16,6 +16,8 @@ pub var selected_path_owned: ?[]const u8 = null;
 
 var fetched = false;
 var data_allocator: ?std.mem.Allocator = null;
+// Fetched data outlives the render that started the fetch, so not `ctx.allocator`.
+var arena: std.heap.ArenaAllocator = .init(zx.allocator);
 
 pub fn invalidate() void {
     fetched = false;
@@ -23,11 +25,12 @@ pub fn invalidate() void {
     selected_path = "";
 }
 
-pub fn ensureFetched(allocator: std.mem.Allocator) void {
+pub fn ensureFetched(_: std.mem.Allocator) void {
     if (comptime zx.platform.isServer()) return;
     if (fetched) return;
     if (!data.loadSettings()) return;
-    _ = connection.applyUrlConfig(allocator);
+    _ = arena.reset(.free_all);
+    const allocator = arena.allocator();
     data_allocator = allocator;
     const url = api.routesMetaUrl(allocator) orelse return;
     fetched = true;

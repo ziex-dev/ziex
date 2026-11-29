@@ -41,20 +41,24 @@ pub var host: []const u8 = "localhost:3000";
 pub var current_path: []const u8 = "/";
 var host_owned: ?[]const u8 = null;
 
-const js = zx.client.js;
+/// Host came from `?host=`/`?port=`, so the inspected page doesn't override it.
+pub var host_from_url = false;
 
+const web = zx.client.web;
+
+// Plain localStorage, not zx.kv: reads stay synchronous, with or without JSPI.
 fn lsSet(key: []const u8, value: []const u8) void {
     if (zx.platform.role != .client) return;
-    const ls = js.global.get(js.Object, "localStorage") catch return;
+    const ls = web.window().localStorage();
     defer ls.deinit();
-    ls.call(void, "setItem", .{ js.string(key), js.string(value) }) catch {};
+    ls.setItem(key, value);
 }
 
 fn lsGet(allocator: std.mem.Allocator, key: []const u8) ?[]const u8 {
     if (zx.platform.role != .client) return null;
-    const ls = js.global.get(js.Object, "localStorage") catch return null;
+    const ls = web.window().localStorage();
     defer ls.deinit();
-    return ls.callAlloc(js.String, allocator, "getItem", .{js.string(key)}) catch null;
+    return ls.getItem(allocator, key) catch null;
 }
 
 fn lsGetBool(key: []const u8, default_val: bool) bool {
@@ -77,6 +81,7 @@ pub fn adopt(owned: *?[]const u8, slot: *[]const u8, new: ?[]const u8, fallback:
 pub fn setHost(new: []const u8) void {
     adopt(&host_owned, &host, new, host);
     saveSettings();
+    @import("panel.zig").hostChanged();
 }
 
 var path_owned: ?[]const u8 = null;
@@ -101,7 +106,11 @@ pub fn loadSettings() bool {
         path_owned = loaded;
     }
     _show_native_elements_loaded = true;
-    return _show_native_elements_loaded;
+    if (zx.platform.role == .client) {
+        host_from_url = @import("connection.zig").applyUrlConfig(zx.allocator);
+        @import("panel.zig").init();
+    }
+    return true;
 }
 
 pub fn saveSettings() void {

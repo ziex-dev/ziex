@@ -77,8 +77,8 @@ pub fn runtimeInfoUrl(allocator: std.mem.Allocator) ?[]const u8 {
 pub fn openInEditorUrl(allocator: std.mem.Allocator, file: []const u8, line: u32) ?[]const u8 {
     const base = hostBaseUrl(allocator) orelse return null;
     return allocator.print(
-        "{s}/.well-known/_zx/open-in-editor?file={s}&line={d}&col=1",
-        .{ base, file, line },
+        "{s}/.well-known/_zx/open-in-editor?file={f}&line={d}&col=1",
+        .{ base, std.fmt.alt(std.Uri.Component{ .raw = file }, .formatEscaped), line },
     ) catch null;
 }
 

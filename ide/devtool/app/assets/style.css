@@ -262,6 +262,7 @@ a {
 .devtools-resize-handle {
     width: 1px;
     cursor: col-resize;
+    touch-action: none;
     background: var(--border-color);
     flex-shrink: 0;
     position: relative;

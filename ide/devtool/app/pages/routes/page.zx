@@ -4,6 +4,8 @@ const store = @import("store.zig");
 const connection = @import("../connection.zig");
 const ConnectionFallback = @import("../connection_fallback.zx");
 const icons = @import("../components/icons.zx");
+const panel = @import("../panel.zig");
+pub const ResizeHandle = @import("../resize.zx").ResizeHandle;
 
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
@@ -17,7 +19,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
                 <RoutesList @client />
             </div>
 
-            <div class="devtools-resize-handle"></div>
+            <ResizeHandle @client />
 
             <div class="state-panel">
                 <div class="state-header">
@@ -106,13 +108,19 @@ pub fn RoutePanelHeader(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
             <a
                 class="route-open-link"
                 href={store.getRouteHref(ctx.allocator, selected.path)}
-                data-route-navigate={selected.path}
+                onclick={handleRouteOpen}
                 target="_blank"
             >
                 Open
             </a>
         </div>
     );
+}
+
+// Inside the extension, navigates the inspected page instead of opening a tab.
+pub fn handleRouteOpen(ctx: zx.client.Event) void {
+    const selected = store.findSelected() orelse return;
+    if (panel.navigate(selected.path)) ctx.preventDefault();
 }
 
 pub fn RouteDetails(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {

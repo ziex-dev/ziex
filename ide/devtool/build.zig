@@ -36,34 +36,13 @@ pub fn build(b: *std.Build) !void {
                 .extension => "/pages/",
                 else => null,
             },
-            .client = .{
-                .bindings = .{
-                    .href = "/assets/app.js",
-                },
-            },
+            // Same repo, so the bindings always match the wasm.
+            .client = .{ .bindings = .{ .build = .enabled } },
         },
     });
     ziex_b.addImport("build_options", build_options.createModule());
 
     const is_release = optimize != .debug;
-    const client_scripts = esbuild.addBuild(b, .{
-        .name = "devtool_scripts",
-        .config = .{
-            .entrypoints = &.{
-                b.path("app/scripts/client.ts"),
-            },
-            .platform = .browser,
-            .minify = is_release,
-            .sourcemap = if (is_release) .none else .@"inline",
-            .define = &.{
-                .{ .key = "__DEV__", .value = if (is_release) "false" else "true" },
-                .{ .key = "process.env.NODE_ENV", .value = if (is_release) "\"production\"" else "\"development\"" },
-            },
-        },
-    });
-
-    const install_main_js = b.addInstallFile(client_scripts.dir.path(b, "client.js"), "static/assets/app.js");
-    b.default_step.dependOn(&install_main_js.step);
 
     const branding_dep = b.dependency("branding", .{});
     const install_branding = b.addInstallDirectory(.{
