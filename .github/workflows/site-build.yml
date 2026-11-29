@@ -1,0 +1,58 @@
+name: Site Build
+
+# Builds the site once per runtime and uploads it as `site-<runtime>`.
+# E2E and deploy jobs download these instead of rebuilding.
+
+on:
+  workflow_call:
+    inputs:
+      runtimes:
+        description: 'JSON array of runtimes to build (native, edge)'
+        required: false
+        type: string
+        default: '["native","edge"]'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build (${{ matrix.runtime }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: ${{ fromJSON(inputs.runtimes) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+          cache-size-limit: 0
+          use-tool-cache: true
+
+      - name: Install Node Dependencies
+        working-directory: site
+        run: npm ci
+
+      # Same build `zig build serve` does, without starting the server.
+      - name: Build (native)
+        if: matrix.runtime == 'native'
+        working-directory: site
+        run: zig build '-Dziex-config=.{.command=.serve}' --prefix zig-out --release=fast
+
+      - name: Build (edge)
+        if: matrix.runtime == 'edge'
+        working-directory: site
+        run: npx wrangler deploy --dry-run --outdir .wrangler-artifact --assets ./zig-out/static
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-${{ matrix.runtime }}
+          path: |
+            ./site/zig-out
+            ./site/.wrangler-artifact
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
