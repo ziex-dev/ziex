@@ -473,8 +473,26 @@ export function opfsStore(dir = "zx"): Store | null {
     };
 }
 
-/** Mounts the browser file system: OPFS when available, memory only otherwise. */
-export async function mountBrowserFs(store: Store | null = opfsStore()): Promise<Vfs> {
+/** Whether OPFS accepts writes; Safari's Private Browsing exposes it but rejects them. */
+export async function opfsWritable(): Promise<boolean> {
+    const storage = (globalThis as { navigator?: Navigator }).navigator?.storage;
+    if (!storage?.getDirectory) return false;
+    try {
+        const root = await storage.getDirectory();
+        await root.getFileHandle(".zx-probe", { create: true });
+        await root.removeEntry(".zx-probe");
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Mounts the browser file system: OPFS when writable, memory only otherwise. */
+export async function mountBrowserFs(store?: Store | null): Promise<Vfs> {
+    if (store === undefined) {
+        store = (await opfsWritable()) ? opfsStore() : null;
+        if (!store) console.warn("zx: OPFS unavailable, files will not persist");
+    }
     const vfs = new Vfs(store);
     try {
         await vfs.load();
