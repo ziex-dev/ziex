@@ -1,7 +1,7 @@
 // spec: specs/examples-applications.plan.md
 // seed: seed.spec.ts
 
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 
 
 test.describe('Counter Example', () => {

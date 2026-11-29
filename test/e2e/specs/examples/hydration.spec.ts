@@ -1,4 +1,4 @@
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 
 test.describe('Hydration Example', () => {
   test('hydrates typed props and updates client state', async ({ page }) => {

@@ -1,5 +1,5 @@
 
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 // spec: .playwright-mcp/spec/server-action.plan.md
 
 test.describe('Form and Event Actions', () => {

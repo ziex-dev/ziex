@@ -1,4 +1,4 @@
-import { test, expect, chromium, type Page } from '../../helpers/test';
+import { test, expect, chromium, type Page } from '@playwright/test';
 
 // WebGPU from Zig (site/app/pages/examples/webgpu). The headless shell has no
 // presentation surface, so rendering runs in full Chromium with WebGPU enabled.

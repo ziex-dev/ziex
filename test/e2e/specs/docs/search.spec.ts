@@ -1,9 +1,11 @@
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 
 // Docs search is a ziex client component (components/docs_search.zx).
 test.describe('Docs search', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/learn');
+    // Wait for the island to hydrate before typing.
+    await page.waitForFunction(() => !!(globalThis as any).__zx_web);
   });
 
   test('shows ranked results as you type', async ({ page }) => {

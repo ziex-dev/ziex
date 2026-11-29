@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '../../helpers/test';
+import { test, expect, type Page } from '@playwright/test';
 import { csrBenchPath } from '../../helpers/env';
 import {
   type BenchResult,

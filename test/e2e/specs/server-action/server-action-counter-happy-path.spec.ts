@@ -1,4 +1,4 @@
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 import { skipOnRemoteStatic } from '../../helpers/env';
 // spec: .playwright-mcp/spec/server-action.plan.md
 

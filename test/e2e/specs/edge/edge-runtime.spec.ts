@@ -1,4 +1,4 @@
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { isEdgeRuntime, optimize } from '../../helpers/env';

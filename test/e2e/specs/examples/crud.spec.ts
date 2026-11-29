@@ -1,4 +1,4 @@
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 
 test.describe('CRUD Task Manager Example', () => {
   test('page loads task manager shell and accepts input', async ({ page }) => {

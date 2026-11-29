@@ -1,4 +1,4 @@
-import { test, type Page } from '../../helpers/test';
+import { test, type Page } from '@playwright/test';
 import {
   type BenchResult,
   type Framework,

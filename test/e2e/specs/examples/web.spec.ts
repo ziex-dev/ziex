@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '../../helpers/test';
+import { test, expect, type Page } from '@playwright/test';
 
 // Typed browser bindings (`zx.client.web`) driven from Zig.
 test.describe('Browser APIs Example', () => {

@@ -1,4 +1,4 @@
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 import { skipOnRemoteStatic } from '../../helpers/env';
 
 test.describe('Server Form Validation Example', () => {

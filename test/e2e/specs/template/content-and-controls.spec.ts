@@ -1,4 +1,4 @@
-import { test, expect } from '../../helpers/test';
+import { test, expect } from '@playwright/test';
 import { templateUrl } from '../../helpers/env';
 
 test.describe('Template Home Content', () => {
