@@ -229,13 +229,7 @@ fn onFormActionResponse(ctx_ptr: *anyopaque, result: zx.http.Client.Error!zx.htt
     const outcome: zx.ActionHandle.Outcome = blk: {
         const resp = result catch break :blk .err;
         if (resp.status.class() != .success) break :blk .err;
-        if (reply.bound_states.len > 0 and resp.body.len > 0) {
-            var arena: std.heap.ArenaAllocator = .init(zx.allocator);
-            defer arena.deinit();
-            const states = zx.util.zxon.parse([]const []const u8, arena.allocator(), resp.body, .{}) catch break :blk .err;
-            const n = @min(states.len, reply.bound_states.len);
-            for (reply.bound_states[0..n], states[0..n]) |bs, json| bs.applyJson(bs.state_ptr, json);
-        }
+        zx.EventHandler.applyChanges(reply.bound_states, resp.body) catch break :blk .err;
         break :blk .ok;
     };
 
@@ -292,12 +286,11 @@ pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.clien
         return;
     };
 
-    // Bound-state values → JSON array → `__$states` field (may be `[]`).
+    // Bound states go in the `__$states` field (may be `[]`).
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const states = a.alloc([]const u8, handler.bound_states.len) catch return reply.deinit();
-    for (handler.bound_states, states) |bs, *json| json.* = bs.getJson(a, bs.state_ptr);
+    const states = zx.EventHandler.encodeStates(a, handler.bound_states) catch return reply.deinit();
     var aw = std.Io.Writer.Allocating.init(a);
     zx.util.zxon.serialize(states, &aw.writer, .{}) catch return reply.deinit();
     const states_json = aw.written();

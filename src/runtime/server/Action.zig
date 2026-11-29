@@ -21,7 +21,7 @@ _internal: Internal = .{},
 pub const Internal = struct {
     action_ref: u64 = 0,
     state_ctx: ?*StateContext = null,
-    inputs: ?[]const []const u8 = null,
+    inputs: ?[]const zx.util.zxon.Raw = null,
 };
 
 pub fn init(action_ref: u64) Action {

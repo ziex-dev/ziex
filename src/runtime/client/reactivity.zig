@@ -51,15 +51,8 @@ const StateKey = struct {
 const StateEntry = struct {
     ptr: *anyopaque,
     destroy: *const fn (ptr: *anyopaque) void,
-    /// Serialize current value to positional JSON. Only populated on WASM.
-    getJson: *const fn (alloc: std.mem.Allocator, ptr: *anyopaque) []const u8 = &noopGetJson,
-    /// Apply a positional JSON value back to the state (triggers re-render).
-    applyJson: *const fn (ptr: *anyopaque, json: []const u8) void = &noopApplyJson,
-
-    fn noopGetJson(_: std.mem.Allocator, _: *anyopaque) []const u8 {
-        return "null";
-    }
-    fn noopApplyJson(_: *anyopaque, _: []const u8) void {}
+    encode: *const fn (alloc: std.mem.Allocator, ptr: *anyopaque) []const u8,
+    apply: *const fn (ptr: *anyopaque, bytes: []const u8) void,
 };
 
 var state_store: std.HashMapUnmanaged(
@@ -135,6 +128,20 @@ pub fn State(comptime T: type) type {
             scheduleRender(self.component_id);
         }
 
+        /// The value as ZXON, for server round-trips.
+        pub fn encode(a: std.mem.Allocator, ptr: *anyopaque) []const u8 {
+            const self: *const Self = @ptrCast(@alignCast(ptr));
+            var aw = std.Io.Writer.Allocating.init(a);
+            zx.util.zxon.serialize(self.value, &aw.writer, .{}) catch return "null";
+            return aw.written();
+        }
+
+        /// Sets the value from ZXON a server sent back.
+        pub fn apply(ptr: *anyopaque, bytes: []const u8) void {
+            const self: *Self = @ptrCast(@alignCast(ptr));
+            self.set(zx.util.zxon.parse(T, getGlobalAllocator(), bytes, .{}) catch return);
+        }
+
         /// Update the value using a transform function `fn(T) T` and trigger a re-render.
         /// Example: `count.update(struct { fn f(x: i32) i32 { return x + 1; } }.f)`
         pub fn update(self: *Self, transform: *const fn (T) T) void {
@@ -180,20 +187,8 @@ pub fn State(comptime T: type) type {
                             getGlobalAllocator().destroy(@as(*Self, @ptrCast(@alignCast(ptr))));
                         }
                     }.f,
-                    .getJson = &struct {
-                        fn f(a: std.mem.Allocator, ptr: *anyopaque) []const u8 {
-                            const s: *Self = @ptrCast(@alignCast(ptr));
-                            var aw = std.Io.Writer.Allocating.init(a);
-                            zx.util.zxon.serialize(s.get(), &aw.writer, .{}) catch return "null";
-                            return aw.written();
-                        }
-                    }.f,
-                    .applyJson = &struct {
-                        fn f(ptr: *anyopaque, json: []const u8) void {
-                            const s: *Self = @ptrCast(@alignCast(ptr));
-                            s.set(zx.util.zxon.parse(T, getGlobalAllocator(), json, .{}) catch return);
-                        }
-                    }.f,
+                    .encode = &encode,
+                    .apply = &apply,
                 });
                 return state_ptr;
             } else {
@@ -238,8 +233,8 @@ pub fn collectStateBoundEntries(
         if (state_store.get(key)) |entry| {
             list.append(alloc, .{
                 .state_ptr = entry.ptr,
-                .getJson = entry.getJson,
-                .applyJson = entry.applyJson,
+                .encode = entry.encode,
+                .apply = entry.apply,
             }) catch {};
         }
     }
@@ -254,6 +249,15 @@ pub fn rerender() void {
 
 /// Re-render the island owning `component_id`. Nested components inside a CSR
 /// parent are not islands themselves, so they fall back to re-rendering all.
+/// Renders scheduled until the matching `endBatch` run once, after all updates.
+pub fn beginBatch() void {
+    if (is_wasm) Client.beginBatch();
+}
+
+pub fn endBatch() void {
+    if (is_wasm) Client.endBatch();
+}
+
 pub fn scheduleRender(component_id: []const u8) void {
     if (!is_wasm) return;
     if (Client.global_client) |client| {

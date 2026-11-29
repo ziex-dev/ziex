@@ -8,7 +8,7 @@ const Constants = EventHandler.Constants;
 pub const DispatchResult = union(enum) {
     /// Request did not match this handler type - continue normal handling.
     not_triggered,
-    /// Handler was invoked successfully. `body` is serialized JSON state, or null if no state.
+    /// Handler was invoked successfully. `body` holds the changed states, null if none.
     ok: struct { body: ?[]u8 = null },
     /// Action was invoked natively (form POST). Continue rendering the page.
     ok_native,
@@ -39,12 +39,6 @@ fn parseActionId(request: zx.server.Request) !u32 {
     return action_id;
 }
 
-fn serializeStateOutputs(sc: anytype, allocator: std.mem.Allocator) !?[]u8 {
-    var aw = std.Io.Writer.Allocating.init(allocator);
-    try zx.util.zxon.serialize(sc._internal.outputs, &aw.writer, .{});
-    return aw.written();
-}
-
 /// Dispatches a server action request through the static handler registry.
 /// Returns `not_triggered` if the request is not a server action.
 pub fn dispatchAction(
@@ -58,14 +52,10 @@ pub fn dispatchAction(
     const is_progressive = request.headers.has(Constants.action_header_name);
     const mfd = request.multiFormData();
 
-    const action_states: ?[]const []const u8 = blk: {
-        break :blk zx.util.zxon.parse(
-            []const []const u8,
-            arena,
-            mfd.getValue(Constants.states_form_name) orelse break :blk null,
-            .{},
-        ) catch null;
-    };
+    const action_states: ?[]const zx.util.zxon.Raw = if (mfd.getValue(Constants.states_form_name)) |raw|
+        zx.util.zxon.parse([]const zx.util.zxon.Raw, arena, raw, .{}) catch null
+    else
+        null;
 
     if (handlers.action(action_id)) |af| {
         var action_ctx = zx.server.Action{
@@ -77,7 +67,7 @@ pub fn dispatchAction(
             ._internal = .{ .inputs = action_states },
         };
         af(&action_ctx);
-        const body = if (action_ctx._internal.state_ctx) |sc| try serializeStateOutputs(sc, arena) else null;
+        const body = if (action_ctx._internal.state_ctx) |sc| try sc.reply() else null;
         return if (is_progressive) .{ .ok = .{ .body = body } } else .ok_native;
     } else return .not_found;
 }
@@ -102,7 +92,7 @@ pub fn dispatchServerEvent(
             ._internal = .{ .payload = payload },
         };
         ef(&event_ctx);
-        const body = if (event_ctx._internal.state_ctx) |sc| try serializeStateOutputs(sc, arena) else null;
+        const body = if (event_ctx._internal.state_ctx) |sc| try sc.reply() else null;
         return .{ .ok = .{ .body = body } };
     } else return .not_found;
 }

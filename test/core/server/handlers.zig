@@ -25,9 +25,8 @@ test "event > stateless handler" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postEvent(h, arena, "/events", idStr(arena, events.onPing), try eventBody(arena, "hello", &.{}));
-            try expectEqual(@as(u16, 200), res.status);
-            try expectEqualStrings("{}", res.body);
-            try expectContentType(res, "application/json");
+            try expectEqual(@as(u16, 204), res.status);
+            try expectEqualStrings("", res.body);
             try expectEqual(@as(u32, 1), events.calls.ping);
             try expectEqualStrings("hello", events.calls.lastValue().?);
         }
@@ -38,7 +37,7 @@ test "event > null value" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postEvent(h, arena, "/events", idStr(arena, events.onPing), try eventBody(arena, null, &.{}));
-            try expectEqual(@as(u16, 200), res.status);
+            try expectEqual(@as(u16, 204), res.status);
             try expectEqual(@as(u32, 1), events.calls.ping);
             try expectEqual(@as(?[]const u8, null), events.calls.lastValue());
         }
@@ -51,7 +50,7 @@ test "event > stateful round-trip" {
             const res = try postEvent(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, &.{ "41", "\"initial\"" }));
             try expectEqual(@as(u16, 200), res.status);
             try expectContentType(res, "application/json");
-            try expectStates(arena, res.body, &.{ "42", "\"initial\"" });
+            try expectChanges(arena, res.body, &.{.{ 0, "42" }});
             try expectEqual(@as(u32, 1), events.calls.inc);
         }
     }.run);
@@ -64,27 +63,38 @@ test "event > header id selects sibling" {
 
             const dec = try postEvent(h, arena, "/events", idStr(arena, events.onDec), try eventBody(arena, null, states));
             try expectEqual(@as(u16, 200), dec.status);
-            try expectStates(arena, dec.body, &.{ "40", "\"initial\"" });
+            try expectChanges(arena, dec.body, &.{.{ 0, "40" }});
             try expectEqual(@as(u32, 0), events.calls.inc);
             try expectEqual(@as(u32, 1), events.calls.dec);
 
             const inc = try postEvent(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, states));
             try expectEqual(@as(u16, 200), inc.status);
-            try expectStates(arena, inc.body, &.{ "42", "\"initial\"" });
+            try expectChanges(arena, inc.body, &.{.{ 0, "42" }});
             try expectEqual(@as(u32, 1), events.calls.inc);
             try expectEqual(@as(u32, 1), events.calls.dec);
         }
     }.run);
 }
 
-test "event > untouched states echoed" {
+test "event > replies with changed states only" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postEvent(h, arena, "/events", idStr(arena, events.onLabel), try eventBody(arena, "typed", &.{ "7", "\"initial\"" }));
             try expectEqual(@as(u16, 200), res.status);
-            try expectStates(arena, res.body, &.{ "7", "\"typed\"" });
+            try expectChanges(arena, res.body, &.{.{ 1, "\"typed\"" }});
             try expectEqual(@as(u32, 1), events.calls.label);
             try expectEqualStrings("typed", events.calls.lastValue().?);
+        }
+    }.run);
+}
+
+test "event > setting the same value is no change" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const res = try postEvent(h, arena, "/events", idStr(arena, events.onLabel), try eventBody(arena, "initial", &.{ "7", "\"initial\"" }));
+            try expectEqual(@as(u16, 204), res.status);
+            try expectEqualStrings("", res.body);
+            try expectEqual(@as(u32, 1), events.calls.label);
         }
     }.run);
 }
@@ -92,12 +102,14 @@ test "event > untouched states echoed" {
 test "event > repeated dispatch" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            var states: []const []const u8 = &.{ "0", "\"initial\"" };
+            var count: i32 = 0;
             for (1..4) |expected| {
+                const states = &.{ try arena.print("{d}", .{count}), "\"initial\"" };
                 const res = try postEvent(h, arena, "/events", idStr(arena, events.onInc), try eventBody(arena, null, states));
                 try expectEqual(@as(u16, 200), res.status);
-                states = try zxon.parse([]const []const u8, arena, res.body, .{});
-                try expectEqual(@as(i32, @intCast(expected)), try zxon.parse(i32, arena, states[0], .{}));
+                const changes = try zxon.parse([]const zx.EventHandler.StateChange, arena, res.body, .{});
+                count = try zxon.parse(i32, arena, changes[0].value.bytes, .{});
+                try expectEqual(@as(i32, @intCast(expected)), count);
             }
             try expectEqual(@as(u32, 3), events.calls.inc);
         }
@@ -147,11 +159,11 @@ test "event > ids dispatch from any page route" {
             const id = idStr(arena, events.onPing);
 
             const other_page = try postEvent(h, arena, "/actions", id, try eventBody(arena, null, &.{}));
-            try expectEqual(@as(u16, 200), other_page.status);
+            try expectEqual(@as(u16, 204), other_page.status);
             try expectEqual(@as(u32, 1), events.calls.ping);
 
             const other_route = try postEvent(h, arena, "/events/other", id, try eventBody(arena, null, &.{}));
-            try expectEqual(@as(u16, 200), other_route.status);
+            try expectEqual(@as(u16, 204), other_route.status);
             try expectEqual(@as(u32, 2), events.calls.ping);
         }
     }.run);
@@ -164,7 +176,7 @@ test "event > handler re-exported from a .zig file" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postEvent(h, arena, "/events", idStr(arena, events.shared.onShared), try eventBody(arena, null, &.{}));
-            try expectEqual(@as(u16, 200), res.status);
+            try expectEqual(@as(u16, 204), res.status);
             try expectEqual(@as(u32, 1), events.shared.calls);
         }
     }.run);
@@ -306,7 +318,7 @@ test "action > progressive StateContext" {
             });
             try expectEqual(@as(u16, 200), res.status);
             try expectContentType(res, "application/json");
-            try expectStates(arena, res.body, &.{"\"Hello, Ada!\""});
+            try expectChanges(arena, res.body, &.{.{ 0, "\"Hello, Ada!\"" }});
             try expectEqual(@as(u32, 1), actions.calls.greet);
         }
     }.run);
@@ -320,7 +332,7 @@ test "action > progressive Action.Stateful" {
                 .{ "__$states", try statesJson(arena, &.{"10"}) },
             });
             try expectEqual(@as(u16, 200), res.status);
-            try expectStates(arena, res.body, &.{"15"});
+            try expectChanges(arena, res.body, &.{.{ 0, "15" }});
             try expectEqual(@as(u32, 1), actions.calls.add);
         }
     }.run);
@@ -333,7 +345,7 @@ test "action > progressive stateless" {
                 .{ "name", "Ada" },
                 .{ "age", "36" },
             });
-            try expectEqual(@as(u16, 200), res.status);
+            try expectEqual(@as(u16, 204), res.status);
             try expectEqualStrings("", res.body);
             try expectEqual(@as(u32, 1), actions.calls.profile);
             try expectEqualStrings("Ada", actions.calls.name());
@@ -348,7 +360,7 @@ test "action > form field beats header" {
                 .{ "__$action", idStr(arena, actions.onProfile) },
                 .{ "name", "Ada" },
             });
-            try expectEqual(@as(u16, 200), res.status);
+            try expectEqual(@as(u16, 204), res.status);
             try expectEqual(@as(u32, 1), actions.calls.profile);
             try expectEqual(@as(u32, 0), actions.calls.greet);
         }
@@ -414,15 +426,21 @@ fn idStr(arena: Allocator, comptime handler: anytype) []const u8 {
     return arena.print("{d}", .{id}) catch @panic("OOM");
 }
 
+fn raws(arena: Allocator, states: []const []const u8) ![]const zxon.Raw {
+    const out = try arena.alloc(zxon.Raw, states.len);
+    for (states, out) |s, *raw| raw.* = .{ .bytes = s };
+    return out;
+}
+
 fn eventBody(arena: Allocator, value: ?[]const u8, states: []const []const u8) ![]const u8 {
     var aw: std.Io.Writer.Allocating = .init(arena);
-    try zxon.serialize(zx.EventHandler.Payload{ .value = value, .states = states }, &aw.writer, .{});
+    try zxon.serialize(zx.EventHandler.Payload{ .value = value, .states = try raws(arena, states) }, &aw.writer, .{});
     return aw.written();
 }
 
 fn statesJson(arena: Allocator, states: []const []const u8) ![]const u8 {
     var aw: std.Io.Writer.Allocating = .init(arena);
-    try zxon.serialize(states, &aw.writer, .{});
+    try zxon.serialize(try raws(arena, states), &aw.writer, .{});
     return aw.written();
 }
 
@@ -460,13 +478,17 @@ fn postMultipart(h: *Harness, arena: Allocator, path: []const u8, action_header:
     });
 }
 
-fn expectStates(arena: Allocator, body: []const u8, expected: []const []const u8) !void {
-    const actual = zxon.parse([]const []const u8, arena, body, .{}) catch |err| {
-        std.debug.print("unparsable states body: `{s}`\n", .{body});
+/// Expects a reply of `[index, value]` state changes.
+fn expectChanges(arena: Allocator, body: []const u8, expected: []const struct { u32, []const u8 }) !void {
+    const actual = zxon.parse([]const zx.EventHandler.StateChange, arena, body, .{}) catch |err| {
+        std.debug.print("unparsable changes body: `{s}`\n", .{body});
         return err;
     };
     try expectEqual(expected.len, actual.len);
-    for (expected, actual) |e, a| try expectEqualStrings(e, a);
+    for (expected, actual) |e, a| {
+        try expectEqual(e[0], a.index);
+        try expectEqualStrings(e[1], a.value.bytes);
+    }
 }
 
 fn expectContentType(res: FetchResult, expected: []const u8) !void {

@@ -997,3 +997,33 @@ test "non-finite floats roundtrip" {
     try testing.expect(std.math.isNan(got.c));
     try testing.expectEqual(7, got.d);
 }
+
+// ----- Raw -----
+
+test "raw > parses each value's bytes" {
+    const raws = try zxon.parse([]const zxon.Raw, testing.allocator, "[42, \"a,]\\\"b\", [1,[2,\"]\"]], null, -1.5e3]", .{});
+    defer testing.allocator.free(raws);
+    const want = [_][]const u8{ "42", "\"a,]\\\"b\"", "[1,[2,\"]\"]]", "null", "-1.5e3" };
+    try testing.expectEqual(want.len, raws.len);
+    for (want, raws) |w, r| try testing.expectEqualStrings(w, r.bytes);
+}
+
+test "raw > writes verbatim" {
+    const P = struct { value: ?[]const u8, states: []const zxon.Raw };
+    const s = try encode(P, .{ .value = "v", .states = &.{ .{ .bytes = "[1,\"a\"]" }, .{ .bytes = "42" } } });
+    defer testing.allocator.free(s);
+    try testing.expectEqualStrings("[\"v\",[[1,\"a\"],42]]", s);
+}
+
+test "raw > roundtrips into typed values" {
+    const raws = try zxon.parse([]const zxon.Raw, testing.allocator, "[[7,true],\"hi\"]", .{});
+    defer testing.allocator.free(raws);
+    try testing.expectEqual(SimpleProps{ .count = 7, .enabled = true }, try zxon.parse(SimpleProps, testing.allocator, raws[0].bytes, .{}));
+}
+
+test "raw > malformed input fails" {
+    const a = testing.allocator;
+    try testing.expectError(error.UnexpectedEnd, zxon.parse(zxon.Raw, a, "[1,[2]", .{}));
+    try testing.expectError(error.UnexpectedEnd, zxon.parse(zxon.Raw, a, "\"open", .{}));
+    try testing.expectError(error.ExpectedValue, zxon.parse([]const zxon.Raw, a, "[,1]", .{}));
+}

@@ -587,6 +587,15 @@ fn errorOutcome(opts: HandleOptions, err: anyerror) Outcome {
     return .{ .component = .{ .component = cmp, .streaming = false } };
 }
 
+// Changed states of a handled action/event; no content when nothing changed.
+fn stateReply(http: anytype, body: ?[]const u8) Outcome {
+    if (body) |b| {
+        http.resHeaderSet("Content-Type", "application/json");
+        http.resSetBody(b);
+    } else http.resSetStatus(204);
+    return .response_ready;
+}
+
 // Runs the page, action/event or API handler for `matched_route`, else not-found.
 fn dispatch(
     comptime options: core_handler.Options,
@@ -616,23 +625,13 @@ fn dispatch(
         );
 
         switch (page_result) {
-            .action_handled => |r| {
-                if (r.body) |body| {
-                    http.resHeaderSet("Content-Type", "application/json");
-                    http.resSetBody(body);
-                }
-                return .response_ready;
-            },
+            .action_handled => |r| return stateReply(http, r.body),
             .action_not_found => {
                 http.resSetStatus(400);
                 http.resSetBody("No action handler registered for this route");
                 return .response_ready;
             },
-            .event_handled => |r| {
-                http.resHeaderSet("Content-Type", "application/json");
-                http.resSetBody(r.body orelse "{}");
-                return .response_ready;
-            },
+            .event_handled => |r| return stateReply(http, r.body),
             .event_not_found => {
                 http.resSetStatus(404);
                 http.resSetBody("No server event handler registered for this route");

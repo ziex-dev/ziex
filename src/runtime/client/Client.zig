@@ -191,6 +191,8 @@ const Instance = struct {
 var current_render_id: []const u8 = "";
 // Renders must not nest: a nested one flips the outer's arena and render globals.
 var rendering = false;
+// Open `beginBatch` calls; renders wait for the last `endBatch`.
+var batch_depth: u32 = 0;
 // Bounds follow-up renders, so a component that sets state every render can't spin.
 const max_dirty_passes = 16;
 /// Nested event dispatches; retired component state waits until none run.
@@ -313,7 +315,7 @@ fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !std.Stri
 
 fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
     // e.g. `state.set` from a component function while its island renders.
-    if (rendering) {
+    if (rendering or batch_depth > 0) {
         inst.dirty = true;
         return;
     }
@@ -337,6 +339,20 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
         if (!any) return;
     }
     zx.log.warn("zx: state still changing after {d} re-renders; stopped", .{max_dirty_passes});
+}
+
+pub fn beginBatch() void {
+    batch_depth += 1;
+}
+
+/// Closes a `beginBatch`; the last one renders every island marked meanwhile.
+pub fn endBatch() void {
+    batch_depth -= 1;
+    if (batch_depth > 0) return;
+    const self = global_client orelse return;
+    var it = self.instances.iterator();
+    // `renderMounted` picks up the other dirty islands itself.
+    while (it.next()) |e| if (e.value_ptr.*.dirty) return self.renderMounted(e.key_ptr.*, e.value_ptr.*) catch {};
 }
 
 // Debug: steady renders keep live memory flat, so growth on this many renders in a

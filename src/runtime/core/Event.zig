@@ -18,10 +18,13 @@ pub fn StateHandle(comptime T: type) type {
         }
 
         pub fn set(self: @This(), val: T) void {
-            if (self._internal.index >= self._internal.ctx._internal.outputs.len) return;
-            var aw = std.Io.Writer.Allocating.init(self._internal.ctx.arena);
+            const sc = self._internal.ctx;
+            const i = self._internal.index;
+            if (i >= sc._internal.changes.len) return;
+            var aw = std.Io.Writer.Allocating.init(sc.arena);
             zx.util.zxon.serialize(val, &aw.writer, .{}) catch return;
-            self._internal.ctx._internal.outputs[self._internal.index] = aw.written();
+            const unchanged = std.mem.eql(u8, aw.written(), sc._internal.inputs[i].bytes);
+            sc._internal.changes[i] = if (unchanged) null else .{ .bytes = aw.written() };
         }
     };
 }
@@ -35,30 +38,32 @@ pub const StateContext = struct {
     _internal: Internal = .{},
 
     pub const Internal = struct {
-        /// Positional JSON values received from the client, one per bound state.
-        inputs: []const []const u8 = &.{},
-        /// Positional JSON values to return to the client (pre-seeded from inputs).
-        outputs: [][]u8 = &.{},
+        /// One value per bound state, as the client sent it.
+        inputs: []const zx.util.zxon.Raw = &.{},
+        /// New values by state index; null where unchanged.
+        changes: []?zx.util.zxon.Raw = &.{},
         /// Auto-incremented by each call to state().
         index: usize = 0,
     };
 
-    /// Create a StateContext from raw state slices (e.g. from a server event payload or form data).
-    /// Duplicates each input into `outputs` so unmodified states are preserved in the response.
-    pub fn init(arena: std.mem.Allocator, inputs: []const []const u8) ?*StateContext {
-        const outputs = arena.alloc([]u8, inputs.len) catch return null;
-        for (inputs, 0..) |s, i| {
-            outputs[i] = arena.dupe(u8, s) catch "";
-        }
+    pub fn init(arena: std.mem.Allocator, inputs: []const zx.util.zxon.Raw) ?*StateContext {
+        const changes = arena.alloc(?zx.util.zxon.Raw, inputs.len) catch return null;
+        @memset(changes, null);
         const sc = arena.create(StateContext) catch return null;
-        sc.* = .{
-            .arena = arena,
-            ._internal = .{
-                .inputs = inputs,
-                .outputs = outputs,
-            },
-        };
+        sc.* = .{ .arena = arena, ._internal = .{ .inputs = inputs, .changes = changes } };
         return sc;
+    }
+
+    /// The reply body: `[[index, value], ...]` for changed states, null if none changed.
+    pub fn reply(self: *const StateContext) !?[]u8 {
+        var list: std.ArrayList(zx.EventHandler.StateChange) = .empty;
+        for (self._internal.changes, 0..) |change, i| {
+            if (change) |value| try list.append(self.arena, .{ .index = @intCast(i), .value = value });
+        }
+        if (list.items.len == 0) return null;
+        var aw = std.Io.Writer.Allocating.init(self.arena);
+        try zx.util.zxon.serialize(list.items, &aw.writer, .{});
+        return aw.written();
     }
 
     /// Access the next bound state in call order, deserializing it to type `T`.
@@ -67,7 +72,7 @@ pub const StateContext = struct {
         const i = self._internal.index;
         self._internal.index += 1;
         const val: T = if (i < self._internal.inputs.len)
-            zx.util.zxon.parse(T, self.arena, self._internal.inputs[i], .{}) catch std.mem.zeroes(T)
+            zx.util.zxon.parse(T, self.arena, self._internal.inputs[i].bytes, .{}) catch std.mem.zeroes(T)
         else
             std.mem.zeroes(T);
         return .{ ._internal = .{ .ctx = self, .index = i, .value = val } };

@@ -12,6 +12,12 @@ const std = @import("std");
 /// Options for serialize/parse - reserved for future use.
 pub const Options = struct {};
 
+/// An already-encoded value, written verbatim and parsed without decoding.
+/// Parsed bytes borrow from the input.
+pub const Raw = struct {
+    bytes: []const u8,
+};
+
 /// Serialize `value` into ZXON positional format.
 pub fn serialize(value: anytype, writer: *std.Io.Writer, options: Options) anyerror!void {
     _ = options;
@@ -19,6 +25,7 @@ pub fn serialize(value: anytype, writer: *std.Io.Writer, options: Options) anyer
 }
 
 fn writeValue(comptime T: type, value: T, w: *std.Io.Writer) anyerror!void {
+    if (T == Raw) return w.writeAll(value.bytes);
     switch (@typeInfo(T)) {
         .@"struct" => |s| {
             try w.writeByte('[');
@@ -99,6 +106,7 @@ pub fn parse(comptime T: type, allocator: std.mem.Allocator, data: []const u8, o
 }
 
 fn readValue(comptime T: type, allocator: std.mem.Allocator, d: []const u8, p: *usize) anyerror!T {
+    if (T == Raw) return readRaw(d, p);
     switch (@typeInfo(T)) {
         .@"struct" => |s| {
             if (peek(d, p) != '[') return error.ExpectedArrayStart;
@@ -202,6 +210,31 @@ fn readSlice(comptime Child: type, allocator: std.mem.Allocator, d: []const u8, 
     return error.UnexpectedEnd;
 }
 
+fn readRaw(d: []const u8, p: *usize) !Raw {
+    const start = p.*;
+    var depth: usize = 0;
+    while (p.* < d.len) {
+        const c = d[p.*];
+        // A scalar ends at the first delimiter.
+        if (depth == 0 and (c == ',' or c == ']' or isSpace(c))) break;
+        p.* += 1;
+        switch (c) {
+            '"' => {
+                while (p.* < d.len and d[p.*] != '"') p.* += if (d[p.*] == '\\') 2 else 1;
+                if (p.* >= d.len) return error.UnexpectedEnd;
+                p.* += 1;
+            },
+            '[' => depth += 1,
+            ']' => depth -= 1,
+            else => {},
+        }
+        if (depth == 0 and (c == '"' or c == ']')) break;
+    }
+    if (depth != 0) return error.UnexpectedEnd;
+    if (p.* == start) return error.ExpectedValue;
+    return .{ .bytes = d[start..p.*] };
+}
+
 fn readStr(allocator: std.mem.Allocator, d: []const u8, p: *usize) ![]u8 {
     if (peek(d, p) != '"') return error.ExpectedString;
     p.* += 1;
@@ -302,13 +335,12 @@ fn peek(d: []const u8, p: *const usize) u8 {
     return if (p.* < d.len) d[p.*] else 0;
 }
 
+fn isSpace(c: u8) bool {
+    return c == ' ' or c == '\t' or c == '\n' or c == '\r';
+}
+
 fn skip(d: []const u8, p: *usize) void {
-    while (p.* < d.len) {
-        switch (d[p.*]) {
-            ' ', '\t', '\n', '\r' => p.* += 1,
-            else => break,
-        }
-    }
+    while (p.* < d.len and isSpace(d[p.*])) p.* += 1;
 }
 
 fn comma(d: []const u8, p: *usize) void {

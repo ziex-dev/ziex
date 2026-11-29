@@ -6,6 +6,7 @@ const handlers = @import("../../server/handlers.zig");
 
 const is_wasm = zx.platform.role == .client;
 const Allocator = std.mem.Allocator;
+const zxon = zx.util.zxon;
 
 fn getGlobalAllocator() std.mem.Allocator {
     return zx.allocator;
@@ -30,16 +31,43 @@ pub const Constants = struct {
 
 pub const Bound = struct {
     state_ptr: *anyopaque,
-    /// Serialize the current state value to its positional JSON representation.
-    getJson: *const fn (alloc: std.mem.Allocator, ptr: *anyopaque) []const u8,
-    /// Apply a positional JSON value back to the local state (triggers re-render).
-    applyJson: *const fn (ptr: *anyopaque, json: []const u8) void,
+    encode: *const fn (alloc: std.mem.Allocator, ptr: *anyopaque) []const u8,
+    apply: *const fn (ptr: *anyopaque, bytes: []const u8) void,
 };
 
+/// Server event request body.
 pub const Payload = struct {
     value: ?[]const u8 = null,
-    states: []const []const u8 = &.{},
+    states: []const zxon.Raw = &.{},
 };
+
+/// A state the server changed; replies carry only these.
+pub const StateChange = struct {
+    index: u32,
+    value: zxon.Raw,
+};
+
+/// Bound states' current values, as sent to the server.
+pub fn encodeStates(a: Allocator, bound_states: []const Bound) ![]zxon.Raw {
+    const states = try a.alloc(zxon.Raw, bound_states.len);
+    for (bound_states, states) |bs, *raw| raw.* = .{ .bytes = bs.encode(a, bs.state_ptr) };
+    return states;
+}
+
+/// Applies a server reply to `bound_states`, rendering once.
+pub fn applyChanges(bound_states: []const Bound, body: []const u8) !void {
+    if (body.len == 0) return;
+    var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
+    defer arena.deinit();
+    const changes = try zxon.parse([]const StateChange, arena.allocator(), body, .{});
+    reactivity.beginBatch();
+    defer reactivity.endBatch();
+    for (changes) |change| {
+        if (change.index >= bound_states.len) continue;
+        const bs = bound_states[change.index];
+        bs.apply(bs.state_ptr, change.value.bytes);
+    }
+}
 
 /// Opaque context stored per-request when bound states need round-tripping.
 pub const Context = struct {
@@ -408,24 +436,8 @@ pub fn buildStates(alloc: Allocator, states: anytype) []const Bound {
     const arr = alloc.alloc(Bound, state_fields.len) catch @panic("OOM");
     inline for (state_fields, 0..) |field_name, i| {
         const s = @field(states, field_name);
-        const T = @typeInfo(@TypeOf(s)).pointer.child.ValueType;
-        arr[i] = .{
-            .state_ptr = @ptrCast(s),
-            .getJson = &struct {
-                fn f(a: Allocator, ptr: *anyopaque) []const u8 {
-                    const st: *reactivity.State(T) = @ptrCast(@alignCast(ptr));
-                    var aw = std.Io.Writer.Allocating.init(a);
-                    zx.util.zxon.serialize(st.get(), &aw.writer, .{}) catch return "null";
-                    return aw.written();
-                }
-            }.f,
-            .applyJson = &struct {
-                fn f(ptr: *anyopaque, json: []const u8) void {
-                    const st: *reactivity.State(T) = @ptrCast(@alignCast(ptr));
-                    st.set(zx.util.zxon.parse(T, getGlobalAllocator(), json, .{}) catch return);
-                }
-            }.f,
-        };
+        const S = @typeInfo(@TypeOf(s)).pointer.child;
+        arr[i] = .{ .state_ptr = @ptrCast(s), .encode = &S.encode, .apply = &S.apply };
     }
     return arr;
 }
@@ -521,7 +533,7 @@ fn serverTarget(ctx: *anyopaque) Context {
 }
 
 /// POST bound states (and, for events, the event value) to the current page;
-/// the response carries the states back. Request buffers only live for this call.
+/// the reply carries the states the server changed.
 fn sendToServer(header_name: []const u8, target: Context, event_value: ?[]const u8) void {
     const is_event = std.mem.eql(u8, header_name, Constants.event_header_name);
     var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
@@ -530,27 +542,25 @@ fn sendToServer(header_name: []const u8, target: Context, event_value: ?[]const 
 
     var id_buf: [16]u8 = undefined;
     const headers = [_]zx.http.Header{
-        .{ .name = "Content-Type", .value = "application/json" },
         .{ .name = header_name, .value = std.mem.print(&id_buf, "{d}", .{target.handler_id}) catch "0" },
+        .{ .name = "Content-Type", .value = "application/json" },
     };
+    var request: zx.http.Client.FetchOptions = .{ .url = "", .method = .POST, .headers = headers[0..1] };
+    var page = pageClient();
 
     // Stateless actions only notify the server.
-    if (!is_event and target.bound_states.len == 0) {
-        var page = pageClient();
-        return page.fetchThen(.{ .url = "", .method = .GET, .headers = &headers, .payload = "{}" }, {}, ignoreResponse);
-    }
+    if (!is_event and target.bound_states.len == 0) return page.fetchThen(request, {}, ignoreResponse);
 
-    const states = a.alloc([]const u8, target.bound_states.len) catch return;
-    for (target.bound_states, states) |bs, *json| json.* = bs.getJson(a, bs.state_ptr);
+    const states = encodeStates(a, target.bound_states) catch return;
     var aw = std.Io.Writer.Allocating.init(a);
     const serialized = if (is_event)
-        zx.util.zxon.serialize(Payload{ .value = event_value, .states = states }, &aw.writer, .{})
+        zxon.serialize(Payload{ .value = event_value, .states = states }, &aw.writer, .{})
     else
-        zx.util.zxon.serialize(states, &aw.writer, .{});
+        zxon.serialize(states, &aw.writer, .{});
     serialized catch return;
-    const request: zx.http.Client.FetchOptions = .{ .url = "", .method = .POST, .headers = &headers, .payload = aw.written() };
+    request.headers = &headers;
+    request.payload = aw.written();
 
-    var page = pageClient();
     if (target.bound_states.len == 0) return page.fetchThen(request, {}, ignoreResponse);
     // The handler's states live in a render arena; the response may come later.
     const pending = StateReply.create(target.bound_states) orelse return;
@@ -585,12 +595,6 @@ const StateReply = struct {
             gpa.destroy(reply);
         }
         const resp = result catch return;
-        if (resp.body.len == 0) return;
-        var arena: std.heap.ArenaAllocator = .init(gpa);
-        defer arena.deinit();
-        const states = zx.util.zxon.parse([]const []const u8, arena.allocator(), resp.body, .{}) catch return;
-        for (reply.bound_states[0..@min(states.len, reply.bound_states.len)], states[0..@min(states.len, reply.bound_states.len)]) |bs, json| {
-            bs.applyJson(bs.state_ptr, json);
-        }
+        applyChanges(reply.bound_states, resp.body) catch {};
     }
 };
