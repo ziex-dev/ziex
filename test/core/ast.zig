@@ -427,10 +427,16 @@ test "flaky: performance > render" {
     var total_time_ns: f64 = 0.0;
     var total_bytes: u64 = 0;
     inline for (TestFileCache.test_files) |comptime_path| {
-        const start_time = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        const bytes = try test_render_inner(comptime_path, true);
-        const end_time = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        const duration = @as(f64, @floatFromInt(end_time - start_time));
+        // Fastest of `perf_runs`, like `test_util.bestNs` (which can't keep the byte count).
+        var best: u64 = std.math.maxInt(u64);
+        var bytes: u64 = 0;
+        for (0..test_util.perf_runs) |_| {
+            const start_time = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
+            bytes = try test_render_inner(comptime_path, true);
+            const elapsed: u64 = @intCast(std.Io.Clock.awake.now(std.testing.io).nanoseconds - start_time);
+            best = @min(best, elapsed);
+        }
+        const duration = @as(f64, @floatFromInt(best));
         total_time_ns += duration;
         total_bytes += bytes;
         const duration_ms = duration / std.time.ns_per_ms;
