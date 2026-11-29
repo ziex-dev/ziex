@@ -38,6 +38,11 @@ on:
   workflow_dispatch:
 
 
+# A newer push to the same PR supersedes the running checks; other runs never cancel.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # `zig build test` also builds and installs the zx CLI (LSP on by default).
   test:
