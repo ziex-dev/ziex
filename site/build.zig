@@ -113,9 +113,12 @@ pub fn build(b: *std.Build) !void {
 
             _ = playground_assets.addCopyFile(zig_exe.getEmittedBin(), b.fmt("zig-{s}.wasm", .{playground_zig_version}));
             _ = playground_assets.addCopyFile(lib_compiler_rt.getEmittedBin(), b.fmt("libcompiler_rt-{s}.a", .{playground_zig_version}));
-        } else {
-            const zigc_wasm = try b.dependencyLazy("zigc_wasm", .{});
-            const zigc_lib = try b.dependencyLazy("zigc_lib", .{});
+        } else zigc: {
+            // Don't return early on a cold cache: later options (-Dziex-config) must still be declared.
+            const zigc_wasm_dep = b.lazyDependency("zigc_wasm", .{});
+            const zigc_lib_dep = b.lazyDependency("zigc_lib", .{});
+            const zigc_wasm = zigc_wasm_dep orelse break :zigc;
+            const zigc_lib = zigc_lib_dep orelse break :zigc;
 
             const lib_compiler_rt = b.addLibrary(.{
                 .linkage = .static,
