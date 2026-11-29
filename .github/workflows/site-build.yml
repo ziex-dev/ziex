@@ -30,13 +30,9 @@ jobs:
           cache-key: ${{ matrix.target }}
 
       # An explicit target builds for a baseline CPU, so the binary runs on other runners.
-      # wasm32-wasi matches wrangler.jsonc's build under `wrangler dev`: debug server wasm,
-      # release-safe client wasm (an all-debug build fails the edge specs).
       - name: Build
         working-directory: site
-        run: zig build -Dtarget=${{ matrix.target }} --prefix zig-out ${{ matrix.target == 'wasm32-wasi' && '--release=safe' || '' }}
-        env:
-          WRANGLER_COMMAND: ${{ matrix.target == 'wasm32-wasi' && 'dev' || '' }}
+        run: zig build -Dtarget=${{ matrix.target }} --prefix zig-out
 
       - name: Upload build
         uses: actions/upload-artifact@v4
