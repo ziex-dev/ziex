@@ -36,10 +36,11 @@ jobs:
         run: npm ci
 
       # Same build `zig build serve` does, without starting the server.
+      # Baseline CPU: the binary runs on other runners (native CPU features crash there).
       - name: Build (native)
         if: matrix.runtime == 'native'
         working-directory: site
-        run: zig build '-Dziex-config=.{.command=.serve}' --prefix zig-out --release=fast
+        run: zig build '-Dziex-config=.{.command=.serve}' -Dcpu=baseline --prefix zig-out --release=fast
 
       - name: Build (edge)
         if: matrix.runtime == 'edge'
