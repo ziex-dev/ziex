@@ -9,7 +9,7 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "@playwright/test": "1.62.1",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^26.1.2"
   }
 }
