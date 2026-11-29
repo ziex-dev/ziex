@@ -21,7 +21,7 @@ function buildFixture(): Uint8Array | null {
     // Real path: zig resolves the build root through symlinks like macOS's /var.
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "zx-db-")));
     const rt = join(dir, "src/runtime");
-    for (const f of ["core/Db.zig", "core/Db", "core/Wire.zig", "core/Io/Web.zig", "core/Io/Web/fs.zig", "wasm/imports.zig"]) {
+    for (const f of ["core/Db.zig", "core/Db", "core/Wire.zig", "core/Io/Web.zig", "core/Io/Web/fs.zig", "wasm/imports.zig", "wasm/browser.zig"]) {
         mkdirSync(join(rt, f, ".."), { recursive: true });
         cpSync(join(repo, "src/runtime", f), join(rt, f), { recursive: true });
     }

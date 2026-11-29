@@ -213,7 +213,7 @@ function buildFixture(): Uint8Array | null {
     const repo = new URL("../../../../../../", import.meta.url).pathname;
     const dir = mkdtempSync(join(tmpdir(), "zx-fs-"));
     const rt = join(dir, "src/runtime");
-    for (const f of ["core/Io/Web.zig", "core/Io/Web/fs.zig", "wasm/imports.zig"]) {
+    for (const f of ["core/Io/Web.zig", "core/Io/Web/fs.zig", "wasm/imports.zig", "wasm/browser.zig"]) {
         mkdirSync(join(rt, f, ".."), { recursive: true });
         cpSync(join(repo, "src/runtime", f), join(rt, f));
     }
@@ -244,7 +244,8 @@ describe("std.Io through zx.Io.Web (needs zig on PATH)", { skip: !wasm }, async 
     let memory: WebAssembly.Memory;
     const getMemory = () => memory;
     const host = createHostImports({ ...createIoHandlers(getMemory), ...createFsHandlers(vfs, getMemory) });
-    const { instance } = await WebAssembly.instantiate(wasm!, { __zx: host });
+    // Debug builds send stderr to `__zx.log`.
+    const { instance } = await WebAssembly.instantiate(wasm!, { __zx: { ...host, log: () => {} } });
     const ex = instance.exports as Record<string, (() => number)> & { memory: WebAssembly.Memory };
     memory = ex.memory;
 
