@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 test.describe('Examples Overview', () => {
   test('index page shows the categorized example directory', async ({ page }) => {

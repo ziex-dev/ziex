@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 import { templateUrl } from '../../helpers/env';
 
 const pages: { nav: string; path: string; heading: string }[] = [

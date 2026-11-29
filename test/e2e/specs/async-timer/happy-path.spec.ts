@@ -1,7 +1,7 @@
 // spec: specs/examples-applications.plan.md
 // seed: seed.spec.ts
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 test.describe('Async Timer Example', () => {
   test('Timer and Interval Functionality', async ({ page }) => {

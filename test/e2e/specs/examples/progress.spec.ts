@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 import { skipOnRemoteStatic } from '../../helpers/env';
 
 test.describe('Progress Bar Example (expanded)', () => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 test.describe('Form Example (expanded)', () => {
   test('add user and find them via search', async ({ page }) => {

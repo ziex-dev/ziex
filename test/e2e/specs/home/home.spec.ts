@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../../helpers/test';
 
 function collectErrors(page: Page) {
   const errors: string[] = [];

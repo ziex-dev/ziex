@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 test.describe.skip('React Integration Example', () => {
   test('page loads and mounts react counter when available', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 // Copy buttons on docs pages come from Zig (site/app/pages/components/copy.zig),
 // not the old assets/clipboard.js.

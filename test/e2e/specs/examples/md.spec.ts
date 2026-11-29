@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 test.describe('Markdown (MDZX) Example', () => {
   test('renders markdown, zx embed, props component, and page context path', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../../helpers/test';
 import { templateUrl } from '../../helpers/env';
 
 /** The demo card whose heading matches `name`. */

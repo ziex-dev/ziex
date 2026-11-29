@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 test.describe('Event.as() Example', () => {
   test('page loads typed-event demo controls', async ({ page }) => {

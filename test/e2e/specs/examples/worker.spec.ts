@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 test.describe('Worker Example', () => {
   test('adding a note runs SQLite in a Web Worker', async ({ page }) => {

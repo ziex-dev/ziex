@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../helpers/test';
 
 /**
  * Call overhead of browser bindings: generated `zx.client.web` (one shim per
