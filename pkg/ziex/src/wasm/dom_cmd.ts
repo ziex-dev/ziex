@@ -133,13 +133,13 @@ export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): vo
                 const el = !isCustom && p0 >= SVG_TAG_START_INDEX
                     ? document.createElementNS("http://www.w3.org/2000/svg", tagName)
                     : document.createElement(tagName);
-                (el as any).__zx_ref = p1;
+                (el as any).__zx$ref = p1;
                 domNodes.set(p1, el);
                 break;
             }
             case DomOp_CreateText: {
                 const node = document.createTextNode(readString(p0, p1));
-                (node as any).__zx_ref = p2;
+                (node as any).__zx$ref = p2;
                 domNodes.set(p2, node);
                 break;
             }

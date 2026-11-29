@@ -131,7 +131,7 @@
         },
 
         location() {
-            const hook = window.__ZIEX_DEVTOOLS_GLOBAL_HOOK__;
+            const hook = window.__zx$dev;
             return hook && hook.location ? JSON.stringify(hook.location) : null;
         },
     };

@@ -319,6 +319,7 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
     }
     rendering = true;
     defer rendering = false;
+    defer if (builtin.optimize == .debug) watchLeaks();
 
     inst.dirty = false;
     try self.renderMountedOnce(key, inst);
@@ -336,6 +337,21 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
         if (!any) return;
     }
     zx.log.warn("zx: state still changing after {d} re-renders; stopped", .{max_dirty_passes});
+}
+
+// Debug: steady renders keep live memory flat, so growth on this many renders in a
+// row is likely a leak.
+const leak_streak = 20;
+var leak_watch: struct { bytes: usize = 0, streak: u32 = 0 } = .{};
+
+fn watchLeaks() void {
+    const bytes = App.liveBytes();
+    leak_watch.streak = if (bytes > leak_watch.bytes) leak_watch.streak + 1 else 0;
+    leak_watch.bytes = bytes;
+    if (leak_watch.streak == leak_streak) zx.log.warn(
+        "zx: live memory grew on {d} renders in a row (now {d} bytes), possibly a leak; `__zx$dev.leaks()` lists live allocations",
+        .{ leak_streak, bytes },
+    );
 }
 
 fn renderMountedOnce(self: *Client, key: []const u8, inst: *Instance) !void {

@@ -4,6 +4,10 @@ const builtin = @import("builtin");
 
 pub const Web = @import("Io/Web.zig");
 
+/// Browser roots' `std_options_debug_io`: in Debug, `std.debug` output (prints,
+/// panics, leak reports) goes to the console; std's default otherwise.
+pub const web_debug = if (builtin.optimize == .debug) Web.io() else std.options.debug_threaded_io.?.io();
+
 const is_browser = builtin.os.tag == .freestanding;
 const Threaded = if (is_browser) void else std.Io.Threaded;
 

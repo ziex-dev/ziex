@@ -235,9 +235,7 @@
 
   function runClientReinitializers() {
     try {
-      if (typeof window.__zx_dev_reinit === "function") {
-        window.__zx_dev_reinit();
-      }
+      window.__zx$dev?.reinit();
     } catch (error) {
       console.warn("[zx dev] reinit failed", error);
     }

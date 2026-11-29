@@ -388,7 +388,8 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         .libc = null,
     });
     const manifest_path: LazyPath = if (build_client_wasm) blk: {
-        // With fs, main.zig is not the root: with libc linked, std would export a C entry for its `pub fn main`.
+        // main.zig is not the root: the generated one sets the browser's std options,
+        // and with libc linked std would export a C entry for its `pub fn main`.
         const app_main = b.createModule(.{
             .root_source_file = exe.root_module.root_source_file,
             .target = wasm_target,
@@ -396,16 +397,14 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         });
         const wasm_exe = b.addExecutable(.{
             .name = b.fmt("main", .{}),
-            .root_module = if (fs_client) b.createModule(.{
+            .root_module = b.createModule(.{
                 .root_source_file = b.addWriteFiles().add("client_root.zig", client_root_source),
                 .target = wasm_target,
                 .optimize = wasm_optimize,
-            }) else app_main,
+            }),
         });
-        if (fs_client) {
-            wasm_exe.root_module.addImport("__zx_app_main", app_main);
-            withFdHandles(b, wasm_exe);
-        }
+        wasm_exe.root_module.addImport("__zx_app_main", app_main);
+        if (fs_client) withFdHandles(b, wasm_exe);
 
         wasm_exe.entry = .disabled;
         wasm_exe.export_memory = true;
@@ -472,7 +471,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         wasm_app_module.addOptions("app_opts", wasm_app_opts);
 
         app_main.addImport("zx", wasm_app_module);
-        if (fs_client) wasm_exe.root_module.addImport("zx", wasm_app_module);
+        wasm_exe.root_module.addImport("zx", wasm_app_module);
         wasm_exe.step.dependOn(&transpile_cmd.step);
         client_root = wasm_exe.root_module;
 
@@ -964,6 +963,7 @@ fn addWorker(
         \\pub const zx_worker = true;
         \\pub const std_options = zx.std_options;
         \\pub const std_options_cwd = zx.Io.Web.cwd;
+        \\pub const std_options_debug_io = zx.Io.web_debug;
         \\
         \\comptime {{
         \\    zx.Worker.serve(app.workers.@"{s}");
@@ -1088,6 +1088,7 @@ const client_root_source =
     \\pub const std_options: std.Options = if (@hasDecl(app, "std_options")) app.std_options else .{};
     \\pub const panic = if (@hasDecl(app, "panic")) app.panic else std.debug.FullPanic(std.debug.defaultPanic);
     \\pub const std_options_cwd = @import("zx").Io.Web.cwd;
+    \\pub const std_options_debug_io = @import("zx").Io.web_debug;
     \\
 ;
 

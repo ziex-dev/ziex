@@ -7,6 +7,7 @@ const host = @import("host.zig");
 const js = @import("../client/js.zig");
 const Client = @import("../client/Client.zig");
 const Web = @import("../core/Io/Web.zig");
+const App = @import("../core/App.zig");
 const Edge = @import("../core/App/Server/Wasm.zig");
 
 fn alloc(size: usize) callconv(.c) ?[*]u8 {
@@ -20,6 +21,10 @@ fn free(ptr: [*]u8, size: usize) callconv(.c) void {
     std.heap.wasm_allocator.free(ptr[0..size]);
 }
 
+fn detectLeaks() callconv(.c) usize {
+    return App.detectLeaks();
+}
+
 comptime {
     if (builtin.cpu.arch.isWasm()) {
         @export(&alloc, .{ .name = "__zx_alloc" });
@@ -29,6 +34,7 @@ comptime {
     if (platform.platform.role == .client) {
         @export(&js.Callback.dispatch, .{ .name = "__zx_js_cb" });
         if (Web.has_fs) @export(&Web.fs_marker, .{ .name = "__zx_fs" });
+        if (builtin.optimize == .debug) @export(&detectLeaks, .{ .name = "__zx_detect_leaks" });
     }
     if (platform.has_dom) @export(&Client.main, .{ .name = "__zx_main" });
     if (builtin.os.tag == .wasi) @export(&Edge.serveCurrent, .{ .name = "__zx_serve" });

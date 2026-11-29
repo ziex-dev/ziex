@@ -18,10 +18,10 @@ let panelCreated = false;
 let checks = 0;
 let checkTimer: ReturnType<typeof setInterval> | undefined;
 
-// Ziex pages expose a global hook; only add the panel once it shows up.
+// Ziex pages expose `window.__zx$dev`; only add the panel once it shows up.
 function detectZiex() {
     if (panelCreated || ++checks > MAX_CHECKS) return stopChecking();
-    chrome.devtools.inspectedWindow.eval<boolean>('!!window.__ZIEX_DEVTOOLS_GLOBAL_HOOK__', (detected, error) => {
+    chrome.devtools.inspectedWindow.eval<boolean>('!!window.__zx$dev', (detected, error) => {
         if (!error && detected && !panelCreated) createPanel();
     });
 }

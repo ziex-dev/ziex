@@ -301,7 +301,7 @@ fn writeAll(comptime E: type, fd: i32, header: []const u8, data: []const []const
     return total;
 }
 
-fn fileWritePositional(
+pub fn fileWritePositional(
     _: ?*anyopaque,
     file: File,
     header: []const u8,

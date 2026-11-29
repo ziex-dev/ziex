@@ -12,8 +12,8 @@ export async function waitForIslands(page: Page): Promise<void> {
       let hasIsland = false;
       for (let n = walker.nextNode(); n && !hasIsland; n = walker.nextNode()) hasIsland = (n as Comment).data.startsWith('$');
       if (!hasIsland) return true;
-      // Islands mount in one pass; the client tags nodes it creates with `__zx_ref`.
-      for (const el of document.querySelectorAll('*')) if ((el as any).__zx_ref !== undefined) return true;
+      // Islands mount in one pass; the client tags nodes it creates with `__zx$ref`.
+      for (const el of document.querySelectorAll('*')) if ((el as any).__zx$ref !== undefined) return true;
       return false;
     },
     undefined,

@@ -312,7 +312,7 @@ function cleanupDomNodes(node: Node): void {
     // Pre-order walk via sibling links: no stack array or NodeList access.
     let n: Node | null = node;
     while (n !== null) {
-        const ref = (n as any).__zx_ref;
+        const ref = (n as any).__zx$ref;
         if (typeof ref === "number") {
             const present = eventHandlersPresent.get(ref);
             if (present !== undefined) {
@@ -344,7 +344,7 @@ function makeDelegatedListener(bridge: ZxBridge, eventTypeId: number, targetOnly
         const pending: Promise<unknown>[] = [];
         let target = event.target as HTMLElement | null;
         while (target && target !== document.body) {
-            const zxRef = (target as any).__zx_ref;
+            const zxRef = (target as any).__zx$ref;
             if (typeof zxRef === "number" && bridge.hasEventHandler(zxRef, eventTypeId)) {
                 if (eventRef === undefined) eventRef = ref(event);
                 // `currentTarget` is the delegation root; handlers mean the element they're on.
@@ -428,7 +428,7 @@ type ActiveRuntime = {
     options: InitOptions;
 };
 
-type ZiexDevtoolsHook = {
+type ZiexDev = {
     location: {
         href: string;
         origin: string;
@@ -436,11 +436,12 @@ type ZiexDevtoolsHook = {
         pathname: string;
     };
     reinit: () => Promise<{ source: WebAssembly.WebAssemblyInstantiatedSource; bridge: ZxBridge }>;
+    leaks?: () => number;
 };
 
 let activeRuntime: ActiveRuntime | null = null;
 
-function buildDevtoolsLocation(): ZiexDevtoolsHook["location"] {
+function buildDevtoolsLocation(): ZiexDev["location"] {
     return {
         href: window.location.href,
         origin: window.location.origin,
@@ -460,13 +461,14 @@ function normalizeOptions(options: InitOptions = {}): InitOptions {
     };
 }
 
-function registerDevReinit(options: InitOptions): void {
+/** Dev-only `window.__zx$dev`: dev server reinit, the devtools, leak checks. */
+function registerDev(options: InitOptions, exports: WebAssembly.Exports): void {
     if (typeof window === 'undefined') return;
-    const reinit = () => init(options);
-    window.__zx_dev_reinit = reinit;
-    window.__ZIEX_DEVTOOLS_GLOBAL_HOOK__ = {
+    window.__zx$dev = {
         location: buildDevtoolsLocation(),
-        reinit,
+        reinit: () => init(options),
+        // Logs the client's live allocations (Debug wasm builds export it).
+        leaks: exports.__zx_detect_leaks as (() => number) | undefined,
     };
 }
 
@@ -580,7 +582,7 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
         },
     };
 
-    if (typeof __DEV__ !== "undefined" && __DEV__) registerDevReinit(normalizedOptions);
+    if (typeof __DEV__ !== "undefined" && __DEV__) registerDev(normalizedOptions, instance.exports);
 
     return { source, bridge };
 }
@@ -588,11 +590,10 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
 // Global type declarations
 declare global {
     interface HTMLElement {
-        __zx_ref?: number;
+        __zx$ref?: number;
     }
 
     interface Window {
-        __zx_dev_reinit?: () => Promise<{ source: WebAssembly.WebAssemblyInstantiatedSource; bridge: ZxBridge }>;
-        __ZIEX_DEVTOOLS_GLOBAL_HOOK__?: ZiexDevtoolsHook;
+        __zx$dev?: ZiexDev;
     }
 }

@@ -51,6 +51,12 @@ const vtable: Io.VTable = blk: {
     vt.fileEnableAnsiEscapeCodes = &noAnsiEscapeCodes;
     vt.randomSecure = &randomSecure;
     if (has_fs) fs.install(&vt);
+    if (debug_stderr) {
+        vt.lockStderr = &lockStderr;
+        vt.tryLockStderr = &tryLockStderr;
+        vt.unlockStderr = &unlockStderr;
+        vt.fileWritePositional = &fileWritePositional;
+    }
     break :blk vt;
 };
 
@@ -239,6 +245,40 @@ fn sleep(_: ?*anyopaque, timeout: Io.Timeout) Io.Cancelable!void {
     // `cancel` ends it early.
     _ = host.wait(.task_sleep, .{ task.id(), ns });
     return checkCancel(null);
+}
+
+// Debug browser builds: stderr to the console, one entry per flush.
+const debug_stderr = @import("builtin").os.tag == .freestanding and @import("builtin").optimize == .debug;
+const stderr_handle = if (has_fs) std.posix.STDERR_FILENO else {};
+var stderr_buf: [4096]u8 = undefined;
+var stderr_writer: ?Io.File.Writer = null;
+
+fn lockStderr(_: ?*anyopaque, mode: ?Io.Terminal.Mode) Io.Cancelable!Io.LockedStderr {
+    if (stderr_writer == null) stderr_writer = .init(.{ .handle = stderr_handle, .flags = .{ .nonblocking = false } }, io(), &stderr_buf);
+    return .{ .file_writer = &stderr_writer.?, .terminal_mode = mode orelse .no_color };
+}
+
+fn tryLockStderr(userdata: ?*anyopaque, mode: ?Io.Terminal.Mode) Io.Cancelable!?Io.LockedStderr {
+    return try lockStderr(userdata, mode);
+}
+
+fn unlockStderr(_: ?*anyopaque) void {
+    if (stderr_writer) |*w| w.interface.flush() catch {};
+}
+
+fn fileWritePositional(userdata: ?*anyopaque, file: Io.File, header: []const u8, data: []const []const u8, splat: usize, offset: u64) Io.File.WritePositionalError!usize {
+    if (has_fs and file.handle != stderr_handle) return fs.fileWritePositional(userdata, file, header, data, splat, offset);
+    var n = console(header);
+    for (data, 0..) |bytes, i| {
+        for (0..if (i == data.len - 1) splat else 1) |_| n += console(bytes);
+    }
+    return n;
+}
+
+fn console(bytes: []const u8) usize {
+    const line = std.mem.trimEnd(u8, bytes, "\n");
+    if (line.len > 0) @import("../../wasm/browser.zig").log(0, line.ptr, line.len);
+    return bytes.len;
 }
 
 fn noTerminal(_: ?*anyopaque, _: Io.File) Io.Cancelable!bool {

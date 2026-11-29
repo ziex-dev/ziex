@@ -211,8 +211,24 @@ fn onSignal(_: std.posix.SIG) void {
 }
 
 var debug_allocator: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{ .stack_trace_frames = 100 });
+
+// Debug client: DebugAllocator over SafeAllocator, since `detectLeaks` must not tear
+// it down (the client never deinits).
+var client_debug_allocator: std.heap.DebugAllocator(.{ .backing_allocator_zeroes = false, .enable_memory_limit = true }) = .{ .backing_allocator = std.heap.wasm_allocator };
+
+/// Debug client: logs live allocations (no stack traces on wasm); returns their count.
+pub fn detectLeaks() usize {
+    return client_debug_allocator.detectLeaks();
+}
+
+/// Debug client: bytes currently allocated.
+pub fn liveBytes() usize {
+    return client_debug_allocator.total_requested_bytes;
+}
+
 pub const allocator = switch (builtin.os.tag) {
-    .wasi, .freestanding => std.heap.wasm_allocator,
+    .freestanding => if (builtin.optimize == .debug) client_debug_allocator.allocator() else std.heap.wasm_allocator,
+    .wasi => std.heap.wasm_allocator,
     else => switch (builtin.optimize) {
         .debug => debug_allocator.allocator(),
         .fast, .safe, .small => std.heap.smp_allocator,
