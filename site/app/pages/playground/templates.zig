@@ -9,6 +9,8 @@ pub const File = struct {
     content: []const u8,
     /// A library source opened from a hover link: shown, never built, shared or saved.
     readonly: bool = false,
+    // Edited since the last save.
+    dirty: bool = false,
 };
 
 pub const Template = struct {

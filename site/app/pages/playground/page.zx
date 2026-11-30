@@ -74,7 +74,7 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                             >
                                 <span class={fileClass(f.name)} aria-hidden="true">{fileIcon(ctx.allocator, f.name)}</span>
                                 {f.name}
-                                <span class="pg-tab-close" data-close="true" aria-label="Close tab">×</span>
+                                <span class={if (f.dirty) "pg-tab-close is-dirty" else "pg-tab-close"} data-close="true" title={if (f.dirty) "Unsaved changes" else "Close"} aria-label="Close tab">×</span>
                             </button>
                         )}
                         <button type="button" class="pg-tab-add" aria-label="Add new file" title="New file" onclick={ctx.bind(onAddFile)}>+</button>
@@ -83,6 +83,63 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                         // Server-rendered code, until the editor mounts in its place.
                         {if (model.loaded and !model.editor_mounted) (<pre class="pg-code-fallback">{active.content}</pre>)}
                     </div>
+                    {if (model.settings_open) (
+                        <div class="pg-settings-panel" id="pg-settings-panel">
+                            <div class="pg-terminal-header" title="Close settings" onclick={ctx.bind(onSettings)}>
+                                <div class="pg-terminal-title">
+                                    <span class="pg-panel-tab pg-panel-tab--active">Settings</span>
+                                </div>
+                                <div class="pg-terminal-actions">
+                                    <button type="button" class="pg-terminal-action-btn" aria-label="Close settings">▼</button>
+                                </div>
+                            </div>
+                            <div class="pg-settings-body">
+                                <label class="pg-settings-row">
+                                    <span class="pg-settings-label">
+                                        Persistent mode
+                                        <small>Keep files, requests and output across reloads</small>
+                                    </span>
+                                    <input type="checkbox" checked={model.settings.persist} onchange={ctx.bind(onPersist)} />
+                                </label>
+                                // A div, not a label: a label would hand clicks on its text to the select.
+                                <div class={if (model.settings.persist) "pg-settings-row" else "pg-settings-row is-disabled"}>
+                                    <label class="pg-settings-label" for="pg-auto-save">
+                                        Auto save
+                                        <small>{if (model.settings.persist) "Save files after a pause in typing" else "Needs persistent mode"}</small>
+                                    </label>
+                                    <div class="pg-settings-controls">
+                                        <select
+                                            class="pg-settings-select"
+                                            aria-label="Auto save delay"
+                                            disabled={!model.settings.persist or !model.settings.auto_save}
+                                            onchange={ctx.bind(onAutoSaveDelay)}
+                                        >
+                                            {for (auto_save_delays) |d| (<option value={d.ms} selected={d.ms == model.settings.auto_save_ms}>{d.label}</option>)}
+                                        </select>
+                                        <input type="checkbox" id="pg-auto-save" checked={model.settings.auto_save} disabled={!model.settings.persist} onchange={ctx.bind(onAutoSave)} />
+                                    </div>
+                                </div>
+                                <label class="pg-settings-row">
+                                    <span class="pg-settings-label">
+                                        Format on save
+                                        <small>Format .zx and .zig files on Ctrl/⌘+S</small>
+                                    </span>
+                                    <input type="checkbox" checked={model.settings.format_on_save} onchange={ctx.bind(onFormatOnSave)} />
+                                </label>
+                                <label class="pg-settings-row">
+                                    <span class="pg-settings-label">
+                                        Run on save
+                                        <small>Run the project on Ctrl/⌘+S</small>
+                                    </span>
+                                    <input type="checkbox" checked={model.settings.run_on_save} onchange={ctx.bind(onRunOnSave)} />
+                                </label>
+                                <div class="pg-settings-actions">
+                                    <button type="button" class="pg-settings-action" onclick={ctx.bind(onResetTemplate)}>Reset template</button>
+                                    <button type="button" class="pg-settings-action pg-settings-action--danger" onclick={ctx.bind(onClearCache)}>Clear compiler cache</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                     <div class="pg-editor-status">
                         <div class="pg-editor-status-left">
                             <span class="pg-editor-status-item" id="pg-cursor-pos">Ln 1, Col 1</span>
@@ -108,6 +165,16 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                                                     value={t.id}
                                                     onclick={ctx.bind(onTemplate)}
                                                 >{t.label}</button>
+                                            )}
+                                            {if (model.has_shared) (
+                                                <button
+                                                    type="button"
+                                                    role="option"
+                                                    class="pg-template-option"
+                                                    aria-selected={if (std.mem.eql(u8, shared_id, model.template)) "true" else "false"}
+                                                    value={shared_id}
+                                                    onclick={ctx.bind(onTemplate)}
+                                                >Shared link</button>
                                             )}
                                         </div>
                                     )}
@@ -135,28 +202,17 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                             >
                                 <FormatIcon />
                             </button>
-                            <div class="pg-settings" data-menu="settings">
-                                <button
-                                    type="button"
-                                    class="pg-editor-status-btn"
-                                    title="Playground settings"
-                                    aria-label="Playground settings"
-                                    aria-expanded={if (model.menu == .settings) "true" else "false"}
-                                    onclick={ctx.bind(onSettings)}
-                                >
-                                    <GearIcon />
-                                </button>
-                                {if (model.menu == .settings) (
-                                    <div class="pg-settings-popover" role="menu">
-                                        <label class="pg-settings-row">
-                                            <span>Persist file changes</span>
-                                            <input type="checkbox" checked={model.persist} onchange={ctx.bind(onPersist)} />
-                                        </label>
-                                        <button type="button" class="pg-settings-action" role="menuitem" onclick={ctx.bind(onResetTemplate)}>Reset template</button>
-                                        <button type="button" class="pg-settings-action pg-settings-action--danger" role="menuitem" onclick={ctx.bind(onClearCache)}>Clear cache</button>
-                                    </div>
-                                )}
-                            </div>
+                            <button
+                                type="button"
+                                class={if (model.settings_open) "pg-editor-status-btn is-active" else "pg-editor-status-btn"}
+                                title={if (model.settings_open) "Close settings" else "Playground settings"}
+                                aria-label="Playground settings"
+                                aria-expanded={if (model.settings_open) "true" else "false"}
+                                aria-controls="pg-settings-panel"
+                                onclick={ctx.bind(onSettings)}
+                            >
+                                {if (model.settings_open) (<CloseIcon />) else (<GearIcon />)}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -277,12 +333,22 @@ fn GearIcon(allocator: zx.Allocator) zx.Component {
     );
 }
 
+fn CloseIcon(allocator: zx.Allocator) zx.Component {
+    return (
+        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+            <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/>
+        </svg>
+    );
+}
+
 // --- Model ---
 
 const Engine = @import("worker.zig");
 const Tools = @import("tools/worker.zig");
+const Store = @import("store/worker.zig");
 const engine = zx.worker(Engine);
 const tools = zx.worker(Tools);
+const store = zx.worker(Store);
 const tpl = @import("templates.zig");
 const File = tpl.File;
 const Mode = tpl.Mode;
@@ -305,9 +371,12 @@ const Model = struct {
     formatting: bool = false,
     failed: bool = false,
     panel_open: bool = false,
-    menu: enum { none, templates, settings } = .none,
+    menu: enum { none, templates } = .none,
     panel_height: u32 = 200,
-    persist: bool = false,
+    settings: Store.Settings = .{},
+    settings_open: bool = false,
+    // A project opened from a share link is saved; it's listed with the templates.
+    has_shared: bool = false,
     preview_owned: bool = false,
     editor_mounted: bool = false,
     /// Set once the files to show are known (persisted, shared or the default).
@@ -366,9 +435,16 @@ fn setFiles(files: []const File, mode: Mode, template: []const u8) void {
     model.mode = mode;
     model.template = template;
     model.active = firstEditable(model.files.items);
+    // A fresh session; `restore` puts a saved one back.
+    freePreview();
     model.preview = .{ .ok = true, .log = "" };
+    model.log = "";
+    model.failed = false;
+    model.http = false;
+    model.method = "GET";
+    replace(&model.request_headers, "");
+    replace(&model.request_body, "");
     resetHistory();
-    saveFiles();
     refresh();
     showActive();
 }
@@ -421,28 +497,58 @@ fn startOnce() void {
 }
 
 fn start(_: []const js.Value) void {
-    const storage = web.window().localStorage();
-    defer storage.deinit();
-    model.persist = if (storage.getItem(gpa, persist_key) catch null) |v| std.mem.eql(u8, v, "1") else false;
+    const io = zx.Io.default();
+    // Compilers download while the saved state and templates load.
+    var warming: ?std.Io.Future(void) = io.concurrent(warm, .{}) catch null;
+    var templates = io.async(fetchTemplates, .{});
 
+    const saved: ?Store.Saved = store.load(gpa) catch |err| blk: {
+        model.settings.persist = false;
+        setMessage(gpa.print("Saving unavailable ({t})", .{err}) catch "");
+        break :blk null;
+    };
+    if (saved) |s| {
+        model.settings = s.settings;
+        for (s.projects) |id| if (std.mem.eql(u8, id, shared_id)) {
+            model.has_shared = true;
+        };
+    }
+
+    var rerun = false;
     if (sharedFromHash()) |data| {
         clearHash();
+        // A project of its own, so the one open before stays as it was.
         if (engine.openShare(gpa, data)) |files| {
-            setFiles(files, modeOf(files), "");
+            setFiles(files, modeOf(files), shared_id);
+            model.has_shared = true;
+            saveStructure();
+            rerun = true;
         } else |_| setMessage("Couldn't open the shared link");
-    } else if (model.persist) loadFiles();
+    } else if (saved) |s| if (model.settings.persist) {
+        if (s.project) |p| rerun = restore(s.current, p);
+    };
     showFiles();
 
-    model.templates = fetchTemplates() catch &.{};
+    model.templates = templates.await(io) catch &.{};
     model.ready = true;
     refresh();
     mountEditor();
+    showResponse();
     const doc = web.document();
     defer doc.deinit();
     doc.addEventListener("click", .fromFn(onDocumentClick, .{}), .{ .capture = true });
-    web.window().addEventListener("pagehide", .fromFn(onPageHide, .{}), null);
+    doc.addEventListener("visibilitychange", .fromFn(onHide, .{}), null);
+    const win = web.window();
+    defer win.deinit();
+    win.addEventListener("pagehide", .fromFn(onHide, .{}), null);
+    win.addEventListener("beforeunload", .fromFn(onBeforeUnload, .{}), null);
 
-    // The language server's files first; the compiler reuses those downloads.
+    if (warming) |*w| w.await(io) else warm();
+    if (rerun) run(currentPath());
+}
+
+// The language server's files first; the compiler reuses those downloads.
+fn warm() void {
     tools.warm() catch |err| return workerFailed(err);
     engine.warm() catch |err| return workerFailed(err);
 }
@@ -489,61 +595,271 @@ fn clearHash() void {
     history.replaceState(null, "", "/playground");
 }
 
-// --- Persistence (localStorage, opt-in) ---
+// --- Projects (one per template, plus `shared`) ---
 
-const persist_key = "playground_persist_files_v1";
-const files_key = "playground_files_v2";
+const shared_id = "shared";
 
-/// `mode \0 template \0 (name \0 content \0)*`, no JSON needed.
-fn saveFiles() void {
-    if (!model.persist or zx.platform.role != .client) return;
-    var out: std.Io.Writer.Allocating = .init(gpa);
-    defer out.deinit();
-    const w = &out.writer;
-    w.print("{t}\x00{s}\x00", .{ model.mode, model.template }) catch return;
-    for (model.files.items) |f| if (!f.readonly) w.print("{s}\x00{s}\x00", .{ f.name, f.content }) catch return;
-    const storage = web.window().localStorage();
-    defer storage.deinit();
-    storage.setItem(files_key, out.written());
+// Returns whether the preview has to be built again.
+fn restore(id: []const u8, project: Store.Project) bool {
+    const s = project.session;
+    setFiles(project.files, s.mode, id);
+    for (model.files.items, 0..) |f, i| if (std.mem.eql(u8, f.name, s.active)) {
+        model.active = i;
+    };
+    model.http = s.http;
+    model.method = methodOf(s.method);
+    model.request_headers = s.request_headers;
+    model.request_body = s.request_body;
+    model.log = s.log;
+    model.failed = s.failed;
+    model.panel_open = s.panel_open;
+    model.panel_height = s.panel_height;
+    if (s.history.len > 0) {
+        model.history.clearRetainingCapacity();
+        model.history.appendSlice(gpa, s.history) catch resetHistory();
+        model.history_at = @min(s.history_at, model.history.items.len -| 1);
+    }
+    // App previews load their client wasm from a blob URL that died with the last page;
+    // the saved build in `zig-out` makes running again quick.
+    if (s.mode == .app and s.preview.kind == .html) return true;
+    model.preview = s.preview;
+    model.preview_owned = true;
+    model.run_id +%= 1;
+    refresh();
+    showResponse();
+    return false;
 }
 
-// Typing saves once it pauses, instead of on every keystroke.
-var save_timer: ?std.Io.Future(void) = null;
+// The current project is saved first; `id` opens as saved, else from its template.
+fn openProject(id: []const u8) void {
+    flushNow();
+    if (persisting()) {
+        if (store.loadProject(gpa, id) catch null) |p| {
+            const rerun = restore(id, p);
+            saveSessionSoon();
+            showActive();
+            if (rerun) run(currentPath());
+            return;
+        }
+    }
+    const t = findTemplate(id) orelse return setMessage("That project isn't saved anymore");
+    setFiles(t.files, t.mode, t.id);
+    saveStructure();
+}
 
-fn saveSoon() void {
-    if (!model.persist) return;
+// --- Persistence (OPFS, see store/worker.zig) ---
+
+const auto_save_delays = [_]struct { ms: u32, label: []const u8 }{
+    .{ .ms = 300, .label = "300 ms" },
+    .{ .ms = 1000, .label = "1 s" },
+    .{ .ms = 2000, .label = "2 s" },
+    .{ .ms = 5000, .label = "5 s" },
+    .{ .ms = 10000, .label = "10 s" },
+};
+
+var files_timer: ?std.Io.Future(void) = null;
+var session_timer: ?std.Io.Future(void) = null;
+var files_pending = false;
+var session_pending = false;
+
+fn persisting() bool {
+    return model.settings.persist and zx.platform.role == .client;
+}
+
+fn anyDirty() bool {
+    for (model.files.items) |f| if (f.dirty) return true;
+    return false;
+}
+
+fn markDirty(f: *File) void {
+    if (!persisting()) return;
+    const was = f.dirty;
+    f.dirty = true;
+    if (!was) refresh();
+    if (model.settings.auto_save) saveFilesSoon(model.settings.auto_save_ms);
+}
+
+// Tab and template changes save right away, whatever the auto-save setting.
+fn saveStructure() void {
+    saveFilesSoon(0);
+    saveSessionSoon();
+}
+
+fn saveFilesSoon(delay_ms: u32) void {
+    if (!persisting()) return;
     const io = zx.Io.default();
-    stop(&save_timer, io);
-    save_timer = io.concurrent(saveLater, .{io}) catch {
-        save_timer = null;
-        return saveFiles();
+    stop(&files_timer, io);
+    files_pending = true;
+    files_timer = io.concurrent(saveFilesLater, .{ io, delay_ms }) catch {
+        files_timer = null;
+        return saveFilesNow();
     };
 }
 
-fn saveLater(io: std.Io) void {
-    io.sleep(.fromMilliseconds(400), .awake) catch return;
-    saveFiles();
+fn saveFilesLater(io: std.Io, delay_ms: u32) void {
+    io.sleep(.fromMilliseconds(delay_ms), .awake) catch return;
+    saveFilesNow();
 }
 
-// Leaving mid-pause still saves.
-fn onPageHide(_: []const js.Value) void {
-    if (save_timer == null) return;
-    saveFiles();
+fn saveFilesNow() void {
+    if (!persisting()) return;
+    files_pending = false;
+    // The files are encoded before the call suspends, so edits meanwhile mark them dirty again.
+    const files = projectFiles();
+    const was_dirty = anyDirty();
+    for (model.files.items) |*f| f.dirty = false;
+    if (was_dirty) refresh();
+    store.saveFiles(gpa, model.template, files) catch |err| {
+        for (model.files.items) |*f| f.dirty = !f.readonly;
+        saveFailed(err);
+    };
 }
 
-fn loadFiles() void {
-    const storage = web.window().localStorage();
-    defer storage.deinit();
-    const saved = (storage.getItem(gpa, files_key) catch null) orelse return;
-    var it = std.mem.splitScalar(u8, saved, 0);
-    const mode = std.meta.stringToEnum(Mode, it.next() orelse return) orelse return;
-    const template = it.next() orelse return;
-    var files: std.ArrayList(File) = .empty;
-    while (it.next()) |name| {
-        if (name.len == 0) break;
-        files.append(gpa, .{ .name = name, .content = it.next() orelse break }) catch return;
-    }
-    if (files.items.len > 0) setFiles(files.items, mode, template);
+fn saveSessionSoon() void {
+    if (!persisting()) return;
+    const io = zx.Io.default();
+    stop(&session_timer, io);
+    session_pending = true;
+    session_timer = io.concurrent(saveSessionLater, .{io}) catch {
+        session_timer = null;
+        return saveSessionNow();
+    };
+}
+
+fn saveSessionLater(io: std.Io) void {
+    io.sleep(.fromMilliseconds(250), .awake) catch return;
+    saveSessionNow();
+}
+
+fn saveSessionNow() void {
+    if (!persisting()) return;
+    session_pending = false;
+    const files = model.list();
+    // The run's log is already `model.log`.
+    var preview = model.preview;
+    preview.log = "";
+    store.saveSession(gpa, model.template, .{
+        .mode = model.mode,
+        .active = if (model.active < files.len) files[model.active].name else "",
+        .http = model.http,
+        .method = model.method,
+        .request_headers = model.request_headers,
+        .request_body = model.request_body,
+        .history = model.history.items,
+        .history_at = @intCast(model.history_at),
+        .log = if (model.running) "" else model.log,
+        .failed = model.failed,
+        .panel_open = model.panel_open,
+        .panel_height = model.panel_height,
+        .preview = preview,
+    }) catch |err| saveFailed(err);
+}
+
+fn saveSettings() void {
+    if (zx.platform.role != .client) return;
+    store.saveSettings(gpa, model.settings) catch |err| saveFailed(err);
+}
+
+fn saveFailed(err: anyerror) void {
+    setMessage(gpa.print("Couldn't save ({t})", .{err}) catch "");
+    refresh();
+}
+
+// Writes what's waiting (a timer, or edits with auto save off) before the project changes.
+fn flushNow() void {
+    if (!persisting()) return;
+    const io = zx.Io.default();
+    stop(&files_timer, io);
+    stop(&session_timer, io);
+    if (files_pending or anyDirty()) saveFilesNow();
+    saveSessionNow();
+}
+
+// Leaving mid-delay still saves. Both requests go out before either reply, in case the
+// page is gone by then.
+fn onHide(_: []const js.Value) void {
+    if (!persisting()) return;
+    const io = zx.Io.default();
+    stop(&files_timer, io);
+    stop(&session_timer, io);
+    var files: ?std.Io.Future(void) = null;
+    if (files_pending) files = io.concurrent(saveFilesNow, .{}) catch blk: {
+        saveFilesNow();
+        break :blk null;
+    };
+    if (session_pending) saveSessionNow();
+    if (files) |*f| f.await(io);
+}
+
+fn onBeforeUnload(args: []const js.Value) void {
+    if (args.len == 0 or !persisting() or model.settings.auto_save or !anyDirty()) return;
+    const ev: web.Event = .{ .h = args[0] };
+    ev.preventDefault();
+}
+
+// --- Settings ---
+
+fn onSettings(_: *zx.client.Event.Stateful) void {
+    model.settings_open = !model.settings_open;
+    refresh();
+}
+
+fn onPersist(_: *zx.client.Event.Stateful) void {
+    model.settings.persist = !model.settings.persist;
+    refresh();
+    saveSettings();
+    if (model.settings.persist) return saveStructure();
+    const io = zx.Io.default();
+    stop(&files_timer, io);
+    stop(&session_timer, io);
+    files_pending = false;
+    session_pending = false;
+    for (model.files.items) |*f| f.dirty = false;
+    model.has_shared = std.mem.eql(u8, model.template, shared_id);
+    store.clear(gpa) catch {};
+    refresh();
+}
+
+fn onAutoSave(_: *zx.client.Event.Stateful) void {
+    model.settings.auto_save = !model.settings.auto_save;
+    refresh();
+    saveSettings();
+    if (model.settings.auto_save and anyDirty()) saveFilesSoon(0);
+}
+
+fn onAutoSaveDelay(e: *zx.client.Event.Stateful) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.auto_save_ms = std.fmt.parseInt(u32, value, 10) catch return;
+    saveSettings();
+}
+
+fn onFormatOnSave(_: *zx.client.Event.Stateful) void {
+    model.settings.format_on_save = !model.settings.format_on_save;
+    refresh();
+    saveSettings();
+}
+
+fn onRunOnSave(_: *zx.client.Event.Stateful) void {
+    model.settings.run_on_save = !model.settings.run_on_save;
+    refresh();
+    saveSettings();
+}
+
+fn onEditorSave(_: []const js.Value) void {
+    save();
+}
+
+fn save() void {
+    if (!model.ready) return;
+    const formatted = !model.settings.format_on_save or format(.on_save);
+    if (persisting()) {
+        stop(&files_timer, zx.Io.default());
+        saveFilesNow();
+        if (!anyDirty()) setMessage(if (formatted) "Saved" else "Saved without formatting");
+    } else if (!model.settings.run_on_save) setMessage("Persistent mode is off");
+    refresh();
+    if (model.settings.run_on_save) run(null);
 }
 
 // --- Editor (CodeMirror island, see editor/editor.ts) ---
@@ -574,6 +890,7 @@ fn mountEditor() void {
     hooks.set("cursor", js.Callback.fromFn(onEditorCursor, .{})) catch return;
     hooks.set("run", js.Callback.fromFn(onEditorRun, .{})) catch return;
     hooks.set("format", js.Callback.fromFn(onEditorFormat, .{})) catch return;
+    hooks.set("save", js.Callback.fromFn(onEditorSave, .{})) catch return;
     hooks.set("lsp", js.Callback.returning(onLspMessage, .{})) catch return;
     hooks.set("openFile", js.Callback.fromFn(onOpenFile, .{})) catch return;
 
@@ -585,6 +902,8 @@ fn mountEditor() void {
 
 fn onEditorReady(_: []const js.Value) void {
     mountEditor();
+    // A restored response shown before editor.js loaded gets its highlighting.
+    showResponse();
 }
 
 fn showActive() void {
@@ -654,7 +973,7 @@ fn onEditorChange(args: []const js.Value) void {
     for (model.files.items) |*f| if (std.mem.eql(u8, f.name, name)) {
         gpa.free(f.content);
         f.content = text;
-        saveSoon();
+        markDirty(f);
         return;
     };
     gpa.free(text);
@@ -677,7 +996,7 @@ fn onEditorRun(_: []const js.Value) void {
 }
 
 fn onEditorFormat(_: []const js.Value) void {
-    format();
+    _ = format(.manual);
 }
 
 /// One LSP message from CodeMirror; it gets a Promise of the replies.
@@ -718,8 +1037,11 @@ fn onTab(e: *zx.client.Event.Stateful) void {
         gpa.free(removed.name);
         gpa.free(removed.content);
         if (model.active >= model.files.items.len or model.active > i) model.active -|= 1;
-        saveFiles();
-    } else model.active = i;
+        saveStructure();
+    } else {
+        model.active = i;
+        saveSessionSoon();
+    }
     refresh();
     showActive();
 }
@@ -737,7 +1059,7 @@ fn onAddFile(_: *zx.client.Event.Stateful) void {
     const content = starterFor(name);
     model.files.append(gpa, .{ .name = gpa.dupe(u8, name) catch return, .content = gpa.dupe(u8, content) catch return }) catch return;
     model.active = model.files.items.len - 1;
-    saveFiles();
+    saveStructure();
     refresh();
     showActive();
 }
@@ -817,7 +1139,7 @@ fn onRenameTab(e: *zx.client.Event.Stateful) void {
     gpa.free(f.name);
     f.name = gpa.dupe(u8, name) catch return;
     model.active = i;
-    saveFiles();
+    saveStructure();
     refresh();
     showActive();
 }
@@ -843,16 +1165,11 @@ fn findTemplate(id: []const u8) ?Template {
     return null;
 }
 
-fn loadTemplate(id: []const u8) void {
-    const t = findTemplate(id) orelse return;
-    setFiles(t.files, t.mode, t.id);
-}
-
 fn onTemplate(e: *zx.client.Event.Stateful) void {
     const id = e.value() orelse return;
     model.menu = .none;
     if (std.mem.eql(u8, id, model.template)) return refresh();
-    loadTemplate(id);
+    openProject(id);
 }
 
 fn onTemplateMenu(_: *zx.client.Event.Stateful) void {
@@ -861,6 +1178,7 @@ fn onTemplateMenu(_: *zx.client.Event.Stateful) void {
 }
 
 fn templateLabel() []const u8 {
+    if (std.mem.eql(u8, model.template, shared_id)) return "Shared link";
     for (templatesFor(model.mode)) |t| if (std.mem.eql(u8, t.id, model.template)) return t.label;
     return if (model.mode == .app) "Custom app" else "Custom";
 }
@@ -872,7 +1190,6 @@ fn onDocumentClick(args: []const js.Value) void {
     defer target.deinit();
     const selector = switch (model.menu) {
         .templates => "[data-menu=templates]",
-        .settings => "[data-menu=settings]",
         .none => return,
     };
     if (target.as(web.Element).closest(selector)) |inside| {
@@ -887,43 +1204,21 @@ fn onToggleApp(_: *zx.client.Event.Stateful) void {
     if (!model.ready) return;
     const next: Mode = if (model.mode == .app) .playground else .app;
     for (model.templates) |t| if (t.mode == next) {
-        loadTemplate(t.id);
+        openProject(t.id);
         return;
     };
 }
 
+// Back to the template's files, with a fresh session.
 fn onResetTemplate(_: *zx.client.Event.Stateful) void {
-    model.menu = .none;
-    loadTemplate(model.template);
-    refresh();
-}
-
-fn onSettings(_: *zx.client.Event.Stateful) void {
-    model.menu = if (model.menu == .settings) .none else .settings;
-    refresh();
-}
-
-fn onPersist(_: *zx.client.Event.Stateful) void {
-    model.persist = !model.persist;
-    const storage = web.window().localStorage();
-    defer storage.deinit();
-    if (model.persist) {
-        storage.setItem(persist_key, "1");
-        saveFiles();
-    } else {
-        storage.removeItem(persist_key);
-        storage.removeItem(files_key);
-    }
-    refresh();
+    const t = findTemplate(model.template) orelse return setMessage("A shared link has no template to reset to");
+    setFiles(t.files, t.mode, t.id);
+    saveStructure();
 }
 
 fn onClearCache(_: *zx.client.Event.Stateful) void {
-    model.menu = .none;
-    const storage = web.window().localStorage();
-    defer storage.deinit();
-    storage.removeItem(files_key);
-    engine.clearCache() catch {};
-    setMessage("Cache cleared");
+    engine.clearCache(gpa) catch {};
+    setMessage("Compiler cache cleared");
     refresh();
 }
 
@@ -947,6 +1242,7 @@ fn run(path: ?[]const u8) void {
     model.log = "Building…";
     refresh();
     defer refresh();
+    defer saveSessionSoon();
     // Only this handler waits: the editor and its language server keep answering.
     const result = engine.run(gpa, model.mode, projectFiles(), .{
         .path = target,
@@ -954,6 +1250,7 @@ fn run(path: ?[]const u8) void {
         .headers = if (model.http) model.request_headers else "",
         .body = if (model.http) model.request_body else "",
         .raw = model.http,
+        .project = if (persisting()) model.template else "",
     });
     model.running = false;
     const p = result catch |err| {
@@ -987,38 +1284,52 @@ fn freePreview() void {
 }
 
 fn onFormat(_: *zx.client.Event.Stateful) void {
-    format();
+    _ = format(.manual);
 }
 
-fn format() void {
-    if (!model.ready or model.formatting) return;
+// On save, failures stay quiet and files without a formatter are skipped; returns whether
+// the file is formatted (or has nothing to format).
+fn format(trigger: enum { manual, on_save }) bool {
+    if (!model.ready or model.formatting) return false;
     ensureFiles();
     const f = model.files.items[model.active];
+    const quiet = trigger == .on_save;
+    if (quiet and (f.readonly or !formattable(f.name))) return true;
     // Renaming the tab meanwhile frees `f.name`.
-    const name = gpa.dupe(u8, f.name) catch return;
+    const name = gpa.dupe(u8, f.name) catch return false;
     defer gpa.free(name);
     model.formatting = true;
-    setMessage("");
+    if (!quiet) setMessage("");
     refresh();
     defer refresh();
     const result = tools.format(gpa, f.name, f.content);
     model.formatting = false;
-    const formatted = result catch |err| return setMessage(gpa.print("Format unavailable ({t})", .{err}) catch "");
+    const formatted = result catch |err| {
+        if (!quiet) setMessage(gpa.print("Format unavailable ({t})", .{err}) catch "");
+        return false;
+    };
     if (!formatted.ok) {
+        if (quiet) return false;
         model.log = formatted.text;
         model.failed = true;
         model.panel_open = true;
-        return;
+        return false;
     }
     for (model.files.items) |*cur| if (std.mem.eql(u8, cur.name, name)) {
         if (!std.mem.eql(u8, cur.content, formatted.text)) {
             gpa.free(cur.content);
             cur.content = formatted.text;
             if (editor_api) |api| api.call(void, "setText", .{ cur.name, cur.content }) catch {};
-            saveFiles();
+            markDirty(cur);
         }
-        return setMessage(gpa.print("Formatted {s}", .{cur.name}) catch "");
+        if (!quiet) setMessage(gpa.print("Formatted {s}", .{cur.name}) catch "");
+        return true;
     };
+    return false;
+}
+
+fn formattable(name: []const u8) bool {
+    return std.mem.endsWith(u8, name, ".zx") or std.mem.endsWith(u8, name, ".zig") or std.mem.endsWith(u8, name, ".zon");
 }
 
 var copied_timer: ?std.Io.Future(void) = null;
@@ -1060,6 +1371,7 @@ fn clearCopiedLater(io: std.Io) void {
 fn onTogglePanel(_: *zx.client.Event.Stateful) void {
     model.panel_open = !model.panel_open;
     refresh();
+    saveSessionSoon();
 }
 
 fn onClearLog(e: *zx.client.Event.Stateful) void {
@@ -1068,6 +1380,7 @@ fn onClearLog(e: *zx.client.Event.Stateful) void {
     model.log = "";
     model.failed = false;
     refresh();
+    saveSessionSoon();
 }
 
 fn responseHead(a: std.mem.Allocator) []const u8 {
@@ -1083,23 +1396,30 @@ const methods = [_][]const u8{ "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", 
 fn onToggleHttp(_: *zx.client.Event.Stateful) void {
     model.http = !model.http;
     refresh();
+    saveSessionSoon();
     run(currentPath());
 }
 
 fn onMethod(e: *zx.client.Event.Stateful) void {
     const value = e.value() orelse return;
-    for (methods) |m| if (std.mem.eql(u8, m, value)) {
-        model.method = m;
-    };
-    gpa.free(value);
+    defer gpa.free(value);
+    model.method = methodOf(value);
+    saveSessionSoon();
+}
+
+fn methodOf(name: []const u8) []const u8 {
+    for (methods) |m| if (std.mem.eql(u8, m, name)) return m;
+    return "GET";
 }
 
 fn onRequestHeaders(e: *zx.client.Event.Stateful) void {
     replace(&model.request_headers, e.value() orelse return);
+    saveSessionSoon();
 }
 
 fn onRequestBody(e: *zx.client.Event.Stateful) void {
     replace(&model.request_body, e.value() orelse return);
+    saveSessionSoon();
 }
 
 fn replace(slot: *[]const u8, value: []const u8) void {
@@ -1295,6 +1615,7 @@ fn onPanelResize(e: *zx.client.Event.Stateful) void {
 
 fn onPanelResizeEnd(_: *zx.client.Event.Stateful) void {
     panel_dragging = false;
+    saveSessionSoon();
 }
 
 // --- Labels ---

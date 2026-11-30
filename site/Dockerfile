@@ -24,14 +24,14 @@ COPY pkg ./pkg
 COPY templates ./templates
 
 COPY site/build.zig site/build.zig.zon ./site/
-RUN cd site && zig build --fetch
+RUN cd site && zig build --fetch=needed
 
 # App
 COPY site/app ./site/app
 COPY site/component ./site/component
 COPY pkg/ui ./pkg/ui
 COPY bench/ziex/app/pages/js-framework-benchmark/csr ./bench/ziex/app/pages/js-framework-benchmark/csr
-RUN cd site && zig build --release=safe
+RUN cd site && zig build zx -- build --release=safe
 
 # Run App
 FROM alpine:3.24.4

@@ -275,6 +275,33 @@ body {
     background: rgba(255, 255, 255, 0.12);
 }
 
+/* Unsaved: a dot in place of the ×, which comes back on hover (like VS Code). */
+.pg-tab-close.is-dirty {
+    position: relative;
+    color: transparent;
+}
+
+.pg-tab-close.is-dirty::after {
+    content: "";
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.6);
+}
+
+.pg-tab:hover .pg-tab-close.is-dirty {
+    color: rgba(255, 255, 255, 0.3);
+}
+
+.pg-tab:hover .pg-tab-close.is-dirty:hover {
+    color: var(--zx-white);
+}
+
+.pg-tab:hover .pg-tab-close.is-dirty::after {
+    display: none;
+}
+
 /* Add-file button */
 .pg-tab-add {
     display: flex;
@@ -412,44 +439,107 @@ body {
     cursor: not-allowed;
 }
 
-.pg-settings {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
+.pg-editor-status-btn.is-active {
+    color: var(--zx-primary);
+    background: rgba(0, 217, 255, 0.12);
 }
 
-.pg-settings-popover {
-    position: absolute;
-    right: 50%;
-    bottom: calc(100% + 8px);
-    transform: translateX(50%);
-    z-index: 40;
-    min-width: 180px;
-    padding: 0.2rem;
-    border-radius: 4px;
+/* Settings: opens above the editor's status bar, like the output panel but fixed height. */
+.pg-settings-panel {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    max-height: 55%;
+    background: var(--zx-code-bg);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pg-settings-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    overflow: auto;
+    padding: 0.4rem 0.45rem;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    font-size: 0.7rem;
+    color: rgba(230, 237, 243, 0.85);
+    background: linear-gradient(180deg, rgba(13, 16, 22, 0.98) 0%, rgba(10, 13, 18, 1) 100%);
+}
+
+.pg-settings-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.pg-settings-label small {
+    font-size: 0.62rem;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.pg-settings-row.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.pg-settings-row.is-disabled input {
+    cursor: not-allowed;
+}
+
+.pg-settings-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.pg-settings-row > label.pg-settings-label {
+    flex: 1;
+    cursor: pointer;
+}
+
+.pg-settings-select:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.pg-settings-select {
+    height: 20px;
+    padding: 0 0.3rem;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    background: #161920;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
     color: rgba(255, 255, 255, 0.8);
     font: inherit;
-    font-size: 0.68rem;
+    font-size: 0.65rem;
+    cursor: pointer;
 }
 
-.pg-settings-popover::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: -4px;
-    width: 7px;
-    height: 7px;
-    transform: translateX(-50%) rotate(45deg);
-    background: #161920;
-    border-right: 1px solid rgba(255, 255, 255, 0.12);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+.pg-settings-select:hover,
+.pg-settings-select:focus {
+    border-color: rgba(0, 217, 255, 0.35);
+    outline: none;
 }
 
-.pg-settings-popover.is-hidden{
-    display: none;
+.pg-settings-select option {
+    background: #12151c;
+    color: #e8eaed;
+}
+
+.pg-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.3rem;
+    padding: 0.5rem 0.45rem 0.2rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pg-settings-actions .pg-settings-action {
+    width: auto;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 0.25rem 0.6rem;
 }
 
 .pg-settings-row {
@@ -469,22 +559,46 @@ body {
 
 .pg-settings-row input[type="checkbox"] {
     appearance: none;
-    width: 12px;
-    height: 12px;
+    display: grid;
+    place-content: center;
+    width: 14px;
+    height: 14px;
     margin: 0;
     border: 1px solid rgba(255, 255, 255, 0.35);
-    border-radius: 2px;
+    border-radius: 3px;
     background: transparent;
     cursor: pointer;
     flex-shrink: 0;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+/* The check: a clip-path tick, scaled in when checked. */
+.pg-settings-row input[type="checkbox"]::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    background: #0b1220;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    transform: scale(0);
+    transition: transform 0.12s ease;
 }
 
 .pg-settings-row input[type="checkbox"]:checked {
     border-color: var(--zx-primary, #00d9ff);
-    background:
-        linear-gradient(45deg, transparent 40%, #0b1220 40%) 55% 45% / 4px 7px no-repeat,
-        linear-gradient(135deg, #0b1220 45%, transparent 45%) 35% 55% / 3px 6px no-repeat,
-        var(--zx-primary, #00d9ff);
+    background: var(--zx-primary, #00d9ff);
+}
+
+.pg-settings-row input[type="checkbox"]:checked::before {
+    transform: scale(1);
+}
+
+.pg-settings-row input[type="checkbox"]:focus-visible {
+    outline: 1px solid var(--zx-primary, #00d9ff);
+    outline-offset: 2px;
+}
+
+.pg-settings-row input[type="checkbox"]:disabled {
+    cursor: not-allowed;
 }
 
 .pg-settings-action {

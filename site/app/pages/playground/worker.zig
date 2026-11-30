@@ -9,6 +9,7 @@ const wasi = @import("wasi.zig");
 const tpl = @import("templates.zig");
 const share = @import("../home/share.zig");
 const assets = @import("assets.zig");
+const versions = @import("playground_assets");
 
 const Node = wasi.Node;
 const gpa = zx.allocator;
@@ -24,6 +25,8 @@ pub const Request = struct {
     body: []const u8 = "",
     /// Return HTML as sent instead of a document for the preview iframe.
     raw: bool = false,
+    // Saved project whose `zig-out` keeps the build across reloads; empty for none.
+    project: []const u8 = "",
 };
 
 pub const Preview = struct {
@@ -71,21 +74,31 @@ pub fn run(a: std.mem.Allocator, mode: Mode, files: []const File, req: Request) 
         return .{ .ok = false, .log = log.written() };
     };
 
-    assets.loadAll() catch |err| {
-        try w.print("Couldn't load the compiler ({t})\n", .{err});
-        return .{ .ok = false, .log = log.written() };
-    };
-
     const key = hashFiles(mode, files);
     if (last_build == null or last_build.?.key != key) {
         if (last_build) |*b| b.deinit();
         last_build = null;
-        last_build = build(w, mode, files) catch |err| switch (err) {
-            error.BuildFailed => return .{ .ok = false, .log = log.written() },
-            else => {
-                try w.print("\nBuild stopped ({t})\n", .{err});
+        const artifacts = if (saved.load(a, req.project, mode, key)) |art| blk: {
+            try w.writeAll("Using the saved build.\n");
+            break :blk art;
+        } else blk: {
+            assets.loadAll() catch |err| {
+                try w.print("Couldn't load the compiler ({t})\n", .{err});
                 return .{ .ok = false, .log = log.written() };
-            },
+            };
+            const art = build(a, w, mode, files) catch |err| switch (err) {
+                error.BuildFailed => return .{ .ok = false, .log = log.written() },
+                else => {
+                    try w.print("\nBuild stopped ({t})\n", .{err});
+                    return .{ .ok = false, .log = log.written() };
+                },
+            };
+            saved.store(a, req.project, key, art);
+            break :blk art;
+        };
+        last_build = instantiate(artifacts) catch |err| {
+            try w.print("Couldn't load the build ({t})\n", .{err});
+            return .{ .ok = false, .log = log.written() };
         };
         last_build.?.key = key;
     } else try w.writeAll("Build is up to date.\n");
@@ -105,12 +118,100 @@ pub fn warm() void {
 
 var cache_dir: ?*Node = null;
 
-/// Drops the compiler's cache and the last build.
-pub fn clearCache() void {
+/// Drops the compiler's cache and the last build, saved ones included.
+pub fn clearCache(a: std.mem.Allocator) void {
     if (last_build) |*b| b.deinit();
     last_build = null;
     cache_dir = Node.newDir(gpa) catch null;
+    saved.clearAll(a);
 }
+
+// --- Saved builds (OPFS `playground/projects/<id>/zig-out`, see store/worker.zig) ---
+
+const saved = struct {
+    const io = zx.Io.Web.io;
+    const projects_dir = "playground/projects";
+    const key_file = "build.key";
+    const names = [_][]const u8{ key_file, "main.wasm", "ziex_ssr.wasm", "ziex_client.wasm" };
+
+    fn dirPath(a: std.mem.Allocator, project: []const u8) ![]const u8 {
+        return std.mem.concat(a, u8, &.{ projects_dir, "/", project, "/zig-out" });
+    }
+
+    // Another compiler or another mode makes a different stamp.
+    fn stamp(a: std.mem.Allocator, mode: Mode, key: u64) ![]const u8 {
+        return a.print("{s} {s} {t} {x}", .{ versions.zx_version, versions.zig_version, mode, key });
+    }
+
+    fn read(a: std.mem.Allocator, dir: []const u8, name: []const u8) ?[]const u8 {
+        const path = std.mem.concat(a, u8, &.{ dir, "/", name }) catch return null;
+        return std.Io.Dir.cwd().readFileAlloc(io(), path, a, .limited(256 << 20)) catch null;
+    }
+
+    fn load(a: std.mem.Allocator, project: []const u8, mode: Mode, key: u64) ?Artifacts {
+        if (!validProject(project)) return null;
+        const dir = dirPath(a, project) catch return null;
+        const want = stamp(a, mode, key) catch return null;
+        const have = read(a, dir, key_file) orelse return null;
+        if (!std.mem.eql(u8, want, have)) return null;
+        return switch (mode) {
+            .playground => .{ .program = read(a, dir, "main.wasm") orelse return null },
+            .app => .{ .app = .{
+                .ssr = read(a, dir, "ziex_ssr.wasm") orelse return null,
+                .client = read(a, dir, "ziex_client.wasm") orelse return null,
+            } },
+        };
+    }
+
+    // Best effort. The stamp goes last, so a half-written build never matches.
+    fn store(a: std.mem.Allocator, project: []const u8, key: u64, art: Artifacts) void {
+        if (!validProject(project)) return;
+        const dir = dirPath(a, project) catch return;
+        const cwd = std.Io.Dir.cwd();
+        const key_path = std.mem.concat(a, u8, &.{ dir, "/", key_file }) catch return;
+        cwd.deleteFile(io(), key_path) catch {};
+        const mode: Mode = switch (art) {
+            .program => |wasm| blk: {
+                write(a, dir, "main.wasm", wasm) catch return;
+                break :blk .playground;
+            },
+            .app => |app| blk: {
+                write(a, dir, "ziex_ssr.wasm", app.ssr) catch return;
+                write(a, dir, "ziex_client.wasm", app.client) catch return;
+                break :blk .app;
+            },
+        };
+        write(a, dir, key_file, stamp(a, mode, key) catch return) catch {};
+    }
+
+    fn write(a: std.mem.Allocator, dir: []const u8, name: []const u8, data: []const u8) !void {
+        const path = try std.mem.concat(a, u8, &.{ dir, "/", name });
+        var file = try std.Io.Dir.cwd().createFileAtomic(io(), path, .{ .make_path = true, .replace = true });
+        defer file.deinit(io());
+        try file.file.writeStreamingAll(io(), data);
+        try file.replace(io());
+    }
+
+    fn clearAll(a: std.mem.Allocator) void {
+        const cwd = std.Io.Dir.cwd();
+        var projects = cwd.openDir(io(), projects_dir, .{ .iterate = true }) catch return;
+        defer projects.close(io());
+        var it = projects.iterate();
+        while (it.next(io()) catch null) |entry| {
+            if (entry.kind != .directory) continue;
+            const dir = std.mem.concat(a, u8, &.{ entry.name, "/zig-out" }) catch continue;
+            for (names) |name| {
+                const path = std.mem.concat(a, u8, &.{ dir, "/", name }) catch continue;
+                projects.deleteFile(io(), path) catch {};
+            }
+            projects.deleteDir(io(), dir) catch {};
+        }
+    }
+
+    fn validProject(project: []const u8) bool {
+        return project.len > 0 and project[0] != '.' and std.mem.findAny(u8, project, "/\\") == null;
+    }
+};
 
 // --- Build ---
 
@@ -153,7 +254,26 @@ fn hashFiles(mode: Mode, files: []const File) u64 {
     return h.final();
 }
 
-fn build(w: *std.Io.Writer, mode: Mode, files: []const File) !Build {
+// Compiled wasm, owned by the caller's allocator.
+const Artifacts = union(enum) {
+    program: []const u8,
+    app: struct { ssr: []const u8, client: []const u8 },
+};
+
+fn instantiate(art: Artifacts) !Build {
+    switch (art) {
+        .program => |wasm| return .{ .output = .{ .program = try wasi.compile(wasm) } },
+        .app => |app| {
+            const glue = try zx.Build.webglue.generate(gpa, app.client);
+            errdefer gpa.free(glue);
+            const ssr_module = try wasi.compile(app.ssr);
+            errdefer ssr_module.deinit();
+            return .{ .output = .{ .app = .{ .ssr = ssr_module, .client_url = try blobUrl(app.client), .glue = glue } } };
+        },
+    }
+}
+
+fn build(a: std.mem.Allocator, w: *std.Io.Writer, mode: Mode, files: []const File) !Artifacts {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -212,7 +332,7 @@ fn build(w: *std.Io.Writer, mode: Mode, files: []const File) !Build {
                 "--name",           "main",             "libcompiler_rt.a", "-fno-compiler-rt", "-fno-entry",
             }, "main.wasm", w) orelse return error.BuildFailed;
             try w.print("done ({f})\n", .{timer.lap()});
-            return .{ .output = .{ .program = try wasi.compile(wasm) } };
+            return .{ .program = try a.dupe(u8, wasm) };
         },
         .app => {
             try w.writeAll("Building server… ");
@@ -220,11 +340,7 @@ fn build(w: *std.Io.Writer, mode: Mode, files: []const File) !Build {
             try w.print("done ({f})\nBuilding client… ", .{timer.lap()});
             const client = try runZig(arena, project, appArgs(.client), "ziex_client.wasm", w) orelse return error.BuildFailed;
             try w.print("done ({f})\n", .{timer.lap()});
-            const glue = try zx.Build.webglue.generate(gpa, client);
-            errdefer gpa.free(glue);
-            const ssr_module = try wasi.compile(ssr);
-            errdefer ssr_module.deinit();
-            return .{ .output = .{ .app = .{ .ssr = ssr_module, .client_url = try blobUrl(client), .glue = glue } } };
+            return .{ .app = .{ .ssr = try a.dupe(u8, ssr), .client = try a.dupe(u8, client) } };
         },
     }
 }

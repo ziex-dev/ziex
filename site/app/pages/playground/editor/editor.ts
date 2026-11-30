@@ -25,6 +25,7 @@ type Hooks = {
     cursor(line: number, col: number): void;
     run(): void;
     format(): void;
+    save(): void;
     /** Returns the server's replies to one message. */
     lsp(message: string): Promise<string[]>;
     /** A file linked from a tooltip; `line`/`col` are 0-based. */
@@ -65,6 +66,12 @@ function mount(parent: HTMLElement, hooks: Hooks): Editor {
 
     const view = new EditorView({ parent, state: EditorState.create({ doc: "" }) });
     followTooltipLinks(hooks);
+    // Page-wide, so Ctrl/Cmd+S never opens the browser's save dialog.
+    window.addEventListener("keydown", (event) => {
+        if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "s") return;
+        event.preventDefault();
+        hooks.save();
+    }, true);
 
     return {
         open(name, text, readonly = false) {
