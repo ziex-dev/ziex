@@ -1,8 +1,14 @@
 server: ServerConfig = .{},
 cache: CacheConfig = .{},
+db: DbConfig = .{},
 
 datadir: ?[]const u8 = null,
 staticdir: ?[]const u8 = null,
+
+pub const DbConfig = struct {
+    // Query logging for `zx.db`.
+    log: ?Db.Log.Options = null,
+};
 
 pub const CacheConfig = struct {
     max_size: u32 = 1000,
@@ -74,3 +80,4 @@ pub const ServerConfig = struct {
 };
 
 const std = @import("std");
+const Db = @import("../Db.zig");

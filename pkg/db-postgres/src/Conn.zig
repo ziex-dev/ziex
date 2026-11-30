@@ -458,6 +458,31 @@ pub fn sendDescribe(self: *Conn, sql: []const u8) !void {
     try self.flushOut();
 }
 
+pub const PipelineItem = struct {
+    sql: []const u8,
+    oids: []const u32,
+    params: []const protocol.Param,
+};
+
+/// Parse/Bind/Describe/Execute per item on the unnamed statement, then one Sync: a single round
+/// trip that the server runs as one implicit transaction. Results come back in order through
+/// `next`, each ending in `.complete`, then one `.ready` (or the first error).
+pub fn sendPipeline(self: *Conn, items: []const PipelineItem) !void {
+    if (self.broken) return error.Closed;
+    self.w.reset();
+    self.batch_hit = false;
+    self.batch_columns = null;
+    self.dropPending();
+    for (items) |item| {
+        try self.w.parse("", item.sql, item.oids);
+        try self.w.bind("", "", item.params, &.{});
+        try self.w.describe('P', "");
+        try self.w.execute("", 0);
+    }
+    try self.w.sync();
+    try self.flushOut();
+}
+
 /// Next result event. Payload slices are valid until the following call.
 /// A server error is reported once the command reaches ReadyForQuery, so the connection stays in sync.
 pub fn next(self: *Conn) !Event {

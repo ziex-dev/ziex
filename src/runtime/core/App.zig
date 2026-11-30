@@ -333,7 +333,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
 
             // Feature ==> zx.db (wasm backend, server-side only)
             if (comptime app_opts.feat_sqlite_server) {
-                if (os == .wasi) zx.db = try zx.Db.Wasm.open(alloc, inita.io, "default", .{});
+                if (os == .wasi) zx.db = try zx.Db.Wasm.open(alloc, inita.io, "default", .{ .log = cfg.db.log });
             }
 
             // Feature ==> zx.kv (wasm backend)
@@ -395,7 +395,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
         const db_dir = try std.Io.Dir.path.join(alloc, &.{ datadir, "db", "default.db" });
         defer alloc.free(db_dir);
         const db_url = try alloc.print("file:{s}", .{db_dir});
-        zx.db = try zx.Db.Sqlite.open(alloc, inita.io, db_url, .{});
+        zx.db = try zx.Db.Sqlite.open(alloc, inita.io, db_url, .{ .log = cfg.db.log });
         resolved.db_url = db_url;
     } else if (comptime app_opts.feat_pg_server) {
         if (comptime app_opts.feat_mysql_server) @compileError("zx.db: enable either the postgres or the mysql feature as the default backend, not both");
@@ -404,7 +404,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
             return error.MissingDatabaseUrl;
         };
         errdefer alloc.free(db_url);
-        zx.db = try zx.Db.Postgres.open(alloc, inita.io, db_url, .{});
+        zx.db = try zx.Db.Postgres.open(alloc, inita.io, db_url, .{ .log = cfg.db.log });
         resolved.db_url = db_url;
     } else if (comptime app_opts.feat_mysql_server) {
         const db_url = envVar(alloc, "DATABASE_URL") orelse {
@@ -412,7 +412,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
             return error.MissingDatabaseUrl;
         };
         errdefer alloc.free(db_url);
-        zx.db = try zx.Db.Mysql.open(alloc, inita.io, db_url, .{});
+        zx.db = try zx.Db.Mysql.open(alloc, inita.io, db_url, .{ .log = cfg.db.log });
         resolved.db_url = db_url;
     }
 

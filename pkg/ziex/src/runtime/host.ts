@@ -71,6 +71,10 @@ export const ops = [
     "task_wake",
     "futex_wait",
     "futex_wake",
+    "db_batch",
+    "db_session_open",
+    "db_session_bookmark",
+    "db_session_close",
 ] as const;
 
 export type Op = (typeof ops)[number];

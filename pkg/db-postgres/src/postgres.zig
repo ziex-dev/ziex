@@ -463,6 +463,142 @@ pub fn Backend(Db: type) type {
             return .{ .changes = @intCast(exec.changes) };
         }
 
+        fn batch(ud: ?*anyopaque, allocator: std.mem.Allocator, items: []const Db.Batch.Item, diagnostics: ?*Db.Diagnostics) ![]Db.Batch.Result {
+            const self: *Postgres = @ptrCast(@alignCast(ud));
+            const conn = try self.acquire();
+            defer self.release(conn, diagnostics);
+            const scratch = conn.resetScratch();
+
+            const pipeline = try scratch.alloc(Conn.PipelineItem, items.len);
+            for (items, pipeline) |item, *p| {
+                const rewritten = try rewriteSql(scratch, item.sql);
+                const params = try encodeBindings(scratch, rewritten, item.bindings);
+                p.* = .{ .sql = if (rewritten) |r| r.sql else item.sql, .oids = params.oids, .params = params.values };
+            }
+            try conn.sendPipeline(pipeline);
+
+            var reader: PipelineReader = .{ .allocator = allocator, .scratch = scratch, .items = items };
+            defer reader.deinit();
+            reader.read(conn) catch |err| {
+                if (diagnostics) |d| d.index = reader.index;
+                return err;
+            };
+            return reader.take();
+        }
+
+        const PipelineReader = struct {
+            allocator: std.mem.Allocator,
+            scratch: std.mem.Allocator,
+            items: []const Db.Batch.Item,
+            results: std.ArrayList(Db.Batch.Result) = .empty,
+            index: usize = 0,
+            columns: []const Column = &.{},
+            kinds: []const types.Kind = &.{},
+            names: ?[]const []const u8 = null,
+            // Every `names`, freed by `deinit` unless `take` hands the rows over.
+            all_names: std.ArrayList([]const []const u8) = .empty,
+            rows: std.ArrayList(Db.Row) = .empty,
+            done: bool = false,
+
+            fn read(self: *PipelineReader, conn: *Conn) !void {
+                errdefer if (!self.done) conn.discard();
+                try self.results.ensureTotalCapacityPrecise(self.allocator, self.items.len);
+                while (true) switch (conn.next() catch |err| {
+                    // the error arrives with ReadyForQuery, so the connection is in sync
+                    self.done = true;
+                    return err;
+                }) {
+                    .columns => |body| {
+                        self.columns = try parseColumns(self.scratch, body);
+                        const kinds = try self.scratch.alloc(types.Kind, self.columns.len);
+                        for (kinds, self.columns) |*k, col| k.* = types.kindOf(col.type_oid, false);
+                        self.kinds = kinds;
+                    },
+                    .row => |body| {
+                        if (self.index >= self.items.len) return error.ProtocolViolation;
+                        const kind = self.items[self.index].kind;
+                        if (kind == .run or (kind == .row and self.rows.items.len > 0)) continue;
+                        if (self.names == null) {
+                            try self.all_names.ensureUnusedCapacity(self.scratch, 1);
+                            self.names = try self.sharedNames();
+                            self.all_names.appendAssumeCapacity(self.names.?);
+                        }
+                        try self.rows.append(self.allocator, try self.cloneRow(body));
+                    },
+                    .complete => |tag| try self.finishItem(protocol.commandRows(tag)),
+                    .ready => {
+                        self.done = true;
+                        if (self.results.items.len != self.items.len) return error.ProtocolViolation;
+                        return;
+                    },
+                    .params, .no_data => {},
+                };
+            }
+
+            fn finishItem(self: *PipelineReader, changes: u64) !void {
+                if (self.index >= self.items.len) return error.ProtocolViolation;
+                const result: Db.Batch.Result = switch (self.items[self.index].kind) {
+                    .rows => .{ .rows = try self.rows.toOwnedSlice(self.allocator) },
+                    .row => .{ .row = if (self.rows.items.len > 0) self.rows.items[0] else null },
+                    .run => .{ .run = .{ .changes = @intCast(changes) } },
+                };
+                // `.row` keeps its one row; its list goes, rows stay owned by the result
+                self.rows.clearAndFree(self.allocator);
+                self.results.appendAssumeCapacity(result);
+                self.names = null;
+                self.columns = &.{};
+                self.kinds = &.{};
+                self.index += 1;
+            }
+
+            fn sharedNames(self: *PipelineReader) ![]const []const u8 {
+                const names = try self.allocator.alloc([]const u8, self.columns.len);
+                var filled: usize = 0;
+                errdefer freeNames(self.allocator, names[0..filled], names);
+                for (names, self.columns) |*n, col| {
+                    n.* = try self.allocator.dupe(u8, col.name);
+                    filled += 1;
+                }
+                return names;
+            }
+
+            fn cloneRow(self: *PipelineReader, body: []const u8) !Db.Row {
+                var data = try protocol.DataRow.init(body);
+                if (data.count != self.columns.len) return error.ProtocolViolation;
+                const fields = try self.allocator.alloc(Db.Field, data.count);
+                var filled: usize = 0;
+                errdefer freeOwnedFields(self.allocator, fields, filled);
+                for (fields, self.kinds, self.names.?) |*field, kind, name| {
+                    field.* = .{ .name = name, .value = try types.decodeKind(Db.Value, true, self.allocator, kind, try data.next()) };
+                    filled += 1;
+                }
+                return .{ .fields = fields };
+            }
+
+            fn take(self: *PipelineReader) []Db.Batch.Result {
+                const out = self.results.items;
+                self.results = .empty;
+                self.all_names = .empty;
+                return out;
+            }
+
+            // Frees whatever `take` didn't hand over.
+            fn deinit(self: *PipelineReader) void {
+                for (self.rows.items) |row| freeOwnedFields(self.allocator, row.fields, row.fields.len);
+                self.rows.deinit(self.allocator);
+                for (self.results.items) |result| switch (result) {
+                    .rows => |all| {
+                        for (all) |row| freeOwnedFields(self.allocator, row.fields, row.fields.len);
+                        self.allocator.free(all);
+                    },
+                    .row => |maybe| if (maybe) |row| freeOwnedFields(self.allocator, row.fields, row.fields.len),
+                    .run => {},
+                };
+                self.results.deinit(self.allocator);
+                for (self.all_names.items) |names| freeNames(self.allocator, names, names);
+            }
+        };
+
         fn transaction(ud: ?*anyopaque, mode: Db.TransactionMode, cb_ctx: *anyopaque, callback: Db.TransactionCallback) !void {
             const self: *Postgres = @ptrCast(@alignCast(ud));
             if (self.tx_conn != null) return Db.Error.InvalidState;
@@ -658,6 +794,7 @@ pub fn Backend(Db: type) type {
             .stmtColumnNames = &stmtColumnNames,
             .stmtColumnTypes = &stmtColumnTypes,
             .stmtParamCount = &stmtParamCount,
+            .batch = &batch,
         };
     };
 }

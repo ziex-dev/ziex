@@ -282,6 +282,8 @@ pub fn Backend(Db: type) type {
             /// How long a statement waits for a lock before failing with `SQLITE_BUSY`.
             busy_timeout: std.Io.Duration = .fromSeconds(5),
             schema: [:0]const u8 = main_schema,
+            // Applied by zx's `Db.Sqlite.open`.
+            log: ?Db.Log.Options = null,
 
             fn busyTimeoutMs(options: OpenOptions) c_int {
                 return std.math.lossyCast(c_int, @max(0, options.busy_timeout.toMilliseconds()));
@@ -292,6 +294,7 @@ pub fn Backend(Db: type) type {
                     .readonly = generic.readonly,
                     .create = generic.create,
                     .max_pool_size = generic.max_pool_size,
+                    .log = generic.log,
                 };
             }
         };

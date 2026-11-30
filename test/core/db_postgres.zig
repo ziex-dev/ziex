@@ -345,3 +345,45 @@ test "api > cached (binary) results match the first (text) result" {
         try t.expectEqualStrings("x", row.text("s"));
     }
 }
+
+const BatchUser = struct { id: i64, name: []const u8 };
+const BatchCount = struct { n: i64 };
+
+test "batch > pipelined statements return typed results" {
+    var database = try openSeeded();
+    defer database.deinit();
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+
+    const r = try database.batch(arena.allocator(), .{
+        .insert = Db.query.run("INSERT INTO users (name, score) VALUES ($1, $2)", .{ "Grace", 8.0 }),
+        .users = Db.query.rows(BatchUser, "SELECT id, name FROM users ORDER BY id", .{}),
+        .count = Db.query.row(BatchCount, "SELECT count(*) AS n FROM users WHERE score > $1", .{7.5}),
+        .none = Db.query.row(BatchUser, "SELECT id, name FROM users WHERE id = $1", .{999}),
+    }, .{});
+    try t.expectEqual(@as(usize, 1), r.insert.changes);
+    try t.expectEqual(@as(usize, 3), r.users.len);
+    try t.expectEqualStrings("Grace", r.users[2].name);
+    try t.expectEqual(@as(i64, 2), r.count.?.n);
+    try t.expect(r.none == null);
+}
+
+test "batch > a failing statement rolls back the pipeline" {
+    var database = try openSeeded();
+    defer database.deinit();
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+
+    var diagnostics: Db.Diagnostics = .{};
+    const result = database.batch(arena.allocator(), .{
+        .insert = Db.query.run("INSERT INTO users (name, score) VALUES ('Grace', 8)", .{}),
+        .bad = Db.query.rows(BatchUser, "SELECT nope FROM users", .{}),
+    }, .{ .diagnostics = &diagnostics });
+    try t.expect(std.meta.isError(result));
+    try t.expectEqual(@as(?usize, 1), diagnostics.index);
+    try t.expect(diagnostics.message() != null);
+
+    // the connection is back in sync and the insert was rolled back
+    const count = (try database.row(arena.allocator(), BatchCount, "SELECT count(*) AS n FROM users", .{})).?;
+    try t.expectEqual(@as(i64, 2), count.n);
+}

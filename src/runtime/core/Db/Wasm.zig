@@ -7,6 +7,8 @@ const host = @import("../../wasm/imports.zig");
 
 binding_name: []u8,
 allocator: std.mem.Allocator,
+// A D1 session: `binding_name` names it on the host, which drops it on close.
+is_session: bool = false,
 
 const Query = struct {
     binding_name: []const u8,
@@ -35,8 +37,11 @@ const StatementCtx = struct {
 // `allocator`/`io`/`options` exist for parity with other backends; wasm_allocator is always used.
 pub fn open(allocator_unused: std.mem.Allocator, io: std.Io, binding_name: []const u8, options: Db.OpenOptions) !Db {
     _ = allocator_unused;
-    _ = io;
-    _ = options;
+    const database = try openBinding(binding_name);
+    return if (options.log) |l| database.withLog(io, l) else database;
+}
+
+fn openBinding(binding_name: []const u8) !Db {
     if (host.call(.db_open, .{binding_name}) < 0) return error.OpenFailed;
 
     const allocator = std.heap.wasm_allocator;
@@ -60,6 +65,7 @@ pub fn db(self: *Wasm) Db {
 }
 
 fn deinitState(self: *Wasm) void {
+    if (self.is_session) _ = host.call(.db_session_close, .{self.binding_name});
     self.allocator.free(self.binding_name);
 }
 
@@ -235,11 +241,14 @@ fn selectRows(
 ) ![]const Db.Row {
     const payload = try callHost(op, q, bindings) orelse return &.{};
     defer payload.free();
+    return decodeRows(allocator, payload.bytes);
+}
 
+fn decodeRows(allocator: std.mem.Allocator, bytes: []const u8) ![]const Db.Row {
     var arena_state = std.heap.ArenaAllocator.init(std.heap.wasm_allocator);
     defer arena_state.deinit();
 
-    const records = Wire.decodeRecords(arena_state.allocator(), payload.bytes) catch |err| return mapWire(err);
+    const records = Wire.decodeRecords(arena_state.allocator(), bytes) catch |err| return mapWire(err);
     if (records.len == 0) return &.{};
 
     const ncols = records[0].fields.len;
@@ -314,6 +323,103 @@ fn selectValues(allocator: std.mem.Allocator, q: Query, bindings: Db.Bindings) !
     return rows;
 }
 
+// --- Batch --- //
+
+// Request: count u32, then per item kind u8, sql (u32 len + bytes), bindings (u32 len + bytes).
+// Response: count u32, then per item kind u8, payload (u32 len + bytes; empty for no rows).
+fn batch(ud: ?*anyopaque, allocator: std.mem.Allocator, items: []const Db.Batch.Item, diagnostics: ?*Db.Diagnostics) ![]Db.Batch.Result {
+    const self: *Wasm = @ptrCast(@alignCast(ud));
+    var req = std.Io.Writer.Allocating.init(std.heap.wasm_allocator);
+    defer req.deinit();
+    const w = &req.writer;
+    try w.writeInt(u32, @intCast(items.len), .little);
+    var bind_buf = std.Io.Writer.Allocating.init(std.heap.wasm_allocator);
+    defer bind_buf.deinit();
+    for (items) |item| {
+        try w.writeByte(@intFromEnum(item.kind));
+        try w.writeInt(u32, @intCast(item.sql.len), .little);
+        try w.writeAll(item.sql);
+        bind_buf.clearRetainingCapacity();
+        try encodeBindings(&bind_buf.writer, item.bindings);
+        try w.writeInt(u32, @intCast(bind_buf.written().len), .little);
+        try w.writeAll(bind_buf.written());
+    }
+
+    var ptr: [*]u8 = undefined;
+    const n = host.wait(.db_batch, .{ self.binding_name, req.written(), &ptr });
+    if (n <= -2) {
+        const payload = ptr[0..@intCast(-2 - n)];
+        defer if (payload.len > 0) std.heap.wasm_allocator.free(payload);
+        if (diagnostics) |d| if (payload.len >= 4) {
+            const offset = std.mem.readInt(i32, payload[0..4], .little);
+            d.set(payload[4..], if (offset < 0) null else @intCast(offset));
+        };
+    }
+    if (n <= 0) return error.QueryFailed;
+    const response = host.owned(ptr, n);
+    defer host.free(response);
+
+    var r = std.Io.Reader.fixed(response);
+    const count = r.takeInt(u32, .little) catch return error.QueryFailed;
+    if (count != items.len) return error.QueryFailed;
+
+    const out = try allocator.alloc(Db.Batch.Result, count);
+    errdefer allocator.free(out);
+    for (out, items) |*slot, item| {
+        const kind = r.takeByte() catch return error.QueryFailed;
+        const len = r.takeInt(u32, .little) catch return error.QueryFailed;
+        const payload = r.take(len) catch return error.QueryFailed;
+        if (kind != @intFromEnum(item.kind)) return error.QueryFailed;
+        slot.* = switch (item.kind) {
+            .rows => .{ .rows = if (len == 0) &.{} else try decodeRows(allocator, payload) },
+            .row => .{ .row = if (len == 0) null else blk: {
+                const all_rows = try decodeRows(allocator, payload);
+                defer allocator.free(all_rows);
+                break :blk if (all_rows.len == 0) null else all_rows[0];
+            } },
+            .run => .{ .run = blk: {
+                const decoded = Wire.decodePair(payload) catch return error.RunFailed;
+                break :blk .{ .last_insert_id = decoded.a, .changes = @intCast(decoded.b) };
+            } },
+        };
+    }
+    return out;
+}
+
+// --- Sessions --- //
+
+fn session(ud: ?*anyopaque, consistency: Db.Consistency) !Db {
+    const self: *Wasm = @ptrCast(@alignCast(ud));
+    const constraint: []const u8 = switch (consistency) {
+        .unconstrained => "first-unconstrained",
+        .primary => "first-primary",
+        .bookmark => |b| b,
+    };
+    var ptr: [*]u8 = undefined;
+    const n = host.call(.db_session_open, .{ self.binding_name, constraint, &ptr });
+    if (n <= 0) return error.OpenFailed;
+    const name = host.owned(ptr, n);
+    defer host.free(name);
+
+    const allocator = std.heap.wasm_allocator;
+    const state = try allocator.create(Wasm);
+    errdefer allocator.destroy(state);
+    state.* = .{ .binding_name = try allocator.dupe(u8, name), .allocator = allocator, .is_session = true };
+    return state.db();
+}
+
+fn sessionBookmark(ud: ?*anyopaque, allocator: std.mem.Allocator) !?[]u8 {
+    const self: *Wasm = @ptrCast(@alignCast(ud));
+    if (!self.is_session) return null;
+    var ptr: [*]u8 = undefined;
+    const n = host.call(.db_session_bookmark, .{ self.binding_name, &ptr });
+    if (n < 0) return error.QueryFailed;
+    if (n == 0) return null;
+    const bytes = host.owned(ptr, n);
+    defer host.free(bytes);
+    return try allocator.dupe(u8, bytes);
+}
+
 const database_vtable = Db.VTable{
     .prepare = &prepare,
     .run = &run,
@@ -329,4 +435,7 @@ const database_vtable = Db.VTable{
     .stmtColumnNames = &columnNames,
     .stmtColumnTypes = &columnTypes,
     .stmtParamCount = &paramCount,
+    .batch = &batch,
+    .session = &session,
+    .sessionBookmark = &sessionBookmark,
 };

@@ -905,3 +905,168 @@ fn deleteIfExists(path: []const u8) !void {
         else => return err,
     };
 }
+
+// --- Batch --- //
+
+const BatchUser = struct { id: i64, name: []const u8 };
+const BatchCount = struct { n: i64 };
+
+test "batch > struct form returns typed results by name" {
+    var database = try openSeededDatabase();
+    defer database.deinit();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const r = try database.batch(arena.allocator(), .{
+        .insert = Db.query.run("INSERT INTO users (name, score) VALUES (?, ?)", .{ "Linus", 7.0 }),
+        .users = Db.query.rows(BatchUser, "SELECT id, name FROM users ORDER BY id", .{}),
+        .count = Db.query.row(BatchCount, "SELECT count(*) AS n FROM users WHERE score > ?", .{8.0}),
+        .none = Db.query.row(BatchUser, "SELECT id, name FROM users WHERE id = ?", .{999}),
+    }, .{});
+
+    try std.testing.expectEqual(@as(usize, 1), r.insert.changes);
+    try std.testing.expectEqual(@as(usize, 3), r.users.len);
+    try std.testing.expectEqualStrings("Linus", r.users[2].name);
+    try std.testing.expectEqual(@as(i64, 2), r.count.?.n);
+    try std.testing.expect(r.none == null);
+}
+
+test "batch > builder with handles, sized at runtime" {
+    var database = try openSeededDatabase();
+    defer database.deinit();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    var b: Db.Batch = .init(arena.allocator());
+    defer b.deinit();
+    const names = [_][]const u8{ "Ada", "Grace", "Nobody" };
+    var handles: [names.len]Db.Batch.Handle(?BatchUser) = undefined;
+    for (names, &handles) |name, *h| h.* = try b.row(BatchUser, "SELECT id, name FROM users WHERE name = ?", .{name});
+    const all = try b.rows(BatchUser, "SELECT id, name FROM users ORDER BY id", .{});
+    try b.exec(database);
+
+    try std.testing.expectEqual(@as(i64, 1), (try b.get(handles[0])).?.id);
+    try std.testing.expectEqual(@as(i64, 2), (try b.get(handles[1])).?.id);
+    try std.testing.expect((try b.get(handles[2])) == null);
+    try std.testing.expectEqual(@as(usize, 2), (try b.get(all)).len);
+}
+
+test "batch > a failing statement rolls back the whole batch" {
+    var database = try openSeededDatabase();
+    defer database.deinit();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    var diagnostics: Db.Diagnostics = .{};
+    const result = database.batch(arena.allocator(), .{
+        .insert = Db.query.run("INSERT INTO users (name, score) VALUES ('Linus', 7)", .{}),
+        .bad = Db.query.rows(BatchUser, "SELECT nope FROM users", .{}),
+    }, .{ .diagnostics = &diagnostics });
+    try std.testing.expect(std.meta.isError(result));
+    try std.testing.expectEqual(@as(?usize, 1), diagnostics.index);
+    try std.testing.expect(diagnostics.message() != null);
+    try std.testing.expectEqual(@as(i64, 2), try countUsers(&database));
+}
+
+test "batch > inside a transaction joins it" {
+    var database = try openSeededDatabase();
+    defer database.deinit();
+
+    const result = database.transaction(.{}, {}, struct {
+        fn cb(_: void, tx: Db) !void {
+            var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+            defer arena.deinit();
+            const r = try tx.batch(arena.allocator(), .{
+                .insert = Db.query.run("INSERT INTO users (name, score) VALUES ('Linus', 7)", .{}),
+                .count = Db.query.row(BatchCount, "SELECT count(*) AS n FROM users", .{}),
+            }, .{});
+            try std.testing.expectEqual(@as(i64, 3), r.count.?.n);
+            return error.ExpectedRollback;
+        }
+    }.cb);
+    try std.testing.expectError(error.ExpectedRollback, result);
+    try std.testing.expectEqual(@as(i64, 2), try countUsers(&database));
+}
+
+test "batch > empty batch" {
+    var database = try openTestDatabase();
+    defer database.deinit();
+    const results = try database.execBatch(std.testing.allocator, &.{}, .{});
+    defer std.testing.allocator.free(results);
+    try std.testing.expectEqual(@as(usize, 0), results.len);
+}
+
+// --- Sessions --- //
+
+test "session > backends without sessions share the database" {
+    var database = try openSeededDatabase();
+    defer database.deinit();
+    var s = try database.session(.unconstrained);
+    defer s.deinit();
+    try std.testing.expect(try s.bookmark(std.testing.allocator) == null);
+    try std.testing.expectEqual(@as(i64, 2), try countUsers(&s.db));
+}
+
+// --- Log --- //
+
+const Captured = struct {
+    var events: [16]struct { op: Db.Log.Op, rows: ?usize, err: bool, batch: usize, text: [256]u8, len: usize } = undefined;
+    var count: usize = 0;
+
+    fn logFn(event: *const Db.Log.Event) void {
+        if (count == events.len) return;
+        var w = std.Io.Writer.fixed(&events[count].text);
+        event.format(&w) catch {};
+        events[count] = .{
+            .op = event.op,
+            .rows = event.rows,
+            .err = event.err != null,
+            .batch = if (event.batch) |b| b.len else 0,
+            .text = events[count].text,
+            .len = w.end,
+        };
+        count += 1;
+    }
+
+    fn text(i: usize) []const u8 {
+        return events[i].text[0..events[i].len];
+    }
+};
+
+test "log > custom logFn sees statements, batches and errors" {
+    // the test runner logs at .warn, so a zero slow threshold makes every event a warning
+    if (comptime !std.log.logEnabled(.warn, .default)) return error.SkipZigTest;
+    Captured.count = 0;
+    var database = try Sqlite.open(std.testing.allocator, std.testing.io, "mem://", .{
+        .log = .{ .logFn = &Captured.logFn, .bindings = true, .slow = .zero },
+    });
+    defer database.deinit();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    _ = try database.run("CREATE TABLE t (id INTEGER, name TEXT)", .{});
+    _ = try database.run("INSERT INTO t VALUES (?,   ?)", .{ 1, "Ada" });
+    _ = try database.rows(a, BatchUser, "SELECT id, name\n  FROM t", .{});
+    _ = database.all(a, "SELECT nope FROM t", .{}) catch {};
+    _ = try database.batch(a, .{ .x = Db.query.row(BatchCount, "SELECT count(*) AS n FROM t", .{}) }, .{});
+
+    try std.testing.expectEqual(@as(usize, 5), Captured.count);
+    try std.testing.expectEqual(Db.Log.Op.run, Captured.events[1].op);
+    try std.testing.expect(std.mem.endsWith(u8, Captured.text(1), "run (slow) changes=1 INSERT INTO t VALUES (?, ?) [1, \"Ada\"]"));
+    try std.testing.expectEqual(Db.Log.Op.all, Captured.events[2].op);
+    try std.testing.expectEqual(@as(?usize, 1), Captured.events[2].rows);
+    try std.testing.expect(std.mem.endsWith(u8, Captured.text(2), "SELECT id, name FROM t"));
+    try std.testing.expectEqual(Db.Log.Op.prepare, Captured.events[3].op);
+    try std.testing.expect(Captured.events[3].err);
+    try std.testing.expectEqual(Db.Log.Op.batch, Captured.events[4].op);
+    try std.testing.expectEqual(@as(usize, 1), Captured.events[4].batch);
+}
+
+test "log > queries off and no slow threshold logs nothing" {
+    Captured.count = 0;
+    var database = (try openTestDatabase()).withLog(std.testing.io, .{ .logFn = &Captured.logFn, .queries = false });
+    defer database.deinit();
+    _ = try database.run("CREATE TABLE t (id INTEGER)", .{});
+    try std.testing.expectEqual(@as(usize, 0), Captured.count);
+}

@@ -2,7 +2,10 @@ import { type WasmAllocRef, writeBytesOut } from "../../wasm/core";
 import { Suspending } from "../jspi";
 import type { Handlers } from "../host";
 import {
+    BatchKind,
+    decodeBatchRequest,
     decodeBindings,
+    encodeBatchResponse,
     encodeRun,
     encodeTable,
     encodeTableFromRaw,
@@ -44,6 +47,10 @@ export interface PreparedStatement {
  */
 export interface Database {
     prepare(query: string): PreparedStatement;
+    /** One round trip, all-or-nothing (D1). Without it, `db_batch` runs statements in turn. */
+    batch?(statements: PreparedStatement[]): Promise<Array<{ results?: unknown[] } & ExecResult>>;
+    /** D1 Sessions API: `first-unconstrained`, `first-primary` or a bookmark. */
+    withSession?(constraint: string): Database & { getBookmark?(): string | null };
 }
 
 /**
@@ -78,8 +85,36 @@ export function createDbHandlers(
         return decodeBindings(new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0));
     }
 
+    // D1 sessions, addressed like bindings by the name `db_session_open` returns.
+    const sessions = new Map<string, Database & { getBookmark?(): string | null }>();
+    let nextSession = 0;
+
     function binding(ns: string): Database | null {
-        return bindings[ns] ?? bindings["default"] ?? null;
+        return sessions.get(ns) ?? bindings[ns] ?? bindings["default"] ?? null;
+    }
+
+    function tablePayload(records: Record<string, unknown>[]): Uint8Array | null {
+        if (records.length === 0) return null;
+        const columns = Object.keys(records[0]!);
+        return encodeTable(columns, records.map((record) => columns.map((col) => record[col])));
+    }
+
+    function batchPayload(kind: number, result: { results?: unknown[] } & ExecResult): Uint8Array | null {
+        if (kind === BatchKind.run) return encodeRun(result.meta?.last_row_id ?? 0, result.meta?.changes ?? 0);
+        const records = (result.results ?? []) as Record<string, unknown>[];
+        return tablePayload(kind === BatchKind.row ? records.slice(0, 1) : records);
+    }
+
+    async function runOne(stmt: PreparedStatement, kind: number): Promise<Uint8Array | null> {
+        if (kind === BatchKind.run) {
+            const result = await stmt.run();
+            return encodeRun(result.meta?.last_row_id ?? 0, result.meta?.changes ?? 0);
+        }
+        if (kind === BatchKind.row) {
+            const row = await stmt.first<Record<string, unknown>>();
+            return row ? encodeTableFromRecord(row) : null;
+        }
+        return tablePayload((await stmt.all<Record<string, unknown>>()).results ?? []);
     }
 
     async function statement(
@@ -100,13 +135,13 @@ export function createDbHandlers(
 
     if (!Suspending) {
         const fail = () => -1;
-        return { db_open: fail, db_run: fail, db_get: fail, db_all: fail, db_values: fail };
+        return { db_open: fail, db_run: fail, db_get: fail, db_all: fail, db_values: fail, db_batch: fail };
     }
 
     // A thrown query error returns `-2 - len` with `out_ptr` set to `len` bytes: the SQL offset
     // (i32 LE, -1 if unknown) followed by the message.
     type Handler = (...args: number[]) => Promise<number>;
-    const guarded = (fn: Handler): Handler => async (...args) => {
+    const guarded = (fn: Handler, outArg = 6): Handler => async (...args) => {
         try {
             return await fn(...args);
         } catch (e) {
@@ -115,13 +150,56 @@ export function createDbHandlers(
             const payload = new Uint8Array(4 + text.length);
             new DataView(payload.buffer).setInt32(0, offset, true);
             payload.set(text, 4);
-            const n = writeBytesOut(getMemory, allocRef, args[6]!, payload);
+            const n = writeBytesOut(getMemory, allocRef, args[outArg]!, payload);
             return n < 0 ? -1 : -2 - n;
         }
     };
 
     return {
         db_open: (ns_ptr, ns_len) => binding(readStr(ns_ptr, ns_len)) ? 0 : -1,
+
+        db_session_open: (ns_ptr, ns_len, c_ptr, c_len, out_ptr) => {
+            const database = binding(readStr(ns_ptr, ns_len));
+            if (!database) return -1;
+            // Without the Sessions API, the session is the binding itself.
+            const session = database.withSession?.(readStr(c_ptr, c_len)) ?? database;
+            const name = `\0session:${nextSession++}`;
+            sessions.set(name, session);
+            return writeBytesOut(getMemory, allocRef, out_ptr, new TextEncoder().encode(name));
+        },
+
+        db_session_bookmark: (ns_ptr, ns_len, out_ptr) => {
+            const session = sessions.get(readStr(ns_ptr, ns_len));
+            if (!session) return -1;
+            const bookmark = session.getBookmark?.();
+            return writeBytesOut(getMemory, allocRef, out_ptr, new TextEncoder().encode(bookmark ?? ""));
+        },
+
+        db_session_close: (ns_ptr, ns_len) => {
+            sessions.delete(readStr(ns_ptr, ns_len));
+            return 0;
+        },
+
+        db_batch: guarded(async (
+            ns_ptr: number, ns_len: number,
+            req_ptr: number, req_len: number,
+            out_ptr: number,
+        ): Promise<number> => {
+            const database = binding(readStr(ns_ptr, ns_len));
+            if (!database) return -1;
+            // Copied before any await: memory may grow meanwhile.
+            const items = decodeBatchRequest(new Uint8Array(getMemory().buffer, req_ptr >>> 0, req_len >>> 0).slice());
+            const stmts = items.map((item) => database.prepare(item.sql).bind(...decodeBindings(item.bindings)));
+            const payloads: Array<Uint8Array | null> = [];
+            if (database.batch) {
+                const results = await database.batch(stmts);
+                for (let i = 0; i < items.length; i++) payloads.push(batchPayload(items[i]!.kind, results[i] ?? {}));
+            } else {
+                for (let i = 0; i < items.length; i++) payloads.push(await runOne(stmts[i]!, items[i]!.kind));
+            }
+            const response = encodeBatchResponse(items.map((item, i) => ({ kind: item.kind, payload: payloads[i]! })));
+            return writeBytesOut(getMemory, allocRef, out_ptr, response);
+        }, 4),
 
         db_run: guarded(async (
             ns_ptr: number, ns_len: number,

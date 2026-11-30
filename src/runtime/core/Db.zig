@@ -5,11 +5,18 @@ const Wire = @import("Wire.zig");
 
 userdata: ?*anyopaque = null,
 vtable: *const VTable,
+// Set through `withLog`/`OpenOptions.log`; carried to statements and transaction handles.
+log: ?Log = null,
+// Set on the handle a transaction callback gets.
+in_transaction: bool = false,
 
 pub const Sqlite = @import("Db/Sqlite.zig");
 pub const Wasm = @import("Db/Wasm.zig");
 pub const Postgres = @import("Db/Postgres.zig");
 pub const Mysql = @import("Db/Mysql.zig");
+pub const Log = @import("Db/Log.zig");
+pub const Batch = @import("Db/Batch.zig");
+pub const query = Batch.query;
 
 pub const Error = error{
     Unimplemented,
@@ -29,6 +36,7 @@ pub const OpenOptions = struct {
     readonly: bool = false,
     create: bool = true,
     max_pool_size: usize = 5,
+    log: ?Log.Options = null,
 };
 
 pub const TransactionMode = enum {
@@ -136,13 +144,13 @@ pub const Bindings = union(enum) {
     }
 };
 
-fn BoundArgs(comptime ArgsT: type) type {
+pub fn BoundArgs(comptime ArgsT: type) type {
     if (ArgsT == Bindings) return struct {
         bindings: Bindings,
-        fn init(value: Bindings) @This() {
+        pub fn init(value: Bindings) @This() {
             return .{ .bindings = value };
         }
-        fn view(self: *const @This()) Bindings {
+        pub fn view(self: *const @This()) Bindings {
             return self.bindings;
         }
     };
@@ -152,10 +160,10 @@ fn BoundArgs(comptime ArgsT: type) type {
         info == .enum_literal or
         (info == .@"struct" and info.@"struct".field_types.len == 0);
     if (is_empty) return struct {
-        fn init(_: ArgsT) @This() {
+        pub fn init(_: ArgsT) @This() {
             return .{};
         }
-        fn view(_: *const @This()) Bindings {
+        pub fn view(_: *const @This()) Bindings {
             return .empty;
         }
     };
@@ -167,28 +175,28 @@ fn BoundArgs(comptime ArgsT: type) type {
 
     if (info.@"struct".is_tuple) return struct {
         values: [fields.len]Value,
-        fn init(value: ArgsT) @This() {
+        pub fn init(value: ArgsT) @This() {
             var self: @This() = undefined;
             inline for (fields, 0..) |field_name, i| {
                 self.values[i] = Value.of(@field(value, field_name));
             }
             return self;
         }
-        fn view(self: *const @This()) Bindings {
+        pub fn view(self: *const @This()) Bindings {
             return .{ .positional = &self.values };
         }
     };
 
     return struct {
         values: [fields.len]NamedBinding,
-        fn init(value: ArgsT) @This() {
+        pub fn init(value: ArgsT) @This() {
             var self: @This() = undefined;
             inline for (fields, 0..) |field_name, i| {
                 self.values[i] = .{ .name = field_name, .value = Value.of(@field(value, field_name)) };
             }
             return self;
         }
-        fn view(self: *const @This()) Bindings {
+        pub fn view(self: *const @This()) Bindings {
             return .{ .named = &self.values };
         }
     };
@@ -205,6 +213,8 @@ pub const Diagnostics = struct {
     buf: [512]u8 = undefined,
     len: usize = 0,
     offset: ?usize = null,
+    // The failing statement of a batch.
+    index: ?usize = null,
 
     pub fn message(self: *const Diagnostics) ?[]const u8 {
         return if (self.len == 0) null else self.buf[0..self.len];
@@ -239,10 +249,34 @@ pub const VTable = struct {
     stmtColumnNames: *const fn (stmt: ?*anyopaque) anyerror![]const []const u8,
     stmtColumnTypes: *const fn (stmt: ?*anyopaque) anyerror![]const ColumnType,
     stmtParamCount: *const fn (stmt: ?*anyopaque) anyerror!usize,
+    // Optional: one round trip for all items, all-or-nothing. Null runs them in a transaction.
+    batch: ?*const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, items: []const Batch.Item, diagnostics: ?*Diagnostics) anyerror![]Batch.Result = null,
+    // Optional: a handle routed by `consistency`, closed with `deinit`. Null shares the parent.
+    session: ?*const fn (userdata: ?*anyopaque, consistency: Consistency) anyerror!Db = null,
+    // Optional: where a session's reads have caught up to, to resume with `.{ .bookmark = ... }`.
+    sessionBookmark: ?*const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator) anyerror!?[]u8 = null,
 };
 
+pub fn withLog(self: Db, io: std.Io, options: Log.Options) Db {
+    var copy = self;
+    copy.log = .{ .io = io, .options = options };
+    return copy;
+}
+
+fn logSpan(self: *const Db) ?Log.Span {
+    return if (self.log) |*l| Log.begin(l) else null;
+}
+
+// `sql` is kept for logging and must outlive the statement.
 pub fn prepare(self: Db, sql: []const u8, options: PrepareOptions) !Statement {
-    return self.vtable.prepare(self.userdata, sql, options.diagnostics);
+    var statement = self.vtable.prepare(self.userdata, sql, options.diagnostics) catch |err| {
+        if (self.logSpan()) |s| s.finish(.{ .level = .debug, .op = .prepare, .sql = sql, .duration = .zero, .err = err });
+        return err;
+    };
+    statement.db.log = self.log;
+    statement.db.in_transaction = self.in_transaction;
+    statement.sql = sql;
+    return statement;
 }
 
 /// Execute a statement that returns no rows (INSERT/UPDATE/DELETE/DDL).
@@ -250,7 +284,84 @@ pub fn prepare(self: Db, sql: []const u8, options: PrepareOptions) !Statement {
 /// e.g. `.{ "Ada", 9.5 }` (positional) or `.{ .name = "Ada" }` (named).
 pub fn run(self: Db, sql: []const u8, args: anytype) !RunResult {
     const bound = BoundArgs(@TypeOf(args)).init(args);
-    return self.vtable.run(self.userdata, sql, bound.view());
+    const span = self.logSpan();
+    const result = self.vtable.run(self.userdata, sql, bound.view());
+    if (span) |s| s.finish(.{
+        .level = .debug,
+        .op = .run,
+        .sql = sql,
+        .bindings = bound.view(),
+        .duration = .zero,
+        .changes = if (result) |r| r.changes else |_| null,
+        .err = if (result) |_| null else |e| e,
+    });
+    return result;
+}
+
+// Runs every query of `queries`, a struct of `Db.query.rows/row/run`, as one batch and returns
+// a struct of their results under the same names:
+//
+//   const r = try zx.db.batch(arena, .{
+//       .users = zx.Db.query.rows(User, "SELECT id, name FROM users", .{}),
+//       .total = zx.Db.query.row(Count, "SELECT count(*) AS n FROM posts", .{}),
+//   }, .{});
+//   // r.users: []const User, r.total: ?Count
+pub fn batch(self: Db, allocator: std.mem.Allocator, queries: anytype, options: Batch.Options) !Batch.Results(@TypeOf(queries)) {
+    return Batch.execStruct(self, allocator, queries, options);
+}
+
+// Untyped batch; rows are owned by `allocator`.
+pub fn execBatch(self: Db, allocator: std.mem.Allocator, items: []const Batch.Item, options: Batch.Options) ![]Batch.Result {
+    if (items.len == 0) return allocator.alloc(Batch.Result, 0);
+    const span = self.logSpan();
+    const result = if (self.vtable.batch) |f|
+        f(self.userdata, allocator, items, options.diagnostics)
+    else
+        Batch.execSequential(self, allocator, items, options.diagnostics);
+    if (span) |s| s.finish(.{
+        .level = .debug,
+        .op = .batch,
+        .sql = "",
+        .bindings = .none,
+        .duration = .zero,
+        .batch = items,
+        .err = if (result) |_| null else |e| e,
+    });
+    return result;
+}
+
+pub const Consistency = union(enum) {
+    // Any replica; reads may lag until the session's first write.
+    unconstrained,
+    // Start on the primary.
+    primary,
+    // At least as fresh as an earlier session's `bookmark`.
+    bookmark: []const u8,
+};
+
+pub const Session = struct {
+    db: Db,
+    owned: bool,
+
+    // Null when the backend has no sessions.
+    pub fn bookmark(self: Session, allocator: std.mem.Allocator) !?[]u8 {
+        const f = self.db.vtable.sessionBookmark orelse return null;
+        return f(self.db.userdata, allocator);
+    }
+
+    pub fn deinit(self: *Session) void {
+        if (self.owned) self.db.deinit();
+        self.* = undefined;
+    }
+};
+
+// Queries through `session.db` keep one consistency point (D1 read replication). Backends
+// without sessions hand back this database.
+pub fn session(self: Db, consistency: Consistency) !Session {
+    const f = self.vtable.session orelse return .{ .db = self, .owned = false };
+    var handle = try f(self.userdata, consistency);
+    handle.log = self.log;
+    return .{ .db = handle, .owned = true };
 }
 
 /// Prepare `sql` and fetch the first row (or null)
@@ -284,13 +395,26 @@ pub fn rows(self: Db, allocator: std.mem.Allocator, comptime T: type, sql: []con
 pub fn transaction(self: Db, options: TransactionOptions, ctx: anytype, comptime cb: fn (@TypeOf(ctx), Db) anyerror!void) !void {
     const Ctx = @TypeOf(ctx);
     const Trampoline = struct {
-        fn call(raw_ctx: *anyopaque, handle: *Db) anyerror!void {
-            const typed: *const Ctx = @ptrCast(@alignCast(raw_ctx));
-            return cb(typed.*, handle.*);
+        const State = struct { ctx: Ctx, log: ?Log };
+        fn call(raw: *anyopaque, handle: *Db) anyerror!void {
+            const state: *const State = @ptrCast(@alignCast(raw));
+            var tx = handle.*;
+            tx.log = state.log;
+            tx.in_transaction = true;
+            return cb(state.ctx, tx);
         }
     };
-    var ctx_copy = ctx;
-    return self.vtable.transaction(self.userdata, options.mode, @ptrCast(&ctx_copy), &Trampoline.call);
+    var state: Trampoline.State = .{ .ctx = ctx, .log = self.log };
+    const span = self.logSpan();
+    const result = self.vtable.transaction(self.userdata, options.mode, @ptrCast(&state), &Trampoline.call);
+    if (span) |s| s.finish(.{
+        .level = .debug,
+        .op = .transaction,
+        .sql = "",
+        .duration = .zero,
+        .err = if (result) |_| null else |e| e,
+    });
+    return result;
 }
 
 /// Like `deinit`, but returns the error if closing fails.
@@ -305,6 +429,8 @@ pub fn deinit(self: *Db) void {
 pub const Statement = struct {
     db: Db,
     userdata: ?*anyopaque = null,
+    // Borrowed from `Db.prepare`, for logging.
+    sql: []const u8 = "",
 
     pub const Iterator = struct {
         userdata: ?*anyopaque = null,
@@ -333,39 +459,37 @@ pub const Statement = struct {
     pub fn all(self: *Statement, allocator: std.mem.Allocator, args: anytype) ![]const Row {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        return self.db.vtable.stmtAll(handle, allocator, bound.view());
+        const span = self.db.logSpan();
+        const result = self.db.vtable.stmtAll(handle, allocator, bound.view());
+        if (span) |s| s.finish(self.event(.all, bound.view(), if (result) |r| r.len else |_| null, result));
+        return result;
+    }
+
+    fn event(self: *const Statement, op: Log.Op, bindings: Bindings, rows_out: ?usize, result: anytype) Log.Event {
+        return .{
+            .level = .debug,
+            .op = op,
+            .sql = self.sql,
+            .bindings = bindings,
+            .duration = .zero,
+            .rows = rows_out,
+            .changes = if (@TypeOf(result) == anyerror!RunResult) (if (result) |r| r.changes else |_| null) else null,
+            .err = if (result) |_| null else |e| e,
+        };
     }
 
     pub fn rows(self: *Statement, allocator: std.mem.Allocator, comptime T: type, args: anytype) ![]const T {
         const all_rows = try self.all(allocator, args);
-        // Field names are shared across rows from the wasm columnar decoder; do not
-        // free individual field name slices. Arena request allocators reclaim all.
-        const typed_rows = try allocator.alloc(T, all_rows.len);
-        errdefer allocator.free(typed_rows);
-
-        if (all_rows.len == 0) return typed_rows;
-
-        // Build name→index once; O(fields) lookups instead of O(rows·fields²).
-        var index_of: [infoFieldCount(T)]?usize = @splat(null);
-        inline for (@typeInfo(T).@"struct".field_names, 0..) |field_name, fi| {
-            for (all_rows[0].fields, 0..) |field, i| {
-                if (std.mem.eql(u8, field.name, field_name)) {
-                    index_of[fi] = i;
-                    break;
-                }
-            }
-        }
-
-        for (all_rows, 0..) |result_row, index| {
-            typed_rows[index] = try rowToTypeIndexed(T, result_row, &index_of);
-        }
-        return typed_rows;
+        return rowsToType(T, allocator, all_rows);
     }
 
     pub fn get(self: *Statement, allocator: std.mem.Allocator, args: anytype) !?Row {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        return self.db.vtable.stmtGet(handle, allocator, bound.view());
+        const span = self.db.logSpan();
+        const result = self.db.vtable.stmtGet(handle, allocator, bound.view());
+        if (span) |s| s.finish(self.event(.get, bound.view(), if (result) |r| @intFromBool(r != null) else |_| null, result));
+        return result;
     }
 
     pub fn row(self: *Statement, allocator: std.mem.Allocator, comptime T: type, args: anytype) !?T {
@@ -377,19 +501,28 @@ pub const Statement = struct {
     pub fn run(self: *Statement, args: anytype) !RunResult {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        return self.db.vtable.stmtRun(handle, bound.view());
+        const span = self.db.logSpan();
+        const result = self.db.vtable.stmtRun(handle, bound.view());
+        if (span) |s| s.finish(self.event(.run, bound.view(), null, result));
+        return result;
     }
 
     pub fn values(self: *Statement, allocator: std.mem.Allocator, args: anytype) ![]const []const Value {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        return self.db.vtable.stmtValues(handle, allocator, bound.view());
+        const span = self.db.logSpan();
+        const result = self.db.vtable.stmtValues(handle, allocator, bound.view());
+        if (span) |s| s.finish(self.event(.values, bound.view(), if (result) |r| r.len else |_| null, result));
+        return result;
     }
 
     pub fn iterate(self: *Statement, args: anytype) !Iterator {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        return self.db.vtable.stmtIterate(handle, bound.view());
+        const span = self.db.logSpan();
+        const result = self.db.vtable.stmtIterate(handle, bound.view());
+        if (span) |s| s.finish(self.event(.iterate, bound.view(), null, result));
+        return result;
     }
 
     pub fn deinit(self: *Statement) void {
@@ -427,7 +560,28 @@ fn infoFieldCount(comptime T: type) usize {
     return @typeInfo(T).@"struct".field_names.len;
 }
 
-fn rowToType(comptime T: type, source_row: Row) !T {
+// Names are matched once against the first row.
+pub fn rowsToType(comptime T: type, allocator: std.mem.Allocator, all_rows: []const Row) ![]const T {
+    const typed_rows = try allocator.alloc(T, all_rows.len);
+    errdefer allocator.free(typed_rows);
+    if (all_rows.len == 0) return typed_rows;
+
+    var index_of: [infoFieldCount(T)]?usize = @splat(null);
+    inline for (@typeInfo(T).@"struct".field_names, 0..) |field_name, fi| {
+        for (all_rows[0].fields, 0..) |field, i| {
+            if (std.mem.eql(u8, field.name, field_name)) {
+                index_of[fi] = i;
+                break;
+            }
+        }
+    }
+    for (all_rows, 0..) |result_row, index| {
+        typed_rows[index] = try rowToTypeIndexed(T, result_row, &index_of);
+    }
+    return typed_rows;
+}
+
+pub fn rowToType(comptime T: type, source_row: Row) !T {
     const info = @typeInfo(T);
     if (info != .@"struct") {
         @compileError("Db.Statement.row/rows expects a struct type, got " ++ @typeName(T));
