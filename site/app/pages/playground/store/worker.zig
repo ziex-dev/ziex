@@ -10,6 +10,7 @@
 const std = @import("std");
 const zx = @import("zx");
 const tpl = @import("../templates.zig");
+const share = @import("../../home/share.zig");
 
 pub const File = tpl.File;
 pub const Mode = tpl.Mode;
@@ -86,6 +87,25 @@ pub fn loadProject(a: std.mem.Allocator, id: []const u8) !?Project {
         .session = readZon(Session, a, io, try projectPath(a, id, ".session.zon")) orelse .{},
         .files = files.items,
     };
+}
+
+// Files in a `#data=` share payload.
+pub fn openShare(a: std.mem.Allocator, data: []const u8) ![]const File {
+    const files = try share.decode(a, data);
+    const out = try a.alloc(File, files.count());
+    for (out, files.keys(), files.values()) |*f, k, v| f.* = .{ .name = k, .content = v };
+    return out;
+}
+
+// The `#data=` payload for `files`.
+pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
+    const names = try a.alloc([]const u8, files.len);
+    const contents = try a.alloc([]const u8, files.len);
+    for (files, names, contents) |f, *n, *c| {
+        n.* = f.name;
+        c.* = f.content;
+    }
+    return share.encodePairs(a, names, contents);
 }
 
 pub fn saveSettings(a: std.mem.Allocator, settings: Settings) !void {

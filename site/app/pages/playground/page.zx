@@ -518,7 +518,7 @@ fn start(_: []const js.Value) void {
     if (sharedFromHash()) |data| {
         clearHash();
         // A project of its own, so the one open before stays as it was.
-        if (engine.openShare(gpa, data)) |files| {
+        if (store.openShare(gpa, data)) |files| {
             setFiles(files, modeOf(files), shared_id);
             model.has_shared = true;
             saveStructure();
@@ -1338,7 +1338,7 @@ fn onShare(_: *zx.client.Event.Stateful) void {
     model.sharing = true;
     refresh();
     defer refresh();
-    const result = engine.shareData(gpa, projectFiles());
+    const result = store.shareData(gpa, projectFiles());
     model.sharing = false;
     const data = result catch return setMessage("Couldn't create a link");
     defer gpa.free(data);

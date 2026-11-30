@@ -7,7 +7,6 @@ const zx = @import("zx");
 const js = zx.client.js;
 const wasi = @import("wasi.zig");
 const tpl = @import("templates.zig");
-const share = @import("../home/share.zig");
 const assets = @import("assets.zig");
 const versions = @import("playground_assets");
 
@@ -45,25 +44,6 @@ pub const Preview = struct {
 };
 
 // --- Worker API ---
-
-/// Files in a `#data=` share payload.
-pub fn openShare(a: std.mem.Allocator, data: []const u8) ![]const File {
-    const files = try share.decode(a, data);
-    const out = try a.alloc(File, files.count());
-    for (out, files.keys(), files.values()) |*f, k, v| f.* = .{ .name = k, .content = v };
-    return out;
-}
-
-/// The `#data=` payload for `files`.
-pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
-    const names = try a.alloc([]const u8, files.len);
-    const contents = try a.alloc([]const u8, files.len);
-    for (files, names, contents) |f, *n, *c| {
-        n.* = f.name;
-        c.* = f.content;
-    }
-    return share.encodePairs(a, names, contents);
-}
 
 /// Builds `files` (reusing the last build when nothing changed) and serves `req`.
 pub fn run(a: std.mem.Allocator, mode: Mode, files: []const File, req: Request) !Preview {

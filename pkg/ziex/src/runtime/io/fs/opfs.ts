@@ -20,14 +20,17 @@ const notFound = (err: unknown) => (err as DOMException)?.name === "NotFoundErro
 export async function opfsWritable(): Promise<boolean> {
     const s = storage();
     if (!s?.getDirectory) return false;
+    // Multi worker collission when starts together, the random nam e soolves it
+    const name = `.zx-probe-${Math.random().toString(36).slice(2)}`;
+    const root = await s.getDirectory().catch(() => null);
+    if (!root) return false;
     try {
-        const root = await s.getDirectory();
-        await root.getFileHandle(".zx-probe", { create: true });
-        await root.removeEntry(".zx-probe");
-        return true;
+        await root.getFileHandle(name, { create: true });
     } catch {
         return false;
     }
+    await root.removeEntry(name).catch(() => {});
+    return true;
 }
 
 /** Whether this thread has sync access handles (dedicated Workers). */
