@@ -31,6 +31,8 @@ pub const ProxyContext = struct {
     allocator: Allocator,
     arena: Allocator,
     io: std.Io,
+    // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
+    trace: zx.Telemetry.Trace = .none,
 
     _internal: Internal = .{},
 
@@ -43,7 +45,7 @@ pub const ProxyContext = struct {
     };
 
     pub fn init(request: Request, response: Response, allocator: Allocator, arena: Allocator, io: std.Io) ProxyContext {
-        return .{ .request = request, .response = response, .allocator = allocator, .arena = arena, .io = io };
+        return .{ .request = request, .response = response, .allocator = allocator, .arena = arena, .io = io, .trace = request.trace orelse zx.telemetry.trace(io) };
     }
 
     pub fn state(self: *ProxyContext, value: anytype) void {

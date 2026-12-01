@@ -15,6 +15,7 @@ const common = .{
     .allocator = "App-lifetime allocator. Nothing is freed for you; prefer `arena` unless the memory must outlive the request.",
     .arena = "Request-scoped allocator, freed after the response is sent. Use it for most allocations.",
     .io = "The app's `std.Io`, for files, networking, sleeping, and timers.",
+    .trace = "Where this request's telemetry spans go: `ctx.trace.start(\"name\", .internal)` for your own spans, `zx.db.traced(ctx.trace)` to record queries under the request.",
     .data = "Request-scoped key/value store (`ctx.data.set` / `ctx.data.get`). Pages run first, so they can set values such as the title for layouts to read.",
     .socket = "WebSocket handle: `upgrade`, `send`, `subscribe`, `unsubscribe`, `publish`.",
     .rendering = "How the route renders: `.prerendered`, `.request`, `.streamed`, or individual fields. Pages inherit it from the nearest layout when null.",

@@ -57,12 +57,11 @@ pub const Ctx = struct {
     meta: *Meta,
     server_config: Config.ServerConfig,
     app_ctx: ?*anyopaque,
-    start_time: std.Io.Timestamp = .zero,
 };
 
-/// Build a `Ctx` with shared app metadata and optional access-log timing.
+/// Build a `Ctx` with shared app metadata.
 pub fn context(
-    comptime o: Opts,
+    comptime _: Opts,
     arena: std.mem.Allocator,
     allocator: std.mem.Allocator,
     io: std.Io,
@@ -76,7 +75,6 @@ pub fn context(
         .meta = meta(),
         .server_config = server_config,
         .app_ctx = app_ctx,
-        .start_time = if (comptime o.is_dev) std.Io.Timestamp.now(io, .awake) else .zero,
     };
 }
 
@@ -138,9 +136,12 @@ pub fn dispatch(
     url: []const u8,
     transport: Transport,
 ) !Result {
-    if (comptime o.is_dev) AccessLog.ProxyStatus.reset();
+    var span = zx.telemetry.trace(ctx.io).start("http.server", .server);
+    span.set("http.request.method", @tagName(method));
+    span.set("url.path", pathname);
 
-    const req_obj = backend.request(method, pathname, url);
+    var req_obj = backend.request(method, pathname, url);
+    req_obj.trace = span.trace();
     const res_obj = backend.response();
     const http = backend.http();
 
@@ -173,20 +174,12 @@ pub fn dispatch(
         .app_ctx = ctx.app_ctx,
         .socket = sock,
     });
-    if (comptime o.is_dev) proxyStatus(result.proxy);
+    span.set("zx.proxy", proxyOf(result.proxy));
 
     const out = try runOutcome(o, ctx, backend, http, pathname, req_obj, res_obj, matched, handlers, result.outcome, transport);
 
-    if ((comptime o.is_dev) and !AccessLog.isNoisyPath(pathname)) {
-        AccessLog.log(ctx.arena, ctx.io, .{
-            .method = @tagName(method),
-            .path = pathname,
-            .status = backend.status,
-            .start_time = ctx.start_time,
-            .cache_status = .disabled,
-        });
-    }
-
+    span.set("http.response.status_code", backend.status);
+    span.end();
     return out;
 }
 
@@ -513,12 +506,8 @@ pub const web = struct {
     }
 };
 
-pub fn proxyStatus(proxy: Router.ProxyResult) void {
-    if (proxy.aborted) {
-        AccessLog.ProxyStatus.markAborted();
-    } else if (proxy.ran) {
-        AccessLog.ProxyStatus.markExecuted();
-    }
+pub fn proxyOf(proxy: Router.ProxyResult) AccessLog.Proxy {
+    return if (proxy.aborted) .aborted else if (proxy.ran) .ran else .none;
 }
 
 pub fn socket(h: zx.http.Transport, handlers: ?RouteHandlers) zx.websocket.Socket {

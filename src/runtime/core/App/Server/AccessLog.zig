@@ -1,4 +1,4 @@
-//! Shared dev-mode access logging for Std andd Httpz badckendds.
+//! Dev access-log line for `http.server` spans, written by `Telemetry.Console`.
 const std = @import("std");
 
 const PageCache = @import("../../../server/PageCache.zig");
@@ -11,25 +11,7 @@ pub fn isNoisyPath(path: []const u8) bool {
     return false;
 }
 
-/// Tracks proxy execution for the current request (thread-local).
-pub const ProxyStatus = struct {
-    threadlocal var executed: bool = false;
-    threadlocal var aborted: bool = false;
-
-    pub fn reset() void {
-        executed = false;
-        aborted = false;
-    }
-
-    pub fn markExecuted() void {
-        executed = true;
-    }
-
-    pub fn markAborted() void {
-        executed = true;
-        aborted = true;
-    }
-};
+pub const Proxy = enum { none, ran, aborted };
 
 /// Unified status indicator combining proxy and cache status.
 /// Format: [XY] where X=proxy status, Y=cache status
@@ -43,9 +25,9 @@ const StatusIndicator = struct {
     const magenta = "\x1b[95m";
     const reset = "\x1b[0m";
 
-    fn get(cache_status: PageCache.Status, http_status: u16) []const u8 {
-        const proxy_ran = ProxyStatus.executed;
-        const proxy_aborted = ProxyStatus.aborted;
+    fn get(cache_status: PageCache.Status, http_status: u16, proxy: Proxy) []const u8 {
+        const proxy_ran = proxy != .none;
+        const proxy_aborted = proxy == .aborted;
 
         if (cache_status == .disabled) {
             return if (proxy_aborted)
@@ -83,46 +65,41 @@ const StatusIndicator = struct {
     }
 };
 
-pub const Args = struct {
+pub const Line = struct {
     method: []const u8,
     path: []const u8,
     status: u16,
-    start_time: std.Io.Timestamp,
+    duration: std.Io.Duration,
     cache_status: PageCache.Status = .disabled,
+    proxy: Proxy = .none,
+
+    pub fn format(self: Line, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        const ms = @as(f64, @floatFromInt(self.duration.nanoseconds)) / @as(f64, @floatFromInt(std.time.ns_per_ms));
+        const c = struct {
+            const reset_c = "\x1b[0m";
+            const method_c = "\x1b[1;34m";
+            const path_color = "\x1b[36m";
+            fn time(v: f64) []const u8 {
+                return if (v < 10) "\x1b[92m" else if (v < 100) "\x1b[93m" else "\x1b[91m";
+            }
+            fn status(code: u16) []const u8 {
+                return if (code < 300) "\x1b[92m" else if (code < 400) "\x1b[93m" else "\x1b[91m";
+            }
+        };
+        try w.print("{s}{s}{s}{s} {s}{s}{s} {s}{d}{s} {s}{d:.3}ms{s}\x1b[K", .{
+            StatusIndicator.get(self.cache_status, self.status, self.proxy),
+            c.method_c,
+            self.method,
+            c.reset_c,
+            c.path_color,
+            self.path,
+            c.reset_c,
+            c.status(self.status),
+            self.status,
+            c.reset_c,
+            c.time(ms),
+            ms,
+            c.reset_c,
+        });
+    }
 };
-
-/// Emit one colored access-log line. Caller should gate on comptime `is_dev`
-/// and skip via `isNoisyPath` before calling.
-pub fn log(allocator: std.mem.Allocator, io: std.Io, args: Args) void {
-    const end_time = std.Io.Timestamp.now(io, .awake);
-    const elapsed_ns = args.start_time.durationTo(end_time).nanoseconds;
-    const elapsed_ms = @as(f64, @floatFromInt(elapsed_ns)) / @as(f64, @floatFromInt(std.time.ns_per_ms));
-    const c = struct {
-        const reset_c = "\x1b[0m";
-        const method_c = "\x1b[1;34m";
-        const path_color = "\x1b[36m";
-        fn time(ms: f64) []const u8 {
-            return if (ms < 10) "\x1b[92m" else if (ms < 100) "\x1b[93m" else "\x1b[91m";
-        }
-        fn status(code: u16) []const u8 {
-            return if (code < 300) "\x1b[92m" else if (code < 400) "\x1b[93m" else "\x1b[91m";
-        }
-    };
-
-    const msg = allocator.print("{s}{s}{s}{s} {s}{s}{s} {s}{d}{s} {s}{d:.3}ms{s}\x1b[K", .{
-        StatusIndicator.get(args.cache_status, args.status),
-        c.method_c,
-        args.method,
-        c.reset_c,
-        c.path_color,
-        args.path,
-        c.reset_c,
-        c.status(args.status),
-        args.status,
-        c.reset_c,
-        c.time(elapsed_ms),
-        elapsed_ms,
-        c.reset_c,
-    }) catch "[log line too long]";
-    std.log.info("{s}", .{msg});
-}

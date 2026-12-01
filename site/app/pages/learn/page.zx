@@ -103,6 +103,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
         .allocator = allocator,
         .arena = allocator,
         .io = ctx.io,
+        .trace = ctx.trace,
     };
     const html_layout = util.renderComponentToHtml(allocator, examples.Learn__Layout(layout_ctx, examples.Learn__Page(ctx)));
 

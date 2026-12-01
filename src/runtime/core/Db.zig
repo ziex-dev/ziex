@@ -3,11 +3,13 @@ const Db = @This();
 const std = @import("std");
 const builtin = @import("builtin");
 const Wire = @import("Wire.zig");
+const Telemetry = @import("Telemetry.zig");
 
 userdata: ?*anyopaque = null,
 vtable: *const VTable,
-// Set through `withLog`/`OpenOptions.log`; carried to statements and transaction handles.
-log: ?Log = null,
+// Where this handle's operations go as `db` spans; set by `traced`/`OpenOptions.telemetry`
+// and carried to statements, sessions and transaction handles.
+trace: ?Telemetry.Trace = null,
 // Set on the handle a transaction callback gets.
 in_transaction: bool = false,
 
@@ -15,7 +17,7 @@ pub const Sqlite = @import("Db/Sqlite.zig");
 pub const Wasm = @import("Db/Wasm.zig");
 pub const Postgres = @import("Db/Postgres.zig");
 pub const Mysql = @import("Db/Mysql.zig");
-pub const Log = @import("Db/Log.zig");
+const Spans = @import("Db/Spans.zig");
 pub const Batch = @import("Db/Batch.zig");
 pub const query = Batch.query;
 
@@ -40,7 +42,7 @@ pub const OpenOptions = struct {
     readonly: bool = false,
     create: bool = true,
     max_pool_size: usize = 5,
-    log: ?Log.Options = null,
+    telemetry: ?Telemetry = null,
 };
 
 pub const Backend = enum {
@@ -336,23 +338,23 @@ pub const VTable = struct {
     sessionBookmark: ?*const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator) anyerror!?[]u8 = null,
 };
 
-pub fn withLog(self: Db, io: std.Io, options: Log.Options) Db {
+// The same database, with its operations recorded as spans in `trace`:
+//
+//   const users = try zx.db.traced(ctx.trace).rows(arena, User, "SELECT ...", .{});
+pub fn traced(self: Db, trace: Telemetry.Trace) Db {
     var copy = self;
-    copy.log = .{ .io = io, .options = options };
+    copy.trace = trace;
     return copy;
-}
-
-fn logSpan(self: *const Db) ?Log.Span {
-    return if (self.log) |*l| Log.begin(l) else null;
 }
 
 // `sql` is kept for logging and must outlive the statement.
 pub fn prepare(self: Db, sql: []const u8, options: PrepareOptions) !Statement {
     var statement = self.vtable.prepare(self.userdata, sql, options.diagnostics) catch |err| {
-        if (self.logSpan()) |s| s.finish(.{ .level = .debug, .op = .prepare, .sql = sql, .duration = .zero, .err = err });
+        var span = Spans.start(self.trace, .prepare, sql);
+        Spans.finish(&span, .{ .err = err });
         return err;
     };
-    statement.db.log = self.log;
+    statement.db.trace = self.trace;
     statement.db.in_transaction = self.in_transaction;
     statement.sql = sql;
     return statement;
@@ -363,14 +365,11 @@ pub fn prepare(self: Db, sql: []const u8, options: PrepareOptions) !Statement {
 /// e.g. `.{ "Ada", 9.5 }` (positional) or `.{ .name = "Ada" }` (named).
 pub fn run(self: Db, sql: []const u8, args: anytype) !RunResult {
     const bound = BoundArgs(@TypeOf(args)).init(args);
-    const span = self.logSpan();
-    const result = self.vtable.run(self.userdata, sql, bound.view());
-    if (span) |s| s.finish(.{
-        .level = .debug,
-        .op = .run,
-        .sql = sql,
-        .bindings = bound.view(),
-        .duration = .zero,
+    const view = bound.view();
+    var span = Spans.start(self.trace, .run, sql);
+    const result = self.vtable.run(self.userdata, sql, view);
+    Spans.finish(&span, .{
+        .bindings = &view,
         .changes = if (result) |r| r.changes else |_| null,
         .err = if (result) |_| null else |e| e,
     });
@@ -392,20 +391,12 @@ pub fn batch(self: Db, allocator: std.mem.Allocator, queries: anytype, options: 
 // Untyped batch; rows are owned by `allocator`.
 pub fn execBatch(self: Db, allocator: std.mem.Allocator, items: []const Batch.Item, options: Batch.Options) ![]Batch.Result {
     if (items.len == 0) return allocator.alloc(Batch.Result, 0);
-    const span = self.logSpan();
+    var span = Spans.start(self.trace, .batch, "");
     const result = if (self.vtable.batch) |f|
         f(self.userdata, allocator, items, options.diagnostics)
     else
         Batch.execSequential(self, allocator, items, options.diagnostics);
-    if (span) |s| s.finish(.{
-        .level = .debug,
-        .op = .batch,
-        .sql = "",
-        .bindings = .none,
-        .duration = .zero,
-        .batch = items,
-        .err = if (result) |_| null else |e| e,
-    });
+    Spans.finish(&span, .{ .batch = &items, .err = if (result) |_| null else |e| e });
     return result;
 }
 
@@ -439,7 +430,7 @@ pub const Session = struct {
 pub fn session(self: Db, consistency: Consistency) !Session {
     const f = self.vtable.session orelse return .{ .db = self, .owned = false };
     var handle = try f(self.userdata, consistency);
-    handle.log = self.log;
+    handle.trace = self.trace;
     return .{ .db = handle, .owned = true };
 }
 
@@ -474,25 +465,20 @@ pub fn rows(self: Db, allocator: std.mem.Allocator, comptime T: type, sql: []con
 pub fn transaction(self: Db, options: TransactionOptions, ctx: anytype, comptime cb: fn (@TypeOf(ctx), Db) anyerror!void) !void {
     const Ctx = @TypeOf(ctx);
     const Trampoline = struct {
-        const State = struct { ctx: Ctx, log: ?Log };
+        const State = struct { ctx: Ctx, trace: ?Telemetry.Trace };
         fn call(raw: *anyopaque, handle: *Db) anyerror!void {
             const state: *const State = @ptrCast(@alignCast(raw));
             var tx = handle.*;
-            tx.log = state.log;
+            tx.trace = state.trace;
             tx.in_transaction = true;
             return cb(state.ctx, tx);
         }
     };
-    var state: Trampoline.State = .{ .ctx = ctx, .log = self.log };
-    const span = self.logSpan();
+    var span = Spans.start(self.trace, .transaction, "");
+    // Statements inside the transaction are children of its span.
+    var state: Trampoline.State = .{ .ctx = ctx, .trace = if (self.trace != null) span.trace() else null };
     const result = self.vtable.transaction(self.userdata, options.mode, @ptrCast(&state), &Trampoline.call);
-    if (span) |s| s.finish(.{
-        .level = .debug,
-        .op = .transaction,
-        .sql = "",
-        .duration = .zero,
-        .err = if (result) |_| null else |e| e,
-    });
+    Spans.finish(&span, .{ .err = if (result) |_| null else |e| e });
     return result;
 }
 
@@ -538,23 +524,20 @@ pub const Statement = struct {
     pub fn all(self: *Statement, allocator: std.mem.Allocator, args: anytype) ![]const Row {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        const span = self.db.logSpan();
-        const result = self.db.vtable.stmtAll(handle, allocator, bound.view());
-        if (span) |s| s.finish(self.event(.all, bound.view(), if (result) |r| r.len else |_| null, result));
+        const view = bound.view();
+        var span = Spans.start(self.db.trace, .all, self.sql);
+        const result = self.db.vtable.stmtAll(handle, allocator, view);
+        finishSpan(&span, &view, if (result) |r| r.len else |_| null, result);
         return result;
     }
 
-    fn event(self: *const Statement, op: Log.Op, bindings: Bindings, rows_out: ?usize, result: anytype) Log.Event {
-        return .{
-            .level = .debug,
-            .op = op,
-            .sql = self.sql,
+    fn finishSpan(span: *Telemetry.Span, bindings: *const Bindings, rows_out: ?usize, result: anytype) void {
+        Spans.finish(span, .{
             .bindings = bindings,
-            .duration = .zero,
             .rows = rows_out,
             .changes = if (@TypeOf(result) == anyerror!RunResult) (if (result) |r| r.changes else |_| null) else null,
             .err = if (result) |_| null else |e| e,
-        };
+        });
     }
 
     pub fn rows(self: *Statement, allocator: std.mem.Allocator, comptime T: type, args: anytype) ![]const T {
@@ -565,9 +548,10 @@ pub const Statement = struct {
     pub fn get(self: *Statement, allocator: std.mem.Allocator, args: anytype) !?Row {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        const span = self.db.logSpan();
-        const result = self.db.vtable.stmtGet(handle, allocator, bound.view());
-        if (span) |s| s.finish(self.event(.get, bound.view(), if (result) |r| @intFromBool(r != null) else |_| null, result));
+        const view = bound.view();
+        var span = Spans.start(self.db.trace, .get, self.sql);
+        const result = self.db.vtable.stmtGet(handle, allocator, view);
+        finishSpan(&span, &view, if (result) |r| @intFromBool(r != null) else |_| null, result);
         return result;
     }
 
@@ -580,27 +564,30 @@ pub const Statement = struct {
     pub fn run(self: *Statement, args: anytype) !RunResult {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        const span = self.db.logSpan();
-        const result = self.db.vtable.stmtRun(handle, bound.view());
-        if (span) |s| s.finish(self.event(.run, bound.view(), null, result));
+        const view = bound.view();
+        var span = Spans.start(self.db.trace, .run, self.sql);
+        const result = self.db.vtable.stmtRun(handle, view);
+        finishSpan(&span, &view, null, result);
         return result;
     }
 
     pub fn values(self: *Statement, allocator: std.mem.Allocator, args: anytype) ![]const []const Value {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        const span = self.db.logSpan();
-        const result = self.db.vtable.stmtValues(handle, allocator, bound.view());
-        if (span) |s| s.finish(self.event(.values, bound.view(), if (result) |r| r.len else |_| null, result));
+        const view = bound.view();
+        var span = Spans.start(self.db.trace, .values, self.sql);
+        const result = self.db.vtable.stmtValues(handle, allocator, view);
+        finishSpan(&span, &view, if (result) |r| r.len else |_| null, result);
         return result;
     }
 
     pub fn iterate(self: *Statement, args: anytype) !Iterator {
         const handle = try self.requireHandle();
         const bound = BoundArgs(@TypeOf(args)).init(args);
-        const span = self.db.logSpan();
-        const result = self.db.vtable.stmtIterate(handle, bound.view());
-        if (span) |s| s.finish(self.event(.iterate, bound.view(), null, result));
+        const view = bound.view();
+        var span = Spans.start(self.db.trace, .iterate, self.sql);
+        const result = self.db.vtable.stmtIterate(handle, view);
+        finishSpan(&span, &view, null, result);
         return result;
     }
 

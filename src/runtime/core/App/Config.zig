@@ -1,13 +1,15 @@
 server: ServerConfig = .{},
 cache: CacheConfig = .{},
-db: DbConfig = .{},
+telemetry: TelemetryConfig = .{},
 
 datadir: ?[]const u8 = null,
 staticdir: ?[]const u8 = null,
 
-pub const DbConfig = struct {
-    // Query logging for `zx.db`.
-    log: ?Db.Log.Options = null,
+pub const TelemetryConfig = struct {
+    // Where spans go (`zx.telemetry`); null uses `Telemetry.Console` with `console`.
+    exporter: ?Telemetry = null,
+    // Null: access log in dev only, no query logging.
+    console: ?Telemetry.Console.Options = null,
 };
 
 pub const CacheConfig = struct {
@@ -80,4 +82,4 @@ pub const ServerConfig = struct {
 };
 
 const std = @import("std");
-const Db = @import("../Db.zig");
+const Telemetry = @import("../Telemetry.zig");

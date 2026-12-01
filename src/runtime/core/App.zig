@@ -285,12 +285,16 @@ const Resolved = struct {
 };
 
 var resolved: Resolved = .{};
+var console: zx.Telemetry.Console = .{};
 
 fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Config {
     var cfg = config;
 
     // Feature ==> zx.secrets; first, so `.env` files feed every `envVar` below.
     if (comptime platform.role == .server) try initSecrets(alloc, inita);
+
+    // Feature ==> zx.telemetry; before anything that records spans.
+    if (comptime platform.role == .server) initTelemetry(cfg);
 
     if (app_opts.server_port) |p| cfg.server.port = p;
     if (app_opts.server_address) |a| cfg.server.address = a;
@@ -333,7 +337,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
 
             // Feature ==> zx.db (host binding, server-side only)
             if (comptime app_opts.feat_sqlite_server) {
-                if (os == .wasi) try initDb(alloc, inita, cfg, null);
+                if (os == .wasi) try initDb(alloc, inita, null);
             }
 
             // Feature ==> zx.kv (wasm backend)
@@ -392,7 +396,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
 
     // Feature ==> zx.db (sqlite, postgres or mysql backend)
     if (comptime app_opts.feat_sqlite_server or app_opts.feat_pg_server or app_opts.feat_mysql_server) {
-        try initDb(alloc, inita, cfg, datadir);
+        try initDb(alloc, inita, datadir);
     }
 
     // Feature ==> zx.ai
@@ -523,9 +527,18 @@ fn initBucket(alloc: std.mem.Allocator, inita: zx.Init, datadir: []const u8) !vo
     zx.bucket = bucket_backend.bucket();
 }
 
+fn initTelemetry(cfg: Config) void {
+    if (cfg.telemetry.exporter) |t| {
+        zx.telemetry = t;
+        return;
+    }
+    console.options = cfg.telemetry.console orelse .{ .http = mode == .dev };
+    zx.telemetry = console.telemetry();
+}
+
 // DATABASE_URL, else sqlite at `<datadir>/db/default.db` (or `binding://default` on wasi).
 // Sqlite and wasm connect on first use; postgres/mysql connect here.
-fn initDb(alloc: std.mem.Allocator, inita: zx.Init, cfg: Config, datadir: ?[]const u8) !void {
+fn initDb(alloc: std.mem.Allocator, inita: zx.Init, datadir: ?[]const u8) !void {
     const db_url = envVar(alloc, "DATABASE_URL") orelse blk: {
         if (comptime wasi) break :blk try alloc.dupe(u8, "binding://default");
         if (comptime !app_opts.feat_sqlite_server) {
@@ -541,7 +554,7 @@ fn initDb(alloc: std.mem.Allocator, inita: zx.Init, cfg: Config, datadir: ?[]con
     // Not the URL itself in logs: it may hold a password.
     const uri = std.Uri.parse(db_url) catch return invalidDbUrl(error.InvalidUrl);
     zx.Db.check(alloc, uri) catch |err| return invalidDbUrl(err);
-    zx.db = try zx.Db.open(alloc, inita.io, uri, .{ .log = cfg.db.log });
+    zx.db = try zx.Db.open(alloc, inita.io, uri, .{ .telemetry = zx.telemetry });
     resolved.db_url = db_url;
 }
 

@@ -115,6 +115,7 @@ pub const Flag = @import("runtime/core/Flag.zig");
 pub const Auth = @import("runtime/core/Auth.zig");
 pub const Email = @import("runtime/core/Email.zig");
 pub const Secrets = @import("runtime/core/Secrets.zig");
+pub const Telemetry = @import("runtime/core/Telemetry.zig");
 
 pub var db: Db = .failing;
 pub var kv: Kv = .failing;
@@ -124,6 +125,7 @@ pub var ai: Ai = .failing;
 pub var flag: Flag = .failing;
 pub var email: Email = .failing;
 pub var secrets: Secrets = .failing;
+pub var telemetry: Telemetry = .none;
 
 // --- Net --- //
 pub const http = @import("runtime/core/http.zig");

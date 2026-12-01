@@ -24,7 +24,7 @@ pub fn open(io: std.Io) !zx.Db {
     defer persistent.free(url);
 
     // One connection: concurrent check/run requests queue on it instead of opening more.
-    var database = try zx.Db.open(persistent, io, try .parse(url), .{ .max_pool_size = 1 });
+    var database = try zx.Db.open(persistent, io, try .parse(url), .{ .max_pool_size = 1, .telemetry = zx.telemetry });
     errdefer database.deinit();
     try studio.seed(&database);
     cached = database;

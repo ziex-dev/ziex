@@ -18,7 +18,6 @@ const core_handler = @import("../Router/Handler.zig");
 const routing = @import("../Router/routing.zig");
 const rndr = @import("../../../server/render.zig");
 const PageCache = @import("../../../server/PageCache.zig");
-const AccessLog = @import("AccessLog.zig");
 const Devtool = @import("Devtool.zig");
 const PubSub = @import("PubSub.zig");
 const Pipeline = @import("Pipeline.zig");
@@ -336,9 +335,17 @@ pub const HttpzCtx = struct {
 // --- Facade construction --- //
 
 /// Build an abstract `Request` backed by the given httpz request/response pair.
+const span_key = "zx.span";
+
+// The `http.server` span `dispatch` started for `req`, while it is recording.
+fn requestSpan(req: *httpz.Request) ?*zx.Telemetry.Span {
+    const ptr = req.middlewares.get(span_key) orelse return null;
+    return @ptrCast(@alignCast(ptr));
+}
+
 pub fn createRequest(ctx: *HttpzCtx) Request {
     const inner = ctx.req;
-    return .init(.{
+    var request: Request = .init(.{
         .url = inner.url.raw,
         .method = conv.method(inner.method),
         .method_str = inner.method_string,
@@ -350,6 +357,8 @@ pub fn createRequest(ctx: *HttpzCtx) Request {
         .cookie_header = inner.headers.get("cookie") orelse "",
         .http = ctx.http(),
     });
+    if (requestSpan(inner)) |span| request.trace = span.trace();
+    return request;
 }
 
 /// Build an abstract `Response` backed by the given httpz request/response pair.
@@ -715,10 +724,12 @@ fn Handler(comptime Ctx: type) type {
         }
 
         pub fn dispatch(self: *Self, action: httpz.Action(*Self), req: *httpz.Request, res: *httpz.Response) !void {
-            const start_time = if (comptime is_dev) std.Io.Timestamp.now(self.io, .awake) else std.Io.Timestamp.zero;
-
-            // Reset proxy status for this request (dev mode tracking)
-            if (comptime is_dev) AccessLog.ProxyStatus.reset();
+            var span = zx.telemetry.trace(self.io).start("http.server", .server);
+            span.set("http.request.method", @tagName(req.method));
+            span.set("url.path", req.url.path);
+            // httpz runs `action` without us; the request carries the span to it.
+            if (span.recording()) req.middlewares.put(span_key, @ptrCast(&span)) catch {};
+            defer _ = req.middlewares.remove(span_key);
 
             // Try cache first, execute action on miss
             // Note: Middlewares are handled by httpz before this dispatch is called
@@ -741,16 +752,9 @@ fn Handler(comptime Ctx: type) type {
                 }
             }
 
-            // Dev mode logging (skip noisy paths)
-            if ((comptime is_dev) and !AccessLog.isNoisyPath(req.url.path)) {
-                AccessLog.log(req.arena, self.io, .{
-                    .method = @tagName(req.method),
-                    .path = req.url.path,
-                    .status = res.status,
-                    .start_time = start_time,
-                    .cache_status = cache_status,
-                });
-            }
+            span.set("http.response.status_code", res.status);
+            span.set("zx.cache.status", cache_status);
+            span.end();
         }
 
         pub fn notFound(self: *Self, req: *httpz.Request, res: *httpz.Response) !void {
@@ -782,7 +786,7 @@ fn Handler(comptime Ctx: type) type {
             };
             var nf: NotFound = .{ .http = http, .path = path, .req = abstract_req, .res = abstract_res, .arena = req.arena, .io = self.io, .route = matched_route };
             const proxy_result = core_handler.executeNotFoundProxy(path, .{ .ptr = &nf, .call = &NotFound.call }, abstract_req, abstract_res, req.arena, self.io);
-            if (comptime is_dev) Pipeline.proxyStatus(proxy_result);
+            if (requestSpan(req)) |s| s.set("zx.proxy", Pipeline.proxyOf(proxy_result));
 
             if (proxy_result.err) |err| {
                 const component = core_handler.prepareError(http, path, abstract_req, abstract_res, req.arena, self.io, err);
@@ -893,7 +897,7 @@ fn Handler(comptime Ctx: type) type {
                 .app_ctx = @ptrCast(self.app_ctx),
                 .socket = socket,
             });
-            Pipeline.proxyStatus(result.proxy);
+            if (requestSpan(req)) |s| s.set("zx.proxy", Pipeline.proxyOf(result.proxy));
 
             switch (result.outcome) {
                 .response_ready => {},

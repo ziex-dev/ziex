@@ -3,6 +3,7 @@ const Request = @This();
 const std = @import("std");
 const http = @import("../http.zig");
 const Transport = @import("Transport.zig");
+const Telemetry = @import("../Telemetry.zig");
 const FormDataModule = @import("FormData.zig");
 const MultiFormDataModule = @import("MultiFormData.zig");
 
@@ -65,6 +66,9 @@ version: Version = .@"HTTP/1.1",
 
 /// Arena allocator for request-scoped allocations.
 arena: std.mem.Allocator,
+
+// Under the request's `http.server` span; null outside a server request.
+trace: ?Telemetry.Trace = null,
 
 /// Internal backend transport carrier. All request reads delegate here.
 _internal: Transport.Facade = .{},

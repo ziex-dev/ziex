@@ -9,12 +9,12 @@ pub const FileControlValue = Sqlite.FileControlValue;
 
 pub fn open(allocator: std.mem.Allocator, io: std.Io, location: std.Uri, options: OpenOptions) !Db {
     const database = try Sqlite.open(allocator, io, location, options);
-    return if (options.log) |l| database.withLog(io, l) else database;
+    return if (options.telemetry) |t| database.traced(t.trace(io)) else database;
 }
 
 pub fn deserialize(allocator: std.mem.Allocator, io: std.Io, bytes: []const u8, options: OpenOptions) !Db {
     const database = try Sqlite.deserialize(allocator, io, bytes, options);
-    return if (options.log) |l| database.withLog(io, l) else database;
+    return if (options.telemetry) |t| database.traced(t.trace(io)) else database;
 }
 
 pub const db = Sqlite.db;

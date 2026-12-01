@@ -466,6 +466,7 @@ pub fn renderErrorComponent(
         .allocator = errorctx.allocator,
         .arena = errorctx.arena,
         .io = errorctx.io,
+        .trace = errorctx.trace,
         .data = errorctx.data,
     };
 

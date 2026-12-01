@@ -4,6 +4,13 @@ const Response = @import("../../http/Response.zig");
 const websocket = @import("../../websocket.zig");
 const Socket = websocket.Socket;
 const Client = @import("../../http/Client.zig");
+const zx = @import("../../../../root.zig");
+const Telemetry = @import("../../Telemetry.zig");
+
+// The request's trace, or a new one on `zx.telemetry` outside a server request.
+fn traceOf(request: Request, io: std.Io) Telemetry.Trace {
+    return request.trace orelse zx.telemetry.trace(io);
+}
 
 pub const PageData = struct {
     const Store = struct {
@@ -50,6 +57,8 @@ pub const BaseContext = struct {
     arena: std.mem.Allocator,
     /// Io passed from App.init()
     io: std.Io,
+    // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
+    trace: Telemetry.Trace = .none,
     /// Request-scoped page metadata shared with layouts (title, description, etc.).
     data: PageData = .{},
 
@@ -60,6 +69,7 @@ pub const BaseContext = struct {
             .allocator = alloc,
             .arena = request.arena,
             .io = io,
+            .trace = traceOf(request, io),
             .data = PageData.init(request.arena),
         };
     }
@@ -87,6 +97,8 @@ pub const ErrorContext = struct {
     arena: std.mem.Allocator,
     /// Io passed from App.init()
     io: std.Io,
+    // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
+    trace: Telemetry.Trace = .none,
     /// The error that occurred
     err: anyerror,
     /// Request-scoped page metadata shared with layouts (title, description, etc.).
@@ -99,6 +111,7 @@ pub const ErrorContext = struct {
             .allocator = alloc,
             .arena = request.arena,
             .io = io,
+            .trace = traceOf(request, io),
             .err = err,
             .data = PageData.init(request.arena),
         };
@@ -117,6 +130,8 @@ pub const RouteContext = struct {
     allocator: std.mem.Allocator,
     arena: std.mem.Allocator,
     io: std.Io,
+    // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
+    trace: Telemetry.Trace = .none,
 
     pub fn init(request: Request, response: Response, alloc: std.mem.Allocator, io: std.Io) Self {
         return .{
@@ -126,6 +141,7 @@ pub const RouteContext = struct {
             .allocator = alloc,
             .arena = request.arena,
             .io = io,
+            .trace = traceOf(request, io),
         };
     }
 
@@ -137,6 +153,7 @@ pub const RouteContext = struct {
             .allocator = alloc,
             .arena = request.arena,
             .io = io,
+            .trace = traceOf(request, io),
         };
     }
 

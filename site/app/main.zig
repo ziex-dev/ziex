@@ -3,7 +3,14 @@ const Context = @import("Context.zig");
 const site_opts = @import("site_opts");
 
 const context: Context = .{ .port = 5588 };
-const config: zx.AppConfig = .{};
+const config: zx.AppConfig = .{
+    .telemetry = .{ .console = .{
+        .http = zx.App.mode == .dev,
+        // Every query at `.debug`; slow ones at `.warn`.
+        .db = .{ .queries = true, .slow = .fromMilliseconds(100) },
+        .other = true,
+    } },
+};
 
 pub fn main(init: zx.Init) !void {
     if (comptime site_opts.use_dusty and zx.platform.isServer() and zx.platform.os != .wasi) {

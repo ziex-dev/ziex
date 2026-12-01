@@ -36,12 +36,12 @@ const StatementCtx = struct {
 
 // `binding://<name>`: a database the host provides under that name. The host resolves it
 // per call, so a missing binding fails on first use, not here.
-// `options` other than `log` don't apply; wasm_allocator is always used.
+// `options` other than `telemetry` don't apply; wasm_allocator is always used.
 pub fn open(allocator: std.mem.Allocator, io: std.Io, location: std.Uri, options: Db.OpenOptions) !Db {
     const name = try bindingName(allocator, location);
     defer allocator.free(name);
     const database = try fromName(name);
-    return if (options.log) |l| database.withLog(io, l) else database;
+    return if (options.telemetry) |t| database.traced(t.trace(io)) else database;
 }
 
 // The `<name>` of `binding://<name>`, owned by `allocator`.

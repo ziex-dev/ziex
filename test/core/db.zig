@@ -1038,25 +1038,38 @@ test "session > backends without sessions share the database" {
     try std.testing.expectEqual(@as(i64, 2), try countUsers(&s.db));
 }
 
-// --- Log --- //
+// --- Telemetry --- //
 
 const Captured = struct {
-    var events: [16]struct { op: Db.Log.Op, rows: ?usize, err: bool, batch: usize, text: [256]u8, len: usize } = undefined;
+    var events: [16]struct { op: [16]u8, op_len: usize, rows: ?i64, err: bool, batch: i64, text: [256]u8, len: usize } = undefined;
     var count: usize = 0;
+    const options: zx.Telemetry.Console.Options = .{ .db = .{ .slow = .zero }, .sensitive = true };
 
-    fn logFn(event: *const Db.Log.Event) void {
+    fn telemetry() zx.Telemetry {
+        return .{ .vtable = &.{ .enabled = &enabled, .end = &end } };
+    }
+
+    fn enabled(_: ?*anyopaque, name: []const u8, _: zx.Telemetry.Kind) bool {
+        return std.mem.eql(u8, name, "db");
+    }
+
+    fn end(_: ?*anyopaque, span: *const zx.Telemetry.Span) void {
         if (count == events.len) return;
-        var w = std.Io.Writer.fixed(&events[count].text);
-        event.format(&w) catch {};
-        events[count] = .{
-            .op = event.op,
-            .rows = event.rows,
-            .err = event.err != null,
-            .batch = if (event.batch) |b| b.len else 0,
-            .text = events[count].text,
-            .len = w.end,
-        };
+        const e = &events[count];
+        var w = std.Io.Writer.fixed(&e.text);
+        (zx.Telemetry.Console.Line{ .span = span, .options = options }).format(&w) catch {};
+        const name = span.get("db.operation.name").?.string;
+        @memcpy(e.op[0..name.len], name);
+        e.op_len = name.len;
+        e.rows = if (span.get("db.response.returned_rows")) |v| v.int else null;
+        e.err = span.status == .err;
+        e.batch = if (span.get("db.operation.batch.size")) |v| v.int else 0;
+        e.len = w.end;
         count += 1;
+    }
+
+    fn op(i: usize) []const u8 {
+        return events[i].op[0..events[i].op_len];
     }
 
     fn text(i: usize) []const u8 {
@@ -1064,12 +1077,10 @@ const Captured = struct {
     }
 };
 
-test "log > custom logFn sees statements, batches and errors" {
-    // the test runner logs at .warn, so a zero slow threshold makes every event a warning
-    if (comptime !std.log.logEnabled(.warn, .default)) return error.SkipZigTest;
+test "telemetry > db spans cover statements, batches and errors" {
     Captured.count = 0;
     var database = try Sqlite.open(std.testing.allocator, std.testing.io, try std.Uri.parse("sqlite::memory:"), .{
-        .log = .{ .logFn = &Captured.logFn, .bindings = true, .slow = .zero },
+        .telemetry = Captured.telemetry(),
     });
     defer database.deinit();
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -1083,21 +1094,77 @@ test "log > custom logFn sees statements, batches and errors" {
     _ = try database.batch(a, .{ .x = Db.query.row(BatchCount, "SELECT count(*) AS n FROM t", .{}) }, .{});
 
     try std.testing.expectEqual(@as(usize, 5), Captured.count);
-    try std.testing.expectEqual(Db.Log.Op.run, Captured.events[1].op);
+    try std.testing.expectEqualStrings("run", Captured.op(1));
     try std.testing.expect(std.mem.endsWith(u8, Captured.text(1), "run (slow) changes=1 INSERT INTO t VALUES (?, ?) [1, \"Ada\"]"));
-    try std.testing.expectEqual(Db.Log.Op.all, Captured.events[2].op);
-    try std.testing.expectEqual(@as(?usize, 1), Captured.events[2].rows);
+    try std.testing.expectEqualStrings("all", Captured.op(2));
+    try std.testing.expectEqual(@as(?i64, 1), Captured.events[2].rows);
     try std.testing.expect(std.mem.endsWith(u8, Captured.text(2), "SELECT id, name FROM t"));
-    try std.testing.expectEqual(Db.Log.Op.prepare, Captured.events[3].op);
+    try std.testing.expectEqualStrings("prepare", Captured.op(3));
     try std.testing.expect(Captured.events[3].err);
-    try std.testing.expectEqual(Db.Log.Op.batch, Captured.events[4].op);
-    try std.testing.expectEqual(@as(usize, 1), Captured.events[4].batch);
+    try std.testing.expectEqualStrings("batch", Captured.op(4));
+    try std.testing.expectEqual(@as(i64, 1), Captured.events[4].batch);
 }
 
-test "log > queries off and no slow threshold logs nothing" {
+test "telemetry > no telemetry records nothing" {
     Captured.count = 0;
-    var database = (try openTestDatabase()).withLog(std.testing.io, .{ .logFn = &Captured.logFn, .queries = false });
+    var database = (try openTestDatabase()).traced(zx.Telemetry.none.trace(std.testing.io));
     defer database.deinit();
     _ = try database.run("CREATE TABLE t (id INTEGER)", .{});
     try std.testing.expectEqual(@as(usize, 0), Captured.count);
+}
+
+test "telemetry > transaction statements are children of its span" {
+    const Tree = struct {
+        var parents: [4]?zx.Telemetry.SpanContext = undefined;
+        var ids: [4]zx.Telemetry.SpanContext = undefined;
+        var n: usize = 0;
+        fn enabled(_: ?*anyopaque, _: []const u8, _: zx.Telemetry.Kind) bool {
+            return true;
+        }
+        fn end(_: ?*anyopaque, span: *const zx.Telemetry.Span) void {
+            parents[n] = span.parent;
+            ids[n] = span.context;
+            n += 1;
+        }
+    };
+    Tree.n = 0;
+    const t: zx.Telemetry = .{ .vtable = &.{ .enabled = &Tree.enabled, .end = &Tree.end, .ids = true } };
+    var database = (try openTestDatabase()).traced(t.trace(std.testing.io));
+    defer database.deinit();
+    try database.transaction(.{}, {}, struct {
+        fn cb(_: void, tx: Db) !void {
+            _ = try tx.run("CREATE TABLE t (id INTEGER)", .{});
+        }
+    }.cb);
+    // The run ends first, then the transaction.
+    try std.testing.expectEqual(@as(usize, 2), Tree.n);
+    try std.testing.expectEqualSlices(u8, &Tree.ids[1].span_id, &Tree.parents[0].?.span_id);
+    try std.testing.expectEqualSlices(u8, &Tree.ids[1].trace_id, &Tree.ids[0].trace_id);
+    try std.testing.expect(Tree.parents[1] == null);
+}
+
+test "telemetry > a traced handle records children of the span it is traced under" {
+    const Tree = struct {
+        var parent: ?zx.Telemetry.SpanContext = null;
+        var n: usize = 0;
+        fn enabled(_: ?*anyopaque, name: []const u8, _: zx.Telemetry.Kind) bool {
+            // `skipped` is never recorded; its children still reach `request`.
+            return !std.mem.eql(u8, name, "skipped");
+        }
+        fn end(_: ?*anyopaque, span: *const zx.Telemetry.Span) void {
+            if (std.mem.eql(u8, span.name, "db")) parent = span.parent;
+            n += 1;
+        }
+    };
+    Tree.n = 0;
+    const t: zx.Telemetry = .{ .vtable = &.{ .enabled = &Tree.enabled, .end = &Tree.end, .ids = true } };
+    var request = t.trace(std.testing.io).start("request", .server);
+    var skipped = request.trace().start("skipped", .internal);
+    var database = try openTestDatabase();
+    defer database.deinit();
+    _ = try database.traced(skipped.trace()).run("CREATE TABLE t (id INTEGER)", .{});
+    skipped.end();
+    request.end();
+    try std.testing.expectEqual(@as(usize, 2), Tree.n);
+    try std.testing.expectEqualSlices(u8, &request.context.span_id, &Tree.parent.?.span_id);
 }
