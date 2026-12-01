@@ -1,8 +1,8 @@
 // Fixture for db.test.ts: `zx.Db.Sqlite` on `Io.Web` files, as the client uses it.
-// Built from a temp copy of src/runtime (see the test), so it imports by that layout.
+// Built as src/fixture.zig in a temp copy of src (see the test), so it imports by that layout.
 const std = @import("std");
-const Db = @import("core/Db.zig");
-const Web = @import("core/Io/Web.zig");
+const Db = @import("runtime/core/Db.zig");
+const Web = @import("runtime/core/Io/Web.zig");
 
 pub const std_options_cwd = Web.cwd;
 // Std's default log handler needs threads; apps get zx's.

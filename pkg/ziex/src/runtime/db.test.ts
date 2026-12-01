@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createFsHandlers, MemoryFs, type Store } from "./io/fs";
 import { createHostImports } from "./host";
 import { createIoHandlers } from "./io";
 import { promising } from "./jspi";
 
-const repo = realpathSync(new URL("../../../../", import.meta.url).pathname);
+const repo = realpathSync(fileURLToPath(new URL("../../../../", import.meta.url)));
 
-// Builds test/db.zig with the real pkg/db-sqlite, against a copy of the runtime laid out as in src/runtime.
+// Builds test/db.zig with the real pkg/db-sqlite, as src/fixture.zig in a copy of src.
 function buildFixture(): Uint8Array | null {
     try {
         execFileSync("zig", ["version"], { stdio: "pipe" });
@@ -20,19 +21,17 @@ function buildFixture(): Uint8Array | null {
     }
     // Real path: zig resolves the build root through symlinks like macOS's /var.
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "zx-db-")));
-    const rt = join(dir, "src/runtime");
-    for (const f of ["core/Db.zig", "core/Db", "core/Wire.zig", "core/Io/Web.zig", "core/Io/Web/fs.zig", "wasm/imports.zig", "wasm/browser.zig"]) {
-        mkdirSync(join(rt, f, ".."), { recursive: true });
-        cpSync(join(repo, "src/runtime", f), join(rt, f), { recursive: true });
-    }
-    cpSync(join(repo, "pkg/ziex/test/db.zig"), join(rt, "fixture.zig"));
+    // Every source: zig loads each file an imported one imports, up to src/root.zig.
+    const src = join(dir, "src");
+    cpSync(join(repo, "src"), src, { recursive: true, filter: (f) => statSync(f).isDirectory() || f.endsWith(".zig") });
+    cpSync(join(repo, "pkg/ziex/test/db.zig"), join(src, "fixture.zig"));
     writeFileSync(join(dir, "libc.txt"), ["include_dir", "sys_include_dir", "crt_dir"].map((k) => `${k}=/zx-no-libc`)
         .concat(["msvc_lib_dir=", "kernel32_lib_dir=", "gcc_dir=", "darwin_sdk_dir=", "haiku_dir="]).join("\n"));
     writeFileSync(join(dir, "build.zig.zon"), `.{
     .name = .zx_db_fixture,
     .version = "0.0.0",
     .fingerprint = 0xf8c9f11a00a96f48,
-    .dependencies = .{ .db_sqlite = .{ .path = "${relative(dir, join(repo, "pkg/db-sqlite"))}" } },
+    .dependencies = .{ .db_sqlite = .{ .path = "${relative(dir, join(repo, "pkg/db-sqlite")).replaceAll("\\", "/")}" } },
     .paths = .{""},
 }`);
     writeFileSync(join(dir, "build.zig"), `const std = @import("std");
@@ -40,7 +39,7 @@ pub fn build(b: *std.Build) void {
     const target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
     const sqlite = b.dependency("db_sqlite", .{ .target = target, .optimize = .ReleaseSmall }).module("sqlite");
     const exe = b.addExecutable(.{ .name = "db", .root_module = b.createModule(.{
-        .root_source_file = b.path("src/runtime/fixture.zig"),
+        .root_source_file = b.path("src/fixture.zig"),
         .target = target,
         .optimize = .ReleaseSmall,
         .imports = &.{.{ .name = "db_sqlite", .module = sqlite }},

@@ -13,7 +13,7 @@
   "scripts": {
     "start": "node src/index.js",
     "build": "zig build -p dist -Doptimize=small",
-    "test": "node --test test/",
+    "test": "node --test \"test/**/*.test.ts\"",
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {

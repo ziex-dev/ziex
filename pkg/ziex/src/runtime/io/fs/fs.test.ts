@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createFsHandlers, MemoryFs, ROOT_FD, type Store } from "./index";
 import { packListing, type Listing } from "./handlers";
 import { createHostImports } from "../../host";
@@ -210,7 +211,7 @@ describe("persistence", () => {
 
 /** Builds test/fs.zig against a copy of the runtime sources it needs, laid out as in src/runtime. */
 function buildFixture(): Uint8Array | null {
-    const repo = new URL("../../../../../../", import.meta.url).pathname;
+    const repo = fileURLToPath(new URL("../../../../../../", import.meta.url));
     const dir = mkdtempSync(join(tmpdir(), "zx-fs-"));
     const rt = join(dir, "src/runtime");
     for (const f of ["core/Io/Web.zig", "core/Io/Web/fs.zig", "wasm/imports.zig", "wasm/browser.zig"]) {

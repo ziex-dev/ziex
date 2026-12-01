@@ -69,6 +69,11 @@ jobs:
         cache-key: ${{ matrix.target }}
         pkg-dir: zig-pkg
 
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+
     # Separate steps so build and test time show up apart
     - name: Build tests
       run: zig build test-build
@@ -82,8 +87,8 @@ jobs:
       run: ./zig-out/bin/zx --help
       shell: bash
 
-  js-test:
-    name: Test (web)
+  create-ziex:
+    name: Build (create-ziex)
     runs-on: ubuntu-latest
 
     steps:
@@ -93,22 +98,11 @@ jobs:
     - name: Setup Zig
       uses: ./.github/actions/setup-zig
       with:
-        cache-key: web
+        cache-key: create-ziex
         pkg-dir: zig-pkg
 
-    # Node runs the TypeScript directly (type stripping) and has WebAssembly JSPI.
-    - name: Setup Node
-      uses: actions/setup-node@v4
-      with:
-        node-version: 26
-
-    - name: ziex
-      working-directory: pkg/ziex
-      run: npm test
-
-    - name: create-ziex
+    - name: Build
       working-directory: pkg/create-ziex
       run: |
         npm ci
-        npm test
         npm run build

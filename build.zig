@@ -168,13 +168,17 @@ pub fn build(b: *std.Build) !void {
 
         testing_mod.addImport("html_hover", html_hover_mod);
 
-        // One run over every test binary; test/all.zig prints a single summary.
+        // One run over every test binary and node package; test/all.zig prints a single summary.
         const test_all = b.addExecutable(.{
             .name = "test-all",
             .root_module = b.createModule(.{ .root_source_file = b.path("test/all.zig"), .target = b.graph.host }),
         });
         const tests_run = b.addRunArtifact(test_all);
         tests_run.step.dependOn(b.getInstallStep());
+        // The JS packages' `npm test`, on node (skipped when it isn't on PATH), with this zig.
+        tests_run.addArg(b.fmt("--zig={s}", .{b.graph.zig_exe}));
+        tests_run.addPrefixedFileArg("--node-reporter=", b.path("test/node.mjs"));
+        for ([_][]const u8{ "pkg/ziex", "pkg/create-ziex" }) |dir| tests_run.addPrefixedDirectoryArg("--node=", b.path(dir));
         const test_step = b.step("test", "Run tests");
         test_step.dependOn(&tests_run.step);
 
