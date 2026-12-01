@@ -8,7 +8,7 @@ const studio: DbStudio = .{ .engine = .sqlite };
 var db: zx.Db = undefined;
 
 pub fn init() !void {
-    db = try zx.Db.Sqlite.open(zx.allocator, zx.Io.Web.io(), "db/repl.db", .{});
+    db = try zx.Db.open(zx.allocator, zx.Io.Web.io(), try .parse("sqlite:db/repl.db"), .{});
     try studio.seed(&db);
 }
 

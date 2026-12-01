@@ -7,7 +7,7 @@ const Db = @import("../Db.zig");
 pub const OpenOptions = Mysql.OpenOptions;
 pub const deserialize = Mysql.deserialize;
 
-pub fn open(allocator: std.mem.Allocator, io: std.Io, location: []const u8, options: OpenOptions) !Db {
+pub fn open(allocator: std.mem.Allocator, io: std.Io, location: std.Uri, options: OpenOptions) !Db {
     const database = try Mysql.open(allocator, io, location, options);
     return if (options.log) |l| database.withLog(io, l) else database;
 }

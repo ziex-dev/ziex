@@ -239,7 +239,7 @@ test "api > file url persists across reopen" {
         var database = try Sqlite.open(
             std.testing.allocator,
             std.testing.io,
-            url,
+            try std.Uri.parse(url),
             .{},
         );
         defer database.deinit();
@@ -261,7 +261,7 @@ test "api > file url persists across reopen" {
         var database = try Sqlite.open(
             std.testing.allocator,
             std.testing.io,
-            url,
+            try std.Uri.parse(url),
             .{},
         );
         defer database.deinit();
@@ -629,7 +629,7 @@ test "api > sqlite.from recovers the backend" {
 
     const backend = try Db.Sqlite.from(database);
     // The in-memory connection exposes a native handle.
-    try std.testing.expect(backend.nativeHandle() != null);
+    try std.testing.expect((try backend.nativeHandle()) != null);
 }
 
 test "api > serialize and deserialize round-trip" {
@@ -659,7 +659,7 @@ test "api > pooled file database serves concurrent-style queries" {
     var database = try Sqlite.open(
         std.testing.allocator,
         std.testing.io,
-        url,
+        try std.Uri.parse(url),
         .{ .max_pool_size = 3 },
     );
     defer database.deinit();
@@ -733,7 +733,7 @@ test "api > schema option targets an attached database for serialize" {
     var database = try Sqlite.open(
         std.testing.allocator,
         std.testing.io,
-        "mem://",
+        try std.Uri.parse("sqlite::memory:"),
         .{ .schema = "aux" },
     );
     defer database.deinit();
@@ -771,9 +771,9 @@ test "api > default schema still serializes main" {
     try std.testing.expectEqual(@as(i64, 2), try countUsers(&restored));
 }
 
-test "api > memory url variants open an in-memory database" {
-    for ([_][]const u8{ "mem://", ":memory:", "memory:" }) |location| {
-        var database = try Sqlite.open(std.testing.allocator, std.testing.io, location, .{});
+test "api > memory url opens an in-memory database" {
+    {
+        var database = try Sqlite.open(std.testing.allocator, std.testing.io, try std.Uri.parse("sqlite::memory:"), .{});
         defer database.deinit();
 
         _ = try database.run("CREATE TABLE t (id INTEGER PRIMARY KEY)", .empty);
@@ -786,11 +786,42 @@ test "api > memory url variants open an in-memory database" {
     }
 }
 
+test "api > Db.open picks the backend from the scheme" {
+    var database = try Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse("sqlite::memory:"), .{});
+    defer database.deinit();
+    _ = try Sqlite.from(database);
+
+    try std.testing.expectError(Db.Error.UnsupportedScheme, Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse("file:app.db"), .{}));
+    try std.testing.expectError(Db.Error.BackendNotEnabled, Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse("binding://default"), .{}));
+    try std.testing.expectError(error.InvalidUrl, Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse("sqlite://app.db"), .{}));
+}
+
+test "api > Db.check validates without opening" {
+    try std.testing.expectError(error.InvalidUrl, Db.check(std.testing.allocator, try std.Uri.parse("sqlite:app.db?cache=shared")));
+    try std.testing.expectError(Db.Error.UnsupportedScheme, Db.check(std.testing.allocator, try std.Uri.parse("file:app.db")));
+    try Db.check(std.testing.allocator, try std.Uri.parse("sqlite:/tmp/ziex-never-created/app.db"));
+    try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().statFile(std.testing.io, "/tmp/ziex-never-created", .{}));
+}
+
+test "api > sqlite connects on first use" {
+    for ([_]usize{ 1, 3 }) |pool_size| {
+        const url = try makeTestDatabaseUrl(std.testing.allocator);
+        defer freeTestDatabaseUrl(std.testing.allocator, url);
+
+        var database = try Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse(url), .{ .max_pool_size = pool_size });
+        defer database.deinit();
+        try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().statFile(std.testing.io, filePathFromUrl(url), .{}));
+
+        _ = try database.run("CREATE TABLE t (id INTEGER PRIMARY KEY)", .empty);
+        _ = try std.Io.Dir.cwd().statFile(std.testing.io, filePathFromUrl(url), .{});
+    }
+}
+
 fn openTestDatabase() !Db {
     return Sqlite.open(
         std.testing.allocator,
         std.testing.io,
-        "mem://",
+        try std.Uri.parse("sqlite::memory:"),
         .{},
     );
 }
@@ -872,7 +903,7 @@ fn expectText(value: Db.Value) []const u8 {
 
 fn makeTestDatabaseUrl(allocator: std.mem.Allocator) ![]const u8 {
     const id = next_db_id.fetchAdd(1, .monotonic);
-    const url = try allocator.print("file:/tmp/ziex-db-test-{d}.sqlite", .{id});
+    const url = try allocator.print("sqlite:/tmp/ziex-db-test-{d}.sqlite", .{id});
     errdefer allocator.free(url);
 
     try cleanupDatabaseFiles(filePathFromUrl(url));
@@ -886,7 +917,7 @@ fn freeTestDatabaseUrl(allocator: std.mem.Allocator, url: []const u8) void {
 }
 
 fn filePathFromUrl(url: []const u8) []const u8 {
-    if (std.mem.startsWith(u8, url, "file:")) return url["file:".len..];
+    if (std.mem.startsWith(u8, url, "sqlite:")) return url["sqlite:".len..];
     return url;
 }
 
@@ -1037,7 +1068,7 @@ test "log > custom logFn sees statements, batches and errors" {
     // the test runner logs at .warn, so a zero slow threshold makes every event a warning
     if (comptime !std.log.logEnabled(.warn, .default)) return error.SkipZigTest;
     Captured.count = 0;
-    var database = try Sqlite.open(std.testing.allocator, std.testing.io, "mem://", .{
+    var database = try Sqlite.open(std.testing.allocator, std.testing.io, try std.Uri.parse("sqlite::memory:"), .{
         .log = .{ .logFn = &Captured.logFn, .bindings = true, .slow = .zero },
     });
     defer database.deinit();

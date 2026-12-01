@@ -331,9 +331,9 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
                 else => app_opts.feat_kv_client,
             };
 
-            // Feature ==> zx.db (wasm backend, server-side only)
+            // Feature ==> zx.db (host binding, server-side only)
             if (comptime app_opts.feat_sqlite_server) {
-                if (os == .wasi) zx.db = try zx.Db.Wasm.open(alloc, inita.io, "default", .{ .log = cfg.db.log });
+                if (os == .wasi) try initDb(alloc, inita, cfg, null);
             }
 
             // Feature ==> zx.kv (wasm backend)
@@ -390,30 +390,9 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
         resolved.cache_subdir = cache_subdir;
     }
 
-    // Feature ==> zx.db  / sqlite/postgres/mysql
-    if (comptime app_opts.feat_sqlite_server) {
-        const db_dir = try std.Io.Dir.path.join(alloc, &.{ datadir, "db", "default.db" });
-        defer alloc.free(db_dir);
-        const db_url = try alloc.print("file:{s}", .{db_dir});
-        zx.db = try zx.Db.Sqlite.open(alloc, inita.io, db_url, .{ .log = cfg.db.log });
-        resolved.db_url = db_url;
-    } else if (comptime app_opts.feat_pg_server) {
-        if (comptime app_opts.feat_mysql_server) @compileError("zx.db: enable either the postgres or the mysql feature as the default backend, not both");
-        const db_url = envVar(alloc, "DATABASE_URL") orelse {
-            std.log.err("postgres is enabled but DATABASE_URL is not set", .{});
-            return error.MissingDatabaseUrl;
-        };
-        errdefer alloc.free(db_url);
-        zx.db = try zx.Db.Postgres.open(alloc, inita.io, db_url, .{ .log = cfg.db.log });
-        resolved.db_url = db_url;
-    } else if (comptime app_opts.feat_mysql_server) {
-        const db_url = envVar(alloc, "DATABASE_URL") orelse {
-            std.log.err("mysql is enabled but DATABASE_URL is not set", .{});
-            return error.MissingDatabaseUrl;
-        };
-        errdefer alloc.free(db_url);
-        zx.db = try zx.Db.Mysql.open(alloc, inita.io, db_url, .{ .log = cfg.db.log });
-        resolved.db_url = db_url;
+    // Feature ==> zx.db (sqlite, postgres or mysql backend)
+    if (comptime app_opts.feat_sqlite_server or app_opts.feat_pg_server or app_opts.feat_mysql_server) {
+        try initDb(alloc, inita, cfg, datadir);
     }
 
     // Feature ==> zx.ai
@@ -542,6 +521,33 @@ fn initBucket(alloc: std.mem.Allocator, inita: zx.Init, datadir: []const u8) !vo
     } else unreachable;
 
     zx.bucket = bucket_backend.bucket();
+}
+
+// DATABASE_URL, else sqlite at `<datadir>/db/default.db` (or `binding://default` on wasi).
+// Sqlite and wasm connect on first use; postgres/mysql connect here.
+fn initDb(alloc: std.mem.Allocator, inita: zx.Init, cfg: Config, datadir: ?[]const u8) !void {
+    const db_url = envVar(alloc, "DATABASE_URL") orelse blk: {
+        if (comptime wasi) break :blk try alloc.dupe(u8, "binding://default");
+        if (comptime !app_opts.feat_sqlite_server) {
+            std.log.err("zx.db: DATABASE_URL is not set", .{});
+            return error.MissingDatabaseUrl;
+        }
+        const db_path = try std.Io.Dir.path.join(alloc, &.{ datadir.?, "db", "default.db" });
+        defer alloc.free(db_path);
+        break :blk try alloc.print("sqlite:{f}", .{std.fmt.alt(std.Uri.Component{ .raw = db_path }, .formatPath)});
+    };
+    errdefer alloc.free(db_url);
+
+    // Not the URL itself in logs: it may hold a password.
+    const uri = std.Uri.parse(db_url) catch return invalidDbUrl(error.InvalidUrl);
+    zx.Db.check(alloc, uri) catch |err| return invalidDbUrl(err);
+    zx.db = try zx.Db.open(alloc, inita.io, uri, .{ .log = cfg.db.log });
+    resolved.db_url = db_url;
+}
+
+fn invalidDbUrl(err: anyerror) anyerror {
+    std.log.err("zx.db: invalid DATABASE_URL ({s}); expected sqlite:<path>, sqlite::memory:, postgres://..., mysql://... or binding://<name>", .{@errorName(err)});
+    return err;
 }
 
 fn firstEnvVar(alloc: std.mem.Allocator, names: []const []const u8) ?[]const u8 {

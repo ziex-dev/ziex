@@ -57,24 +57,24 @@ pub const Config = struct {
 
 pub const Error = error{InvalidUrl};
 
-pub fn parse(gpa: std.mem.Allocator, url: []const u8) !Config {
+// Strings are copied into the config's arena; `uri` can be freed after.
+pub fn parse(gpa: std.mem.Allocator, uri: std.Uri) !Config {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     errdefer arena.deinit();
     const a = arena.allocator();
 
-    const uri = std.Uri.parse(url) catch return Error.InvalidUrl;
     if (!std.mem.eql(u8, uri.scheme, "mysql") and !std.mem.eql(u8, uri.scheme, "mysql2") and !std.mem.eql(u8, uri.scheme, "mariadb"))
         return Error.InvalidUrl;
 
-    var host: []const u8 = if (uri.host) |h| try h.toRawMaybeAlloc(a) else "localhost";
+    var host: []const u8 = if (uri.host) |h| try raw(a, h) else "localhost";
     if (host.len == 0) host = "localhost";
     // strip IPv6 brackets
     if (host.len > 2 and host[0] == '[' and host[host.len - 1] == ']') host = host[1 .. host.len - 1];
 
-    const user: []const u8 = if (uri.user) |u| try u.toRawMaybeAlloc(a) else "root";
-    const password: ?[]const u8 = if (uri.password) |p| try p.toRawMaybeAlloc(a) else null;
+    const user: []const u8 = if (uri.user) |u| try raw(a, u) else "root";
+    const password: ?[]const u8 = if (uri.password) |p| try raw(a, p) else null;
 
-    const path = try uri.path.toRawMaybeAlloc(a);
+    const path = try raw(a, uri.path);
     const db_name = std.mem.trimStart(u8, path, "/");
 
     var config: Config = .{
@@ -87,7 +87,7 @@ pub fn parse(gpa: std.mem.Allocator, url: []const u8) !Config {
     };
 
     if (uri.query) |q| {
-        const query = try q.toRawMaybeAlloc(a);
+        const query = try raw(a, q);
         var it = std.mem.tokenizeScalar(u8, query, '&');
         while (it.next()) |pair| {
             const eq = std.mem.findScalar(u8, pair, '=') orelse continue;
@@ -112,12 +112,20 @@ fn eqlAny(key: []const u8, names: []const []const u8) bool {
     return false;
 }
 
+fn raw(a: std.mem.Allocator, component: std.Uri.Component) ![]const u8 {
+    return a.dupe(u8, try component.toRawMaybeAlloc(a));
+}
+
 // --- Tests --- //
 
 const t = std.testing;
 
+fn parseText(gpa: std.mem.Allocator, text: []const u8) !Config {
+    return parse(gpa, std.Uri.parse(text) catch return Error.InvalidUrl);
+}
+
 test "full url" {
-    var c = try parse(t.allocator, "mysql://ada:p%40ss%2Fw@db.example.com:3307/app?sslmode=verify-full&statement_cache_size=16");
+    var c = try parseText(t.allocator, "mysql://ada:p%40ss%2Fw@db.example.com:3307/app?sslmode=verify-full&statement_cache_size=16");
     defer c.deinit();
     try t.expectEqualStrings("db.example.com", c.host);
     try t.expectEqual(@as(u16, 3307), c.port);
@@ -129,16 +137,16 @@ test "full url" {
 }
 
 test "mysql2 and mariadb schemes" {
-    var a = try parse(t.allocator, "mysql2://u@h/db");
+    var a = try parseText(t.allocator, "mysql2://u@h/db");
     defer a.deinit();
     try t.expectEqualStrings("db", a.database.?);
-    var b = try parse(t.allocator, "mariadb://u@h/db");
+    var b = try parseText(t.allocator, "mariadb://u@h/db");
     defer b.deinit();
     try t.expectEqualStrings("u", b.user);
 }
 
 test "defaults" {
-    var c = try parse(t.allocator, "mysql://bob@localhost");
+    var c = try parseText(t.allocator, "mysql://bob@localhost");
     defer c.deinit();
     try t.expectEqual(@as(u16, 3306), c.port);
     try t.expectEqual(@as(?[]const u8, null), c.database);
@@ -147,7 +155,7 @@ test "defaults" {
     try t.expectEqual(@as(u16, 128), c.statement_cache_size);
     try t.expect(c.allow_public_key_retrieval);
 
-    var d = try parse(t.allocator, "mysql://localhost/");
+    var d = try parseText(t.allocator, "mysql://localhost/");
     defer d.deinit();
     try t.expectEqualStrings("root", d.user);
     try t.expectEqual(@as(?[]const u8, null), d.database);
@@ -161,25 +169,25 @@ test "ssl mode spellings" {
     try t.expect(SslMode.require.requiresTls());
     try t.expect(!SslMode.prefer.requiresTls());
 
-    var c = try parse(t.allocator, "mysql://u@h/db?ssl-mode=DISABLED");
+    var c = try parseText(t.allocator, "mysql://u@h/db?ssl-mode=DISABLED");
     defer c.deinit();
     try t.expectEqual(SslMode.disable, c.sslmode);
 }
 
 test "options" {
-    var c = try parse(t.allocator, "mysql://u@h/db?statement_cache_size=0&allow_public_key_retrieval=false");
+    var c = try parseText(t.allocator, "mysql://u@h/db?statement_cache_size=0&allow_public_key_retrieval=false");
     defer c.deinit();
     try t.expectEqual(@as(u16, 0), c.statement_cache_size);
     try t.expect(!c.allow_public_key_retrieval);
-    try t.expectError(Error.InvalidUrl, parse(t.allocator, "mysql://u@h/db?statement_cache_size=-1"));
+    try t.expectError(Error.InvalidUrl, parseText(t.allocator, "mysql://u@h/db?statement_cache_size=-1"));
 }
 
 test "ipv6 host and bad input" {
-    var c = try parse(t.allocator, "mysql://u:p@[::1]:3307/db");
+    var c = try parseText(t.allocator, "mysql://u:p@[::1]:3307/db");
     defer c.deinit();
     try t.expectEqualStrings("::1", c.host);
     try t.expectEqual(@as(u16, 3307), c.port);
 
-    try t.expectError(Error.InvalidUrl, parse(t.allocator, "postgres://u@h/db"));
-    try t.expectError(Error.InvalidUrl, parse(t.allocator, "mysql://u@h/db?sslmode=bogus"));
+    try t.expectError(Error.InvalidUrl, parseText(t.allocator, "postgres://u@h/db"));
+    try t.expectError(Error.InvalidUrl, parseText(t.allocator, "mysql://u@h/db?sslmode=bogus"));
 }

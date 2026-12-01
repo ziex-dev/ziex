@@ -68,7 +68,7 @@ fn ZxDb(comptime cached: bool) type {
             errdefer gpa.destroy(self);
             self.* = .{
                 .gpa = gpa,
-                .db = try Db.Postgres.open(gpa, io, full, .{ .max_pool_size = 1 }),
+                .db = try Db.Postgres.open(gpa, io, try std.Uri.parse(full), .{ .max_pool_size = 1 }),
                 .arena = .init(gpa),
             };
             return self;
@@ -130,7 +130,7 @@ fn PgZig(comptime cached: bool) type {
         }
 
         fn init(gpa: std.mem.Allocator, io: Io, url: []const u8) !*Self {
-            var parsed = try ours.uri.parse(gpa, url);
+            var parsed = try ours.uri.parse(gpa, try std.Uri.parse(url));
             defer parsed.deinit();
             const self = try gpa.create(Self);
             errdefer gpa.destroy(self);

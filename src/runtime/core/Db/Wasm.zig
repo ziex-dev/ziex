@@ -34,16 +34,30 @@ const StatementCtx = struct {
 
 // --- Constructors --- //
 
-// `allocator`/`io`/`options` exist for parity with other backends; wasm_allocator is always used.
-pub fn open(allocator_unused: std.mem.Allocator, io: std.Io, binding_name: []const u8, options: Db.OpenOptions) !Db {
-    _ = allocator_unused;
-    const database = try openBinding(binding_name);
+// `binding://<name>`: a database the host provides under that name. The host resolves it
+// per call, so a missing binding fails on first use, not here.
+// `options` other than `log` don't apply; wasm_allocator is always used.
+pub fn open(allocator: std.mem.Allocator, io: std.Io, location: std.Uri, options: Db.OpenOptions) !Db {
+    const name = try bindingName(allocator, location);
+    defer allocator.free(name);
+    const database = try fromName(name);
     return if (options.log) |l| database.withLog(io, l) else database;
 }
 
-fn openBinding(binding_name: []const u8) !Db {
-    if (host.call(.db_open, .{binding_name}) < 0) return error.OpenFailed;
+// The `<name>` of `binding://<name>`, owned by `allocator`.
+pub fn bindingName(allocator: std.mem.Allocator, location: std.Uri) ![]u8 {
+    if (!std.mem.eql(u8, location.scheme, "binding")) return Db.Error.InvalidUrl;
+    const host_part = location.host orelse return Db.Error.InvalidUrl;
+    if (!location.path.isEmpty() or location.query != null or location.fragment != null or
+        location.user != null or location.password != null or location.port != null) return Db.Error.InvalidUrl;
 
+    const name = try std.fmt.allocPrint(allocator, "{f}", .{std.fmt.alt(host_part, .formatRaw)});
+    errdefer allocator.free(name);
+    if (name.len == 0) return Db.Error.InvalidUrl;
+    return name;
+}
+
+fn fromName(binding_name: []const u8) !Db {
     const allocator = std.heap.wasm_allocator;
     const self = try allocator.create(Wasm);
     errdefer allocator.destroy(self);

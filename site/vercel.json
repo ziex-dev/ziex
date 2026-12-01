@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "zig build -Dtarget=wasm32-wasi -Doptimize=ReleaseSmall",
+  "buildCommand": "zig build -Dtarget=wasm32-wasi",
   "outputDirectory": "zig-out/static",
   "rewrites": [
     {

@@ -1,6 +1,7 @@
 const Db = @This();
 
 const std = @import("std");
+const builtin = @import("builtin");
 const Wire = @import("Wire.zig");
 
 userdata: ?*anyopaque = null,
@@ -30,6 +31,9 @@ pub const Error = error{
     OpenFailed,
     QueryFailed,
     RunFailed,
+    InvalidUrl,
+    UnsupportedScheme,
+    BackendNotEnabled,
 };
 
 pub const OpenOptions = struct {
@@ -38,6 +42,81 @@ pub const OpenOptions = struct {
     max_pool_size: usize = 5,
     log: ?Log.Options = null,
 };
+
+pub const Backend = enum {
+    sqlite,
+    postgres,
+    mysql,
+    binding,
+
+    pub fn fromScheme(scheme: []const u8) ?Backend {
+        const map = std.StaticStringMap(Backend).initComptime(.{
+            .{ "sqlite", .sqlite },
+            .{ "postgres", .postgres },
+            .{ "postgresql", .postgres },
+            .{ "mysql", .mysql },
+            .{ "mysql2", .mysql },
+            .{ "mariadb", .mysql },
+            .{ "binding", .binding },
+        });
+        return map.get(scheme);
+    }
+
+    // Linked into this build; the others return `BackendNotEnabled`.
+    pub fn enabled(self: Backend) bool {
+        const linked = @import("zx_db");
+        const wasi = builtin.os.tag == .wasi;
+        return switch (self) {
+            .sqlite => linked.sqlite and !wasi,
+            .postgres => linked.postgres and !wasi,
+            .mysql => linked.mysql and !wasi,
+            .binding => wasi,
+        };
+    }
+};
+
+// Opens the backend named by the URI scheme:
+//   sqlite:data/app.db, sqlite::memory:      Sqlite
+//   postgres://user:pass@host:5432/app       Postgres
+//   mysql://user:pass@host:3306/app          Mysql
+//   binding://default                        Wasm (host-provided, wasi only)
+pub fn open(allocator: std.mem.Allocator, io: std.Io, uri: std.Uri, options: OpenOptions) !Db {
+    const backend = Backend.fromScheme(uri.scheme) orelse return Error.UnsupportedScheme;
+    switch (backend) {
+        inline else => |b| {
+            if (comptime !b.enabled()) return Error.BackendNotEnabled else return switch (b) {
+                .sqlite => Sqlite.open(allocator, io, uri, .fromGeneric(options)),
+                .postgres => Postgres.open(allocator, io, uri, options),
+                .mysql => Mysql.open(allocator, io, uri, options),
+                .binding => Wasm.open(allocator, io, uri, options),
+            };
+        },
+    }
+}
+
+// Checks `uri` against its backend's grammar without connecting.
+pub fn check(allocator: std.mem.Allocator, uri: std.Uri) !void {
+    const backend = Backend.fromScheme(uri.scheme) orelse return Error.UnsupportedScheme;
+    switch (backend) {
+        inline else => |b| {
+            if (comptime !b.enabled()) return Error.BackendNotEnabled else switch (b) {
+                .sqlite => {
+                    var location = try Sqlite.uri.parse(allocator, uri);
+                    location.deinit(allocator);
+                },
+                .postgres => {
+                    var config = try Postgres.uri.parse(allocator, uri);
+                    config.deinit();
+                },
+                .mysql => {
+                    var config = try Mysql.uri.parse(allocator, uri);
+                    config.deinit();
+                },
+                .binding => allocator.free(try Wasm.bindingName(allocator, uri)),
+            }
+        },
+    }
+}
 
 pub const TransactionMode = enum {
     deferred,

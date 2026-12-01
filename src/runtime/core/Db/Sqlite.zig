@@ -7,7 +7,7 @@ const Db = @import("../Db.zig");
 pub const OpenOptions = Sqlite.OpenOptions;
 pub const FileControlValue = Sqlite.FileControlValue;
 
-pub fn open(allocator: std.mem.Allocator, io: std.Io, location: []const u8, options: OpenOptions) !Db {
+pub fn open(allocator: std.mem.Allocator, io: std.Io, location: std.Uri, options: OpenOptions) !Db {
     const database = try Sqlite.open(allocator, io, location, options);
     return if (options.log) |l| database.withLog(io, l) else database;
 }
@@ -18,6 +18,7 @@ pub fn deserialize(allocator: std.mem.Allocator, io: std.Io, bytes: []const u8, 
 }
 
 pub const db = Sqlite.db;
+pub const uri = sqlite.uri;
 pub const from = Sqlite.from;
 pub const serialize = Sqlite.serialize;
 pub const loadExtension = Sqlite.loadExtension;

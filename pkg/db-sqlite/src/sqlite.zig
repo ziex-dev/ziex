@@ -3,6 +3,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 pub const c = @import("c");
 const web = @import("web.zig");
+pub const uri = @import("uri.zig");
 
 const browser = builtin.cpu.arch.isWasm() and builtin.os.tag == .freestanding;
 comptime {
@@ -124,51 +125,54 @@ pub fn Backend(Db: type) type {
             diagnostics.set(std.mem.span(c.sqlite3_errmsg(conn.ptr)), if (offset >= 0) @intCast(offset) else null);
         }
 
+        // Opens connections on demand, up to `all.len`.
         const Pool = struct {
-            conns: []Conn,
-            available: usize,
+            all: []Conn,
+            opened: usize = 0,
+            idle: []Conn,
+            available: usize = 0,
             mutex: std.Io.Mutex = .init,
             cond: std.Io.Condition = .init,
             allocator: std.mem.Allocator,
 
-            fn init(allocator: std.mem.Allocator, size: usize, path: [*:0]const u8, flags: c_int, busy_timeout_ms: c_int) !*Pool {
+            fn init(allocator: std.mem.Allocator, size: usize) !*Pool {
                 const pool = try allocator.create(Pool);
                 errdefer allocator.destroy(pool);
-
                 const conns = try allocator.alloc(Conn, size);
                 errdefer allocator.free(conns);
-
-                var opened: usize = 0;
-                errdefer for (conns[0..opened]) |conn| conn.close();
-
-                for (conns, 0..) |*slot, i| {
-                    slot.* = try Conn.open(path, flags);
-                    opened += 1;
-                    try configureConnection(slot.*, busy_timeout_ms);
-                    if (i == 0) try slot.exec("pragma journal_mode=wal");
-                }
-
-                pool.* = .{ .conns = conns, .available = size, .allocator = allocator };
+                pool.* = .{ .all = conns, .idle = try allocator.alloc(Conn, size), .allocator = allocator };
                 return pool;
             }
 
             fn deinit(self: *Pool) void {
-                for (self.conns) |conn| conn.close();
-                self.allocator.free(self.conns);
+                for (self.all[0..self.opened]) |conn| conn.close();
+                self.allocator.free(self.all);
+                self.allocator.free(self.idle);
                 self.allocator.destroy(self);
             }
 
-            fn acquire(self: *Pool, io: std.Io) std.Io.Cancelable!Conn {
+            fn acquire(self: *Pool, owner: *Sqlite) !Conn {
+                const io = owner.io;
                 try self.mutex.lock(io);
                 defer self.mutex.unlock(io);
-                while (self.available == 0) self.cond.waitUncancelable(io, &self.mutex);
+                while (self.available == 0) {
+                    if (self.opened < self.all.len) {
+                        const conn = try owner.openConn();
+                        errdefer conn.close();
+                        if (self.opened == 0) try conn.exec("pragma journal_mode=wal");
+                        self.all[self.opened] = conn;
+                        self.opened += 1;
+                        return conn;
+                    }
+                    self.cond.waitUncancelable(io, &self.mutex);
+                }
                 self.available -= 1;
-                return self.conns[self.available];
+                return self.idle[self.available];
             }
 
             fn release(self: *Pool, io: std.Io, conn: Conn) void {
                 self.mutex.lockUncancelable(io);
-                self.conns[self.available] = conn;
+                self.idle[self.available] = conn;
                 self.available += 1;
                 self.mutex.unlock(io);
                 self.cond.signal(io);
@@ -187,11 +191,14 @@ pub fn Backend(Db: type) type {
         allocator: std.mem.Allocator,
         io: std.Io,
         mode: DatabaseMode,
-        path: []u8,
+        path: [:0]const u8,
         flags: c_int,
         busy_timeout_ms: c_int,
         schema: [:0]const u8 = main_schema,
+        // Single mode: opened on first acquire.
         conn: ?Conn = null,
+        conn_ready: bool = false,
+        conn_lock: std.Io.Mutex = .init,
         pool: ?*Pool = null,
         owns_resources: bool = true,
 
@@ -207,9 +214,29 @@ pub fn Backend(Db: type) type {
 
         fn acquire(self: *Sqlite, diagnostics: ?*Db.Diagnostics) !BorrowedConn {
             return switch (self.mode) {
-                .single => .{ .conn = self.conn orelse return Db.Error.InvalidState, .io = self.io, .diagnostics = diagnostics },
-                .pooled => .{ .conn = try (self.pool orelse return Db.Error.InvalidState).acquire(self.io), .io = self.io, .pool = self.pool, .diagnostics = diagnostics },
+                .single => .{ .conn = try self.singleConn(), .io = self.io, .diagnostics = diagnostics },
+                .pooled => .{ .conn = try (self.pool orelse return Db.Error.InvalidState).acquire(self), .io = self.io, .pool = self.pool, .diagnostics = diagnostics },
             };
+        }
+
+        fn singleConn(self: *Sqlite) !Conn {
+            if (@atomicLoad(bool, &self.conn_ready, .acquire)) return self.conn.?;
+            // Browser sqlite is single-threaded.
+            if (!browser) self.conn_lock.lockUncancelable(self.io);
+            defer if (!browser) self.conn_lock.unlock(self.io);
+            if (self.conn == null) {
+                self.conn = try self.openConn();
+                @atomicStore(bool, &self.conn_ready, true, .release);
+            }
+            return self.conn.?;
+        }
+
+        fn openConn(self: *Sqlite) !Conn {
+            try ensureParentDir(self.io, self.path);
+            const conn = try Conn.open(self.path.ptr, self.flags);
+            errdefer conn.close();
+            try configureConnection(conn, self.busy_timeout_ms);
+            return conn;
         }
 
         const BorrowedConn = struct {
@@ -303,13 +330,15 @@ pub fn Backend(Db: type) type {
         pub fn open(
             allocator: std.mem.Allocator,
             io: std.Io,
-            location: []const u8,
+            location: std.Uri,
             opts: OpenOptions,
         ) !Db {
-            const self = openState(allocator, io, location, opts) catch |err| {
+            var parsed = try uri.parse(allocator, location);
+            defer parsed.deinit(allocator);
+            const self = openState(allocator, io, parsed, opts) catch |err| {
                 std.log.err("Failed to open SQLite database: {s}\n Path: {s}", .{
                     @errorName(err),
-                    location,
+                    parsed.path,
                 });
                 return err;
             };
@@ -338,18 +367,22 @@ pub fn Backend(Db: type) type {
             const_bytes: []const u8,
         };
 
-        fn openState(allocator: std.mem.Allocator, io: std.Io, filename: ?[]const u8, options: OpenOptions) !*Sqlite {
+        fn openState(allocator: std.mem.Allocator, io: std.Io, location: uri.Location, options: OpenOptions) !*Sqlite {
             if (browser) web.io = io;
-            const path = resolvePath(filename orelse ":memory:");
-            const flags = openFlags(options);
-
-            try ensureParentDir(io, path);
+            const path = location.path;
+            var effective = options;
+            if (location.mode) |m| switch (m) {
+                .ro => effective.readonly = true,
+                .rw => effective.create = false,
+                .rwc => {},
+            };
+            const flags = openFlags(effective);
 
             const self = try allocator.create(Sqlite);
             errdefer allocator.destroy(self);
 
-            const path_copy = try allocator.dupe(u8, path);
-            // errdefer allocator.free(path_copy);
+            const path_copy = try allocator.dupeSentinel(u8, path, 0);
+            errdefer allocator.free(path_copy);
 
             self.* = .{
                 .io = io,
@@ -360,21 +393,8 @@ pub fn Backend(Db: type) type {
                 .busy_timeout_ms = options.busyTimeoutMs(),
                 .schema = options.schema,
             };
-            errdefer self.deinitState();
-
-            if (self.mode == .pooled) {
-                const path_z = try allocator.dupeSentinel(u8, path, 0);
-                defer allocator.free(path_z);
-
-                self.pool = try Pool.init(allocator, @max(options.max_pool_size, 1), path_z, flags, self.busy_timeout_ms);
-            } else {
-                const path_z = try allocator.dupeSentinel(u8, path, 0);
-                defer allocator.free(path_z);
-
-                self.conn = try Conn.open(path_z, flags);
-                try configureConnection(self.conn.?, self.busy_timeout_ms);
-            }
-
+            // Connections open on first use.
+            if (self.mode == .pooled) self.pool = try Pool.init(allocator, @max(options.max_pool_size, 1));
             return self;
         }
 
@@ -383,11 +403,8 @@ pub fn Backend(Db: type) type {
             const self = try allocator.create(Sqlite);
             errdefer allocator.destroy(self);
 
-            const path_copy = try allocator.dupe(u8, ":memory:");
+            const path_copy = try allocator.dupeSentinel(u8, ":memory:", 0);
             errdefer allocator.free(path_copy);
-
-            const path_z = try allocator.dupeSentinel(u8, ":memory:", 0);
-            defer allocator.free(path_z);
 
             const deser_flags = openFlags(.{
                 .readonly = false,
@@ -404,7 +421,8 @@ pub fn Backend(Db: type) type {
                 .path = path_copy,
                 .flags = deser_flags,
                 .busy_timeout_ms = options.busyTimeoutMs(),
-                .conn = try Conn.open(path_z, deser_flags),
+                .conn = try Conn.open(path_copy, deser_flags),
+                .conn_ready = true,
             };
             errdefer self.deinitState();
 
@@ -508,6 +526,7 @@ pub fn Backend(Db: type) type {
                 .busy_timeout_ms = db_ctx.busy_timeout_ms,
                 .schema = db_ctx.schema,
                 .conn = borrowed.conn,
+                .conn_ready = true,
                 .pool = null,
                 .owns_resources = false,
             };
@@ -588,9 +607,9 @@ pub fn Backend(Db: type) type {
 
         /// Raw `*sqlite3` handle for single-connection databases (`null` for pooled).
         /// SQLite-only.
-        pub fn nativeHandle(self: *Sqlite) ?*anyopaque {
+        pub fn nativeHandle(self: *Sqlite) !?*anyopaque {
             if (self.mode == .pooled) return null;
-            return @ptrCast(self.conn.?.ptr);
+            return @ptrCast((try self.singleConn()).ptr);
         }
 
         // --- Statement vtable impls --- //
@@ -941,34 +960,11 @@ pub fn Backend(Db: type) type {
         }
 
         fn isMemoryPath(path: []const u8) bool {
-            return std.mem.eql(u8, path, ":memory:") or
-                std.mem.eql(u8, path, "") or
-                std.mem.startsWith(u8, path, "file::memory:");
-        }
-
-        // TODO: get rid of this for stricter URI
-        fn resolvePath(location: []const u8) []const u8 {
-            if (location.len == 0) return ":memory:";
-
-            if (std.mem.startsWith(u8, location, "mem://")) return ":memory:";
-            if (std.mem.eql(u8, location, "memory:") or
-                std.mem.eql(u8, location, "memory://") or
-                std.mem.eql(u8, location, "sqlite::memory:")) return ":memory:";
-
-            if (std.mem.startsWith(u8, location, "sqlite:///")) return location["sqlite://".len..];
-            if (std.mem.startsWith(u8, location, "sqlite://")) return trimOrMemory(location["sqlite://".len..]);
-            if (std.mem.startsWith(u8, location, "file://")) return trimOrMemory(location["file://".len..]);
-            if (std.mem.startsWith(u8, location, "file:")) return trimOrMemory(location["file:".len..]);
-
-            return location;
-        }
-
-        fn trimOrMemory(value: []const u8) []const u8 {
-            return if (value.len == 0) ":memory:" else value;
+            return std.mem.eql(u8, path, uri.memory);
         }
 
         fn ensureParentDir(io: std.Io, path: []const u8) !void {
-            if (isMemoryPath(path) or isUriPath(path)) return;
+            if (isMemoryPath(path)) return;
             const parent = std.Io.Dir.path.dirname(path) orelse return;
             if (parent.len == 0) return;
             if (std.Io.Dir.cwd().statFile(io, parent, .{ .follow_symlinks = true })) |st| {
@@ -978,13 +974,6 @@ pub fn Backend(Db: type) type {
                 error.PathAlreadyExists => {},
                 else => return err,
             };
-        }
-
-        fn isUriPath(path: []const u8) bool {
-            return std.mem.findScalar(u8, path, ':') != null and
-                !std.mem.startsWith(u8, path, "./") and
-                !std.mem.startsWith(u8, path, "../") and
-                !std.Io.Dir.path.isAbsolute(path);
         }
 
         fn configureConnection(conn: Conn, busy_timeout_ms: c_int) !void {
@@ -1142,4 +1131,8 @@ pub fn Backend(Db: type) type {
             .stmtParamCount = &paramCount,
         };
     };
+}
+
+test {
+    _ = uri;
 }

@@ -16,7 +16,7 @@ fn testUrl() ![]u8 {
 fn openTestDatabase() !Db {
     const url = try testUrl();
     defer t.allocator.free(url);
-    return Postgres.open(t.allocator, t.io, url, .{ .max_pool_size = 1 });
+    return Postgres.open(t.allocator, t.io, try std.Uri.parse(url), .{ .max_pool_size = 1 });
 }
 
 fn openSeeded() !Db {
@@ -180,7 +180,7 @@ test "api > errors map to shared names" {
 test "api > pooled connections serve concurrent queries" {
     const url = try testUrl();
     defer t.allocator.free(url);
-    var database = try Postgres.open(t.allocator, t.io, url, .{ .max_pool_size = 3 });
+    var database = try Postgres.open(t.allocator, t.io, try std.Uri.parse(url), .{ .max_pool_size = 3 });
     defer database.deinit();
 
     _ = try database.run(
@@ -207,20 +207,20 @@ fn insertN(database: Db, n: i64) void {
 test "api > bad credentials fail at open" {
     const url = try testUrl();
     defer t.allocator.free(url);
-    var parsed = try zx.Db.Postgres.uri.parse(t.allocator, url);
+    var parsed = try zx.Db.Postgres.uri.parse(t.allocator, try std.Uri.parse(url));
     defer parsed.deinit();
 
     const bad = try t.allocator.print("postgres://{s}:definitely-wrong@{s}:{d}/{s}?sslmode={s}", .{
         parsed.user, parsed.host, parsed.port, parsed.database, @tagName(parsed.sslmode),
     });
     defer t.allocator.free(bad);
-    try t.expectError(error.OpenFailed, Postgres.open(t.allocator, t.io, bad, .{}));
+    try t.expectError(error.OpenFailed, Postgres.open(t.allocator, t.io, try std.Uri.parse(bad), .{}));
 }
 
 test "api > readonly option rejects writes" {
     const url = try testUrl();
     defer t.allocator.free(url);
-    var database = try Postgres.open(t.allocator, t.io, url, .{ .readonly = true, .max_pool_size = 1 });
+    var database = try Postgres.open(t.allocator, t.io, try std.Uri.parse(url), .{ .readonly = true, .max_pool_size = 1 });
     defer database.deinit();
     try t.expectError(error.QueryFailed, database.run("CREATE TABLE ziex_ro_test (id INT)", .empty));
 }
@@ -228,11 +228,11 @@ test "api > readonly option rejects writes" {
 test "api > session is encrypted when sslmode requires it" {
     const url = try testUrl();
     defer t.allocator.free(url);
-    var parsed = try zx.Db.Postgres.uri.parse(t.allocator, url);
+    var parsed = try zx.Db.Postgres.uri.parse(t.allocator, try std.Uri.parse(url));
     defer parsed.deinit();
     if (!parsed.sslmode.requiresTls()) return error.SkipZigTest;
 
-    var database = try Postgres.open(t.allocator, t.io, url, .{ .max_pool_size = 1 });
+    var database = try Postgres.open(t.allocator, t.io, try std.Uri.parse(url), .{ .max_pool_size = 1 });
     defer database.deinit();
     var arena: std.heap.ArenaAllocator = .init(t.allocator);
     defer arena.deinit();
@@ -283,7 +283,7 @@ test "api > statement cache is bounded and can be disabled" {
     {
         const url = try urlWith("statement_cache_size=2");
         defer t.allocator.free(url);
-        var database = try Postgres.open(t.allocator, t.io, url, .{ .max_pool_size = 1 });
+        var database = try Postgres.open(t.allocator, t.io, try std.Uri.parse(url), .{ .max_pool_size = 1 });
         defer database.deinit();
         for (1..6) |i| {
             const sql = try t.allocator.print("SELECT {d} + $1 AS v", .{i});
@@ -295,7 +295,7 @@ test "api > statement cache is bounded and can be disabled" {
     {
         const url = try urlWith("statement_cache_size=0");
         defer t.allocator.free(url);
-        var database = try Postgres.open(t.allocator, t.io, url, .{ .max_pool_size = 1 });
+        var database = try Postgres.open(t.allocator, t.io, try std.Uri.parse(url), .{ .max_pool_size = 1 });
         defer database.deinit();
         _ = try database.run("SELECT $1::int", .{1});
         try t.expectEqual(@as(i64, 0), try preparedCount(database));

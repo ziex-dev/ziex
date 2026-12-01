@@ -72,7 +72,7 @@ fn ZxDb(comptime cached: bool) type {
             errdefer gpa.destroy(self);
             self.* = .{
                 .gpa = gpa,
-                .db = try Db.Mysql.open(gpa, io, full, .{ .max_pool_size = 1 }),
+                .db = try Db.Mysql.open(gpa, io, try std.Uri.parse(full), .{ .max_pool_size = 1 }),
                 .arena = .init(gpa),
             };
             return self;
@@ -132,7 +132,7 @@ fn Libmysql(comptime prepared: bool) type {
         fetch_stmt: ?*c.MYSQL_STMT = null,
 
         fn init(gpa: std.mem.Allocator, _: Io, url: []const u8) !*Self {
-            var parsed = try ours.uri.parse(gpa, url);
+            var parsed = try ours.uri.parse(gpa, try std.Uri.parse(url));
             defer parsed.deinit();
 
             const conn = c.mysql_init(null) orelse return error.OutOfMemory;

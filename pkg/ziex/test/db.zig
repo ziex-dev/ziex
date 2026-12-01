@@ -11,7 +11,7 @@ pub const std_options: std.Options = .{ .logFn = struct {
 }.log };
 
 const gpa = std.heap.wasm_allocator;
-const path = "db/default.db";
+const path = "sqlite:db/default.db";
 
 var err_name: []const u8 = "";
 export fn errPtr() [*]const u8 {
@@ -34,7 +34,7 @@ const Rollback = error{Rollback};
 export fn write() i32 {
     return run(struct {
         fn f() !void {
-            var db = try Db.Sqlite.open(gpa, Web.io(), path, .{});
+            var db = try Db.Sqlite.open(gpa, Web.io(), try std.Uri.parse(path), .{});
             defer db.deinit();
             _ = try db.run("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT, score REAL, data BLOB)", .empty);
             _ = try db.run("INSERT INTO notes (body, score, data) VALUES (?1, ?2, ?3)", .{ "héllo ✓", 1.5, Db.Value{ .blob = &.{ 0, 0xff, 0x80 } } });
@@ -57,7 +57,7 @@ export fn write() i32 {
 export fn read() i32 {
     return run(struct {
         fn f() !void {
-            var db = try Db.Sqlite.open(gpa, Web.io(), path, .{});
+            var db = try Db.Sqlite.open(gpa, Web.io(), try std.Uri.parse(path), .{});
             defer db.deinit();
             const count = (try db.get(gpa, "SELECT count(*) AS n, sum(score) AS s FROM notes", .empty)).?;
             if (count.int("n") != 501) return error.WrongCount;

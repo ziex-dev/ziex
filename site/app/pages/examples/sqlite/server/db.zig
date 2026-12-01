@@ -25,9 +25,9 @@ pub fn open(io: std.Io) !zx.Db {
 
     var database = cached orelse blk: {
         var database: zx.Db = if (comptime zx.platform.os == .wasi)
-            try zx.Db.Wasm.open(persistent, io, "studio", .{})
+            try zx.Db.open(persistent, io, try .parse("binding://studio"), .{})
         else
-            try zx.Db.Sqlite.open(persistent, io, ":memory:", .{});
+            try zx.Db.open(persistent, io, try .parse("sqlite::memory:"), .{});
         try studio.seed(&database);
         cached = database;
         break :blk database;

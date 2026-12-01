@@ -71,6 +71,7 @@ pub fn build(b: *std.Build) !void {
         }
 
         mod.addOptions("zx_info", options);
+        mod.addOptions("zx_db", dbOptions(b, enable_sqlite, enable_postgres and !is_client, enable_mysql and !is_client));
     }
 
     // --- Ziex CLI (Transpiler, Exporter, Dev Server) --- //
@@ -130,6 +131,7 @@ pub fn build(b: *std.Build) !void {
         mode_test.addImport("db_postgres", b.dependency("db_postgres", .{}).module("postgres"));
         mode_test.addImport("db_mysql", b.dependency("db_mysql", .{}).module("mysql"));
         mode_test.addOptions("zx_info", options);
+        mode_test.addOptions("zx_db", dbOptions(b, true, true, true));
         mode_test.addImport("lang", lang_mod);
 
         const test_app_mod = @import("src/Build.zig").Testing.configure(b, mode_test, .{
@@ -201,6 +203,7 @@ pub fn build(b: *std.Build) !void {
         // Zig's own runner, so `zig build test --fuzz` can fuzz these coverage-guided.
         const fuzz_zx = b.createModule(.{ .root_source_file = b.path("src/root.zig") });
         fuzz_zx.addOptions("zx_info", options);
+        fuzz_zx.addOptions("zx_db", dbOptions(b, false, false, false));
         _ = @import("src/Build.zig").Testing.configure(b, fuzz_zx, .{
             .target = target,
             .optimize = optimize,
@@ -290,4 +293,13 @@ fn addTestRun(b: *std.Build, run: *std.Build.Step.Run, build_step: *std.Build.St
     });
     run.addArtifactArg(t);
     build_step.dependOn(&t.step);
+}
+
+// Backends linked into `zx`; `zx.Db.open` only dispatches to these.
+fn dbOptions(b: *std.Build, sqlite: bool, postgres: bool, mysql: bool) *std.Build.Step.Options {
+    const opts = b.addOptions();
+    opts.addOption(bool, "sqlite", sqlite);
+    opts.addOption(bool, "postgres", postgres);
+    opts.addOption(bool, "mysql", mysql);
+    return opts;
 }

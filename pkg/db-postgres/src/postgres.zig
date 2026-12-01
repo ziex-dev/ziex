@@ -45,7 +45,7 @@ pub fn Backend(Db: type) type {
 
         // --- Constructors --- //
 
-        pub fn open(allocator: std.mem.Allocator, io: Io, location: []const u8, options: OpenOptions) !Db {
+        pub fn open(allocator: std.mem.Allocator, io: Io, location: std.Uri, options: OpenOptions) !Db {
             if (comptime builtin.os.tag == .wasi or builtin.os.tag == .freestanding) return Db.Error.Unsupported;
             const self = openState(allocator, io, location, options) catch |err| {
                 // the URL may hold a password; don't log it
@@ -55,8 +55,8 @@ pub fn Backend(Db: type) type {
             return self.db();
         }
 
-        fn openState(allocator: std.mem.Allocator, io: Io, location: []const u8, options: OpenOptions) !*Postgres {
-            var config = uri.parse(allocator, location) catch return Db.Error.OpenFailed;
+        fn openState(allocator: std.mem.Allocator, io: Io, location: std.Uri, options: OpenOptions) !*Postgres {
+            var config = try uri.parse(allocator, location);
             errdefer config.deinit();
             config.readonly = options.readonly;
 
