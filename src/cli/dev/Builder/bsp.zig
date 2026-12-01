@@ -49,6 +49,7 @@ const Cycle = struct {
     diagnostics: std.ArrayList(Diagnostic) = .empty,
     asset_paths: std.ArrayList([]const u8) = .empty,
     running_steps: std.ArrayList(Configuration.Step.Index) = .empty,
+    step_starts: std.ArrayList(StepStart) = .empty,
     shown_step: ?Configuration.Step.Index = null,
     shown_step_done: bool = false,
     expected_steps: std.bit_set.Dynamic = .{},
@@ -60,6 +61,7 @@ const Cycle = struct {
         for (self.asset_paths.items) |p| allocator.free(p);
         self.asset_paths.clearRetainingCapacity();
         self.running_steps.clearRetainingCapacity();
+        self.step_starts.clearRetainingCapacity();
         self.shown_step = null;
         self.shown_step_done = false;
         self.expected_steps.unsetAll();
@@ -77,6 +79,7 @@ const Cycle = struct {
         for (self.asset_paths.items) |p| allocator.free(p);
         self.asset_paths.deinit(allocator);
         self.running_steps.deinit(allocator);
+        self.step_starts.deinit(allocator);
     }
 };
 
@@ -279,6 +282,7 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
             var reader: Io.Reader = .fixed(body);
             const step_index: Configuration.Step.Index = @fromBackingInt(@intCast(try reader.takeInt(u32, .little)));
             try self.cycle.running_steps.append(self.allocator, step_index);
+            try self.cycle.step_starts.append(self.allocator, .{ .index = step_index, .at = Io.Timestamp.now(self.io, .awake) });
             try self.expectStepAndDependants(step_index);
             if (self.cycle.shown_step == null or self.cycle.shown_step_done) {
                 self.cycle.shown_step = step_index;
@@ -325,7 +329,15 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
                 },
                 .skipped, .skipped_oom => {},
             }
-            return self.advanceShownStep(c, bsc.step_index);
+            return self.advanceShownStep(c, bsc.step_index, .{
+                .name = step_name,
+                .status = switch (bsc.status) {
+                    .success => .success,
+                    .failure => .failure,
+                    .skipped, .skipped_oom => .skipped,
+                },
+                .duration_ms = self.stepDurationMs(bsc.step_index),
+            });
         },
         .bsp_build_completed => {
             // One-shot builds (`watch = false`) leave the runner waiting for
@@ -396,7 +408,7 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
 
 /// Drops `finished` from the running set; if it was the step on display,
 /// hands the display over to the most recently started step still running.
-fn advanceShownStep(self: *Bsp, c: *const Configuration, finished: Configuration.Step.Index) Event {
+fn advanceShownStep(self: *Bsp, c: *const Configuration, finished: Configuration.Step.Index, result: Builder.StepFinished) Event {
     const running = &self.cycle.running_steps;
     if (std.mem.findScalar(Configuration.Step.Index, running.items, finished)) |i| {
         _ = running.orderedRemove(i);
@@ -409,7 +421,9 @@ fn advanceShownStep(self: *Bsp, c: *const Configuration, finished: Configuration
             self.cycle.shown_step_done = true;
         }
     }
-    return self.progressEvent(c);
+    var event = self.progressEvent(c);
+    event.step_progress.finished = result;
+    return event;
 }
 
 fn progressEvent(self: *const Bsp, c: *const Configuration) Event {
@@ -418,6 +432,17 @@ fn progressEvent(self: *const Bsp, c: *const Configuration) Event {
         .completed = self.cycle.completed_count,
         .total = @max(self.cycle.expected_count, self.cycle.completed_count),
     } };
+}
+
+const StepStart = struct { index: Configuration.Step.Index, at: Io.Timestamp };
+
+fn stepDurationMs(self: *Bsp, index: Configuration.Step.Index) u64 {
+    for (self.cycle.step_starts.items, 0..) |start, i| {
+        if (start.index != index) continue;
+        _ = self.cycle.step_starts.swapRemove(i);
+        return @intCast(@max(start.at.durationTo(Io.Timestamp.now(self.io, .awake)).toMilliseconds(), 0));
+    }
+    return 0;
 }
 
 /// Precomputes reverse edges for every step reachable from the default step.

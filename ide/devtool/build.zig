@@ -18,6 +18,7 @@ pub fn build(b: *std.Build) !void {
     const build_options = b.addOptions();
     const platform = b.option(Platform, "platform", "Platform to build for") orelse .development;
     build_options.addOption(Platform, "platform", platform);
+    build_options.addOption([]const u8, "version", zon.version);
 
     const exe = b.addExecutable(.{
         .name = "ziex_devtool",

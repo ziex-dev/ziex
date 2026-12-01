@@ -249,6 +249,7 @@ pub fn main() callconv(.c) void {
     }
     if (is_dev) info();
     clnt.renderAll();
+    if (comptime is_dev) zx.util.devtool.Overlay.start();
 }
 
 /// Dev banner in the browser console.

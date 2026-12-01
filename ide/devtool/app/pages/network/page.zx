@@ -1,0 +1,184 @@
+const zx = @import("zx");
+const std = @import("std");
+const store = @import("store.zig");
+const connection = @import("../connection.zig");
+const ConnectionFallback = @import("../connection_fallback.zx");
+const icons = @import("../components/icons.zx");
+pub const ResizeHandle = @import("../resize.zx").ResizeHandle;
+
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <div @allocator={ctx.arena} class="devtools-container">
+            <div class="tree-pane">
+                <div class="search-box">
+                    <Toolbar @client />
+                </div>
+                <RequestList @client />
+            </div>
+
+            <ResizeHandle @client />
+
+            <div class="state-panel">
+                <div class="state-header">
+                    <RequestHeader @client />
+                </div>
+                <Waterfall @client />
+            </div>
+        </div>
+    );
+}
+
+pub fn handleSelect(ctx: zx.client.Event) void {
+    store.setSelected(ctx.value());
+    zx.client.rerender();
+}
+
+pub fn handleSelectSpan(ctx: zx.client.Event) void {
+    store.setSelectedSpan(ctx.value());
+    zx.client.rerender();
+}
+
+pub fn handleQuery(ctx: zx.client.Event) void {
+    store.setQuery(ctx.value());
+    zx.client.rerender();
+}
+
+pub fn handleFilterMenu(_: zx.client.Event) void {
+    store.filter_open = !store.filter_open;
+    zx.client.rerender();
+}
+
+pub fn handleFilter(ctx: zx.client.Event) void {
+    const c = std.meta.stringToEnum(store.Category, ctx.value() orelse return) orelse return;
+    store.toggle(c);
+    zx.client.rerender();
+}
+
+pub fn handleClear(_: zx.client.Event) void {
+    store.clear();
+    zx.client.rerender();
+}
+
+const Filter = struct { category: store.Category, label: []const u8, title: []const u8 };
+const filters = [_]Filter{
+    .{ .category = .requests, .label = "Requests", .title = "Pages, routes and APIs" },
+    .{ .category = .assets, .label = "Assets", .title = "Static files: CSS, JS, images, ..." },
+    .{ .category = .other, .label = "Other spans", .title = "Spans recorded outside a request, e.g. queries on an untraced zx.db" },
+};
+
+pub fn Toolbar(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+    return (
+        <div @allocator={ctx.allocator} class="network-toolbar">
+            <div class="search-input-wrapper">
+                {icons.Search(ctx.allocator)}
+                <input oninput={handleQuery} type="text" placeholder="Filter requests…" class="search-input" />
+            </div>
+            <div class="network-filter">
+                <button class={if (store.filtered()) "network-button network-filter-active" else "network-button"} title="Choose what to list" onclick={handleFilterMenu}>Filter ▾</button>
+                {if (store.filter_open) (
+                    <div class="network-filter-backdrop" onclick={handleFilterMenu}></div>
+                ) else ""}
+                {if (store.filter_open) (
+                    <div class="network-filter-menu">
+                        {for (filters) |f| (
+                            <label key={@tagName(f.category)} class="network-filter-item" title={f.title}>
+                                <input type="checkbox" value={@tagName(f.category)} checked={store.shown(f.category)} onchange={handleFilter} />
+                                {f.label}
+                                <span>{store.count(f.category)}</span>
+                            </label>
+                        )}
+                    </div>
+                ) else ""}
+            </div>
+            <button class="network-button" title="Remove everything recorded so far" onclick={handleClear}>Clear</button>
+        </div>
+    );
+}
+
+pub fn RequestList(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+    if (comptime zx.platform.isServer()) return null;
+    store.ensureFetched();
+    if (connection.isUnavailable()) return ConnectionFallback.Fallback(ctx.allocator);
+
+    if (store.visibleCount() == 0) return (
+        <div @allocator={ctx.allocator} class="network-empty">
+            {if (store.loading) "Loading…" else "No requests yet. Reload the page to record its activity."}
+        </div>
+    );
+
+    return (
+        <div @allocator={ctx.allocator} class="routes-list">
+            {for (store.visible(ctx.allocator)) |t| (
+                <button key={t.id} class={store.itemClass(t)} value={t.id} onclick={handleSelect}>
+                    {if (store.method(t).len > 0) (
+                        <span class="route-methods"><span class="route-method-token">{store.method(t)}</span></span>
+                    ) else ""}
+                    <span class="route-path">{store.label(t)}</span>
+                    <span class={store.statusClass(t)}>{store.status(t)}</span>
+                    <span class="route-kind-quiet">{store.ms(ctx.allocator, t.duration)}</span>
+                </button>
+            )}
+        </div>
+    );
+}
+
+pub fn RequestHeader(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+    if (comptime zx.platform.isServer()) return null;
+    const t = store.findSelected() orelse return (
+        <div @allocator={ctx.allocator} class="route-panel-header">
+            <span class="route-panel-title">Network</span>
+        </div>
+    );
+
+    return (
+        <div @allocator={ctx.allocator} class="route-panel-header">
+            <span class="route-panel-title">{t.name()}</span>
+            <span class={store.statusClass(t)}>{store.status(t)}</span>
+            <span class="route-kind-quiet">{store.ms(ctx.allocator, t.duration)} · {t.spans.len} spans</span>
+        </div>
+    );
+}
+
+pub fn Waterfall(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+    if (comptime zx.platform.isServer()) return null;
+    const t = store.findSelected() orelse return (
+        <div @allocator={ctx.allocator} class="component-state-wrapper"></div>
+    );
+    const ticks = store.ticks(ctx.allocator, t);
+
+    return (
+        <div @allocator={ctx.allocator} class="waterfall">
+            <div class="waterfall-row waterfall-ruler">
+                <div class="waterfall-label"></div>
+                <div class="waterfall-ticks">
+                    {for (ticks) |tick| (<span>{tick}</span>)}
+                </div>
+                <div class="waterfall-ms"></div>
+            </div>
+            {for (t.spans) |span| (
+                <button key={span.id} class={store.spanClass(span)} value={span.id} onclick={handleSelectSpan}>
+                    <div class="waterfall-label" style={store.labelStyle(ctx.allocator, span)}>
+                        <span class="waterfall-name">{span.name}</span>
+                        <span class="route-kind-quiet">{store.detail(span)}</span>
+                    </div>
+                    <div class="waterfall-track">
+                        <div class={store.barClass(span)} style={store.barStyle(ctx.allocator, t, span)}></div>
+                    </div>
+                    <div class="waterfall-ms">{store.ms(ctx.allocator, span.duration)}</div>
+                </button>
+            )}
+            {if (store.findSelectedSpan(t)) |span| (
+                <div class="network-details">
+                    <div class="network-details-title">{span.name}</div>
+                    {if (span.err) |err| (
+                        <div class="state-item"><span class="key-default">error</span><span class="item-colon">:</span><span class="status-error">{err}</span></div>
+                    ) else ""}
+                    <div class="state-item"><span class="key-default">duration</span><span class="item-colon">:</span><span class="value-default">{store.ms(ctx.allocator, span.duration)}</span></div>
+                    {for (span.attributes) |a| (
+                        <div class="state-item"><span class="key-default">{a.key}</span><span class="item-colon">:</span><span class="value-default">{a.value}</span></div>
+                    )}
+                </div>
+            ) else ""}
+        </div>
+    );
+}

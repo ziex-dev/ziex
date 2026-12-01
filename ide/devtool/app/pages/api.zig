@@ -64,6 +64,13 @@ pub fn routesMetaUrl(allocator: std.mem.Allocator) ?[]const u8 {
     return allocator.print("{s}/.well-known/_zx/devtool?meta=true", .{base}) catch null;
 }
 
+// OTLP batches the app recorded after byte `since` of its telemetry file; the response's
+// `x-zx-telemetry-offset` is where to continue.
+pub fn telemetryUrl(allocator: std.mem.Allocator, since: u64) ?[]const u8 {
+    const base = hostBaseUrl(allocator) orelse return null;
+    return allocator.print("{s}/.well-known/_zx/devtool?telemetry&since={d}", .{ base, since }) catch null;
+}
+
 pub fn appInfoUrl(allocator: std.mem.Allocator) ?[]const u8 {
     const base = hostBaseUrl(allocator) orelse return null;
     return allocator.print("{s}/.well-known/_zx/app", .{base}) catch null;

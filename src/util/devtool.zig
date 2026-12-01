@@ -4,6 +4,11 @@ const zx = @import("../root.zig");
 
 const Allocator = std.mem.Allocator;
 
+// OTLP traces laid out for a flamegraph; the overlay and ide/devtool share it.
+pub const trace = @import("devtool/trace.zig");
+// The dev overlay, compiled into the client wasm in dev builds only.
+pub const Overlay = @import("devtool/Overlay.zig");
+
 pub const SerializeOptions = struct {
     only_components: bool = true,
     include_attributes: bool = true,

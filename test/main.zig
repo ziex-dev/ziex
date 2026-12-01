@@ -21,6 +21,7 @@ test {
     _ = @import("core/csr.zig");
     _ = @import("core/dx.zig");
     _ = @import("core/db.zig");
+    _ = @import("core/telemetry.zig");
     _ = @import("core/db_postgres.zig");
     _ = @import("core/db_mysql.zig");
     _ = @import("core/wire.zig");

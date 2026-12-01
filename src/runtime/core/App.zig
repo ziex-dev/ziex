@@ -7,6 +7,7 @@ const app_opts = @import("app_opts");
 const zx = @import("../../root.zig");
 const constants = @import("constants.zig");
 const sig = @import("../../util/sig.zig");
+const Devtool = @import("App/Server/Devtool.zig");
 
 const platform = zx.platform;
 
@@ -285,16 +286,23 @@ const Resolved = struct {
 };
 
 var resolved: Resolved = .{};
-var console: zx.Telemetry.Console = .{};
+// Feature ==> zx.telemetry
+const Tel = struct {
+    var console: zx.Telemetry.Console = .{};
+    var otlp_http: ?*zx.Telemetry.Otlp = null;
+    var otlp_file: ?*zx.Telemetry.Otlp = null;
+    var default_file: ?[]const u8 = null;
+    var exporters: [3]zx.Telemetry = undefined;
+    var fanout: zx.Telemetry.Fanout = .{ .exporters = &.{} };
+    // Env values the exporters borrow.
+    var env: [4]?[]const u8 = @splat(null);
+};
 
 fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Config {
     var cfg = config;
 
     // Feature ==> zx.secrets; first, so `.env` files feed every `envVar` below.
     if (comptime platform.role == .server) try initSecrets(alloc, inita);
-
-    // Feature ==> zx.telemetry; before anything that records spans.
-    if (comptime platform.role == .server) initTelemetry(cfg);
 
     if (app_opts.server_port) |p| cfg.server.port = p;
     if (app_opts.server_address) |a| cfg.server.address = a;
@@ -326,6 +334,9 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
         cfg.server.address = h;
         resolved.host = h;
     }
+
+    // Feature ==> zx.telemetry; before anything that records spans.
+    if (comptime platform.role == .server) initTelemetry(alloc, inita, cfg, datadir);
 
     switch (platform.os) {
         .freestanding, .wasi => |os| {
@@ -527,13 +538,81 @@ fn initBucket(alloc: std.mem.Allocator, inita: zx.Init, datadir: []const u8) !vo
     zx.bucket = bucket_backend.bucket();
 }
 
-fn initTelemetry(cfg: Config) void {
-    if (cfg.telemetry.exporter) |t| {
-        zx.telemetry = t;
+fn initTelemetry(alloc: std.mem.Allocator, inita: zx.Init, cfg: Config, datadir: ?[]const u8) void {
+    const t = cfg.telemetry;
+    if (t.exporter) |e| {
+        zx.telemetry = e;
         return;
     }
-    console.options = cfg.telemetry.console orelse .{ .http = mode == .dev };
-    zx.telemetry = console.telemetry();
+    const io = inita.io;
+    var n: usize = 0;
+
+    Tel.console.options = t.console orelse .{ .http = mode == .dev };
+    Tel.exporters[n] = Tel.console.telemetry();
+    n += 1;
+
+    const service_name = telemetryEnv(alloc, 1, "OTEL_SERVICE_NAME") orelse "ziex";
+    const http_options: ?zx.Telemetry.Otlp.Options = t.otlp orelse blk: {
+        const endpoint = telemetryEnv(alloc, 0, "OTEL_EXPORTER_OTLP_ENDPOINT") orelse break :blk null;
+        break :blk .{
+            .target = .{ .http = endpoint },
+            .service_name = service_name,
+            .headers = telemetryEnv(alloc, 2, "OTEL_EXPORTER_OTLP_HEADERS") orelse "",
+        };
+    };
+    if (http_options) |o| if (zx.Telemetry.Otlp.init(alloc, io, o)) |otlp| {
+        Tel.otlp_http = otlp;
+        Tel.exporters[n] = otlp.telemetry();
+        n += 1;
+    } else |err| std.log.warn("zx.telemetry: otlp exporter not started ({t})", .{err});
+
+    const file_path: ?[]const u8 = t.file orelse telemetryEnv(alloc, 3, "ZIEX_TELEMETRY_FILE") orelse blk: {
+        if (mode != .dev or wasi) break :blk null;
+        const dir = datadir orelse break :blk null;
+        Tel.default_file = std.Io.Dir.path.join(alloc, &.{ dir, "telemetry", "traces.jsonl" }) catch null;
+        break :blk Tel.default_file;
+    };
+    if (file_path) |path| {
+        // Short interval: the devtool reads the file while you browse.
+        if (zx.Telemetry.Otlp.init(alloc, io, .{ .target = .{ .file = path }, .service_name = service_name, .interval = .fromMilliseconds(200) })) |otlp| {
+            Tel.otlp_file = otlp;
+            Tel.exporters[n] = otlp.telemetry();
+            n += 1;
+            Devtool.telemetry_file = path;
+        } else |err| std.log.warn("zx.telemetry: {s} not opened ({t})", .{ path, err });
+    }
+
+    if (n == 1) {
+        zx.telemetry = Tel.exporters[0];
+        return;
+    }
+    Tel.fanout = .{ .exporters = Tel.exporters[0..n] };
+    zx.telemetry = Tel.fanout.telemetry();
+}
+
+fn telemetryEnv(alloc: std.mem.Allocator, slot: usize, name: []const u8) ?[]const u8 {
+    const v = envVar(alloc, name) orelse return null;
+    if (v.len == 0) {
+        alloc.free(v);
+        return null;
+    }
+    Tel.env[slot] = v;
+    return v;
+}
+
+fn deinitTelemetry(alloc: std.mem.Allocator) void {
+    zx.telemetry = .none;
+    Devtool.telemetry_file = null;
+    if (Tel.otlp_http) |o| o.deinit();
+    Tel.otlp_http = null;
+    if (Tel.otlp_file) |o| o.deinit();
+    Tel.otlp_file = null;
+    if (Tel.default_file) |p| alloc.free(p);
+    Tel.default_file = null;
+    for (&Tel.env) |*v| if (v.*) |s| {
+        alloc.free(s);
+        v.* = null;
+    };
 }
 
 // DATABASE_URL, else sqlite at `<datadir>/db/default.db` (or `binding://default` on wasi).
@@ -571,6 +650,9 @@ fn firstEnvVar(alloc: std.mem.Allocator, names: []const []const u8) ?[]const u8 
 fn freeResolved(alloc: std.mem.Allocator) void {
     if (resolved.host) |s| alloc.free(s);
     resolved.host = null;
+
+    // Feature ==> zx.telemetry
+    if (comptime platform.role == .server) deinitTelemetry(alloc);
 
     // Feature ==> zx.secrets
     if (secrets_env) |*env| {

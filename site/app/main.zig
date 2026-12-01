@@ -6,7 +6,6 @@ const context: Context = .{ .port = 5588 };
 const config: zx.AppConfig = .{
     .telemetry = .{ .console = .{
         .http = zx.App.mode == .dev,
-        // Every query at `.debug`; slow ones at `.warn`.
         .db = .{ .queries = true, .slow = .fromMilliseconds(100) },
         .other = true,
     } },

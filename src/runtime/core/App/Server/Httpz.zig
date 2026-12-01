@@ -724,12 +724,15 @@ fn Handler(comptime Ctx: type) type {
         }
 
         pub fn dispatch(self: *Self, action: httpz.Action(*Self), req: *httpz.Request, res: *httpz.Response) !void {
-            var span = zx.telemetry.trace(self.io).start("http.server", .server);
+            const is_devtool_req = (comptime is_dev) and req.header("x-zx-devtool") != null;
+            const tracer = if (is_devtool_req) zx.Telemetry.Trace.none else zx.telemetry.trace(self.io);
+            var span = tracer.start("http.server", .server);
             span.set("http.request.method", @tagName(req.method));
             span.set("url.path", req.url.path);
             // httpz runs `action` without us; the request carries the span to it.
             if (span.recording()) req.middlewares.put(span_key, @ptrCast(&span)) catch {};
             defer _ = req.middlewares.remove(span_key);
+            if (comptime is_dev) if (Devtool.serverTiming(req.arena, &span)) |v| res.header("Server-Timing", v);
 
             // Try cache first, execute action on miss
             // Note: Middlewares are handled by httpz before this dispatch is called
@@ -737,7 +740,6 @@ fn Handler(comptime Ctx: type) type {
             const abstract_req = createRequest(&hctx);
             const abstract_res = createResponse(&hctx, req.arena);
 
-            const is_devtool_req = (comptime is_dev) and req.header("x-zx-devtool") != null;
             const cache_status = if (feat_cache and !is_devtool_req) self.page_cache.tryServe(abstract_req, abstract_res) else PageCache.Status.disabled;
             if (cache_status != .hit) {
                 try action(self, req, res);
@@ -808,10 +810,9 @@ fn Handler(comptime Ctx: type) type {
             };
         }
 
-        fn emitHtmlOrPlain(self: *Self, req: *httpz.Request, res: *httpz.Response, component: ?Component) !void {
+        fn emitHtmlOrPlain(self: *Self, _: *httpz.Request, res: *httpz.Response, component: ?Component) !void {
             if (component) |cmp| {
                 var page_component = cmp;
-                if (comptime is_dev) core_handler.injectDevScript(req.arena, self.io, &page_component);
 
                 res.clearWriter();
                 const writer = res.writer();
@@ -910,7 +911,6 @@ fn Handler(comptime Ctx: type) type {
                             try Devtool.writeComponents(page_component, Devtool.componentOptions(http, self.io), res.writer());
                             return;
                         }
-                        core_handler.injectDevScript(req.arena, self.io, &page_component);
                     }
 
                     if (c.streaming) {
@@ -975,6 +975,13 @@ fn Handler(comptime Ctx: type) type {
                 .info => {
                     res.content_type = .JSON;
                     try Devtool.writeInfo(req.arena, self.meta, self.config.server, res.writer());
+                    return true;
+                },
+                .telemetry => {
+                    const result = try Devtool.telemetry(req.arena, self.io, req.header(Devtool.header_trace), Devtool.since(req.header(Devtool.header_since)));
+                    res.header(Devtool.header_offset, try std.fmt.allocPrint(req.arena, "{d}", .{result.offset}));
+                    res.content_type = .JSON;
+                    try res.writer().writeAll(result.body);
                     return true;
                 },
                 .continue_render => return false,

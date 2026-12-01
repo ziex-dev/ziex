@@ -1,0 +1,91 @@
+pub fn Page(ctx: zx.PageContext) !zx.Component {
+    // Spans below are children of this request's span.
+    var load = ctx.trace.start("dashboard.load", .internal);
+    const report = loadReport(ctx.arena, load.trace()) catch |err| blk: {
+        load.fail(err);
+        break :blk Report{ .err = @errorName(err) };
+    };
+    load.set("orders.count", report.orders.len);
+    load.end();
+
+    // Two calls at once: overlapping spans in the trace.
+    var inventory = ctx.io.async(checkService, .{ ctx.io, ctx.trace, "inventory", 25 });
+    var shipping = ctx.io.async(checkService, .{ ctx.io, ctx.trace, "shipping", 15 });
+    inventory.await(ctx.io);
+    shipping.await(ctx.io);
+
+    var render = ctx.trace.start("dashboard.render", .internal);
+    defer render.end();
+
+    ctx.io.sleep(.fromMilliseconds(5), .awake) catch {};
+
+    const trace_id: []const u8 = if (ctx.trace.parent) |p| try ctx.fmt("{s}", .{&std.fmt.bytesToHex(p.trace_id, .lower)}) else "(not recorded)";
+
+    return (
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Telemetry">
+                Each request is a trace: your own spans with <code>ctx.trace.start</code>, queries under them with <code>zx.db.traced</code>, and work running concurrently.
+            </Header>
+
+            <section class="example-section">
+                <h2>This request</h2>
+                <dl class="example-values">
+                    <div><dt>Trace id</dt><dd><code>{trace_id}</code></dd></div>
+                    <div><dt>Orders</dt><dd>{report.orders.len}</dd></div>
+                    <div><dt>Revenue</dt><dd>{report.revenue}</dd></div>
+                </dl>
+                {if (report.err) |err| (<p>Database unavailable: {err}</p>) else (<p> </p>)}
+                <ul>
+                    {for (report.orders) |order| (
+                        <li>{order.customer}: {order.total}</li>
+                    )}
+                </ul>
+            </section>
+        </main>
+    );
+}
+
+const Order = struct { customer: []const u8, total: i64 };
+
+const Report = struct {
+    orders: []const Order = &.{},
+    revenue: i64 = 0,
+    err: ?[]const u8 = null,
+};
+
+fn loadReport(arena: zx.Allocator, trace: zx.Telemetry.Trace) !Report {
+    const db = zx.db.traced(trace);
+    _ = try db.run(
+        \\CREATE TABLE IF NOT EXISTS telemetry_orders (
+        \\  id INTEGER PRIMARY KEY,
+        \\  customer TEXT NOT NULL,
+        \\  total INTEGER NOT NULL
+        \\)
+    , .empty);
+    try db.transaction(.{}, {}, seed);
+
+    const Revenue = struct { revenue: ?i64 };
+    const orders = try db.rows(arena, Order, "SELECT customer, total FROM telemetry_orders ORDER BY id DESC LIMIT 5", .empty);
+    const revenue = try db.row(arena, Revenue, "SELECT SUM(total) AS revenue FROM telemetry_orders", .empty);
+    return .{ .orders = orders, .revenue = if (revenue) |r| r.revenue orelse 0 else 0 };
+}
+
+// Statements in a transaction are children of its span.
+fn seed(_: void, tx: zx.Db) !void {
+    _ = try tx.run("DELETE FROM telemetry_orders", .empty);
+    const customers = [_][]const u8{ "Ada", "Grace", "Linus" };
+    for (customers, 0..) |customer, i| {
+        _ = try tx.run("INSERT INTO telemetry_orders (customer, total) VALUES (?1, ?2)", .{ customer, @as(i64, @intCast(i + 1)) * 1250 });
+    }
+}
+
+fn checkService(io: std.Io, trace: zx.Telemetry.Trace, service: []const u8, ms: i64) void {
+    var span = trace.start("service.check", .client);
+    defer span.end();
+    span.set("peer.service", service);
+    io.sleep(.fromMilliseconds(ms), .awake) catch {};
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const Header = @import("../header.zx").Header;

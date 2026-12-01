@@ -6,10 +6,16 @@ datadir: ?[]const u8 = null,
 staticdir: ?[]const u8 = null,
 
 pub const TelemetryConfig = struct {
-    // Where spans go (`zx.telemetry`); null uses `Telemetry.Console` with `console`.
+    // Where spans go (`zx.telemetry`), replacing everything below.
     exporter: ?Telemetry = null,
     // Null: access log in dev only, no query logging.
     console: ?Telemetry.Console.Options = null,
+    // OTLP export, e.g. `.{ .target = .{ .http = "http://localhost:4318" } }`; null reads
+    // OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SERVICE_NAME and OTEL_EXPORTER_OTLP_HEADERS.
+    otlp: ?Telemetry.Otlp.Options = null,
+    // OTLP JSON-lines file the devtool reads; null reads ZIEX_TELEMETRY_FILE, else
+    // `<datadir>/telemetry/traces.jsonl` in dev.
+    file: ?[]const u8 = null,
 };
 
 pub const CacheConfig = struct {

@@ -7,14 +7,11 @@ services:
     environment:
       POSTGRES_URL: postgres://ziex:ziex@postgres:5432/ziex?sslmode=disable
       MYSQL_URL: mysql://ziex:ziex@mysql:3306/ziex?sslmode=disable
-    depends_on:
-      postgres:
-        condition: service_healthy
-      mysql:
-        condition: service_healthy
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire:18890
+      OTEL_SERVICE_NAME: ziex-site
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: ziex
       POSTGRES_PASSWORD: ziex
@@ -24,10 +21,10 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
-    # Internal only — reachable by `site` on the compose network.
 
   mysql:
-    image: mysql:8.4
+    container_name: ziex_mysql
+    image: mysql:9.7
     environment:
       MYSQL_USER: ziex
       MYSQL_PASSWORD: ziex
@@ -38,4 +35,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
-    # Internal only — reachable by `site` on the compose network.
+
+  aspire:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"

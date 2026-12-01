@@ -136,7 +136,9 @@ pub fn dispatch(
     url: []const u8,
     transport: Transport,
 ) !Result {
-    var span = zx.telemetry.trace(ctx.io).start("http.server", .server);
+    const is_devtool_req = o.is_dev and backend.http().reqHeaderGet(Devtool.header_mode) != null;
+    const tracer = if (is_devtool_req) zx.Telemetry.Trace.none else zx.telemetry.trace(ctx.io);
+    var span = tracer.start("http.server", .server);
     span.set("http.request.method", @tagName(method));
     span.set("url.path", pathname);
 
@@ -144,6 +146,7 @@ pub fn dispatch(
     req_obj.trace = span.trace();
     const res_obj = backend.response();
     const http = backend.http();
+    if (comptime o.is_dev) if (Devtool.serverTiming(ctx.arena, &span)) |v| http.resHeaderSet("Server-Timing", v);
 
     if (comptime o.is_dev) {
         if (try handleDevtool(ctx, backend, http, method, transport)) {
@@ -209,7 +212,6 @@ fn runOutcome(
                     try respondDevtoolComponents(ctx, backend, http, &component, transport);
                     return .{};
                 }
-                core_handler.injectDevScript(ctx.arena, ctx.io, &component);
             }
             if (http.resHeaderGet("Content-Type") == null) backend.setContentTypeStr("text/html");
             if (c.streaming) {
@@ -246,7 +248,6 @@ fn runOutcome(
             }
             if (nf.component) |cmp| {
                 var page = cmp;
-                if (comptime o.is_dev) core_handler.injectDevScript(ctx.arena, ctx.io, &page);
                 if (http.resHeaderGet("Content-Type") == null) backend.setContentTypeStr("text/html");
                 try transport.html(transport.ptr, backend, &page);
             } else {
@@ -316,6 +317,13 @@ fn handleDevtool(
                 try Devtool.writeInfo(ctx.arena, ctx.meta, ctx.server_config, &aw.writer);
             backend.setContentTypeStr("application/json");
             try transport.write(transport.ptr, backend, aw.written());
+            return true;
+        },
+        .telemetry => {
+            const result = try Devtool.telemetry(ctx.arena, ctx.io, http.reqHeaderGet(Devtool.header_trace), Devtool.since(http.reqHeaderGet(Devtool.header_since)));
+            http.resHeaderSet(Devtool.header_offset, try std.fmt.allocPrint(ctx.arena, "{d}", .{result.offset}));
+            backend.setContentTypeStr("application/json");
+            try transport.write(transport.ptr, backend, result.body);
             return true;
         },
         .continue_render => return false,

@@ -10,6 +10,7 @@ pub const MenuItem = struct {
 pub const menu = [_]MenuItem{
     .{ .href = "/", .label = "Components", .active_match = "/" },
     .{ .href = "routes", .label = "Routes", .active_match = "routes" },
+    .{ .href = "network", .label = "Network", .active_match = "network" },
     .{ .href = "app", .label = "App", .active_match = "app" },
     .{ .href = "settings", .label = "Settings", .active_match = "settings" },
 };

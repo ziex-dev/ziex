@@ -2,6 +2,19 @@ const zx = @import("zx");
 const nav = @import("nav.zig");
 
 pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+    // The toolbar popup: a small card, not the panel.
+    if (nav.isActive(ctx.request.url, "popup")) return (
+        <html @allocator={ctx.arena} lang="en-US" class="popup-html">
+            <head>
+                <meta charset="UTF-8" />
+                <meta name="color-scheme" content="dark" />
+                <title>Ziex DevTools</title>
+                <link rel="stylesheet" href="assets/style.css" />
+            </head>
+            <body class="popup-body">{children}</body>
+        </html>
+    );
+
     return (
         <html @allocator={ctx.arena} lang="en-US">
             <head>

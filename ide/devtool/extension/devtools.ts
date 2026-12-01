@@ -44,8 +44,8 @@ function createPanel() {
     chrome.devtools.panels.create('Ziex', '/pages/assets/branding/ziex-logo-colored-128x128.png', '/pages/index.html');
 }
 
-function notifyPanel(href: string) {
-    const message: PanelNavigationMessage = { type: 'zx-panel-navigation', tabId, href };
+function notifyPanel(href: string, load = false) {
+    const message: PanelNavigationMessage = { type: 'zx-panel-navigation', tabId, href, load };
     chrome.runtime.sendMessage(message).catch(() => {});
 }
 
@@ -69,7 +69,7 @@ chrome.runtime.onMessage.addListener((msg: EvalRequest, _sender, sendResponse: (
 
 chrome.devtools.network.onNavigated.addListener((href) => {
     if (!panelCreated) startChecking();
-    notifyPanel(href);
+    notifyPanel(href, true);
 });
 
 startChecking();

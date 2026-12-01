@@ -1,10 +1,47 @@
 pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
-            <h2>Ziex DevTools</h2>
-            <p>Open DevTools (F12) and look for the "Ziex" tab to inspect your Ziex applications.</p>
+        <div @allocator={ctx.arena} class="popup">
+            <div class="popup-brand">
+                <img src="assets/branding/ziex-logo-colored-128x128.png" alt="" width="28" height="28" />
+                <div>
+                    <div class="popup-title">Ziex DevTools</div>
+                    <div class="popup-muted">v{options.version} · Ziex {zx.info.version}</div>
+                </div>
+            </div>
+            <p class="popup-step">Open DevTools <Shortcut @client /> and choose the <strong>Ziex</strong> tab.</p>
+            <p class="popup-note">For apps running <code>zx dev</code>. Production builds leave the devtools out.</p>
         </div>
     );
 }
 
+// The key for this browser and OS only.
+pub fn Shortcut(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+    const keys: []const u8 = if (comptime zx.platform.isServer()) "" else switch (detect()) {
+        .safari => "⌥⌘I",
+        .mac => "⌥⌘I",
+        .other => "F12",
+    };
+    return (<kbd @allocator={ctx.allocator}>{keys}</kbd>);
+}
+
+fn detect() enum { safari, mac, other } {
+    const js = zx.client.js;
+    const navigator = js.global.get(js.Object, "navigator") catch return .other;
+    defer navigator.deinit();
+    const ua = navigator.getAlloc(js.String, zx.allocator, "userAgent") catch return .other;
+    defer zx.allocator.free(ua);
+    const platform = navigator.getAlloc(js.String, zx.allocator, "platform") catch return .other;
+    defer zx.allocator.free(platform);
+    const has = struct {
+        fn f(s: []const u8, needle: []const u8) bool {
+            return std.mem.find(u8, s, needle) != null;
+        }
+    }.f;
+    if (has(ua, "Safari") and !has(ua, "Chrome") and !has(ua, "Chromium") and !has(ua, "Edg") and !has(ua, "Firefox")) return .safari;
+    if (std.mem.startsWith(u8, platform, "Mac")) return .mac;
+    return .other;
+}
+
+const std = @import("std");
 const zx = @import("zx");
+const options = @import("build_options");

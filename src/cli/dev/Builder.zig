@@ -71,6 +71,14 @@ pub const StepProgress = struct {
     step: ?[]const u8,
     completed: u32,
     total: u32,
+    // The step whose completion this event reports, if any.
+    finished: ?StepFinished = null,
+};
+
+pub const StepFinished = struct {
+    name: []const u8,
+    status: enum { success, failure, skipped },
+    duration_ms: u64,
 };
 
 pub const Event = union(enum) {

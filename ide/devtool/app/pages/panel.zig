@@ -9,6 +9,7 @@ const tree = @import("tree.zig");
 const components = @import("components_data.zig");
 const routes = @import("routes/store.zig");
 const stats = @import("app/stats.zig");
+const network = @import("network/store.zig");
 
 const js = zx.client.js;
 const web = zx.client.web;
@@ -235,7 +236,7 @@ fn select(id: []const u8) void {
     zx.client.rerender();
 
     var buf: [128]u8 = undefined;
-    const dom_id = std.fmt.bufPrint(&buf, "node-{s}", .{id}) catch return;
+    const dom_id = std.mem.print(&buf, "node-{s}", .{id}) catch return;
     const doc = web.document();
     defer doc.deinit();
     const el = doc.getElementById(dom_id) orelse return;
@@ -259,7 +260,7 @@ pub fn navigate(path: []const u8) bool {
     if (inspected_tab == null) return false;
     const encoded = std.json.Stringify.valueAlloc(gpa, path, .{}) catch return false;
     defer gpa.free(encoded);
-    return eval(std.fmt.allocPrint(gpa, "location.pathname = {s}", .{encoded}) catch null, null);
+    return eval(gpa.print("location.pathname = {s}", .{encoded}) catch null, null);
 }
 
 /// `{ type: "zx-panel-navigation", tabId, href }`, forwarded by extension/devtools.ts.
@@ -277,7 +278,11 @@ fn onRuntimeMessage(args: []const js.Value) void {
     unhover();
     const href = msg.getAlloc(?js.String, gpa, "href") catch null;
     defer if (href) |h| gpa.free(h);
-    if (href) |h| if (splitUrl(h)) |url| return setLocation(url.origin, url.path);
+    const load = msg.get(?bool, "load") catch null;
+    if (href) |h| if (splitUrl(h)) |url| {
+        if (load orelse false) network.navigated(url.path);
+        return setLocation(url.origin, url.path);
+    };
     _ = eval(call("location", .{}), onLocation);
 }
 
@@ -314,6 +319,7 @@ pub fn refresh() void {
     components.invalidate();
     routes.invalidate();
     stats.invalidate();
+    network.invalidate();
     zx.client.rerender();
 }
 
@@ -355,11 +361,11 @@ fn connectDevSocket() void {
     if (!isLocalHost()) return;
     const host = data.host;
     const url = if (std.mem.startsWith(u8, host, "https://"))
-        std.fmt.allocPrint(gpa, "wss://{s}/.well-known/_zx/devsocket", .{host[8..]})
+        gpa.print("wss://{s}/.well-known/_zx/devsocket", .{host[8..]})
     else if (std.mem.startsWith(u8, host, "http://"))
-        std.fmt.allocPrint(gpa, "ws://{s}/.well-known/_zx/devsocket", .{host[7..]})
+        gpa.print("ws://{s}/.well-known/_zx/devsocket", .{host[7..]})
     else
-        std.fmt.allocPrint(gpa, "ws://{s}/.well-known/_zx/devsocket", .{host});
+        gpa.print("ws://{s}/.well-known/_zx/devsocket", .{host});
     socket_url = url catch return;
     socket = .{ .io = zx.Io.default(), .allocator = gpa };
     const s = &socket.?;

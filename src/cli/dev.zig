@@ -308,6 +308,16 @@ fn runNative(ctx: CommandContext, args: anytype) !void {
             },
             .step_progress => |progress| {
                 if (!rebuilding_shown) continue;
+                dev_server.notify(.{ .type = .progress, .progress = .{
+                    .step = progress.step,
+                    .completed = progress.completed,
+                    .total = progress.total,
+                    .finished = if (progress.finished) |f| .{ .name = f.name, .status = switch (f.status) {
+                        .success => .success,
+                        .failure => .failure,
+                        .skipped => .skipped,
+                    }, .ms = f.duration_ms } else null,
+                } });
                 var status_buf: [256]u8 = undefined;
                 try status.updateMessage("{s}", .{build_status.formatStepProgress(&status_buf, build_label, progress)});
             },

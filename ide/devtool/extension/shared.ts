@@ -17,7 +17,7 @@ export type LogMessage = { type: 'zx-log'; source: string; level: 'info' | 'erro
 // the devtools page evaluates for it and forwards navigations.
 export type EvalRequest = { type: 'zx-eval'; tabId: number; expression: string };
 export type EvalResponse = { result?: unknown; error?: string };
-export type PanelNavigationMessage = { type: 'zx-panel-navigation'; tabId: number; href: string };
+export type PanelNavigationMessage = { type: 'zx-panel-navigation'; tabId: number; href: string; load?: boolean };
 
 // Forwards errors to the background worker, whose console stays open (Develop >
 // Web Extension Background Content in Safari) even when the panel or devtools page dies.

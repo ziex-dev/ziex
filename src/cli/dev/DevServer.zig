@@ -4,7 +4,7 @@
 ///
 /// Architecture:
 ///   Browser ──HTTP──► DevServer (outer_port, stays alive)
-///                         ├─ /.well-known/_zx/devsocket|devscript|open-in-editor|app → served here
+///                         ├─ /.well-known/_zx/devsocket|open-in-editor|app → served here
 ///                         ├─ /.well-known/_zx/devtool → rewrite + proxy with x-zx-devtool header
 ///                         └─ everything else    → proxy → app binary (inner_port)
 ///
@@ -23,11 +23,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const log = std.log.scoped(.devserver);
 
-/// Minimal HTML shell served when the inner app is not running (e.g. initial
-/// build errors). It includes the devscript so the browser can connect to the
-/// DevServer WebSocket and display the error overlay immediately.
+/// Served while the inner app is not running (first build, build errors)
 const ERROR_SHELL_HTML = @embedFile("errorshell.html");
-const DEVSCRIPT_JS = @embedFile("devscript.js");
 
 const DevServer = @This();
 
@@ -36,6 +33,10 @@ pub const Notification = struct {
     message: ?[]const u8 = null,
     diagnostics: ?[]const Diagnostic = null,
     files: ?[]const []const u8 = null,
+    progress: ?Progress = null,
+    steps: ?[]const Step = null,
+    duration_ms: ?u64 = null,
+    running: ?bool = null,
 
     pub const Type = enum {
         connected,
@@ -43,7 +44,22 @@ pub const Notification = struct {
         @"error",
         clear,
         building,
+        progress,
+        summary,
         asset_update,
+    };
+
+    pub const Progress = struct {
+        step: ?[]const u8 = null,
+        completed: u32,
+        total: u32,
+        finished: ?Step = null,
+    };
+
+    pub const Step = struct {
+        name: []const u8,
+        status: enum { success, failure, skipped },
+        ms: u64,
     };
 
     pub const Kind = enum {
@@ -95,6 +111,9 @@ event_queue: [EVENT_QUEUE_CAP]QueuedEvent = undefined,
 event_head: u32 = 0, // next write position
 event_tail: u32 = 0, // next read position
 sticky_state_json: ?[]u8 = null,
+build_steps: std.ArrayList(Notification.Step) = .empty,
+build_started: ?std.Io.Timestamp = null,
+build_ms: ?u64 = null,
 
 pub const Options = struct {
     io: std.Io,
@@ -164,6 +183,8 @@ pub fn deinit(ds: *DevServer) void {
     if (ds.sticky_state_json) |json| {
         ds.gpa.free(json);
     }
+    for (ds.build_steps.items) |step| ds.gpa.free(step.name);
+    ds.build_steps.deinit(ds.gpa);
 }
 
 /// Max times to try the next port when the preferred one is busy.
@@ -298,7 +319,57 @@ pub fn notify(ds: *DevServer, notification: Notification) void {
     defer ds.gpa.free(json);
 
     ds.updateStickyState(notification, json);
+    const finished = ds.updateBuildSteps(notification);
     ds.pushEvent(json);
+    if (finished) if (ds.summaryJson()) |summary| {
+        defer ds.gpa.free(summary);
+        ds.pushEvent(summary);
+    };
+}
+
+// Tracks the build's steps; true when this notification ended a build.
+fn updateBuildSteps(ds: *DevServer, notification: Notification) bool {
+    const io = ds.io;
+    ds.event_mutex.lockUncancelable(io);
+    defer ds.event_mutex.unlock(io);
+    switch (notification.type) {
+        .building => ds.startBuild(),
+        .progress => {
+            if (ds.build_started == null) ds.startBuild();
+            const step = (notification.progress orelse return false).finished orelse return false;
+            const name = ds.gpa.dupe(u8, step.name) catch return false;
+            ds.build_steps.append(ds.gpa, .{ .name = name, .status = step.status, .ms = step.ms }) catch ds.gpa.free(name);
+        },
+        .@"error", .clear, .reload, .asset_update => {
+            const started = ds.build_started orelse return false;
+            ds.build_ms = @intCast(@max(started.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds(), 0));
+            ds.build_started = null;
+            return true;
+        },
+        .connected, .summary => {},
+    }
+    return false;
+}
+
+fn startBuild(ds: *DevServer) void {
+    for (ds.build_steps.items) |step| ds.gpa.free(step.name);
+    ds.build_steps.clearRetainingCapacity();
+    ds.build_started = std.Io.Timestamp.now(ds.io, .awake);
+    ds.build_ms = null;
+}
+
+// `summary` for the current or last build; null before the first.
+fn summaryJson(ds: *DevServer) ?[]u8 {
+    const io = ds.io;
+    ds.event_mutex.lockUncancelable(io);
+    defer ds.event_mutex.unlock(io);
+    if (ds.build_started == null and ds.build_ms == null) return null;
+    return ds.gpa.print("{f}", .{Notification{
+        .type = .summary,
+        .steps = ds.build_steps.items,
+        .duration_ms = ds.build_ms,
+        .running = ds.build_started != null,
+    }}) catch null;
 }
 
 fn updateStickyState(ds: *DevServer, notification: Notification, json: []const u8) void {
@@ -307,7 +378,8 @@ fn updateStickyState(ds: *DevServer, notification: Notification, json: []const u
     defer ds.event_mutex.unlock(io);
 
     switch (notification.type) {
-        .building, .@"error" => {
+        .summary => {},
+        .building, .progress, .@"error" => {
             const duplicated = ds.gpa.dupe(u8, json) catch return;
             if (ds.sticky_state_json) |prev| ds.gpa.free(prev);
             ds.sticky_state_json = duplicated;
@@ -319,6 +391,108 @@ fn updateStickyState(ds: *DevServer, notification: Notification, json: []const u
             }
         },
     }
+}
+
+/// `ERROR_SHELL_HTML` with the current build state: its errors, or a spinner.
+fn errorShell(ds: *DevServer) ![]u8 {
+    const io = ds.io;
+    var arena: std.heap.ArenaAllocator = .init(ds.gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    var steps: []Notification.Step = &.{};
+    var elapsed_ms: ?u64 = null;
+    const sticky = blk: {
+        ds.event_mutex.lockUncancelable(io);
+        defer ds.event_mutex.unlock(io);
+        // Newest last; names are copied as the build may free them.
+        const recent = ds.build_steps.items[ds.build_steps.items.len -| shell_steps..];
+        steps = try a.alloc(Notification.Step, recent.len);
+        for (steps, recent) |*dst, src| dst.* = .{ .name = try a.dupe(u8, src.name), .status = src.status, .ms = src.ms };
+        if (ds.build_started) |started| elapsed_ms = @intCast(@max(started.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds(), 0));
+        break :blk if (ds.sticky_state_json) |json| try a.dupe(u8, json) else null;
+    };
+    const state: ?Notification = if (sticky) |json|
+        std.json.parseFromSliceLeaky(Notification, a, json, .{ .ignore_unknown_fields = true }) catch null
+    else
+        null;
+
+    var body: std.Io.Writer.Allocating = .init(a);
+    const w = &body.writer;
+    const diagnostics = if (state) |n| (if (n.type == .@"error") n.diagnostics orelse &.{} else &.{}) else &.{};
+    if (diagnostics.len == 0) {
+        const progress: ?Notification.Progress = if (state) |n| n.progress else null;
+        try w.writeAll("<div class=\"c\"><div class=\"b\"><div class=\"h\">" ++ shell_spinner ++ "<strong>Building</strong><span class=\"x\">");
+        if (elapsed_ms) |ms| try writeDuration(w, ms);
+        try w.writeAll("</span></div>");
+        if (progress) |p| {
+            const pct = if (p.total > 0) @as(f64, @floatFromInt(p.completed)) * 100 / @as(f64, @floatFromInt(p.total)) else 0;
+            try w.print("<div class=\"r\"><span class=\"n\">{f}</span><span class=\"x\">{d}/{d}</span></div><div class=\"p\"><div style=\"width:{d:.1}%\"></div></div>", .{
+                escapeHtml(p.step orelse "Starting"),
+                p.completed,
+                p.total,
+                pct,
+            });
+        } else {
+            try w.writeAll("<div class=\"r\"><span class=\"n\">Waiting for the first build step</span></div><div class=\"p\"><div></div></div>");
+        }
+        if (steps.len > 0) {
+            try w.writeAll("<div class=\"l\">");
+            var i = steps.len;
+            while (i > 0) {
+                i -= 1;
+                const step = steps[i];
+                const class = switch (step.status) {
+                    .failure => " red",
+                    .skipped => " x",
+                    .success => "",
+                };
+                try w.print("<div class=\"r\"><span class=\"n{s}\">{f}</span><span class=\"x\">", .{ class, escapeHtml(step.name) });
+                if (step.status == .skipped) try w.writeAll("skipped") else try writeDuration(w, step.ms);
+                try w.writeAll("</span></div>");
+            }
+            try w.writeAll("</div>");
+        }
+        try w.writeAll("</div></div>");
+    } else for (diagnostics) |d| {
+        try w.writeAll("<div class=\"e\">");
+        if (d.file.len > 0) try w.print("<div class=\"f\">{f}:{d}:{d}</div>", .{ escapeHtml(d.file), d.line, d.col });
+        try w.print("<div class=\"m\">{f}</div>", .{escapeHtml(d.message)});
+        if (d.source_html) |html| try w.print("<pre>{s}</pre>", .{html}) else if (d.source) |src| try w.print("<pre>{f}</pre>", .{escapeHtml(src)});
+        try w.writeAll("</div>");
+    }
+
+    const marker = "<!--zx-body-->";
+    const at = std.mem.find(u8, ERROR_SHELL_HTML, marker) orelse return error.NoMarker;
+    return std.mem.concat(ds.gpa, u8, &.{ ERROR_SHELL_HTML[0..at], body.written(), ERROR_SHELL_HTML[at + marker.len ..] });
+}
+
+// Finished steps the build shell lists.
+const shell_steps = 10;
+
+const shell_spinner = "<svg class=\"s\" width=\"14\" height=\"14\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"none\" stroke=\"#333\" stroke-width=\"2\"/><path d=\"M8 2a6 6 0 0 1 6 6\" fill=\"none\" stroke=\"#3b82f6\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>";
+
+fn writeDuration(w: *std.Io.Writer, ms: u64) !void {
+    if (ms < 1000) return w.print("{d}ms", .{ms});
+    return w.print("{d:.1}s", .{@as(f64, @floatFromInt(ms)) / 1000});
+}
+
+const EscapedHtml = struct {
+    text: []const u8,
+
+    pub fn format(self: EscapedHtml, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        for (self.text) |c| switch (c) {
+            '&' => try w.writeAll("&amp;"),
+            '<' => try w.writeAll("&lt;"),
+            '>' => try w.writeAll("&gt;"),
+            '"' => try w.writeAll("&quot;"),
+            else => try w.writeByte(c),
+        };
+    }
+};
+
+fn escapeHtml(text: []const u8) EscapedHtml {
+    return .{ .text = text };
 }
 
 /// Find a free OS-assigned port by briefly binding to port 0.
@@ -450,7 +624,7 @@ fn handleConnection(ds: *DevServer, stream: std.Io.net.Stream) void {
 const cors_headers = [_]http.Header{
     .{ .name = "Access-Control-Allow-Origin", .value = "*" },
     .{ .name = "Access-Control-Allow-Methods", .value = "GET, POST, OPTIONS" },
-    .{ .name = "Access-Control-Allow-Headers", .value = "Content-Type, x-zx-devtool, x-zx-devtool-include-native, x-zx-devtool-include-props, x-zx-devtool-include-attributes" },
+    .{ .name = "Access-Control-Allow-Headers", .value = "Content-Type, x-zx-devtool, x-zx-devtool-include-native, x-zx-devtool-include-props, x-zx-devtool-include-attributes, x-zx-devtool-trace, x-zx-devtool-since" },
     .{ .name = "Access-Control-Allow-Private-Network", .value = "true" },
 };
 
@@ -462,18 +636,6 @@ fn serveRequest(ds: *DevServer, req: *http.Server.Request, client_stream: std.Io
 
     // 1. Intercept system requests (dev server only)
     if (std.mem.startsWith(u8, target_path, "/.well-known/_zx/")) {
-        if (std.mem.eql(u8, target_path, "/.well-known/_zx/devscript.js")) {
-            log.debug("devscript matched: {s}", .{target});
-            try req.respond(DEVSCRIPT_JS, .{
-                .extra_headers = &.{
-                    .{ .name = "Content-Type", .value = "application/javascript" },
-                    .{ .name = "Cache-Control", .value = "no-cache" },
-                    .{ .name = "Connection", .value = "close" },
-                },
-            });
-            return;
-        }
-
         if (std.mem.eql(u8, target_path, "/.well-known/_zx/open-in-editor")) {
             log.debug("open-in-editor matched: {s}", .{target});
             if (req.head.method == .OPTIONS) {
@@ -564,10 +726,11 @@ fn serveRequest(ds: *DevServer, req: *http.Server.Request, client_stream: std.Io
     // This is because proxyToInner pipes raw streams.
     proxyToInner(ds, client_stream, req.head_buffer, buffered_extra, .{}) catch |err| {
         // If the inner app isn't running (build errors, first startup, etc.),
-        // serve a minimal HTML shell with the devscript embedded so the
-        // browser can connect to the WebSocket and display error overlays.
+        // serve the error shell: build state as HTML, refreshing until it is.
         log.debug("proxyToInner failed ({s}), serving error shell", .{@errorName(err)});
-        try req.respond(ERROR_SHELL_HTML, .{
+        const shell = ds.errorShell() catch try ds.gpa.dupe(u8, ERROR_SHELL_HTML);
+        defer ds.gpa.free(shell);
+        try req.respond(shell, .{
             .status = .service_unavailable,
             .extra_headers = &.{
                 .{ .name = "Content-Type", .value = "text/html; charset=utf-8" },
@@ -595,6 +758,20 @@ fn buildDevtoolProxyRewrite(allocator: Allocator, query: []const u8) !DevtoolPro
         });
         return .{
             .mode = "info",
+            .rewrite_target = try allocator.dupe(u8, "/"),
+            .extra_headers = headers,
+        };
+    }
+
+    if (queryParam(query, "telemetry") != null) {
+        var list: std.ArrayList(http.Header) = .empty;
+        errdefer list.deinit(allocator);
+        try list.append(allocator, .{ .name = "x-zx-devtool", .value = "telemetry" });
+        if (queryParam(query, "trace")) |v| try list.append(allocator, .{ .name = "x-zx-devtool-trace", .value = v });
+        if (queryParam(query, "since")) |v| try list.append(allocator, .{ .name = "x-zx-devtool-since", .value = v });
+        const headers = try list.toOwnedSlice(allocator);
+        return .{
+            .mode = "telemetry",
             .rewrite_target = try allocator.dupe(u8, "/"),
             .extra_headers = headers,
         };
@@ -749,6 +926,10 @@ fn serveWebSocket(ds: *DevServer, sock: *http.Server.WebSocket, stream: std.Io.n
     ds.event_mutex.unlock(io);
 
     if (sticky_snapshot) |json| {
+        defer ds.gpa.free(json);
+        try sock.writeMessage(json, .text);
+    }
+    if (ds.summaryJson()) |json| {
         defer ds.gpa.free(json);
         try sock.writeMessage(json, .text);
     }

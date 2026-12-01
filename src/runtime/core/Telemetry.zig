@@ -17,6 +17,8 @@ userdata: ?*anyopaque = null,
 vtable: *const VTable,
 
 pub const Console = @import("Telemetry/Console.zig");
+pub const Otlp = @import("Telemetry/Otlp.zig");
+pub const Fanout = @import("Telemetry/Fanout.zig");
 
 pub const VTable = struct {
     // Whether this exporter wants spans of `name`; false skips recording (and the clock).

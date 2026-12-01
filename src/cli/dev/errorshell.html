@@ -4,26 +4,92 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="zx-shell">
+    <!-- Without scripts, poll until the app is up. -->
+    <noscript><meta http-equiv="refresh" content="1"></noscript>
     <title>Ziex Dev</title>
     <style>
         body {
             margin: 0;
             background: #111;
             color: #aaa;
-            font-family: system-ui, sans-serif;
+            font-family: system-ui, sans-serif
+        }
+
+        .c {
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
             height: 100vh
         }
 
-        .c {
-            text-align: center
+        .s {
+            animation: _zx_spin 1s linear infinite;
+            flex-shrink: 0
         }
 
-        .s {
-            animation: _zx_spin 1.5s linear infinite;
-            margin-bottom: 16px
+        .b {
+            width: min(420px, calc(100vw - 32px));
+            padding: 14px 16px;
+            background: #141414;
+            border: 1px solid #262626;
+            border-radius: 10px;
+            font-size: 13px
+        }
+
+        .h {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            color: #e5e5e5
+        }
+
+        .h .x {
+            margin-left: auto
+        }
+
+        .r {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px
+        }
+
+        .n {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0
+        }
+
+        .x {
+            color: #737373;
+            flex-shrink: 0
+        }
+
+        .red {
+            color: #fca5a5
+        }
+
+        .p {
+            height: 4px;
+            margin: 8px 0 4px;
+            border-radius: 2px;
+            background: #222;
+            overflow: hidden
+        }
+
+        .p>div {
+            height: 100%;
+            background: #3b82f6
+        }
+
+        .l {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid #222;
+            font: 11px/1.7 ui-monospace, Menlo, monospace
         }
 
         @keyframes _zx_spin {
@@ -31,17 +97,87 @@
                 transform: rotate(360deg)
             }
         }
+
+        .e {
+            padding: 20px 24px;
+            border-bottom: 1px solid #262626
+        }
+
+        .f {
+            font: 13px ui-monospace, Menlo, monospace;
+            color: #3b82f6
+        }
+
+        .m {
+            margin: 10px 0;
+            font: 600 16px/1.5 ui-monospace, Menlo, monospace;
+            color: #fca5a5;
+            white-space: pre-wrap
+        }
+
+        pre {
+            margin: 0;
+            padding: 16px;
+            overflow-x: auto;
+            background: #0b0b0b;
+            border: 1px solid #262626;
+            border-radius: 8px;
+            font: 13px/1.7 ui-monospace, Menlo, monospace;
+            color: #d4d4d4
+        }
+
+        .zx-code-line {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 16px
+        }
+
+        .zx-code-line-error {
+            background: rgba(239, 68, 68, .1)
+        }
+
+        .zx-code-line-no {
+            color: #6b7280;
+            text-align: right;
+            min-width: 2.5rem
+        }
+
+        .zx-code-line-text {
+            white-space: pre
+        }
     </style>
 </head>
 
 <body>
-    <div class="c"><svg class="s" width="32" height="32" viewBox="0 0 16 16">
-            <circle cx="8" cy="8" r="6" fill="none" stroke="#333" stroke-width="2" />
-            <path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" />
-        </svg>
-        <div>Waiting for build...</div>
-    </div>
-    <script src="/.well-known/_zx/devscript.js"></script>
+    <!--zx-body-->
+    <!-- The app's own overlay can't run yet (its wasm may not exist), so the dev socket drives
+         this page: each build event re-renders it from the dev server, and once the app
+         answers instead of this shell, the page loads. -->
+    <script>
+        (() => {
+            let settling = 0;
+            const update = async () => {
+                try {
+                    const res = await fetch(location.href, { cache: 'no-store', headers: { Accept: 'text/html' } });
+                    const next = new DOMParser().parseFromString(await res.text(), 'text/html');
+                    if (!next.querySelector('meta[name="zx-shell"]')) return location.reload();
+                    document.body.replaceChildren(...next.body.childNodes);
+                } catch { }
+                // The build finished but the app isn't answering yet.
+                if (settling > 0) { settling--; setTimeout(update, 250); }
+            };
+            const connect = () => {
+                const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/.well-known/_zx/devsocket`);
+                ws.onmessage = (e) => {
+                    const { type } = JSON.parse(e.data);
+                    if (type === 'reload' || type === 'clear' || type === 'asset_update') settling = 120;
+                    update();
+                };
+                ws.onclose = () => setTimeout(() => { update(); connect(); }, 1000);
+            };
+            connect();
+        })();
+    </script>
 </body>
 
 </html>

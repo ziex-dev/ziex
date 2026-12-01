@@ -276,17 +276,6 @@ pub fn injectZxInjections(allocator: Allocator, io: std.Io, page: *Component, pa
     injections.inject(allocator, io, page, pathname);
 }
 
-/// Inject the DevServer client script (`/.well-known/_zx/devscript.js`) into `<body>`.
-pub fn injectDevScript(allocator: Allocator, io: std.Io, page: *Component) void {
-    const body_element = tree.getElementByName(page, allocator, io, .body) orelse return;
-    const attributes = allocator.alloc(zx.Element.Attribute, 1) catch return;
-    attributes[0] = .{ .name = "src", .value = "/.well-known/_zx/devscript.js" };
-    const script_element = Component{ .element = .{ .tag = .script, .attributes = attributes } };
-    tree.appendChild(body_element, allocator, script_element) catch {
-        allocator.free(attributes);
-    };
-}
-
 /// Check if streaming is enabled for a route.
 pub fn isStreamingEnabled(route: *const Route) bool {
     return route.rendering.stream;

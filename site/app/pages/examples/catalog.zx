@@ -25,6 +25,7 @@ pub const data = [_]SidebarProps.Section{
     .{ .title = "KV", .href = "/examples/kv", .tags = &.{ "zx.kv", "zx.State" } },
     .{ .title = "CRUD", .href = "/examples/crud", .tags = &.{ "zx.db", "zx.server.Event", experimental.label } },
     .{ .title = "Flags", .href = "/examples/flag", .tags = &.{ "zx.flag", "OpenFeature" } },
+    // .{ .title = "Telemetry", .href = "/examples/telemetry", .tags = &.{ "ctx.trace", "zx.db.traced", "OpenTelemetry" } },
     // .{ .title = "Database", .href = "/examples/db", .tags = &.{ "zx.db", "zx.db.row" } },
     // .{ .title = "DB (server)", .href = "/examples/sqlite/server", .tags = &.{ "zx.Db.Wasm", "D1", "zx.server.Event" } },
     // .{ .title = "Db.Postgres", .href = "/examples/postgres", .tags = &.{ "zx.Db.Postgres", "zx.server.Event" } },
