@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,8 +19,9 @@ function buildFixture(): Uint8Array | null {
     } catch {
         return null;
     }
-    // Real path: zig resolves the build root through symlinks like macOS's /var.
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "zx-db-")));
+    // Under the repo, so the path to pkg/db-sqlite stays relative (Windows temp is on another drive).
+    mkdirSync(join(repo, ".zig-cache"), { recursive: true });
+    const dir = mkdtempSync(join(repo, ".zig-cache", "zx-db-"));
     // Every source: zig loads each file an imported one imports, up to src/root.zig.
     const src = join(dir, "src");
     cpSync(join(repo, "src"), src, { recursive: true, filter: (f) => statSync(f).isDirectory() || f.endsWith(".zig") });
@@ -59,7 +60,11 @@ pub fn build(b: *std.Build) void {
         throw new Error((err as { stderr?: Buffer }).stderr?.toString() ?? String(err));
     }
     const out = join(dir, "zig-out/bin/db.wasm");
-    return existsSync(out) ? readFileSync(out) : null;
+    try {
+        return existsSync(out) ? readFileSync(out) : null;
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 }
 
 function mapStore() {
