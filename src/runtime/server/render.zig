@@ -2,10 +2,12 @@ const std = @import("std");
 const zx = @import("../../root.zig");
 const html_util = zx.util.html;
 
-// `$ZX(id, html, 1)` shows partial content; `$ZX(id, html)` replaces the placeholder.
-pub const streaming_bootstrap_script =
-    \\<script>window.$ZX=function(id,html,partial){var t=document.getElementById('__ZX_S-'+id);if(!t)return;if(partial){t.innerHTML=html;return}var d=document.createElement('div');d.innerHTML=html;while(d.firstChild)t.parentNode.insertBefore(d.firstChild,t);t.remove();}</script>
-;
+/// Applies streamed `<template for>` sections where the parser doesn't (Declarative
+/// Partial Updates): a template replaces its `<?start name=…>…<?end>` range, markers
+/// included. Natively applied templates never enter the DOM, so this never repeats them.
+/// See more: https://github.com/WICG/declarative-partial-updates
+/// This is still in development, but latest chrome already ships the feature we need natively
+pub const streaming_bootstrap_script = "<script>" ++ @embedFile("template_for.js") ++ "</script>";
 
 /// Async component collected during streaming
 pub const AsyncComponent = struct {
@@ -17,22 +19,16 @@ pub const AsyncComponent = struct {
     }
 };
 
+// `<template for="s-N">`; a partial one re-opens the range for the next update.
+// The trailing comment tells a streaming reader the template is complete.
 fn script(io: std.Io, allocator: std.mem.Allocator, id: u32, component: zx.Component, section: ?*Section, partial: bool) ![]const u8 {
-    var aw = std.Io.Writer.Allocating.init(allocator);
-    defer aw.deinit();
-    try render(component, &aw.writer, .{ .section = section, .io = io });
-
     var out = std.Io.Writer.Allocating.init(allocator);
     errdefer out.deinit();
-    try out.writer.print("<script>$ZX({d},`", .{id});
-    // Escape for a template literal.
-    for (aw.written()) |c| switch (c) {
-        '`' => try out.writer.writeAll("\\`"),
-        '\\' => try out.writer.writeAll("\\\\"),
-        '$' => try out.writer.writeAll("\\$"),
-        else => try out.writer.writeByte(c),
-    };
-    try out.writer.writeAll(if (partial) "`,1)</script>" else "`)</script>");
+    try out.writer.print("<template for=\"s-{d}\">", .{id});
+    if (partial) try out.writer.print("<?start name=\"s-{d}\">", .{id});
+    try render(component, &out.writer, .{ .section = section, .io = io });
+    if (partial) try out.writer.writeAll("<?end>");
+    try out.writer.writeAll("</template><!---->");
     return out.toOwnedSlice();
 }
 
@@ -230,19 +226,14 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
                 const async_id = options.async_counter.?.*;
                 options.async_counter.?.* += 1;
 
-                // Write placeholder div with fallback content
-                try writer.writeAll("<div id=\"__ZX_S-");
-                try writer.print("{d}", .{async_id});
-                try writer.writeAll("\">");
-
-                // Render fallback content if provided
+                // Range the section's `<template for="s-N">` replaces, holding the fallback.
+                try writer.print("<?start name=\"s-{d}\">", .{async_id});
                 if (elem.fallback) |fallback| {
                     try render(fallback.*, writer, .{
                         .escaping = options.escaping,
                     });
                 }
-
-                try writer.writeAll("</div>");
+                try writer.writeAll("<?end>");
 
                 // Collect for async rendering
                 const collector = options.async_components.?;

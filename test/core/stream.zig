@@ -53,7 +53,7 @@ test "partial flushes precede the final script" {
     render.streamAsync(io, &.{section(arena.allocator(), 7, 2, 60)}, &sink, Sink.write);
 
     try std.testing.expectEqualStrings(
-        "<script>$ZX(7,`0`,1)</script><script>$ZX(7,`1`,1)</script><script>$ZX(7,`done`)</script>",
+        "<template for=\"s-7\"><?start name=\"s-7\">0<?end></template><!----><template for=\"s-7\"><?start name=\"s-7\">1<?end></template><!----><template for=\"s-7\">done</template><!---->",
         sink.out.items,
     );
 }
@@ -66,7 +66,7 @@ test "rapid flushes are throttled" {
 
     render.streamAsync(io, &.{section(arena.allocator(), 1, 5, 0)}, &sink, Sink.write);
 
-    try std.testing.expectEqualStrings("<script>$ZX(1,`0`,1)</script><script>$ZX(1,`done`)</script>", sink.out.items);
+    try std.testing.expectEqualStrings("<template for=\"s-1\"><?start name=\"s-1\">0<?end></template><!----><template for=\"s-1\">done</template><!---->", sink.out.items);
 }
 
 test "sections render in parallel" {
@@ -80,7 +80,7 @@ test "sections render in parallel" {
     render.streamAsync(io, &.{ section(a, 0, 1, 150), section(a, 1, 1, 150), section(a, 2, 1, 150) }, &sink, Sink.write);
     const elapsed = start.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds();
 
-    for ([_][]const u8{ "$ZX(0,`done`)", "$ZX(1,`done`)", "$ZX(2,`done`)" }) |final| {
+    for ([_][]const u8{ "<template for=\"s-0\">done</template><!---->", "<template for=\"s-1\">done</template><!---->", "<template for=\"s-2\">done</template><!---->" }) |final| {
         try std.testing.expect(std.mem.find(u8, sink.out.items, final) != null);
     }
     try std.testing.expect(elapsed < 400);
