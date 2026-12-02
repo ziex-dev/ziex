@@ -43,7 +43,7 @@ pub fn build(b: *std.Build) !void {
             .build = .enabled,
         },
         .wasm = .{
-            .optimize = if (optimize == .debug) null else .small,
+            .optimize = if (optimize == .debug) null else .fast,
         },
     };
 
@@ -368,6 +368,7 @@ pub fn build(b: *std.Build) !void {
     for ([_][2][]const u8{
         .{ "app/pages/bench/react/react.tsx", "static/assets/bench" },
         .{ "app/pages/bench/table/reactjs/index.tsx", "static/assets/bench/table" },
+        .{ "app/pages/examples/virtual-list/react/index.tsx", "static/assets/examples/virtual-list" },
     }) |entry| {
         const react_bench = esbuild.addBuild(b, .{
             .name = "bench_react",

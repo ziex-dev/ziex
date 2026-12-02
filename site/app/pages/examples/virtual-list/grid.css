@@ -1,0 +1,108 @@
+.vg {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.vg-sort {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+.vg-stats {
+    color: var(--subtitle-color);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    gap: .35rem 1rem;
+}
+
+.vg-live {
+    color: var(--link-color);
+    font-weight: 600;
+    margin-left: auto;
+}
+
+.vg-grid {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.vg-row {
+    align-items: center;
+    box-sizing: border-box;
+    display: grid;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+    gap: .75rem;
+    grid-template-columns: 5.5rem minmax(8rem, 1.4fr) minmax(5rem, 1fr) 5.5rem 6.5rem;
+    height: 32px;
+    padding: 0 .75rem;
+    white-space: nowrap;
+}
+
+.vg-row > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.vg-head {
+    border-bottom: 1px solid var(--border-color);
+    color: var(--subtitle-color);
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.vg-odd {
+    background: var(--hover-bg);
+}
+
+.vg-id {
+    color: var(--subtitle-color);
+}
+
+.vg-num {
+    text-align: right;
+}
+
+.vg-scroll {
+    contain: strict;
+    height: 480px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.vg-window {
+    height: 480px;
+    overflow: hidden;
+    position: sticky;
+    top: 0;
+}
+
+.vg-status {
+    border-radius: 999px;
+    font-size: .7rem;
+    font-style: normal;
+    font-weight: 600;
+    padding: .1rem .45rem;
+}
+
+.vg-status-active { background: color-mix(in srgb, #22c55e 18%, transparent); color: #16a34a; }
+.vg-status-pending { background: color-mix(in srgb, #eab308 18%, transparent); color: #a16207; }
+.vg-status-paused { background: color-mix(in srgb, #64748b 18%, transparent); color: #64748b; }
+.vg-status-churned { background: color-mix(in srgb, #ef4444 18%, transparent); color: #dc2626; }
+
+@media (max-width: 640px) {
+    .vg-row {
+        grid-template-columns: 4.5rem 1fr 6rem;
+    }
+
+    .vg-row > span:nth-child(3),
+    .vg-row > span:nth-child(4) {
+        display: none;
+    }
+}

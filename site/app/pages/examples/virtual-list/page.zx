@@ -1,0 +1,217 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Virtual List"><a href="/examples/virtual-list/react">Compare with React</a>.</Header>
+            <VirtualGrid @client />
+            <style @escaping={.none}>{@embedFile("grid.css")}</style>
+        </main>
+    );
+}
+
+const row_count: u32 = 1_000_000 * 2;
+const dom_rows: u32 = 2000;
+const row_h: u32 = 32;
+const viewport_h: u32 = 480;
+
+const spacer_px: f64 = 8_000_000;
+const scroll_scale: f64 = (@as(f64, row_count * row_h) - viewport_h) / (spacer_px - viewport_h);
+
+const Sort = enum { id, amount_asc, amount_desc };
+
+pub fn VirtualGrid(ctx: *zx.ComponentContext) zx.Component {
+    const sort = ctx.state(Sort, .id);
+    const sort_ms = ctx.state(f64, -1);
+    const tick = ctx.state(u32, 0);
+    startLoop(tick);
+
+    const virtual_top = scroll_px * scroll_scale;
+    const first: u32 = @intFromFloat(virtual_top / row_h);
+    const start = @min(first -| (dom_rows - viewport_h / row_h) / 2, row_count - dom_rows);
+    const end = start + dom_rows;
+    const shift = @as(f64, @floatFromInt(start * row_h)) - virtual_top;
+
+    return (
+        <div @allocator={ctx.allocator} class="vg">
+            <div class="vg-sort" role="group" aria-label="Sort">
+                {for (std.enums.values(Sort)) |s| (
+                    <button class={if (sort.get() == s) "demo-button demo-button-primary" else "demo-button"} value={@tagName(s)} onclick={ctx.bind(onSort)}>{sortLabel(s)}</button>
+                )}
+            </div>
+
+            <div class="vg-stats">
+                <span>{row_count} rows · {dom_rows} in DOM · from #{first + 1}</span>
+                {if (sort_ms.get() >= 0) (<span>{ctx.allocator.print("sort {d:.1}ms", .{sort_ms.get()}) catch ""}</span>)}
+                <output id="vg-meter" class="vg-live"></output>
+            </div>
+
+            <div class="vg-grid">
+                <div class="vg-row vg-head">
+                    <span>#</span>
+                    <span>Name</span>
+                    <span>City</span>
+                    <span>Status</span>
+                    <span class="vg-num">Amount</span>
+                </div>
+                <div class="vg-scroll" onscroll={ctx.bind(onScroll)}>
+                    <div style={ctx.allocator.print("height: {d}px", .{spacer_px}) catch ""}>
+                        <div class="vg-window">
+                            <div style={ctx.allocator.print("transform: translateY({d:.2}px)", .{shift}) catch ""}>
+                                {for (start..end) |pos| (<Row index={rowAt(@intCast(pos))} tick={tick.get()} />)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const RowProps = struct { index: u32, tick: u32 };
+
+fn Row(allocator: zx.Allocator, props: RowProps) zx.Component {
+    const h = hash(props.index);
+    const c = liveCents(h, props.tick);
+    const status = statuses[(h >> 12) & 3];
+
+    return (
+        <div @allocator={allocator} class={if (props.index % 2 == 0) "vg-row" else "vg-row vg-odd"}>
+            <span class="vg-id">{props.index + 1}</span>
+            <span>{first_names[h & 15]} {last_names[(h >> 4) & 15]}</span>
+            <span>{cities[(h >> 8) % cities.len]}</span>
+            <span><i class={allocator.print("vg-status vg-status-{s}", .{status}) catch ""}>{status}</i></span>
+            <span class="vg-num">{allocator.print("${d}.{d:0>2}", .{ c / 100, c % 100 }) catch ""}</span>
+        </div>
+    );
+}
+
+fn sortLabel(s: Sort) []const u8 {
+    return switch (s) {
+        .id => "By ID",
+        .amount_asc => "Amount ↑",
+        .amount_desc => "Amount ↓",
+    };
+}
+
+// Data: every field derives from a hash of the row index.
+
+const first_names = [_][]const u8{ "Ada", "Linus", "Grace", "Ken", "Barbara", "Dennis", "Margaret", "Alan", "Frances", "Edsger", "Radia", "Niklaus", "Hedy", "Donald", "Katherine", "Bjarne" };
+const last_names = [_][]const u8{ "Lovelace", "Torvalds", "Hopper", "Thompson", "Liskov", "Ritchie", "Hamilton", "Turing", "Allen", "Dijkstra", "Perlman", "Wirth", "Lamarr", "Knuth", "Johnson", "Stroustrup" };
+const cities = [_][]const u8{ "Dhaka", "Berlin", "Tokyo", "Lagos", "Lima", "Oslo", "Austin", "Seoul", "Nairobi", "Lisbon", "Hanoi", "Toronto" };
+const statuses = [_][]const u8{ "active", "pending", "paused", "churned" };
+
+fn hash(i: u32) u32 {
+    var x = i +% 0x9e3779b9;
+    x = (x ^ (x >> 16)) *% 0x85ebca6b;
+    x = (x ^ (x >> 13)) *% 0xc2b2ae35;
+    return x ^ (x >> 16);
+}
+
+fn liveCents(h: u32, tick: u32) u32 {
+    const step: u64 = ((h >> 20) & 255) + 1;
+    return @intCast((h % 1_000_000 + tick * step) % 1_000_000);
+}
+
+var keys: []u64 = &.{};
+var order: []u32 = &.{};
+
+fn rowAt(pos: u32) u32 {
+    return if (order.len > 0) order[pos] else pos;
+}
+
+fn sortRows(sort: Sort) !void {
+    if (keys.len == 0) {
+        keys = try zx.allocator.alloc(u64, row_count);
+        order = try zx.allocator.alloc(u32, row_count);
+    }
+    for (keys, 0..) |*k, i| {
+        const id: u32 = @intCast(i);
+        const amount: u64 = hash(id) % 1_000_000;
+        k.* = switch (sort) {
+            .id => id,
+            .amount_asc => amount << 32 | id,
+            .amount_desc => (999_999 - amount) << 32 | id,
+        };
+    }
+    std.mem.sortUnstable(u64, keys, {}, std.sort.asc(u64));
+    for (order, keys) |*o, k| o.* = @truncate(k);
+}
+
+fn onSort(e: *zx.client.Event.Stateful) void {
+    const sort = e.state(Sort);
+    const sort_ms = e.state(f64);
+    const next = std.meta.stringToEnum(Sort, e.value() orelse return) orelse return;
+    const t0 = now();
+    sortRows(next) catch return;
+    sort_ms.set(now() - t0);
+    sort.set(next);
+}
+
+var scroll_px: f64 = 0;
+var tick_state: ?*zx.State(u32) = null;
+
+fn onScroll(e: *zx.client.Event.Stateful) void {
+    const el = e.currentTarget() orelse return;
+    defer el.deinit();
+    scroll_px = el.get(f64, "scrollTop") catch return;
+}
+
+fn startLoop(tick: *zx.State(u32)) void {
+    if (!zx.platform.isClient() or tick_state != null) return;
+    tick_state = tick;
+    meter.start = now();
+    requestFrame();
+}
+
+fn requestFrame() void {
+    _ = web.window().requestAnimationFrame(.fromFn(onFrame, .{ .once = true }));
+}
+
+fn onFrame(_: []const zx.client.js.Value) void {
+    const tick = tick_state.?;
+    const t0 = now();
+    tick.set(tick.get() +% 1);
+    meter.frame(t0, now() - t0);
+    requestFrame();
+}
+
+var meter: struct {
+    start: f64 = 0,
+    last: f64 = 0,
+    frames: u32 = 0,
+    worst: f64 = 0,
+    render_sum: f64 = 0,
+    render_max: f64 = 0,
+
+    fn frame(m: *@This(), t: f64, render: f64) void {
+        if (m.last > 0) m.worst = @max(m.worst, t - m.last);
+        m.last = t;
+        m.frames += 1;
+        m.render_sum += render;
+        m.render_max = @max(m.render_max, render);
+        if (t - m.start < 500) return;
+
+        var buf: [96]u8 = undefined;
+        const n: f64 = @floatFromInt(m.frames);
+        const text = std.fmt.bufPrint(&buf, "{d:.0} fps · worst frame {d:.1}ms · render {d:.2}ms avg, {d:.2}ms max", .{
+            n * 1000 / (t - m.start), m.worst, m.render_sum / n, m.render_max,
+        }) catch return;
+        const doc = web.document();
+        defer doc.deinit();
+        if (doc.getElementById("vg-meter")) |el| {
+            defer el.deinit();
+            el.setTextContent(text);
+        }
+        m.* = .{ .start = t, .last = t };
+    }
+} = .{};
+
+fn now() f64 {
+    const perf = web.window().performance();
+    defer perf.deinit();
+    return perf.now();
+}
+
+const web = zx.client.web;
+const zx = @import("zx");
+const std = @import("std");
+const Header = @import("../header.zx").Header;

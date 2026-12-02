@@ -1,0 +1,13 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Virtual List (React)"><a href="/examples/virtual-list">See the Ziex version</a>.</Header>
+            <div id="vg-root"></div>
+            <script type="module" src="/assets/examples/virtual-list/index.js"></script>
+            <style @escaping={.none}>{@embedFile("../grid.css")}</style>
+        </main>
+    );
+}
+
+const zx = @import("zx");
+const Header = @import("../../header.zx").Header;
