@@ -27,7 +27,7 @@ COPY . .
 RUN bun run build
 
 # Production image, copy all the files and run next
-FROM base AS runner
+FROM oven/bun:1.3.10-slim AS runner
 
 # Install curl for health checks
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*

@@ -1,7 +1,7 @@
-FROM rust:1.96.0-alpine AS builder
+FROM rust:1.96.0-bookworm AS builder
 ENV CARGO_BUILD_LOCKED=1
 
-RUN apk update && apk add --no-cache bash curl npm libc-dev binaryen
+RUN apt-get update && apt-get install -y --no-install-recommends npm binaryen
 RUN npm install -g sass
 RUN curl --proto '=https' --tlsv1.3 -LsSf https://github.com/leptos-rs/cargo-leptos/releases/latest/download/cargo-leptos-installer.sh | sh
 RUN rustup target add wasm32-unknown-unknown
@@ -13,7 +13,8 @@ COPY Cargo.lock Cargo.lock
 
 RUN cargo leptos build --release -vv
 
-FROM alpine:3.22.2 AS runner
+FROM debian:bookworm-slim AS runner
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY --from=builder /work/target/release/leptos-ssr /app/

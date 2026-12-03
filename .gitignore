@@ -11,6 +11,7 @@ tmp
 test/data/assets/
 test/data/**/*.zxcache
 bench/result.csv
+bench/syscalls.txt
 
 # macOS
 .DS_Store

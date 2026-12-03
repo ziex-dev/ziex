@@ -17,7 +17,8 @@ COPY . .
 ENV NODE_ENV=production
 RUN bun run build
 
-FROM base AS release
+FROM oven/bun:1.3.10-slim AS release
+WORKDIR /usr/src/app
 
 # Install curl for health checks
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*

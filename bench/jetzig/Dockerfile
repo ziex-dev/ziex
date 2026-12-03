@@ -1,7 +1,8 @@
-FROM alpine:3.22.2 AS build
+FROM debian:bookworm-slim AS build
 
 # Setup Zig
 ARG ZIG_VER=0.15.2
+RUN apt-get update && apt-get install -y --no-install-recommends wget ca-certificates xz-utils
 RUN wget https://ziglang.org/download/${ZIG_VER}/zig-$(uname -m)-linux-${ZIG_VER}.tar.xz && \
     tar -xf zig-*.tar.xz && \
     rm zig-*.tar.xz && \
@@ -18,7 +19,8 @@ COPY src/ ./src/
 RUN zig build -Doptimize=ReleaseFast -Dcpu=baseline
 
 # Run the app
-FROM alpine:3.22.2
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /build/zig-out/bin/jetzig-demo /app/jetzig-demo
 ENTRYPOINT ["/app/jetzig-demo", "-b", "0.0.0.0", "-p", "3000"]

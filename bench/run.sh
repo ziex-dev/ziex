@@ -36,10 +36,13 @@ else
 fi
 
 MEASURE_BUILD_TIME=false
+MEASURE_SYSCALLS=true
 ARGS=()
 for arg in "$@"; do
   if [ "$arg" = "--build-time" ]; then
     MEASURE_BUILD_TIME=true
+  elif [ "$arg" = "--no-syscalls" ]; then
+    MEASURE_SYSCALLS=false
   else
     ARGS+=("$arg")
   fi
@@ -138,7 +141,8 @@ get_binary_size_mb() {
   awk "BEGIN {printf \"%.1f\", $bytes / 1048576}"
 }
 
-echo "framework,idle_mb,peak_mb,build_time_s,image_mb,binary_mb,cold_start_ms,cpu_avg_pct,cpu_peak_pct,rps,p50_ms,p99_ms" > "$RESULTS_FILE"
+echo "framework,idle_mb,peak_mb,build_time_s,image_mb,binary_mb,cold_start_ms,cpu_avg_pct,cpu_peak_pct,rps,p50_ms,p99_ms,cpu_us_req,syscalls_req" > "$RESULTS_FILE"
+SYSCALLS_FILE="syscalls.txt"
 
 
 # ─── Config (from benchfig.zon) ───────────────────────────────────────────────
@@ -240,6 +244,7 @@ echo ""
 # Peak CPU = max sampled delta(usage_usec) over short intervals during the benchmark
 echo "▸ Measuring req/s + CPU..."
 PEAK_MEM_LIST=()
+CPU_US_REQ_LIST=()
 CPU_AVG_LIST=()
 CPU_PEAK_LIST=()
 BENCH_RESULTS_LIST=()
@@ -301,6 +306,7 @@ for fw in "${FRAMEWORKS[@]}"; do
     else printf \"0\";
   }")
   CPU_AVG_LIST+=("${cpu_avg:-0}")
+  CPU_US_REQ_LIST+=("$(awk "BEGIN {printf \"%.1f\", ($cpu_after - $cpu_before) / ($REQUESTS * $RUNS)}")")
 
   # Read true peak memory from cgroup (kernel-tracked, no sampling needed)
   if [ -n "$cid" ]; then
@@ -315,6 +321,42 @@ for fw in "${FRAMEWORKS[@]}"; do
   result_line=$(tail -1 /tmp/bench_result_${fw}.csv)
   BENCH_RESULTS_LIST+=("$result_line")
 done
+
+
+# Syscalls per request: separate pass under strace, since tracing slows the server.
+# Attaches to every process in the container's PID namespace.
+SYSCALLS_REQ_LIST=()
+if [ "$MEASURE_SYSCALLS" = true ]; then
+  echo "▸ Measuring syscalls/req (strace, $REQUESTS requests)..."
+  docker build -q -t ziex_bench-strace - > /dev/null <<'EOF'
+FROM debian:stable-slim
+RUN apt-get update && apt-get install -y --no-install-recommends strace
+EOF
+  : > "$SYSCALLS_FILE"
+  for fw in "${FRAMEWORKS[@]}"; do
+    cid=$(docker compose ps -q "$fw")
+    tracer="ziex_bench-strace-$fw"
+    docker rm -f "$tracer" > /dev/null 2>&1 || true
+    docker run -d --name "$tracer" --pid "container:$cid" --cap-add SYS_PTRACE \
+      --security-opt seccomp=unconfined ziex_bench-strace sh -c \
+      'exec strace -c -f $(for p in /proc/[0-9]*; do p=${p#/proc/}; [ "$p" != $$ ] && echo -p $p; done)' > /dev/null
+    sleep 1
+    docker exec "$BENCH_CONTAINER" oha --no-tui -n "$REQUESTS" -c "$CONCURRENCY" "http://$fw:3000/$ENDPOINT" > /dev/null 2>&1
+    docker kill --signal INT "$tracer" > /dev/null
+    docker wait "$tracer" > /dev/null
+    table=$(docker logs "$tracer" 2>&1 | grep -v '^strace: ')
+    docker rm -f "$tracer" > /dev/null
+    total=$(awk '$NF == "total" {print $4}' <<< "$table")
+    per_req=$(awk -v t="${total:-0}" -v n="$REQUESTS" 'BEGIN {printf "%.1f", t / n}')
+    SYSCALLS_REQ_LIST+=("$per_req")
+    echo "  $fw: $per_req syscalls/req"
+    awk -v n="$REQUESTS" '$1 ~ /^[0-9.]+$/ && $NF != "total" {
+      printf "    %-16s %6.2f/req  %5.1f%% time\n", $NF, $4 / n, $1
+    }' <<< "$table" | head -6
+    { echo "## $fw ($REQUESTS requests, $CONCURRENCY connections)"; echo "$table"; echo; } >> "$SYSCALLS_FILE"
+  done
+  echo ""
+fi
 
 
 # Cold start
@@ -353,8 +395,10 @@ for i in "${!FRAMEWORKS[@]}"; do
   cold_ms="${COLD_START_LIST[$i]:-0}"
   cpu_avg="${CPU_AVG_LIST[$i]:-0}"
   cpu_peak="${CPU_PEAK_LIST[$i]:-0}"
+  cpu_us_req="${CPU_US_REQ_LIST[$i]:-0}"
+  syscalls_req="${SYSCALLS_REQ_LIST[$i]:-0}"
   IFS=',' read -r _ rps p50 p99 <<< "${BENCH_RESULTS_LIST[$i]}"
-  echo "$fw,$idle,$peak,$build_time,$img_mb,$bin_mb,$cold_ms,$cpu_avg,$cpu_peak,$rps,$p50,$p99" >> "$RESULTS_FILE"
+  echo "$fw,$idle,$peak,$build_time,$img_mb,$bin_mb,$cold_ms,$cpu_avg,$cpu_peak,$rps,$p50,$p99,$cpu_us_req,$syscalls_req" >> "$RESULTS_FILE"
 done
 
 # Stop all services
@@ -363,12 +407,12 @@ docker compose stop "${FRAMEWORKS[@]}" > /dev/null 2>&1
 # Pretty summary output from 
 echo -e "\033[2m───────────────────────────────────────────────────────────────────────\033[0m"
 echo ""
-printf '%-12s %9s %10s %10s %9s %9s %8s %8s %8s %8s %8s %10s\n' \
-  "Framework" "Req/s" "P50" "P99" "Idle" "Peak" "Image" "Binary" "Cold" "AvgCPU" "PkCPU" "Build"
-tail -n +2 "$RESULTS_FILE" | while IFS=',' read -r fw idle peak build_time img_mb bin_mb cold_ms cpu_avg cpu_peak rps p50 p99; do
+printf '%-12s %9s %10s %10s %9s %9s %8s %8s %8s %8s %8s %10s %10s %9s\n' \
+  "Framework" "Req/s" "P50" "P99" "Idle" "Peak" "Image" "Binary" "Cold" "AvgCPU" "PkCPU" "Build" "CPU/req" "Sys/req"
+tail -n +2 "$RESULTS_FILE" | while IFS=',' read -r fw idle peak build_time img_mb bin_mb cold_ms cpu_avg cpu_peak rps p50 p99 cpu_us_req syscalls_req; do
   label=$(get_label "$fw")
-  printf '  %-12s %9.0f %8.2f ms %8.2f ms %6s MB %6s MB %6s MB %5s MB %6sms %6s%% %6s%% %8ss\n' \
-    "$label" "$rps" "$p50" "$p99" "$idle" "$peak" "$img_mb" "$bin_mb" "$cold_ms" "$cpu_avg" "$cpu_peak" "$build_time"
+  printf '  %-12s %9.0f %8.2f ms %8.2f ms %6s MB %6s MB %6s MB %5s MB %6sms %6s%% %6s%% %8ss %7s us %9s\n' \
+    "$label" "$rps" "$p50" "$p99" "$idle" "$peak" "$img_mb" "$bin_mb" "$cold_ms" "$cpu_avg" "$cpu_peak" "$build_time" "$cpu_us_req" "$syscalls_req"
 done
 
 echo ""

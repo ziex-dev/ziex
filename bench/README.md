@@ -20,4 +20,5 @@ bash run.sh
 bash run.sh ziex
 ```
 
-Results are written to `result.csv`.
+Results are written to `result.csv`. A separate pass under strace counts syscalls per
+request (`--no-syscalls` skips it); full per-framework tables go to `syscalls.txt`.

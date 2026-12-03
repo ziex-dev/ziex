@@ -139,9 +139,9 @@ jobs:
           {
             echo "## Benchmark Results"
             echo ""
-            echo "| Framework | Req/s | P50 (ms) | P99 (ms) | Idle (MB) | Peak (MB) | Image (MB) | Binary (MB) | Cold Start (ms) | Avg CPU (%) | Peak CPU (%) | Build (s) |"
-            echo "|-----------|------:|---------:|---------:|----------:|----------:|-----------:|------------:|----------------:|------------:|-------------:|----------:|"
-            tail -n +2 bench/result.csv | while IFS=',' read -r fw idle peak build_time img_mb bin_mb cold_ms cpu_avg cpu_peak rps p50 p99; do
+            echo "| Framework | Req/s | P50 (ms) | P99 (ms) | Idle (MB) | Peak (MB) | Image (MB) | Binary (MB) | Cold Start (ms) | Avg CPU (%) | Peak CPU (%) | Build (s) | CPU (us/req) | Syscalls/req |"
+            echo "|-----------|------:|---------:|---------:|----------:|----------:|-----------:|------------:|----------------:|------------:|-------------:|----------:|-------------:|-------------:|"
+            tail -n +2 bench/result.csv | while IFS=',' read -r fw idle peak build_time img_mb bin_mb cold_ms cpu_avg cpu_peak rps p50 p99 cpu_us_req syscalls_req; do
               case "$fw" in
                 ziex) label="Ziex" ;;
                 jetzig) label="Jetzig" ;;
@@ -151,7 +151,7 @@ jobs:
                 nextjs) label="Next.js" ;;
                 *) label="$fw" ;;
               esac
-              printf "| %s | %.0f | %.2f | %.2f | %.1f | %.1f | %.0f | %s | %.0f | %.1f | %.1f | %.0f |\n" \
-                "$label" "$rps" "$p50" "$p99" "$idle" "$peak" "$img_mb" "$bin_mb" "$cold_ms" "$cpu_avg" "$cpu_peak" "$build_time"
+              printf "| %s | %.0f | %.2f | %.2f | %.1f | %.1f | %.0f | %s | %.0f | %.1f | %.1f | %.0f | %s | %s |\n" \
+                "$label" "$rps" "$p50" "$p99" "$idle" "$peak" "$img_mb" "$bin_mb" "$cold_ms" "$cpu_avg" "$cpu_peak" "$build_time" "${cpu_us_req:-0}" "${syscalls_req:-0}"
             done
           } >> $GITHUB_STEP_SUMMARY
