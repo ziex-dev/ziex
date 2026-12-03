@@ -41,7 +41,7 @@ pub const ServerConfig = struct {
         count: ?u16 = null,
         /// Pending jobs before accept/enqueue applies backpressure.
         backlog: u32 = 500,
-        buffer_size: usize = 32_768,
+        buffer_size: usize = 2 * 1024 * 1024,
     };
 
     pub const Worker = struct {
