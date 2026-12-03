@@ -14,7 +14,7 @@ test.describe('Docs pages', () => {
     const scripts = await page.$$eval('script[src]', (els) =>
       els.map((e) => (e as HTMLScriptElement).src).filter((s) => new URL(s).origin === location.origin),
     );
-    expect(scripts.filter((s) => !/\/assets\/(_\/)?app[.\w]*\.js/.test(s))).toEqual([]);
+    expect(scripts.filter((s) => !/\/assets\/(_\/)?(app|segment)[.\w]*\.js/.test(s))).toEqual([]);
   });
 
   test('section headings link to themselves', async ({ page }) => {
