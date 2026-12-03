@@ -65,7 +65,7 @@ pub fn CaptureCollision(allocator: zx.Allocator) zx.Component {
             .allocator = allocator,
             .children = _zx1.chs(.{
                 _zx1_for_blk_0: {
-                    const __zx1_children_0 = _zx1.getAlloc().alloc(@import("zx").Component, values.len) catch unreachable;
+                    const __zx1_children_0 = _zx1.chsN(values.len);
                     for (values, 0..) |_zx, _zx1_i_0| {
                         __zx1_children_0[_zx1_i_0] = _zx1.ele(
                             .span,
@@ -122,7 +122,7 @@ pub fn NestedCollision(allocator: zx.Allocator) zx.Component {
                     },
                 ),
                 _zx4_for_blk_2: {
-                    const __zx4_children_2 = _zx4.getAlloc().alloc(@import("zx").Component, items.len) catch unreachable;
+                    const __zx4_children_2 = _zx4.chsN(items.len);
                     for (items, 0..) |item, _zx4_i_2| {
                         __zx4_children_2[_zx4_i_2] = _zx4.ele(
                             .span,
@@ -176,7 +176,7 @@ pub fn ForHelperCollision(allocator: zx.Allocator) zx.Component {
             .allocator = allocator,
             .children = _zx4.chs(.{
                 _zx4_for_blk_4: {
-                    const __zx4_children_4 = _zx4.getAlloc().alloc(@import("zx").Component, items.len) catch unreachable;
+                    const __zx4_children_4 = _zx4.chsN(items.len);
                     for (items, 0..) |item, _zx4_i_4| {
                         __zx4_children_4[_zx4_i_4] = _zx4.ele(
                             .span,

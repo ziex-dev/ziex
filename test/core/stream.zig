@@ -50,7 +50,7 @@ test "partial flushes precede the final script" {
     var sink: Sink = .{};
     defer sink.deinit();
 
-    render.streamAsync(io, &.{section(arena.allocator(), 7, 2, 60)}, &sink, Sink.write);
+    render.streamAsync(io, gpa, &.{section(arena.allocator(), 7, 2, 60)}, &sink, Sink.write);
 
     try std.testing.expectEqualStrings(
         "<template for=\"s-7\"><?start name=\"s-7\">0<?end></template><!----><template for=\"s-7\"><?start name=\"s-7\">1<?end></template><!----><template for=\"s-7\">done</template><!---->",
@@ -64,7 +64,7 @@ test "rapid flushes are throttled" {
     var sink: Sink = .{};
     defer sink.deinit();
 
-    render.streamAsync(io, &.{section(arena.allocator(), 1, 5, 0)}, &sink, Sink.write);
+    render.streamAsync(io, gpa, &.{section(arena.allocator(), 1, 5, 0)}, &sink, Sink.write);
 
     try std.testing.expectEqualStrings("<template for=\"s-1\"><?start name=\"s-1\">0<?end></template><!----><template for=\"s-1\">done</template><!---->", sink.out.items);
 }
@@ -77,7 +77,7 @@ test "sections render in parallel" {
 
     const a = arena.allocator();
     const start = std.Io.Timestamp.now(io, .awake);
-    render.streamAsync(io, &.{ section(a, 0, 1, 150), section(a, 1, 1, 150), section(a, 2, 1, 150) }, &sink, Sink.write);
+    render.streamAsync(io, gpa, &.{ section(a, 0, 1, 150), section(a, 1, 1, 150), section(a, 2, 1, 150) }, &sink, Sink.write);
     const elapsed = start.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds();
 
     for ([_][]const u8{ "<template for=\"s-0\">done</template><!---->", "<template for=\"s-1\">done</template><!---->", "<template for=\"s-2\">done</template><!---->" }) |final| {
@@ -92,7 +92,7 @@ test "a failed write stops further output" {
     var sink: Sink = .{ .fail = true };
     defer sink.deinit();
 
-    render.streamAsync(io, &.{section(arena.allocator(), 3, 3, 60)}, &sink, Sink.write);
+    render.streamAsync(io, gpa, &.{section(arena.allocator(), 3, 3, 60)}, &sink, Sink.write);
 
     try std.testing.expectEqual(@as(usize, 1), sink.writes);
 }
@@ -135,7 +135,7 @@ test "async sections hand the stream io to component contexts" {
     defer sink.deinit();
     seen_io = null;
 
-    render.streamAsync(io, &.{.{ .id = 0, .component = x.cmp(IoProbe, .{}, .{}, .{}) }}, &sink, Sink.write);
+    render.streamAsync(io, gpa, &.{.{ .id = 0, .component = x.cmp(IoProbe, .{}, .{}, .{}) }}, &sink, Sink.write);
     try std.testing.expectEqual(io.userdata, seen_io.?.userdata);
 }
 

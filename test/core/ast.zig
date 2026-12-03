@@ -379,6 +379,16 @@ test "component_zx_collision" {
     try test_render("component/zx_collision", @import("./../data/component/zx_collision.zig").Page);
 }
 
+test "component_comptime" {
+    try test_transpile("component/comptime");
+    try test_render("component/comptime", @import("./../data/component/comptime.zig").Page);
+}
+
+test "component_comptime_page" {
+    try test_transpile("component/comptime_page");
+    try test_render("component/comptime_page", @import("./../data/component/comptime_page.zig").Page);
+}
+
 test "component_optional" {
     try test_transpile("component/optional");
     try test_render("component/optional", @import("./../data/component/optional.zig").Page);

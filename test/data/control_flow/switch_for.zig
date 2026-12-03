@@ -10,7 +10,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 switch (user_type) {
                     .admin => _zx_for_blk_0: {
-                        const __zx_children_0 = _zx.getAlloc().alloc(@import("zx").Component, admin_users.len) catch unreachable;
+                        const __zx_children_0 = _zx.chsN(admin_users.len);
                         for (admin_users, 0..) |name, _zx_i_0| {
                             __zx_children_0[_zx_i_0] = _zx.ele(
                                 .p,
@@ -39,7 +39,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
                         break :_zx_for_blk_0 _zx.ele(.fragment, .{ .children = __zx_children_0 });
                     },
                     .member => _zx_for_blk_1: {
-                        const __zx_children_1 = _zx.getAlloc().alloc(@import("zx").Component, member_users.len) catch unreachable;
+                        const __zx_children_1 = _zx.chsN(member_users.len);
                         for (member_users, 0..) |name, _zx_i_1| {
                             __zx_children_1[_zx_i_1] = _zx.ele(
                                 .p,

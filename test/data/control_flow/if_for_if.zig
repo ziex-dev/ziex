@@ -13,7 +13,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
                     .{
                         .children = _zx.chs(.{
                             _zx_for_blk_0: {
-                                const __zx_children_0 = _zx.getAlloc().alloc(@import("zx").Component, items.len) catch unreachable;
+                                const __zx_children_0 = _zx.chsN(items.len);
                                 for (items, 0..) |item, _zx_i_0| {
                                     __zx_children_0[_zx_i_0] = _zx.ele(
                                         .li,

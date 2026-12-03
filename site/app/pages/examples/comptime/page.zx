@@ -1,0 +1,84 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Comptime">A component without an allocator parameter is built by the compiler. Rendering it allocates nothing.</Header>
+
+            <section class="example-section">
+                <h2>No props</h2>
+                <Hello />
+            </section>
+
+            <section class="example-section">
+                <h2>Props</h2>
+                <p>Props must be comptime-known; a runtime value is a compile error.</p>
+                <Greeting name="Ziex" />
+                <Greeting name="Zig" excited={true} />
+            </section>
+
+            <section class="example-section">
+                <h2>comptime props</h2>
+                <p>With <code>comptime props</code>, a prop can be a type.</p>
+                <Fields of={Point} />
+            </section>
+
+            <section class="example-section">
+                <h2>Loops and .zon data</h2>
+                <List />
+            </section>
+
+            <section class="example-section">
+                <h2>Inside runtime markup</h2>
+                <p>This page runs per request for <code>{ctx.request.pathname}</code>; the line below is still static.</p>
+                <Hello />
+            </section>
+
+            <section class="example-section">
+                <h2>Pages, layouts and slots</h2>
+                <ul>
+                    <li><a href="/examples/comptime/page">Comptime page</a></li>
+                    <li><a href="/examples/comptime/layout">Comptime layout</a></li>
+                    <li><a href="/examples/comptime/slot">Slots</a></li>
+                </ul>
+            </section>
+        </main>
+    );
+}
+
+pub fn Hello() zx.Component {
+    return (<p>Hello from the compiler.</p>);
+}
+
+const GreetingProps = struct { name: []const u8, excited: bool = false };
+
+pub fn Greeting(props: GreetingProps) zx.Component {
+    return (<p>Hello, {props.name}{if (props.excited) "!" else "."}</p>);
+}
+
+const Point = struct { x: f32, y: f32, label: []const u8 };
+const FieldsProps = struct { of: type };
+
+pub fn Fields(comptime props: FieldsProps) zx.Component {
+    return (
+        <ul>
+            {for (@typeInfo(props.of).@"struct".field_names) |name| (
+                <li><code>{name}</code></li>
+            )}
+        </ul>
+    );
+}
+
+const Item = struct { name: []const u8, done: bool = false };
+const items: []const Item = @import("items.zon");
+
+pub fn List() zx.Component {
+    return (
+        <ol>
+            {for (items) |item| (
+                <li>{item.name}{if (item.done) " (done)" else ""}</li>
+            )}
+        </ol>
+    );
+}
+
+const zx = @import("zx");
+const Header = @import("../header.zx").Header;

@@ -1,0 +1,41 @@
+pub fn Page(allocator: zx.Allocator) zx.Component {
+    return (
+        <ul @allocator={allocator}>
+            {inline for (0..3) |index| (
+                <Row index={index} />
+            )}
+        </ul>
+    );
+}
+
+pub fn StaticPage() zx.Component {
+    return (
+        <html lang="en">
+            <head>
+                <meta charset="utf-8" />
+                <title>SSR benchmark</title>
+            </head>
+            <body>
+                <h1>Items</h1>
+                <ul>
+                    {for (0..1000) |index| (
+                        <Row index={index} />
+                    )}
+                </ul>
+            </body>
+        </html>
+    );
+}
+
+const RowProps = struct { index: u32 };
+
+fn Row(comptime props: RowProps) zx.Component {
+    return (
+        <li class="item">
+            <span>Item {props.index}</span>
+            <b>{props.index * 3}</b>
+        </li>
+    );
+}
+
+const zx = @import("zx");

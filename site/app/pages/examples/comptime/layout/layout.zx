@@ -1,0 +1,18 @@
+// Only `children` as a parameter: built at compile time, and each request
+// copies just the path down to `{children}`.
+pub fn Layout(children: zx.Component) zx.Component {
+    return (
+        <div class="example-page">
+            <header class="example-header">
+                <h1>Comptime layout</h1>
+                <p>This header and the footer are static; the page in between is not.</p>
+            </header>
+            {children}
+            <footer class="example-section">
+                <p>Static footer.</p>
+            </footer>
+        </div>
+    );
+}
+
+const zx = @import("zx");

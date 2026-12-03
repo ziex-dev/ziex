@@ -1,0 +1,19 @@
+// No context parameter: the compiler builds the whole page once and every
+// request reuses it.
+pub fn Page() zx.Component {
+    return (
+        <main class="example-page">
+            <header class="example-header">
+                <h1>Comptime page</h1>
+                <p>This page takes no context, so it is built at compile time.</p>
+            </header>
+            <ul>
+                {for (0..5) |i| (
+                    <li>Row {i}</li>
+                )}
+            </ul>
+        </main>
+    );
+}
+
+const zx = @import("zx");

@@ -312,13 +312,14 @@ fn streamComponent(ctx: *const Ctx, component: zx.Component) !void {
     ctx.conn.out = out;
     defer ctx.conn.out = null;
 
-    try writeStreamingBody(ctx.io, out, shell.written(), async_components);
+    try writeStreamingBody(ctx.io, ctx.allocator, out, shell.written(), async_components);
     try out.flush();
     if (capture) |*cap| ctx.storePageCache(cap.captured());
 }
 
 fn writeStreamingBody(
     io: std.Io,
+    allocator: std.mem.Allocator,
     out: *std.Io.Writer,
     shell: []const u8,
     async_components: []render.AsyncComponent,
@@ -330,7 +331,7 @@ fn writeStreamingBody(
 
     try out.writeAll(render.streaming_bootstrap_script);
     try out.flush();
-    render.streamAsync(io, async_components, out, writeFlushed);
+    render.streamAsync(io, allocator, async_components, out, writeFlushed);
 }
 
 fn writeFlushed(out: *std.Io.Writer, bytes: []const u8) anyerror!void {

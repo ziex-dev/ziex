@@ -4,6 +4,7 @@ const pltfm = @import("../platform.zig");
 const zxon_mod = @import("zxon.zig");
 
 const platform = pltfm.platform;
+const Slot = @import("../Component.zig").Component.Slot;
 
 /// Fill in defaults / required fields for a component props struct.
 pub fn coerce(comptime T: type, props: anytype) T {
@@ -17,7 +18,8 @@ pub fn coerce(comptime T: type, props: anytype) T {
 
     inline for (s.field_names, s.field_types, s.field_attrs) |field_name, field_type, field_attr| {
         if (@hasField(@TypeOf(props), field_name)) {
-            @field(result, field_name) = @field(props, field_name);
+            const value = @field(props, field_name);
+            @field(result, field_name) = if (field_type == Slot and @TypeOf(value) != Slot) .{ .inner = value } else value;
         } else if (field_attr.defaultValue(field_type)) |default_value| {
             @field(result, field_name) = default_value;
         } else {
@@ -26,6 +28,34 @@ pub fn coerce(comptime T: type, props: anytype) T {
     }
 
     return result;
+}
+
+// First field of a props literal whose value isn't comptime-known, or null when
+// all are. Anonymous struct literals mark comptime-known values as comptime
+// fields, so the answer is in the type even for a runtime `anytype` param.
+pub fn runtimeField(comptime T: type) ?[]const u8 {
+    const info = @typeInfo(T);
+    if (info != .@"struct") return "";
+    for (info.@"struct".field_names, info.@"struct".field_attrs) |name, attr| {
+        if (!attr.@"comptime") return name;
+    }
+    return null;
+}
+
+pub fn isComptime(comptime T: type) bool {
+    return runtimeField(T) == null;
+}
+
+// The value of an all-comptime props literal, rebuilt from its type alone.
+pub fn comptimeValue(comptime T: type) T {
+    comptime std.debug.assert(isComptime(T));
+    return .{};
+}
+
+// Key of comptime props, formatted like the runtime `allocator.print("{any}")`.
+pub fn comptimeKey(comptime props: anytype) ?[]const u8 {
+    if (!@hasField(@TypeOf(props), "key")) return null;
+    return std.fmt.comptimePrint("{any}", .{props.key});
 }
 
 /// Serialize props to ZXON for client-island hydration markers.

@@ -6,26 +6,42 @@ const ElementTag = zx.ElementTag;
 /// Recursively search for an element by tag name.
 /// Resolves component_fn lazily during search.
 pub fn getElementByName(self: *Component, allocator: std.mem.Allocator, io: std.Io, tag: ElementTag) ?*Component {
+    return find(self, allocator, io, tag).found;
+}
+
+const Found = struct { found: ?*Component = null, changed: bool = false };
+
+// Children slices may be immutable, so a level is copied only when the walk
+// changes it (a resolved component_fn below, or the path to the match).
+fn find(self: *Component, allocator: std.mem.Allocator, io: std.Io, tag: ElementTag) Found {
     switch (self.*) {
         .element => |*elem| {
-            if (elem.tag == tag) return self;
-            if (elem.children) |children| {
-                const mutable_children = allocator.alloc(Component, children.len) catch return null;
-                @memcpy(mutable_children, children);
-                elem.children = mutable_children;
-                for (0..mutable_children.len) |i| {
-                    if (getElementByName(&mutable_children[i], allocator, io, tag)) |found| return found;
-                }
+            if (elem.tag == tag) return .{ .found = self };
+            const children = elem.children orelse return .{};
+            var copy: ?[]Component = null;
+            for (children, 0..) |child, i| {
+                if (child == .text or child == .none) continue;
+                var c = child;
+                const r = find(&c, allocator, io, tag);
+                if (!r.changed and r.found == null) continue;
+                const m = copy orelse blk: {
+                    const m = allocator.alloc(Component, children.len) catch return .{};
+                    @memcpy(m, children);
+                    elem.children = m;
+                    copy = m;
+                    break :blk m;
+                };
+                m[i] = c;
+                if (r.found) |f| return .{ .found = if (f == &c) &m[i] else f, .changed = true };
             }
-            return null;
+            return .{ .changed = copy != null };
         },
         .component_fn => |func| {
-            if (func.isIsland()) return null;
-            const resolved = func.callIn(null, io) catch return null;
-            self.* = resolved;
-            return getElementByName(self, allocator, io, tag);
+            if (func.isIsland()) return .{};
+            self.* = func.callIn(null, io) catch return .{};
+            return .{ .found = find(self, allocator, io, tag).found, .changed = true };
         },
-        .none, .text => return null,
+        .none, .text => return .{},
     }
 }
 

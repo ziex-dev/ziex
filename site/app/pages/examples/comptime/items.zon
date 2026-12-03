@@ -1,0 +1,5 @@
+.{
+    .{ .name = "Read the docs", .done = true },
+    .{ .name = "Write a component" },
+    .{ .name = "Ship it" },
+}

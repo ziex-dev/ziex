@@ -76,6 +76,8 @@ pub const TestFileCache = struct {
         "component/root_cmp",
         "component/caching",
         "component/zx_collision",
+        "component/comptime",
+        "component/comptime_page",
 
         // Attribute
         "attribute/builtin",

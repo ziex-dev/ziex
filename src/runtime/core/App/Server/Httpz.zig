@@ -1011,7 +1011,7 @@ fn Handler(comptime Ctx: type) type {
                     log.err("sending bootstrap script: {}", .{err});
                     return err;
                 };
-                Pipeline.streamAsync(self.io, async_components, res, chunk);
+                Pipeline.streamAsync(self.io, self.allocator, async_components, res, chunk);
             }
         }
 

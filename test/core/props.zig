@@ -58,3 +58,27 @@ test "merged > override wins and adds new fields" {
     try testing.expect(@FieldType(M, "b") == []const u8);
     try testing.expect(@FieldType(M, "c") == bool);
 }
+
+test "isComptime > literal props are comptime" {
+    try testing.expect(props.isComptime(@TypeOf(.{ .title = "x", .count = 7 })));
+    try testing.expect(props.isComptime(@TypeOf(.{})));
+}
+
+test "isComptime > names the first runtime prop" {
+    var count: i32 = 7;
+    _ = &count;
+    try testing.expect(!props.isComptime(@TypeOf(.{ .title = "x", .count = count })));
+    try testing.expectEqualStrings("count", props.runtimeField(@TypeOf(.{ .title = "x", .count = count })).?);
+}
+
+test "comptimeValue > rebuilds the literal from its type" {
+    const T = @TypeOf(.{ .title = "x", .count = 7 });
+    const coerced = comptime props.coerce(Props, props.comptimeValue(T));
+    try testing.expectEqualStrings("x", coerced.title);
+    try testing.expectEqual(@as(i32, 7), coerced.count);
+}
+
+test "comptimeKey > formats the key field" {
+    try testing.expectEqual(null, props.comptimeKey(.{ .title = "x" }));
+    try testing.expectEqualStrings("42", props.comptimeKey(.{ .key = 42 }).?);
+}

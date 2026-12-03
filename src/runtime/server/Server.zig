@@ -589,6 +589,7 @@ pub const ServerApp = struct {
 
         return struct {
             fn wrapper(ctx: zx.PageContext, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
+                if (n_params == 0) return comptime zx.x.callComptime(pageFn, .{});
                 if (n_params == 1) {
                     if (R == Component) return pageFn(ctx) else return try pageFn(ctx);
                 }
@@ -601,7 +602,7 @@ pub const ServerApp = struct {
                     const state = injectState(fn_info.param_types[2].?, state_ptr);
                     if (R == Component) return pageFn(ctx, app_with_ctx, state) else return try pageFn(ctx, app_with_ctx, state);
                 }
-                @compileError("Page function must have 1-3 parameters: (ctx, app?, state?)");
+                @compileError("Page function must have 0-3 parameters: () for a comptime page, or (ctx, app?, state?)");
             }
         }.wrapper;
     }
@@ -616,6 +617,8 @@ pub const ServerApp = struct {
 
         return struct {
             fn wrapper(ctx: zx.LayoutContext, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component {
+                // `Layout(children)`: built at compile time; only the path to `children` is copied.
+                if (n_params == 1) return zx.x.fillSlot(ctx.arena, comptime zx.x.slotted(layoutFn), component);
                 if (n_params == 2) {
                     return layoutFn(ctx, component);
                 }
@@ -628,7 +631,7 @@ pub const ServerApp = struct {
                     const state = injectState(fn_info.param_types[3].?, state_ptr);
                     return layoutFn(ctx, component, app_with_ctx, state);
                 }
-                @compileError("Layout function must have 2-4 parameters: (ctx, children, app?, state?)");
+                @compileError("Layout function must have 1-4 parameters: (children) for a comptime layout, or (ctx, children, app?, state?)");
             }
         }.wrapper;
     }

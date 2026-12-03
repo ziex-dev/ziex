@@ -1,0 +1,56 @@
+pub fn Page(allocator: zx.Allocator) zx.Component {
+    return (
+        <main @allocator={allocator}>
+            <Logo />
+            <Badge label="new" count={3} />
+            <Badge label="warn" tone={.warn} />
+            <Icon name="star" size={16} />
+            <Card title="Static" />
+            <Nav />
+        </main>
+    );
+}
+
+pub fn Logo() zx.Component {
+    return (<span class="logo">ziex</span>);
+}
+
+const Tone = enum { info, warn };
+const BadgeProps = struct { label: []const u8, count: u32 = 0, tone: Tone = .info };
+pub fn Badge(props: BadgeProps) zx.Component {
+    return (
+        <span class={props.tone} data-count={props.count}>
+            {props.label}
+            <Logo />
+            {props.count}
+        </span>
+    );
+}
+
+const IconProps = struct { name: []const u8, size: comptime_int = 24 };
+pub fn Icon(comptime props: IconProps) zx.Component {
+    return (<i class={props.name} width={props.size}></i>);
+}
+
+const CardProps = struct { title: []const u8 };
+pub fn Card(allocator: zx.Allocator, props: CardProps) zx.Component {
+    return (
+        <section @allocator={allocator}>
+            <h2>{props.title}</h2>
+            <Badge label="inner" />
+        </section>
+    );
+}
+
+const links = [_][]const u8{ "home", "docs", "blog" };
+pub fn Nav() zx.Component {
+    return (
+        <nav>
+            {for (links, 0..) |link, i| (
+                <a href={link} data-i={i}>{link}<Logo /></a>
+            )}
+        </nav>
+    );
+}
+
+const zx = @import("zx");

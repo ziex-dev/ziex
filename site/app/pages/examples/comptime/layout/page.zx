@@ -1,0 +1,9 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <section @allocator={ctx.arena} class="example-section">
+            <p>This page renders per request for <code>{ctx.request.pathname}</code>.</p>
+        </section>
+    );
+}
+
+const zx = @import("zx");

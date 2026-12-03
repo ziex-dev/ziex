@@ -18,6 +18,13 @@ pub const Component = union(enum) {
     /// vnode would otherwise pay for it.
     component_fn: *const ComponentFn,
 
+    // Markup prop of a comptime component, e.g. `children: zx.Component.Slot`.
+    // The component is built at compile time with a hole here, filled with the
+    // runtime markup on each render. It can be rendered, not inspected.
+    pub const Slot = struct {
+        inner: Component = .none,
+    };
+
     pub const ComponentFn = struct {
         pub const Caller = *const fn (data: ?*const anyopaque, allocator: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component;
         pub const Section = @import("runtime/server/render.zig").Section;
@@ -26,6 +33,8 @@ pub const Component = union(enum) {
         pub const VTable = struct {
             call: Caller,
             destroy: Destroyer,
+            // Props and key are comptime data, never freed.
+            static: bool = false,
         };
 
         /// DevTool related debug information
@@ -114,29 +123,56 @@ pub const Component = union(enum) {
                 break :blk ctx;
             } else null;
 
-            const Wrapper = struct {
-                /// Normalize any return type (Component, ?Component, !Component, !?Component) to anyerror!Component
-                fn normalize(result: anytype) anyerror!Component {
-                    const T = @TypeOf(result);
-                    if (T == Component) {
-                        return result;
-                    }
-                    // ?Component -> return .none if null
-                    if (@typeInfo(T) == .optional) {
-                        return result orelse .none;
-                    }
-                    // !Component or !?Component
-                    if (@typeInfo(T) == .error_union) {
-                        const payload = try result;
-                        // Check if payload is optional
-                        if (@typeInfo(@TypeOf(payload)) == .optional) {
-                            return payload orelse .none;
-                        }
-                        return payload;
-                    }
-                    return result;
-                }
+            const W = Wrapper(func);
 
+            return .{
+                .data = data,
+                .vtable = &W.vtable,
+                .allocator = allocator,
+                .name = name,
+                .key = keyFromProps(allocator, props),
+                .dev = if (comptime is_debug) .{ .dump_props = W.dumpPropsImpl } else {},
+            };
+        }
+
+        // Like `init` for `fn (Allocator, Props)`, but with comptime-known props
+        // and key: both live in rodata, so nothing is allocated or freed for them.
+        pub fn initStatic(comptime func: anytype, name: []const u8, allocator: Allocator, comptime props: anytype, comptime key: ?[]const u8) ComponentFn {
+            const Static = struct {
+                const value = props;
+            };
+            const W = Wrapper(func);
+            return .{
+                .data = &Static.value,
+                .vtable = &W.static_vtable,
+                .allocator = allocator,
+                .name = name,
+                .key = key,
+                .dev = if (comptime is_debug) .{ .dump_props = W.dumpPropsImpl } else {},
+            };
+        }
+
+        // Normalize any return type (Component, ?Component, !Component, !?Component) to anyerror!Component
+        pub fn normalize(result: anytype) anyerror!Component {
+            const T = @TypeOf(result);
+            if (T == Component) return result;
+            if (@typeInfo(T) == .optional) return result orelse .none;
+            if (@typeInfo(T) == .error_union) {
+                const payload = try result;
+                if (@typeInfo(@TypeOf(payload)) == .optional) return payload orelse .none;
+                return payload;
+            }
+            return result;
+        }
+
+        fn Wrapper(comptime func: anytype) type {
+            const FuncInfo = @typeInfo(@TypeOf(func));
+            const param_count = FuncInfo.@"fn".param_types.len;
+            const FirstPropType = FuncInfo.@"fn".param_types[0].?;
+            const first_is_allocator = FirstPropType == std.mem.Allocator;
+            const first_is_ctx_ptr = !first_is_allocator;
+
+            return struct {
                 fn callImpl(erased: ?*const anyopaque, alloc: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component {
                     if (first_is_ctx_ptr) {
                         const CtxType = @typeInfo(FirstPropType).pointer.child;
@@ -204,17 +240,17 @@ pub const Component = union(enum) {
                     .call = callImpl,
                     .destroy = destroyImpl,
                 };
-            };
 
-            return .{
-                .data = data,
-                .vtable = &Wrapper.vtable,
-                .allocator = allocator,
-                .name = name,
-                .key = keyFromProps(allocator, props),
-                .dev = if (comptime is_debug) .{ .dump_props = Wrapper.dumpPropsImpl } else {},
+                fn destroyStatic(_: ?*const anyopaque, _: Allocator) void {}
+
+                const static_vtable: VTable = .{
+                    .call = callImpl,
+                    .destroy = destroyStatic,
+                    .static = true,
+                };
             };
         }
+
 
         /// Box into `self.allocator` as a `Component`.
         pub fn toComponent(self: ComponentFn) Component {
@@ -247,7 +283,7 @@ pub const Component = union(enum) {
                 self.allocator.free(self.name);
                 if (island.props) |hp| self.allocator.free(hp);
             }
-            if (self.key) |key| self.allocator.free(key);
+            if (self.key) |key| if (!self.vtable.static) self.allocator.free(key);
             self.vtable.destroy(self.data, self.allocator);
         }
     };

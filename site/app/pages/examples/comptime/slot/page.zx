@@ -1,0 +1,55 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena} class="example-page">
+            <Header title="Comptime slots">A comptime component can take markup through <code>zx.Component.Slot</code> props. The component is built at compile time; each render copies only the path to the slot.</Header>
+
+            <Card title="Runtime children">
+                <p>Rendered for <code>{ctx.request.pathname}</code>.</p>
+            </Card>
+
+            <Split
+                left={(<p>Named slot: <code>left</code></p>)}
+                right={(<p>Named slot: <code>right</code></p>)}
+            />
+
+            <StaticCard />
+        </main>
+    );
+}
+
+const CardProps = struct { title: []const u8, children: zx.Component.Slot };
+
+pub fn Card(props: CardProps) zx.Component {
+    return (
+        <section class="example-section">
+            <h2>{props.title}</h2>
+            {props.children}
+        </section>
+    );
+}
+
+const SplitProps = struct { left: zx.Component.Slot, right: zx.Component.Slot };
+
+pub fn Split(props: SplitProps) zx.Component {
+    return (
+        <section class="example-section">
+            <h2>Named slots</h2>
+            <div class="example-actions">
+                {props.left}
+                {props.right}
+            </div>
+        </section>
+    );
+}
+
+// A comptime parent passes comptime children, so the whole card is static.
+pub fn StaticCard() zx.Component {
+    return (
+        <Card title="Comptime children">
+            <p>Built entirely at compile time.</p>
+        </Card>
+    );
+}
+
+const zx = @import("zx");
+const Header = @import("../../header.zx").Header;

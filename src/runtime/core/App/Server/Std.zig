@@ -394,7 +394,7 @@ pub fn Backend(comptime H: type) type {
                 try http.chunk(&body, shell);
                 if (async_components.len > 0) {
                     try http.chunk(&body, Pipeline.ssr_bootstrap);
-                    Pipeline.streamAsync(ctx.server.io, async_components, &body, http.chunk);
+                    Pipeline.streamAsync(ctx.server.io, ctx.server.allocator, async_components, &body, http.chunk);
                 }
                 try body.end();
             }

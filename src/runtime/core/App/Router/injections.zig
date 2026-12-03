@@ -87,10 +87,17 @@ fn collectSlot(comptime parent: Build.AddElementOptions.Parent, comptime positio
 
 fn joinMatching(allocator: Allocator, pieces: []const SlotPiece, pathname: []const u8) ?[]const u8 {
     var total: usize = 0;
+    var matched: usize = 0;
+    var last: []const u8 = "";
     for (pieces) |piece| {
-        if (piece.pathname.matches(pathname)) total += piece.html.len;
+        if (!piece.pathname.matches(pathname)) continue;
+        total += piece.html.len;
+        matched += 1;
+        last = piece.html;
     }
     if (total == 0) return null;
+    // A single piece is static; no need to copy it.
+    if (matched == 1) return last;
 
     const buf = allocator.alloc(u8, total) catch return null;
     var offset: usize = 0;

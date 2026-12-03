@@ -1724,12 +1724,18 @@ fn transpileFor(self: *Transpile, node: ts.Node) !void {
     var i: u32 = 0;
     var seen_for = false;
     var seen_payload = false;
+    // `inline for` keeps each capture comptime-known (e.g. comptime component props).
+    var is_inline = false;
 
     while (i < child_count) : (i += 1) {
         const child = node.child(i) orelse continue;
         const child_type = child.kind();
         const child_kind = NodeKind.fromNode(child);
 
+        if (!seen_for and std.mem.eql(u8, child_type, "inline")) {
+            is_inline = true;
+            continue;
+        }
         if (std.mem.eql(u8, child_type, "for")) {
             seen_for = true;
             continue;
@@ -1773,7 +1779,7 @@ fn transpileFor(self: *Transpile, node: ts.Node) !void {
         try self.writeIndent();
         try self.print("const _{s}_children_", .{self.zx_name});
         try self.write(idx_str);
-        try self.print(" = {s}.getAlloc().alloc(@import(\"zx\").Component, ", .{self.zx_name});
+        try self.print(" = {s}.chsN(", .{self.zx_name});
         if (NodeKind.fromNode(first_iterable_node) == .range_expression) {
             const left_node = first_iterable_node.?.childByFieldName("left").?;
             const right_node = first_iterable_node.?.childByFieldName("right").?;
@@ -1784,9 +1790,14 @@ fn transpileFor(self: *Transpile, node: ts.Node) !void {
             try self.writeM(try self.ast.getNodeText(first_iterable_node.?), first_iterable_node.?.startByte());
             try self.write(".len");
         }
-        try self.write(") catch unreachable;\n");
+        try self.write(");\n");
+        if (is_inline) {
+            // Each unrolled iteration counts against the default 1000-branch quota.
+            try self.writeIndent();
+            try self.write("@setEvalBranchQuota(1_000_000);\n");
+        }
         try self.writeIndent();
-        try self.write("for (");
+        try self.write(if (is_inline) "inline for (" else "for (");
         for (iterables.items, 0..) |it, it_idx| {
             if (it_idx > 0) try self.write(", ");
             try self.writeM(try self.ast.getNodeText(it), it.startByte());

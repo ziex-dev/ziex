@@ -11,6 +11,8 @@ const Component = zx.Component;
 pub fn page(comptime path: []const u8, comptime M: type) void {
     const sig = "pub fn Page(ctx: zx.PageContext) zx.Component";
     const f = required(path, M, "Page", sig);
+    // `pub fn Page() zx.Component` is a comptime page, built once by the compiler.
+    if (f.param_types.len == 0) return returns(path, M, "Page", sig, f, .component_or_error);
     params(path, M, "Page", sig, f, 1, 3);
     first(path, M, "Page", sig, f, zx.PageContext, "zx.PageContext");
     returns(path, M, "Page", sig, f, .component_or_error);
@@ -19,6 +21,8 @@ pub fn page(comptime path: []const u8, comptime M: type) void {
 pub fn layout(comptime path: []const u8, comptime M: type) void {
     const sig = "pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component";
     const f = required(path, M, "Layout", sig);
+    // `pub fn Layout(children: zx.Component) zx.Component` is a comptime layout.
+    if (f.param_types.len == 1 and f.param_types[0] == Component) return returns(path, M, "Layout", sig, f, .component);
     params(path, M, "Layout", sig, f, 2, 4);
     first(path, M, "Layout", sig, f, zx.LayoutContext, "zx.LayoutContext");
     if (f.param_types[1] != Component) fail(path, M, "Layout", sig, "must take `zx.Component` children second");

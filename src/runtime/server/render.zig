@@ -33,9 +33,11 @@ fn script(io: std.Io, allocator: std.mem.Allocator, id: u32, component: zx.Compo
 }
 
 // Renders `components` and passes each script to `write`, partial ones from
-// `ctx.flush` included. Sections run concurrently when `io` allows it.
+// `ctx.flush` included. Sections run concurrently when `io` allows it, so
+// `allocator` (the app's, backing each section arena) must be thread-safe.
 pub fn streamAsync(
     io: std.Io,
+    allocator: std.mem.Allocator,
     components: []const AsyncComponent,
     context: anytype,
     comptime write: fn (@TypeOf(context), []const u8) anyerror!void,
@@ -43,6 +45,7 @@ pub fn streamAsync(
     const Context = @TypeOf(context);
     var out: Out = .{
         .io = io,
+        .allocator = allocator,
         .context = @ptrCast(@constCast(context)),
         .write = struct {
             fn call(ptr: *anyopaque, bytes: []const u8) anyerror!void {
@@ -60,6 +63,7 @@ pub fn streamAsync(
 
 const Out = struct {
     io: std.Io,
+    allocator: std.mem.Allocator,
     mutex: std.Io.Mutex = .init,
     closed: bool = false,
     context: *anyopaque,
@@ -88,7 +92,7 @@ pub const Section = struct {
         if (s.last) |last| if (last.durationTo(now).toMilliseconds() < flush_interval_ms) return;
         s.last = now;
 
-        var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+        var arena: std.heap.ArenaAllocator = .init(s.out.allocator);
         defer arena.deinit();
         s.out.send(script(s.out.io, arena.allocator(), s.id, component, null, true) catch return);
     }
@@ -96,7 +100,8 @@ pub const Section = struct {
 
 fn renderSection(out: *Out, component: AsyncComponent) void {
     var section: Section = .{ .out = out, .id = component.id };
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    // The app allocator, unlike page_allocator, doesn't mmap per arena chunk.
+    var arena: std.heap.ArenaAllocator = .init(out.allocator);
     defer arena.deinit();
     const bytes = script(out.io, arena.allocator(), component.id, component.component, &section, false) catch |err| {
         std.log.err("rendering async component {d}: {}", .{ component.id, err });
