@@ -12,7 +12,10 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 }
 
 pub fn WebGpuDemo(ctx: *zx.ComponentContext) zx.Component {
-    if (zx.platform.role == .client) start();
+    if (zx.platform.role == .client) {
+        start();
+        ctx.onUnmount(stop);
+    }
     return (
         <section @allocator={ctx.allocator} class="example-test">
             <canvas id="webgpu-canvas" width="480" height="320" style="width: 100%; max-width: 480px; aspect-ratio: 3 / 2; border-radius: 8px; background: #0a0a0d;"></canvas>
@@ -27,6 +30,8 @@ const web = zx.client.web;
 const js = zx.client.js;
 
 var started = false;
+var ready = false;
+var looping = false;
 var gpu: web.GPU = undefined;
 var device: web.GPUDevice = undefined;
 var queue: web.GPUQueue = undefined;
@@ -55,6 +60,21 @@ fn start() void {
     const p = gpu.requestAdapter(null);
     defer p.deinit();
     p.then(.fromFn(onAdapter, .{ .once = true }), .fromFn(onError, .{ .once = true }));
+}
+
+fn stop() void {
+    if (started) gpu.deinit();
+    if (ready) {
+        bind_group.deinit();
+        uniforms.deinit();
+        pipeline.deinit();
+        context.deinit();
+        queue.deinit();
+        device.deinit();
+    }
+    ready = false;
+    started = false;
+    frames = 0;
 }
 
 fn onError(_: []const js.Value) void {
@@ -105,6 +125,9 @@ fn onDevice(args: []const js.Value) void {
         },
     });
 
+    ready = true;
+    if (looping) return;
+    looping = true;
     _ = web.window().requestAnimationFrame(.fromFn(frame, .{ .once = true }));
 }
 
@@ -112,6 +135,10 @@ const Color = struct { r: f64, g: f64, b: f64, a: f64 };
 const Attachment = struct { view: web.GPUTextureView, clearValue: Color, loadOp: []const u8, storeOp: []const u8 };
 
 fn frame(args: []const js.Value) void {
+    if (!ready) {
+        looping = false;
+        return;
+    }
     const ms = if (args.len > 0) args[0].float() catch 0 else 0;
     const data = [4]f32{ @floatCast(ms / 1000), aspect, 0, 0 };
     queue.writeBuffer(uniforms, 0, &data, null, null);

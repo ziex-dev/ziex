@@ -118,10 +118,22 @@ fn buildFromSource(b: *std.Build, dist_files: *std.Build.Step.WriteFile, opts: F
         },
     });
 
+    // Client router: its own file, installed by apps beside app.js.
+    const navigation = esbuild.addBuild(b, .{
+        .name = "navigation",
+        .config = .{
+            .entrypoints = &.{b.path("src/navigation/segment.js")},
+            .format = .esm,
+            .platform = .browser,
+            .minify = opts.is_release,
+        },
+    });
+
     // --- App init files --- //
     {
         _ = dist_files.addCopyFile(wasm_init.dir.path(b, "init.js"), "wasm/init.js");
         _ = dist_files.addCopyFile(wasm_init_dev.dir.path(b, "init.js"), "wasm/init.dev.js");
+        _ = dist_files.addCopyFile(navigation.dir.path(b, "segment.js"), "navigation/segment.js");
     }
 
     // --- Static package files --- //

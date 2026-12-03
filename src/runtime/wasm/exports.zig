@@ -36,6 +36,9 @@ comptime {
         if (Web.has_fs) @export(&Web.fs_marker, .{ .name = "__zx_fs" });
         if (builtin.optimize == .debug) @export(&detectLeaks, .{ .name = "__zx_detect_leaks" });
     }
-    if (platform.has_dom) @export(&Client.main, .{ .name = "__zx_main" });
+    if (platform.has_dom) {
+        @export(&Client.main, .{ .name = "__zx_main" });
+        @export(&Client.sync, .{ .name = "__zx_sync" });
+    }
     if (builtin.os.tag == .wasi) @export(&Edge.serveCurrent, .{ .name = "__zx_serve" });
 }

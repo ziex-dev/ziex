@@ -79,9 +79,7 @@ pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
 
                 <tags.GtmHead />
 
-                <style @escaping={.none}>
-                    {getCss(ctx)}
-                </style>
+                {if (cssHref(ctx).len > 0) (<link rel="stylesheet" href={cssHref(ctx)} />)}
             </head>
             <body>
                 {if (false) (
@@ -99,10 +97,10 @@ pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
     );
 }
 
-fn getCss(ctx: zx.LayoutContext) []const u8 {
+fn cssHref(ctx: zx.LayoutContext) []const u8 {
     const req_path = ctx.request.pathname;
     return if (std.mem.eql(u8, req_path, "/") or std.mem.eql(u8, req_path, "/stats"))
-        @embedFile("../assets/home.css")
+        comptime versioned("home.css", @embedFile("../assets/home.css"))
     else if (std.mem.eql(u8, req_path, "/overview"))
         ""
     else if (std.mem.eql(u8, req_path, "/time"))
@@ -110,7 +108,13 @@ fn getCss(ctx: zx.LayoutContext) []const u8 {
     else if (std.mem.eql(u8, req_path, "/bench"))
         ""
     else
-        @embedFile("../assets/docs.css");
+        comptime versioned("docs.css", @embedFile("../assets/docs.css"));
+}
+
+fn versioned(comptime name: []const u8, comptime bytes: []const u8) []const u8 {
+    @setEvalBranchQuota(10_000_000);
+    const hash = std.hash.Fnv1a_32.hash(bytes);
+    return std.fmt.comptimePrint("/assets/{s}?v={x}", .{ name, hash });
 }
 
 const domain = zx.info.homepage;
@@ -153,6 +157,8 @@ fn getOgImageUrl(ctx: zx.LayoutContext) []const u8 {
 
     return ctx.fmt("{s}/og/{s}.png", .{ origin, og_name }) catch "https://ziex.dev/og/home.png";
 }
+
+pub const options = zx.LayoutOptions{ .navigation = .document };
 
 const tags = @import("components/tags.zx");
 

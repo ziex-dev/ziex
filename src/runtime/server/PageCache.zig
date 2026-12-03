@@ -5,6 +5,7 @@ const zx = @import("../../root.zig");
 const AppConfig = @import("../core/App/Config.zig");
 const Request = @import("../core/http/Request.zig");
 const Response = @import("../core/http/Response.zig");
+const navigation = @import("../core/App/Router/navigation.zig");
 
 const Allocator = std.mem.Allocator;
 const cachez = zx.Cache.cachez;
@@ -212,6 +213,8 @@ fn checkCacheable(
     if (req) |r| {
         if (r.method != .GET) return error.UnsupportedMethod;
         if (std.mem.startsWith(u8, r.pathname, "/.well-known/_zx/")) return error.UnsupportedPath;
+        // Partial replies depend on the Referer page; full ones are cached for documents.
+        if (navigation.segment.requested(r)) return error.UnsupportedPath;
     }
 
     const ttl = ttl_blk: {

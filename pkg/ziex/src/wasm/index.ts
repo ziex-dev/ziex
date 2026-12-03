@@ -572,9 +572,15 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
     const main = wrapPromisingExport(instance.exports.__zx_main as (() => void) | undefined);
     invokeWasmExport(main);
 
+    // Called by the router whenever it swapped content: unmounts islands that left,
+    // mounts the ones that arrived.
+    const sync = wrapPromisingExport(instance.exports.__zx_sync as (() => void) | undefined);
+    if (sync) window.__zx_sync = () => invokeWasmExport(sync);
+
     activeRuntime = {
         options: normalizedOptions,
         dispose: () => {
+            delete window.__zx_sync;
             disposeDelegation();
             bridge.dispose();
             workers.dispose();
@@ -595,5 +601,6 @@ declare global {
 
     interface Window {
         __zx$dev?: ZiexDev;
+        __zx_sync?: () => void;
     }
 }

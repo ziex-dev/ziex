@@ -136,8 +136,10 @@ pub fn run(ctx: CommandContext, args: anytype) !void {
                     },
                 },
             });
+        } else if (std.mem.eql(u8, injection_kind, "navigation")) {
+            try manifest.upsertInjection(try AddElementOptions.navigationScript(allocator, href));
         } else {
-            try ctx.writer.print("Unknown --kind '{s}' (expected wasmlink or script)\n", .{injection_kind});
+            try ctx.writer.print("Unknown --kind '{s}' (expected wasmlink, script or navigation)\n", .{injection_kind});
             return error.UnknownInjectionKind;
         }
 

@@ -59,6 +59,47 @@ pub fn find(allocator: std.mem.Allocator, id: []const u8, occurrence: usize) err
     return error.MarkerNotFound;
 }
 
+/// The island starting at comment `start` (owned on success), up to its `<!--/$id-->`.
+pub fn fromStart(allocator: std.mem.Allocator, start: js.Object, id: []const u8) error{MarkerNotFound}!Marker {
+    const document = js.global.get(js.Object, "document") catch return error.MarkerNotFound;
+    defer document.deinit();
+    const body = document.get(js.Object, "body") catch return error.MarkerNotFound;
+    defer body.deinit();
+    const walker = document.call(js.Object, "createTreeWalker", .{ body, @as(i32, 128) }) catch return error.MarkerNotFound;
+    defer walker.deinit();
+    walker.set("currentNode", start) catch return error.MarkerNotFound;
+
+    const text = start.getAlloc(js.String, allocator, "textContent") catch return error.MarkerNotFound;
+    defer allocator.free(text);
+    var props_zon: ?[]const u8 = null;
+    if (std.mem.findAny(u8, text, "{[")) |i| props_zon = allocator.dupe(u8, text[i..]) catch null;
+    errdefer if (props_zon) |p| allocator.free(p);
+
+    while (walker.call(js.Object, "nextNode", .{})) |node| {
+        const t = node.getAlloc(js.String, allocator, "textContent") catch {
+            node.deinit();
+            continue;
+        };
+        defer allocator.free(t);
+        if (t.len == id.len + 2 and std.mem.startsWith(u8, t, "/$") and std.mem.eql(u8, t[2..], id)) {
+            return .{ .start = start, .end = node, .props_zon = props_zon };
+        }
+        node.deinit();
+    } else |_| {}
+    return error.MarkerNotFound;
+}
+
+/// Flags the start comment as mounted, so `Client.sync` skips it.
+pub fn claim(self: Marker) void {
+    self.start.set("__zx", true) catch {};
+}
+
+pub fn deinit(self: Marker, allocator: std.mem.Allocator) void {
+    self.start.deinit();
+    self.end.deinit();
+    if (self.props_zon) |p| allocator.free(p);
+}
+
 /// Adopt the server-rendered nodes between the comments as `vnode`'s DOM.
 pub fn hydrate(self: Marker, allocator: std.mem.Allocator, vnode: *render.VNode, client: anytype) !void {
     dom_cmd.hydrateRange(@backingInt(self.start.value), @backingInt(self.end.value));

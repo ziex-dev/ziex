@@ -293,8 +293,8 @@ pub const ClientOptions = struct {
         /// are passed as esbuild defines so unused binding code is excluded
         /// from the bundle.
         ///
-        /// `null` (default) uses the prebuilt package; `.build = .enabled`
-        /// builds from source (`-Dfrom-source=true`). Additional fields
+        /// `null` (default) uses the prebuilt package, except on a prerelease (`-dev`) of ziex will always builds from source
+        /// `.build = .enabled` builds from source (`-Dfrom-source=true`). Additional fields
         /// (e.g. optimize) may be added later.
         build: ?BuildOptions = null,
 

@@ -171,6 +171,13 @@ pub fn ComponentCtx(comptime PropsType: type) type {
             return reactivity.State(T).getOrCreate(self.allocator, self._internal.component_id, slot, initial) catch @panic("State(T).getOrCreate");
         }
 
+        /// Runs `hook` when this component instance leaves the page (client only), e.g.
+        /// after client navigation. Stop loops, timers and listeners it started here.
+        pub fn onUnmount(self: *Self, comptime hook: fn () void) void {
+            if (zx.platform.role != .client) return;
+            reactivity.onUnmount(self._internal.component_id, &hook);
+        }
+
         /// Bind a server/client form action with a pending mirror and settle options.
         ///
         /// ```zig

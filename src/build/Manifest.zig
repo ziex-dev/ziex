@@ -97,23 +97,21 @@ pub fn mergeBuildInjections(self: *Manifest, build_injections: []const AddElemen
 }
 
 pub fn upsertWasmlinkInjection(self: *Manifest, injection: AddElementOptions) !void {
-    var injections: std.ArrayList(AddElementOptions) = .empty;
-    errdefer injections.deinit(self.allocator);
-
-    for (self.injections) |existing| {
-        if (!isWasmlinkInjection(existing)) try injections.append(self.allocator, existing);
-    }
-    try injections.append(self.allocator, try dupeInjection(self.allocator, injection));
-
-    self.injections = try injections.toOwnedSlice(self.allocator);
+    try self.upsertInjection(injection);
 }
 
 pub fn upsertJsglueInjection(self: *Manifest, injection: AddElementOptions) !void {
+    try self.upsertInjection(injection);
+}
+
+/// Replaces the injection with the same `id`, or appends it.
+pub fn upsertInjection(self: *Manifest, injection: AddElementOptions) !void {
     var injections: std.ArrayList(AddElementOptions) = .empty;
     errdefer injections.deinit(self.allocator);
 
+    const id = injection.id orelse "";
     for (self.injections) |existing| {
-        if (!isJsglueInjection(existing)) try injections.append(self.allocator, existing);
+        if (!std.mem.eql(u8, existing.id orelse "", id)) try injections.append(self.allocator, existing);
     }
     try injections.append(self.allocator, try dupeInjection(self.allocator, injection));
 
@@ -226,6 +224,10 @@ fn isJsglueInjection(injection: AddElementOptions) bool {
     return std.mem.eql(u8, injection.id orelse "", AddElementOptions.Id.jsglue);
 }
 
+fn isNavigationInjection(injection: AddElementOptions) bool {
+    return std.mem.eql(u8, injection.id orelse "", AddElementOptions.Id.navigation);
+}
+
 fn isManagedBuildInjection(injection: AddElementOptions) bool {
-    return isWasmlinkInjection(injection) or isJsglueInjection(injection);
+    return isWasmlinkInjection(injection) or isJsglueInjection(injection) or isNavigationInjection(injection);
 }

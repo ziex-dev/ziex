@@ -14,13 +14,14 @@ const Local = struct {
     pub const input_id = "sqlite-client-input";
 
     var s: studio_ui.States = undefined;
-    var loaded = false;
 
-    pub fn handlers(_: anytype, states: studio_ui.States) studio_ui.Handlers {
+    pub fn handlers(ctx: anytype, states: studio_ui.States) studio_ui.Handlers {
+        // Per instance, not a global: client navigation remounts the island.
+        const loaded = ctx.state(bool, false);
         if (zx.platform.isClient()) {
             s = states;
-            if (!loaded) {
-                loaded = true;
+            if (!loaded.value) {
+                loaded.value = true;
                 studio_ui.queue.push(&refresh);
             }
         }

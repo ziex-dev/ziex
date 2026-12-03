@@ -22,6 +22,12 @@ fn trySourceUrl(ctx: zx.LayoutContext) []const u8 {
         ctx.request.pathname,
     }) catch zx.info.repository;
 }
+
+pub const options = zx.LayoutOptions{
+    // Trying segment navigation: only the content below this layout swaps between examples.
+    .navigation = .segment,
+};
+
 const Sidebar = @import("../components/sidebar.zx").Sidebar;
 const catalog = @import("catalog.zx");
 const zx = @import("zx");

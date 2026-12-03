@@ -168,7 +168,7 @@ pub const @"app.asset": Command = .{
         }),
         Argument.init(.kind, []const u8, .{
             .default_value = "wasmlink",
-            .help = "Manifest injection kind: wasmlink or script",
+            .help = "Manifest injection kind: wasmlink, script or navigation",
         }),
         Argument.init(.clean, bool, .{
             .default_value = false,

@@ -22,10 +22,16 @@ pub fn AiChat(ctx: *zx.ComponentCtx(struct { server_ai: bool })) zx.Component {
     streaming_state = streaming;
     server_ai = ctx.props.server_ai;
 
-    if (zx.platform.role == .client and !key_loaded) {
-        key_loaded = true;
-        loadClientKey();
-        loadHistory();
+    if (zx.platform.role == .client) {
+        ctx.onUnmount(unmount);
+        if (!key_loaded) {
+            key_loaded = true;
+            loadClientKey();
+        }
+        if (!history_loaded) {
+            history_loaded = true;
+            loadHistory();
+        }
     }
 
     return (
@@ -91,6 +97,7 @@ var stream_ws: ?zx.websocket.Client = null;
 var pending_payload: ?[]const u8 = null;
 var client_api_key: ?[]const u8 = null;
 var key_loaded = false;
+var history_loaded = false;
 var server_ai = false;
 var expect_image_bin = false;
 
@@ -325,6 +332,19 @@ fn onStreamClose(_: *zx.websocket.Client, _: zx.websocket.CloseEvent) void {
 
 fn onStreamError(_: *zx.websocket.Client, _: zx.websocket.ErrorEvent) void {
     finishStream(.{ .kind = .system, .text = "Generation failed: NetworkError" });
+}
+
+// The states go with the island; a remount loads history again.
+fn unmount() void {
+    messages_state = null;
+    streaming_state = null;
+    if (stream_ws) |*w| {
+        w.close(.{}) catch {};
+        stream_ws = null;
+    }
+    pending_payload = null;
+    expect_image_bin = false;
+    history_loaded = false;
 }
 
 fn finishStream(err_msg: ?chat.Message) void {

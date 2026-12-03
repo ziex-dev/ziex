@@ -37,6 +37,8 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         .@"enable-httpz" = enable_httpz,
         .lsp = false,
     });
+    const build_zon = @import("../../build.zig.zon");
+    const ziex_version = try std.SemanticVersion.parse(build_zon.version);
 
     const client = if (options.app) |app| app.client else InitOptions.ClientOptions.default;
     const features = if (options.app) |app| app.features else InitOptions.AppOptions.FeatureOptions.default;
@@ -44,7 +46,6 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
     // Prefer a matching `zx` on PATH so we don't compile the CLI from source on
     // every app build. `.cli.build = .enabled` (or no usable PATH `zx`) forces a
     // from-source host CLI. Explicit `.cli.path` always wins.
-    const build_zon = @import("../../build.zig.zon");
     const build_cli_from_source = options.cli.build != null;
     const cli_path: ?LazyPath = options.cli.path orelse if (!build_cli_from_source) blk: {
         if (findZxInPath(b, build_zon.version)) |zx_path| break :blk .{ .cwd_relative = zx_path };
@@ -88,7 +89,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
     } else null;
 
     const ziex_js_root: LazyPath = blk: {
-        const from_source = client.bindings.build != null;
+        const from_source = client.bindings.build != null or ziex_version.pre != null;
         const ziex_js_dep = zx_dep.builder.dependencyLazy("ziex_js", .{
             .optimize = optimize,
             .target = target,
@@ -291,6 +292,16 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         }
     }
 
+    // The `.segment` client router, installed like app.js; a hashed name is only
+    // known once installed, so release builds add it to the manifest then.
+    const segment_src = opts.ziex_js_root.path(b, "navigation/segment.js");
+    const segment_href_stem = html_util.prefixPathWithBasePath(b.allocator, opts.base_path, "/assets/_/segment");
+    if (link_client_bindings and use_stable_assets) {
+        injections.add(b, try AddElementOptions.navigationScript(b.allocator, b.fmt("{s}.js", .{segment_href_stem})));
+        const run = addStaticAssetCopy(b, zx_cli, opts, segment_src, "segment", ".js", false, true, "navigation");
+        run.setName("install client router");
+    }
+
     if (build_client_wasm and use_stable_assets) {
         injections.add(b, .{
             .parent = .head,
@@ -390,7 +401,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         .retarget = null,
         .libc = null,
     });
-    const manifest_path: LazyPath = if (build_client_wasm) blk: {
+    const assets_manifest_path: LazyPath = if (build_client_wasm) blk: {
         // main.zig is not the root: the generated one sets the browser's std options,
         // and with libc linked std would export a C entry for its `pub fn main`.
         const app_main = b.createModule(.{
@@ -590,6 +601,14 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
 
         break :blk wasm_asset_run.manifest_out;
     } else base_manifest_path;
+
+    const manifest_path = if (link_client_bindings and !use_stable_assets) blk: {
+        const segment = addStaticAssetRun(b, zx_cli, opts, assets_manifest_path, segment_src, segment_href_stem, "segment", ".js", "navigation", false, false);
+        segment.run.setName("install client router");
+        b.getInstallStep().dependOn(&segment.run.step);
+        exe.step.dependOn(&segment.run.step);
+        break :blk segment.manifest_out;
+    } else assets_manifest_path;
 
     const manifest_mod = b.createModule(.{ .root_source_file = manifest_path });
     zx_module.addImport("manifest", manifest_mod);

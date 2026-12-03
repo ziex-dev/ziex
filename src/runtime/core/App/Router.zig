@@ -5,6 +5,7 @@ const core_handler = @import("Router/Handler.zig");
 const render = @import("../../server/render.zig");
 const Transport = @import("../http/Transport.zig");
 const server = @import("../../server/Server.zig");
+const navigation = @import("Router/navigation.zig");
 
 const Component = zx.Component;
 const ServerApp = zx.server.App;
@@ -281,6 +282,107 @@ pub fn resolveRouteHandler(handlers: ServerApp.RouteHandlers, method: zx.server.
     };
 }
 
+/// A layout in a page's chain, keyed by the concrete path it wraps.
+pub const Layer = struct {
+    key: []const u8,
+    layout: ServerApp.LayoutHandler,
+};
+
+pub const Layers = struct {
+    items: [16]Layer = undefined,
+    len: usize = 0,
+
+    fn add(self: *Layers, key: []const u8, layout: ?ServerApp.LayoutHandler) void {
+        const l = layout orelse return;
+        if (self.len == self.items.len) return;
+        self.items[self.len] = .{ .key = key, .layout = l };
+        self.len += 1;
+    }
+
+    pub fn slice(self: *const Layers) []const Layer {
+        return self.items[0..self.len];
+    }
+
+    pub fn has(self: *const Layers, key: []const u8) bool {
+        for (self.slice()) |l| if (std.mem.eql(u8, l.key, key)) return true;
+        return false;
+    }
+};
+
+fn trimPath(path: []const u8) []const u8 {
+    if (path.len > 1 and path[path.len - 1] == '/') return path[0 .. path.len - 1];
+    return if (path.len == 0) "/" else path;
+}
+
+fn exactLayout(path: []const u8) ?ServerApp.LayoutHandler {
+    for (app.meta.routes) |*r| if (std.mem.eql(u8, r.path, path)) return r.layout;
+    return null;
+}
+
+/// Layouts wrapping `route` at `pathname`, root first: the root layout, the layout of
+/// each parent path, then the route's own.
+pub fn routeLayouts(route: *const Route, pathname: []const u8) Layers {
+    var out: Layers = .{};
+    const path = trimPath(pathname);
+    if (!std.mem.eql(u8, path, "/")) out.add("/", exactLayout("/"));
+    var i: usize = 1;
+    while (std.mem.findScalarPos(u8, path, i, '/')) |slash| : (i = slash + 1) {
+        const parent = path[0..slash];
+        if (!std.mem.eql(u8, parent, route.path)) out.add(parent, exactLayout(parent));
+    }
+    out.add(path, route.layout);
+    return out;
+}
+
+/// Layouts wrapping a notfound/error page at `path`, root first.
+pub fn pathLayouts(path_in: []const u8) Layers {
+    var out: Layers = .{};
+    const path = trimPath(path_in);
+    out.add("/", if (findRoute("/", .{ .match = .exact })) |r| r.layout else null);
+    var i: usize = 1;
+    while (std.mem.findScalarPos(u8, path, i, '/')) |slash| : (i = slash + 1) {
+        const parent = path[0..slash];
+        out.add(parent, if (findRoute(parent, .{ .match = .exact })) |r| r.layout else null);
+    }
+    if (path.len > 1) out.add(path, if (findRoute(path, .{ .match = .exact })) |r| r.layout else null);
+    return out;
+}
+
+/// The children each layout received, deepest first; filled when outlets are marked.
+pub const Outlets = struct {
+    items: [16]struct { key: []const u8, children: Component } = undefined,
+    len: usize = 0,
+
+    pub fn deepestIn(self: *const Outlets, layers: *const Layers) ?struct { key: []const u8, children: Component } {
+        for (self.items[0..self.len]) |o| if (layers.has(o.key)) return .{ .key = o.key, .children = o.children };
+        return null;
+    }
+};
+
+/// Wraps `page` in `layers`, deepest first. With `outlets`, each layout's children are
+/// marked as a replaceable range and recorded.
+pub fn wrapLayouts(
+    layers: []const Layer,
+    layoutctx: zx.LayoutContext,
+    page: Component,
+    app_ptr: ?*const anyopaque,
+    state_ptr: ?*const anyopaque,
+    outlets: ?*Outlets,
+) Component {
+    var component = page;
+    var j = layers.len;
+    while (j > 0) {
+        j -= 1;
+        if (outlets) |o| {
+            o.items[o.len] = .{ .key = layers[j].key, .children = component };
+            o.len += 1;
+            component = navigation.segment.outlet(layoutctx.arena, layers[j].key, component);
+        }
+        component = layers[j].layout(layoutctx, component, app_ptr, state_ptr);
+    }
+    return component;
+}
+
 /// Apply layout hierarchy for a matched route.
 /// Order: route's own layout wraps the page first, then parent layouts wrap outside (leaf to root).
 pub fn applyLayouts(
@@ -291,86 +393,11 @@ pub fn applyLayouts(
     app_ptr: ?*const anyopaque,
     state_ptr: ?*const anyopaque,
     used_layout: ?*bool,
+    outlets: ?*Outlets,
 ) Component {
-    var component = page_component;
-
-    // Apply this route's own layout first
-    if (route.layout) |layout_fn| {
-        component = layout_fn(layoutctx, component, app_ptr, state_ptr);
-        if (used_layout) |flag| flag.* = true;
-    }
-
-    // Collect parent layouts (root to deepest, excluding current route)
-    var layouts: [10]ServerApp.LayoutHandler = undefined;
-    var layout_count: usize = 0;
-
-    const is_root = std.mem.eql(u8, pathname, "/");
-
-    // Root layout (only if current route is not root)
-    if (!is_root) {
-        for (app.meta.routes) |*r| {
-            if (std.mem.eql(u8, r.path, "/")) {
-                if (r.layout) |layout_fn| {
-                    if (layout_count < layouts.len) {
-                        layouts[layout_count] = layout_fn;
-                        layout_count += 1;
-                    }
-                }
-                break;
-            }
-        }
-    }
-
-    // Intermediate path layouts
-    var segments: [32][]const u8 = undefined;
-    var seg_count: usize = 0;
-    var seg_iter = std.mem.splitScalar(u8, pathname, '/');
-    while (seg_iter.next()) |seg| {
-        if (seg.len > 0 and seg_count < segments.len) {
-            segments[seg_count] = seg;
-            seg_count += 1;
-        }
-    }
-
-    if (seg_count > 1) {
-        for (1..seg_count) |depth| {
-            var path_buf: [256]u8 = undefined;
-            var offset: usize = 0;
-            for (0..depth) |i| {
-                path_buf[offset] = '/';
-                offset += 1;
-                const seg = segments[i];
-                @memcpy(path_buf[offset .. offset + seg.len], seg);
-                offset += seg.len;
-            }
-            const parent_path = path_buf[0..offset];
-
-            // Skip if this is the current route's own path (already applied)
-            if (std.mem.eql(u8, parent_path, route.path)) continue;
-
-            for (app.meta.routes) |*r| {
-                if (std.mem.eql(u8, r.path, parent_path)) {
-                    if (r.layout) |layout_fn| {
-                        if (layout_count < layouts.len) {
-                            layouts[layout_count] = layout_fn;
-                            layout_count += 1;
-                        }
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
-    // Apply parent layouts in reverse order (deepest parent first, root last)
-    var j: usize = layout_count;
-    while (j > 0) {
-        j -= 1;
-        component = layouts[j](layoutctx, component, app_ptr, state_ptr);
-        if (used_layout) |flag| flag.* = true;
-    }
-
-    return component;
+    const layers = routeLayouts(route, pathname);
+    if (used_layout) |flag| flag.* = layers.len > 0;
+    return wrapLayouts(layers.slice(), layoutctx, page_component, app_ptr, state_ptr, outlets);
 }
 
 /// Apply layouts for an arbitrary path (used for notfound/error pages).
@@ -382,68 +409,9 @@ pub fn applyLayoutsForPath(
     app_ptr: ?*const anyopaque,
     state_ptr: ?*const anyopaque,
 ) Component {
-    var component = page_component;
-
-    var layouts: [10]ServerApp.LayoutHandler = undefined;
-    var layout_count: usize = 0;
-
-    // Build paths from deepest to shallowest
-    var paths_to_check: [32][]const u8 = undefined;
-    var path_count: usize = 0;
-
-    if (path.len > 1) {
-        paths_to_check[path_count] = path;
-        path_count += 1;
-    }
-
-    var current_path = path;
-    while (current_path.len > 1) {
-        if (std.mem.findScalarLast(u8, current_path[0 .. current_path.len - 1], '/')) |last_slash| {
-            if (last_slash == 0) {
-                if (path_count < paths_to_check.len) {
-                    paths_to_check[path_count] = "/";
-                    path_count += 1;
-                }
-                break;
-            } else {
-                current_path = current_path[0..last_slash];
-                if (path_count < paths_to_check.len) {
-                    paths_to_check[path_count] = current_path;
-                    path_count += 1;
-                }
-            }
-        } else break;
-    }
-
-    if (path_count == 0 or !std.mem.eql(u8, paths_to_check[path_count - 1], "/")) {
-        if (path_count < paths_to_check.len) {
-            paths_to_check[path_count] = "/";
-            path_count += 1;
-        }
-    }
-
-    // Collect layouts from shallowest (root) to deepest (reverse iteration)
-    var i: usize = path_count;
-    while (i > 0) {
-        i -= 1;
-        if (findRoute(paths_to_check[i], .{ .match = .exact })) |r| {
-            if (r.layout) |layout_fn| {
-                if (layout_count < layouts.len) {
-                    layouts[layout_count] = layout_fn;
-                    layout_count += 1;
-                }
-            }
-        }
-    }
-
-    // Apply in reverse (deepest first, root wraps outermost)
-    var j: usize = layout_count;
-    while (j > 0) {
-        j -= 1;
-        component = layouts[j](layoutctx, component, app_ptr, state_ptr);
-    }
-
-    return component;
+    var outlets: Outlets = .{};
+    const layers = pathLayouts(path);
+    return wrapLayouts(layers.slice(), layoutctx, page_component, app_ptr, state_ptr, &outlets);
 }
 
 /// Find the closest error handler and render it wrapped in layouts.
@@ -643,6 +611,10 @@ fn dispatch(
             },
             .page_error => |err| return errorOutcome(opts, err),
             .component => |cmp| return .{ .component = .{
+                .component = cmp,
+                .streaming = core_handler.isStreamingEnabled(route),
+            } },
+            .partial => |cmp| return .{ .component = .{
                 .component = cmp,
                 .streaming = core_handler.isStreamingEnabled(route),
             } },

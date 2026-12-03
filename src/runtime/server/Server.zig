@@ -668,6 +668,8 @@ pub const ServerApp = struct {
         route_proxies: []const ProxyHandler = &.{},
         /// Effective rendering after layout inheritance (see `resolveRendering`).
         rendering: zx.PageOptions.Rendering = .default,
+        /// Effective navigation after layout inheritance (see `resolveNavigation`).
+        navigation: zx.PageOptions.Navigation = .segment,
 
         /// Prefer `page_opts.static` over `route_opts.static` when both are set.
         pub fn staticFn(self: *const Route) ?zx.StaticFn {
@@ -733,11 +735,33 @@ const server_routes = blk: {
             .page_proxies = proxyChain(route.path, if (route.proxy) |proxy| ServerApp.pageProxy(proxy) else null),
             .route_proxies = proxyChain(route.path, if (route.proxy) |proxy| ServerApp.routeProxy(proxy) else null),
             .rendering = rendering,
+            .navigation = resolveNavigation(route.path, route),
         };
     }
 
     break :blk routes;
 };
+
+/// A page's own `navigation`, else the nearest layout's at or above its path, else `.segment`.
+fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.PageOptions.Navigation {
+    @setEvalBranchQuota(100_000);
+    const page = route.page orelse return .segment;
+    if (getOptions(page, zx.PageOptions)) |o| if (o.navigation) |n| return n;
+
+    var best: ?zx.PageOptions.Navigation = null;
+    var best_len: usize = 0;
+    for (app.routes) |ancestor| {
+        const layout = ancestor.layout orelse continue;
+        const lo = getOptions(layout, zx.LayoutOptions) orelse continue;
+        const n = lo.navigation orelse continue;
+        if (!isPathAncestor(ancestor.path, path)) continue;
+        if (best == null or ancestor.path.len > best_len) {
+            best = n;
+            best_len = ancestor.path.len;
+        }
+    }
+    return best orelse .segment;
+}
 
 // Signature checks with route-specific messages (see `validate.zig`).
 fn validateRoute(comptime route: zx.App.Route) void {

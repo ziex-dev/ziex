@@ -109,8 +109,20 @@ pub const PageOptions = struct {
         pub const streamed: Rendering = .{ .dynamic = true, .stream = true };
     };
 
+    /// How links into this page are followed. Set it on a page, or on a layout to
+    /// apply it to every page below that layout; the nearest setting wins.
+    pub const Navigation = enum {
+        /// Swap only the content below the deepest layout both pages share; layouts
+        /// and their islands stay mounted.
+        segment,
+        /// Full document loads, prefetched with Speculation Rules.
+        document,
+    };
+
     /// Inherits from the nearest layout when null.
     rendering: ?Rendering = null,
+    /// Inherits from the nearest layout when null, else `.segment`.
+    navigation: ?Navigation = null,
     caching: ?BuiltinAttribute.Caching = null,
     methods: []const PageMethod = &.{.GET},
     static: ?StaticFn = null,
@@ -119,6 +131,8 @@ pub const PageOptions = struct {
 pub const LayoutOptions = struct {
     /// Default for every page below this layout.
     rendering: ?PageOptions.Rendering = null,
+    /// Default for every page below this layout.
+    navigation: ?PageOptions.Navigation = null,
     caching: ?BuiltinAttribute.Caching = null,
 };
 pub const NotFoundOptions = struct {

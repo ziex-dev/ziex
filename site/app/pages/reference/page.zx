@@ -295,6 +295,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
                     <li><code>state.update(fn(T) T)</code> - update via a transform function.</li>
                 </ul>
                 <p>State is stored per-component-instance and survives re-renders. On the server (SSR), <code>ctx.state()</code> always returns the initial value.</p>
+                <p>Client navigation can remove a component from the page. <code>ctx.onUnmount(fn () void)</code> runs a function once when that happens: stop animation loops, timers and listeners the component started. Calling it on every render is fine; it registers once per instance and does nothing on the server.</p>
 
                 <h4 id="client-events">Event handlers</h4>
                 <p>Ziex provides three ways to attach event handlers to client components:</p>

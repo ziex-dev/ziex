@@ -42,9 +42,11 @@ pub const component_context = fields(zx.ComponentCtx(Props), .{
 
 pub const page_options = fields(zx.PageOptions, .{
     .methods = "HTTP methods the page answers. Add `.POST` for pages that handle form actions.",
+    .navigation = "How links into the page load: `.segment` swaps only the content below the layouts both pages share; `.document` loads the full page, prefetched with Speculation Rules. Inherits from the nearest layout, else `.segment`.",
 });
 pub const layout_options = fields(zx.LayoutOptions, .{
     .rendering = "Default rendering for every page below this layout. A page's own setting wins.",
+    .navigation = "Default navigation for every page below this layout. A page's own setting wins.",
 });
 pub const route_options = fields(zx.RouteOptions, .{
     .rendering = "Only `prerender` and `dynamic` apply. Not inherited from layouts.",

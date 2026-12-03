@@ -9,6 +9,7 @@ const Response = @import("../../http/Response.zig");
 const server_dispatch = @import("../../../server/dispatch.zig");
 const render = @import("../../../server/render.zig");
 const injections = @import("injections.zig");
+const navigation = @import("navigation.zig");
 const tree = @import("../../tree.zig");
 
 pub const ServerApp = zx.server.App;
@@ -23,6 +24,8 @@ pub const Options = struct {
 pub const PageResult = union(enum) {
     /// Successfully rendered page component (with layouts + injections applied).
     component: Component,
+    /// Head and changed segment only, for a navigation fetch (see `navigation/segment.zig`).
+    partial: Component,
     /// A server action or event ran; `body` holds the changed states, null if none.
     handled: struct { body: ?[]u8 = null },
     /// No page handler for this route.
@@ -133,6 +136,7 @@ pub fn handlePage(
 
     const layoutctx: zx.LayoutContext = pagectx;
     var used_layout = false;
+    var outlets: Router.Outlets = .{};
     page_component = Router.applyLayouts(
         route,
         request.pathname,
@@ -141,9 +145,22 @@ pub fn handlePage(
         app_ptr,
         proxy_state_ptr,
         if (comptime options.is_dev) &used_layout else null,
+        if (navigation.mode(route) == .segment) &outlets else null,
     );
 
     injectZxInjections(arena, pagectx.io, &page_component, request.pathname);
+
+    // Without a layout there is nothing to keep: load documents.
+    if (outlets.len > 0) {
+        const segment = navigation.segment;
+        if (segment.requested(request)) {
+            if (segment.partial(arena, pagectx.io, request, &page_component, &outlets)) |p| {
+                segment.setHeaders(response);
+                return .{ .partial = p };
+            }
+        }
+        segment.markHead(arena, pagectx.io, &page_component);
+    } else navigation.document.inject(arena, pagectx.io, &page_component);
 
     if (comptime options.is_dev) {
         if (used_layout) {
@@ -230,7 +247,9 @@ pub fn prepareNotFound(
     http.resSetStatus(404);
     http.resHeaderSet("Content-Type", "text/html");
     if (renderNotFound(pathname, request, response, allocator, io, matched_route)) |cmp| {
-        return cmp;
+        var page = cmp;
+        injectZxInjections(allocator, io, &page, pathname);
+        return page;
     }
     http.resSetBody("404 Not Found");
     return null;
@@ -257,7 +276,9 @@ pub fn prepareError(
     http.resSetStatus(500);
     http.resHeaderSet("Content-Type", "text/html");
     if (renderError(pathname, request, response, allocator, io, err)) |cmp| {
-        return cmp;
+        var page = cmp;
+        injectZxInjections(allocator, io, &page, pathname);
+        return page;
     }
     http.resSetBody("500 Internal Server Error");
     return null;

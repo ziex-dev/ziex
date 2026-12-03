@@ -275,6 +275,109 @@ pub fn renderAll(self: *Client) void {
     }
 }
 
+/// Host entry point (`__zx_sync`), run after each client navigation: unmounts islands
+/// whose markers left the document and mounts the ones that arrived.
+pub fn sync() callconv(.c) void {
+    const self = global_client orelse return;
+    const prev_cmds = dom_cmd.activate(&self.dom_cmds);
+    self.unmountDetached();
+    self.dom_cmds.flush();
+    dom_cmd.deactivate(prev_cmds);
+    self.compactMaps();
+    self.mountNew();
+}
+
+fn unmountDetached(self: *Client) void {
+    var gone: std.ArrayList([]const u8) = .empty;
+    defer gone.deinit(self.allocator);
+    var it = self.instances.iterator();
+    while (it.next()) |e| {
+        const connected = e.value_ptr.*.marker.start.get(bool, "isConnected") catch true;
+        if (!connected) gone.append(self.allocator, e.key_ptr.*) catch {};
+    }
+    for (gone.items) |key| self.unmount(key);
+}
+
+fn unmount(self: *Client, key: []const u8) void {
+    const inst = (self.instances.fetchRemove(key) orelse return).value;
+    if (self.vtrees.fetchRemove(key)) |kv| {
+        var tree = kv.value;
+        self.unregisterVElement(tree.vtree, true);
+        tree.deinit(self.vnodes.allocator());
+    }
+    reactivity.dropComponentState(key);
+    const owned_key = key.ptr != inst.cmp.id.ptr;
+    inst.marker.deinit(self.allocator);
+    inst.arenas.deinit();
+    self.allocator.destroy(inst);
+    if (owned_key) self.allocator.free(key);
+}
+
+// Keys of islands mounted by `sync`; distinct from `id#n` of the first hydration.
+var sync_mounts: usize = 0;
+
+fn mountNew(self: *Client) void {
+    const document = js.global.get(js.Object, "document") catch return;
+    defer document.deinit();
+    const body = document.get(js.Object, "body") catch return;
+    defer body.deinit();
+    const walker = document.call(js.Object, "createTreeWalker", .{ body, @as(i32, 128) }) catch return;
+    defer walker.deinit();
+
+    // Collected first: mounting renders, and the walk must not see half-done islands.
+    const Found = struct { cmp: ComponentMeta, start: js.Object };
+    var found: std.ArrayList(Found) = .empty;
+    defer found.deinit(self.allocator);
+    while (walker.call(js.Object, "nextNode", .{})) |node| {
+        const cmp = self.unmountedIsland(node) orelse {
+            node.deinit();
+            continue;
+        };
+        found.append(self.allocator, .{ .cmp = cmp, .start = node }) catch node.deinit();
+    } else |_| {}
+
+    for (found.items) |f| {
+        const marker = Marker.fromStart(self.allocator, f.start, f.cmp.id) catch {
+            f.start.deinit();
+            continue;
+        };
+        marker.claim();
+        sync_mounts += 1;
+        const key = std.fmt.allocPrint(self.allocator, "{s}~{d}", .{ f.cmp.id, sync_mounts }) catch {
+            marker.deinit(self.allocator);
+            continue;
+        };
+        const inst = self.allocator.create(Instance) catch {
+            marker.deinit(self.allocator);
+            self.allocator.free(key);
+            continue;
+        };
+        inst.* = .{ .cmp = f.cmp, .marker = marker, .arenas = .init(self.allocator) };
+        self.instances.put(key, inst) catch {
+            inst.arenas.deinit();
+            self.allocator.destroy(inst);
+            marker.deinit(self.allocator);
+            self.allocator.free(key);
+            continue;
+        };
+        self.renderMounted(key, inst) catch {};
+    }
+}
+
+// The component of an island start comment not mounted yet.
+fn unmountedIsland(self: *Client, node: js.Object) ?ComponentMeta {
+    const text = node.getAlloc(js.String, self.allocator, "textContent") catch return null;
+    defer self.allocator.free(text);
+    if (text.len < 2 or text[0] != '$') return null;
+    const id = text[1 .. std.mem.findScalar(u8, text, ' ') orelse text.len];
+    for (self.components) |c| {
+        if (!std.mem.eql(u8, c.id, id)) continue;
+        const mounted = node.get(bool, "__zx") catch false;
+        return if (mounted) null else c;
+    }
+    return null;
+}
+
 /// Re-render every mounted island without rescanning the document.
 pub fn rerenderAll(self: *Client) void {
     var it = self.instances.iterator();
@@ -307,6 +410,7 @@ fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !std.Stri
 
     // Boundary: <!--$id--> or <!--$id {props}-->
     const marker = Marker.find(self.allocator, cmp.id, occurrence) catch return error.ContainerNotFound;
+    marker.claim();
     const key = if (occurrence == 0) cmp.id else try self.allocator.dupe(u8, lookup);
     const inst = try self.allocator.create(Instance);
     inst.* = .{ .cmp = cmp, .marker = marker, .arenas = .init(self.allocator) };

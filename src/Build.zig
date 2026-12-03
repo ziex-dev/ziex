@@ -20,7 +20,23 @@ pub const AddElementOptions = struct {
     pub const Id = struct {
         pub const jsglue = "jsglue";
         pub const wasmlink = "wasmlink";
+        /// The `.segment` client router script.
+        pub const navigation = "navigation";
     };
+
+    /// `<script type="module">` for the client router at `href`.
+    pub fn navigationScript(allocator: std.mem.Allocator, href: []const u8) std.mem.Allocator.Error!AddElementOptions {
+        const attributes = try allocator.dupe(ElementDef.Attribute, &.{
+            .{ .name = "type", .value = "module" },
+            .{ .name = "src", .value = href },
+        });
+        return .{
+            .parent = .head,
+            .position = .ending,
+            .id = Id.navigation,
+            .element = .{ .tag = .script, .attributes = attributes },
+        };
+    }
 
     pub const ElementDef = struct {
         tag: element.Tag,

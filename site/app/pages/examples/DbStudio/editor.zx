@@ -121,7 +121,6 @@ pub fn Editor(comptime Impl: type) type {
 
         var ui: Ui = undefined;
         var on: Handlers = undefined;
-        var loaded = false;
 
         const Ui = struct {
             tables: *zx.State([]const Table),
@@ -157,12 +156,14 @@ pub fn Editor(comptime Impl: type) type {
                 .active = ctx.state(usize, 0),
                 .result_tab = ctx.state(?usize, null),
             };
+            // Per instance, not a global: client navigation remounts the island.
+            const loaded = ctx.state(bool, false);
             const handlers = Impl.handlers(ctx, .{ .tables = u.tables, .results = u.results, .text = u.text, .query = u.query, .running = u.running, .diagnostic = u.diagnostic });
             if (zx.platform.isClient()) {
                 ui = u;
                 on = handlers;
-                if (!loaded) {
-                    loaded = true;
+                if (!loaded.value) {
+                    loaded.value = true;
                     queue.push(&load);
                 }
             }

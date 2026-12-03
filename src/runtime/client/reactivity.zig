@@ -70,9 +70,44 @@ var component_states: std.StringHashMapUnmanaged(std.ArrayList(StateKey)) = .emp
 /// render or event instead (`freeRetired`).
 var retired: std.ArrayList(struct { key: StateKey, entry: StateEntry }) = .empty;
 
-/// Retire the states of an unmounted component instance.
+/// `ctx.onUnmount` callbacks per component instance; keys are owned copies.
+var unmount_hooks: std.StringHashMapUnmanaged(std.ArrayList(*const fn () void)) = .empty;
+
+/// Runs `hook` once when `component_id` unmounts; repeat registrations are ignored.
+pub fn onUnmount(component_id: []const u8, hook: *const fn () void) void {
+    if (!is_wasm) return;
+    const gpa = getGlobalAllocator();
+    if (unmount_hooks.getPtr(component_id)) |hooks| {
+        for (hooks.items) |h| if (h == hook) return;
+        hooks.append(gpa, hook) catch {};
+        return;
+    }
+    const id = gpa.dupe(u8, component_id) catch return;
+    var hooks: std.ArrayList(*const fn () void) = .empty;
+    hooks.append(gpa, hook) catch {
+        gpa.free(id);
+        return;
+    };
+    unmount_hooks.put(gpa, id, hooks) catch {
+        hooks.deinit(gpa);
+        gpa.free(id);
+    };
+}
+
+fn runUnmountHooks(component_id: []const u8) void {
+    const gpa = getGlobalAllocator();
+    var kv = unmount_hooks.fetchRemove(component_id) orelse return;
+    defer {
+        kv.value.deinit(gpa);
+        gpa.free(kv.key);
+    }
+    for (kv.value.items) |hook| hook();
+}
+
+/// Retire the states of an unmounted component instance and run its unmount hooks.
 pub fn dropComponentState(component_id: []const u8) void {
     if (!is_wasm) return;
+    runUnmountHooks(component_id);
     const gpa = getGlobalAllocator();
     var kv = component_states.fetchRemove(component_id) orelse return;
     defer kv.value.deinit(gpa);
