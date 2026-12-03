@@ -15,9 +15,20 @@ pub const Options = struct {
 };
 
 pub fn useColor(app: *const context.AppContext) bool {
-    if (app.environ_map.get("NO_COLOR")) |v| if (v.len > 0) return false;
-    if (app.environ_map.get("FORCE_COLOR")) |v| if (v.len > 0) return true;
-    return std.Io.File.stdout().isTty(app.io) catch false;
+    const env = app.environ_map;
+    const mode = std.Io.Terminal.Mode.detect(
+        app.io,
+        .stdout(),
+        isSet(env, "NO_COLOR"),
+        isSet(env, "CLICOLOR_FORCE") or isSet(env, "FORCE_COLOR"),
+    ) catch return false;
+    // Help is written with raw escape codes, not through `std.Io.Terminal`.
+    return mode == .escape_codes;
+}
+
+fn isSet(env: *const std.process.Environ.Map, name: []const u8) bool {
+    const value = env.get(name) orelse return false;
+    return value.len > 0;
 }
 
 // Bun-style help for the active (deepest parsed) command.

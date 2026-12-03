@@ -97,7 +97,7 @@ pub fn run(ctx: CommandContext, args: anytype) !void {
         switch (event) {
             .step_progress => |progress| {
                 var status_buf: [256]u8 = undefined;
-                const msg = build_status.formatStepProgress(&status_buf, "Building", progress);
+                const msg = build_status.formatStepProgress(&status_buf, "Building", progress, spinner.messageColumns());
                 if (spinner.interactive) {
                     try spinner.updateMessage("{s}", .{msg});
                 } else {

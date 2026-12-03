@@ -111,7 +111,13 @@ pub fn run(
     const is_wasm = builtin.cpu.arch.isWasm();
     var spinner: if (is_wasm) void else Spinner = if (is_wasm) {} else .init(app.io, writer, reader, allocator, .{});
     defer if (!is_wasm) spinner.deinit();
-    if (!is_wasm) spinner.interactive = std.Io.File.stdout().isTty(app.io) catch false;
+    if (!is_wasm) {
+        // The spinner redraws with escape codes, so it needs a terminal that takes them.
+        const stdout: std.Io.File = .stdout();
+        const mode = std.Io.Terminal.Mode.detect(app.io, stdout, false, false) catch .no_color;
+        spinner.interactive = mode == .escape_codes;
+        if (spinner.interactive) spinner.terminal = stdout;
+    }
 
     const ctx: CommandContext = .{
         .allocator = allocator,

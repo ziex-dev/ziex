@@ -317,9 +317,10 @@ fn runNative(ctx: CommandContext, args: anytype) !void {
                         .failure => .failure,
                         .skipped => .skipped,
                     }, .ms = f.duration_ms } else null,
+                    .phase = if (progress.phase) |p| .{ .name = p.name, .completed = p.completed, .total = p.total } else null,
                 } });
                 var status_buf: [256]u8 = undefined;
-                try status.updateMessage("{s}", .{build_status.formatStepProgress(&status_buf, build_label, progress)});
+                try status.updateMessage("{s}", .{build_status.formatStepProgress(&status_buf, build_label, progress, status.messageColumns())});
             },
             .errors => |result_val| {
                 var build_result = result_val;
@@ -561,7 +562,7 @@ fn prebuild(
         switch (event) {
             .step_progress => |progress| {
                 var status_buf: [256]u8 = undefined;
-                try status.updateMessage("{s}", .{build_status.formatStepProgress(&status_buf, "Building", progress)});
+                try status.updateMessage("{s}", .{build_status.formatStepProgress(&status_buf, "Building", progress, status.messageColumns())});
             },
             .errors => |result_val| {
                 var result = result_val;

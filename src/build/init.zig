@@ -371,7 +371,6 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
     }
 
     exe.step.dependOn(&transpile_cmd.step);
-    exe.step.name = b.fmt("install server exe", .{});
     if (incremental) exe.incremental = true;
     b.installArtifact(exe);
 

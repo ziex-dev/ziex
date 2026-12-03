@@ -174,6 +174,22 @@ fn progress(ui: Ui, st: *const State) Component {
             ui.el(.span, .{ .class = "muted" }, .{ui.fmt("{d}/{d}", .{ st.build_completed, st.build_total })}),
         }),
         ui.el(.div, .{ .class = "progress" }, .{ui.el(.div, .{ .style = ui.str("width:{d:.1}%", .{pct}) }, .{})}),
+        phaseRow(ui, st),
+    });
+}
+
+// What the step is doing, e.g. `Semantic Analysis 6864`.
+fn phaseRow(ui: Ui, st: *const State) Component {
+    if (st.build_phase_len == 0) return .none;
+    const counts: Component = if (st.build_phase_total > 0)
+        ui.fmt("{d}/{d}", .{ st.build_phase_completed, st.build_phase_total })
+    else if (st.build_phase_completed > 0)
+        ui.fmt("{d}", .{st.build_phase_completed})
+    else
+        .none;
+    return ui.el(.div, .{ .class = "row" }, .{
+        ui.el(.span, .{ .class = "muted" }, .{st.buildPhase()}),
+        ui.el(.span, .{ .class = "muted" }, .{counts}),
     });
 }
 

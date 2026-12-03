@@ -10,6 +10,7 @@ const Server = std.zig.Server;
 
 const Builder = @import("../Builder.zig");
 const Process = @import("../Process.zig");
+const ProgressPty = @import("ProgressPty.zig");
 const log = std.log.scoped(.builder_bsp);
 
 const Event = Builder.Event;
@@ -24,6 +25,8 @@ multi_reader: Io.File.MultiReader = undefined,
 stdin_buffer: [256]u8 = undefined,
 stdin_writer: Io.File.Writer = undefined,
 client: Client = undefined,
+/// stderr of the child when available; otherwise stderr is a plain pipe.
+progress_pty: ?ProgressPty = null,
 conf_arena: std.heap.ArenaAllocator,
 configuration: ?Configuration = null,
 step_dependants: []const []const Configuration.Step.Index = &.{},
@@ -55,6 +58,8 @@ const Cycle = struct {
     expected_steps: std.bit_set.Dynamic = .{},
     expected_count: u32 = 0,
     completed_count: u32 = 0,
+    /// `Phase.hash` of the last reported phase, to skip unchanged frames.
+    phase_hash: u64 = 0,
 
     fn reset(self: *Cycle, allocator: Allocator) void {
         freeDiagnostics(allocator, &self.diagnostics);
@@ -67,6 +72,7 @@ const Cycle = struct {
         self.expected_steps.unsetAll();
         self.expected_count = 0;
         self.completed_count = 0;
+        self.phase_hash = 0;
         self.server_fresh = false;
         self.client_fresh = false;
         self.assets_fresh = false;
@@ -93,16 +99,23 @@ pub fn init(self: *Bsp, io: Io, options: InitOptions) !void {
 
     log.debug("bsp cmd: {f}", .{std.zig.SubprocessCommand{ .argv = argv.items }});
 
+    var progress_pty: ?ProgressPty = ProgressPty.open(io) catch |err| pty: {
+        log.debug("progress pty unavailable: {t}", .{err});
+        break :pty null;
+    };
+    errdefer if (progress_pty) |*pty| pty.deinit(io, options.allocator);
+
     var child_process = try std.process.spawn(io, .{
         .argv = argv.items,
         .environ_map = options.environ_map,
         .cwd = if (options.cwd) |dir| .{ .path = dir } else .inherit,
         .stdin = .pipe,
         .stdout = .pipe,
-        .stderr = .pipe,
+        .stderr = if (progress_pty) |pty| .{ .file = pty.replica.? } else .pipe,
         .pgid = Process.own_group,
     });
     errdefer Process.stop(&child_process, io, 1000);
+    if (progress_pty) |*pty| pty.closeReplica(io);
 
     self.* = .{
         .allocator = options.allocator,
@@ -111,6 +124,7 @@ pub fn init(self: *Bsp, io: Io, options: InitOptions) !void {
         .conf_arena = .init(options.allocator),
         .want_watch = options.watch,
         .cwd = options.cwd,
+        .progress_pty = progress_pty,
     };
     errdefer self.conf_arena.deinit();
 
@@ -118,7 +132,7 @@ pub fn init(self: *Bsp, io: Io, options: InitOptions) !void {
         options.allocator,
         io,
         self.multi_reader_buffer.toStreams(),
-        &.{ child_process.stdout.?, child_process.stderr.? },
+        &.{ child_process.stdout.?, if (progress_pty) |pty| pty.master else child_process.stderr.? },
     );
     errdefer self.multi_reader.deinit();
 
@@ -169,19 +183,16 @@ pub fn deinit(self: *Bsp, io: Io) void {
     self.step_scratch.deinit(self.allocator);
     self.cycle.deinit(self.allocator);
     self.multi_reader.deinit();
+    if (self.progress_pty) |*pty| pty.deinit(io, self.allocator);
     self.conf_arena.deinit();
 }
 
 fn handshakeAndWatch(self: *Bsp, io: Io) !void {
-    const stdout = self.multi_reader.reader(0);
-
     // bsp_handshake
     {
-        const header = try self.client.receiveMessageWithMultiReader(&self.multi_reader, .none);
-        const body = stdout.take(header.bytes_len) catch unreachable;
-        log.debug("received {t} ({d} bytes)", .{ header.tag, body.len });
-        if (header.tag != .bsp_handshake) return error.UnexpectedMessage;
-        var r: Io.Reader = .fixed(body);
+        const message = try self.receiveMessage();
+        if (message.tag != .bsp_handshake) return error.UnexpectedMessage;
+        var r: Io.Reader = .fixed(message.body);
         const handshake = try r.takeStruct(Server.Message.Handshake, .little);
         if (handshake.version != Server.build_system_version) {
             log.warn("bsp version mismatch: got {d} want {d}", .{ handshake.version, Server.build_system_version });
@@ -193,12 +204,10 @@ fn handshakeAndWatch(self: *Bsp, io: Io) !void {
 
     // bsp_configuration | bsp_configuration_failed
     {
-        const header = try self.client.receiveMessageWithMultiReader(&self.multi_reader, .none);
-        const body = stdout.take(header.bytes_len) catch unreachable;
-        log.debug("received {t} ({d} bytes)", .{ header.tag, body.len });
-        switch (header.tag) {
-            .bsp_configuration => try self.loadConfiguration(io, body),
-            .bsp_configuration_failed => return self.configurationFailed(body),
+        const message = try self.receiveMessage();
+        switch (message.tag) {
+            .bsp_configuration => try self.loadConfiguration(io, message.body),
+            .bsp_configuration_failed => return self.configurationFailed(message.body),
             else => return error.UnexpectedMessage,
         }
     }
@@ -245,22 +254,63 @@ fn nextEvent(self: *Bsp, io: Io) !?Event {
     }
     if (self.closed) return null;
 
+    while (try self.receive()) |incoming| switch (incoming) {
+        .message => |message| {
+            if (try self.handleMessage(message.tag, message.body)) |event| return event;
+            if (self.pending.items.len > 0) return self.pending.orderedRemove(0);
+        },
+        .progress_frame => if (self.phaseEvent()) |event| return event,
+    };
+    self.closed = true;
+    if (self.pending.items.len > 0) return self.pending.orderedRemove(0);
+    return null;
+}
+
+const Message = struct { tag: Server.Message.Tag, body: []const u8 };
+
+const Incoming = union(enum) {
+    message: Message,
+    /// `progress_pty` latched a new frame.
+    progress_frame,
+};
+
+/// Waits for the next BSP message or progress frame; null once stdout ends.
+/// A message body is valid until the next call.
+fn receive(self: *Bsp) !?Incoming {
+    const Header = Server.Message.Header;
     const stdout = self.multi_reader.reader(0);
     while (true) {
-        const header = self.client.receiveMessageWithMultiReader(&self.multi_reader, .none) catch |err| switch (err) {
-            error.EndOfStream => {
-                self.closed = true;
-                if (self.pending.items.len > 0) return self.pending.orderedRemove(0);
-                return null;
-            },
+        if (stdout.bufferedLen() >= @sizeOf(Header)) {
+            var header_reader: Io.Reader = .fixed(stdout.buffered()[0..@sizeOf(Header)]);
+            const header = header_reader.takeStruct(Header, .little) catch unreachable;
+            if (stdout.bufferedLen() - @sizeOf(Header) >= header.bytes_len) {
+                stdout.toss(@sizeOf(Header));
+                const body = stdout.take(header.bytes_len) catch unreachable;
+                log.debug("received {t} ({d} bytes)", .{ header.tag, body.len });
+                return .{ .message = .{ .tag = header.tag, .body = body } };
+            }
+        }
+        if (self.progress_pty) |*pty| {
+            if (try pty.feed(self.allocator, self.multi_reader.reader(1))) return .progress_frame;
+        }
+        // Only stdout ends the session; the pty may error (EIO) or outlive it.
+        if (self.multi_reader.streams.contexts()[0].err) |err| switch (err) {
+            error.EndOfStream => return null,
             else => |e| return e,
         };
-        const body = stdout.take(header.bytes_len) catch unreachable;
-        log.debug("received {t} ({d} bytes)", .{ header.tag, body.len });
-
-        if (try self.handleMessage(header.tag, body)) |event| return event;
-        if (self.pending.items.len > 0) return self.pending.orderedRemove(0);
+        self.multi_reader.fill(64, .none) catch |err| switch (err) {
+            error.EndOfStream => return null,
+            else => |e| return e,
+        };
     }
+}
+
+fn receiveMessage(self: *Bsp) !Message {
+    while (try self.receive()) |incoming| switch (incoming) {
+        .message => |message| return message,
+        .progress_frame => {},
+    };
+    return error.EndOfStream;
 }
 
 fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event {
@@ -269,6 +319,7 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
     switch (tag) {
         .bsp_build_started => {
             self.cycle.reset(self.allocator);
+            if (self.progress_pty) |*pty| pty.reset();
             self.cycle_started_at = Io.Timestamp.now(self.io, .awake);
             if (!self.first_build_done) {
                 self.cycle.expected_steps.setUnion(self.reachable_steps);
@@ -431,7 +482,25 @@ fn progressEvent(self: *const Bsp, c: *const Configuration) Event {
         .step = if (self.cycle.shown_step) |s| s.ptr(c).name.slice(c) else null,
         .completed = self.cycle.completed_count,
         .total = @max(self.cycle.expected_count, self.cycle.completed_count),
+        .phase = self.shownPhase(c),
     } };
+}
+
+fn shownPhase(self: *const Bsp, c: *const Configuration) ?ProgressPty.Phase {
+    const pty = if (self.progress_pty) |*pty| pty else return null;
+    const step = self.cycle.shown_step orelse return null;
+    if (self.cycle.shown_step_done) return null;
+    return pty.phase(step.ptr(c).name.slice(c));
+}
+
+/// A progress event when a new frame changed the shown step's phase.
+fn phaseEvent(self: *Bsp) ?Event {
+    const c = &(self.configuration orelse return null);
+    const phase = self.shownPhase(c) orelse return null;
+    const hash = phase.hash();
+    if (hash == self.cycle.phase_hash) return null;
+    self.cycle.phase_hash = hash;
+    return self.progressEvent(c);
 }
 
 const StepStart = struct { index: Configuration.Step.Index, at: Io.Timestamp };

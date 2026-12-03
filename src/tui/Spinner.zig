@@ -4,6 +4,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 const spinner_styles = @import("spinner_styles.zig");
+const tty = @import("terminal.zig");
 
 const styles = spinner_styles.styles;
 const Io = std.Io;
@@ -74,6 +75,8 @@ reader: *Io.Reader,
 task: ?Io.Future(void) = null,
 mutex: Io.Mutex = .init,
 interactive: bool = true,
+/// The terminal `writer` draws to, for sizing messages; null when not one.
+terminal: ?Io.File = null,
 
 /// Initiate a new Spinner instance.
 ///
@@ -168,6 +171,16 @@ pub fn updateMessage(self: *Spinner, comptime format: []const u8, args: anytype)
         self.allocator.free(self.message);
     }
     self.message = message;
+}
+
+/// Columns left for the message after the frame; null when the width is unknown.
+pub fn messageColumns(self: *const Spinner) ?usize {
+    const file = self.terminal orelse return null;
+    const total = tty.columns(self.io, file) orelse return null;
+    var frame_columns: usize = 0;
+    for (self.frames) |frame| frame_columns = @max(frame_columns, std.unicode.utf8CountCodepoints(frame) catch frame.len);
+    // One spare column: writing the last one wraps on some terminals.
+    return @as(usize, total) -| (frame_columns + 1);
 }
 
 pub fn isSpinning(self: *const Spinner) bool {

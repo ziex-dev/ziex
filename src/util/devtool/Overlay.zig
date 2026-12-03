@@ -54,6 +54,13 @@ const Notification = struct {
         completed: u32 = 0,
         total: u32 = 0,
         finished: ?Step = null,
+        phase: ?Phase = null,
+    };
+
+    const Phase = struct {
+        name: []const u8 = "",
+        completed: u32 = 0,
+        total: u32 = 0,
     };
 };
 
@@ -107,6 +114,11 @@ pub const State = struct {
     build_total: u32 = 0,
     build_step: [96]u8 = undefined,
     build_step_len: usize = 0,
+    // What the step is doing, e.g. `Linking` 40/90; `build_phase_total` 0 when unknown.
+    build_phase: [96]u8 = undefined,
+    build_phase_len: usize = 0,
+    build_phase_completed: u32 = 0,
+    build_phase_total: u32 = 0,
     last_build_ms: ?i64 = null,
     steps_arena: std.heap.ArenaAllocator = .init(gpa),
     steps: std.ArrayList(Step) = .empty,
@@ -118,6 +130,10 @@ pub const State = struct {
 
     pub fn buildStep(self: *const State) []const u8 {
         return self.build_step[0..self.build_step_len];
+    }
+
+    pub fn buildPhase(self: *const State) []const u8 {
+        return self.build_phase[0..self.build_phase_len];
     }
 };
 
@@ -322,6 +338,11 @@ fn handle(data: []const u8) void {
             const step = p.step orelse "";
             s.build_step_len = @min(step.len, s.build_step.len);
             @memcpy(s.build_step[0..s.build_step_len], step[0..s.build_step_len]);
+            const phase = p.phase orelse Notification.Phase{};
+            s.build_phase_len = @min(phase.name.len, s.build_phase.len);
+            @memcpy(s.build_phase[0..s.build_phase_len], phase.name[0..s.build_phase_len]);
+            s.build_phase_completed = phase.completed;
+            s.build_phase_total = phase.total;
             setStatus(.building);
         },
         .asset_update => {
@@ -352,6 +373,7 @@ fn buildStarted() void {
     s.build_completed = 0;
     s.build_total = 0;
     s.build_step_len = 0;
+    s.build_phase_len = 0;
 }
 
 fn buildDone(ok: bool) void {

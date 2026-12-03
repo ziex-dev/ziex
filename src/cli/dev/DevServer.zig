@@ -54,6 +54,14 @@ pub const Notification = struct {
         completed: u32,
         total: u32,
         finished: ?Step = null,
+        phase: ?Phase = null,
+    };
+
+    /// What the step is doing, e.g. `Linking` 40/90; `total` 0 when unknown.
+    pub const Phase = struct {
+        name: []const u8,
+        completed: u32 = 0,
+        total: u32 = 0,
     };
 
     pub const Step = struct {
@@ -433,6 +441,15 @@ fn errorShell(ds: *DevServer) ![]u8 {
                 p.total,
                 pct,
             });
+            if (p.phase) |phase| {
+                try w.print("<div class=\"r\"><span class=\"n x\">{f}</span><span class=\"x\">", .{escapeHtml(phase.name)});
+                if (phase.total > 0) {
+                    try w.print("{d}/{d}", .{ phase.completed, phase.total });
+                } else if (phase.completed > 0) {
+                    try w.print("{d}", .{phase.completed});
+                }
+                try w.writeAll("</span></div>");
+            }
         } else {
             try w.writeAll("<div class=\"r\"><span class=\"n\">Waiting for the first build step</span></div><div class=\"p\"><div></div></div>");
         }

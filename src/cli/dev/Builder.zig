@@ -13,6 +13,7 @@ vtable: *const VTable,
 
 pub const Bsp = @import("Builder/bsp.zig");
 pub const Cli = @import("Builder/cli.zig");
+pub const ProgressPty = @import("Builder/ProgressPty.zig");
 pub const Process = @import("Process.zig");
 pub const LeakReport = @import("LeakReport.zig");
 
@@ -73,6 +74,8 @@ pub const StepProgress = struct {
     total: u32,
     // The step whose completion this event reports, if any.
     finished: ?StepFinished = null,
+    // What `step` is doing right now, e.g. `Linking 5530/5535`; BSP backend only.
+    phase: ?ProgressPty.Phase = null,
 };
 
 pub const StepFinished = struct {
