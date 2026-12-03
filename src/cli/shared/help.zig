@@ -1,5 +1,5 @@
 const std = @import("std");
-const std_cli = @import("std_cli");
+const std_cli = @import("args.zig");
 const zx_info = @import("zx_info");
 
 const Colors = @import("../../tui/Colors.zig");

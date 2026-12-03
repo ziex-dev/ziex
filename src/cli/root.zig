@@ -1,5 +1,5 @@
 const builtin = @import("builtin");
-const std_cli = @import("std_cli");
+const std_cli = @import("shared/args.zig");
 const flags = @import("shared/flag.zig");
 
 pub const Command = std_cli.Command;

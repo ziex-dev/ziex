@@ -75,18 +75,11 @@ pub fn build(b: *std.Build) !void {
     }
 
     // --- Ziex CLI (Transpiler, Exporter, Dev Server) --- //
-    // Vendored from https://codeberg.org/ziglang/zig/pulls/31620 until it is merged.
-    const std_cli_mod = b.createModule(.{
-        .root_source_file = b.path("vendor/std/cli.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const cli_args_mod = b.addModule("cli_args", .{
+    _ = b.addModule("cli_args", .{
         .root_source_file = b.path("src/cli/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    cli_args_mod.addImport("std_cli", std_cli_mod);
 
     const exe_build_options = b.addOptions();
     exe_build_options.addOption(bool, "enable_lsp", enable_lsp);
@@ -98,7 +91,6 @@ pub fn build(b: *std.Build) !void {
         .target = target,
         .optimize = optimize,
     });
-    cli_mod.addImport("std_cli", std_cli_mod);
     cli_mod.addImport("lang", lang_mod);
     cli_mod.addImport("zx_info", options.createModule());
     cli_mod.addImport("tree_sitter", tree_sitter_dep.module("tree_sitter"));

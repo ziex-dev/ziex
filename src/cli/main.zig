@@ -1,7 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const build_options = @import("build_options");
-const std_cli = @import("std_cli");
+const std_cli = @import("shared/args.zig");
 
 const context = @import("shared/context.zig");
 const tui = @import("../tui/main.zig");

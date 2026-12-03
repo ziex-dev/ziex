@@ -45,7 +45,6 @@
         "pkg/plugin-esbuild",
         "pkg/plugin-system",
         "pkg/plugin-typescript",
-        "vendor/std",
         "vendor/zig-tree-sitter",
         "templates/Template.zig",
         "templates/_base",

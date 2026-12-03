@@ -1,4 +1,4 @@
-const cli = @import("std_cli");
+const cli = @import("args.zig");
 
 pub const bin_path = cli.Argument.init(.@"bin-path", []const u8, .{
     .default_value = "",

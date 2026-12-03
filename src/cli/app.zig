@@ -1,5 +1,5 @@
 const std = @import("std");
-const std_cli = @import("std_cli");
+const std_cli = @import("shared/args.zig");
 
 const asset = @import("app/asset.zig");
 const context = @import("shared/context.zig");
