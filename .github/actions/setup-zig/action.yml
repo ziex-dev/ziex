@@ -1,5 +1,5 @@
 name: Setup Zig
-description: Install Zig and restore the Zig cache; only pushes to the default branch save it
+description: Install Zig and restore the Zig cache, saving it once per build-file state
 
 inputs:
   cache-key:
@@ -24,9 +24,9 @@ runs:
         prefix="zig-0.17.0-${RUNNER_OS}-${RUNNER_ARCH}-${{ github.workflow }}-${{ github.job }}-${{ inputs.cache-key }}-"
         echo "prefix=${prefix}" >> "$GITHUB_OUTPUT"
         echo "key=${prefix}${{ hashFiles('**/build.zig', '**/build.zig.zon') }}" >> "$GITHUB_OUTPUT"
-        # PR and tag caches are only visible to that ref, so they'd just evict the default branch's
-        save=false
-        if [[ "${{ github.event_name }}" != "pull_request" && "${{ github.ref }}" == "refs/heads/${{ github.event.repository.default_branch }}" ]]; then save=true; fi
+        # A tag's cache is only visible to that tag, so it would never be reused
+        save=true
+        if [[ "${{ github.ref }}" == refs/tags/* ]]; then save=false; fi
         echo "save=${save}" >> "$GITHUB_OUTPUT"
 
     - id: cache-rw
