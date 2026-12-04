@@ -34,6 +34,7 @@ reachable_steps: std.bit_set.Dynamic = .{},
 step_scratch: std.ArrayList(Configuration.Step.Index) = .empty,
 pending: std.ArrayList(Event) = .empty,
 first_build_done: bool = false,
+first_cycle_done: bool = false,
 previous_had_errors: bool = false,
 cycle_started_at: ?Io.Timestamp = null,
 /// Accumulated during one build_started…build_completed cycle.
@@ -324,8 +325,8 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
             if (!self.first_build_done) {
                 self.cycle.expected_steps.setUnion(self.reachable_steps);
                 self.cycle.expected_count = @intCast(self.reachable_steps.count());
-                return null;
             }
+            if (!self.first_cycle_done) return null;
             log.debug("change_detected", .{});
             return .change_detected;
         },
@@ -394,6 +395,7 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
             // One-shot builds (`watch = false`) leave the runner waiting for
             // another message; stop the event loop after this cycle.
             if (!self.watching) self.closed = true;
+            self.first_cycle_done = true;
 
             const duration_ms = self.cycleDurationMs();
             if (self.cycle.had_failure or self.cycle.diagnostics.items.len > 0) {

@@ -135,6 +135,7 @@ pub const BuildState = struct {
     allocator: std.mem.Allocator,
     os_tag: std.Target.Os.Tag,
     first_build_done: bool,
+    first_cycle_done: bool,
     previous_had_errors: bool,
 
     diagnostics: std.ArrayList(Diagnostic),
@@ -157,6 +158,7 @@ pub const BuildState = struct {
             .allocator = allocator,
             .os_tag = builtin.os.tag,
             .first_build_done = false,
+            .first_cycle_done = false,
             .previous_had_errors = false,
             .diagnostics = std.ArrayList(Diagnostic).empty,
             .pending_has_errors = false,
@@ -265,7 +267,7 @@ pub const BuildState = struct {
 
         // `transpile` / `translate-c` lines can precede the first `build-exe` line.
         if (!is_build_cmd) {
-            if (!self.first_build_done) return null;
+            if (!self.first_build_done and !self.first_cycle_done) return null;
             if (self.cycle_announced) {
                 self.verbose_steps_seen += 1;
                 return self.stepProgress(parseVerboseStepLabel(line) orelse return null);
@@ -273,7 +275,7 @@ pub const BuildState = struct {
         }
 
         const flushed = self.resetForNewCycle();
-        if (!self.first_build_done) return flushed;
+        if (!self.first_build_done and !self.first_cycle_done) return flushed;
         self.verbose_steps_seen += 1;
 
         if (!self.cycle_announced) {
@@ -304,6 +306,7 @@ pub const BuildState = struct {
     }
 
     fn finalizeCycle(self: *BuildState) ?Event {
+        self.first_cycle_done = true;
         self.in_summary_tree = false;
         self.cycle_announced = false;
         self.verbose_steps_seen = 0;
