@@ -696,9 +696,11 @@ const missing_alloc_error =
     "this component needs an allocator but none was passed: add `@allocator={allocator}` " ++
     "to its root element, or render it as a comptime component (`<Name />` with comptime-known props)";
 
+// `(... at file:line:col)` is parsed by the dev diagnostics, which move the
+// error to that location (remapped to the .zx source).
 fn ownerLabel(comptime options: ?InitOptions) []const u8 {
     const src = (options orelse return "").src orelse return "";
-    return std.fmt.comptimePrint(" (component `{s}` at {s}:{d})", .{ src.fn_name, src.file, src.line });
+    return std.fmt.comptimePrint(" (component `{s}` at {s}:{d}:{d})", .{ src.fn_name, src.file, src.line, src.column });
 }
 
 fn callSite(comptime copts: ComptimeOptions) []const u8 {

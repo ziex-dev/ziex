@@ -77,6 +77,10 @@ pub const dev: Command = .{
             .default_value = "",
             .help = "App manifest path (contains transpile_dir for `.zx` remap; default: <install-prefix>/manifest/app.zon)",
         }),
+        Argument.init(.@"transpile-dir", []const u8, .{
+            .default_value = "",
+            .help = "Transpiled `.zig` output dir for `.zx` remap (default: from the app manifest)",
+        }),
     },
 };
 

@@ -191,7 +191,10 @@ fn runNative(ctx: CommandContext, args: anytype) !void {
 
     const manifest_path = try util.resolveManifestPath(allocator, install_prefix, args.manifest);
     defer allocator.free(manifest_path);
-    const transpile_dir = try util.resolveTranspileDir(io, allocator, manifest_path);
+    const transpile_dir = if (args.@"transpile-dir".len > 0)
+        try allocator.dupe(u8, args.@"transpile-dir")
+    else
+        try util.resolveTranspileDir(io, allocator, manifest_path);
     defer allocator.free(transpile_dir);
     log.debug("manifest: {s}, transpile_dir: {s}", .{ manifest_path, transpile_dir });
 

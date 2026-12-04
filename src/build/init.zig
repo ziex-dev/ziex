@@ -39,16 +39,18 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
     });
     const build_zon = @import("../../build.zig.zon");
     const ziex_version = try std.SemanticVersion.parse(build_zon.version);
+    const is_pre_release = ziex_version.pre != null;
 
     const client = if (options.app) |app| app.client else InitOptions.ClientOptions.default;
     const features = if (options.app) |app| app.features else InitOptions.AppOptions.FeatureOptions.default;
 
     // Prefer a matching `zx` on PATH so we don't compile the CLI from source on
     // every app build. `.cli.build = .enabled` (or no usable PATH `zx`) forces a
-    // from-source host CLI. Explicit `.cli.path` always wins.
-    const build_cli_from_source = options.cli.build != null;
+    // from-source host CLI, as does a pre-release ziex (a PATH `zx` may lag the
+    // source). Explicit `.cli.path` always wins.
+    const build_cli_from_source = options.cli.build != null or is_pre_release;
     const cli_path: ?LazyPath = options.cli.path orelse if (!build_cli_from_source) blk: {
-        if (findZxInPath(b, build_zon.version)) |zx_path| break :blk .{ .cwd_relative = zx_path };
+        if (findZxInPath(b, ziex_version)) |zx_path| break :blk .{ .cwd_relative = zx_path };
         break :blk null;
     } else null;
 
@@ -89,7 +91,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
     } else null;
 
     const ziex_js_root: LazyPath = blk: {
-        const from_source = client.bindings.build != null or ziex_version.pre != null;
+        const from_source = client.bindings.build != null or is_pre_release;
         const ziex_js_dep = zx_dep.builder.dependencyLazy("ziex_js", .{
             .optimize = optimize,
             .target = target,
@@ -681,6 +683,9 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         const dev_cmd = appRun(b, zx_cli, opts);
         dev_cmd.addArg("dev");
         dev_cmd.addArgs(&.{ "--zig-path", opts.zig_path });
+        // The manifest naming it may not be installed yet (first or failed build).
+        dev_cmd.addArg("--transpile-dir");
+        dev_cmd.addDirectoryArg2(transpile_store, .{});
         const dev_step = b.step(dev_step_name, "Run the Ziex app in development mode");
         dev_step.dependOn(&dev_cmd.step);
         dev_cmd.addPassthruArgs();
@@ -1144,14 +1149,15 @@ fn projectVersion(b: *std.Build) []const u8 {
     return zon.version;
 }
 
-fn findZxInPath(b: *std.Build, expected_version: []const u8) ?[]const u8 {
+fn findZxInPath(b: *std.Build, expected_version: std.SemanticVersion) ?[]const u8 {
     const zx_path = b.findProgram(.{ .names = &.{"zx"} }) orelse return null;
     const stdout = switch (b.runFallible(&.{ zx_path, "version" }, .{ .stderr_behavior = .ignore })) {
         .success => |out| out,
         else => return null,
     };
     const trimmed = std.mem.trim(u8, stdout, &std.ascii.whitespace);
-    if (!std.mem.eql(u8, trimmed, expected_version)) return null;
+    const version = std.SemanticVersion.parse(trimmed) catch return null;
+    if (version.order(expected_version) != .eq) return null;
     return zx_path;
 }
 

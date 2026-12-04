@@ -166,8 +166,13 @@ fn declPosition(source: []const u8, decl: []const u8) struct { u32, u32 } {
 
 pub fn remap(allocator: std.mem.Allocator, diagnostics: []Builder.Diagnostic, options: RemapOptions) void {
     for (diagnostics) |*d| {
-        remapSingle(allocator, d, options) catch |err| {
+        const remapped = remapSingle(allocator, d, options) catch |err| blk: {
             log.debug("position map remap failed for {s}: {s}", .{ d.file, @errorName(err) });
+            break :blk false;
+        };
+        // Raised outside generated code: follow the location the message names.
+        if (!remapped) remapMarked(allocator, d, options) catch |err| {
+            log.debug("marked location remap failed for {s}: {s}", .{ d.file, @errorName(err) });
         };
 
         // Normalize path if it's a generated file in the zig-cache
@@ -190,22 +195,58 @@ fn normalizePath(allocator: std.mem.Allocator, d: *Builder.Diagnostic) !void {
     d.file = new_file;
 }
 
-fn remapSingle(allocator: std.mem.Allocator, d: *Builder.Diagnostic, options: RemapOptions) !void {
-    const remapped = (try remapLocation(allocator, d.file, d.line, d.col, options)) orelse return;
-    allocator.free(d.file);
-    d.file = remapped.file;
-    d.line = remapped.line;
-    d.col = remapped.col;
+fn remapSingle(allocator: std.mem.Allocator, d: *Builder.Diagnostic, options: RemapOptions) !bool {
+    const remapped = (try remapLocation(allocator, d.file, d.line, d.col, options)) orelse return false;
+    moveTo(allocator, d, remapped.file, remapped.line, remapped.col);
+    return true;
+}
 
-    // Clear pinpoint info as they refer to the generated file context
-    if (d.source_line) |sl| {
-        allocator.free(sl);
-        d.source_line = null;
+/// Location named by a framework error, e.g. `(component `Star` at pages/foo.zig:12:5)`.
+const Marker = struct {
+    file: []const u8,
+    line: u32,
+    col: u32,
+    /// The ` at file:line[:col]` span, dropped from the message once moved.
+    start: usize,
+    end: usize,
+};
+
+fn parseMarker(message: []const u8) ?Marker {
+    const tag = " at ";
+    var search_end = message.len;
+    while (std.mem.findLast(u8, message[0..search_end], tag)) |at| : (search_end = at) {
+        const loc_start = at + tag.len;
+        var end = loc_start;
+        while (end < message.len and message[end] != ')' and message[end] != ' ' and message[end] != '\n') end += 1;
+        const loc = message[loc_start..end];
+
+        // Trailing `:line` or `:line:col` after a .zig/.zx path.
+        var parts = std.mem.splitBackwardsScalar(u8, loc, ':');
+        const last = parts.next() orelse continue;
+        const prev = parts.next() orelse continue;
+        const last_n = std.fmt.parseInt(u32, last, 10) catch continue;
+        const prev_n: ?u32 = std.fmt.parseInt(u32, prev, 10) catch null;
+        const file = if (prev_n != null) parts.rest() else loc[0 .. loc.len - last.len - 1];
+        if (!std.mem.endsWith(u8, file, ".zig") and !std.mem.endsWith(u8, file, ".zx")) continue;
+        return .{
+            .file = file,
+            .line = prev_n orelse last_n,
+            .col = if (prev_n != null) last_n else 1,
+            .start = at,
+            .end = end,
+        };
     }
-    if (d.caret_line) |cl| {
-        allocator.free(cl);
-        d.caret_line = null;
-    }
+    return null;
+}
+
+fn remapMarked(allocator: std.mem.Allocator, d: *Builder.Diagnostic, options: RemapOptions) !void {
+    if (d.kind == .reference) return;
+    const marker = parseMarker(d.message) orelse return;
+    const loc = (try remapLocation(allocator, marker.file, marker.line, marker.col, options)) orelse return;
+    const message = try std.mem.concat(allocator, u8, &.{ d.message[0..marker.start], d.message[marker.end..] });
+    allocator.free(d.message);
+    d.message = message;
+    moveTo(allocator, d, loc.file, loc.line, loc.col);
 }
 
 pub const RemappedLocation = struct {
