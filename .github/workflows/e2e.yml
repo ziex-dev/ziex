@@ -9,7 +9,6 @@ on:
       - 'pkg/adapters/**'
       - 'pkg/tree-sitter-zx/**'
       - 'pkg/tree-sitter-mdzx/**'
-      - 'vendor/**'
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/e2e.yml'

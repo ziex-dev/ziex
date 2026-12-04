@@ -34,13 +34,13 @@ pub fn build(b: *std.Build) !void {
     options.addOption([]const u8, "minimum_zig_version", build_zon.minimum_zig_version);
 
     // Dependencies
-    const tree_sitter_dep = b.dependency("tree_sitter", .{ .target = target, .optimize = optimize });
+    const tree_sitter_dep = b.lazyDependency("tree_sitter", .{ .target = target, .optimize = optimize });
     const tree_sitter_zx_dep = b.dependency("tree_sitter_zx", .{ .target = target, .optimize = optimize, .@"build-shared" = false });
     const tree_sitter_mdzx_dep = b.dependency("tree_sitter_mdzx", .{ .target = target, .optimize = optimize, .@"build-shared" = false });
 
     // --- Features Module --- //
     const lang_mod = b.addModule("lang", .{ .root_source_file = b.path("src/lang.zig"), .target = target, .optimize = optimize });
-    lang_mod.addImport("tree_sitter", tree_sitter_dep.module("tree_sitter"));
+    if (tree_sitter_dep) |dep| lang_mod.addImport("tree_sitter", dep.module("tree_sitter"));
     lang_mod.addImport("tree_sitter_zx", tree_sitter_zx_dep.module("tree_sitter_zx"));
     lang_mod.addImport("tree_sitter_mdzx", tree_sitter_mdzx_dep.module("tree_sitter_mdzx"));
 
@@ -93,7 +93,7 @@ pub fn build(b: *std.Build) !void {
     });
     cli_mod.addImport("lang", lang_mod);
     cli_mod.addImport("zx_info", options.createModule());
-    cli_mod.addImport("tree_sitter", tree_sitter_dep.module("tree_sitter"));
+    if (tree_sitter_dep) |dep| cli_mod.addImport("tree_sitter", dep.module("tree_sitter"));
     cli_mod.addImport("tree_sitter_zx", tree_sitter_zx_dep.module("tree_sitter_zx"));
     cli_mod.addOptions("build_options", exe_build_options);
     cli_mod.addAnonymousImport("app_template", .{ .root_source_file = b.path("templates/Template.zig") });
@@ -141,13 +141,14 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "zx", .module = mode_test },
                 .{ .name = "app", .module = test_app_mod },
                 .{ .name = "lang", .module = lang_mod },
-                .{ .name = "tree_sitter", .module = tree_sitter_dep.module("tree_sitter") },
                 .{ .name = "tree_sitter_mdzx", .module = tree_sitter_mdzx_dep.module("tree_sitter_mdzx") },
                 .{ .name = "builder", .module = b.createModule(.{
                     .root_source_file = b.path("src/cli/dev/Builder.zig"),
                 }) },
             },
         });
+        if (tree_sitter_dep) |dep| testing_mod.addImport("tree_sitter", dep.module("tree_sitter"));
+
         const html_hover_mod = b.createModule(.{
             .root_source_file = b.path("src/lsp/root.zig"),
             .imports = &.{

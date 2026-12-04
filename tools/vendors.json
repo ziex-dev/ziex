@@ -1,8 +1,0 @@
-{
-  "zig-tree-sitter": {
-    "repo": "git@github.com:nurulhudaapon/zig-tree-sitter.git",
-    "https": "https://github.com/nurulhudaapon/zig-tree-sitter",
-    "branch": "master",
-    "commit": "b22ced81dc72bf6f0238196830e0a8e597e1ad2a"
-  }
-}

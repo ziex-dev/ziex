@@ -19,7 +19,6 @@ RUN cd site && npm ci
 # Ziex CLI
 COPY build.zig build.zig.zon README.md ./
 COPY src ./src
-COPY vendor ./vendor
 COPY pkg ./pkg
 COPY templates ./templates
 

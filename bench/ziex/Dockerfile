@@ -14,7 +14,6 @@ WORKDIR /build
 # Ziex
 COPY build.zig build.zig.zon README.md ./
 COPY src/ src/
-COPY vendor/ vendor/
 COPY pkg/ pkg/
 COPY templates/Template.zig templates/Template.zig
 COPY templates/_base templates/_base

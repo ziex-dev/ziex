@@ -4,7 +4,9 @@
     .version = "0.1.0",
     .dependencies = .{
         .tree_sitter = .{
-            .path = "../../vendor/zig-tree-sitter",
+            .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=ziex#05faec41f255149e2ad106f30968f7a1ed5fe83d",
+            .hash = "tree_sitter-0.26.0-8heIf_HEAQDneRiLr0jnBWMRc5aFEBdSXpYZb_iG7xo1",
+            .lazy = true,
         },
     },
     .paths = .{
