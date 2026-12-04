@@ -1,30 +1,54 @@
 name: Setup Zig
-description: Install Zig, restore its cache, and cache fetched packages (zig-pkg)
+description: Install Zig and restore the Zig cache; only pushes to the default branch save it
 
 inputs:
   cache-key:
-    description: 'Distinguishes caches of jobs sharing a job id (e.g. matrix target)'
+    description: 'Distinguishes caches of jobs sharing a workflow, job id and runner (e.g. matrix target)'
     required: false
     default: ''
-  pkg-dir:
-    description: 'zig-pkg directory of the build root'
-    required: false
-    default: site/zig-pkg
 
 runs:
   using: composite
   steps:
+    # setup-zig still points the global and local cache at .zig-cache; we cache that dir ourselves.
     - uses: mlugg/setup-zig@v2
       with:
         version: 0.17.0
-        cache-key: ${{ inputs.cache-key }}
-        cache-size-limit: 0
-        use-tool-cache: true
+        use-cache: false
 
-    # Zig 0.17 fetches packages into the project's zig-pkg, which setup-zig doesn't cache.
-    # Package dirs are content-addressed, so keying on the zon files is safe.
-    - uses: actions/cache@v4
+    # One entry per build-file state: an exact hit is never re-saved, so the cache can't grow run over run.
+    # Package tarballs live in .zig-cache/p, so zig-pkg/ is re-extracted without network.
+    - id: cfg
+      shell: bash
+      run: |
+        prefix="zig-0.17.0-${RUNNER_OS}-${RUNNER_ARCH}-${{ github.workflow }}-${{ github.job }}-${{ inputs.cache-key }}-"
+        echo "prefix=${prefix}" >> "$GITHUB_OUTPUT"
+        echo "key=${prefix}${{ hashFiles('**/build.zig', '**/build.zig.zon') }}" >> "$GITHUB_OUTPUT"
+        # PR and tag caches are only visible to that ref, so they'd just evict the default branch's
+        save=false
+        if [[ "${{ github.event_name }}" != "pull_request" && "${{ github.ref }}" == "refs/heads/${{ github.event.repository.default_branch }}" ]]; then save=true; fi
+        echo "save=${save}" >> "$GITHUB_OUTPUT"
+
+    - id: cache-rw
+      if: steps.cfg.outputs.save == 'true'
+      uses: actions/cache@v4
       with:
-        path: ${{ inputs.pkg-dir }}
-        key: zig-pkg-${{ inputs.cache-key }}-${{ hashFiles('**/build.zig.zon') }}
-        restore-keys: zig-pkg-${{ inputs.cache-key }}-
+        path: .zig-cache
+        key: ${{ steps.cfg.outputs.key }}
+        restore-keys: ${{ steps.cfg.outputs.prefix }}
+
+    - id: cache-ro
+      if: steps.cfg.outputs.save != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: .zig-cache
+        key: ${{ steps.cfg.outputs.key }}
+        restore-keys: ${{ steps.cfg.outputs.prefix }}
+
+    # Build files changed: keep only package tarballs so the new entry holds one build, not an accumulation.
+    - if: steps.cache-rw.outputs.cache-hit != 'true' && steps.cache-ro.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        if [ -d .zig-cache ]; then
+          find .zig-cache -mindepth 1 -maxdepth 1 ! -name p -exec rm -rf {} +
+        fi

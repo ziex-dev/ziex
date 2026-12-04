@@ -75,10 +75,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Zig
-        uses: mlugg/setup-zig@v2
+        uses: ./.github/actions/setup-zig
         with:
-          version: 0.17.0
-          cache-size-limit: 0
+          cache-key: ${{ matrix.plugin }}
 
       - name: Setup Node
         if: matrix.plugin == 'plugin-tailwindcss'
