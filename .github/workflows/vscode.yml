@@ -52,9 +52,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Zig
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.0
+        uses: ./.github/actions/setup-zig
 
       - name: Setup Node
         uses: actions/setup-node@v4

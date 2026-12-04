@@ -63,10 +63,9 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Zig
-        uses: mlugg/setup-zig@v2
+        uses: ./.github/actions/setup-zig
         with:
-          version: 0.17.0
-          cache-size-limit: 0
+          cache-key: ${{ matrix.template }}
 
       - name: Update ziex dependency to current commit
         run: |
@@ -103,10 +102,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Zig
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.0
-          cache-size-limit: 0
+        uses: ./.github/actions/setup-zig
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -164,10 +160,7 @@ jobs:
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Setup Zig
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.0
-          cache-size-limit: 0
+        uses: ./.github/actions/setup-zig
 
       - name: Update ziex dependency to current commit
         run: |
