@@ -110,8 +110,14 @@ fn parseChunk(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai.Erro
             finish_reason: ?[]const u8 = null,
         } = &.{},
         usage: ?TokenUsage = null,
+        @"error": ?std.json.Value = null,
     };
     const chunk = try api.parse(Chunk, arena, data);
+    // The 200 is already sent by now, so a failure arrives as a chunk.
+    if (chunk.@"error" != null) {
+        std.log.scoped(.zx_ai).warn("stream error: {s}", .{data});
+        return error.ApiError;
+    }
     if (chunk.usage != null) s.usage = usage(chunk.usage);
     if (chunk.choices.len == 0) return null;
 

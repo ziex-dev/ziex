@@ -152,6 +152,21 @@ test "openai > stream reads deltas" {
     }.run);
 }
 
+test "openai > stream error event fails the read" {
+    try withServer(struct {
+        fn run(base: []const u8) !void {
+            var buf: [96]u8 = undefined;
+            var openai: Ai.OpenAi = .{ .io = io, .api_key = "test-key", .base_url = join(&buf, base, "/openai"), .model = "gpt-error" };
+
+            const stream = try openai.ai().gen.stream(gpa, .{ .prompt = "hi" });
+            defer stream.deinit();
+
+            try std.testing.expectError(error.ReadFailed, stream.interface.allocRemaining(gpa, .unlimited));
+            try std.testing.expectEqual(@as(?Ai.Error, error.ApiError), stream.err);
+        }
+    }.run);
+}
+
 test "openai > stream works with reader helpers" {
     try withServer(struct {
         fn run(base: []const u8) !void {
