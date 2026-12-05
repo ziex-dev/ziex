@@ -458,7 +458,7 @@ fn initAi(alloc: std.mem.Allocator, inita: zx.Init) void {
         .api_key = resolved.ai_api_key,
         .base_url = resolved.ai_base_url orelse AiProvider.default_base_url,
     };
-    zx.ai = ai_provider.ai();
+    zx.ai = ai_provider.ai().traced(zx.telemetry.trace(inita.io));
 }
 
 fn initFlag(alloc: std.mem.Allocator, inita: zx.Init) void {

@@ -1,5 +1,6 @@
 // Exporter that writes spans through `std.log`: `http.server` spans as the dev access log,
-// `db` spans as query logs, and (opt-in) every other span as `name: 1.23ms key=value ...`.
+// `db` spans as query logs, (opt-in) `ai` spans as call logs, and (opt-in) every other
+// span as `name: 1.23ms key=value ...`.
 const Console = @This();
 
 const std = @import("std");
@@ -14,6 +15,8 @@ pub const Options = struct {
     http: bool = true,
     // Query logging; null logs no queries.
     db: ?Db = null,
+    // One line per `zx.Ai` call, at `.debug`.
+    ai: bool = false,
     // Spans other than `http.server` and `db`, at `.debug`.
     other: bool = false,
     // Include values that may carry personal data (db bindings).
@@ -45,7 +48,8 @@ fn enabled(ud: ?*anyopaque, name: []const u8, _: Telemetry.Kind) bool {
         return (d.queries and comptime std.log.logEnabled(.debug, .default)) or
             (d.slow != null and comptime std.log.logEnabled(.warn, .default));
     }
-    return o.other and comptime std.log.logEnabled(.debug, .default);
+    const wanted = o.other or (o.ai and std.mem.eql(u8, name, "ai"));
+    return wanted and comptime std.log.logEnabled(.debug, .default);
 }
 
 fn end(ud: ?*anyopaque, span: *const Telemetry.Span) void {
@@ -81,6 +85,7 @@ pub const Line = struct {
         const span = self.span;
         if (std.mem.eql(u8, span.name, "http.server")) return writeHttp(w, span);
         if (std.mem.eql(u8, span.name, "db")) return writeDb(w, self.options, span);
+        if (std.mem.eql(u8, span.name, "ai")) return writeAi(w, span);
         return writeOther(w, self.options, span);
     }
 };
@@ -114,6 +119,21 @@ fn writeDb(w: *std.Io.Writer, o: Options, span: *const Telemetry.Span) !void {
         try writeSql(w, sql);
     }
     if (span.get("db.query.parameter")) |p| if (p == .fmt) try p.fmt.write(w, o.sensitive);
+}
+
+// `ai: 812.40ms chat openai gpt-4o-mini @api.openai.com stream tokens=12/40 finish=stop`
+fn writeAi(w: *std.Io.Writer, span: *const Telemetry.Span) !void {
+    try w.print("ai: {d:.2}ms {s}", .{ ms(span.duration), string(span, "gen_ai.operation.name") orelse "" });
+    if (string(span, "gen_ai.provider.name")) |v| try w.print(" {s}", .{v});
+    if (string(span, "gen_ai.request.model")) |v| try w.print(" {s}", .{v});
+    if (string(span, "server.address")) |v| try w.print(" @{s}", .{v});
+    if (span.get("zx.ai.stream")) |v| if (v == .boolean and v.boolean) try w.writeAll(" stream");
+    const input = int(span, "gen_ai.usage.input_tokens");
+    const output = int(span, "gen_ai.usage.output_tokens");
+    if (input != null or output != null) try w.print(" tokens={d}/{d}", .{ input orelse 0, output orelse 0 });
+    if (string(span, "zx.ai.finish_reason")) |v| try w.print(" finish={s}", .{v});
+    if (span.get("zx.ai.cancelled") != null) try w.writeAll(" cancelled");
+    if (span.status == .err) try w.print(" error={t}", .{span.status.err});
 }
 
 // `name: 1.23ms key=value ...`
