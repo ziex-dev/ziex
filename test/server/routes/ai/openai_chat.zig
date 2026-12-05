@@ -33,7 +33,6 @@ pub fn POST(ctx: zx.RouteContext) !void {
 
     var out: std.ArrayList(u8) = .empty;
     try out.appendSlice(ctx.arena, ": keep-alive\n\n");
-    // `gpt-error` fails after the first delta, as Groq does: no `[DONE]`.
     const fail = std.mem.eql(u8, body.model, "gpt-error");
     var it = sse.chunks(reply);
     while (it.next()) |delta| {
