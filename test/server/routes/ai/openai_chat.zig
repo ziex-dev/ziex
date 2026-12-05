@@ -33,9 +33,16 @@ pub fn POST(ctx: zx.RouteContext) !void {
 
     var out: std.ArrayList(u8) = .empty;
     try out.appendSlice(ctx.arena, ": keep-alive\n\n");
+    const fail = std.mem.eql(u8, body.model, "gpt-error");
     var it = sse.chunks(reply);
-    while (it.next()) |delta| try sse.event(ctx.arena, &out, null, .{ .choices = .{.{ .delta = .{ .content = delta } }} });
-    try sse.event(ctx.arena, &out, null, .{ .choices = .{.{ .delta = .{ .content = @as(?[]const u8, null) }, .finish_reason = finish }} });
+    while (it.next()) |delta| {
+        try sse.event(ctx.arena, &out, null, .{ .choices = .{.{ .delta = .{ .content = delta } }} });
+        if (fail) {
+            try sse.event(ctx.arena, &out, "error", .{ .@"error" = .{ .type = "invalid_request_error", .code = "tool_use_failed", .message = "Tool choice is none, but model called a tool" } });
+            return ctx.response.text(out.items);
+        }
+    }
+    try sse.event(ctx.arena, &out, null, .{ .choices = .{.{ .delta = .{ .content = @as(?[]const u8, null) }, .finish_reason = finish }}, .@"error" = @as(?[]const u8, null) });
     try sse.event(ctx.arena, &out, null, .{ .choices = [_]u32{}, .usage = usage });
     try out.appendSlice(ctx.arena, "data: [DONE]\n\n");
     ctx.response.text(out.items);

@@ -5,6 +5,8 @@ const Ai = @import("../Ai.zig");
 const http = @import("../http.zig");
 const api = @import("api.zig");
 
+const log = std.log.scoped(.ai);
+
 io: std.Io,
 api_key: ?[]const u8 = null,
 base_url: []const u8 = default_base_url,
@@ -110,8 +112,13 @@ fn parseChunk(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai.Erro
             finish_reason: ?[]const u8 = null,
         } = &.{},
         usage: ?TokenUsage = null,
+        @"error": ?std.json.Value = null,
     };
     const chunk = try api.parse(Chunk, arena, data);
+    if (chunk.@"error" != null) {
+        log.err("stream error: {s}", .{data});
+        return error.ApiError;
+    }
     if (chunk.usage != null) s.usage = usage(chunk.usage);
     if (chunk.choices.len == 0) return null;
 
@@ -204,7 +211,7 @@ fn parseImageEvent(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai
     }, event.type) orelse return null;
 
     if (kind == .@"error") {
-        std.log.scoped(.zx_ai).warn("stream error: {s}", .{data});
+        log.err("stream error: {s}", .{data});
         return error.ApiError;
     }
     const done = kind == .@"image_generation.completed";
