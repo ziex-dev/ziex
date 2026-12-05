@@ -5,6 +5,7 @@ const Wasm = @This();
 
 const std = @import("std");
 const Bucket = @import("../Bucket.zig");
+const Wire = @import("../Wire.zig");
 const host = @import("../../wasm/imports.zig");
 
 // No host natively, so every call fails there without touching wasm-only code.
@@ -55,80 +56,70 @@ fn check(n: i32) Bucket.Error!void {
 
 // --- Wire --- //
 
-// Objects as the host reports them; mirrored in `pkg/ziex/src/runtime/bucket.ts`.
-pub const WireMeta = struct {
-    key: []const u8,
-    size: u64 = 0,
-    etag: []const u8 = "",
-    lastModified: i64 = 0,
-    contentType: ?[]const u8 = null,
-    contentDisposition: ?[]const u8 = null,
-    contentEncoding: ?[]const u8 = null,
-    cacheControl: ?[]const u8 = null,
-    metadata: []const [2][]const u8 = &.{},
+// Flat `Wire` args, mirrored in `pkg/ziex/src/runtime/bucket.ts`:
+// meta:    [key, size, etag, lastModified, contentType, contentDisposition, contentEncoding, cacheControl, (name, value)*]
+// put:     [key, contentType, contentDisposition, contentEncoding, cacheControl, (name, value)*]
+// get:     [key, offset, length]
+// list:    [prefix, delimiter, cursor, limit]; the reply is rows: [cursor, prefix*], then one meta per object.
+const meta_len = 8;
 
-    fn meta(m: WireMeta, arena: std.mem.Allocator) error{OutOfMemory}!Bucket.Meta {
-        const custom = try arena.alloc(Bucket.Header, m.metadata.len);
-        for (custom, m.metadata) |*d, kv| d.* = .{ .name = kv[0], .value = kv[1] };
-        return .{
-            .key = m.key,
-            .size = m.size,
-            .etag = m.etag,
-            .last_modified = m.lastModified,
-            .content_type = m.contentType,
-            .content_disposition = m.contentDisposition,
-            .content_encoding = m.contentEncoding,
-            .cache_control = m.cacheControl,
-            .metadata = custom,
-        };
-    }
-};
-
-const WireList = struct {
-    objects: []const WireMeta = &.{},
-    prefixes: []const []const u8 = &.{},
-    cursor: ?[]const u8 = null,
-};
-
-const PutRequest = struct {
-    key: []const u8,
-    contentType: ?[]const u8 = null,
-    contentDisposition: ?[]const u8 = null,
-    contentEncoding: ?[]const u8 = null,
-    cacheControl: ?[]const u8 = null,
-    metadata: []const [2][]const u8 = &.{},
-
-    fn init(arena: std.mem.Allocator, key: []const u8, opts: Bucket.PutOptions) error{OutOfMemory}!PutRequest {
-        const metadata = try arena.alloc([2][]const u8, opts.metadata.len);
-        for (metadata, opts.metadata) |*d, h| d.* = .{ h.name, h.value };
-        return .{
-            .key = key,
-            .contentType = opts.content_type,
-            .contentDisposition = opts.content_disposition,
-            .contentEncoding = opts.content_encoding,
-            .cacheControl = opts.cache_control,
-            .metadata = metadata,
-        };
-    }
-};
-
-const GetRequest = struct {
-    key: []const u8,
-    range: ?struct { offset: u64, length: ?u64 = null } = null,
-
-    fn init(key: []const u8, opts: Bucket.GetOptions) GetRequest {
-        const r = opts.range orelse return .{ .key = key };
-        return .{ .key = key, .range = .{ .offset = r.offset, .length = r.length } };
-    }
-};
-
-fn encode(arena: std.mem.Allocator, value: anytype) error{OutOfMemory}![]const u8 {
-    return std.json.Stringify.valueAlloc(arena, value, .{ .emit_null_optional_fields = false });
+fn encode(arena: std.mem.Allocator, values: []const Wire.Value) error{OutOfMemory}![]const u8 {
+    var aw: std.Io.Writer.Allocating = .init(arena);
+    Wire.encodeArgs(&aw.writer, .{ .list = values }) catch return error.OutOfMemory;
+    return aw.written();
 }
 
-fn parse(comptime T: type, arena: std.mem.Allocator, bytes: []const u8) Bucket.Error!T {
-    return std.json.parseFromSliceLeaky(T, arena, bytes, .{ .ignore_unknown_fields = true, .allocate = .alloc_always }) catch
-        error.InvalidResponse;
+fn putArgs(arena: std.mem.Allocator, key: []const u8, opts: Bucket.PutOptions) error{OutOfMemory}![]const u8 {
+    const v = try arena.alloc(Wire.Value, 5 + 2 * opts.metadata.len);
+    v[0] = .of(key);
+    v[1] = .of(opts.content_type);
+    v[2] = .of(opts.content_disposition);
+    v[3] = .of(opts.content_encoding);
+    v[4] = .of(opts.cache_control);
+    for (opts.metadata, 0..) |h, i| {
+        v[5 + 2 * i] = .of(h.name);
+        v[6 + 2 * i] = .of(h.value);
+    }
+    return encode(arena, v);
+}
+
+fn getArgs(arena: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) error{OutOfMemory}![]const u8 {
+    const r = opts.range;
+    return encode(arena, &.{ .of(key), .of(if (r) |x| x.offset else null), .of(if (r) |x| x.length else null) });
+}
+
+fn text(v: Wire.Value) Bucket.Error![]const u8 {
+    return if (v == .text) v.text else error.InvalidResponse;
+}
+
+fn optText(v: Wire.Value) Bucket.Error!?[]const u8 {
+    return if (v == .null) null else try text(v);
+}
+
+fn int(v: Wire.Value) Bucket.Error!i64 {
+    return if (v == .integer) v.integer else error.InvalidResponse;
+}
+
+fn metaOf(arena: std.mem.Allocator, v: []const Wire.Value) Bucket.Error!Bucket.Meta {
+    if (v.len < meta_len or (v.len - meta_len) % 2 != 0) return error.InvalidResponse;
+    const custom = try arena.alloc(Bucket.Header, (v.len - meta_len) / 2);
+    for (custom, 0..) |*d, i| d.* = .{ .name = try text(v[meta_len + 2 * i]), .value = try text(v[meta_len + 2 * i + 1]) };
+    return .{
+        .key = try text(v[0]),
+        .size = std.math.cast(u64, try int(v[1])) orelse return error.InvalidResponse,
+        .etag = try text(v[2]),
+        .last_modified = try int(v[3]),
+        .content_type = try optText(v[4]),
+        .content_disposition = try optText(v[5]),
+        .content_encoding = try optText(v[6]),
+        .cache_control = try optText(v[7]),
+        .metadata = custom,
+    };
+}
+
+fn parseMeta(arena: std.mem.Allocator, bytes: []const u8) Bucket.Error!Bucket.Meta {
+    const v = Wire.decodeArgs(arena, bytes) catch return error.InvalidResponse;
+    return metaOf(arena, v);
 }
 
 // --- Bucket --- //
@@ -145,11 +136,10 @@ fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.E
 
     const arena = try Bucket.createArena(gpa);
     errdefer Bucket.destroyArena(arena);
-    const m = try parse(WireMeta, arena.allocator(), raw);
-    return .{ .meta = try m.meta(arena.allocator()), .arena = arena };
+    return .{ .meta = try parseMeta(arena.allocator(), raw), .arena = arena };
 }
 
-// The host answers with `[u32 meta length][meta JSON][body]`.
+// The host answers with `[u32 meta length][meta args][body]`.
 fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?Bucket.Object {
     if (comptime !is_wasm) return error.Unavailable;
     const w = from(userdata);
@@ -158,7 +148,7 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
     const a = arena.allocator();
 
     var out: [*]u8 = undefined;
-    const n = host.wait(.bucket_get, .{ w.binding, try encode(a, GetRequest.init(key, opts)), &out });
+    const n = host.wait(.bucket_get, .{ w.binding, try getArgs(a, key, opts), &out });
     if (n == not_found) {
         Bucket.destroyArena(arena);
         return null;
@@ -168,10 +158,10 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
     const raw = host.owned(out, n);
     defer host.free(raw);
 
-    const meta_len = std.mem.readInt(u32, raw[0..4], .little);
-    if (4 + @as(usize, meta_len) > raw.len) return error.InvalidResponse;
-    const m = try parse(WireMeta, a, raw[4..][0..meta_len]);
-    return .{ .meta = try m.meta(a), .body = try a.dupe(u8, raw[4 + meta_len ..]), .arena = arena };
+    const len = std.mem.readInt(u32, raw[0..4], .little);
+    if (4 + @as(usize, len) > raw.len) return error.InvalidResponse;
+    const meta = try parseMeta(a, raw[4..][0..len]);
+    return .{ .meta = meta, .body = try a.dupe(u8, raw[4 + len ..]), .arena = arena };
 }
 
 fn put(userdata: ?*anyopaque, key: []const u8, body: []const u8, opts: Bucket.PutOptions) Bucket.Error!void {
@@ -180,7 +170,7 @@ fn put(userdata: ?*anyopaque, key: []const u8, body: []const u8, opts: Bucket.Pu
     var arena_state: std.heap.ArenaAllocator = .init(std.heap.wasm_allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    try check(host.wait(.bucket_put, .{ w.binding, try encode(arena, try PutRequest.init(arena, key, opts)), body }));
+    try check(host.wait(.bucket_put, .{ w.binding, try putArgs(arena, key, opts), body }));
 }
 
 fn delete(userdata: ?*anyopaque, key: []const u8) Bucket.Error!void {
@@ -196,7 +186,7 @@ fn list(userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: Bucket.ListOptions)
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
-    const req = try encode(a, .{ .prefix = opts.prefix, .delimiter = opts.delimiter, .cursor = opts.cursor, .limit = opts.limit });
+    const req = try encode(a, &.{ .of(opts.prefix), .of(opts.delimiter), .of(opts.cursor), .of(opts.limit) });
     var out: [*]u8 = undefined;
     const n = host.wait(.bucket_list, .{ w.binding, req, &out });
     try check(n);
@@ -204,10 +194,13 @@ fn list(userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: Bucket.ListOptions)
     const raw = host.owned(out, n);
     defer host.free(raw);
 
-    const wire = try parse(WireList, a, raw);
-    const objects = try a.alloc(Bucket.Meta, wire.objects.len);
-    for (objects, wire.objects) |*d, m| d.* = try m.meta(a);
-    return .{ .objects = objects, .prefixes = wire.prefixes, .cursor = wire.cursor, .arena = arena };
+    const rows = Wire.decodeRows(a, raw) catch return error.InvalidResponse;
+    if (rows.len == 0 or rows[0].len == 0) return error.InvalidResponse;
+    const prefixes = try a.alloc([]const u8, rows[0].len - 1);
+    for (prefixes, rows[0][1..]) |*d, v| d.* = try text(v);
+    const objects = try a.alloc(Bucket.Meta, rows.len - 1);
+    for (objects, rows[1..]) |*d, row| d.* = try metaOf(a, row);
+    return .{ .objects = objects, .prefixes = prefixes, .cursor = try optText(rows[0][0]), .arena = arena };
 }
 
 // --- Streaming --- //
@@ -243,7 +236,7 @@ fn open(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bu
 
     var out: [*]u8 = undefined;
     var handle: u32 = 0;
-    const n = host.wait(.bucket_open, .{ w.binding, try encode(a, GetRequest.init(key, opts)), &out, &handle });
+    const n = host.wait(.bucket_open, .{ w.binding, try getArgs(a, key, opts), &out, &handle });
     if (n == not_found) {
         Bucket.destroyArena(arena);
         return null;
@@ -257,8 +250,7 @@ fn open(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bu
     const st = try a.create(Stream);
     st.handle = handle;
     st.interface = .{ .vtable = &.{ .stream = Stream.stream }, .buffer = &st.buffer, .seek = 0, .end = 0 };
-    const m = try parse(WireMeta, a, raw);
-    st.reader = .{ .meta = try m.meta(a), .interface = &st.interface, .arena = arena, .close_fn = Stream.close };
+    st.reader = .{ .meta = try parseMeta(a, raw), .interface = &st.interface, .arena = arena, .close_fn = Stream.close };
     return &st.reader;
 }
 
@@ -295,7 +287,7 @@ fn upload(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: 
     const a = arena.allocator();
 
     var handle: u32 = 0;
-    try check(host.wait(.bucket_upload, .{ w.binding, try encode(a, try PutRequest.init(a, key, opts)), &handle }));
+    try check(host.wait(.bucket_upload, .{ w.binding, try putArgs(a, key, opts), &handle }));
 
     const up = try a.create(Upload);
     up.* = .{ .upload = .init(try a.alloc(u8, w.part_size), &Upload.vtable, arena), .handle = handle };

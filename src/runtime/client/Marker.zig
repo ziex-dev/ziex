@@ -12,23 +12,28 @@ end: js.Object,
 /// Props from the start comment (`{...}` or `[...]`), owned.
 props_zon: ?[]const u8,
 
-/// The `occurrence`-th (0-based, document order) island with component `id`.
-pub fn find(allocator: std.mem.Allocator, id: []const u8, occurrence: usize) error{MarkerNotFound}!Marker {
-    const document = js.global.get(js.Object, "document") catch return error.MarkerNotFound;
+/// An island of `components[component]`, from `scan`.
+pub const Found = struct { component: usize, marker: Marker };
+
+/// Every complete island of `components` (anything with an `id`) in document order,
+/// from one walk that reads each comment once. `skip_claimed` leaves out mounted ones.
+/// Free the slice with `allocator`; each marker is owned by the caller.
+pub fn scan(allocator: std.mem.Allocator, components: anytype, skip_claimed: bool) []Found {
+    const document = js.global.get(js.Object, "document") catch return &.{};
     defer document.deinit();
-    const body = document.get(js.Object, "body") catch return error.MarkerNotFound;
+    const body = document.get(js.Object, "body") catch return &.{};
     defer body.deinit();
     const show_comment: i32 = 128; // NodeFilter.SHOW_COMMENT
-    const walker = document.call(js.Object, "createTreeWalker", .{ body, show_comment }) catch return error.MarkerNotFound;
+    const walker = document.call(js.Object, "createTreeWalker", .{ body, show_comment }) catch return &.{};
     defer walker.deinit();
 
-    var start: ?js.Object = null;
-    errdefer if (start) |c| c.deinit();
-    var props_zon: ?[]const u8 = null;
-    errdefer if (props_zon) |p| allocator.free(p);
-    // Islands sharing an id never nest, so the n-th start pairs with the n-th end.
-    var starts_seen: usize = 0;
-    var ends_seen: usize = 0;
+    // Starts in document order; `end` is set when the matching `<!--/$id-->` arrives.
+    const Slot = struct { component: usize, start: js.Object, end: ?js.Object = null, props_zon: ?[]const u8 };
+    var slots: std.ArrayList(Slot) = .empty;
+    defer slots.deinit(allocator);
+    // Indexes into `slots` still waiting for their end; islands may nest.
+    var open: std.ArrayList(usize) = .empty;
+    defer open.deinit(allocator);
 
     while (walker.call(js.Object, "nextNode", .{})) |node| {
         var keep = false;
@@ -36,57 +41,58 @@ pub fn find(allocator: std.mem.Allocator, id: []const u8, occurrence: usize) err
         const text = node.getAlloc(js.String, allocator, "textContent") catch continue;
         defer allocator.free(text);
 
-        if (text.len > id.len and text[0] == '$' and std.mem.eql(u8, text[1 .. id.len + 1], id)) {
-            const rest = text[id.len + 1 ..];
-            if (rest.len > 0 and rest[0] != ' ') continue;
-            if (starts_seen < occurrence) {
-                starts_seen += 1;
-            } else if (start == null) {
+        if (text.len > 1 and text[0] == '$') {
+            const space = std.mem.findScalar(u8, text, ' ');
+            const ci = indexOf(components, text[1 .. space orelse text.len]) orelse continue;
+            if (skip_claimed and (node.get(bool, "__zx") catch false)) continue;
+            var props_zon: ?[]const u8 = null;
+            if (space) |sp| if (std.mem.findAny(u8, text[sp..], "{[")) |i| {
+                props_zon = allocator.dupe(u8, text[sp + i ..]) catch null;
+            };
+            slots.append(allocator, .{ .component = ci, .start = node, .props_zon = props_zon }) catch {
+                if (props_zon) |p| allocator.free(p);
+                continue;
+            };
+            open.append(allocator, slots.items.len - 1) catch {
+                _ = slots.pop();
+                if (props_zon) |p| allocator.free(p);
+                continue;
+            };
+            keep = true;
+        } else if (text.len > 2 and std.mem.startsWith(u8, text, "/$")) {
+            const ci = indexOf(components, text[2..]) orelse continue;
+            var j = open.items.len;
+            while (j > 0) {
+                j -= 1;
+                const slot = &slots.items[open.items[j]];
+                if (slot.component != ci) continue;
+                slot.end = node;
                 keep = true;
-                start = node;
-                if (std.mem.findAny(u8, rest, "{[")) |i| props_zon = allocator.dupe(u8, rest[i..]) catch null;
-            }
-        } else if (text.len == id.len + 2 and std.mem.startsWith(u8, text, "/$") and std.mem.eql(u8, text[2..], id)) {
-            if (ends_seen < occurrence) {
-                ends_seen += 1;
-            } else if (start) |s| {
-                keep = true;
-                return .{ .start = s, .end = node, .props_zon = props_zon };
+                _ = open.orderedRemove(j);
+                break;
             }
         }
     } else |_| {}
 
-    return error.MarkerNotFound;
+    var out: std.ArrayList(Found) = .empty;
+    for (slots.items) |slot| {
+        const marker: Marker = .{ .start = slot.start, .end = slot.end orelse {
+            slot.start.deinit();
+            if (slot.props_zon) |p| allocator.free(p);
+            continue;
+        }, .props_zon = slot.props_zon };
+        out.append(allocator, .{ .component = slot.component, .marker = marker }) catch marker.deinit(allocator);
+    }
+    return out.toOwnedSlice(allocator) catch {
+        for (out.items) |f| f.marker.deinit(allocator);
+        out.deinit(allocator);
+        return &.{};
+    };
 }
 
-/// The island starting at comment `start` (owned on success), up to its `<!--/$id-->`.
-pub fn fromStart(allocator: std.mem.Allocator, start: js.Object, id: []const u8) error{MarkerNotFound}!Marker {
-    const document = js.global.get(js.Object, "document") catch return error.MarkerNotFound;
-    defer document.deinit();
-    const body = document.get(js.Object, "body") catch return error.MarkerNotFound;
-    defer body.deinit();
-    const walker = document.call(js.Object, "createTreeWalker", .{ body, @as(i32, 128) }) catch return error.MarkerNotFound;
-    defer walker.deinit();
-    walker.set("currentNode", start) catch return error.MarkerNotFound;
-
-    const text = start.getAlloc(js.String, allocator, "textContent") catch return error.MarkerNotFound;
-    defer allocator.free(text);
-    var props_zon: ?[]const u8 = null;
-    if (std.mem.findAny(u8, text, "{[")) |i| props_zon = allocator.dupe(u8, text[i..]) catch null;
-    errdefer if (props_zon) |p| allocator.free(p);
-
-    while (walker.call(js.Object, "nextNode", .{})) |node| {
-        const t = node.getAlloc(js.String, allocator, "textContent") catch {
-            node.deinit();
-            continue;
-        };
-        defer allocator.free(t);
-        if (t.len == id.len + 2 and std.mem.startsWith(u8, t, "/$") and std.mem.eql(u8, t[2..], id)) {
-            return .{ .start = start, .end = node, .props_zon = props_zon };
-        }
-        node.deinit();
-    } else |_| {}
-    return error.MarkerNotFound;
+fn indexOf(components: anytype, id: []const u8) ?usize {
+    for (components, 0..) |c, i| if (std.mem.eql(u8, c.id, id)) return i;
+    return null;
 }
 
 /// Flags the start comment as mounted, so `Client.sync` skips it.

@@ -77,11 +77,12 @@ pub const Op = enum(u32) {
     db_session_open,
     db_session_bookmark,
     db_session_close,
+    secret_get,
 };
 
 // Returned by hosts that don't implement an op.
 pub const unsupported: i32 = -38;
-// `env_call`: the Worker env has no such binding or method.
+// `env_call`, `secret_get`: the Worker env has no such binding or method.
 pub const missing: i32 = -2;
 
 pub fn call(op: Op, args: anytype) i32 {

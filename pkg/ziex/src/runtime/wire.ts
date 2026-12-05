@@ -296,6 +296,18 @@ export function encodeRows(rows: unknown[][]): Uint8Array {
     return w.finish();
 }
 
+export function decodeRows(bytes: Uint8Array): Scalar[][] {
+    const r = new Reader(bytes);
+    r.expect(Kind.rows);
+    const out = new Array<Scalar[]>(r.u32());
+    for (let i = 0; i < out.length; i++) {
+        const row = new Array<Scalar>(r.u32());
+        for (let j = 0; j < row.length; j++) row[j] = readValue(r);
+        out[i] = row;
+    }
+    return out;
+}
+
 export function encodeArgsList(values: unknown[]): Uint8Array {
     const w = new Writer(32 + values.length * 16);
     header(w, Kind.args);

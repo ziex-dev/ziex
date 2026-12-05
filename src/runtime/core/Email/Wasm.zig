@@ -3,7 +3,7 @@ const Wasm = @This();
 const std = @import("std");
 const builtin = @import("builtin");
 const Email = @import("../Email.zig");
-const wire = @import("wire.zig");
+const Wire = @import("../Wire.zig");
 const host = @import("../../wasm/imports.zig");
 
 // Sends through a host email binding, e.g. `new Ziex({ email: "EMAIL" })`. The
@@ -27,89 +27,54 @@ pub fn email(w: *Wasm) Email {
     return .{ .userdata = w, .vtable = &.{ .send = &send } };
 }
 
-const Address = struct {
-    a: Email.Address,
-
-    pub fn jsonStringify(self: Address, jw: *std.json.Stringify) std.json.Stringify.Error!void {
-        const name = self.a.name orelse return jw.write(self.a.email);
-        try jw.write(.{ .email = self.a.email, .name = name });
-    }
-};
-
-// `send()` takes one Reply-To, so several go as one RFC 5322 address list.
-const ReplyTo = struct {
-    list: []const Email.Address,
-
-    pub fn jsonStringify(self: ReplyTo, jw: *std.json.Stringify) std.json.Stringify.Error!void {
-        if (self.list.len == 1) return jw.write(Address{ .a = self.list[0] });
-        var buf: [1024]u8 = undefined;
-        var w: std.Io.Writer = .fixed(&buf);
-        for (self.list, 0..) |a, i| {
-            if (i > 0) w.writeAll(", ") catch return error.WriteFailed;
-            w.print("{f}", .{a}) catch return error.WriteFailed;
-        }
-        try jw.write(w.buffered());
-    }
-};
-
+// The message as `Wire` rows, one per part, mirrored in `pkg/ziex/src/runtime/email.ts`:
+// ["from" | "to" | "cc" | "bcc" | "replyTo", email, name], ["subject" | "text" | "html", value],
+// ["header", name, value], ["attachment", bytes, filename, type, disposition, contentId].
+// Attachments cross as raw bytes; the host hands bindings the message in `send()`'s shape.
 pub const Message = struct {
-    from: Address,
-    to: ?[]const Address,
-    cc: ?[]const Address,
-    bcc: ?[]const Address,
-    replyTo: ?ReplyTo,
-    subject: []const u8,
-    text: ?[]const u8,
-    html: ?[]const u8,
-    headers: ?wire.Headers,
-    attachments: ?[]const Attachment,
-
-    const Attachment = struct {
-        // Base64 only to cross the host boundary as JSON: the host decodes it
-        // (`decodeMessage` in runtime/email.ts) and bindings get the bytes.
-        content: wire.Base64,
-        filename: []const u8,
-        type: []const u8,
-        disposition: []const u8,
-        contentId: ?[]const u8,
-    };
-
     pub fn encode(arena: std.mem.Allocator, m: Email.Message) std.mem.Allocator.Error![]const u8 {
-        const attachments = try arena.alloc(Attachment, m.attachments.len);
-        for (attachments, m.attachments) |*d, a| d.* = .{
-            .content = .{ .bytes = a.content },
-            .filename = a.filename,
-            .type = a.content_type orelse "application/octet-stream",
-            .disposition = if (a.content_id != null) "inline" else "attachment",
-            .contentId = a.content_id,
-        };
-        return std.json.Stringify.valueAlloc(arena, Message{
-            .from = .{ .a = m.from },
-            .to = try list(arena, m.to),
-            .cc = try list(arena, m.cc),
-            .bcc = try list(arena, m.bcc),
-            .replyTo = if (m.reply_to.len > 0) .{ .list = m.reply_to } else null,
-            .subject = m.subject,
-            .text = m.text,
-            .html = m.html,
-            .headers = if (m.headers.len > 0) .{ .list = m.headers } else null,
-            .attachments = if (attachments.len > 0) attachments else null,
-        }, .{ .emit_null_optional_fields = false });
+        var rows: std.ArrayList([]const Wire.Value) = .empty;
+        try rows.append(arena, try row(arena, .{ "from", m.from.email, m.from.name }));
+        inline for (.{ "to", "cc", "bcc" }) |kind| {
+            for (@field(m, kind)) |a| try rows.append(arena, try row(arena, .{ kind, a.email, a.name }));
+        }
+        // `send()` takes one Reply-To, so several go as one RFC 5322 address list.
+        if (m.reply_to.len == 1) {
+            try rows.append(arena, try row(arena, .{ "replyTo", m.reply_to[0].email, m.reply_to[0].name }));
+        } else if (m.reply_to.len > 1) {
+            var aw: std.Io.Writer.Allocating = .init(arena);
+            for (m.reply_to, 0..) |a, i| {
+                if (i > 0) aw.writer.writeAll(", ") catch return error.OutOfMemory;
+                aw.writer.print("{f}", .{a}) catch return error.OutOfMemory;
+            }
+            try rows.append(arena, try row(arena, .{ "replyTo", aw.written(), null }));
+        }
+        try rows.append(arena, try row(arena, .{ "subject", m.subject }));
+        if (m.text) |t| try rows.append(arena, try row(arena, .{ "text", t }));
+        if (m.html) |h| try rows.append(arena, try row(arena, .{ "html", h }));
+        for (m.headers) |h| try rows.append(arena, try row(arena, .{ "header", h.name, h.value }));
+        for (m.attachments) |a| try rows.append(arena, try row(arena, .{
+            "attachment",
+            Wire.Value{ .blob = a.content },
+            a.filename,
+            a.content_type orelse "application/octet-stream",
+            if (a.content_id != null) "inline" else "attachment",
+            a.content_id,
+        }));
+
+        var aw: std.Io.Writer.Allocating = .init(arena);
+        Wire.encodeRows(&aw.writer, rows.items) catch return error.OutOfMemory;
+        return aw.written();
     }
 
-    fn list(arena: std.mem.Allocator, addrs: []const Email.Address) std.mem.Allocator.Error!?[]const Address {
-        if (addrs.len == 0) return null;
-        const out = try arena.alloc(Address, addrs.len);
-        for (out, addrs) |*d, a| d.* = .{ .a = a };
+    fn row(arena: std.mem.Allocator, values: anytype) std.mem.Allocator.Error![]const Wire.Value {
+        const out = try arena.alloc(Wire.Value, values.len);
+        inline for (values, 0..) |v, i| out[i] = .of(v);
         return out;
     }
 };
 
-const Reply = struct {
-    messageId: ?[]const u8 = null,
-    @"error": ?struct { code: ?[]const u8 = null, message: ?[]const u8 = null } = null,
-};
-
+// The host replies `[true, messageId]` or `[false, code, message]`.
 fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
     if (comptime builtin.os.tag != .wasi) return error.Unavailable;
     const w: *Wasm = @ptrCast(@alignCast(userdata));
@@ -126,15 +91,20 @@ fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.E
 
     const owned = host.owned(out, n);
     defer host.free(owned);
-    const reply = std.json.parseFromSliceLeaky(Reply, arena, owned, .{ .ignore_unknown_fields = true, .allocate = .alloc_always }) catch
-        return error.InvalidResponse;
+    const reply = Wire.decodeArgs(arena, owned) catch return error.InvalidResponse;
+    if (reply.len < 2 or reply[0] != .boolean) return error.InvalidResponse;
 
-    if (reply.@"error") |e| {
-        const code = e.code orelse "";
-        std.log.scoped(.zx_email).warn("{s}: {s}", .{ code, e.message orelse "" });
+    if (!reply[0].boolean) {
+        const code = text(reply[1]) orelse "";
+        const message = if (reply.len > 2) text(reply[2]) orelse "" else "";
+        std.log.scoped(.zx_email).warn("{s}: {s}", .{ code, message });
         return errorFromCode(code);
     }
-    return .{ .id = if (reply.messageId) |id| try gpa.dupe(u8, id) else null };
+    return .{ .id = if (text(reply[1])) |id| try gpa.dupe(u8, id) else null };
+}
+
+fn text(v: Wire.Value) ?[]const u8 {
+    return if (v == .text) v.text else null;
 }
 
 // Cloudflare Email Service error codes; other bindings may throw the same.

@@ -38,15 +38,6 @@ test "zxon > empty struct returns null" {
     try testing.expect(props.zxon(testing.allocator, Empty{}) == null);
 }
 
-test "json > serializes named fields" {
-    const encoded = props.json(testing.allocator, props.coerce(Props, .{ .title = "Main", .count = 5 })).?;
-    defer testing.allocator.free(encoded);
-    try testing.expect(std.mem.find(u8, encoded, "\"title\"") != null);
-    try testing.expect(std.mem.find(u8, encoded, "Main") != null);
-    try testing.expect(std.mem.find(u8, encoded, "\"count\"") != null);
-    try testing.expect(std.mem.find(u8, encoded, "5") != null);
-}
-
 test "merged > override wins and adds new fields" {
     const Base = struct { a: i32 = 1, b: []const u8 = "b" };
     const Override = struct { b: []const u8 = "B", c: bool = true };

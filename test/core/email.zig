@@ -158,11 +158,30 @@ test "memory > keeps copies" {
 
 // --- Wasm --- //
 
-test "wasm > encodes the Cloudflare send() shape" {
+// One line per row, `|`-separated; null is `-` and a blob `<bytes>`.
+fn dumpRows(arena: std.mem.Allocator, bytes: []const u8) ![]const u8 {
+    var aw: std.Io.Writer.Allocating = .init(arena);
+    for (try zx.Wire.decodeRows(arena, bytes)) |row| {
+        for (row, 0..) |v, i| {
+            if (i > 0) try aw.writer.writeByte('|');
+            switch (v) {
+                .null => try aw.writer.writeByte('-'),
+                .text => |t| try aw.writer.writeAll(t),
+                .blob => |b| try aw.writer.print("<{s}>", .{b}),
+                else => try aw.writer.writeByte('?'),
+            }
+        }
+        try aw.writer.writeByte('\n');
+    }
+    return aw.written();
+}
+
+test "wasm > encodes the message as rows" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
+    const arena = arena_state.allocator();
 
-    const json = try Email.Wasm.Message.encode(arena_state.allocator(), .{
+    const bytes = try Email.Wasm.Message.encode(arena, .{
         .from = .{ .email = "hi@acme.dev", .name = "Acme" },
         .to = &.{ .{ .email = "a@b.dev" }, .{ .email = "c@d.dev", .name = "C" } },
         .reply_to = &.{.{ .email = "support@acme.dev" }},
@@ -175,15 +194,25 @@ test "wasm > encodes the Cloudflare send() shape" {
         },
     });
     try std.testing.expectEqualStrings(
-        \\{"from":{"email":"hi@acme.dev","name":"Acme"},"to":["a@b.dev",{"email":"c@d.dev","name":"C"}],"replyTo":"support@acme.dev","subject":"Hello","html":"<p>hi</p>","headers":{"X-Tag":"welcome"},"attachments":[{"content":"aGVsbG8=","filename":"a.txt","type":"text/plain","disposition":"attachment"},{"content":"cG5n","filename":"logo.png","type":"application/octet-stream","disposition":"inline","contentId":"logo"}]}
-    , json);
+        \\from|hi@acme.dev|Acme
+        \\to|a@b.dev|-
+        \\to|c@d.dev|C
+        \\replyTo|support@acme.dev|-
+        \\subject|Hello
+        \\html|<p>hi</p>
+        \\header|X-Tag|welcome
+        \\attachment|<hello>|a.txt|text/plain|attachment|-
+        \\attachment|<png>|logo.png|application/octet-stream|inline|logo
+        \\
+    , try dumpRows(arena, bytes));
 }
 
 test "wasm > joins several reply-to addresses" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
+    const arena = arena_state.allocator();
 
-    const json = try Email.Wasm.Message.encode(arena_state.allocator(), .{
+    const bytes = try Email.Wasm.Message.encode(arena, .{
         .from = .{ .email = "hi@acme.dev" },
         .to = &.{.{ .email = "a@b.dev" }},
         .reply_to = &.{ .{ .email = "support@acme.dev", .name = "Support" }, .{ .email = "help@acme.dev" } },
@@ -191,8 +220,13 @@ test "wasm > joins several reply-to addresses" {
         .text = "hi",
     });
     try std.testing.expectEqualStrings(
-        \\{"from":"hi@acme.dev","to":["a@b.dev"],"replyTo":"\"Support\" <support@acme.dev>, help@acme.dev","subject":"Hello","text":"hi"}
-    , json);
+        \\from|hi@acme.dev|-
+        \\to|a@b.dev|-
+        \\replyTo|"Support" <support@acme.dev>, help@acme.dev|-
+        \\subject|Hello
+        \\text|hi
+        \\
+    , try dumpRows(arena, bytes));
 }
 
 test "wasm > maps binding error codes" {

@@ -401,6 +401,16 @@ test "serialize string escape tab" {
     try testing.expectEqualStrings("[\"col1\\tcol2\"]", data);
 }
 
+test "serialize string escapes angle brackets" {
+    const P = struct { value: []const u8 };
+    const data = try encode(P, .{ .value = "--><script>" });
+    defer testing.allocator.free(data);
+    try testing.expectEqualStrings("[\"--\\u003e\\u003cscript\\u003e\"]", data);
+    const back = try zxon.parse(P, testing.allocator, data, .{});
+    defer testing.allocator.free(back.value);
+    try testing.expectEqualStrings("--><script>", back.value);
+}
+
 test "serialize string escape quote" {
     const P = struct { value: []const u8 };
     const data = try encode(P, .{ .value = "say \"hello\"" });

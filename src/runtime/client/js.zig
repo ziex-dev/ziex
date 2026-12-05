@@ -18,15 +18,23 @@ pub const Type = enum(u8) { undefined, null, boolean, number, string, object, fu
 // Must match `pkg/ziex/src/wasm/js.ts`.
 pub const Raw = extern struct {
     tag: Tag,
-    // bool, handle, callback id, or string/json ptr
+    // bool, handle, callback id, or string/table ptr
     a: u32 = 0,
-    // number, string/json len, or `Type` of a handle
+    // number, string/table len, or `Type` of a handle
     n: f64 = 0,
 
-    pub const Tag = enum(u32) { undefined, null, boolean, number, string, ref, json, callback, bytes };
+    // `.object` points at `[n]Field`, `.array` at `[n]Raw`.
+    pub const Tag = enum(u32) { undefined, null, boolean, number, string, ref, object, callback, bytes, array };
 
     pub const undef: Raw = .{ .tag = .undefined };
 };
+
+/// A property of an `.object` slot. Must match `pkg/ziex/src/wasm/js.ts`.
+pub const Field = extern struct { name: u32, name_len: u32, value: Raw };
+
+comptime {
+    std.debug.assert(@sizeOf(Raw) == 16 and @sizeOf(Field) == 24 and @offsetOf(Field, "value") == 8);
+}
 
 // How JS returns values: primitives inline, strings as bytes, or always a handle.
 const Mode = enum(u32) { inline_values, string_bytes, handle };
@@ -125,14 +133,6 @@ pub const Value = enum(u32) {
 
     pub fn deinit(self: Value) void {
         if (@backingInt(self) > 2) ext.release(@backingInt(self));
-    }
-
-    /// In JSON args (dictionaries), `{"$h":id}`, which JS swaps for the object.
-    pub fn jsonStringify(self: Value, jw: anytype) !void {
-        switch (self) {
-            .undefined, .null => try jw.write(null),
-            else => try jw.write(.{ .@"$h" = @backingInt(self) }),
-        }
     }
 
     /// A second handle to the same value (e.g. to keep a callback arg).
@@ -238,10 +238,6 @@ pub const Value = enum(u32) {
 pub const Object = struct {
     value: Value,
 
-    pub fn jsonStringify(self: Object, jw: anytype) !void {
-        try self.value.jsonStringify(jw);
-    }
-
     pub fn deinit(self: Object) void {
         self.value.deinit();
     }
@@ -325,9 +321,15 @@ pub fn argsRaw(args: anytype) [@typeInfo(@TypeOf(args)).@"struct".field_types.le
     return raws;
 }
 
-/// Converts a Zig value to a `Raw` slot. Byte slices become strings; other
-/// slices, arrays and structs become JSON (freed by `freeTemps`).
+/// Converts a Zig value to a `Raw` slot. Byte slices become strings; structs,
+/// tuples, slices and arrays become `.object`/`.array` tables JS reads in place
+/// (freed by `freeTemps`).
 pub fn toRaw(x: anytype) Raw {
+    return rawOf(x, false);
+}
+
+// `nested` (inside a dictionary): enums go by tag name, as JS dictionaries expect.
+fn rawOf(x: anytype, comptime nested: bool) Raw {
     const T = @TypeOf(x);
     if (T == Object) return refRaw(x.value);
     if (T == Value) return refRaw(x);
@@ -337,44 +339,90 @@ pub fn toRaw(x: anytype) Raw {
     if (T == Bytes) return .{ .tag = .bytes, .a = @intCast(@intFromPtr(x.data.ptr)), .n = @floatFromInt(x.data.len) };
     switch (@typeInfo(T)) {
         .null => return .{ .tag = .null },
-        .optional => return if (x) |v| toRaw(v) else .{ .tag = .null },
+        .optional => return if (x) |v| rawOf(v, nested) else .{ .tag = .null },
         .bool => return .{ .tag = .boolean, .a = @intFromBool(x) },
         .int, .comptime_int => return .{ .tag = .number, .n = @floatFromInt(x) },
         .float, .comptime_float => return .{ .tag = .number, .n = @floatCast(x) },
         .@"enum" => {
             if (comptime @hasDecl(T, "str")) return strRaw(x.str());
+            if (nested) return strRaw(@tagName(x));
             return .{ .tag = .number, .n = @floatFromInt(@backingInt(x)) };
         },
-        .@"struct" => if (comptime @hasField(T, "h") and @FieldType(T, "h") == Value) return refRaw(x.h),
-        .pointer => |p| {
-            if (p.size == .slice and p.child == u8) return strRaw(x);
-            if (p.size == .one) switch (@typeInfo(p.child)) {
-                .array => |arr| if (arr.child == u8) return strRaw(x),
-                else => {},
-            };
+        .enum_literal => return strRaw(@tagName(x)),
+        .@"struct" => |s| {
+            if (comptime @hasField(T, "h") and @FieldType(T, "h") == Value) return refRaw(x.h);
+            if (s.is_tuple) {
+                const out = tempSlice(Raw, s.field_types.len) orelse return Raw.undef;
+                inline for (s.field_names, 0..) |name, i| out[i] = rawOf(@field(x, name), true);
+                return listRaw(.array, out);
+            }
+            const out = tempSlice(Field, s.field_types.len) orelse return Raw.undef;
+            var n: usize = 0;
+            inline for (s.field_names, s.field_types) |name, F| {
+                if (F == void) continue;
+                if (@typeInfo(F) == .optional and @field(x, name) == null) continue;
+                out[n] = .{ .name = @intCast(@intFromPtr(name.ptr)), .name_len = @intCast(name.len), .value = rawOf(@field(x, name), true) };
+                n += 1;
+            }
+            return listRaw(.object, out[0..n]);
+        },
+        .@"union" => |u| {
+            const Tag = u.tag_type orelse @compileError("cannot pass untagged union " ++ @typeName(T) ++ " to JS");
+            const out = tempSlice(Field, 1) orelse return Raw.undef;
+            inline for (u.field_names, u.field_types) |name, F| {
+                if (x == @field(Tag, name)) {
+                    const v = if (F == void) rawOf(.{}, true) else rawOf(@field(x, name), true);
+                    out[0] = .{ .name = @intCast(@intFromPtr(name.ptr)), .name_len = @intCast(name.len), .value = v };
+                }
+            }
+            return listRaw(.object, out);
+        },
+        .array => |a| {
+            if (a.child != u8) return sliceRaw(&x);
+            // `x` is a copy local to this call; keep its bytes until `freeTemps`.
+            const out = tempSlice(u8, x.len) orelse return Raw.undef;
+            @memcpy(out, &x);
+            return strRaw(out);
+        },
+        .pointer => |p| switch (p.size) {
+            .slice => return if (p.child == u8) strRaw(x) else sliceRaw(x),
+            .one => switch (@typeInfo(p.child)) {
+                .array => |a| return if (a.child == u8) strRaw(x) else sliceRaw(x),
+                else => return rawOf(x.*, nested),
+            },
+            else => {},
         },
         else => {},
     }
-    return jsonRaw(x);
+    @compileError("cannot pass " ++ @typeName(T) ++ " to JS");
+}
+
+fn sliceRaw(items: anytype) Raw {
+    const out = tempSlice(Raw, items.len) orelse return Raw.undef;
+    for (items, out) |item, *r| r.* = rawOf(item, true);
+    return listRaw(.array, out);
+}
+
+fn listRaw(tag: Raw.Tag, items: anytype) Raw {
+    return .{ .tag = tag, .a = @intCast(@intFromPtr(items.ptr)), .n = @floatFromInt(items.len) };
 }
 
 fn strRaw(s: []const u8) Raw {
     return .{ .tag = .string, .a = @intCast(@intFromPtr(s.ptr)), .n = @floatFromInt(s.len) };
 }
 
-var temps: std.ArrayList([]u8) = .empty;
+var temps: std.ArrayList([]align(8) u8) = .empty;
 
-fn jsonRaw(x: anytype) Raw {
-    const gpa = gpa_;
-    const json = std.json.Stringify.valueAlloc(gpa, x, .{ .emit_null_optional_fields = false }) catch return Raw.undef;
-    temps.append(gpa, json) catch {
-        gpa.free(json);
-        return Raw.undef;
+fn tempSlice(comptime T: type, n: usize) ?[]T {
+    const buf = gpa_.alignedAlloc(u8, .@"8", n * @sizeOf(T)) catch return null;
+    temps.append(gpa_, buf) catch {
+        gpa_.free(buf);
+        return null;
     };
-    return .{ .tag = .json, .a = @intCast(@intFromPtr(json.ptr)), .n = @floatFromInt(json.len) };
+    return std.mem.bytesAsSlice(T, buf);
 }
 
-/// Frees JSON buffers made by `toRaw`.
+/// Frees the tables made by `toRaw`.
 pub fn freeTemps() void {
     if (temps.items.len == 0) return;
     for (temps.items) |b| gpa_.free(b);
@@ -466,11 +514,6 @@ pub const Callback = struct {
         return initReturning(@ptrCast(@constCast(ctx)), S.call, opts);
     }
 
-    /// In JSON args (dictionaries), `{"$f":id}`, which JS swaps for the function.
-    pub fn jsonStringify(self: Callback, jw: anytype) !void {
-        try jw.write(.{ .@"$f" = self.id });
-    }
-
     pub fn release(self: Callback) void {
         const id = self.id & ~returns_bit;
         if (id == 0 or id > slots.items.len) return;
@@ -517,8 +560,8 @@ fn rawType(r: Raw) Type {
         .null => .null,
         .boolean => .boolean,
         .number => .number,
-        .string, .json => .string,
-        .bytes => .object,
+        .string => .string,
+        .bytes, .object, .array => .object,
         .callback => .function,
         .ref => @fromBackingInt(@as(u8, @intFromFloat(r.n))),
     };

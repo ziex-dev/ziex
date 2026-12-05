@@ -1,5 +1,6 @@
-import { type WasmAllocRef, textDecoder, writeJsonOut } from "../wasm/core";
+import { type WasmAllocRef, textDecoder, writeBytesOut } from "../wasm/core";
 import type { Handlers } from "./host";
+import { type Scalar, decodeRows, encodeArgsList } from "./wire";
 
 export type { WasmAllocRef };
 
@@ -48,30 +49,38 @@ export interface EmailBinding {
 const missing = -2;
 
 /**
- * A message as the guest writes it (`Email.Wasm`): JSON, so attachment
- * content is base64. Only this module sees it; bindings get bytes.
+ * Turns the guest's `Wire` rows (`Email.Wasm.Message`) into the message bindings take:
+ * ["from" | "to" | "cc" | "bcc" | "replyTo", email, name], ["subject" | "text" | "html", value],
+ * ["header", name, value], ["attachment", bytes, filename, type, disposition, contentId].
  */
-type WireMessage = Omit<EmailMessage, "attachments"> & {
-    attachments?: (Omit<EmailAttachment, "content"> & { content: string })[];
-};
-
-/** Turns the guest's JSON message into the one bindings take, decoding attachments. */
-export function decodeMessage(json: string): EmailMessage {
-    const wire = JSON.parse(json) as WireMessage;
-    if (!wire.attachments) return wire as EmailMessage;
-    return { ...wire, attachments: wire.attachments.map((a) => ({ ...a, content: base64ToBytes(a.content) })) };
+export function decodeMessage(bytes: Uint8Array): EmailMessage {
+    const m: EmailMessage = { from: "", subject: "" };
+    const address = (email: Scalar, name: Scalar): EmailAddress =>
+        typeof name === "string" ? { email: String(email), name } : String(email);
+    for (const [kind, a, b, c, d, e] of decodeRows(bytes)) {
+        switch (kind) {
+            case "from": m.from = address(a!, b!); break;
+            case "replyTo": m.replyTo = address(a!, b!); break;
+            case "to": case "cc": case "bcc": (m[kind] ??= []).push(address(a!, b!)); break;
+            case "subject": case "text": case "html": m[kind] = String(a); break;
+            case "header": (m.headers ??= {})[String(a)] = String(b); break;
+            case "attachment": {
+                const att: EmailAttachment = {
+                    content: a as Uint8Array,
+                    filename: String(b),
+                    type: String(c),
+                    disposition: d === "inline" ? "inline" : "attachment",
+                };
+                if (typeof e === "string") att.contentId = e;
+                (m.attachments ??= []).push(att);
+                break;
+            }
+        }
+    }
+    return m;
 }
 
-function base64ToBytes(b64: string): Uint8Array {
-    const native = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
-    if (native) return native(b64);
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return bytes;
-}
-
-/** Host op `email_send`: sends a JSON message through the named binding. */
+/** Host op `email_send`: sends a message through the named binding; replies `[true, messageId]` or `[false, code, message]`. */
 export function createEmailHandlers(
     bindings: Record<string, EmailBinding> | undefined,
     getMemory: () => WebAssembly.Memory,
@@ -79,17 +88,19 @@ export function createEmailHandlers(
 ): Handlers {
     const readStr = (ptr: number, len: number): string =>
         len === 0 ? "" : textDecoder.decode(new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0));
+    // `decodeRows` copies, so attachments outlive the guest's buffer.
+    const readBytes = (ptr: number, len: number): Uint8Array =>
+        new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
 
-    const ok = (out: number, result: { messageId?: string } | void) =>
-        writeJsonOut(getMemory, allocRef, out, { messageId: result?.messageId ?? null });
+    const reply = (out: number, values: Scalar[]) => writeBytesOut(getMemory, allocRef, out, encodeArgsList(values));
+    const ok = (out: number, result: { messageId?: string } | void) => reply(out, [true, result?.messageId ?? null]);
     const fail = (out: number, err: unknown) => {
         const e = err as { code?: unknown; message?: unknown } | null;
-        return writeJsonOut(getMemory, allocRef, out, {
-            error: {
-                code: typeof e?.code === "string" ? e.code : null,
-                message: typeof e?.message === "string" ? e.message : String(err),
-            },
-        });
+        return reply(out, [
+            false,
+            typeof e?.code === "string" ? e.code : null,
+            typeof e?.message === "string" ? e.message : String(err),
+        ]);
     };
 
     return {
@@ -99,7 +110,7 @@ export function createEmailHandlers(
             if (typeof binding?.send !== "function") return missing;
 
             try {
-                const result = binding.send(decodeMessage(readStr(msg_ptr, msg_len)));
+                const result = binding.send(decodeMessage(readBytes(msg_ptr, msg_len)));
                 if (typeof (result as Promise<unknown> | undefined)?.then !== "function") return ok(out, result as { messageId?: string } | void);
                 return Promise.resolve(result).then((r) => ok(out, r), (err) => fail(out, err));
             } catch (err) {

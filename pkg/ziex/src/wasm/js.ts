@@ -35,7 +35,9 @@ export function resetRefs(): void {
 
 // Raw slot (16 bytes): tag u32, a u32, n f64. Must match `Raw` in js.zig.
 const RAW = 16;
-const T_UNDEF = 0, T_NULL = 1, T_BOOL = 2, T_NUM = 3, T_STR = 4, T_REF = 5, T_JSON = 6, T_CB = 7, T_BYTES = 8;
+// Object property (24 bytes): name ptr u32, name len u32, value Raw. Must match `Field` in js.zig.
+const FIELD = 24;
+const T_UNDEF = 0, T_NULL = 1, T_BOOL = 2, T_NUM = 3, T_STR = 4, T_REF = 5, T_OBJ = 6, T_CB = 7, T_BYTES = 8, T_ARR = 9;
 // Return modes, must match `Mode` in js.zig.
 const M_HANDLE = 2, M_BYTES = 1;
 
@@ -98,18 +100,9 @@ export function fn(id: number): Function | null {
     return f;
 }
 
-/** Zig wrapper/callback values inside JSON args arrive as `{"$h":id}` / `{"$f":id}`. */
-function revive(_key: string, v: any): unknown {
-    if (v !== null && typeof v === "object" && !Array.isArray(v)) {
-        if ("$h" in v) return deref(v.$h);
-        if ("$f" in v) return fn(v.$f);
-    }
-    return v;
-}
-
 /** Reads a `Raw` slot at `p`. */
 export function rawReader(mem: MemoryIO) {
-    return (p: number): unknown => {
+    const read = (p: number): unknown => {
         p >>>= 0;
         const d = mem.data();
         switch (d.getUint32(p, true)) {
@@ -118,7 +111,21 @@ export function rawReader(mem: MemoryIO) {
             case T_BOOL: return d.getUint32(p + 4, true) !== 0;
             case T_NUM: return d.getFloat64(p + 8, true);
             case T_STR: return mem.readString(d.getUint32(p + 4, true), d.getFloat64(p + 8, true));
-            case T_JSON: return JSON.parse(mem.readString(d.getUint32(p + 4, true), d.getFloat64(p + 8, true)), revive);
+            case T_OBJ: {
+                const start = d.getUint32(p + 4, true), n = d.getFloat64(p + 8, true);
+                const o: Record<string, unknown> = {};
+                for (let i = 0; i < n; i++) {
+                    const f = start + i * FIELD;
+                    o[mem.readString(d.getUint32(f, true), d.getUint32(f + 4, true))] = read(f + 8);
+                }
+                return o;
+            }
+            case T_ARR: {
+                const start = d.getUint32(p + 4, true);
+                const out = new Array(d.getFloat64(p + 8, true));
+                for (let i = 0; i < out.length; i++) out[i] = read(start + i * RAW);
+                return out;
+            }
             case T_CB: return fn(d.getUint32(p + 4, true));
             case T_BYTES: {
                 const start = d.getUint32(p + 4, true);
@@ -127,6 +134,7 @@ export function rawReader(mem: MemoryIO) {
             default: return deref(d.getUint32(p + 4, true));
         }
     };
+    return read;
 }
 
 /** Writes a string result into a `{ptr, len}` slot; null/undefined set len = 0xFFFFFFFF. */

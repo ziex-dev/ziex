@@ -350,11 +350,6 @@ const Gen = struct {
                 \\        return .{{ .value = this.h }};
                 \\    }}
                 \\
-                \\    /// Inside a dictionary argument, stands for this object.
-                \\    pub fn jsonStringify(this: {0f}, jw: anytype) !void {{
-                \\        try this.h.jsonStringify(jw);
-                \\    }}
-                \\
             , .{ident(name)});
         }
 

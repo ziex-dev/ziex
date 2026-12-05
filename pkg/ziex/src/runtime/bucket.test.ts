@@ -1,9 +1,28 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { type BucketBinding, createBucketHandlers, createMemoryBucket } from "./bucket";
+import { type Scalar, decodeArgs, decodeRows, encodeArgsList } from "./wire";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+
+type Req = { key?: string; contentType?: string; cacheControl?: string; metadata?: [string, string][]; range?: { offset: number; length?: number } };
+type ListReq = { prefix: string; delimiter?: string; cursor?: string; limit: number };
+
+// Encodes requests and decodes replies the way `Bucket.Wasm` does.
+const putArgs = (r: Req) =>
+    encodeArgsList([r.key!, r.contentType ?? null, null, null, r.cacheControl ?? null, ...(r.metadata ?? []).flat()]);
+const getArgs = (r: Req) => encodeArgsList([r.key!, r.range?.offset ?? null, r.range?.length ?? null]);
+const listArgs = (r: ListReq) => encodeArgsList([r.prefix, r.delimiter ?? null, r.cursor ?? null, r.limit]);
+
+function meta(v: Scalar[]) {
+    const metadata: [string, string][] = [];
+    for (let i = 8; i < v.length; i += 2) metadata.push([v[i] as string, v[i + 1] as string]);
+    return {
+        key: v[0], size: v[1], etag: v[2], lastModified: v[3],
+        contentType: v[4], contentDisposition: v[5], contentEncoding: v[6], cacheControl: v[7], metadata,
+    } as any;
+}
 
 // Drives the `bucket_*` ops the way `Bucket.Wasm` does, against fake guest memory.
 function guest(bindings: Record<string, BucketBinding> | undefined) {
@@ -21,7 +40,6 @@ function guest(bindings: Record<string, BucketBinding> | undefined) {
         new Uint8Array(memory.buffer, p, b.length).set(b);
         return [p, b.length] as const;
     };
-    const json = (v: unknown) => put(JSON.stringify(v));
     const name = put("default");
     const out = () => alloc(4);
     const take = (outPtr: number, n: number) => {
@@ -31,40 +49,41 @@ function guest(bindings: Record<string, BucketBinding> | undefined) {
     const u32 = (ptr: number) => new DataView(memory.buffer).getUint32(ptr, true);
 
     return {
-        put: async (req: object, body: string) => h.bucket_put!(...name, ...json(req), ...put(body), 0),
+        put: async (req: Req, body: string) => h.bucket_put!(...name, ...put(putArgs(req)), ...put(body), 0),
         head: async (key: string) => {
             const o = out();
             const n = (await h.bucket_head!(...name, ...put(key), o, 0, 0)) as number;
-            return n < 0 ? n : JSON.parse(dec.decode(take(o, n)));
+            return n < 0 ? n : meta(decodeArgs(take(o, n)));
         },
-        get: async (req: object) => {
+        get: async (req: Req) => {
             const o = out();
-            const n = (await h.bucket_get!(...name, ...json(req), o, 0, 0)) as number;
+            const n = (await h.bucket_get!(...name, ...put(getArgs(req)), o, 0, 0)) as number;
             if (n < 0) return n;
             const raw = take(o, n);
             const metaLen = new DataView(raw.buffer).getUint32(0, true);
-            return { meta: JSON.parse(dec.decode(raw.subarray(4, 4 + metaLen))), body: dec.decode(raw.subarray(4 + metaLen)) };
+            return { meta: meta(decodeArgs(raw.subarray(4, 4 + metaLen))), body: dec.decode(raw.subarray(4 + metaLen)) };
         },
-        list: async (req: object) => {
+        list: async (req: ListReq) => {
             const o = out();
-            const n = (await h.bucket_list!(...name, ...json(req), o, 0, 0)) as number;
-            return JSON.parse(dec.decode(take(o, n)));
+            const n = (await h.bucket_list!(...name, ...put(listArgs(req)), o, 0, 0)) as number;
+            const [[cursor, ...prefixes], ...objects] = decodeRows(take(o, n));
+            return { cursor, prefixes, objects: objects.map(meta) } as any;
         },
         del: async (key: string) => h.bucket_delete!(...name, ...put(key), 0, 0, 0),
-        open: async (req: object) => {
+        open: async (req: Req) => {
             const o = out();
             const handle = alloc(4);
-            const n = (await h.bucket_open!(...name, ...json(req), o, handle, 0)) as number;
-            return n < 0 ? null : { meta: JSON.parse(dec.decode(take(o, n))), handle: u32(handle) };
+            const n = (await h.bucket_open!(...name, ...put(getArgs(req)), o, handle, 0)) as number;
+            return n < 0 ? null : { meta: meta(decodeArgs(take(o, n))), handle: u32(handle) };
         },
         read: async (handle: number) => {
             const buf = alloc(3);
             const n = (await h.bucket_read!(handle, buf, 3, 0, 0, 0, 0)) as number;
             return dec.decode(new Uint8Array(memory.buffer, buf, Math.max(n, 0)));
         },
-        upload: async (req: object, parts: string[], rest: string) => {
+        upload: async (req: Req, parts: string[], rest: string) => {
             const handle = alloc(4);
-            assert.equal(await h.bucket_upload!(...name, ...json(req), handle, 0, 0), 0);
+            assert.equal(await h.bucket_upload!(...name, ...put(putArgs(req)), handle, 0, 0), 0);
             for (const p of parts) assert.equal(await h.bucket_upload_part!(u32(handle), ...put(p), 0, 0, 0, 0), 0);
             return h.bucket_upload_finish!(u32(handle), ...put(rest), 0, 0, 0, 0);
         },

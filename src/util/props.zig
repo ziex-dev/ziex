@@ -77,18 +77,6 @@ pub fn zxon(allocator: std.mem.Allocator, props: anytype) ?[]const u8 {
     return aw.toOwnedSlice() catch null;
 }
 
-/// Serialize props to a JSON object (named fields). Used by DevTools via
-pub fn json(allocator: std.mem.Allocator, props: anytype) ?[]const u8 {
-    const T = @TypeOf(props);
-    const info = @typeInfo(T);
-
-    if (info != .@"struct") return null;
-    if (info.@"struct".field_types.len == 0) return null;
-    if (!comptime serializable(T)) return null;
-
-    return std.json.Stringify.valueAlloc(allocator, props, .{}) catch null;
-}
-
 pub fn jsonDevtool(allocator: std.mem.Allocator, props: anytype) ?[]const u8 {
     const T = @TypeOf(props);
     const info = @typeInfo(T);

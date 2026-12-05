@@ -92,7 +92,8 @@ inline fn escapeByte(w: *std.Io.Writer, c: u8) !void {
         '\n' => try w.writeAll("\\n"),
         '\r' => try w.writeAll("\\r"),
         '\t' => try w.writeAll("\\t"),
-        0...0x08, 0x0b, 0x0c, 0x0e...0x1f => try w.print("\\u{x:0>4}", .{c}),
+        // `<`/`>` too: island props sit in an HTML comment, which `-->` would close.
+        0...0x08, 0x0b, 0x0c, 0x0e...0x1f, '<', '>' => try w.print("\\u{x:0>4}", .{c}),
         else => try w.writeByte(c),
     }
 }

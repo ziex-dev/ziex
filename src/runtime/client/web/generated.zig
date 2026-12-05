@@ -55,11 +55,6 @@ pub const AbortController = struct {
     pub fn object(this: AbortController) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AbortController, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_AbortController.new;
     pub const signal = impl_AbortController.signal;
     pub const abort = impl_AbortController.abort;
@@ -81,11 +76,6 @@ pub const AbortSignal = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AbortSignal) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AbortSignal, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const abort = impl_AbortSignal.abort;
     pub const timeout = impl_AbortSignal.timeout;
@@ -116,11 +106,6 @@ pub const AbstractRange = struct {
     pub fn object(this: AbstractRange) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AbstractRange, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const startContainer = impl_AbstractRange.startContainer;
     pub const startOffset = impl_AbstractRange.startOffset;
     pub const endContainer = impl_AbstractRange.endContainer;
@@ -144,11 +129,6 @@ pub const AnalyserNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AnalyserNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AnalyserNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_AnalyserNode.new;
     pub const getFloatFrequencyData = impl_AnalyserNode.getFloatFrequencyData;
@@ -204,11 +184,6 @@ pub const Animation = struct {
     pub fn object(this: Animation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Animation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_Animation.new;
     pub const id = impl_Animation.id;
     pub const setId = impl_Animation.@"id=";
@@ -260,11 +235,6 @@ pub const AnimationEffect = struct {
     pub fn object(this: AnimationEffect) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AnimationEffect, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getTiming = impl_AnimationEffect.getTiming;
     pub const getComputedTiming = impl_AnimationEffect.getComputedTiming;
     pub const updateTiming = impl_AnimationEffect.updateTiming;
@@ -294,11 +264,6 @@ pub const AnimationNodeList = struct {
     pub fn object(this: AnimationNodeList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AnimationNodeList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_AnimationNodeList.length;
     pub const item = impl_AnimationNodeList.item;
 };
@@ -319,11 +284,6 @@ pub const AnimationPlaybackEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AnimationPlaybackEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AnimationPlaybackEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_AnimationPlaybackEvent.new;
     pub const currentTime = impl_AnimationPlaybackEvent.currentTime;
@@ -371,11 +331,6 @@ pub const AnimationTimeline = struct {
     pub fn object(this: AnimationTimeline) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AnimationTimeline, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const currentTime = impl_AnimationTimeline.currentTime;
     pub const duration = impl_AnimationTimeline.duration;
     pub const play = impl_AnimationTimeline.play;
@@ -397,11 +352,6 @@ pub const AnimationTrigger = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AnimationTrigger) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AnimationTrigger, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_AnimationTrigger.new;
     pub const timeline = impl_AnimationTrigger.timeline;
@@ -434,11 +384,6 @@ pub const Attr = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Attr) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Attr, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const namespaceURI = impl_Attr.namespaceURI;
     pub const prefix = impl_Attr.prefix;
@@ -520,11 +465,6 @@ pub const AudioBuffer = struct {
     pub fn object(this: AudioBuffer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioBuffer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_AudioBuffer.new;
     pub const sampleRate = impl_AudioBuffer.sampleRate;
     pub const length = impl_AudioBuffer.length;
@@ -551,11 +491,6 @@ pub const AudioBufferSourceNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioBufferSourceNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioBufferSourceNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_AudioBufferSourceNode.new;
     pub const buffer = impl_AudioBufferSourceNode.buffer;
@@ -609,11 +544,6 @@ pub const AudioContext = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioContext) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioContext, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_AudioContext.new;
     pub const baseLatency = impl_AudioContext.baseLatency;
@@ -677,11 +607,6 @@ pub const AudioData = struct {
     pub fn object(this: AudioData) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioData, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_AudioData.new;
     pub const format = impl_AudioData.format;
     pub const sampleRate = impl_AudioData.sampleRate;
@@ -711,11 +636,6 @@ pub const AudioDecoder = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioDecoder) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioDecoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_AudioDecoder.new;
     pub const state = impl_AudioDecoder.state;
@@ -747,11 +667,6 @@ pub const AudioDestinationNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioDestinationNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioDestinationNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const maxChannelCount = impl_AudioDestinationNode.maxChannelCount;
     pub const connect = impl_AudioNode.connect;
@@ -795,11 +710,6 @@ pub const AudioEncoder = struct {
     pub fn object(this: AudioEncoder) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioEncoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_AudioEncoder.new;
     pub const state = impl_AudioEncoder.state;
     pub const encodeQueueSize = impl_AudioEncoder.encodeQueueSize;
@@ -831,11 +741,6 @@ pub const AudioListener = struct {
     pub fn object(this: AudioListener) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioListener, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const positionX = impl_AudioListener.positionX;
     pub const positionY = impl_AudioListener.positionY;
     pub const positionZ = impl_AudioListener.positionZ;
@@ -865,11 +770,6 @@ pub const AudioNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const connect = impl_AudioNode.connect;
     pub const connect2 = impl_AudioNode.@"connect#1";
@@ -912,11 +812,6 @@ pub const AudioParam = struct {
     pub fn object(this: AudioParam) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioParam, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const value = impl_AudioParam.value;
     pub const setValue = impl_AudioParam.@"value=";
     pub const automationRate = impl_AudioParam.automationRate;
@@ -950,11 +845,6 @@ pub const AudioParamMap = struct {
     pub fn object(this: AudioParamMap) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioParamMap, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://webaudio.github.io/web-audio-api/#AudioPlaybackStats
@@ -973,11 +863,6 @@ pub const AudioPlaybackStats = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioPlaybackStats) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioPlaybackStats, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const underrunDuration = impl_AudioPlaybackStats.underrunDuration;
     pub const underrunEvents = impl_AudioPlaybackStats.underrunEvents;
@@ -1005,11 +890,6 @@ pub const AudioProcessingEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioProcessingEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioProcessingEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_AudioProcessingEvent.new;
     pub const playbackTime = impl_AudioProcessingEvent.playbackTime;
@@ -1058,11 +938,6 @@ pub const AudioScheduledSourceNode = struct {
     pub fn object(this: AudioScheduledSourceNode) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioScheduledSourceNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const start = impl_AudioScheduledSourceNode.start;
     pub const stop = impl_AudioScheduledSourceNode.stop;
     pub const connect = impl_AudioNode.connect;
@@ -1106,11 +981,6 @@ pub const AudioSinkInfo = struct {
     pub fn object(this: AudioSinkInfo) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioSinkInfo, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const @"type" = impl_AudioSinkInfo.@"type";
 };
 
@@ -1130,11 +1000,6 @@ pub const AudioTrack = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioTrack) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioTrack, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const id = impl_AudioTrack.id;
     pub const kind = impl_AudioTrack.kind;
@@ -1162,11 +1027,6 @@ pub const AudioTrackList = struct {
     pub fn object(this: AudioTrackList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioTrackList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_AudioTrackList.length;
     pub const getTrackById = impl_AudioTrackList.getTrackById;
     pub const new = impl_EventTarget.new;
@@ -1192,11 +1052,6 @@ pub const AudioWorklet = struct {
     pub fn object(this: AudioWorklet) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioWorklet, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const port = impl_AudioWorklet.port;
     pub const addModule = impl_Worklet.addModule;
 };
@@ -1217,11 +1072,6 @@ pub const AudioWorkletNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AudioWorkletNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AudioWorkletNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_AudioWorkletNode.new;
     pub const parameters = impl_AudioWorkletNode.parameters;
@@ -1266,11 +1116,6 @@ pub const AuthenticatorAssertionResponse = struct {
     pub fn object(this: AuthenticatorAssertionResponse) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AuthenticatorAssertionResponse, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const authenticatorData = impl_AuthenticatorAssertionResponse.authenticatorData;
     pub const signature = impl_AuthenticatorAssertionResponse.signature;
     pub const userHandle = impl_AuthenticatorAssertionResponse.userHandle;
@@ -1293,11 +1138,6 @@ pub const AuthenticatorAttestationResponse = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: AuthenticatorAttestationResponse) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AuthenticatorAttestationResponse, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const attestationObject = impl_AuthenticatorAttestationResponse.attestationObject;
     pub const getTransports = impl_AuthenticatorAttestationResponse.getTransports;
@@ -1324,11 +1164,6 @@ pub const AuthenticatorResponse = struct {
     pub fn object(this: AuthenticatorResponse) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: AuthenticatorResponse, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const clientDataJSON = impl_AuthenticatorResponse.clientDataJSON;
 };
 
@@ -1349,11 +1184,6 @@ pub const BarProp = struct {
     pub fn object(this: BarProp) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BarProp, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const visible = impl_BarProp.visible;
 };
 
@@ -1373,11 +1203,6 @@ pub const BaseAudioContext = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BaseAudioContext) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BaseAudioContext, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const destination = impl_BaseAudioContext.destination;
     pub const sampleRate = impl_BaseAudioContext.sampleRate;
@@ -1428,11 +1253,6 @@ pub const BatteryManager = struct {
     pub fn object(this: BatteryManager) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BatteryManager, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const charging = impl_BatteryManager.charging;
     pub const chargingTime = impl_BatteryManager.chargingTime;
     pub const dischargingTime = impl_BatteryManager.dischargingTime;
@@ -1459,11 +1279,6 @@ pub const BeforeUnloadEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BeforeUnloadEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BeforeUnloadEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const returnValue = impl_BeforeUnloadEvent.returnValue;
     pub const setReturnValue = impl_BeforeUnloadEvent.@"returnValue=";
@@ -1509,11 +1324,6 @@ pub const BiquadFilterNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BiquadFilterNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BiquadFilterNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_BiquadFilterNode.new;
     pub const @"type" = impl_BiquadFilterNode.@"type";
@@ -1563,11 +1373,6 @@ pub const Blob = struct {
     pub fn object(this: Blob) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Blob, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_Blob.new;
     pub const size = impl_Blob.size;
     pub const @"type" = impl_Blob.@"type";
@@ -1595,11 +1400,6 @@ pub const BlobEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BlobEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BlobEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_BlobEvent.new;
     pub const data = impl_BlobEvent.data;
@@ -1647,11 +1447,6 @@ pub const Bluetooth = struct {
     pub fn object(this: Bluetooth) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Bluetooth, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getAvailability = impl_Bluetooth.getAvailability;
     pub const referringDevice = impl_Bluetooth.referringDevice;
     pub const getDevices = impl_Bluetooth.getDevices;
@@ -1678,11 +1473,6 @@ pub const BluetoothAdvertisingEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BluetoothAdvertisingEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothAdvertisingEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_BluetoothAdvertisingEvent.new;
     pub const device = impl_BluetoothAdvertisingEvent.device;
@@ -1736,11 +1526,6 @@ pub const BluetoothCharacteristicProperties = struct {
     pub fn object(this: BluetoothCharacteristicProperties) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothCharacteristicProperties, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const broadcast = impl_BluetoothCharacteristicProperties.broadcast;
     pub const read = impl_BluetoothCharacteristicProperties.read;
     pub const writeWithoutResponse = impl_BluetoothCharacteristicProperties.writeWithoutResponse;
@@ -1768,11 +1553,6 @@ pub const BluetoothDevice = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BluetoothDevice) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothDevice, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const id = impl_BluetoothDevice.id;
     pub const name = impl_BluetoothDevice.name;
@@ -1803,11 +1583,6 @@ pub const BluetoothManufacturerDataMap = struct {
     pub fn object(this: BluetoothManufacturerDataMap) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothManufacturerDataMap, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://webbluetoothcg.github.io/web-bluetooth/#bluetoothpermissionresult
@@ -1826,11 +1601,6 @@ pub const BluetoothPermissionResult = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BluetoothPermissionResult) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothPermissionResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const devices = impl_BluetoothPermissionResult.devices;
     pub const setDevices = impl_BluetoothPermissionResult.@"devices=";
@@ -1858,11 +1628,6 @@ pub const BluetoothRemoteGATTCharacteristic = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BluetoothRemoteGATTCharacteristic) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothRemoteGATTCharacteristic, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const service = impl_BluetoothRemoteGATTCharacteristic.service;
     pub const uuid = impl_BluetoothRemoteGATTCharacteristic.uuid;
@@ -1899,11 +1664,6 @@ pub const BluetoothRemoteGATTDescriptor = struct {
     pub fn object(this: BluetoothRemoteGATTDescriptor) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothRemoteGATTDescriptor, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const characteristic = impl_BluetoothRemoteGATTDescriptor.characteristic;
     pub const uuid = impl_BluetoothRemoteGATTDescriptor.uuid;
     pub const value = impl_BluetoothRemoteGATTDescriptor.value;
@@ -1927,11 +1687,6 @@ pub const BluetoothRemoteGATTServer = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BluetoothRemoteGATTServer) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothRemoteGATTServer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const device = impl_BluetoothRemoteGATTServer.device;
     pub const connected = impl_BluetoothRemoteGATTServer.connected;
@@ -1957,11 +1712,6 @@ pub const BluetoothRemoteGATTService = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BluetoothRemoteGATTService) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothRemoteGATTService, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const device = impl_BluetoothRemoteGATTService.device;
     pub const uuid = impl_BluetoothRemoteGATTService.uuid;
@@ -1993,11 +1743,6 @@ pub const BluetoothServiceDataMap = struct {
     pub fn object(this: BluetoothServiceDataMap) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothServiceDataMap, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://webbluetoothcg.github.io/web-bluetooth/#bluetoothuuid
@@ -2016,11 +1761,6 @@ pub const BluetoothUUID = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BluetoothUUID) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BluetoothUUID, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const getService = impl_BluetoothUUID.getService;
     pub const getCharacteristic = impl_BluetoothUUID.getCharacteristic;
@@ -2044,11 +1784,6 @@ pub const BroadcastChannel = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BroadcastChannel) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BroadcastChannel, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_BroadcastChannel.new;
     pub const name = impl_BroadcastChannel.name;
@@ -2075,11 +1810,6 @@ pub const BufferedChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: BufferedChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: BufferedChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_BufferedChangeEvent.new;
     pub const addedRanges = impl_BufferedChangeEvent.addedRanges;
@@ -2127,11 +1857,6 @@ pub const ByteLengthQueuingStrategy = struct {
     pub fn object(this: ByteLengthQueuingStrategy) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ByteLengthQueuingStrategy, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ByteLengthQueuingStrategy.new;
     pub const highWaterMark = impl_ByteLengthQueuingStrategy.highWaterMark;
     pub const size = impl_ByteLengthQueuingStrategy.size;
@@ -2153,11 +1878,6 @@ pub const CDATASection = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CDATASection) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CDATASection, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Text.new;
     pub const splitText = impl_Text.splitText;
@@ -2320,11 +2040,6 @@ pub const CSSColor = struct {
     pub fn object(this: CSSColor) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSColor, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSColor.new;
     pub const colorSpace = impl_CSSColor.colorSpace;
     pub const setColorSpace = impl_CSSColor.@"colorSpace=";
@@ -2353,11 +2068,6 @@ pub const CSSColorValue = struct {
     pub fn object(this: CSSColorValue) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSColorValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const parse = impl_CSSColorValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2378,11 +2088,6 @@ pub const CSSCustomMediaRule = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSCustomMediaRule) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSCustomMediaRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_CSSCustomMediaRule.name;
     pub const query = impl_CSSCustomMediaRule.query;
@@ -2417,11 +2122,6 @@ pub const CSSGroupingRule = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSGroupingRule) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSGroupingRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const cssRules = impl_CSSGroupingRule.cssRules;
     pub const insertRule = impl_CSSGroupingRule.insertRule;
@@ -2458,11 +2158,6 @@ pub const CSSHSL = struct {
     pub fn object(this: CSSHSL) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSHSL, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSHSL.new;
     pub const h_ = impl_CSSHSL.h;
     pub const setH = impl_CSSHSL.@"h=";
@@ -2492,11 +2187,6 @@ pub const CSSHWB = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSHWB) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSHWB, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSHWB.new;
     pub const h_ = impl_CSSHWB.h;
@@ -2528,11 +2218,6 @@ pub const CSSImageValue = struct {
     pub fn object(this: CSSImageValue) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSImageValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const parse = impl_CSSStyleValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2553,11 +2238,6 @@ pub const CSSImportRule = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSImportRule) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSImportRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const href = impl_CSSImportRule.href;
     pub const media = impl_CSSImportRule.media;
@@ -2596,11 +2276,6 @@ pub const CSSKeywordValue = struct {
     pub fn object(this: CSSKeywordValue) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSKeywordValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSKeywordValue.new;
     pub const value = impl_CSSKeywordValue.value;
     pub const setValue = impl_CSSKeywordValue.@"value=";
@@ -2624,11 +2299,6 @@ pub const CSSLCH = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSLCH) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSLCH, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSLCH.new;
     pub const l = impl_CSSLCH.l;
@@ -2660,11 +2330,6 @@ pub const CSSLab = struct {
     pub fn object(this: CSSLab) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSLab, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSLab.new;
     pub const l = impl_CSSLab.l;
     pub const setL = impl_CSSLab.@"l=";
@@ -2694,11 +2359,6 @@ pub const CSSMarginRule = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSMarginRule) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMarginRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_CSSMarginRule.name;
     pub const style = impl_CSSMarginRule.style;
@@ -2733,11 +2393,6 @@ pub const CSSMathClamp = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSMathClamp) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMathClamp, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSMathClamp.new;
     pub const lower = impl_CSSMathClamp.lower;
@@ -2775,11 +2430,6 @@ pub const CSSMathInvert = struct {
     pub fn object(this: CSSMathInvert) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMathInvert, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSMathInvert.new;
     pub const value = impl_CSSMathInvert.value;
     pub const operator = impl_CSSMathValue.operator;
@@ -2813,11 +2463,6 @@ pub const CSSMathMax = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSMathMax) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMathMax, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSMathMax.new;
     pub const values = impl_CSSMathMax.values;
@@ -2853,11 +2498,6 @@ pub const CSSMathMin = struct {
     pub fn object(this: CSSMathMin) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMathMin, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSMathMin.new;
     pub const values = impl_CSSMathMin.values;
     pub const operator = impl_CSSMathValue.operator;
@@ -2891,11 +2531,6 @@ pub const CSSMathNegate = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSMathNegate) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMathNegate, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSMathNegate.new;
     pub const value = impl_CSSMathNegate.value;
@@ -2931,11 +2566,6 @@ pub const CSSMathProduct = struct {
     pub fn object(this: CSSMathProduct) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMathProduct, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSMathProduct.new;
     pub const values = impl_CSSMathProduct.values;
     pub const operator = impl_CSSMathValue.operator;
@@ -2969,11 +2599,6 @@ pub const CSSMathSum = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSMathSum) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMathSum, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSMathSum.new;
     pub const values = impl_CSSMathSum.values;
@@ -3009,11 +2634,6 @@ pub const CSSMathValue = struct {
     pub fn object(this: CSSMathValue) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMathValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const operator = impl_CSSMathValue.operator;
     pub const add = impl_CSSNumericValue.add;
     pub const sub = impl_CSSNumericValue.sub;
@@ -3046,11 +2666,6 @@ pub const CSSMatrixComponent = struct {
     pub fn object(this: CSSMatrixComponent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSMatrixComponent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSMatrixComponent.new;
     pub const matrix = impl_CSSMatrixComponent.matrix;
     pub const setMatrix = impl_CSSMatrixComponent.@"matrix=";
@@ -3075,11 +2690,6 @@ pub const CSSNamespaceRule = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSNamespaceRule) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSNamespaceRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const namespaceURI = impl_CSSNamespaceRule.namespaceURI;
     pub const prefix = impl_CSSNamespaceRule.prefix;
@@ -3115,11 +2725,6 @@ pub const CSSNumericArray = struct {
     pub fn object(this: CSSNumericArray) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSNumericArray, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_CSSNumericArray.length;
 };
 
@@ -3139,11 +2744,6 @@ pub const CSSNumericValue = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSNumericValue) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSNumericValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const add = impl_CSSNumericValue.add;
     pub const sub = impl_CSSNumericValue.sub;
@@ -3176,11 +2776,6 @@ pub const CSSOKLCH = struct {
     pub fn object(this: CSSOKLCH) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSOKLCH, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSOKLCH.new;
     pub const l = impl_CSSOKLCH.l;
     pub const setL = impl_CSSOKLCH.@"l=";
@@ -3211,11 +2806,6 @@ pub const CSSOKLab = struct {
     pub fn object(this: CSSOKLab) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSOKLab, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSOKLab.new;
     pub const l = impl_CSSOKLab.l;
     pub const setL = impl_CSSOKLab.@"l=";
@@ -3245,11 +2835,6 @@ pub const CSSPageDescriptors = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSPageDescriptors) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSPageDescriptors, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const margin = impl_CSSPageDescriptors.margin;
     pub const setMargin = impl_CSSPageDescriptors.@"margin=";
@@ -3307,11 +2892,6 @@ pub const CSSPageRule = struct {
     pub fn object(this: CSSPageRule) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSPageRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const selectorText = impl_CSSPageRule.selectorText;
     pub const setSelectorText = impl_CSSPageRule.@"selectorText=";
     pub const style = impl_CSSPageRule.style;
@@ -3350,11 +2930,6 @@ pub const CSSPerspective = struct {
     pub fn object(this: CSSPerspective) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSPerspective, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSPerspective.new;
     pub const length = impl_CSSPerspective.length;
     pub const setLength = impl_CSSPerspective.@"length=";
@@ -3379,11 +2954,6 @@ pub const CSSRGB = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSRGB) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSRGB, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSRGB.new;
     pub const r = impl_CSSRGB.r;
@@ -3414,11 +2984,6 @@ pub const CSSRotate = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSRotate) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSRotate, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSRotate.new;
     pub const new4 = impl_CSSRotate.@"new#1";
@@ -3452,11 +3017,6 @@ pub const CSSRule = struct {
     pub fn object(this: CSSRule) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const cssText = impl_CSSRule.cssText;
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
@@ -3489,11 +3049,6 @@ pub const CSSRuleList = struct {
     pub fn object(this: CSSRuleList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSRuleList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const item = impl_CSSRuleList.item;
     pub const length = impl_CSSRuleList.length;
 };
@@ -3514,11 +3069,6 @@ pub const CSSScale = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSScale) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSScale, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSScale.new;
     pub const x = impl_CSSScale.x;
@@ -3549,11 +3099,6 @@ pub const CSSSkew = struct {
     pub fn object(this: CSSSkew) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSSkew, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSSkew.new;
     pub const ax = impl_CSSSkew.ax;
     pub const setAx = impl_CSSSkew.@"ax=";
@@ -3581,11 +3126,6 @@ pub const CSSSkewX = struct {
     pub fn object(this: CSSSkewX) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSSkewX, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSSkewX.new;
     pub const ax = impl_CSSSkewX.ax;
     pub const setAx = impl_CSSSkewX.@"ax=";
@@ -3611,11 +3151,6 @@ pub const CSSSkewY = struct {
     pub fn object(this: CSSSkewY) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSSkewY, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSSkewY.new;
     pub const ay = impl_CSSSkewY.ay;
     pub const setAy = impl_CSSSkewY.@"ay=";
@@ -3640,11 +3175,6 @@ pub const CSSStyleDeclaration = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSStyleDeclaration) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSStyleDeclaration, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const cssText = impl_CSSStyleDeclaration.cssText;
     pub const setCssText = impl_CSSStyleDeclaration.@"cssText=";
@@ -3673,11 +3203,6 @@ pub const CSSStyleProperties = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSStyleProperties) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSStyleProperties, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const cssFloat = impl_CSSStyleProperties.cssFloat;
     pub const setCssFloat = impl_CSSStyleProperties.@"cssFloat=";
@@ -3708,11 +3233,6 @@ pub const CSSStyleRule = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSStyleRule) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSStyleRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const selectorText = impl_CSSStyleRule.selectorText;
     pub const setSelectorText = impl_CSSStyleRule.@"selectorText=";
@@ -3753,11 +3273,6 @@ pub const CSSStyleSheet = struct {
     pub fn object(this: CSSStyleSheet) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSStyleSheet, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSStyleSheet.new;
     pub const ownerRule = impl_CSSStyleSheet.ownerRule;
     pub const cssRules = impl_CSSStyleSheet.cssRules;
@@ -3795,11 +3310,6 @@ pub const CSSStyleValue = struct {
     pub fn object(this: CSSStyleValue) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSStyleValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const parse = impl_CSSStyleValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -3820,11 +3330,6 @@ pub const CSSTransformComponent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSTransformComponent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSTransformComponent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const is2D = impl_CSSTransformComponent.is2D;
     pub const setIs2D = impl_CSSTransformComponent.@"is2D=";
@@ -3847,11 +3352,6 @@ pub const CSSTransformValue = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSTransformValue) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSTransformValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSTransformValue.new;
     pub const length = impl_CSSTransformValue.length;
@@ -3877,11 +3377,6 @@ pub const CSSTranslate = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSTranslate) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSTranslate, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSTranslate.new;
     pub const x = impl_CSSTranslate.x;
@@ -3911,11 +3406,6 @@ pub const CSSUnitValue = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSUnitValue) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSUnitValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CSSUnitValue.new;
     pub const value = impl_CSSUnitValue.value;
@@ -3952,11 +3442,6 @@ pub const CSSUnparsedValue = struct {
     pub fn object(this: CSSUnparsedValue) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSUnparsedValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSUnparsedValue.new;
     pub const length = impl_CSSUnparsedValue.length;
     pub const parse = impl_CSSStyleValue.parse;
@@ -3980,11 +3465,6 @@ pub const CSSVariableReferenceValue = struct {
     pub fn object(this: CSSVariableReferenceValue) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSVariableReferenceValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CSSVariableReferenceValue.new;
     pub const variable = impl_CSSVariableReferenceValue.variable;
     pub const setVariable = impl_CSSVariableReferenceValue.@"variable=";
@@ -4007,11 +3487,6 @@ pub const CSSViewTransitionRule = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CSSViewTransitionRule) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CSSViewTransitionRule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const navigation = impl_CSSViewTransitionRule.navigation;
     pub const types = impl_CSSViewTransitionRule.types;
@@ -4047,11 +3522,6 @@ pub const Cache = struct {
     pub fn object(this: Cache) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Cache, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const match = impl_Cache.match;
     pub const matchAll = impl_Cache.matchAll;
     pub const add = impl_Cache.add;
@@ -4078,11 +3548,6 @@ pub const CacheStorage = struct {
     pub fn object(this: CacheStorage) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CacheStorage, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const match = impl_CacheStorage.match;
     pub const has = impl_CacheStorage.has;
     pub const open = impl_CacheStorage.open;
@@ -4107,11 +3572,6 @@ pub const CanvasGradient = struct {
     pub fn object(this: CanvasGradient) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CanvasGradient, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const addColorStop = impl_CanvasGradient.addColorStop;
 };
 
@@ -4132,11 +3592,6 @@ pub const CanvasPattern = struct {
     pub fn object(this: CanvasPattern) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CanvasPattern, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const setTransform = impl_CanvasPattern.setTransform;
 };
 
@@ -4156,11 +3611,6 @@ pub const CanvasRenderingContext2D = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CanvasRenderingContext2D) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CanvasRenderingContext2D, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const canvas = impl_CanvasRenderingContext2D.canvas;
     pub const getContextAttributes = impl_CanvasSettings.getContextAttributes;
@@ -4292,11 +3742,6 @@ pub const CaretPosition = struct {
     pub fn object(this: CaretPosition) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CaretPosition, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const offsetNode = impl_CaretPosition.offsetNode;
     pub const offset = impl_CaretPosition.offset;
     pub const getClientRect = impl_CaretPosition.getClientRect;
@@ -4318,11 +3763,6 @@ pub const ChannelMergerNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ChannelMergerNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ChannelMergerNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ChannelMergerNode.new;
     pub const connect = impl_AudioNode.connect;
@@ -4365,11 +3805,6 @@ pub const ChannelSplitterNode = struct {
     pub fn object(this: ChannelSplitterNode) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ChannelSplitterNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ChannelSplitterNode.new;
     pub const connect = impl_AudioNode.connect;
     pub const connect2 = impl_AudioNode.@"connect#1";
@@ -4411,11 +3846,6 @@ pub const ChapterInformation = struct {
     pub fn object(this: ChapterInformation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ChapterInformation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const title = impl_ChapterInformation.title;
     pub const startTime = impl_ChapterInformation.startTime;
     pub const artwork = impl_ChapterInformation.artwork;
@@ -4437,11 +3867,6 @@ pub const CharacterData = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CharacterData) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CharacterData, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const data = impl_CharacterData.data;
     pub const setData = impl_CharacterData.@"data=";
@@ -4529,11 +3954,6 @@ pub const Clipboard = struct {
     pub fn object(this: Clipboard) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Clipboard, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const read = impl_Clipboard.read;
     pub const readText = impl_Clipboard.readText;
     pub const write = impl_Clipboard.write;
@@ -4560,11 +3980,6 @@ pub const ClipboardChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ClipboardChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ClipboardChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ClipboardChangeEvent.new;
     pub const types = impl_ClipboardChangeEvent.types;
@@ -4612,11 +4027,6 @@ pub const ClipboardEvent = struct {
     pub fn object(this: ClipboardEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ClipboardEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ClipboardEvent.new;
     pub const clipboardData = impl_ClipboardEvent.clipboardData;
     pub const @"type" = impl_Event.@"type";
@@ -4662,11 +4072,6 @@ pub const ClipboardItem = struct {
     pub fn object(this: ClipboardItem) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ClipboardItem, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ClipboardItem.new;
     pub const presentationStyle = impl_ClipboardItem.presentationStyle;
     pub const types = impl_ClipboardItem.types;
@@ -4690,11 +4095,6 @@ pub const CloseEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CloseEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CloseEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CloseEvent.new;
     pub const wasClean = impl_CloseEvent.wasClean;
@@ -4743,11 +4143,6 @@ pub const CloseWatcher = struct {
     pub fn object(this: CloseWatcher) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CloseWatcher, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CloseWatcher.new;
     pub const requestClose = impl_CloseWatcher.requestClose;
     pub const close = impl_CloseWatcher.close;
@@ -4773,11 +4168,6 @@ pub const CommandEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CommandEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CommandEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CommandEvent.new;
     pub const source = impl_CommandEvent.source;
@@ -4824,11 +4214,6 @@ pub const Comment = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Comment) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Comment, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Comment.new;
     pub const data = impl_CharacterData.data;
@@ -4916,11 +4301,6 @@ pub const CompositionEvent = struct {
     pub fn object(this: CompositionEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CompositionEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CompositionEvent.new;
     pub const data = impl_CompositionEvent.data;
     pub const initCompositionEvent = impl_CompositionEvent.initCompositionEvent;
@@ -4972,11 +4352,6 @@ pub const CompressionStream = struct {
     pub fn object(this: CompressionStream) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CompressionStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CompressionStream.new;
     pub const readable = impl_GenericTransformStream.readable;
     pub const writable = impl_GenericTransformStream.writable;
@@ -4998,11 +4373,6 @@ pub const ConstantSourceNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ConstantSourceNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ConstantSourceNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ConstantSourceNode.new;
     pub const offset = impl_ConstantSourceNode.offset;
@@ -5047,11 +4417,6 @@ pub const ConvolverNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ConvolverNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ConvolverNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ConvolverNode.new;
     pub const buffer = impl_ConvolverNode.buffer;
@@ -5098,11 +4463,6 @@ pub const CountQueuingStrategy = struct {
     pub fn object(this: CountQueuingStrategy) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CountQueuingStrategy, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_CountQueuingStrategy.new;
     pub const highWaterMark = impl_CountQueuingStrategy.highWaterMark;
     pub const size = impl_CountQueuingStrategy.size;
@@ -5125,11 +4485,6 @@ pub const Credential = struct {
     pub fn object(this: Credential) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Credential, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const id = impl_Credential.id;
     pub const @"type" = impl_Credential.@"type";
     pub const isConditionalMediationAvailable = impl_Credential.isConditionalMediationAvailable;
@@ -5151,11 +4506,6 @@ pub const CredentialsContainer = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CredentialsContainer) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CredentialsContainer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const get = impl_CredentialsContainer.get;
     pub const store = impl_CredentialsContainer.store;
@@ -5180,11 +4530,6 @@ pub const Crypto = struct {
     pub fn object(this: Crypto) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Crypto, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const subtle = impl_Crypto.subtle;
     pub const getRandomValues = impl_Crypto.getRandomValues;
     pub const randomUUID = impl_Crypto.randomUUID;
@@ -5206,11 +4551,6 @@ pub const CryptoKey = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CryptoKey) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CryptoKey, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"type" = impl_CryptoKey.@"type";
     pub const extractable = impl_CryptoKey.extractable;
@@ -5234,11 +4574,6 @@ pub const CustomElementRegistry = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CustomElementRegistry) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CustomElementRegistry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CustomElementRegistry.new;
     pub const define = impl_CustomElementRegistry.define;
@@ -5265,11 +4600,6 @@ pub const CustomEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: CustomEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CustomEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_CustomEvent.new;
     pub const detail = impl_CustomEvent.detail;
@@ -5317,11 +4647,6 @@ pub const CustomStateSet = struct {
     pub fn object(this: CustomStateSet) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: CustomStateSet, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://webidl.spec.whatwg.org/#idl-DOMException
@@ -5340,11 +4665,6 @@ pub const DOMException = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DOMException) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMException, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DOMException.new;
     pub const name = impl_DOMException.name;
@@ -5394,11 +4714,6 @@ pub const DOMImplementation = struct {
     pub fn object(this: DOMImplementation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMImplementation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const createDocumentType = impl_DOMImplementation.createDocumentType;
     pub const createDocument = impl_DOMImplementation.createDocument;
     pub const createHTMLDocument = impl_DOMImplementation.createHTMLDocument;
@@ -5421,11 +4736,6 @@ pub const DOMMatrix = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DOMMatrix) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMMatrix, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DOMMatrix.new;
     pub const fromMatrix = impl_DOMMatrix.fromMatrix;
@@ -5547,11 +4857,6 @@ pub const DOMMatrixReadOnly = struct {
     pub fn object(this: DOMMatrixReadOnly) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMMatrixReadOnly, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_DOMMatrixReadOnly.new;
     pub const fromMatrix = impl_DOMMatrixReadOnly.fromMatrix;
     pub const fromFloat32Array = impl_DOMMatrixReadOnly.fromFloat32Array;
@@ -5616,11 +4921,6 @@ pub const DOMParser = struct {
     pub fn object(this: DOMParser) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMParser, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_DOMParser.new;
     pub const parseFromString = impl_DOMParser.parseFromString;
 };
@@ -5641,11 +4941,6 @@ pub const DOMPoint = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DOMPoint) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMPoint, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DOMPoint.new;
     pub const fromPoint = impl_DOMPoint.fromPoint;
@@ -5682,11 +4977,6 @@ pub const DOMPointReadOnly = struct {
     pub fn object(this: DOMPointReadOnly) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMPointReadOnly, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_DOMPointReadOnly.new;
     pub const fromPoint = impl_DOMPointReadOnly.fromPoint;
     pub const x = impl_DOMPointReadOnly.x;
@@ -5713,11 +5003,6 @@ pub const DOMQuad = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DOMQuad) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMQuad, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DOMQuad.new;
     pub const fromRect = impl_DOMQuad.fromRect;
@@ -5746,11 +5031,6 @@ pub const DOMRect = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DOMRect) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMRect, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DOMRect.new;
     pub const fromRect = impl_DOMRect.fromRect;
@@ -5790,11 +5070,6 @@ pub const DOMRectList = struct {
     pub fn object(this: DOMRectList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMRectList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_DOMRectList.length;
     pub const item = impl_DOMRectList.item;
 };
@@ -5815,11 +5090,6 @@ pub const DOMRectReadOnly = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DOMRectReadOnly) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMRectReadOnly, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DOMRectReadOnly.new;
     pub const fromRect = impl_DOMRectReadOnly.fromRect;
@@ -5851,11 +5121,6 @@ pub const DOMStringList = struct {
     pub fn object(this: DOMStringList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMStringList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_DOMStringList.length;
     pub const item = impl_DOMStringList.item;
     pub const contains = impl_DOMStringList.contains;
@@ -5878,11 +5143,6 @@ pub const DOMStringMap = struct {
     pub fn object(this: DOMStringMap) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMStringMap, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://dom.spec.whatwg.org/#domtokenlist
@@ -5901,11 +5161,6 @@ pub const DOMTokenList = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DOMTokenList) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DOMTokenList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const length = impl_DOMTokenList.length;
     pub const item = impl_DOMTokenList.item;
@@ -5935,11 +5190,6 @@ pub const DataTransfer = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DataTransfer) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DataTransfer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DataTransfer.new;
     pub const dropEffect = impl_DataTransfer.dropEffect;
@@ -5972,11 +5222,6 @@ pub const DataTransferItem = struct {
     pub fn object(this: DataTransferItem) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DataTransferItem, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const kind = impl_DataTransferItem.kind;
     pub const @"type" = impl_DataTransferItem.@"type";
     pub const getAsString = impl_DataTransferItem.getAsString;
@@ -6002,11 +5247,6 @@ pub const DataTransferItemList = struct {
     pub fn object(this: DataTransferItemList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DataTransferItemList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_DataTransferItemList.length;
     pub const add = impl_DataTransferItemList.add;
     pub const add1 = impl_DataTransferItemList.@"add#1";
@@ -6031,11 +5271,6 @@ pub const DecompressionStream = struct {
     pub fn object(this: DecompressionStream) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DecompressionStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_DecompressionStream.new;
     pub const readable = impl_GenericTransformStream.readable;
     pub const writable = impl_GenericTransformStream.writable;
@@ -6057,11 +5292,6 @@ pub const DelayNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DelayNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DelayNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DelayNode.new;
     pub const delayTime = impl_DelayNode.delayTime;
@@ -6104,11 +5334,6 @@ pub const DeviceChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DeviceChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DeviceChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_DeviceChangeEvent.new;
     pub const devices = impl_DeviceChangeEvent.devices;
@@ -6155,11 +5380,6 @@ pub const Document = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Document) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Document, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Document.new;
     pub const implementation = impl_Document.implementation;
@@ -6358,11 +5578,6 @@ pub const DocumentFragment = struct {
     pub fn object(this: DocumentFragment) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DocumentFragment, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_DocumentFragment.new;
     pub const getElementById = impl_NonElementParentNode.getElementById;
     pub const children = impl_ParentNode.children;
@@ -6446,11 +5661,6 @@ pub const DocumentTimeline = struct {
     pub fn object(this: DocumentTimeline) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DocumentTimeline, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_DocumentTimeline.new;
     pub const currentTime = impl_AnimationTimeline.currentTime;
     pub const duration = impl_AnimationTimeline.duration;
@@ -6473,11 +5683,6 @@ pub const DocumentType = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: DocumentType) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DocumentType, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_DocumentType.name;
     pub const publicId = impl_DocumentType.publicId;
@@ -6558,11 +5763,6 @@ pub const DragEvent = struct {
     pub fn object(this: DragEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DragEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_DragEvent.new;
     pub const dataTransfer = impl_DragEvent.dataTransfer;
     pub const screenX = impl_MouseEvent.screenX;
@@ -6636,11 +5836,6 @@ pub const DynamicsCompressorNode = struct {
     pub fn object(this: DynamicsCompressorNode) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: DynamicsCompressorNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_DynamicsCompressorNode.new;
     pub const threshold = impl_DynamicsCompressorNode.threshold;
     pub const knee = impl_DynamicsCompressorNode.knee;
@@ -6687,11 +5882,6 @@ pub const Element = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Element) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Element, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const namespaceURI = impl_Element.namespaceURI;
     pub const prefix = impl_Element.prefix;
@@ -6864,11 +6054,6 @@ pub const ElementInternals = struct {
     pub fn object(this: ElementInternals) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ElementInternals, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const shadowRoot = impl_ElementInternals.shadowRoot;
     pub const setFormValue = impl_ElementInternals.setFormValue;
     pub const form = impl_ElementInternals.form;
@@ -6899,11 +6084,6 @@ pub const EncodedAudioChunk = struct {
     pub fn object(this: EncodedAudioChunk) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: EncodedAudioChunk, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_EncodedAudioChunk.new;
     pub const @"type" = impl_EncodedAudioChunk.@"type";
     pub const timestamp = impl_EncodedAudioChunk.timestamp;
@@ -6929,11 +6109,6 @@ pub const EncodedVideoChunk = struct {
     pub fn object(this: EncodedVideoChunk) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: EncodedVideoChunk, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_EncodedVideoChunk.new;
     pub const @"type" = impl_EncodedVideoChunk.@"type";
     pub const timestamp = impl_EncodedVideoChunk.timestamp;
@@ -6958,11 +6133,6 @@ pub const ErrorEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ErrorEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ErrorEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ErrorEvent.new;
     pub const message = impl_ErrorEvent.message;
@@ -7013,11 +6183,6 @@ pub const Event = struct {
     pub fn object(this: Event) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Event, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_Event.new;
     pub const @"type" = impl_Event.@"type";
     pub const target = impl_Event.target;
@@ -7062,11 +6227,6 @@ pub const EventCounts = struct {
     pub fn object(this: EventCounts) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: EventCounts, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://html.spec.whatwg.org/multipage/server-sent-events.html#eventsource
@@ -7085,11 +6245,6 @@ pub const EventSource = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: EventSource) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: EventSource, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_EventSource.new;
     pub const url = impl_EventSource.url;
@@ -7121,11 +6276,6 @@ pub const EventTarget = struct {
     pub fn object(this: EventTarget) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: EventTarget, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_EventTarget.new;
     pub const addEventListener = impl_EventTarget.addEventListener;
     pub const removeEventListener = impl_EventTarget.removeEventListener;
@@ -7149,11 +6299,6 @@ pub const External = struct {
     pub fn object(this: External) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: External, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const AddSearchProvider = impl_External.AddSearchProvider;
     pub const IsSearchProviderInstalled = impl_External.IsSearchProviderInstalled;
 };
@@ -7175,11 +6320,6 @@ pub const EyeDropper = struct {
     pub fn object(this: EyeDropper) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: EyeDropper, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_EyeDropper.new;
     pub const open = impl_EyeDropper.open;
 };
@@ -7200,11 +6340,6 @@ pub const FederatedCredential = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FederatedCredential) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FederatedCredential, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_FederatedCredential.new;
     pub const provider = impl_FederatedCredential.provider;
@@ -7233,11 +6368,6 @@ pub const FetchLaterResult = struct {
     pub fn object(this: FetchLaterResult) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FetchLaterResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const activated = impl_FetchLaterResult.activated;
 };
 
@@ -7257,11 +6387,6 @@ pub const File = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: File) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: File, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_File.new;
     pub const name = impl_File.name;
@@ -7294,11 +6419,6 @@ pub const FileList = struct {
     pub fn object(this: FileList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const item = impl_FileList.item;
     pub const length = impl_FileList.length;
 };
@@ -7319,11 +6439,6 @@ pub const FileReader = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FileReader) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileReader, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_FileReader.new;
     pub const readAsArrayBuffer = impl_FileReader.readAsArrayBuffer;
@@ -7359,11 +6474,6 @@ pub const FileSystem = struct {
     pub fn object(this: FileSystem) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystem, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const name = impl_FileSystem.name;
     pub const root = impl_FileSystem.root;
 };
@@ -7384,11 +6494,6 @@ pub const FileSystemDirectoryEntry = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FileSystemDirectoryEntry) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystemDirectoryEntry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const createReader = impl_FileSystemDirectoryEntry.createReader;
     pub const getFile = impl_FileSystemDirectoryEntry.getFile;
@@ -7418,11 +6523,6 @@ pub const FileSystemDirectoryHandle = struct {
     pub fn object(this: FileSystemDirectoryHandle) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystemDirectoryHandle, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getFileHandle = impl_FileSystemDirectoryHandle.getFileHandle;
     pub const getDirectoryHandle = impl_FileSystemDirectoryHandle.getDirectoryHandle;
     pub const removeEntry = impl_FileSystemDirectoryHandle.removeEntry;
@@ -7451,11 +6551,6 @@ pub const FileSystemDirectoryReader = struct {
     pub fn object(this: FileSystemDirectoryReader) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystemDirectoryReader, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const readEntries = impl_FileSystemDirectoryReader.readEntries;
 };
 
@@ -7475,11 +6570,6 @@ pub const FileSystemEntry = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FileSystemEntry) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystemEntry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const isFile = impl_FileSystemEntry.isFile;
     pub const isDirectory = impl_FileSystemEntry.isDirectory;
@@ -7505,11 +6595,6 @@ pub const FileSystemFileEntry = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FileSystemFileEntry) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystemFileEntry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const file = impl_FileSystemFileEntry.file;
     pub const isFile = impl_FileSystemEntry.isFile;
@@ -7537,11 +6622,6 @@ pub const FileSystemFileHandle = struct {
     pub fn object(this: FileSystemFileHandle) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystemFileHandle, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getFile = impl_FileSystemFileHandle.getFile;
     pub const createWritable = impl_FileSystemFileHandle.createWritable;
     pub const kind = impl_FileSystemHandle.kind;
@@ -7568,11 +6648,6 @@ pub const FileSystemHandle = struct {
     pub fn object(this: FileSystemHandle) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystemHandle, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const kind = impl_FileSystemHandle.kind;
     pub const name = impl_FileSystemHandle.name;
     pub const isSameEntry = impl_FileSystemHandle.isSameEntry;
@@ -7596,11 +6671,6 @@ pub const FileSystemWritableFileStream = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FileSystemWritableFileStream) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FileSystemWritableFileStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const write = impl_FileSystemWritableFileStream.write;
     pub const seek = impl_FileSystemWritableFileStream.seek;
@@ -7628,11 +6698,6 @@ pub const FocusEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FocusEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FocusEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_FocusEvent.new;
     pub const relatedTarget = impl_FocusEvent.relatedTarget;
@@ -7684,11 +6749,6 @@ pub const FontFace = struct {
     pub fn object(this: FontFace) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FontFace, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_FontFace.new;
     pub const family = impl_FontFace.family;
     pub const setFamily = impl_FontFace.@"family=";
@@ -7737,11 +6797,6 @@ pub const FontFaceFeatures = struct {
     pub fn object(this: FontFaceFeatures) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FontFaceFeatures, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://drafts.csswg.org/css-font-loading-3/#fontfacepalette
@@ -7760,11 +6815,6 @@ pub const FontFacePalette = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FontFacePalette) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FontFacePalette, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const length = impl_FontFacePalette.length;
     pub const usableWithLightBackground = impl_FontFacePalette.usableWithLightBackground;
@@ -7788,11 +6838,6 @@ pub const FontFacePalettes = struct {
     pub fn object(this: FontFacePalettes) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FontFacePalettes, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_FontFacePalettes.length;
 };
 
@@ -7812,11 +6857,6 @@ pub const FontFaceSet = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FontFaceSet) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FontFaceSet, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const add = impl_FontFaceSet.add;
     pub const delete = impl_FontFaceSet.delete;
@@ -7847,11 +6887,6 @@ pub const FontFaceSetLoadEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FontFaceSetLoadEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FontFaceSetLoadEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_FontFaceSetLoadEvent.new;
     pub const fontfaces = impl_FontFaceSetLoadEvent.fontfaces;
@@ -7898,11 +6933,6 @@ pub const FontFaceVariationAxis = struct {
     pub fn object(this: FontFaceVariationAxis) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FontFaceVariationAxis, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const name = impl_FontFaceVariationAxis.name;
     pub const axisTag = impl_FontFaceVariationAxis.axisTag;
     pub const minimumValue = impl_FontFaceVariationAxis.minimumValue;
@@ -7927,11 +6957,6 @@ pub const FontFaceVariations = struct {
     pub fn object(this: FontFaceVariations) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FontFaceVariations, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://xhr.spec.whatwg.org/#formdata
@@ -7950,11 +6975,6 @@ pub const FormData = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FormData) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FormData, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_FormData.new;
     pub const append = impl_FormData.append;
@@ -7983,11 +7003,6 @@ pub const FormDataEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: FormDataEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: FormDataEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_FormDataEvent.new;
     pub const formData = impl_FormDataEvent.formData;
@@ -8034,11 +7049,6 @@ pub const GPU = struct {
     pub fn object(this: GPU) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPU, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const requestAdapter = impl_GPU.requestAdapter;
     pub const getPreferredCanvasFormat = impl_GPU.getPreferredCanvasFormat;
     pub const wgslLanguageFeatures = impl_GPU.wgslLanguageFeatures;
@@ -8060,11 +7070,6 @@ pub const GPUAdapter = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUAdapter) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUAdapter, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const features = impl_GPUAdapter.features;
     pub const limits = impl_GPUAdapter.limits;
@@ -8088,11 +7093,6 @@ pub const GPUAdapterInfo = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUAdapterInfo) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUAdapterInfo, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const vendor = impl_GPUAdapterInfo.vendor;
     pub const architecture = impl_GPUAdapterInfo.architecture;
@@ -8120,11 +7120,6 @@ pub const GPUBindGroup = struct {
     pub fn object(this: GPUBindGroup) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUBindGroup, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
 };
@@ -8146,11 +7141,6 @@ pub const GPUBindGroupLayout = struct {
     pub fn object(this: GPUBindGroupLayout) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUBindGroupLayout, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
 };
@@ -8171,11 +7161,6 @@ pub const GPUBuffer = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUBuffer) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUBuffer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const size = impl_GPUBuffer.size;
     pub const usage = impl_GPUBuffer.usage;
@@ -8219,11 +7204,6 @@ pub const GPUCanvasContext = struct {
     pub fn object(this: GPUCanvasContext) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUCanvasContext, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const canvas = impl_GPUCanvasContext.canvas;
     pub const configure = impl_GPUCanvasContext.configure;
     pub const unconfigure = impl_GPUCanvasContext.unconfigure;
@@ -8257,11 +7237,6 @@ pub const GPUCommandBuffer = struct {
     pub fn object(this: GPUCommandBuffer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUCommandBuffer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
 };
@@ -8282,11 +7257,6 @@ pub const GPUCommandEncoder = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUCommandEncoder) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUCommandEncoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const beginRenderPass = impl_GPUCommandEncoder.beginRenderPass;
     pub const beginComputePass = impl_GPUCommandEncoder.beginComputePass;
@@ -8322,11 +7292,6 @@ pub const GPUCompilationInfo = struct {
     pub fn object(this: GPUCompilationInfo) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUCompilationInfo, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const messages = impl_GPUCompilationInfo.messages;
 };
 
@@ -8346,11 +7311,6 @@ pub const GPUCompilationMessage = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUCompilationMessage) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUCompilationMessage, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const message = impl_GPUCompilationMessage.message;
     pub const @"type" = impl_GPUCompilationMessage.@"type";
@@ -8376,11 +7336,6 @@ pub const GPUComputePassEncoder = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUComputePassEncoder) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUComputePassEncoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const setPipeline = impl_GPUComputePassEncoder.setPipeline;
     pub const dispatchWorkgroups = impl_GPUComputePassEncoder.dispatchWorkgroups;
@@ -8413,11 +7368,6 @@ pub const GPUComputePipeline = struct {
     pub fn object(this: GPUComputePipeline) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUComputePipeline, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
     pub const getBindGroupLayout = impl_GPUPipelineBase.getBindGroupLayout;
@@ -8439,11 +7389,6 @@ pub const GPUDevice = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUDevice) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUDevice, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const features = impl_GPUDevice.features;
     pub const limits = impl_GPUDevice.limits;
@@ -8493,11 +7438,6 @@ pub const GPUDeviceLostInfo = struct {
     pub fn object(this: GPUDeviceLostInfo) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUDeviceLostInfo, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const reason = impl_GPUDeviceLostInfo.reason;
     pub const message = impl_GPUDeviceLostInfo.message;
 };
@@ -8519,11 +7459,6 @@ pub const GPUError = struct {
     pub fn object(this: GPUError) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const message = impl_GPUError.message;
 };
 
@@ -8543,11 +7478,6 @@ pub const GPUExternalTexture = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUExternalTexture) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUExternalTexture, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
@@ -8569,11 +7499,6 @@ pub const GPUInternalError = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUInternalError) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUInternalError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_GPUInternalError.new;
     pub const message = impl_GPUError.message;
@@ -8602,11 +7527,6 @@ pub const GPUOutOfMemoryError = struct {
     pub fn object(this: GPUOutOfMemoryError) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUOutOfMemoryError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_GPUOutOfMemoryError.new;
     pub const message = impl_GPUError.message;
 };
@@ -8627,11 +7547,6 @@ pub const GPUPipelineError = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUPipelineError) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUPipelineError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_GPUPipelineError.new;
     pub const reason = impl_GPUPipelineError.reason;
@@ -8682,11 +7597,6 @@ pub const GPUPipelineLayout = struct {
     pub fn object(this: GPUPipelineLayout) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUPipelineLayout, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
 };
@@ -8707,11 +7617,6 @@ pub const GPUQuerySet = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUQuerySet) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUQuerySet, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const destroy = impl_GPUQuerySet.destroy;
     pub const @"type" = impl_GPUQuerySet.@"type";
@@ -8736,11 +7641,6 @@ pub const GPUQueue = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUQueue) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUQueue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const submit = impl_GPUQueue.submit;
     pub const onSubmittedWorkDone = impl_GPUQueue.onSubmittedWorkDone;
@@ -8768,11 +7668,6 @@ pub const GPURenderBundle = struct {
     pub fn object(this: GPURenderBundle) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPURenderBundle, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
 };
@@ -8793,11 +7688,6 @@ pub const GPURenderBundleEncoder = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPURenderBundleEncoder) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPURenderBundleEncoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const finish = impl_GPURenderBundleEncoder.finish;
     pub const label = impl_GPUObjectBase.label;
@@ -8833,11 +7723,6 @@ pub const GPURenderPassEncoder = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPURenderPassEncoder) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPURenderPassEncoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const setViewport = impl_GPURenderPassEncoder.setViewport;
     pub const setScissorRect = impl_GPURenderPassEncoder.setScissorRect;
@@ -8881,11 +7766,6 @@ pub const GPURenderPipeline = struct {
     pub fn object(this: GPURenderPipeline) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPURenderPipeline, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
     pub const getBindGroupLayout = impl_GPUPipelineBase.getBindGroupLayout;
@@ -8908,11 +7788,6 @@ pub const GPUSampler = struct {
     pub fn object(this: GPUSampler) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUSampler, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
 };
@@ -8933,11 +7808,6 @@ pub const GPUShaderModule = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUShaderModule) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUShaderModule, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const getCompilationInfo = impl_GPUShaderModule.getCompilationInfo;
     pub const label = impl_GPUObjectBase.label;
@@ -8968,11 +7838,6 @@ pub const GPUSupportedFeatures = struct {
     pub fn object(this: GPUSupportedFeatures) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUSupportedFeatures, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://gpuweb.github.io/gpuweb/#gpusupportedlimits
@@ -8991,11 +7856,6 @@ pub const GPUSupportedLimits = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUSupportedLimits) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUSupportedLimits, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const maxTextureDimension1D = impl_GPUSupportedLimits.maxTextureDimension1D;
     pub const maxTextureDimension2D = impl_GPUSupportedLimits.maxTextureDimension2D;
@@ -9052,11 +7912,6 @@ pub const GPUTexture = struct {
     pub fn object(this: GPUTexture) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUTexture, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const createView = impl_GPUTexture.createView;
     pub const destroy = impl_GPUTexture.destroy;
     pub const width = impl_GPUTexture.width;
@@ -9099,11 +7954,6 @@ pub const GPUTextureView = struct {
     pub fn object(this: GPUTextureView) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUTextureView, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
 };
@@ -9124,11 +7974,6 @@ pub const GPUUncapturedErrorEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GPUUncapturedErrorEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUUncapturedErrorEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_GPUUncapturedErrorEvent.new;
     pub const @"error" = impl_GPUUncapturedErrorEvent.@"error";
@@ -9175,11 +8020,6 @@ pub const GPUValidationError = struct {
     pub fn object(this: GPUValidationError) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GPUValidationError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_GPUValidationError.new;
     pub const message = impl_GPUError.message;
 };
@@ -9200,11 +8040,6 @@ pub const GainNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GainNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GainNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_GainNode.new;
     pub const gain = impl_GainNode.gain;
@@ -9248,11 +8083,6 @@ pub const Gamepad = struct {
     pub fn object(this: Gamepad) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Gamepad, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const id = impl_Gamepad.id;
     pub const index = impl_Gamepad.index;
     pub const connected = impl_Gamepad.connected;
@@ -9281,11 +8111,6 @@ pub const GamepadButton = struct {
     pub fn object(this: GamepadButton) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GamepadButton, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const pressed = impl_GamepadButton.pressed;
     pub const touched = impl_GamepadButton.touched;
     pub const value = impl_GamepadButton.value;
@@ -9307,11 +8132,6 @@ pub const GamepadEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GamepadEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GamepadEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_GamepadEvent.new;
     pub const gamepad = impl_GamepadEvent.gamepad;
@@ -9358,11 +8178,6 @@ pub const GamepadHapticActuator = struct {
     pub fn object(this: GamepadHapticActuator) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GamepadHapticActuator, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const effects = impl_GamepadHapticActuator.effects;
     pub const playEffect = impl_GamepadHapticActuator.playEffect;
     pub const reset = impl_GamepadHapticActuator.reset;
@@ -9385,11 +8200,6 @@ pub const Geolocation = struct {
     pub fn object(this: Geolocation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Geolocation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getCurrentPosition = impl_Geolocation.getCurrentPosition;
     pub const watchPosition = impl_Geolocation.watchPosition;
     pub const clearWatch = impl_Geolocation.clearWatch;
@@ -9411,11 +8221,6 @@ pub const GeolocationCoordinates = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GeolocationCoordinates) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GeolocationCoordinates, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const accuracy = impl_GeolocationCoordinates.accuracy;
     pub const latitude = impl_GeolocationCoordinates.latitude;
@@ -9444,11 +8249,6 @@ pub const GeolocationPosition = struct {
     pub fn object(this: GeolocationPosition) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GeolocationPosition, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const coords = impl_GeolocationPosition.coords;
     pub const timestamp = impl_GeolocationPosition.timestamp;
     pub const toJSON = impl_GeolocationPosition.toJSON;
@@ -9470,11 +8270,6 @@ pub const GeolocationPositionError = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GeolocationPositionError) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GeolocationPositionError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const PERMISSION_DENIED: u16 = 1;
     pub const POSITION_UNAVAILABLE: u16 = 2;
@@ -9499,11 +8294,6 @@ pub const GroupEffect = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: GroupEffect) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: GroupEffect, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_GroupEffect.new;
     pub const children = impl_GroupEffect.children;
@@ -9531,11 +8321,6 @@ pub const HID = struct {
     pub fn object(this: HID) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HID, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getDevices = impl_HID.getDevices;
     pub const requestDevice = impl_HID.requestDevice;
     pub const new = impl_EventTarget.new;
@@ -9560,11 +8345,6 @@ pub const HIDConnectionEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HIDConnectionEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HIDConnectionEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_HIDConnectionEvent.new;
     pub const device = impl_HIDConnectionEvent.device;
@@ -9611,11 +8391,6 @@ pub const HIDDevice = struct {
     pub fn object(this: HIDDevice) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HIDDevice, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const opened = impl_HIDDevice.opened;
     pub const vendorId = impl_HIDDevice.vendorId;
     pub const productId = impl_HIDDevice.productId;
@@ -9649,11 +8424,6 @@ pub const HIDInputReportEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HIDInputReportEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HIDInputReportEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_HIDInputReportEvent.new;
     pub const device = impl_HIDInputReportEvent.device;
@@ -9702,11 +8472,6 @@ pub const HTMLAllCollection = struct {
     pub fn object(this: HTMLAllCollection) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLAllCollection, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_HTMLAllCollection.length;
     pub const namedItem = impl_HTMLAllCollection.namedItem;
     pub const item = impl_HTMLAllCollection.item;
@@ -9728,11 +8493,6 @@ pub const HTMLAnchorElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLAnchorElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLAnchorElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const download = impl_HTMLAnchorElement.download;
     pub const setDownload = impl_HTMLAnchorElement.@"download=";
@@ -10017,11 +8777,6 @@ pub const HTMLAreaElement = struct {
     pub fn object(this: HTMLAreaElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLAreaElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const alt = impl_HTMLAreaElement.alt;
     pub const setAlt = impl_HTMLAreaElement.@"alt=";
     pub const coords = impl_HTMLAreaElement.coords;
@@ -10300,11 +9055,6 @@ pub const HTMLAudioElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLAudioElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLAudioElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"error" = impl_HTMLMediaElement.@"error";
     pub const src = impl_HTMLMediaElement.src;
@@ -10601,11 +9351,6 @@ pub const HTMLBRElement = struct {
     pub fn object(this: HTMLBRElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLBRElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const clear = impl_HTMLBRElement.clear;
     pub const setClear = impl_HTMLBRElement.@"clear=";
     pub const title = impl_HTMLElement.title;
@@ -10842,11 +9587,6 @@ pub const HTMLBaseElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLBaseElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLBaseElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const href = impl_HTMLBaseElement.href;
     pub const setHref = impl_HTMLBaseElement.@"href=";
@@ -11086,11 +9826,6 @@ pub const HTMLBodyElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLBodyElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLBodyElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const text = impl_HTMLBodyElement.text;
     pub const setText = impl_HTMLBodyElement.@"text=";
@@ -11338,11 +10073,6 @@ pub const HTMLButtonElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLButtonElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLButtonElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const command = impl_HTMLButtonElement.command;
     pub const setCommand = impl_HTMLButtonElement.@"command=";
@@ -11613,11 +10343,6 @@ pub const HTMLCanvasElement = struct {
     pub fn object(this: HTMLCanvasElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLCanvasElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const width = impl_HTMLCanvasElement.width;
     pub const setWidth = impl_HTMLCanvasElement.@"width=";
     pub const height = impl_HTMLCanvasElement.height;
@@ -11861,11 +10586,6 @@ pub const HTMLCollection = struct {
     pub fn object(this: HTMLCollection) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLCollection, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_HTMLCollection.length;
     pub const item = impl_HTMLCollection.item;
     pub const namedItem = impl_HTMLCollection.namedItem;
@@ -11887,11 +10607,6 @@ pub const HTMLDListElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLDListElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLDListElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const compact = impl_HTMLDListElement.compact;
     pub const setCompact = impl_HTMLDListElement.@"compact=";
@@ -12130,11 +10845,6 @@ pub const HTMLDataElement = struct {
     pub fn object(this: HTMLDataElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLDataElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const value = impl_HTMLDataElement.value;
     pub const setValue = impl_HTMLDataElement.@"value=";
     pub const title = impl_HTMLElement.title;
@@ -12372,11 +11082,6 @@ pub const HTMLDataListElement = struct {
     pub fn object(this: HTMLDataListElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLDataListElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const options = impl_HTMLDataListElement.options;
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
@@ -12612,11 +11317,6 @@ pub const HTMLDetailsElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLDetailsElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLDetailsElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_HTMLDetailsElement.name;
     pub const setName = impl_HTMLDetailsElement.@"name=";
@@ -12856,11 +11556,6 @@ pub const HTMLDialogElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLDialogElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLDialogElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const open = impl_HTMLDialogElement.open;
     pub const setOpen = impl_HTMLDialogElement.@"open=";
@@ -13107,11 +11802,6 @@ pub const HTMLDirectoryElement = struct {
     pub fn object(this: HTMLDirectoryElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLDirectoryElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const compact = impl_HTMLDirectoryElement.compact;
     pub const setCompact = impl_HTMLDirectoryElement.@"compact=";
     pub const title = impl_HTMLElement.title;
@@ -13348,11 +12038,6 @@ pub const HTMLDivElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLDivElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLDivElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"align" = impl_HTMLDivElement.@"align";
     pub const setAlign = impl_HTMLDivElement.@"align=";
@@ -13591,11 +12276,6 @@ pub const HTMLElement = struct {
     pub fn object(this: HTMLElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
     pub const lang = impl_HTMLElement.lang;
@@ -13830,11 +12510,6 @@ pub const HTMLEmbedElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLEmbedElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLEmbedElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const src = impl_HTMLEmbedElement.src;
     pub const setSrc = impl_HTMLEmbedElement.@"src=";
@@ -14084,11 +12759,6 @@ pub const HTMLFieldSetElement = struct {
     pub fn object(this: HTMLFieldSetElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLFieldSetElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const disabled = impl_HTMLFieldSetElement.disabled;
     pub const setDisabled = impl_HTMLFieldSetElement.@"disabled=";
     pub const form = impl_HTMLFieldSetElement.form;
@@ -14337,11 +13007,6 @@ pub const HTMLFontElement = struct {
     pub fn object(this: HTMLFontElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLFontElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const color = impl_HTMLFontElement.color;
     pub const setColor = impl_HTMLFontElement.@"color=";
     pub const face = impl_HTMLFontElement.face;
@@ -14583,11 +13248,6 @@ pub const HTMLFormControlsCollection = struct {
     pub fn object(this: HTMLFormControlsCollection) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLFormControlsCollection, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const namedItem = impl_HTMLFormControlsCollection.namedItem;
     pub const length = impl_HTMLCollection.length;
     pub const item = impl_HTMLCollection.item;
@@ -14609,11 +13269,6 @@ pub const HTMLFormElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLFormElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLFormElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const acceptCharset = impl_HTMLFormElement.acceptCharset;
     pub const setAcceptCharset = impl_HTMLFormElement.@"acceptCharset=";
@@ -14878,11 +13533,6 @@ pub const HTMLFrameElement = struct {
     pub fn object(this: HTMLFrameElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLFrameElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const name = impl_HTMLFrameElement.name;
     pub const setName = impl_HTMLFrameElement.@"name=";
     pub const scrolling = impl_HTMLFrameElement.scrolling;
@@ -15136,11 +13786,6 @@ pub const HTMLFrameSetElement = struct {
     pub fn object(this: HTMLFrameSetElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLFrameSetElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const cols = impl_HTMLFrameSetElement.cols;
     pub const setCols = impl_HTMLFrameSetElement.@"cols=";
     pub const rows = impl_HTMLFrameSetElement.rows;
@@ -15379,11 +14024,6 @@ pub const HTMLHRElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLHRElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLHRElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"align" = impl_HTMLHRElement.@"align";
     pub const setAlign = impl_HTMLHRElement.@"align=";
@@ -15630,11 +14270,6 @@ pub const HTMLHeadElement = struct {
     pub fn object(this: HTMLHeadElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLHeadElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
     pub const lang = impl_HTMLElement.lang;
@@ -15869,11 +14504,6 @@ pub const HTMLHeadingElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLHeadingElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLHeadingElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"align" = impl_HTMLHeadingElement.@"align";
     pub const setAlign = impl_HTMLHeadingElement.@"align=";
@@ -16112,11 +14742,6 @@ pub const HTMLHtmlElement = struct {
     pub fn object(this: HTMLHtmlElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLHtmlElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const version = impl_HTMLHtmlElement.version;
     pub const setVersion = impl_HTMLHtmlElement.@"version=";
     pub const title = impl_HTMLElement.title;
@@ -16353,11 +14978,6 @@ pub const HTMLIFrameElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLIFrameElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLIFrameElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const src = impl_HTMLIFrameElement.src;
     pub const setSrc = impl_HTMLIFrameElement.@"src=";
@@ -16627,11 +15247,6 @@ pub const HTMLImageElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLImageElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLImageElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const alt = impl_HTMLImageElement.alt;
     pub const setAlt = impl_HTMLImageElement.@"alt=";
@@ -16916,11 +15531,6 @@ pub const HTMLInputElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLInputElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLInputElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const accept = impl_HTMLInputElement.accept;
     pub const setAccept = impl_HTMLInputElement.@"accept=";
@@ -17264,11 +15874,6 @@ pub const HTMLLIElement = struct {
     pub fn object(this: HTMLLIElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLLIElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const value = impl_HTMLLIElement.value;
     pub const setValue = impl_HTMLLIElement.@"value=";
     pub const @"type" = impl_HTMLLIElement.@"type";
@@ -17507,11 +16112,6 @@ pub const HTMLLabelElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLLabelElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLLabelElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const form = impl_HTMLLabelElement.form;
     pub const htmlFor = impl_HTMLLabelElement.htmlFor;
@@ -17752,11 +16352,6 @@ pub const HTMLLegendElement = struct {
     pub fn object(this: HTMLLegendElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLLegendElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const form = impl_HTMLLegendElement.form;
     pub const @"align" = impl_HTMLLegendElement.@"align";
     pub const setAlign = impl_HTMLLegendElement.@"align=";
@@ -17994,11 +16589,6 @@ pub const HTMLLinkElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLLinkElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLLinkElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const href = impl_HTMLLinkElement.href;
     pub const setHref = impl_HTMLLinkElement.@"href=";
@@ -18271,11 +16861,6 @@ pub const HTMLMapElement = struct {
     pub fn object(this: HTMLMapElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLMapElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const name = impl_HTMLMapElement.name;
     pub const setName = impl_HTMLMapElement.@"name=";
     pub const areas = impl_HTMLMapElement.areas;
@@ -18513,11 +17098,6 @@ pub const HTMLMarqueeElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLMarqueeElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLMarqueeElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const behavior = impl_HTMLMarqueeElement.behavior;
     pub const setBehavior = impl_HTMLMarqueeElement.@"behavior=";
@@ -18777,11 +17357,6 @@ pub const HTMLMediaElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLMediaElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLMediaElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"error" = impl_HTMLMediaElement.@"error";
     pub const src = impl_HTMLMediaElement.src;
@@ -19078,11 +17653,6 @@ pub const HTMLMenuElement = struct {
     pub fn object(this: HTMLMenuElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLMenuElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const compact = impl_HTMLMenuElement.compact;
     pub const setCompact = impl_HTMLMenuElement.@"compact=";
     pub const title = impl_HTMLElement.title;
@@ -19319,11 +17889,6 @@ pub const HTMLMetaElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLMetaElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLMetaElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_HTMLMetaElement.name;
     pub const setName = impl_HTMLMetaElement.@"name=";
@@ -19569,11 +18134,6 @@ pub const HTMLMeterElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLMeterElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLMeterElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const value = impl_HTMLMeterElement.value;
     pub const setValue = impl_HTMLMeterElement.@"value=";
@@ -19823,11 +18383,6 @@ pub const HTMLModElement = struct {
     pub fn object(this: HTMLModElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLModElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const cite = impl_HTMLModElement.cite;
     pub const setCite = impl_HTMLModElement.@"cite=";
     pub const dateTime = impl_HTMLModElement.dateTime;
@@ -20066,11 +18621,6 @@ pub const HTMLOListElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLOListElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLOListElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const reversed = impl_HTMLOListElement.reversed;
     pub const setReversed = impl_HTMLOListElement.@"reversed=";
@@ -20314,11 +18864,6 @@ pub const HTMLObjectElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLObjectElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLObjectElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const data = impl_HTMLObjectElement.data;
     pub const setData = impl_HTMLObjectElement.@"data=";
@@ -20597,11 +19142,6 @@ pub const HTMLOptGroupElement = struct {
     pub fn object(this: HTMLOptGroupElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLOptGroupElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const disabled = impl_HTMLOptGroupElement.disabled;
     pub const setDisabled = impl_HTMLOptGroupElement.@"disabled=";
     pub const label = impl_HTMLOptGroupElement.label;
@@ -20840,11 +19380,6 @@ pub const HTMLOptionElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLOptionElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLOptionElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const disabled = impl_HTMLOptionElement.disabled;
     pub const setDisabled = impl_HTMLOptionElement.@"disabled=";
@@ -21095,11 +19630,6 @@ pub const HTMLOptionsCollection = struct {
     pub fn object(this: HTMLOptionsCollection) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLOptionsCollection, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_HTMLOptionsCollection.length;
     pub const setLength = impl_HTMLOptionsCollection.@"length=";
     pub const add = impl_HTMLOptionsCollection.add;
@@ -21127,11 +19657,6 @@ pub const HTMLOutputElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLOutputElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLOutputElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const htmlFor = impl_HTMLOutputElement.htmlFor;
     pub const form = impl_HTMLOutputElement.form;
@@ -21384,11 +19909,6 @@ pub const HTMLParagraphElement = struct {
     pub fn object(this: HTMLParagraphElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLParagraphElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const @"align" = impl_HTMLParagraphElement.@"align";
     pub const setAlign = impl_HTMLParagraphElement.@"align=";
     pub const title = impl_HTMLElement.title;
@@ -21625,11 +20145,6 @@ pub const HTMLParamElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLParamElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLParamElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_HTMLParamElement.name;
     pub const setName = impl_HTMLParamElement.@"name=";
@@ -21874,11 +20389,6 @@ pub const HTMLPictureElement = struct {
     pub fn object(this: HTMLPictureElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLPictureElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
     pub const lang = impl_HTMLElement.lang;
@@ -22113,11 +20623,6 @@ pub const HTMLPreElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLPreElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLPreElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const width = impl_HTMLPreElement.width;
     pub const setWidth = impl_HTMLPreElement.@"width=";
@@ -22355,11 +20860,6 @@ pub const HTMLProgressElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLProgressElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLProgressElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const value = impl_HTMLProgressElement.value;
     pub const setValue = impl_HTMLProgressElement.@"value=";
@@ -22602,11 +21102,6 @@ pub const HTMLQuoteElement = struct {
     pub fn object(this: HTMLQuoteElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLQuoteElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const cite = impl_HTMLQuoteElement.cite;
     pub const setCite = impl_HTMLQuoteElement.@"cite=";
     pub const title = impl_HTMLElement.title;
@@ -22843,11 +21338,6 @@ pub const HTMLScriptElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLScriptElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLScriptElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"type" = impl_HTMLScriptElement.@"type";
     pub const setType = impl_HTMLScriptElement.@"type=";
@@ -23111,11 +21601,6 @@ pub const HTMLSelectElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLSelectElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLSelectElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const autocomplete = impl_HTMLSelectElement.autocomplete;
     pub const setAutocomplete = impl_HTMLSelectElement.@"autocomplete=";
@@ -23386,11 +21871,6 @@ pub const HTMLSelectedContentElement = struct {
     pub fn object(this: HTMLSelectedContentElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLSelectedContentElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
     pub const lang = impl_HTMLElement.lang;
@@ -23625,11 +22105,6 @@ pub const HTMLSlotElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLSlotElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLSlotElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_HTMLSlotElement.name;
     pub const setName = impl_HTMLSlotElement.@"name=";
@@ -23870,11 +22345,6 @@ pub const HTMLSourceElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLSourceElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLSourceElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const src = impl_HTMLSourceElement.src;
     pub const setSrc = impl_HTMLSourceElement.@"src=";
@@ -24125,11 +22595,6 @@ pub const HTMLSpanElement = struct {
     pub fn object(this: HTMLSpanElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLSpanElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
     pub const lang = impl_HTMLElement.lang;
@@ -24364,11 +22829,6 @@ pub const HTMLStyleElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLStyleElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLStyleElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const disabled = impl_HTMLStyleElement.disabled;
     pub const setDisabled = impl_HTMLStyleElement.@"disabled=";
@@ -24613,11 +23073,6 @@ pub const HTMLTableCaptionElement = struct {
     pub fn object(this: HTMLTableCaptionElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTableCaptionElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const @"align" = impl_HTMLTableCaptionElement.@"align";
     pub const setAlign = impl_HTMLTableCaptionElement.@"align=";
     pub const title = impl_HTMLElement.title;
@@ -24854,11 +23309,6 @@ pub const HTMLTableCellElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLTableCellElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTableCellElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const colSpan = impl_HTMLTableCellElement.colSpan;
     pub const setColSpan = impl_HTMLTableCellElement.@"colSpan=";
@@ -25124,11 +23574,6 @@ pub const HTMLTableColElement = struct {
     pub fn object(this: HTMLTableColElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTableColElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const span = impl_HTMLTableColElement.span;
     pub const setSpan = impl_HTMLTableColElement.@"span=";
     pub const @"align" = impl_HTMLTableColElement.@"align";
@@ -25375,11 +23820,6 @@ pub const HTMLTableElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLTableElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTableElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const caption = impl_HTMLTableElement.caption;
     pub const setCaption = impl_HTMLTableElement.@"caption=";
@@ -25651,11 +24091,6 @@ pub const HTMLTableRowElement = struct {
     pub fn object(this: HTMLTableRowElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTableRowElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const rowIndex = impl_HTMLTableRowElement.rowIndex;
     pub const sectionRowIndex = impl_HTMLTableRowElement.sectionRowIndex;
     pub const cells = impl_HTMLTableRowElement.cells;
@@ -25906,11 +24341,6 @@ pub const HTMLTableSectionElement = struct {
     pub fn object(this: HTMLTableSectionElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTableSectionElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const rows = impl_HTMLTableSectionElement.rows;
     pub const insertRow = impl_HTMLTableSectionElement.insertRow;
     pub const deleteRow = impl_HTMLTableSectionElement.deleteRow;
@@ -26156,11 +24586,6 @@ pub const HTMLTemplateElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLTemplateElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTemplateElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const content = impl_HTMLTemplateElement.content;
     pub const shadowRootMode = impl_HTMLTemplateElement.shadowRootMode;
@@ -26409,11 +24834,6 @@ pub const HTMLTextAreaElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLTextAreaElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTextAreaElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const autocomplete = impl_HTMLTextAreaElement.autocomplete;
     pub const setAutocomplete = impl_HTMLTextAreaElement.@"autocomplete=";
@@ -26698,11 +25118,6 @@ pub const HTMLTimeElement = struct {
     pub fn object(this: HTMLTimeElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTimeElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const dateTime = impl_HTMLTimeElement.dateTime;
     pub const setDateTime = impl_HTMLTimeElement.@"dateTime=";
     pub const title = impl_HTMLElement.title;
@@ -26940,11 +25355,6 @@ pub const HTMLTitleElement = struct {
     pub fn object(this: HTMLTitleElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTitleElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const text = impl_HTMLTitleElement.text;
     pub const setText = impl_HTMLTitleElement.@"text=";
     pub const title = impl_HTMLElement.title;
@@ -27181,11 +25591,6 @@ pub const HTMLTrackElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLTrackElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLTrackElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const kind = impl_HTMLTrackElement.kind;
     pub const setKind = impl_HTMLTrackElement.@"kind=";
@@ -27438,11 +25843,6 @@ pub const HTMLUListElement = struct {
     pub fn object(this: HTMLUListElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLUListElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const compact = impl_HTMLUListElement.compact;
     pub const setCompact = impl_HTMLUListElement.@"compact=";
     pub const @"type" = impl_HTMLUListElement.@"type";
@@ -27682,11 +26082,6 @@ pub const HTMLUnknownElement = struct {
     pub fn object(this: HTMLUnknownElement) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLUnknownElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
     pub const lang = impl_HTMLElement.lang;
@@ -27921,11 +26316,6 @@ pub const HTMLVideoElement = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: HTMLVideoElement) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HTMLVideoElement, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const width = impl_HTMLVideoElement.width;
     pub const setWidth = impl_HTMLVideoElement.@"width=";
@@ -28232,11 +26622,6 @@ pub const HashChangeEvent = struct {
     pub fn object(this: HashChangeEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: HashChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_HashChangeEvent.new;
     pub const oldURL = impl_HashChangeEvent.oldURL;
     pub const newURL = impl_HashChangeEvent.newURL;
@@ -28283,11 +26668,6 @@ pub const Headers = struct {
     pub fn object(this: Headers) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Headers, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_Headers.new;
     pub const append = impl_Headers.append;
     pub const delete = impl_Headers.delete;
@@ -28313,11 +26693,6 @@ pub const History = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: History) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: History, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const length = impl_History.length;
     pub const scrollRestoration = impl_History.scrollRestoration;
@@ -28347,11 +26722,6 @@ pub const IDBCursor = struct {
     pub fn object(this: IDBCursor) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBCursor, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const source = impl_IDBCursor.source;
     pub const direction = impl_IDBCursor.direction;
     pub const key = impl_IDBCursor.key;
@@ -28380,11 +26750,6 @@ pub const IDBCursorWithValue = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: IDBCursorWithValue) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBCursorWithValue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const value = impl_IDBCursorWithValue.value;
     pub const source = impl_IDBCursor.source;
@@ -28416,11 +26781,6 @@ pub const IDBDatabase = struct {
     pub fn object(this: IDBDatabase) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBDatabase, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const name = impl_IDBDatabase.name;
     pub const version = impl_IDBDatabase.version;
     pub const objectStoreNames = impl_IDBDatabase.objectStoreNames;
@@ -28451,11 +26811,6 @@ pub const IDBFactory = struct {
     pub fn object(this: IDBFactory) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBFactory, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const open = impl_IDBFactory.open;
     pub const deleteDatabase = impl_IDBFactory.deleteDatabase;
     pub const databases = impl_IDBFactory.databases;
@@ -28478,11 +26833,6 @@ pub const IDBIndex = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: IDBIndex) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBIndex, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_IDBIndex.name;
     pub const setName = impl_IDBIndex.@"name=";
@@ -28517,11 +26867,6 @@ pub const IDBKeyRange = struct {
     pub fn object(this: IDBKeyRange) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBKeyRange, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const lower = impl_IDBKeyRange.lower;
     pub const upper = impl_IDBKeyRange.upper;
     pub const lowerOpen = impl_IDBKeyRange.lowerOpen;
@@ -28549,11 +26894,6 @@ pub const IDBObjectStore = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: IDBObjectStore) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBObjectStore, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_IDBObjectStore.name;
     pub const setName = impl_IDBObjectStore.@"name=";
@@ -28595,11 +26935,6 @@ pub const IDBOpenDBRequest = struct {
     pub fn object(this: IDBOpenDBRequest) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBOpenDBRequest, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const result = impl_IDBRequest.result;
     pub const @"error" = impl_IDBRequest.@"error";
     pub const source = impl_IDBRequest.source;
@@ -28628,11 +26963,6 @@ pub const IDBRecord = struct {
     pub fn object(this: IDBRecord) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBRecord, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const key = impl_IDBRecord.key;
     pub const primaryKey = impl_IDBRecord.primaryKey;
     pub const value = impl_IDBRecord.value;
@@ -28654,11 +26984,6 @@ pub const IDBRequest = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: IDBRequest) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBRequest, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const result = impl_IDBRequest.result;
     pub const @"error" = impl_IDBRequest.@"error";
@@ -28687,11 +27012,6 @@ pub const IDBTransaction = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: IDBTransaction) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBTransaction, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const objectStoreNames = impl_IDBTransaction.objectStoreNames;
     pub const mode = impl_IDBTransaction.mode;
@@ -28723,11 +27043,6 @@ pub const IDBVersionChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: IDBVersionChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IDBVersionChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_IDBVersionChangeEvent.new;
     pub const oldVersion = impl_IDBVersionChangeEvent.oldVersion;
@@ -28775,11 +27090,6 @@ pub const IIRFilterNode = struct {
     pub fn object(this: IIRFilterNode) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IIRFilterNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_IIRFilterNode.new;
     pub const getFrequencyResponse = impl_IIRFilterNode.getFrequencyResponse;
     pub const connect = impl_AudioNode.connect;
@@ -28822,11 +27132,6 @@ pub const IdleDeadline = struct {
     pub fn object(this: IdleDeadline) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IdleDeadline, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const timeRemaining = impl_IdleDeadline.timeRemaining;
     pub const didTimeout = impl_IdleDeadline.didTimeout;
 };
@@ -28847,11 +27152,6 @@ pub const ImageBitmap = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ImageBitmap) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ImageBitmap, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const width = impl_ImageBitmap.width;
     pub const height = impl_ImageBitmap.height;
@@ -28875,11 +27175,6 @@ pub const ImageBitmapRenderingContext = struct {
     pub fn object(this: ImageBitmapRenderingContext) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ImageBitmapRenderingContext, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const canvas = impl_ImageBitmapRenderingContext.canvas;
     pub const transferFromImageBitmap = impl_ImageBitmapRenderingContext.transferFromImageBitmap;
 };
@@ -28900,11 +27195,6 @@ pub const ImageCapture = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ImageCapture) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ImageCapture, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ImageCapture.new;
     pub const takePhoto = impl_ImageCapture.takePhoto;
@@ -28931,11 +27221,6 @@ pub const ImageData = struct {
     pub fn object(this: ImageData) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ImageData, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ImageData.new;
     pub const new4 = impl_ImageData.@"new#1";
     pub const width = impl_ImageData.width;
@@ -28961,11 +27246,6 @@ pub const ImageDecoder = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ImageDecoder) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ImageDecoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ImageDecoder.new;
     pub const @"type" = impl_ImageDecoder.@"type";
@@ -28995,11 +27275,6 @@ pub const ImageTrack = struct {
     pub fn object(this: ImageTrack) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ImageTrack, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const animated = impl_ImageTrack.animated;
     pub const frameCount = impl_ImageTrack.frameCount;
     pub const repetitionCount = impl_ImageTrack.repetitionCount;
@@ -29024,11 +27299,6 @@ pub const ImageTrackList = struct {
     pub fn object(this: ImageTrackList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ImageTrackList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const ready = impl_ImageTrackList.ready;
     pub const length = impl_ImageTrackList.length;
     pub const selectedIndex = impl_ImageTrackList.selectedIndex;
@@ -29052,11 +27322,6 @@ pub const InputDeviceCapabilities = struct {
     pub fn object(this: InputDeviceCapabilities) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: InputDeviceCapabilities, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_InputDeviceCapabilities.new;
     pub const firesTouchEvents = impl_InputDeviceCapabilities.firesTouchEvents;
     pub const pointerMovementScrolls = impl_InputDeviceCapabilities.pointerMovementScrolls;
@@ -29078,11 +27343,6 @@ pub const InputDeviceInfo = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: InputDeviceInfo) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: InputDeviceInfo, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const getCapabilities = impl_InputDeviceInfo.getCapabilities;
     pub const deviceId = impl_MediaDeviceInfo.deviceId;
@@ -29108,11 +27368,6 @@ pub const InputEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: InputEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: InputEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_InputEvent.new;
     pub const data = impl_InputEvent.data;
@@ -29166,11 +27421,6 @@ pub const IntersectionObserver = struct {
     pub fn object(this: IntersectionObserver) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IntersectionObserver, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_IntersectionObserver.new;
     pub const root = impl_IntersectionObserver.root;
     pub const rootMargin = impl_IntersectionObserver.rootMargin;
@@ -29201,11 +27451,6 @@ pub const IntersectionObserverEntry = struct {
     pub fn object(this: IntersectionObserverEntry) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: IntersectionObserverEntry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_IntersectionObserverEntry.new;
     pub const time = impl_IntersectionObserverEntry.time;
     pub const rootBounds = impl_IntersectionObserverEntry.rootBounds;
@@ -29234,11 +27479,6 @@ pub const Keyboard = struct {
     pub fn object(this: Keyboard) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Keyboard, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const lock = impl_Keyboard.lock;
     pub const unlock = impl_Keyboard.unlock;
     pub const new = impl_EventTarget.new;
@@ -29263,11 +27503,6 @@ pub const KeyboardEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: KeyboardEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: KeyboardEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_KeyboardEvent.new;
     pub const DOM_KEY_LOCATION_STANDARD: u32 = 0x00;
@@ -29335,11 +27570,6 @@ pub const KeyframeEffect = struct {
     pub fn object(this: KeyframeEffect) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: KeyframeEffect, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_KeyframeEffect.new;
     pub const new1 = impl_KeyframeEffect.@"new#1";
     pub const target = impl_KeyframeEffect.target;
@@ -29381,11 +27611,6 @@ pub const LargestContentfulPaint = struct {
     pub fn object(this: LargestContentfulPaint) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: LargestContentfulPaint, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const loadTime = impl_LargestContentfulPaint.loadTime;
     pub const renderTime = impl_LargestContentfulPaint.renderTime;
     pub const size = impl_LargestContentfulPaint.size;
@@ -29419,11 +27644,6 @@ pub const Location = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Location) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Location, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const href = impl_Location.href;
     pub const setHref = impl_Location.@"href=";
@@ -29465,11 +27685,6 @@ pub const Lock = struct {
     pub fn object(this: Lock) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Lock, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const name = impl_Lock.name;
     pub const mode = impl_Lock.mode;
 };
@@ -29490,11 +27705,6 @@ pub const LockManager = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: LockManager) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: LockManager, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const request = impl_LockManager.request;
     pub const request3 = impl_LockManager.@"request#1";
@@ -29517,11 +27727,6 @@ pub const ManagedMediaSource = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ManagedMediaSource) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ManagedMediaSource, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ManagedMediaSource.new;
     pub const streaming = impl_ManagedMediaSource.streaming;
@@ -29558,11 +27763,6 @@ pub const ManagedSourceBuffer = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ManagedSourceBuffer) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ManagedSourceBuffer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const mode = impl_SourceBuffer.mode;
     pub const setMode = impl_SourceBuffer.@"mode=";
@@ -29604,11 +27804,6 @@ pub const MediaDeviceInfo = struct {
     pub fn object(this: MediaDeviceInfo) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaDeviceInfo, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const deviceId = impl_MediaDeviceInfo.deviceId;
     pub const kind = impl_MediaDeviceInfo.kind;
     pub const label = impl_MediaDeviceInfo.label;
@@ -29632,11 +27827,6 @@ pub const MediaDevices = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaDevices) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaDevices, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const enumerateDevices = impl_MediaDevices.enumerateDevices;
     pub const getSupportedConstraints = impl_MediaDevices.getSupportedConstraints;
@@ -29663,11 +27853,6 @@ pub const MediaElementAudioSourceNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaElementAudioSourceNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaElementAudioSourceNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MediaElementAudioSourceNode.new;
     pub const mediaElement = impl_MediaElementAudioSourceNode.mediaElement;
@@ -29711,11 +27896,6 @@ pub const MediaError = struct {
     pub fn object(this: MediaError) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const MEDIA_ERR_ABORTED: u16 = 1;
     pub const MEDIA_ERR_NETWORK: u16 = 2;
     pub const MEDIA_ERR_DECODE: u16 = 3;
@@ -29741,11 +27921,6 @@ pub const MediaList = struct {
     pub fn object(this: MediaList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const mediaText = impl_MediaList.mediaText;
     pub const setMediaText = impl_MediaList.@"mediaText=";
     pub const length = impl_MediaList.length;
@@ -29770,11 +27945,6 @@ pub const MediaMetadata = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaMetadata) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaMetadata, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MediaMetadata.new;
     pub const title = impl_MediaMetadata.title;
@@ -29805,11 +27975,6 @@ pub const MediaQueryList = struct {
     pub fn object(this: MediaQueryList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaQueryList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const media = impl_MediaQueryList.media;
     pub const matches = impl_MediaQueryList.matches;
     pub const addListener = impl_MediaQueryList.addListener;
@@ -29836,11 +28001,6 @@ pub const MediaQueryListEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaQueryListEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaQueryListEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MediaQueryListEvent.new;
     pub const media = impl_MediaQueryListEvent.media;
@@ -29888,11 +28048,6 @@ pub const MediaRecorder = struct {
     pub fn object(this: MediaRecorder) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaRecorder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_MediaRecorder.new;
     pub const stream = impl_MediaRecorder.stream;
     pub const mimeType = impl_MediaRecorder.mimeType;
@@ -29928,11 +28083,6 @@ pub const MediaSession = struct {
     pub fn object(this: MediaSession) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaSession, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const metadata = impl_MediaSession.metadata;
     pub const setMetadata = impl_MediaSession.@"metadata=";
     pub const playbackState = impl_MediaSession.playbackState;
@@ -29960,11 +28110,6 @@ pub const MediaSource = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaSource) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaSource, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MediaSource.new;
     pub const sourceBuffers = impl_MediaSource.sourceBuffers;
@@ -30001,11 +28146,6 @@ pub const MediaSourceHandle = struct {
     pub fn object(this: MediaSourceHandle) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaSourceHandle, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://w3c.github.io/mediacapture-main/#dom-mediastream
@@ -30024,11 +28164,6 @@ pub const MediaStream = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaStream) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MediaStream.new;
     pub const new1 = impl_MediaStream.@"new#1";
@@ -30062,11 +28197,6 @@ pub const MediaStreamAudioDestinationNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaStreamAudioDestinationNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaStreamAudioDestinationNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MediaStreamAudioDestinationNode.new;
     pub const stream = impl_MediaStreamAudioDestinationNode.stream;
@@ -30110,11 +28240,6 @@ pub const MediaStreamAudioSourceNode = struct {
     pub fn object(this: MediaStreamAudioSourceNode) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaStreamAudioSourceNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_MediaStreamAudioSourceNode.new;
     pub const mediaStream = impl_MediaStreamAudioSourceNode.mediaStream;
     pub const connect = impl_AudioNode.connect;
@@ -30157,11 +28282,6 @@ pub const MediaStreamTrack = struct {
     pub fn object(this: MediaStreamTrack) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaStreamTrack, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const kind = impl_MediaStreamTrack.kind;
     pub const id = impl_MediaStreamTrack.id;
     pub const label = impl_MediaStreamTrack.label;
@@ -30197,11 +28317,6 @@ pub const MediaStreamTrackAudioSourceNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaStreamTrackAudioSourceNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaStreamTrackAudioSourceNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MediaStreamTrackAudioSourceNode.new;
     pub const connect = impl_AudioNode.connect;
@@ -30243,11 +28358,6 @@ pub const MediaStreamTrackEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MediaStreamTrackEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MediaStreamTrackEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MediaStreamTrackEvent.new;
     pub const track = impl_MediaStreamTrackEvent.track;
@@ -30294,11 +28404,6 @@ pub const MessageChannel = struct {
     pub fn object(this: MessageChannel) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MessageChannel, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_MessageChannel.new;
     pub const port1 = impl_MessageChannel.port1;
     pub const port2 = impl_MessageChannel.port2;
@@ -30320,11 +28425,6 @@ pub const MessageEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MessageEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MessageEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MessageEvent.new;
     pub const data = impl_MessageEvent.data;
@@ -30376,11 +28476,6 @@ pub const MessagePort = struct {
     pub fn object(this: MessagePort) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MessagePort, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const postMessage = impl_MessagePort.postMessage;
     pub const postMessage_1 = impl_MessagePort.@"postMessage#1";
     pub const start = impl_MessagePort.start;
@@ -30408,11 +28503,6 @@ pub const MimeType = struct {
     pub fn object(this: MimeType) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MimeType, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const @"type" = impl_MimeType.@"type";
     pub const description = impl_MimeType.description;
     pub const suffixes = impl_MimeType.suffixes;
@@ -30436,11 +28526,6 @@ pub const MimeTypeArray = struct {
     pub fn object(this: MimeTypeArray) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MimeTypeArray, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_MimeTypeArray.length;
     pub const item = impl_MimeTypeArray.item;
     pub const namedItem = impl_MimeTypeArray.namedItem;
@@ -30462,11 +28547,6 @@ pub const MouseEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MouseEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MouseEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_MouseEvent.new;
     pub const screenX = impl_MouseEvent.screenX;
@@ -30540,11 +28620,6 @@ pub const MutationObserver = struct {
     pub fn object(this: MutationObserver) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MutationObserver, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_MutationObserver.new;
     pub const observe = impl_MutationObserver.observe;
     pub const disconnect = impl_MutationObserver.disconnect;
@@ -30567,11 +28642,6 @@ pub const MutationRecord = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: MutationRecord) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: MutationRecord, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"type" = impl_MutationRecord.@"type";
     pub const target = impl_MutationRecord.target;
@@ -30601,11 +28671,6 @@ pub const NamedNodeMap = struct {
     pub fn object(this: NamedNodeMap) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NamedNodeMap, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_NamedNodeMap.length;
     pub const item = impl_NamedNodeMap.item;
     pub const getNamedItem = impl_NamedNodeMap.getNamedItem;
@@ -30632,11 +28697,6 @@ pub const NavigateEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: NavigateEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NavigateEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_NavigateEvent.new;
     pub const navigationType = impl_NavigateEvent.navigationType;
@@ -30695,11 +28755,6 @@ pub const Navigation = struct {
     pub fn object(this: Navigation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Navigation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const entries = impl_Navigation.entries;
     pub const currentEntry = impl_Navigation.currentEntry;
     pub const updateCurrentEntry = impl_Navigation.updateCurrentEntry;
@@ -30735,11 +28790,6 @@ pub const NavigationActivation = struct {
     pub fn object(this: NavigationActivation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NavigationActivation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const from = impl_NavigationActivation.from;
     pub const entry = impl_NavigationActivation.entry;
     pub const navigationType = impl_NavigationActivation.navigationType;
@@ -30761,11 +28811,6 @@ pub const NavigationCurrentEntryChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: NavigationCurrentEntryChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NavigationCurrentEntryChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_NavigationCurrentEntryChangeEvent.new;
     pub const navigationType = impl_NavigationCurrentEntryChangeEvent.navigationType;
@@ -30813,11 +28858,6 @@ pub const NavigationDestination = struct {
     pub fn object(this: NavigationDestination) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NavigationDestination, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const url = impl_NavigationDestination.url;
     pub const key = impl_NavigationDestination.key;
     pub const id = impl_NavigationDestination.id;
@@ -30842,11 +28882,6 @@ pub const NavigationHistoryEntry = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: NavigationHistoryEntry) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NavigationHistoryEntry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const url = impl_NavigationHistoryEntry.url;
     pub const key = impl_NavigationHistoryEntry.key;
@@ -30877,11 +28912,6 @@ pub const NavigationPrecommitController = struct {
     pub fn object(this: NavigationPrecommitController) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NavigationPrecommitController, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const redirect = impl_NavigationPrecommitController.redirect;
     pub const addHandler = impl_NavigationPrecommitController.addHandler;
 };
@@ -30902,11 +28932,6 @@ pub const NavigationPreloadManager = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: NavigationPreloadManager) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NavigationPreloadManager, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const enable = impl_NavigationPreloadManager.enable;
     pub const disable = impl_NavigationPreloadManager.disable;
@@ -30931,11 +28956,6 @@ pub const NavigationTransition = struct {
     pub fn object(this: NavigationTransition) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NavigationTransition, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const navigationType = impl_NavigationTransition.navigationType;
     pub const from = impl_NavigationTransition.from;
     pub const to = impl_NavigationTransition.to;
@@ -30959,11 +28979,6 @@ pub const Navigator = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Navigator) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Navigator, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const getBattery = impl_Navigator.getBattery;
     pub const sendBeacon = impl_Navigator.sendBeacon;
@@ -31031,11 +29046,6 @@ pub const Node = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Node) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Node, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const ELEMENT_NODE: u16 = 1;
     pub const ATTRIBUTE_NODE: u16 = 2;
@@ -31109,11 +29119,6 @@ pub const NodeIterator = struct {
     pub fn object(this: NodeIterator) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NodeIterator, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const root = impl_NodeIterator.root;
     pub const referenceNode = impl_NodeIterator.referenceNode;
     pub const pointerBeforeReferenceNode = impl_NodeIterator.pointerBeforeReferenceNode;
@@ -31141,11 +29146,6 @@ pub const NodeList = struct {
     pub fn object(this: NodeList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NodeList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const item = impl_NodeList.item;
     pub const length = impl_NodeList.length;
 };
@@ -31167,11 +29167,6 @@ pub const NotRestoredReasonDetails = struct {
     pub fn object(this: NotRestoredReasonDetails) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NotRestoredReasonDetails, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const reason = impl_NotRestoredReasonDetails.reason;
     pub const toJSON = impl_NotRestoredReasonDetails.toJSON;
 };
@@ -31192,11 +29187,6 @@ pub const NotRestoredReasons = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: NotRestoredReasons) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: NotRestoredReasons, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const src = impl_NotRestoredReasons.src;
     pub const id = impl_NotRestoredReasons.id;
@@ -31223,11 +29213,6 @@ pub const Notification = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Notification) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Notification, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Notification.new;
     pub const permission = impl_Notification.permission;
@@ -31271,11 +29256,6 @@ pub const OfflineAudioCompletionEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: OfflineAudioCompletionEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: OfflineAudioCompletionEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_OfflineAudioCompletionEvent.new;
     pub const renderedBuffer = impl_OfflineAudioCompletionEvent.renderedBuffer;
@@ -31321,11 +29301,6 @@ pub const OfflineAudioContext = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: OfflineAudioContext) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: OfflineAudioContext, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_OfflineAudioContext.new;
     pub const new3 = impl_OfflineAudioContext.@"new#1";
@@ -31381,11 +29356,6 @@ pub const OffscreenCanvas = struct {
     pub fn object(this: OffscreenCanvas) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: OffscreenCanvas, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_OffscreenCanvas.new;
     pub const width = impl_OffscreenCanvas.width;
     pub const setWidth = impl_OffscreenCanvas.@"width=";
@@ -31415,11 +29385,6 @@ pub const OffscreenCanvasRenderingContext2D = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: OffscreenCanvasRenderingContext2D) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: OffscreenCanvasRenderingContext2D, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const canvas = impl_OffscreenCanvasRenderingContext2D.canvas;
     pub const getContextAttributes = impl_CanvasSettings.getContextAttributes;
@@ -31549,11 +29514,6 @@ pub const Origin = struct {
     pub fn object(this: Origin) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Origin, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_Origin.new;
     pub const from = impl_Origin.from;
     pub const @"opaque" = impl_Origin.@"opaque";
@@ -31577,11 +29537,6 @@ pub const OscillatorNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: OscillatorNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: OscillatorNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_OscillatorNode.new;
     pub const @"type" = impl_OscillatorNode.@"type";
@@ -31630,11 +29585,6 @@ pub const OverconstrainedError = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: OverconstrainedError) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: OverconstrainedError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_OverconstrainedError.new;
     pub const constraint = impl_OverconstrainedError.constraint;
@@ -31685,11 +29635,6 @@ pub const PageRevealEvent = struct {
     pub fn object(this: PageRevealEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PageRevealEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PageRevealEvent.new;
     pub const viewTransition = impl_PageRevealEvent.viewTransition;
     pub const @"type" = impl_Event.@"type";
@@ -31734,11 +29679,6 @@ pub const PageSwapEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PageSwapEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PageSwapEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_PageSwapEvent.new;
     pub const activation = impl_PageSwapEvent.activation;
@@ -31786,11 +29726,6 @@ pub const PageTransitionEvent = struct {
     pub fn object(this: PageTransitionEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PageTransitionEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PageTransitionEvent.new;
     pub const persisted = impl_PageTransitionEvent.persisted;
     pub const @"type" = impl_Event.@"type";
@@ -31835,11 +29770,6 @@ pub const PannerNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PannerNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PannerNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_PannerNode.new;
     pub const panningModel = impl_PannerNode.panningModel;
@@ -31906,11 +29836,6 @@ pub const PasswordCredential = struct {
     pub fn object(this: PasswordCredential) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PasswordCredential, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PasswordCredential.new;
     pub const new_1 = impl_PasswordCredential.@"new#1";
     pub const password = impl_PasswordCredential.password;
@@ -31937,11 +29862,6 @@ pub const Path2D = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Path2D) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Path2D, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Path2D.new;
     pub const addPath = impl_Path2D.addPath;
@@ -31973,11 +29893,6 @@ pub const PaymentMethodChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PaymentMethodChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PaymentMethodChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_PaymentMethodChangeEvent.new;
     pub const methodName = impl_PaymentMethodChangeEvent.methodName;
@@ -32026,11 +29941,6 @@ pub const PaymentRequest = struct {
     pub fn object(this: PaymentRequest) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PaymentRequest, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PaymentRequest.new;
     pub const show = impl_PaymentRequest.show;
     pub const abort = impl_PaymentRequest.abort;
@@ -32060,11 +29970,6 @@ pub const PaymentRequestUpdateEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PaymentRequestUpdateEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PaymentRequestUpdateEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_PaymentRequestUpdateEvent.new;
     pub const updateWith = impl_PaymentRequestUpdateEvent.updateWith;
@@ -32111,11 +30016,6 @@ pub const PaymentResponse = struct {
     pub fn object(this: PaymentResponse) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PaymentResponse, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const toJSON = impl_PaymentResponse.toJSON;
     pub const requestId = impl_PaymentResponse.requestId;
     pub const methodName = impl_PaymentResponse.methodName;
@@ -32149,11 +30049,6 @@ pub const Performance = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Performance) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Performance, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const now = impl_Performance.now;
     pub const timeOrigin = impl_Performance.timeOrigin;
@@ -32194,11 +30089,6 @@ pub const PerformanceEntry = struct {
     pub fn object(this: PerformanceEntry) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceEntry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const id = impl_PerformanceEntry.id;
     pub const name = impl_PerformanceEntry.name;
     pub const entryType = impl_PerformanceEntry.entryType;
@@ -32224,11 +30114,6 @@ pub const PerformanceEventTiming = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PerformanceEventTiming) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceEventTiming, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const processingStart = impl_PerformanceEventTiming.processingStart;
     pub const processingEnd = impl_PerformanceEventTiming.processingEnd;
@@ -32262,11 +30147,6 @@ pub const PerformanceLongTaskTiming = struct {
     pub fn object(this: PerformanceLongTaskTiming) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceLongTaskTiming, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const startTime = impl_PerformanceLongTaskTiming.startTime;
     pub const duration = impl_PerformanceLongTaskTiming.duration;
     pub const name = impl_PerformanceLongTaskTiming.name;
@@ -32298,11 +30178,6 @@ pub const PerformanceMark = struct {
     pub fn object(this: PerformanceMark) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceMark, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PerformanceMark.new;
     pub const detail = impl_PerformanceMark.detail;
     pub const id = impl_PerformanceEntry.id;
@@ -32331,11 +30206,6 @@ pub const PerformanceMeasure = struct {
     pub fn object(this: PerformanceMeasure) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceMeasure, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const detail = impl_PerformanceMeasure.detail;
     pub const id = impl_PerformanceEntry.id;
     pub const name = impl_PerformanceEntry.name;
@@ -32363,11 +30233,6 @@ pub const PerformanceNavigation = struct {
     pub fn object(this: PerformanceNavigation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceNavigation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const TYPE_NAVIGATE: u16 = 0;
     pub const TYPE_RELOAD: u16 = 1;
     pub const TYPE_BACK_FORWARD: u16 = 2;
@@ -32393,11 +30258,6 @@ pub const PerformanceNavigationTiming = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PerformanceNavigationTiming) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceNavigationTiming, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const unloadEventStart = impl_PerformanceNavigationTiming.unloadEventStart;
     pub const unloadEventEnd = impl_PerformanceNavigationTiming.unloadEventEnd;
@@ -32466,11 +30326,6 @@ pub const PerformanceObserver = struct {
     pub fn object(this: PerformanceObserver) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceObserver, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PerformanceObserver.new;
     pub const observe = impl_PerformanceObserver.observe;
     pub const disconnect = impl_PerformanceObserver.disconnect;
@@ -32495,11 +30350,6 @@ pub const PerformanceObserverEntryList = struct {
     pub fn object(this: PerformanceObserverEntryList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceObserverEntryList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getEntries = impl_PerformanceObserverEntryList.getEntries;
     pub const getEntriesByType = impl_PerformanceObserverEntryList.getEntriesByType;
     pub const getEntriesByName = impl_PerformanceObserverEntryList.getEntriesByName;
@@ -32521,11 +30371,6 @@ pub const PerformancePaintTiming = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PerformancePaintTiming) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformancePaintTiming, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const toJSON = impl_PerformancePaintTiming.toJSON;
     pub const paintTime = impl_PaintTimingMixin.paintTime;
@@ -32554,11 +30399,6 @@ pub const PerformanceResourceTiming = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PerformanceResourceTiming) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceResourceTiming, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const initiatorType = impl_PerformanceResourceTiming.initiatorType;
     pub const deliveryType = impl_PerformanceResourceTiming.deliveryType;
@@ -32614,11 +30454,6 @@ pub const PerformanceTiming = struct {
     pub fn object(this: PerformanceTiming) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceTiming, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const navigationStart = impl_PerformanceTiming.navigationStart;
     pub const unloadEventStart = impl_PerformanceTiming.unloadEventStart;
     pub const unloadEventEnd = impl_PerformanceTiming.unloadEventEnd;
@@ -32660,11 +30495,6 @@ pub const PerformanceTimingConfidence = struct {
     pub fn object(this: PerformanceTimingConfidence) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PerformanceTimingConfidence, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const randomizedTriggerRate = impl_PerformanceTimingConfidence.randomizedTriggerRate;
     pub const value = impl_PerformanceTimingConfidence.value;
     pub const toJSON = impl_PerformanceTimingConfidence.toJSON;
@@ -32687,11 +30517,6 @@ pub const PeriodicWave = struct {
     pub fn object(this: PeriodicWave) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PeriodicWave, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PeriodicWave.new;
 };
 
@@ -32711,11 +30536,6 @@ pub const PermissionStatus = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PermissionStatus) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PermissionStatus, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const state = impl_PermissionStatus.state;
     pub const name = impl_PermissionStatus.name;
@@ -32742,11 +30562,6 @@ pub const Permissions = struct {
     pub fn object(this: Permissions) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Permissions, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const query = impl_Permissions.query;
 };
 
@@ -32766,11 +30581,6 @@ pub const Plugin = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Plugin) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Plugin, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_Plugin.name;
     pub const description = impl_Plugin.description;
@@ -32797,11 +30607,6 @@ pub const PluginArray = struct {
     pub fn object(this: PluginArray) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PluginArray, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const refresh = impl_PluginArray.refresh;
     pub const length = impl_PluginArray.length;
     pub const item = impl_PluginArray.item;
@@ -32824,11 +30629,6 @@ pub const PointerEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PointerEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PointerEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_PointerEvent.new;
     pub const pointerId = impl_PointerEvent.pointerId;
@@ -32917,11 +30717,6 @@ pub const PopStateEvent = struct {
     pub fn object(this: PopStateEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PopStateEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PopStateEvent.new;
     pub const state = impl_PopStateEvent.state;
     pub const hasUAVisualTransition = impl_PopStateEvent.hasUAVisualTransition;
@@ -32968,11 +30763,6 @@ pub const PreferenceManager = struct {
     pub fn object(this: PreferenceManager) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PreferenceManager, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const colorScheme = impl_PreferenceManager.colorScheme;
     pub const contrast = impl_PreferenceManager.contrast;
     pub const reducedMotion = impl_PreferenceManager.reducedMotion;
@@ -32996,11 +30786,6 @@ pub const PreferenceObject = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PreferenceObject) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PreferenceObject, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const override = impl_PreferenceObject.override;
     pub const value = impl_PreferenceObject.value;
@@ -33029,11 +30814,6 @@ pub const ProcessingInstruction = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ProcessingInstruction) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ProcessingInstruction, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const target = impl_ProcessingInstruction.target;
     pub const sheet = impl_LinkStyle.sheet;
@@ -33123,11 +30903,6 @@ pub const ProgressEvent = struct {
     pub fn object(this: ProgressEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ProgressEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ProgressEvent.new;
     pub const lengthComputable = impl_ProgressEvent.lengthComputable;
     pub const loaded = impl_ProgressEvent.loaded;
@@ -33175,11 +30950,6 @@ pub const PromiseRejectionEvent = struct {
     pub fn object(this: PromiseRejectionEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PromiseRejectionEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_PromiseRejectionEvent.new;
     pub const promise = impl_PromiseRejectionEvent.promise;
     pub const reason = impl_PromiseRejectionEvent.reason;
@@ -33226,11 +30996,6 @@ pub const PublicKeyCredential = struct {
     pub fn object(this: PublicKeyCredential) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PublicKeyCredential, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const rawId = impl_PublicKeyCredential.rawId;
     pub const response = impl_PublicKeyCredential.response;
     pub const authenticatorAttachment = impl_PublicKeyCredential.authenticatorAttachment;
@@ -33265,11 +31030,6 @@ pub const PushManager = struct {
     pub fn object(this: PushManager) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PushManager, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const supportedContentEncodings = impl_PushManager.supportedContentEncodings;
     pub const subscribe = impl_PushManager.subscribe;
     pub const getSubscription = impl_PushManager.getSubscription;
@@ -33292,11 +31052,6 @@ pub const PushSubscription = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: PushSubscription) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PushSubscription, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const endpoint = impl_PushSubscription.endpoint;
     pub const expirationTime = impl_PushSubscription.expirationTime;
@@ -33323,11 +31078,6 @@ pub const PushSubscriptionOptions = struct {
     pub fn object(this: PushSubscriptionOptions) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: PushSubscriptionOptions, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const userVisibleOnly = impl_PushSubscriptionOptions.userVisibleOnly;
     pub const applicationServerKey = impl_PushSubscriptionOptions.applicationServerKey;
 };
@@ -33348,11 +31098,6 @@ pub const QuotaExceededError = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: QuotaExceededError) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: QuotaExceededError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_QuotaExceededError.new;
     pub const quota = impl_QuotaExceededError.quota;
@@ -33404,11 +31149,6 @@ pub const RTCCertificate = struct {
     pub fn object(this: RTCCertificate) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCCertificate, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const expires = impl_RTCCertificate.expires;
     pub const getFingerprints = impl_RTCCertificate.getFingerprints;
 };
@@ -33429,11 +31169,6 @@ pub const RTCDTMFSender = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCDTMFSender) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCDTMFSender, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const insertDTMF = impl_RTCDTMFSender.insertDTMF;
     pub const canInsertDTMF = impl_RTCDTMFSender.canInsertDTMF;
@@ -33460,11 +31195,6 @@ pub const RTCDTMFToneChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCDTMFToneChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCDTMFToneChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_RTCDTMFToneChangeEvent.new;
     pub const tone = impl_RTCDTMFToneChangeEvent.tone;
@@ -33511,11 +31241,6 @@ pub const RTCDataChannel = struct {
     pub fn object(this: RTCDataChannel) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCDataChannel, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_RTCDataChannel.label;
     pub const ordered = impl_RTCDataChannel.ordered;
     pub const maxPacketLifeTime = impl_RTCDataChannel.maxPacketLifeTime;
@@ -33556,11 +31281,6 @@ pub const RTCDataChannelEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCDataChannelEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCDataChannelEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_RTCDataChannelEvent.new;
     pub const channel = impl_RTCDataChannelEvent.channel;
@@ -33607,11 +31327,6 @@ pub const RTCDtlsTransport = struct {
     pub fn object(this: RTCDtlsTransport) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCDtlsTransport, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const iceTransport = impl_RTCDtlsTransport.iceTransport;
     pub const state = impl_RTCDtlsTransport.state;
     pub const getRemoteCertificates = impl_RTCDtlsTransport.getRemoteCertificates;
@@ -33637,11 +31352,6 @@ pub const RTCError = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCError) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCError, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_RTCError.new;
     pub const errorDetail = impl_RTCError.errorDetail;
@@ -33696,11 +31406,6 @@ pub const RTCErrorEvent = struct {
     pub fn object(this: RTCErrorEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCErrorEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_RTCErrorEvent.new;
     pub const @"error" = impl_RTCErrorEvent.@"error";
     pub const @"type" = impl_Event.@"type";
@@ -33746,11 +31451,6 @@ pub const RTCIceCandidate = struct {
     pub fn object(this: RTCIceCandidate) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCIceCandidate, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_RTCIceCandidate.new;
     pub const candidate = impl_RTCIceCandidate.candidate;
     pub const sdpMid = impl_RTCIceCandidate.sdpMid;
@@ -33788,11 +31488,6 @@ pub const RTCIceCandidatePair = struct {
     pub fn object(this: RTCIceCandidatePair) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCIceCandidatePair, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const local = impl_RTCIceCandidatePair.local;
     pub const remote = impl_RTCIceCandidatePair.remote;
 };
@@ -33813,11 +31508,6 @@ pub const RTCIceTransport = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCIceTransport) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCIceTransport, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const role = impl_RTCIceTransport.role;
     pub const component = impl_RTCIceTransport.component;
@@ -33850,11 +31540,6 @@ pub const RTCPeerConnection = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCPeerConnection) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCPeerConnection, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_RTCPeerConnection.new;
     pub const createOffer = impl_RTCPeerConnection.createOffer;
@@ -33914,11 +31599,6 @@ pub const RTCPeerConnectionIceErrorEvent = struct {
     pub fn object(this: RTCPeerConnectionIceErrorEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCPeerConnectionIceErrorEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_RTCPeerConnectionIceErrorEvent.new;
     pub const address = impl_RTCPeerConnectionIceErrorEvent.address;
     pub const port = impl_RTCPeerConnectionIceErrorEvent.port;
@@ -33968,11 +31648,6 @@ pub const RTCPeerConnectionIceEvent = struct {
     pub fn object(this: RTCPeerConnectionIceEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCPeerConnectionIceEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_RTCPeerConnectionIceEvent.new;
     pub const candidate = impl_RTCPeerConnectionIceEvent.candidate;
     pub const url = impl_RTCPeerConnectionIceEvent.url;
@@ -34019,11 +31694,6 @@ pub const RTCRtpReceiver = struct {
     pub fn object(this: RTCRtpReceiver) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCRtpReceiver, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const track = impl_RTCRtpReceiver.track;
     pub const transport = impl_RTCRtpReceiver.transport;
     pub const getCapabilities = impl_RTCRtpReceiver.getCapabilities;
@@ -34051,11 +31721,6 @@ pub const RTCRtpSender = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCRtpSender) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCRtpSender, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const track = impl_RTCRtpSender.track;
     pub const transport = impl_RTCRtpSender.transport;
@@ -34085,11 +31750,6 @@ pub const RTCRtpTransceiver = struct {
     pub fn object(this: RTCRtpTransceiver) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCRtpTransceiver, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const mid = impl_RTCRtpTransceiver.mid;
     pub const sender = impl_RTCRtpTransceiver.sender;
     pub const receiver = impl_RTCRtpTransceiver.receiver;
@@ -34116,11 +31776,6 @@ pub const RTCSctpTransport = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCSctpTransport) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCSctpTransport, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const transport = impl_RTCSctpTransport.transport;
     pub const state = impl_RTCSctpTransport.state;
@@ -34149,11 +31804,6 @@ pub const RTCSessionDescription = struct {
     pub fn object(this: RTCSessionDescription) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCSessionDescription, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_RTCSessionDescription.new;
     pub const @"type" = impl_RTCSessionDescription.@"type";
     pub const sdp = impl_RTCSessionDescription.sdp;
@@ -34177,11 +31827,6 @@ pub const RTCStatsReport = struct {
     pub fn object(this: RTCStatsReport) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCStatsReport, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://w3c.github.io/webrtc-pc/#dom-rtctrackevent
@@ -34200,11 +31845,6 @@ pub const RTCTrackEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: RTCTrackEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RTCTrackEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_RTCTrackEvent.new;
     pub const receiver = impl_RTCTrackEvent.receiver;
@@ -34254,11 +31894,6 @@ pub const RadioNodeList = struct {
     pub fn object(this: RadioNodeList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: RadioNodeList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const value = impl_RadioNodeList.value;
     pub const setValue = impl_RadioNodeList.@"value=";
     pub const item = impl_NodeList.item;
@@ -34281,11 +31916,6 @@ pub const Range = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Range) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Range, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Range.new;
     pub const commonAncestorContainer = impl_Range.commonAncestorContainer;
@@ -34340,11 +31970,6 @@ pub const ReadableByteStreamController = struct {
     pub fn object(this: ReadableByteStreamController) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ReadableByteStreamController, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const byobRequest = impl_ReadableByteStreamController.byobRequest;
     pub const desiredSize = impl_ReadableByteStreamController.desiredSize;
     pub const close = impl_ReadableByteStreamController.close;
@@ -34368,11 +31993,6 @@ pub const ReadableStream = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ReadableStream) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ReadableStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ReadableStream.new;
     pub const from = impl_ReadableStream.from;
@@ -34401,11 +32021,6 @@ pub const ReadableStreamBYOBReader = struct {
     pub fn object(this: ReadableStreamBYOBReader) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ReadableStreamBYOBReader, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ReadableStreamBYOBReader.new;
     pub const read = impl_ReadableStreamBYOBReader.read;
     pub const releaseLock = impl_ReadableStreamBYOBReader.releaseLock;
@@ -34430,11 +32045,6 @@ pub const ReadableStreamBYOBRequest = struct {
     pub fn object(this: ReadableStreamBYOBRequest) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ReadableStreamBYOBRequest, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const view = impl_ReadableStreamBYOBRequest.view;
     pub const respond = impl_ReadableStreamBYOBRequest.respond;
     pub const respondWithNewView = impl_ReadableStreamBYOBRequest.respondWithNewView;
@@ -34456,11 +32066,6 @@ pub const ReadableStreamDefaultController = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ReadableStreamDefaultController) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ReadableStreamDefaultController, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const desiredSize = impl_ReadableStreamDefaultController.desiredSize;
     pub const close = impl_ReadableStreamDefaultController.close;
@@ -34485,11 +32090,6 @@ pub const ReadableStreamDefaultReader = struct {
     pub fn object(this: ReadableStreamDefaultReader) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ReadableStreamDefaultReader, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ReadableStreamDefaultReader.new;
     pub const read = impl_ReadableStreamDefaultReader.read;
     pub const releaseLock = impl_ReadableStreamDefaultReader.releaseLock;
@@ -34513,11 +32113,6 @@ pub const Request = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Request) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Request, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Request.new;
     pub const method = impl_Request.method;
@@ -34565,11 +32160,6 @@ pub const ResizeObserver = struct {
     pub fn object(this: ResizeObserver) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ResizeObserver, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ResizeObserver.new;
     pub const observe = impl_ResizeObserver.observe;
     pub const unobserve = impl_ResizeObserver.unobserve;
@@ -34592,11 +32182,6 @@ pub const ResizeObserverEntry = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ResizeObserverEntry) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ResizeObserverEntry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const target = impl_ResizeObserverEntry.target;
     pub const contentRect = impl_ResizeObserverEntry.contentRect;
@@ -34622,11 +32207,6 @@ pub const ResizeObserverSize = struct {
     pub fn object(this: ResizeObserverSize) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ResizeObserverSize, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const inlineSize = impl_ResizeObserverSize.inlineSize;
     pub const blockSize = impl_ResizeObserverSize.blockSize;
 };
@@ -34647,11 +32227,6 @@ pub const Response = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Response) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Response, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Response.new;
     pub const @"error" = impl_Response.@"error";
@@ -34692,11 +32267,6 @@ pub const Sanitizer = struct {
     pub fn object(this: Sanitizer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Sanitizer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_Sanitizer.new;
     pub const get = impl_Sanitizer.get;
     pub const allowElement = impl_Sanitizer.allowElement;
@@ -34728,11 +32298,6 @@ pub const Scheduler = struct {
     pub fn object(this: Scheduler) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Scheduler, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const postTask = impl_Scheduler.postTask;
     pub const yield = impl_Scheduler.yield;
 };
@@ -34753,11 +32318,6 @@ pub const Screen = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Screen) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Screen, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const availWidth = impl_Screen.availWidth;
     pub const availHeight = impl_Screen.availHeight;
@@ -34785,11 +32345,6 @@ pub const ScreenOrientation = struct {
     pub fn object(this: ScreenOrientation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ScreenOrientation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const lock = impl_ScreenOrientation.lock;
     pub const unlock = impl_ScreenOrientation.unlock;
     pub const @"type" = impl_ScreenOrientation.@"type";
@@ -34816,11 +32371,6 @@ pub const ScriptProcessorNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ScriptProcessorNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ScriptProcessorNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const bufferSize = impl_ScriptProcessorNode.bufferSize;
     pub const connect = impl_AudioNode.connect;
@@ -34864,11 +32414,6 @@ pub const ScrollTimeline = struct {
     pub fn object(this: ScrollTimeline) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ScrollTimeline, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_ScrollTimeline.new;
     pub const source = impl_ScrollTimeline.source;
     pub const axis = impl_ScrollTimeline.axis;
@@ -34893,11 +32438,6 @@ pub const Selection = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Selection) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Selection, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const anchorNode = impl_Selection.anchorNode;
     pub const anchorOffset = impl_Selection.anchorOffset;
@@ -34942,11 +32482,6 @@ pub const SequenceEffect = struct {
     pub fn object(this: SequenceEffect) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SequenceEffect, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_SequenceEffect.new;
     pub const clone = impl_SequenceEffect.clone;
     pub const children = impl_GroupEffect.children;
@@ -34973,11 +32508,6 @@ pub const Serial = struct {
     pub fn object(this: Serial) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Serial, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getPorts = impl_Serial.getPorts;
     pub const requestPort = impl_Serial.requestPort;
     pub const new = impl_EventTarget.new;
@@ -35002,11 +32532,6 @@ pub const SerialPort = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SerialPort) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SerialPort, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const connected = impl_SerialPort.connected;
     pub const readable = impl_SerialPort.readable;
@@ -35040,11 +32565,6 @@ pub const ServiceWorker = struct {
     pub fn object(this: ServiceWorker) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ServiceWorker, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const scriptURL = impl_ServiceWorker.scriptURL;
     pub const state = impl_ServiceWorker.state;
     pub const postMessage = impl_ServiceWorker.postMessage;
@@ -35071,11 +32591,6 @@ pub const ServiceWorkerContainer = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ServiceWorkerContainer) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ServiceWorkerContainer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const controller = impl_ServiceWorkerContainer.controller;
     pub const ready = impl_ServiceWorkerContainer.ready;
@@ -35105,11 +32620,6 @@ pub const ServiceWorkerRegistration = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ServiceWorkerRegistration) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ServiceWorkerRegistration, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const installing = impl_ServiceWorkerRegistration.installing;
     pub const waiting = impl_ServiceWorkerRegistration.waiting;
@@ -35144,11 +32654,6 @@ pub const ShadowRoot = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ShadowRoot) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ShadowRoot, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const mode = impl_ShadowRoot.mode;
     pub const delegatesFocus = impl_ShadowRoot.delegatesFocus;
@@ -35252,11 +32757,6 @@ pub const SharedWorker = struct {
     pub fn object(this: SharedWorker) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SharedWorker, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_SharedWorker.new;
     pub const port = impl_SharedWorker.port;
     pub const addEventListener = impl_EventTarget.addEventListener;
@@ -35280,11 +32780,6 @@ pub const SourceBuffer = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SourceBuffer) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SourceBuffer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const mode = impl_SourceBuffer.mode;
     pub const setMode = impl_SourceBuffer.@"mode=";
@@ -35326,11 +32821,6 @@ pub const SourceBufferList = struct {
     pub fn object(this: SourceBufferList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SourceBufferList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_SourceBufferList.length;
     pub const new = impl_EventTarget.new;
     pub const addEventListener = impl_EventTarget.addEventListener;
@@ -35355,11 +32845,6 @@ pub const SpeechGrammar = struct {
     pub fn object(this: SpeechGrammar) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechGrammar, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const src = impl_SpeechGrammar.src;
     pub const setSrc = impl_SpeechGrammar.@"src=";
     pub const weight = impl_SpeechGrammar.weight;
@@ -35382,11 +32867,6 @@ pub const SpeechGrammarList = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SpeechGrammarList) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechGrammarList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_SpeechGrammarList.new;
     pub const length = impl_SpeechGrammarList.length;
@@ -35411,11 +32891,6 @@ pub const SpeechRecognition = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SpeechRecognition) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechRecognition, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_SpeechRecognition.new;
     pub const grammars = impl_SpeechRecognition.grammars;
@@ -35462,11 +32937,6 @@ pub const SpeechRecognitionAlternative = struct {
     pub fn object(this: SpeechRecognitionAlternative) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechRecognitionAlternative, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const transcript = impl_SpeechRecognitionAlternative.transcript;
     pub const confidence = impl_SpeechRecognitionAlternative.confidence;
 };
@@ -35487,11 +32957,6 @@ pub const SpeechRecognitionErrorEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SpeechRecognitionErrorEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechRecognitionErrorEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_SpeechRecognitionErrorEvent.new;
     pub const @"error" = impl_SpeechRecognitionErrorEvent.@"error";
@@ -35539,11 +33004,6 @@ pub const SpeechRecognitionEvent = struct {
     pub fn object(this: SpeechRecognitionEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechRecognitionEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_SpeechRecognitionEvent.new;
     pub const resultIndex = impl_SpeechRecognitionEvent.resultIndex;
     pub const results = impl_SpeechRecognitionEvent.results;
@@ -35590,11 +33050,6 @@ pub const SpeechRecognitionPhrase = struct {
     pub fn object(this: SpeechRecognitionPhrase) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechRecognitionPhrase, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_SpeechRecognitionPhrase.new;
     pub const phrase = impl_SpeechRecognitionPhrase.phrase;
     pub const boost = impl_SpeechRecognitionPhrase.boost;
@@ -35616,11 +33071,6 @@ pub const SpeechRecognitionResult = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SpeechRecognitionResult) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechRecognitionResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const length = impl_SpeechRecognitionResult.length;
     pub const item = impl_SpeechRecognitionResult.item;
@@ -35644,11 +33094,6 @@ pub const SpeechRecognitionResultList = struct {
     pub fn object(this: SpeechRecognitionResultList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechRecognitionResultList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_SpeechRecognitionResultList.length;
     pub const item = impl_SpeechRecognitionResultList.item;
 };
@@ -35669,11 +33114,6 @@ pub const SpeechSynthesis = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SpeechSynthesis) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechSynthesis, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const pending = impl_SpeechSynthesis.pending;
     pub const speaking = impl_SpeechSynthesis.speaking;
@@ -35705,11 +33145,6 @@ pub const SpeechSynthesisErrorEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SpeechSynthesisErrorEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechSynthesisErrorEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_SpeechSynthesisErrorEvent.new;
     pub const @"error" = impl_SpeechSynthesisErrorEvent.@"error";
@@ -35761,11 +33196,6 @@ pub const SpeechSynthesisEvent = struct {
     pub fn object(this: SpeechSynthesisEvent) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechSynthesisEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_SpeechSynthesisEvent.new;
     pub const utterance = impl_SpeechSynthesisEvent.utterance;
     pub const charIndex = impl_SpeechSynthesisEvent.charIndex;
@@ -35815,11 +33245,6 @@ pub const SpeechSynthesisUtterance = struct {
     pub fn object(this: SpeechSynthesisUtterance) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechSynthesisUtterance, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_SpeechSynthesisUtterance.new;
     pub const text = impl_SpeechSynthesisUtterance.text;
     pub const setText = impl_SpeechSynthesisUtterance.@"text=";
@@ -35855,11 +33280,6 @@ pub const SpeechSynthesisVoice = struct {
     pub fn object(this: SpeechSynthesisVoice) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SpeechSynthesisVoice, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const voiceURI = impl_SpeechSynthesisVoice.voiceURI;
     pub const name = impl_SpeechSynthesisVoice.name;
     pub const lang = impl_SpeechSynthesisVoice.lang;
@@ -35883,11 +33303,6 @@ pub const StaticRange = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: StaticRange) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: StaticRange, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_StaticRange.new;
     pub const startContainer = impl_AbstractRange.startContainer;
@@ -35913,11 +33328,6 @@ pub const StereoPannerNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: StereoPannerNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: StereoPannerNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_StereoPannerNode.new;
     pub const pan = impl_StereoPannerNode.pan;
@@ -35961,11 +33371,6 @@ pub const Storage = struct {
     pub fn object(this: Storage) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Storage, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_Storage.length;
     pub const key = impl_Storage.key;
     pub const getItem = impl_Storage.getItem;
@@ -35990,11 +33395,6 @@ pub const StorageEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: StorageEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: StorageEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_StorageEvent.new;
     pub const key = impl_StorageEvent.key;
@@ -36046,11 +33446,6 @@ pub const StorageManager = struct {
     pub fn object(this: StorageManager) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: StorageManager, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const persisted = impl_StorageManager.persisted;
     pub const persist = impl_StorageManager.persist;
     pub const estimate = impl_StorageManager.estimate;
@@ -36073,11 +33468,6 @@ pub const StylePropertyMap = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: StylePropertyMap) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: StylePropertyMap, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const set = impl_StylePropertyMap.set;
     pub const append = impl_StylePropertyMap.append;
@@ -36106,11 +33496,6 @@ pub const StylePropertyMapReadOnly = struct {
     pub fn object(this: StylePropertyMapReadOnly) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: StylePropertyMapReadOnly, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const get = impl_StylePropertyMapReadOnly.get;
     pub const getAll = impl_StylePropertyMapReadOnly.getAll;
     pub const has = impl_StylePropertyMapReadOnly.has;
@@ -36133,11 +33518,6 @@ pub const StyleSheet = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: StyleSheet) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: StyleSheet, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const @"type" = impl_StyleSheet.@"type";
     pub const href = impl_StyleSheet.href;
@@ -36166,11 +33546,6 @@ pub const StyleSheetList = struct {
     pub fn object(this: StyleSheetList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: StyleSheetList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const item = impl_StyleSheetList.item;
     pub const length = impl_StyleSheetList.length;
 };
@@ -36191,11 +33566,6 @@ pub const SubmitEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: SubmitEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SubmitEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_SubmitEvent.new;
     pub const submitter = impl_SubmitEvent.submitter;
@@ -36242,11 +33612,6 @@ pub const SubtleCrypto = struct {
     pub fn object(this: SubtleCrypto) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: SubtleCrypto, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const encrypt = impl_SubtleCrypto.encrypt;
     pub const decrypt = impl_SubtleCrypto.decrypt;
     pub const sign = impl_SubtleCrypto.sign;
@@ -36277,11 +33642,6 @@ pub const TaskAttributionTiming = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TaskAttributionTiming) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TaskAttributionTiming, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const startTime = impl_TaskAttributionTiming.startTime;
     pub const duration = impl_TaskAttributionTiming.duration;
@@ -36317,11 +33677,6 @@ pub const TaskController = struct {
     pub fn object(this: TaskController) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TaskController, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_TaskController.new;
     pub const setPriority = impl_TaskController.setPriority;
     pub const signal = impl_AbortController.signal;
@@ -36344,11 +33699,6 @@ pub const TaskPriorityChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TaskPriorityChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TaskPriorityChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_TaskPriorityChangeEvent.new;
     pub const previousPriority = impl_TaskPriorityChangeEvent.previousPriority;
@@ -36395,11 +33745,6 @@ pub const TaskSignal = struct {
     pub fn object(this: TaskSignal) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TaskSignal, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const any = impl_TaskSignal.any;
     pub const priority = impl_TaskSignal.priority;
     pub const abort = impl_AbortSignal.abort;
@@ -36429,11 +33774,6 @@ pub const Text = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Text) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Text, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Text.new;
     pub const splitText = impl_Text.splitText;
@@ -36528,11 +33868,6 @@ pub const TextDecoder = struct {
     pub fn object(this: TextDecoder) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextDecoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_TextDecoder.new;
     pub const decode = impl_TextDecoder.decode;
     pub const encoding = impl_TextDecoderCommon.encoding;
@@ -36556,11 +33891,6 @@ pub const TextDecoderStream = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TextDecoderStream) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextDecoderStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_TextDecoderStream.new;
     pub const encoding = impl_TextDecoderCommon.encoding;
@@ -36587,11 +33917,6 @@ pub const TextEncoder = struct {
     pub fn object(this: TextEncoder) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextEncoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_TextEncoder.new;
     pub const encode = impl_TextEncoder.encode;
     pub const encodeInto = impl_TextEncoder.encodeInto;
@@ -36615,11 +33940,6 @@ pub const TextEncoderStream = struct {
     pub fn object(this: TextEncoderStream) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextEncoderStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_TextEncoderStream.new;
     pub const encoding = impl_TextEncoderCommon.encoding;
     pub const readable = impl_GenericTransformStream.readable;
@@ -36642,11 +33962,6 @@ pub const TextEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TextEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const data = impl_TextEvent.data;
     pub const initTextEvent = impl_TextEvent.initTextEvent;
@@ -36699,11 +34014,6 @@ pub const TextMetrics = struct {
     pub fn object(this: TextMetrics) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextMetrics, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const width = impl_TextMetrics.width;
     pub const actualBoundingBoxLeft = impl_TextMetrics.actualBoundingBoxLeft;
     pub const actualBoundingBoxRight = impl_TextMetrics.actualBoundingBoxRight;
@@ -36734,11 +34044,6 @@ pub const TextTrack = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TextTrack) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextTrack, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const kind = impl_TextTrack.kind;
     pub const label = impl_TextTrack.label;
@@ -36775,11 +34080,6 @@ pub const TextTrackCue = struct {
     pub fn object(this: TextTrackCue) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextTrackCue, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const track = impl_TextTrackCue.track;
     pub const id = impl_TextTrackCue.id;
     pub const setId = impl_TextTrackCue.@"id=";
@@ -36812,11 +34112,6 @@ pub const TextTrackCueList = struct {
     pub fn object(this: TextTrackCueList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextTrackCueList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_TextTrackCueList.length;
     pub const getCueById = impl_TextTrackCueList.getCueById;
 };
@@ -36837,11 +34132,6 @@ pub const TextTrackList = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TextTrackList) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TextTrackList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const length = impl_TextTrackList.length;
     pub const getTrackById = impl_TextTrackList.getTrackById;
@@ -36868,11 +34158,6 @@ pub const TimeRanges = struct {
     pub fn object(this: TimeRanges) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TimeRanges, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_TimeRanges.length;
     pub const start = impl_TimeRanges.start;
     pub const end = impl_TimeRanges.end;
@@ -36894,11 +34179,6 @@ pub const ToggleEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ToggleEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ToggleEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ToggleEvent.new;
     pub const oldState = impl_ToggleEvent.oldState;
@@ -36947,11 +34227,6 @@ pub const Touch = struct {
     pub fn object(this: Touch) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Touch, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_Touch.new;
     pub const identifier = impl_Touch.identifier;
     pub const target = impl_Touch.target;
@@ -36986,11 +34261,6 @@ pub const TouchEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TouchEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TouchEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_TouchEvent.new;
     pub const touches = impl_TouchEvent.touches;
@@ -37049,11 +34319,6 @@ pub const TouchList = struct {
     pub fn object(this: TouchList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TouchList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_TouchList.length;
     pub const item = impl_TouchList.item;
 };
@@ -37074,11 +34339,6 @@ pub const TrackEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TrackEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TrackEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_TrackEvent.new;
     pub const track = impl_TrackEvent.track;
@@ -37125,11 +34385,6 @@ pub const TransformStream = struct {
     pub fn object(this: TransformStream) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TransformStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_TransformStream.new;
     pub const readable = impl_TransformStream.readable;
     pub const writable = impl_TransformStream.writable;
@@ -37151,11 +34406,6 @@ pub const TransformStreamDefaultController = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TransformStreamDefaultController) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TransformStreamDefaultController, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const desiredSize = impl_TransformStreamDefaultController.desiredSize;
     pub const enqueue = impl_TransformStreamDefaultController.enqueue;
@@ -37179,11 +34429,6 @@ pub const TreeWalker = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TreeWalker) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TreeWalker, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const root = impl_TreeWalker.root;
     pub const whatToShow = impl_TreeWalker.whatToShow;
@@ -37216,11 +34461,6 @@ pub const TrustedHTML = struct {
     pub fn object(this: TrustedHTML) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TrustedHTML, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const toJSON = impl_TrustedHTML.toJSON;
 };
 
@@ -37240,11 +34480,6 @@ pub const TrustedScript = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TrustedScript) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TrustedScript, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const toJSON = impl_TrustedScript.toJSON;
 };
@@ -37266,11 +34501,6 @@ pub const TrustedScriptURL = struct {
     pub fn object(this: TrustedScriptURL) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TrustedScriptURL, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const toJSON = impl_TrustedScriptURL.toJSON;
 };
 
@@ -37290,11 +34520,6 @@ pub const TrustedTypePolicy = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TrustedTypePolicy) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TrustedTypePolicy, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_TrustedTypePolicy.name;
     pub const createHTML = impl_TrustedTypePolicy.createHTML;
@@ -37318,11 +34543,6 @@ pub const TrustedTypePolicyFactory = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: TrustedTypePolicyFactory) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: TrustedTypePolicyFactory, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const createPolicy = impl_TrustedTypePolicyFactory.createPolicy;
     pub const isHTML = impl_TrustedTypePolicyFactory.isHTML;
@@ -37351,11 +34571,6 @@ pub const UIEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: UIEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: UIEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_UIEvent.new;
     pub const view = impl_UIEvent.view;
@@ -37406,11 +34621,6 @@ pub const URL = struct {
     pub fn object(this: URL) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: URL, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_URL.new;
     pub const parse = impl_URL.parse;
     pub const canParse = impl_URL.canParse;
@@ -37458,11 +34668,6 @@ pub const URLSearchParams = struct {
     pub fn object(this: URLSearchParams) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: URLSearchParams, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_URLSearchParams.new;
     pub const size = impl_URLSearchParams.size;
     pub const append = impl_URLSearchParams.append;
@@ -37491,11 +34696,6 @@ pub const USB = struct {
     pub fn object(this: USB) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USB, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const getDevices = impl_USB.getDevices;
     pub const requestDevice = impl_USB.requestDevice;
     pub const new = impl_EventTarget.new;
@@ -37520,11 +34720,6 @@ pub const USBAlternateInterface = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: USBAlternateInterface) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBAlternateInterface, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_USBAlternateInterface.new;
     pub const alternateSetting = impl_USBAlternateInterface.alternateSetting;
@@ -37552,11 +34747,6 @@ pub const USBConfiguration = struct {
     pub fn object(this: USBConfiguration) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBConfiguration, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_USBConfiguration.new;
     pub const configurationValue = impl_USBConfiguration.configurationValue;
     pub const configurationName = impl_USBConfiguration.configurationName;
@@ -37579,11 +34769,6 @@ pub const USBConnectionEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: USBConnectionEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBConnectionEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_USBConnectionEvent.new;
     pub const device = impl_USBConnectionEvent.device;
@@ -37629,11 +34814,6 @@ pub const USBDevice = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: USBDevice) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBDevice, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const usbVersionMajor = impl_USBDevice.usbVersionMajor;
     pub const usbVersionMinor = impl_USBDevice.usbVersionMinor;
@@ -37686,11 +34866,6 @@ pub const USBEndpoint = struct {
     pub fn object(this: USBEndpoint) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBEndpoint, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_USBEndpoint.new;
     pub const endpointNumber = impl_USBEndpoint.endpointNumber;
     pub const direction = impl_USBEndpoint.direction;
@@ -37715,11 +34890,6 @@ pub const USBInTransferResult = struct {
     pub fn object(this: USBInTransferResult) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBInTransferResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_USBInTransferResult.new;
     pub const data = impl_USBInTransferResult.data;
     pub const status = impl_USBInTransferResult.status;
@@ -37741,11 +34911,6 @@ pub const USBInterface = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: USBInterface) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBInterface, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_USBInterface.new;
     pub const interfaceNumber = impl_USBInterface.interfaceNumber;
@@ -37771,11 +34936,6 @@ pub const USBIsochronousInTransferPacket = struct {
     pub fn object(this: USBIsochronousInTransferPacket) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBIsochronousInTransferPacket, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_USBIsochronousInTransferPacket.new;
     pub const data = impl_USBIsochronousInTransferPacket.data;
     pub const status = impl_USBIsochronousInTransferPacket.status;
@@ -37797,11 +34957,6 @@ pub const USBIsochronousInTransferResult = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: USBIsochronousInTransferResult) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBIsochronousInTransferResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_USBIsochronousInTransferResult.new;
     pub const data = impl_USBIsochronousInTransferResult.data;
@@ -37825,11 +34980,6 @@ pub const USBIsochronousOutTransferPacket = struct {
     pub fn object(this: USBIsochronousOutTransferPacket) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBIsochronousOutTransferPacket, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_USBIsochronousOutTransferPacket.new;
     pub const bytesWritten = impl_USBIsochronousOutTransferPacket.bytesWritten;
     pub const status = impl_USBIsochronousOutTransferPacket.status;
@@ -37852,11 +35002,6 @@ pub const USBIsochronousOutTransferResult = struct {
     pub fn object(this: USBIsochronousOutTransferResult) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBIsochronousOutTransferResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_USBIsochronousOutTransferResult.new;
     pub const packets = impl_USBIsochronousOutTransferResult.packets;
 };
@@ -37877,11 +35022,6 @@ pub const USBOutTransferResult = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: USBOutTransferResult) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBOutTransferResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_USBOutTransferResult.new;
     pub const bytesWritten = impl_USBOutTransferResult.bytesWritten;
@@ -37904,11 +35044,6 @@ pub const USBPermissionResult = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: USBPermissionResult) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: USBPermissionResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const devices = impl_USBPermissionResult.devices;
     pub const setDevices = impl_USBPermissionResult.@"devices=";
@@ -37937,11 +35072,6 @@ pub const UserActivation = struct {
     pub fn object(this: UserActivation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: UserActivation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const hasBeenActive = impl_UserActivation.hasBeenActive;
     pub const isActive = impl_UserActivation.isActive;
 };
@@ -37962,11 +35092,6 @@ pub const ValidityState = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ValidityState) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ValidityState, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const valueMissing = impl_ValidityState.valueMissing;
     pub const typeMismatch = impl_ValidityState.typeMismatch;
@@ -37997,11 +35122,6 @@ pub const ValueEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ValueEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ValueEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ValueEvent.new;
     pub const value = impl_ValueEvent.value;
@@ -38048,11 +35168,6 @@ pub const VideoColorSpace = struct {
     pub fn object(this: VideoColorSpace) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: VideoColorSpace, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_VideoColorSpace.new;
     pub const primaries = impl_VideoColorSpace.primaries;
     pub const transfer = impl_VideoColorSpace.transfer;
@@ -38077,11 +35192,6 @@ pub const VideoDecoder = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: VideoDecoder) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: VideoDecoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_VideoDecoder.new;
     pub const state = impl_VideoDecoder.state;
@@ -38114,11 +35224,6 @@ pub const VideoEncoder = struct {
     pub fn object(this: VideoEncoder) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: VideoEncoder, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_VideoEncoder.new;
     pub const state = impl_VideoEncoder.state;
     pub const encodeQueueSize = impl_VideoEncoder.encodeQueueSize;
@@ -38149,11 +35254,6 @@ pub const VideoFrame = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: VideoFrame) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: VideoFrame, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_VideoFrame.new;
     pub const new_1 = impl_VideoFrame.@"new#1";
@@ -38193,11 +35293,6 @@ pub const VideoTrack = struct {
     pub fn object(this: VideoTrack) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: VideoTrack, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const id = impl_VideoTrack.id;
     pub const kind = impl_VideoTrack.kind;
     pub const label = impl_VideoTrack.label;
@@ -38224,11 +35319,6 @@ pub const VideoTrackList = struct {
     pub fn object(this: VideoTrackList) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: VideoTrackList, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_VideoTrackList.length;
     pub const getTrackById = impl_VideoTrackList.getTrackById;
     pub const selectedIndex = impl_VideoTrackList.selectedIndex;
@@ -38254,11 +35344,6 @@ pub const ViewTimeline = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: ViewTimeline) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ViewTimeline, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_ViewTimeline.new;
     pub const subject = impl_ViewTimeline.subject;
@@ -38288,11 +35373,6 @@ pub const ViewTransition = struct {
     pub fn object(this: ViewTransition) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ViewTransition, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const updateCallbackDone = impl_ViewTransition.updateCallbackDone;
     pub const ready = impl_ViewTransition.ready;
     pub const finished = impl_ViewTransition.finished;
@@ -38319,11 +35399,6 @@ pub const ViewTransitionTypeSet = struct {
     pub fn object(this: ViewTransitionTypeSet) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: ViewTransitionTypeSet, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://html.spec.whatwg.org/multipage/interaction.html#visibilitystateentry
@@ -38342,11 +35417,6 @@ pub const VisibilityStateEntry = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: VisibilityStateEntry) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: VisibilityStateEntry, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const name = impl_VisibilityStateEntry.name;
     pub const entryType = impl_VisibilityStateEntry.entryType;
@@ -38378,11 +35448,6 @@ pub const VisualViewport = struct {
     pub fn object(this: VisualViewport) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: VisualViewport, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const offsetLeft = impl_VisualViewport.offsetLeft;
     pub const offsetTop = impl_VisualViewport.offsetTop;
     pub const pageLeft = impl_VisualViewport.pageLeft;
@@ -38413,11 +35478,6 @@ pub const WGSLLanguageFeatures = struct {
     pub fn object(this: WGSLLanguageFeatures) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WGSLLanguageFeatures, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://w3c.github.io/screen-wake-lock/#dom-wakelock
@@ -38436,11 +35496,6 @@ pub const WakeLock = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WakeLock) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WakeLock, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const request = impl_WakeLock.request;
 };
@@ -38461,11 +35516,6 @@ pub const WakeLockSentinel = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WakeLockSentinel) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WakeLockSentinel, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const released = impl_WakeLockSentinel.released;
     pub const @"type" = impl_WakeLockSentinel.@"type";
@@ -38492,11 +35542,6 @@ pub const WaveShaperNode = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WaveShaperNode) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WaveShaperNode, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_WaveShaperNode.new;
     pub const curve = impl_WaveShaperNode.curve;
@@ -38542,11 +35587,6 @@ pub const WebGL2RenderingContext = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebGL2RenderingContext) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGL2RenderingContext, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const DEPTH_BUFFER_BIT: u32 = 0x00000100;
     pub const STENCIL_BUFFER_BIT: u32 = 0x00000400;
@@ -39382,11 +36422,6 @@ pub const WebGLActiveInfo = struct {
     pub fn object(this: WebGLActiveInfo) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLActiveInfo, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const size = impl_WebGLActiveInfo.size;
     pub const @"type" = impl_WebGLActiveInfo.@"type";
     pub const name = impl_WebGLActiveInfo.name;
@@ -39409,11 +36444,6 @@ pub const WebGLBuffer = struct {
     pub fn object(this: WebGLBuffer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLBuffer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
 };
@@ -39434,11 +36464,6 @@ pub const WebGLContextEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebGLContextEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLContextEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_WebGLContextEvent.new;
     pub const statusMessage = impl_WebGLContextEvent.statusMessage;
@@ -39485,11 +36510,6 @@ pub const WebGLFramebuffer = struct {
     pub fn object(this: WebGLFramebuffer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLFramebuffer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
 };
@@ -39510,11 +36530,6 @@ pub const WebGLObject = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebGLObject) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLObject, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
@@ -39537,11 +36552,6 @@ pub const WebGLProgram = struct {
     pub fn object(this: WebGLProgram) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLProgram, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
 };
@@ -39562,11 +36572,6 @@ pub const WebGLQuery = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebGLQuery) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLQuery, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
@@ -39589,11 +36594,6 @@ pub const WebGLRenderbuffer = struct {
     pub fn object(this: WebGLRenderbuffer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLRenderbuffer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
 };
@@ -39614,11 +36614,6 @@ pub const WebGLRenderingContext = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebGLRenderingContext) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLRenderingContext, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const DEPTH_BUFFER_BIT: u32 = 0x00000100;
     pub const STENCIL_BUFFER_BIT: u32 = 0x00000400;
@@ -40085,11 +37080,6 @@ pub const WebGLSampler = struct {
     pub fn object(this: WebGLSampler) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLSampler, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
 };
@@ -40111,11 +37101,6 @@ pub const WebGLShader = struct {
     pub fn object(this: WebGLShader) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLShader, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
 };
@@ -40136,11 +37121,6 @@ pub const WebGLShaderPrecisionFormat = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebGLShaderPrecisionFormat) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLShaderPrecisionFormat, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const rangeMin = impl_WebGLShaderPrecisionFormat.rangeMin;
     pub const rangeMax = impl_WebGLShaderPrecisionFormat.rangeMax;
@@ -40164,11 +37144,6 @@ pub const WebGLSync = struct {
     pub fn object(this: WebGLSync) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLSync, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
 };
@@ -40189,11 +37164,6 @@ pub const WebGLTexture = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebGLTexture) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLTexture, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
@@ -40216,11 +37186,6 @@ pub const WebGLTransformFeedback = struct {
     pub fn object(this: WebGLTransformFeedback) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLTransformFeedback, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
 };
@@ -40242,11 +37207,6 @@ pub const WebGLUniformLocation = struct {
     pub fn object(this: WebGLUniformLocation) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLUniformLocation, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
 };
 
 /// https://registry.khronos.org/webgl/specs/latest/2.0/#WebGLVertexArrayObject
@@ -40265,11 +37225,6 @@ pub const WebGLVertexArrayObject = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebGLVertexArrayObject) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebGLVertexArrayObject, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const label = impl_WebGLObject.label;
     pub const setLabel = impl_WebGLObject.@"label=";
@@ -40291,11 +37246,6 @@ pub const WebSocket = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WebSocket) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WebSocket, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_WebSocket.new;
     pub const url = impl_WebSocket.url;
@@ -40332,11 +37282,6 @@ pub const WheelEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WheelEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WheelEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_WheelEvent.new;
     pub const DOM_DELTA_PIXEL: u32 = 0x00;
@@ -40417,11 +37362,6 @@ pub const Window = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: Window) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Window, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const window = impl_Window.window;
     pub const self = impl_Window.self;
@@ -40551,11 +37491,6 @@ pub const Worker = struct {
     pub fn object(this: Worker) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Worker, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_Worker.new;
     pub const terminate = impl_Worker.terminate;
     pub const postMessage = impl_Worker.postMessage;
@@ -40582,11 +37517,6 @@ pub const Worklet = struct {
     pub fn object(this: Worklet) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: Worklet, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const addModule = impl_Worklet.addModule;
 };
 
@@ -40606,11 +37536,6 @@ pub const WritableStream = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WritableStream) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WritableStream, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_WritableStream.new;
     pub const locked = impl_WritableStream.locked;
@@ -40636,11 +37561,6 @@ pub const WritableStreamDefaultController = struct {
     pub fn object(this: WritableStreamDefaultController) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WritableStreamDefaultController, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const signal = impl_WritableStreamDefaultController.signal;
     pub const @"error" = impl_WritableStreamDefaultController.@"error";
 };
@@ -40661,11 +37581,6 @@ pub const WritableStreamDefaultWriter = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: WritableStreamDefaultWriter) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: WritableStreamDefaultWriter, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_WritableStreamDefaultWriter.new;
     pub const closed = impl_WritableStreamDefaultWriter.closed;
@@ -40693,11 +37608,6 @@ pub const XMLDocument = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XMLDocument) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XMLDocument, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_Document.new;
     pub const implementation = impl_Document.implementation;
@@ -40896,11 +37806,6 @@ pub const XMLHttpRequest = struct {
     pub fn object(this: XMLHttpRequest) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XMLHttpRequest, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_XMLHttpRequest.new;
     pub const UNSENT: u16 = 0;
     pub const OPENED: u16 = 1;
@@ -40951,11 +37856,6 @@ pub const XMLHttpRequestEventTarget = struct {
     pub fn object(this: XMLHttpRequestEventTarget) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XMLHttpRequestEventTarget, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_EventTarget.new;
     pub const addEventListener = impl_EventTarget.addEventListener;
     pub const removeEventListener = impl_EventTarget.removeEventListener;
@@ -40978,11 +37878,6 @@ pub const XMLHttpRequestUpload = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XMLHttpRequestUpload) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XMLHttpRequestUpload, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_EventTarget.new;
     pub const addEventListener = impl_EventTarget.addEventListener;
@@ -41007,11 +37902,6 @@ pub const XMLSerializer = struct {
     pub fn object(this: XMLSerializer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XMLSerializer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_XMLSerializer.new;
     pub const serializeToString = impl_XMLSerializer.serializeToString;
 };
@@ -41032,11 +37922,6 @@ pub const XPathEvaluator = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XPathEvaluator) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XPathEvaluator, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_XPathEvaluator.new;
     pub const createExpression = impl_XPathEvaluatorBase.createExpression;
@@ -41061,11 +37946,6 @@ pub const XPathExpression = struct {
     pub fn object(this: XPathExpression) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XPathExpression, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const evaluate = impl_XPathExpression.evaluate;
 };
 
@@ -41085,11 +37965,6 @@ pub const XPathResult = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XPathResult) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XPathResult, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const ANY_TYPE: u16 = 0;
     pub const NUMBER_TYPE: u16 = 1;
@@ -41129,11 +38004,6 @@ pub const XRBoundedReferenceSpace = struct {
     pub fn object(this: XRBoundedReferenceSpace) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRBoundedReferenceSpace, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const boundsGeometry = impl_XRBoundedReferenceSpace.boundsGeometry;
     pub const getOffsetReferenceSpace = impl_XRReferenceSpace.getOffsetReferenceSpace;
     pub const new = impl_EventTarget.new;
@@ -41159,11 +38029,6 @@ pub const XRFrame = struct {
     pub fn object(this: XRFrame) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRFrame, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const session = impl_XRFrame.session;
     pub const predictedDisplayTime = impl_XRFrame.predictedDisplayTime;
     pub const getViewerPose = impl_XRFrame.getViewerPose;
@@ -41186,11 +38051,6 @@ pub const XRInputSource = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRInputSource) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRInputSource, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const handedness = impl_XRInputSource.handedness;
     pub const targetRayMode = impl_XRInputSource.targetRayMode;
@@ -41217,11 +38077,6 @@ pub const XRInputSourceArray = struct {
     pub fn object(this: XRInputSourceArray) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRInputSourceArray, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const length = impl_XRInputSourceArray.length;
 };
 
@@ -41241,11 +38096,6 @@ pub const XRInputSourceEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRInputSourceEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRInputSourceEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_XRInputSourceEvent.new;
     pub const frame = impl_XRInputSourceEvent.frame;
@@ -41292,11 +38142,6 @@ pub const XRInputSourcesChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRInputSourcesChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRInputSourcesChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_XRInputSourcesChangeEvent.new;
     pub const session = impl_XRInputSourcesChangeEvent.session;
@@ -41345,11 +38190,6 @@ pub const XRLayer = struct {
     pub fn object(this: XRLayer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRLayer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_EventTarget.new;
     pub const addEventListener = impl_EventTarget.addEventListener;
     pub const removeEventListener = impl_EventTarget.removeEventListener;
@@ -41372,11 +38212,6 @@ pub const XRPermissionStatus = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRPermissionStatus) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRPermissionStatus, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const granted = impl_XRPermissionStatus.granted;
     pub const setGranted = impl_XRPermissionStatus.@"granted=";
@@ -41405,11 +38240,6 @@ pub const XRPose = struct {
     pub fn object(this: XRPose) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRPose, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const transform = impl_XRPose.transform;
     pub const linearVelocity = impl_XRPose.linearVelocity;
     pub const angularVelocity = impl_XRPose.angularVelocity;
@@ -41432,11 +38262,6 @@ pub const XRReferenceSpace = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRReferenceSpace) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRReferenceSpace, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const getOffsetReferenceSpace = impl_XRReferenceSpace.getOffsetReferenceSpace;
     pub const new = impl_EventTarget.new;
@@ -41461,11 +38286,6 @@ pub const XRReferenceSpaceEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRReferenceSpaceEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRReferenceSpaceEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_XRReferenceSpaceEvent.new;
     pub const referenceSpace = impl_XRReferenceSpaceEvent.referenceSpace;
@@ -41513,11 +38333,6 @@ pub const XRRenderState = struct {
     pub fn object(this: XRRenderState) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRRenderState, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const depthNear = impl_XRRenderState.depthNear;
     pub const depthFar = impl_XRRenderState.depthFar;
     pub const passthroughFullyObscured = impl_XRRenderState.passthroughFullyObscured;
@@ -41542,11 +38357,6 @@ pub const XRRigidTransform = struct {
     pub fn object(this: XRRigidTransform) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRRigidTransform, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_XRRigidTransform.new;
     pub const position = impl_XRRigidTransform.position;
     pub const orientation = impl_XRRigidTransform.orientation;
@@ -41570,11 +38380,6 @@ pub const XRSession = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRSession) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRSession, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const visibilityState = impl_XRSession.visibilityState;
     pub const frameRate = impl_XRSession.frameRate;
@@ -41612,11 +38417,6 @@ pub const XRSessionEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRSessionEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRSessionEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_XRSessionEvent.new;
     pub const session = impl_XRSessionEvent.session;
@@ -41663,11 +38463,6 @@ pub const XRSpace = struct {
     pub fn object(this: XRSpace) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRSpace, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_EventTarget.new;
     pub const addEventListener = impl_EventTarget.addEventListener;
     pub const removeEventListener = impl_EventTarget.removeEventListener;
@@ -41690,11 +38485,6 @@ pub const XRSystem = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRSystem) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRSystem, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const isSessionSupported = impl_XRSystem.isSessionSupported;
     pub const requestSession = impl_XRSystem.requestSession;
@@ -41721,11 +38511,6 @@ pub const XRView = struct {
     pub fn object(this: XRView) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRView, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const eye = impl_XRView.eye;
     pub const index = impl_XRView.index;
     pub const recommendedViewportScale = impl_XRView.recommendedViewportScale;
@@ -41751,11 +38536,6 @@ pub const XRViewerPose = struct {
     pub fn object(this: XRViewerPose) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRViewerPose, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const views = impl_XRViewerPose.views;
     pub const transform = impl_XRPose.transform;
     pub const linearVelocity = impl_XRPose.linearVelocity;
@@ -41780,11 +38560,6 @@ pub const XRViewport = struct {
     pub fn object(this: XRViewport) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRViewport, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const x = impl_XRViewport.x;
     pub const y = impl_XRViewport.y;
     pub const width = impl_XRViewport.width;
@@ -41807,11 +38582,6 @@ pub const XRVisibilityMaskChangeEvent = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XRVisibilityMaskChangeEvent) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRVisibilityMaskChangeEvent, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_XRVisibilityMaskChangeEvent.new;
     pub const session = impl_XRVisibilityMaskChangeEvent.session;
@@ -41862,11 +38632,6 @@ pub const XRWebGLLayer = struct {
     pub fn object(this: XRWebGLLayer) js.Object {
         return .{ .value = this.h };
     }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XRWebGLLayer, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
-    }
     pub const new = impl_XRWebGLLayer.new;
     pub const antialias = impl_XRWebGLLayer.antialias;
     pub const ignoreDepthValues = impl_XRWebGLLayer.ignoreDepthValues;
@@ -41898,11 +38663,6 @@ pub const XSLTProcessor = struct {
     /// Dynamic access for members not covered here.
     pub fn object(this: XSLTProcessor) js.Object {
         return .{ .value = this.h };
-    }
-
-    /// Inside a dictionary argument, stands for this object.
-    pub fn jsonStringify(this: XSLTProcessor, jw: anytype) !void {
-        try this.h.jsonStringify(jw);
     }
     pub const new = impl_XSLTProcessor.new;
     pub const importStylesheet = impl_XSLTProcessor.importStylesheet;
