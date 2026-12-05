@@ -5,6 +5,8 @@ const Ai = @import("../Ai.zig");
 const http = @import("../http.zig");
 const api = @import("api.zig");
 
+const log = std.log.scoped(.ai);
+
 io: std.Io,
 api_key: ?[]const u8 = null,
 base_url: []const u8 = default_base_url,
@@ -30,7 +32,7 @@ const version = "2023-06-01";
 const default_max_tokens = 4096;
 
 pub fn ai(p: *Anthropic) Ai {
-    return .{ .gen = .{ .userdata = p, .vtable = &.{
+    return .{ .gen = .{ .userdata = p, .provider = "anthropic", .base_url = p.base_url, .default_model = &p.model, .vtable = &.{
         .text = &text,
         .stream = &stream,
         .image = &image,
@@ -137,7 +139,7 @@ fn parseEvent(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai.Erro
             if (event.usage) |u| s.usage.output_tokens = u.output_tokens;
         },
         .@"error" => {
-            std.log.scoped(.zx_ai).warn("stream error: {s}", .{data});
+            log.err("stream error: {s}", .{data});
             return error.ApiError;
         },
     }

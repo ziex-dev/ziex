@@ -37,6 +37,142 @@ test "provider > type by tag" {
     try std.testing.expect(Ai.Provider.anthropic.Type() == Ai.Anthropic);
 }
 
+// --- Telemetry --- //
+
+const Spy = struct {
+    var ended: usize = 0;
+    var buf: [512]u8 = undefined;
+    var len: usize = 0;
+
+    fn telemetry() zx.Telemetry {
+        ended = 0;
+        len = 0;
+        return .{ .vtable = &.{ .enabled = &enabled, .end = &end } };
+    }
+
+    fn enabled(_: ?*anyopaque, _: []const u8, _: zx.Telemetry.Kind) bool {
+        return true;
+    }
+
+    fn end(_: ?*anyopaque, span: *const zx.Telemetry.Span) void {
+        ended += 1;
+        var w = std.Io.Writer.fixed(&buf);
+        const line: zx.Telemetry.Console.Line = .{ .span = span, .options = .{ .ai = true } };
+        line.format(&w) catch unreachable;
+        len = w.end;
+    }
+
+    fn expect(rest: []const u8) !void {
+        try std.testing.expectEqual(@as(usize, 1), ended);
+        const line = buf[0..len];
+        try std.testing.expect(std.mem.startsWith(u8, line, "ai: "));
+        try std.testing.expectEqualStrings(rest, line[std.mem.find(u8, line, "ms ").? + 3 ..]);
+    }
+};
+
+test "telemetry > only the host of the base url is recorded" {
+    var ai = Ai.failing;
+    ai.gen.base_url = "https://user:secret@api.groq.com/openai/v1?key=secret";
+
+    try std.testing.expectError(error.Unavailable, ai.traced(Spy.telemetry().trace(io)).gen.text(gpa, .{ .prompt = "hi" }));
+    try Spy.expect("chat @api.groq.com error=Unavailable");
+}
+
+test "telemetry > text records one span" {
+    try withServer(struct {
+        fn run(base: []const u8) !void {
+            var buf: [96]u8 = undefined;
+            var openai: Ai.OpenAi = .{ .io = io, .api_key = "test-key", .base_url = join(&buf, base, "/openai"), .model = "gpt-test" };
+
+            const res = try openai.ai().traced(Spy.telemetry().trace(io)).gen.text(gpa, .{ .prompt = "hello" });
+            defer res.deinit(gpa);
+            try Spy.expect("chat openai gpt-test @127.0.0.1 tokens=1/2 finish=stop");
+        }
+    }.run);
+}
+
+test "telemetry > failed call records the error" {
+    try withServer(struct {
+        fn run(base: []const u8) !void {
+            var buf: [96]u8 = undefined;
+            var openai: Ai.OpenAi = .{ .io = io, .api_key = "nope", .base_url = join(&buf, base, "/openai"), .model = "gpt-test" };
+            const ai = openai.ai().traced(Spy.telemetry().trace(io));
+
+            try std.testing.expectError(error.Unauthorized, ai.gen.stream(gpa, .{ .prompt = "hi" }));
+            try Spy.expect("chat openai gpt-test @127.0.0.1 stream error=Unauthorized");
+        }
+    }.run);
+}
+
+test "telemetry > stream span ends once when the stream completes" {
+    try withServer(struct {
+        fn run(base: []const u8) !void {
+            var buf: [96]u8 = undefined;
+            const url = try gpa.dupe(u8, join(&buf, base, "/openai"));
+            var openai: Ai.OpenAi = .{ .io = io, .api_key = "test-key", .base_url = url };
+            const model = try gpa.dupe(u8, "gpt-test");
+
+            const stream = try openai.ai().traced(Spy.telemetry().trace(io)).gen.stream(gpa, .{ .model = model, .prompt = "hello" });
+            gpa.free(model);
+            gpa.free(url);
+            const text = try stream.interface.allocRemaining(gpa, .unlimited);
+            defer gpa.free(text);
+            stream.deinit();
+            try Spy.expect("chat openai gpt-test @127.0.0.1 stream tokens=1/2 finish=stop");
+        }
+    }.run);
+}
+
+test "telemetry > stream span records a mid-stream error" {
+    try withServer(struct {
+        fn run(base: []const u8) !void {
+            var buf: [96]u8 = undefined;
+            var openai: Ai.OpenAi = .{ .io = io, .api_key = "test-key", .base_url = join(&buf, base, "/openai"), .model = "gpt-error" };
+
+            const stream = try openai.ai().traced(Spy.telemetry().trace(io)).gen.stream(gpa, .{ .prompt = "hi" });
+            try std.testing.expectError(error.ReadFailed, stream.interface.allocRemaining(gpa, .unlimited));
+            stream.deinit();
+            try Spy.expect("chat openai gpt-error @127.0.0.1 stream error=ApiError");
+        }
+    }.run);
+}
+
+test "telemetry > image calls use the image model" {
+    try withServer(struct {
+        fn run(base: []const u8) !void {
+            var buf: [96]u8 = undefined;
+            var openai: Ai.OpenAi = .{ .io = io, .api_key = "test-key", .base_url = join(&buf, base, "/openai") };
+            const ai = openai.ai().traced(Spy.telemetry().trace(io));
+            // Set after `ai()`: the span must name the model the request uses.
+            openai.image_model = "gpt-image-1";
+
+            const img = try ai.gen.image(gpa, .{ .prompt = "a red fox" });
+            defer img.deinit(gpa);
+            try Spy.expect("generate_content openai gpt-image-1 @127.0.0.1");
+
+            Spy.ended = 0;
+            const stream = try ai.gen.streamImage(gpa, .{ .prompt = "a red fox" });
+            while (try stream.next()) |_| {}
+            stream.deinit();
+            try Spy.expect("generate_content openai gpt-image-1 @127.0.0.1 stream tokens=3/7 finish=stop");
+        }
+    }.run);
+}
+
+test "telemetry > closing a stream early ends its span as cancelled" {
+    try withServer(struct {
+        fn run(base: []const u8) !void {
+            var buf: [96]u8 = undefined;
+            var anthropic: Ai.Anthropic = .{ .io = io, .api_key = "test-key", .base_url = join(&buf, base, "/anthropic"), .model = "claude-test" };
+
+            const stream = try anthropic.ai().traced(Spy.telemetry().trace(io)).gen.stream(gpa, .{ .prompt = "hi" });
+            _ = try stream.next();
+            stream.deinit();
+            try Spy.expect("chat anthropic claude-test @127.0.0.1 stream tokens=3/1 cancelled");
+        }
+    }.run);
+}
+
 // --- OpenAI --- //
 
 test "openai > text with system and prompt" {

@@ -30,7 +30,7 @@ pub const env = struct {
 };
 
 pub fn ai(p: *OpenAi) Ai {
-    return .{ .gen = .{ .userdata = p, .vtable = &.{
+    return .{ .gen = .{ .userdata = p, .provider = "openai", .base_url = p.base_url, .default_model = &p.model, .default_image_model = &p.image_model, .vtable = &.{
         .text = &text,
         .stream = &stream,
         .image = &image,

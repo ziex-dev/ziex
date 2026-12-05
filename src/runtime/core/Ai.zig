@@ -2,6 +2,8 @@ const Ai = @This();
 
 const std = @import("std");
 const http = @import("http.zig");
+const Spans = @import("Ai/Spans.zig");
+const Telemetry = @import("Telemetry.zig");
 
 gen: Gen,
 
@@ -41,22 +43,69 @@ pub const VTable = struct {
 pub const Gen = struct {
     userdata: ?*anyopaque = null,
     vtable: *const VTable,
+    provider: ?[]const u8 = null,
+    base_url: ?[]const u8 = null,
+    default_model: ?*const ?[]const u8 = null,
+    default_image_model: ?*const ?[]const u8 = null,
+    trace: ?Telemetry.Trace = null,
 
     pub fn text(g: Gen, gpa: std.mem.Allocator, options: Text.Options) Error!Text {
-        return g.vtable.text(g.userdata, gpa, options);
+        var span = g.chatSpan(options, false);
+        const result = g.vtable.text(g.userdata, gpa, options) catch |err| {
+            Spans.finish(&span, .{ .err = err });
+            return err;
+        };
+        Spans.finish(&span, .{ .reason = result.finish, .usage = result.usage });
+        return result;
     }
 
     pub fn stream(g: Gen, gpa: std.mem.Allocator, options: Text.Options) Error!*Stream {
-        return g.vtable.stream(g.userdata, gpa, options);
+        var span = g.chatSpan(options, true);
+        const result = g.vtable.stream(g.userdata, gpa, options) catch |err| {
+            Spans.finish(&span, .{ .err = err });
+            return err;
+        };
+        result.attachSpan(span, modelName(options.model, g.default_model));
+        return result;
     }
 
     pub fn image(g: Gen, gpa: std.mem.Allocator, options: Image.Options) Error!Image {
-        return g.vtable.image(g.userdata, gpa, options);
+        var span = g.imageSpan(options, false);
+        const result = g.vtable.image(g.userdata, gpa, options) catch |err| {
+            Spans.finish(&span, .{ .err = err });
+            return err;
+        };
+        Spans.finish(&span, .{});
+        return result;
     }
 
     // Yields `.image` events from `Stream.next`: partial previews, then the final image.
     pub fn streamImage(g: Gen, gpa: std.mem.Allocator, options: Image.Options) Error!*Stream {
-        return g.vtable.streamImage(g.userdata, gpa, options);
+        var span = g.imageSpan(options, true);
+        const result = g.vtable.streamImage(g.userdata, gpa, options) catch |err| {
+            Spans.finish(&span, .{ .err = err });
+            return err;
+        };
+        result.attachSpan(span, modelName(options.model, g.default_image_model));
+        return result;
+    }
+
+    fn modelName(requested: ?[]const u8, default: ?*const ?[]const u8) ?[]const u8 {
+        return requested orelse if (default) |d| d.* else null;
+    }
+
+    fn chatSpan(g: Gen, options: Text.Options, streaming: bool) Telemetry.Span {
+        var span = Spans.start(g, .chat, modelName(options.model, g.default_model));
+        span.set("gen_ai.request.max_tokens", options.max_tokens);
+        span.set("gen_ai.request.temperature", options.temperature);
+        span.set("zx.ai.stream", streaming);
+        return span;
+    }
+
+    fn imageSpan(g: Gen, options: Image.Options, streaming: bool) Telemetry.Span {
+        var span = Spans.start(g, .generate_content, modelName(options.model, g.default_image_model));
+        span.set("zx.ai.stream", streaming);
+        return span;
     }
 
     pub const failing: Gen = .{ .vtable = &.{
@@ -68,6 +117,12 @@ pub const Gen = struct {
 };
 
 pub const failing: Ai = .{ .gen = .failing };
+
+pub fn traced(self: Ai, trace: Telemetry.Trace) Ai {
+    var copy = self;
+    copy.gen.trace = trace;
+    return copy;
+}
 
 pub const Message = struct {
     role: Role,

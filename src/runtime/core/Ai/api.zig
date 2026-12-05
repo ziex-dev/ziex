@@ -2,6 +2,8 @@ const std = @import("std");
 const Ai = @import("../Ai.zig");
 const http = @import("../http.zig");
 
+const log = std.log.scoped(.ai);
+
 pub fn model(explicit: ?[]const u8, default: ?[]const u8) Ai.Error![]const u8 {
     return explicit orelse default orelse error.MissingModel;
 }
@@ -43,7 +45,7 @@ pub fn get(io: std.Io, gpa: std.mem.Allocator, url: []const u8) Ai.Error![]u8 {
 pub fn check(status: http.Status, url: []const u8, body: []const u8) Ai.Error!void {
     if (status.class() == .success) return;
 
-    std.log.scoped(.zx_ai).warn("{d} {s}: {s}", .{ @backingInt(status), url, body });
+    log.err("{d} {s}: {s}", .{ @backingInt(status), url, body });
     return switch (status) {
         .unauthorized, .forbidden => error.Unauthorized,
         .too_many_requests => error.RateLimited,

@@ -4,6 +4,8 @@ const std = @import("std");
 const Ai = @import("../Ai.zig");
 const http = @import("../http.zig");
 const api = @import("api.zig");
+const Spans = @import("Spans.zig");
+const Telemetry = @import("../Telemetry.zig");
 
 // Text deltas only; read `next` for images. `err` holds the cause when it
 // fails with `error.ReadFailed`.
@@ -22,6 +24,9 @@ body: *http.Client.Body = undefined,
 delta: []const u8 = "",
 done: bool = false,
 buffer: [1024]u8 = undefined,
+span: ?Telemetry.Span = null,
+span_model: []const u8 = "",
+span_host: []const u8 = "",
 
 // Slices stay valid until the next call to `next`.
 pub const Event = union(enum) {
@@ -62,7 +67,26 @@ pub fn open(io: std.Io, gpa: std.mem.Allocator, url: []const u8, headers: []cons
     return s;
 }
 
+pub fn attachSpan(s: *Stream, span: Telemetry.Span, model: ?[]const u8) void {
+    if (!span.recording()) return;
+    s.span = span;
+    if (model) |m| {
+        s.span_model = s.gpa.dupe(u8, m) catch "";
+        s.span.?.set("gen_ai.request.model", s.span_model);
+    }
+    if (s.span.?.get("server.address")) |host| {
+        s.span_host = s.gpa.dupe(u8, host.string) catch "";
+        s.span.?.set("server.address", s.span_host);
+    }
+}
+
 pub fn deinit(s: *Stream) void {
+    if (s.span) |*span| {
+        span.set("zx.ai.cancelled", true);
+        Spans.finish(span, .{ .usage = s.usage });
+    }
+    s.gpa.free(s.span_model);
+    s.gpa.free(s.span_host);
     s.body.close();
     s.client.deinit();
     s.line.deinit();
@@ -74,6 +98,7 @@ pub fn deinit(s: *Stream) void {
 pub fn next(s: *Stream) Ai.Error!?Event {
     return s.nextEvent() catch |err| {
         s.err = err;
+        if (s.span) |*span| Spans.finish(span, .{ .usage = s.usage, .err = err });
         return err;
     };
 }
@@ -120,5 +145,6 @@ fn nextEvent(s: *Stream) Ai.Error!?Event {
         return event;
     }
     s.done = true;
+    if (s.span) |*span| Spans.finish(span, .{ .reason = s.finish, .usage = s.usage });
     return null;
 }
