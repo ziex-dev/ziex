@@ -351,8 +351,14 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
                 if (os == .wasi) try initDb(alloc, inita, null);
             }
 
-            // Feature ==> zx.kv (wasm backend)
-            if (comptime wasm_kv_enabled) {
+            // Feature ==> zx.kv: files in the data dir on plain WASI, else the host's binding.
+            if (comptime wasm_kv_enabled and os == .wasi and Wasm.Host.stdio) {
+                const kv_subdir = try std.Io.Dir.path.join(alloc, &.{ datadir, "kv" });
+                kv_fs = .{ .io = inita.io, .subdir = kv_subdir };
+                kv = kv_fs.kv();
+                zx.kv = kv;
+                resolved.kv_subdir = kv_subdir;
+            } else if (comptime wasm_kv_enabled) {
                 var kv_wasm = zx.Kv.Wasm{};
                 zx.kv = kv_wasm.kv();
             }

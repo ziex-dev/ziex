@@ -1,163 +1,239 @@
 // spec: playground test plan
-import { test, expect } from '@playwright/test';
+import { test, expect, type FrameLocator, type Locator, type Page } from '@playwright/test';
 import { skipOnRemoteStatic } from '../../helpers/env';
 
+// The playground builds an app (server + client wasm) in the browser: runs take a while.
+const runTimeout = 180_000;
+
+async function openPlayground(page: Page): Promise<Locator> {
+  await page.goto('/playground');
+  const run = page.getByRole('button', { name: 'Run' });
+  await expect(run).toBeEnabled({ timeout: 60_000 });
+  return run;
+}
+
+async function pickTemplate(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Select template' }).click();
+  await page.getByRole('option', { name, exact: true }).click();
+}
+
+const preview = (page: Page): FrameLocator => page.frameLocator('iframe');
+const terminal = (page: Page) => page.getByRole('log', { name: 'Terminal' });
+
+// The panel starts collapsed (a failed run opens it).
+async function openTerminal(page: Page) {
+  if (!(await terminal(page).isVisible())) await page.getByRole('button', { name: 'Toggle panel', exact: true }).click();
+  await expect(terminal(page)).toBeVisible();
+}
+
+// Clicks until the island in the preview reacts: handlers attach once it hydrates.
+async function clickUntil(target: Locator, done: Locator) {
+  await expect(async () => {
+    await target.click();
+    await expect(done).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+}
 
 test.describe('Ziex Playground', () => {
-  test.describe.configure({ timeout: 180_000 });
+  test.describe.configure({ timeout: 300_000 });
+
   test('Page Load & Initial State', async ({ page }) => {
-    await page.goto('/playground');
-    await expect(page.getByRole('button', { name: 'Run' })).toBeVisible();
+    await openPlayground(page);
     if (!skipOnRemoteStatic) {
       await expect(page.getByRole('button', { name: 'Format file' })).toBeVisible();
-      await expect(page.getByRole('tab', { name: 'Output' })).toBeVisible();
+      await expect(page.getByText('Terminal', { exact: true })).toBeVisible();
     }
     await expect(page.getByRole('button', { name: /Share/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Playground\.zx/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /style\.css/ })).toBeVisible();
-    const runButton = page.getByRole('button', { name: 'Run' });
-    await runButton.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => {
-      const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Run');
-      return btn && !btn.disabled;
-    });
-    await runButton.click();
-    await page.waitForTimeout(2000);
-    const previewFrame = page.frameLocator('iframe');
-    await expect(previewFrame.getByRole('heading', { name: /Ziex Playground/ })).toBeVisible({ timeout: 120_000 });
+    // The default App template.
+    await expect(page.getByRole('button', { name: /^app\/pages\/page\.zx/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^app\/pages\/layout\.zx/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^app\/routes\/api\/route\.zig/ })).toBeVisible();
   });
 
-  // App mode compiles SSR + client wasm against playground stubs; catches stub drift.
-  test('App Mode Run', async ({ page }) => {
-    await page.goto('/playground');
-    const runButton = page.getByRole('button', { name: 'Run' });
-    await expect(runButton).toBeEnabled({ timeout: 60_000 });
-    const appToggle = page.getByRole('button', { name: 'App mode' });
-    if ((await appToggle.getAttribute('aria-pressed')) !== 'true') await appToggle.click();
-    await expect(appToggle).toHaveAttribute('aria-pressed', 'true');
-    await expect(runButton).toBeEnabled();
-    await runButton.click();
-    const previewFrame = page.frameLocator('iframe');
-    await expect(previewFrame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: 180_000 });
-    await expect(page.getByText(/compile failed|error:/i)).toHaveCount(0);
-    const counter = previewFrame.getByRole('button', { name: /Count: 0/ });
-    await counter.click();
-    await expect(previewFrame.getByRole('button', { name: /Count: 1/ })).toBeVisible({ timeout: 30_000 });
+  // Builds server and client wasm against the playground stubs; catches stub drift.
+  test('Default App Run', async ({ page }) => {
+    const run = await openPlayground(page);
+    await run.click();
+    const frame = preview(page);
+    await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: runTimeout });
+    await openTerminal(page);
+    await expect(terminal(page)).toContainText('$ zx dev');
+    await expect(terminal(page)).toContainText(/GET \/ 200/);
+    await expect(terminal(page)).not.toContainText(/error:/i);
+
+    await clickUntil(frame.getByRole('button', { name: /Count: 0/ }), frame.getByRole('button', { name: /Count: [1-9]/ }));
+  });
+
+  test('Links in the preview navigate', async ({ page }) => {
+    const run = await openPlayground(page);
+    await run.click();
+    const frame = preview(page);
+    await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: runTimeout });
+    await frame.getByRole('link', { name: 'About' }).click();
+    await expect(frame.getByRole('heading', { name: 'About' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('textbox', { name: 'Preview URL' })).toHaveValue('/about');
+    await openTerminal(page);
+    await expect(terminal(page)).toContainText(/GET \/about 200/);
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('Server action template', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Server action');
+    await run.click();
+    const frame = preview(page);
+    const name = frame.getByPlaceholder('Your name');
+    await expect(name).toBeVisible({ timeout: runTimeout });
+    await name.fill('Ann');
+    await frame.getByRole('button', { name: 'Send' }).click();
+    await openTerminal(page);
+    await expect(terminal(page)).toContainText('hello, Ann', { timeout: 30_000 });
+    await expect(terminal(page)).toContainText(/POST \/ 200/);
+  });
+
+  test('KV template keeps data across requests', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'KV');
+    await run.click();
+    const frame = preview(page);
+    await expect(frame.getByText('This page was visited 1 times.')).toBeVisible({ timeout: runTimeout });
+    await page.getByRole('button', { name: 'Reload' }).click();
+    await expect(frame.getByText('This page was visited 2 times.')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('Server event template', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Server event');
+    await run.click();
+    const frame = preview(page);
+    const counter = frame.getByRole('button', { name: /Count on the server: 0/ });
+    await expect(counter).toBeVisible({ timeout: runTimeout });
+    await clickUntil(counter, frame.getByRole('button', { name: /Count on the server: [1-9]/ }));
+    await openTerminal(page);
+    await expect(terminal(page)).toContainText('count: 1');
+  });
+
+  // No layout: the preview adds the client runtime itself. Client logs reach the Terminal.
+  test('Client events template', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Client events');
+    await run.click();
+    const frame = preview(page);
+    const button = frame.getByRole('button', { name: /Clicked 0/ });
+    await expect(button).toBeVisible({ timeout: runTimeout });
+    await clickUntil(button, frame.getByRole('button', { name: /Clicked [1-9]/ }));
+    await openTerminal(page);
+    await expect(terminal(page)).toContainText(/\[client\] info: click/);
+  });
+
+  test('New project starts from the App template', async ({ page }) => {
+    await openPlayground(page);
+    await page.getByRole('button', { name: 'Select template' }).click();
+    page.once('dialog', (dialog) => void dialog.accept('My App'));
+    await page.getByRole('button', { name: 'New project…' }).click();
+    await expect(page.getByRole('button', { name: 'Select template' })).toHaveText('my-app');
+    await expect(page.getByRole('button', { name: /^app\/pages\/page\.zx/ })).toBeVisible();
+  });
+
+  test('Transpiled Zig view', async ({ page }) => {
+    await openPlayground(page);
+    await page.getByRole('button', { name: 'Playground settings' }).click();
+    await page.getByRole('checkbox', { name: /Show transpiled Zig/ }).check();
+    const zig = page.getByRole('button', { name: 'Zig', exact: true });
+    await expect(zig).toHaveAttribute('aria-pressed', 'true');
+    const view = page.getByLabel('Transpiled Zig', { exact: true });
+    await expect(view).toContainText('pub fn Page', { timeout: 60_000 });
+    await zig.click();
+    await expect(view).toHaveCount(0);
   });
 
   test('Edit Code and Run', async ({ page }) => {
-    await page.goto('/playground');
+    const run = await openPlayground(page);
     const editor = page.getByRole('textbox').first();
     await editor.click();
+    await editor.press('ControlOrMeta+End');
     await editor.type('\n// test comment');
-    const runButton = page.getByRole('button', { name: 'Run' });
-    await runButton.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => {
-      const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Run');
-      return btn && !btn.disabled;
-    });
-    await runButton.click();
-    await page.waitForTimeout(2000);
-    const previewFrame = page.frameLocator('iframe');
-    await expect(previewFrame.getByRole('heading', { name: /Ziex Playground/ })).toBeVisible({ timeout: 120_000 });
+    await run.click();
+    await expect(preview(page).getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: runTimeout });
   });
 
   test('Add New File', async ({ page }) => {
-    await page.goto('/playground');
-    // Static HTML includes the add-file button before the page wasm attaches its handler.
-    // Wait until Run is enabled so the module init (and addFile listener) has finished.
-    await expect(page.getByRole('button', { name: 'Run' })).toBeEnabled({ timeout: 60_000 });
-    // Handler must be registered before click; prompt() blocks click until accept/dismiss.
-    page.once('dialog', dialog => {
-      void dialog.accept('test.zx');
-    });
+    await openPlayground(page);
+    // prompt() blocks the click until it's answered, so the handler goes first.
+    page.once('dialog', (dialog) => void dialog.accept('app/pages/test.zx'));
     await page.getByRole('button', { name: /Add new file/ }).click();
-    await expect(page.getByRole('button', { name: /test\.zx/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^app\/pages\/test\.zx/ })).toBeVisible();
   });
 
   test('Switch Between Files', async ({ page }) => {
-    await page.goto(`/playground`);
-    await page.getByRole('button', { name: /style\.css/ }).click();
-    await expect(page.getByRole('button', { name: /style\.css/ })).toBeVisible();
-    await page.getByRole('button', { name: /Playground\.zx/ }).click();
-    await expect(page.getByRole('button', { name: /Playground\.zx/ })).toBeVisible();
+    await openPlayground(page);
+    await page.getByRole('button', { name: /^app\/pages\/about\/page\.zx/ }).click();
+    await expect(page.getByRole('button', { name: /^app\/pages\/about\/page\.zx/ })).toHaveClass(/pg-tab--active/);
+    await page.getByRole('button', { name: /^app\/pages\/page\.zx/ }).click();
+    await expect(page.getByRole('button', { name: /^app\/pages\/page\.zx/ })).toHaveClass(/pg-tab--active/);
   });
 
   test('Close File Tab', async ({ page }) => {
-    await page.goto(`/playground`);
-    const closeBtn = page.getByRole('button', { name: 'style.css Close tab' });
-    await closeBtn.click();
+    await openPlayground(page);
+    // The × inside the tab closes it; the rest of the tab selects it.
+    await page.getByRole('button', { name: /^app\/routes\/api\/route\.zig/ }).getByLabel('Close tab').click();
+    await expect(page.getByRole('button', { name: /^app\/routes\/api\/route\.zig/ })).toHaveCount(0);
   });
 
   test('Share Button', async ({ page }) => {
-    await page.goto(`/playground`);
-    const shareButton = page.getByRole('button', { name: /Share/ });
-    await shareButton.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => {
-      const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim().includes('Share'));
-      return btn && !btn.disabled;
-    });
-    await shareButton.click();
+    await openPlayground(page);
+    const share = page.getByRole('button', { name: /Share/ });
+    await expect(share).toBeEnabled();
+    await share.click();
   });
 
   test('Format Button', async ({ page }) => {
     test.skip(skipOnRemoteStatic, 'Format status-bar control may not be on static deploy yet');
-    await page.goto('/playground');
-    const formatButton = page.getByRole('button', { name: 'Format file' });
-    await formatButton.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => {
-      const btn = document.getElementById('pg-format-btn') as HTMLButtonElement | null;
-      return btn && !btn.disabled;
-    });
-    await formatButton.click();
-    await expect(page.getByText(/Formatted .*Playground\.zx/)).toBeVisible({ timeout: 120_000 });
+    await openPlayground(page);
+    const format = page.getByRole('button', { name: 'Format file' });
+    await expect(format).toBeEnabled();
+    await format.click();
+    await expect(page.getByText(/Formatted app\/pages\/page\.zx/)).toBeVisible({ timeout: 120_000 });
   });
 
-  test('Console Panel', async ({ page }) => {
-    test.skip(skipOnRemoteStatic, 'Console panel controls may not match static deploy UI yet');
-    await page.goto(`/playground`);
-    await page.getByRole('button', { name: 'Toggle panel', exact: true }).click();
+  test('Terminal Panel', async ({ page }) => {
+    test.skip(skipOnRemoteStatic, 'Terminal panel controls may not match static deploy UI yet');
+    await openPlayground(page);
+    await openTerminal(page);
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await expect(terminal(page)).toContainText('Build steps, requests and server logs appear here.');
   });
 
   test('Error Handling', async ({ page }) => {
-    await page.goto(`/playground`);
+    const run = await openPlayground(page);
     const editor = page.getByRole('textbox').first();
     await editor.click();
+    await editor.press('ControlOrMeta+End');
     await editor.type('\nthis is invalid code');
-    const runButton = page.getByRole('button', { name: 'Run' });
-    await runButton.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => {
-      const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Run');
-      return btn && !btn.disabled;
-    });
-    await runButton.click();
-    // The typed line itself says "invalid", so look in the output panel.
-    await expect(page.getByRole('log', { name: 'Output' })).toContainText(/error|invalid|failed/i, { timeout: 120_000 });
+    await run.click();
+    // The typed line itself says "invalid", so look in the terminal.
+    await expect(terminal(page)).toContainText(/error|failed/i, { timeout: runTimeout });
   });
 
   test('Keyboard Navigation', async ({ page }) => {
-    await page.goto(`/playground`);
+    await page.goto('/playground');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
   });
 
-  test('File Persistence (should reset to initial template)', async ({ page }) => {
-    await page.goto(`/playground`);
+  test('Files persist across reloads', async ({ page }) => {
+    await openPlayground(page);
     const editor = page.getByRole('textbox').first();
     await editor.click();
+    await editor.press('ControlOrMeta+End');
     await editor.type('\n// persist test');
-    await page.reload();
-    const runButton = page.getByRole('button', { name: 'Run' });
-    await runButton.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => {
-      const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Run');
-      return btn && !btn.disabled;
-    });
-    await runButton.click();
-    await page.waitForTimeout(2000);
-    const previewFrame = page.frameLocator('iframe');
-    await expect(previewFrame.getByRole('heading', { name: /Ziex Playground/ })).toBeVisible({ timeout: 120_000 });
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.getByRole('status')).toContainText('Saved', { timeout: 10_000 });
+    const run = await openPlayground(page);
+    await expect(page.getByRole('textbox').first()).toContainText('// persist test');
+    await run.click();
+    await expect(preview(page).getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: runTimeout });
   });
 });

@@ -16,7 +16,7 @@ const PageCache = @import("../../../server/PageCache.zig");
 const Router = zx.Router;
 const Conn = zx.http.Conn;
 const Capture = @import("Capture.zig");
-const Host = @import("Host.zig");
+pub const Host = @import("Host.zig");
 const HeaderEntry = zx.http.Conn.HeaderEntry;
 const Method = zx.server.Request.Method;
 
@@ -42,7 +42,7 @@ const vtable = Server.VTable{
 };
 
 fn start(_: ?*anyopaque) anyerror!void {
-    if (reuseRequested()) {
+    if (!Host.stdio and reuseRequested()) {
         // The host serves each request through `__zx_serve` on this initialized instance.
         ext.sys.park();
         return;
@@ -241,7 +241,11 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
                 try emitComponent(&ctx, &component);
             }
         },
-        .ws_upgraded => runWebSocket(&ctx, handlers.?, socket),
+        .ws_upgraded => if (Host.stdio) {
+            // A one-shot process has no connection to keep open.
+            conn.status = 501;
+            try sendBody(&ctx);
+        } else runWebSocket(&ctx, handlers.?, socket),
         .not_found => |nf| try sendComponentOrBody(&ctx, nf.component),
     }
 }
@@ -381,6 +385,7 @@ pub fn logFn(
     comptime format: []const u8,
     args: anytype,
 ) void {
+    if (Host.stdio) return std.log.defaultLog(level, scope, format, args);
     const prefix = if (scope == .default) "" else "(" ++ @tagName(scope) ++ ") ";
     const msg = std.heap.wasm_allocator.print(prefix ++ format, args) catch return;
     defer std.heap.wasm_allocator.free(msg);

@@ -1,0 +1,21 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena}>
+            <form action={greet}>
+                <input type="text" name="name" placeholder="Your name" required />
+                <button type="submit">Send</button>
+            </form>
+        </main>
+    );
+}
+
+// The form posts back to this page.
+pub const options: zx.PageOptions = .{ .methods = &.{ .GET, .POST } };
+
+// Runs on the server when the form is submitted.
+pub fn greet(a: zx.server.Action) void {
+    const data = a.data(struct { name: []const u8 });
+    zx.log.info("hello, {s}", .{data.name});
+}
+
+const zx = @import("zx");

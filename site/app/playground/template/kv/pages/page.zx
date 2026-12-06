@@ -1,0 +1,15 @@
+pub fn Page(ctx: zx.PageContext) !zx.Component {
+    // Kept with the project, across requests and reloads.
+    const seen = (try zx.kv.get(ctx.arena, "visits")) orelse "0";
+    const visits = (std.fmt.parseInt(u32, seen, 10) catch 0) + 1;
+    try zx.kv.put("visits", try ctx.arena.print("{d}", .{visits}), .{});
+
+    return (
+        <main @allocator={ctx.arena}>
+            <p>This page was visited {visits} times.</p>
+        </main>
+    );
+}
+
+const std = @import("std");
+const zx = @import("zx");

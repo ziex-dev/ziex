@@ -1,0 +1,24 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena}>
+            <Counter @client />
+        </main>
+    );
+}
+
+pub fn Counter(ctx: *zx.ComponentContext) zx.Component {
+    const count = ctx.state(i32, 0);
+    return (
+        <button @allocator={ctx.allocator} onclick={ctx.bind(increment)}>Count on the server: {count}</button>
+    );
+}
+
+// Runs on the server; the new state goes back to the browser.
+pub fn increment(e: *zx.server.Event.Stateful) void {
+    const count = e.state(i32);
+    const next = count.get() + 1;
+    count.set(next);
+    zx.log.info("count: {d}", .{next});
+}
+
+const zx = @import("zx");

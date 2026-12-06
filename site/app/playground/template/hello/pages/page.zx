@@ -1,6 +1,6 @@
-pub fn Playground(ctx: *zx.ComponentContext) zx.Component {
+pub fn Page(ctx: zx.PageContext) zx.Component {
     return (
-        <div @allocator={ctx.allocator}>
+        <main @allocator={ctx.arena}>
             <style>{@embedFile("style.css")}</style>
 
             <h1>Ziex Playground</h1>
@@ -8,7 +8,7 @@ pub fn Playground(ctx: *zx.ComponentContext) zx.Component {
             <p>Edit files and run your code!</p>
 
             {for ("Ziex") |c| (<i>{c}</i>)}
-        </div>
+        </main>
     );
 }
 

@@ -1,0 +1,63 @@
+// Renders each component `Playground.zx` exports that needs no props, as `<Name />` would.
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <main @allocator={ctx.arena}>
+            {components(ctx.arena)}
+        </main>
+    );
+}
+
+fn components(arena: zx.Allocator) []const zx.Component {
+    const names = comptime exported();
+    const out = arena.alloc(zx.Component, names.len) catch return &.{};
+    var x = zx.x.allocInit(arena, .{});
+    inline for (names, out) |name, *c| c.* = x.cmp(@field(playground, name), .{}, .{ .name = name }, .{});
+    return out;
+}
+
+// `pub fn`s that return a component and take no required props; handlers and helpers are left alone.
+fn exported() []const []const u8 {
+    var out: []const []const u8 = &.{};
+    for (@typeInfo(playground).@"struct".decl_names) |name| {
+        const info = @typeInfo(@TypeOf(@field(playground, name)));
+        if (info != .@"fn") continue;
+        const R = info.@"fn".return_type orelse continue;
+        const T = switch (@typeInfo(R)) {
+            .error_union => |eu| eu.payload,
+            .optional => |o| o.child,
+            else => R,
+        };
+        if (T == zx.Component and withoutProps(info.@"fn".param_types)) out = out ++ .{name};
+    }
+    return out;
+}
+
+// `()`, `(allocator)`, `(ctx)` or `(allocator, props)`, with every prop defaulted.
+fn withoutProps(comptime params: []const ?type) bool {
+    for (params) |p| if (p == null) return false;
+    return switch (params.len) {
+        0 => true,
+        1 => params[0].? == zx.Allocator or (if (@typeInfo(params[0].?) == .pointer) ctxDefaults(@typeInfo(params[0].?).pointer.child) else defaults(params[0].?)),
+        2 => params[0].? == zx.Allocator and defaults(params[1].?),
+        else => false,
+    };
+}
+
+// A component context's props, if it has any.
+fn ctxDefaults(comptime Ctx: type) bool {
+    if (@typeInfo(Ctx) != .@"struct" or !@hasField(Ctx, "props")) return false;
+    const P = @FieldType(Ctx, "props");
+    return P == void or defaults(P);
+}
+
+fn defaults(comptime P: type) bool {
+    const info = @typeInfo(P);
+    if (info != .@"struct") return false;
+    for (info.@"struct".field_types, info.@"struct".field_attrs) |T, attr| {
+        if (attr.defaultValue(T) == null) return false;
+    }
+    return true;
+}
+
+const playground = @import("Playground.zx");
+const zx = @import("zx");

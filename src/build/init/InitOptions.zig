@@ -80,19 +80,26 @@ pub const CliOptions = struct {
 
 /// Configuration for the Ziex app directory.
 pub const AppOptions = struct {
-    /// Native HTTP server settings (ignored on WASI / client builds).
     pub const Server = struct {
-        pub const Backend = enum {
-            /// Debug builds use `std`; release builds use `httpz`.
+        /// How the server receives requests and sends responses.
+        pub const Transport = enum {
+            /// `httpz` for native builds, `bindings` for `wasm32-wasi`.
             auto,
-            /// `std.http.Server` + fixed worker pool (better SafeAllocator / leak reports).
+            /// Native: `std.http.Server` with a fixed worker pool (better SafeAllocator / leak reports).
             std,
-            /// httpz (production throughput).
+            /// Native: httpz (production throughput).
             httpz,
+            /// WASI: the host's `__zx` bindings, as the ziex JS runtime provides on Cloudflare,
+            /// Vercel and other edge hosts (KV, DB and other platform services included).
+            bindings,
+            /// WASI, for any WASI runtime: the request in argv and stdin, the response on
+            /// stdout as HTTP/1.1, and `zx.kv` as files in the data dir (`data/` under the
+            /// preopened directory).
+            stdio,
         };
 
-        /// HTTP server transport backend. Defaults to `.auto`.
-        backend: Backend = .auto,
+        /// Defaults to `.auto`.
+        transport: Transport = .auto,
     };
 
     pub const FeatureOptions = struct {

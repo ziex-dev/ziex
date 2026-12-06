@@ -1,7 +1,7 @@
 pub fn Page(ctx: zx.PageContext) !zx.Component {
     return (
         <main @allocator={ctx.arena}>
-            <p>Click and type;  open the console to see logs.</p>
+            <p>Click and type, then open the console to see logs.</p>
             <EventDemo @client />
         </main>
     );

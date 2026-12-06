@@ -6,11 +6,6 @@ pub const render = @import("server/render.zig");
 pub const tree = @import("core/tree.zig");
 pub const handlers = @import("server/handlers.zig");
 
-// Calls a page or layout in any form the router accepts, comptime ones included.
-const routing = @import("core/App/Router/routing.zig");
-pub const callPage = routing.callPage;
-pub const callLayout = routing.callLayout;
-
 // Legacy --- will be renamed
 pub const SerilizableAppMeta = server.SerilizableAppMeta;
 pub const App = server.ServerApp;

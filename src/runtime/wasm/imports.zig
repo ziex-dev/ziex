@@ -3,6 +3,8 @@
 // Arguments are packed into seven u32 slots: slices take two (ptr, len) and
 // 64-bit integers two (lo, hi).
 const std = @import("std");
+const builtin = @import("builtin");
+const app_opts = @import("app_opts");
 
 // Append only: ops are stable so older hosts can answer `unsupported`.
 // Mirrored in `pkg/ziex/src/runtime/host.ts`.
@@ -163,11 +165,15 @@ fn slots(args: anytype) [7]u32 {
     return s;
 }
 
-const ext = if (@import("builtin").cpu.arch.isWasm()) struct {
+/// A plain-WASI server (`app.server.transport = .stdio`) has no host to call: no `__zx`
+/// imports are emitted, and every op answers `unsupported`.
+pub const stdio = builtin.os.tag == .wasi and @hasDecl(app_opts, "server_wasi_stdio") and app_opts.server_wasi_stdio;
+
+const ext = if (builtin.cpu.arch.isWasm() and !stdio) struct {
     extern "__zx" fn call(op: u32, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32) i32;
     extern "__zx" fn wait(op: u32, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32) i32;
 } else struct {
-    // Native builds never reach a host; this only lets them compile code that could.
+    // Native and plain-WASI builds never reach a host; this only lets them compile code that could.
     fn call(_: u32, _: u32, _: u32, _: u32, _: u32, _: u32, _: u32, _: u32) i32 {
         return unsupported;
     }
