@@ -223,7 +223,8 @@ test.describe('Ziex Playground', () => {
     await page.keyboard.press('Tab');
   });
 
-  test('Files persist across reloads', async ({ page }) => {
+  test('Files persist across reloads', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', "WebKit doesn't keep the playground's OPFS storage across reloads");
     await openPlayground(page);
     const editor = page.getByRole('textbox').first();
     await editor.click();
