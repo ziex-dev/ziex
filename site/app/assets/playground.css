@@ -1527,3 +1527,13 @@ body {
     font-style: italic;
     color: rgba(255, 255, 255, 0.4);
 }
+
+/* Transpiled Zig: a read-only editor filling the panel. */
+.pg-terminal-body.pg-zig-view {
+    padding: 0;
+    overflow: hidden;
+}
+
+.pg-zig-view .cm-editor {
+    height: 100%;
+}

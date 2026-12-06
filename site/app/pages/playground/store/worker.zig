@@ -22,6 +22,7 @@ pub const Settings = struct {
     format_on_save: bool = true,
     run_on_save: bool = false,
     persist: bool = true,
+    show_zig: bool = false,
 };
 
 pub const Session = struct {

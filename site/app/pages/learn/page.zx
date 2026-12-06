@@ -15,47 +15,34 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     const util = @import("../reference/util.zig");
 
     const zx_greeting = util.extractSection(allocator, examples_content, "Learn: greeting");
-    const zig_greeting = zx_greeting;
 
     const zx_markup = util.extractSection(allocator, examples_content, "Learn: markup");
-    const zig_markup = zx_markup;
 
     const zx_text = util.extractSection(allocator, examples_content, "Learn: text expression");
-    const zig_text = zx_text;
 
     const zx_format = util.extractSection(allocator, examples_content, "Learn: format expression");
-    const zig_format = zx_format;
 
     const zx_conditional = util.extractSection(allocator, examples_content, "Learn: conditional");
-    const zig_conditional = zx_conditional;
 
     const zx_switch = util.extractSection(allocator, examples_content, "Learn: switch");
-    const zig_switch = zx_switch;
 
     const zx_list = util.extractSection(allocator, examples_content, "Learn: list");
-    const zig_list = zx_list;
 
     const zx_props = util.extractSection(allocator, examples_content, "Learn: props");
-    const zig_props = zx_props;
 
     const zx_page = util.extractSection(allocator, examples_content, "Learn: page");
-    const zig_page = zx_page;
 
     const zx_layout = util.extractSection(allocator, examples_content, "Learn: layout");
 
     const build_manual_code = util.extractSection(allocator, examples_content, "Learn: build manual");
 
     const zx_dynamic = util.extractSection(allocator, examples_content, "Learn: dynamic route");
-    const zig_dynamic = zx_dynamic;
 
     const zx_fragment = util.extractSection(allocator, examples_content, "Learn: fragment");
-    const zig_fragment = zx_fragment;
 
     const zx_children = util.extractSection(allocator, examples_content, "Learn: children");
-    const zig_children = zx_children;
 
     const zx_dynattr = util.extractSection(allocator, examples_content, "Learn: dynamic attributes");
-    const zig_dynattr = zx_dynattr;
 
     const zx_onclick = util.extractSection(allocator, examples_content, "Learn: onclick");
     const zx_onclick_state = util.extractSection(allocator, examples_content, "Client-side Rendering");
@@ -118,18 +105,18 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
             <Installation />
             <CreateProject build_manual_code={build_manual_code} />
             <EditorSetup />
-            <CreatingComponents zx_code={zx_greeting} zig_code={zig_greeting} html_code={html_greeting} />
-            <WritingMarkup zx_code={zx_markup} zig_code={zig_markup} html_code={html_markup} />
-            <Fragments zx_code={zx_fragment} zig_code={zig_fragment} html_code={html_fragment} />
-            <DisplayingData zx_text={zx_text} zig_text={zig_text} html_text={html_text} zx_format={zx_format} zig_format={zig_format} html_format={html_format} />
-            <DynamicAttributes zx_code={zx_dynattr} zig_code={zig_dynattr} html_code={html_dynattr} template_example={template_attrs_example} spread_example={spread_attrs_example} />
-            <PassingProps signatures={component_signatures} zx_code={zx_props} zig_code={zig_props} html_code={html_props} />
-            <ChildrenProps zx_code={zx_children} zig_code={zig_children} html_code={html_children} />
-            <ConditionalRendering zx_conditional={zx_conditional} zig_conditional={zig_conditional} html_conditional={html_conditional} zx_switch={zx_switch} zig_switch={zig_switch} html_switch={html_switch} />
-            <RenderingLists zx_code={zx_list} zig_code={zig_list} html_code={html_list} />
+            <CreatingComponents zx_code={zx_greeting} html_code={html_greeting} />
+            <WritingMarkup zx_code={zx_markup} html_code={html_markup} />
+            <Fragments zx_code={zx_fragment} html_code={html_fragment} />
+            <DisplayingData zx_text={zx_text} html_text={html_text} zx_format={zx_format} html_format={html_format} />
+            <DynamicAttributes zx_code={zx_dynattr} html_code={html_dynattr} template_example={template_attrs_example} spread_example={spread_attrs_example} />
+            <PassingProps signatures={component_signatures} zx_code={zx_props} html_code={html_props} />
+            <ChildrenProps zx_code={zx_children} html_code={html_children} />
+            <ConditionalRendering zx_conditional={zx_conditional} html_conditional={html_conditional} zx_switch={zx_switch} html_switch={html_switch} />
+            <RenderingLists zx_code={zx_list} html_code={html_list} />
             <Interactivity zx_onclick={zx_onclick} html_onclick={html_onclick} zx_onclick_state={zx_onclick_state} html_onclick_state={html_onclick_state} zx_state_mgmt={zx_state_mgmt} html_state_mgmt={html_state_mgmt} preview_onclick={preview_onclick} preview_onclick_state={preview_onclick_state} preview_state_mgmt={preview_state_mgmt} client_action_example={client_action_example} server_action_example={server_action_example} />
-            <PagesAndLayouts zx_page={zx_page} zig_page={zig_page} html_page={html_page} zx_layout={zx_layout} html_layout={html_layout} zx_dynamic={zx_dynamic} zig_dynamic={zig_dynamic} html_dynamic={html_dynamic} />
-            <APIRoutes zig_code={zig_api} />
+            <PagesAndLayouts zx_page={zx_page} html_page={html_page} zx_layout={zx_layout} html_layout={html_layout} zx_dynamic={zx_dynamic} html_dynamic={html_dynamic} />
+            <APIRoutes code={zig_api} />
             <KVStorage kv_basic={kv_basic} kv_typed={kv_typed} kv_scoped={kv_scoped} enable_build={enable_kv_build} />
             <Database db_basic={db_basic} db_typed={db_typed} db_transaction={db_transaction} enable_build={enable_db_build} />
             <Deployment />
@@ -394,7 +381,7 @@ fn EditorSetup(allocator: zx.Allocator) zx.Component {
             <h2><SectionAnchor id="devtools">Developer Tools</SectionAnchor></h2>
             <p>Editor support for ZX files, a language server, and browser DevTools for running apps.</p>
 
-            <h3 id="editor-setup"><SectionAnchor id="editor-setup">Editor Extensions</SectionAnchor></h3>
+            <h3 id="editor-setup"><SectionAnchor id="editor-setup">Editors</SectionAnchor></h3>
             <p>Every editor gets syntax highlighting for <code>.zx</code>{" "}files and diagnostics from the language server.</p>
             <div>
                 <div class="simple-tab-header">
@@ -457,17 +444,16 @@ fn EditorSetup(allocator: zx.Allocator) zx.Component {
 
 const CreatingComponentsProps = struct {
     zx_code: []const u8,
-    zig_code: []const u8,
     html_code: []const u8,
 };
 
 fn CreatingComponents(allocator: zx.Allocator, props: CreatingComponentsProps) zx.Component {
     return (
         <section id="creating-components" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="creating-components">Creating and nesting components</SectionAnchor></h2>
+            <h2><SectionAnchor id="creating-components">Components</SectionAnchor></h2>
             <p>Ziex apps are made out of <em>components</em>. A component is a function that returns a <code>zx.Component</code> type. Components can be as small as a button or as large as an entire page.</p>
             <p>ZX components are Zig functions that return markup. Notice how <code>{"<Greeting />"}</code> starts with a capital letter - that's how ZX distinguishes between custom components and HTML elements:</p>
-            <ExampleBlock id="greeting" zx_code={props.zx_code} zig_code={props.zig_code} html_code={props.html_code} filename="hello_world.zx" />
+            <ExampleBlock id="greeting" zx_code={props.zx_code} html_code={props.html_code} filename="hello_world.zx" />
             <div class="callout note">
                 <strong>Note:</strong>{" "}Every component needs an allocator for memory management. The <code>@allocator</code>{" "}attribute must be set on the root element of each component. Child components inherit the allocator from their parent. See the <a href="/reference#allocator">@allocator documentation</a> for details.
             </div>
@@ -477,17 +463,16 @@ fn CreatingComponents(allocator: zx.Allocator, props: CreatingComponentsProps) z
 
 const WritingMarkupProps = struct {
     zx_code: []const u8,
-    zig_code: []const u8,
     html_code: []const u8,
 };
 
 fn WritingMarkup(allocator: zx.Allocator, props: WritingMarkupProps) zx.Component {
     return (
         <section id="writing-markup" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="writing-markup">Writing markup with ZX</SectionAnchor></h2>
+            <h2><SectionAnchor id="writing-markup">Markup</SectionAnchor></h2>
             <p>The markup syntax is called <em>ZX</em> - it's similar to JSX but designed for Zig. ZX files use the <code>.zx</code> extension and are transpiled to efficient Zig code.</p>
             <p>ZX is stricter than HTML. You have to close all tags, including self-closing ones like <code>{"<br />"}</code>:</p>
-            <ExampleBlock id="markup" zx_code={props.zx_code} zig_code={props.zig_code} html_code={props.html_code} filename="about_section.zx" />
+            <ExampleBlock id="markup" zx_code={props.zx_code} html_code={props.html_code} filename="about_section.zx" />
             <p>CSS classes are specified with the <code>class</code> attribute, same as HTML. Write your CSS in separate files and include them in your layout.</p>
             <p>Ziex escapes text content when it renders, for security. If you need to render raw HTML, see the <a href="/reference#escaping">@escaping documentation</a>.</p>
         </section>
@@ -496,7 +481,6 @@ fn WritingMarkup(allocator: zx.Allocator, props: WritingMarkupProps) zx.Componen
 
 const FragmentsProps = struct {
     zx_code: []const u8,
-    zig_code: []const u8,
     html_code: []const u8,
 };
 
@@ -505,7 +489,7 @@ fn Fragments(allocator: zx.Allocator, props: FragmentsProps) zx.Component {
         <section id="fragments" class="section" @allocator={allocator}>
             <h2><SectionAnchor id="fragments">Fragments</SectionAnchor></h2>
             <p>Sometimes you want to return multiple elements from a component without adding an extra wrapper. Use the empty tag syntax <code>{"<>"}...{"</>"}</code>:</p>
-            <ExampleBlock id="fragment" zx_code={props.zx_code} zig_code={props.zig_code} html_code={props.html_code} filename="fragment_demo.zx" />
+            <ExampleBlock id="fragment" zx_code={props.zx_code} html_code={props.html_code} filename="fragment_demo.zx" />
             <p>Fragments are useful when you need to group elements but don't want to add extra DOM nodes. The children are rendered directly without any wrapper element. Learn more in the <a href="/reference#fragments">Fragments documentation</a>.</p>
         </section>
     );
@@ -513,17 +497,15 @@ fn Fragments(allocator: zx.Allocator, props: FragmentsProps) zx.Component {
 
 const DisplayingDataProps = struct {
     zx_text: []const u8,
-    zig_text: []const u8,
     html_text: []const u8,
     zx_format: []const u8,
-    zig_format: []const u8,
     html_format: []const u8,
 };
 
 fn DisplayingData(allocator: zx.Allocator, props: DisplayingDataProps) zx.Component {
     return (
         <section id="displaying-data" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="displaying-data">Displaying data</SectionAnchor></h2>
+            <h2><SectionAnchor id="displaying-data">Displaying Data</SectionAnchor></h2>
             <p>ZX lets you embed dynamic content using curly braces <code>{"{expression}"}</code>. Expressions are automatically formatted based on their type:</p>
             <ul>
                 <li><strong>Strings</strong> - displayed as text (HTML-escaped for safety)</li>
@@ -532,9 +514,9 @@ fn DisplayingData(allocator: zx.Allocator, props: DisplayingDataProps) zx.Compon
                 <li><strong>Enums</strong> - displayed as the tag name</li>
                 <li><strong>Optionals</strong> - unwrapped if present, otherwise renders nothing</li>
             </ul>
-            <ExampleBlock id="text-expr" zx_code={props.zx_text} zig_code={props.zig_text} html_code={props.html_text} filename="user_greeting.zx" />
+            <ExampleBlock id="text-expr" zx_code={props.zx_text} html_code={props.html_text} filename="user_greeting.zx" />
             <p>Different types are automatically handled:</p>
-            <ExampleBlock id="format-expr" zx_code={props.zx_format} zig_code={props.zig_format} html_code={props.html_format} filename="product_info.zx" />
+            <ExampleBlock id="format-expr" zx_code={props.zx_format} html_code={props.html_format} filename="product_info.zx" />
             <p>See the <a href="/reference#expressions">Expressions documentation</a> for detailed information on all supported types including components and component arrays.</p>
         </section>
     );
@@ -542,7 +524,6 @@ fn DisplayingData(allocator: zx.Allocator, props: DisplayingDataProps) zx.Compon
 
 const DynamicAttributesProps = struct {
     zx_code: []const u8,
-    zig_code: []const u8,
     html_code: []const u8,
     template_example: []const u8,
     spread_example: []const u8,
@@ -551,19 +532,19 @@ const DynamicAttributesProps = struct {
 fn DynamicAttributes(allocator: zx.Allocator, props: DynamicAttributesProps) zx.Component {
     return (
         <section id="dynamic-attributes" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="dynamic-attributes">Dynamic attributes</SectionAnchor></h2>
+            <h2><SectionAnchor id="dynamic-attributes">Attributes</SectionAnchor></h2>
             <p>Use curly braces to pass dynamic values to HTML attributes:</p>
-            <ExampleBlock id="dynamic-attr" zx_code={props.zx_code} zig_code={props.zig_code} html_code={props.html_code} filename="dynamic_attrs.zx" />
+            <ExampleBlock id="dynamic-attr" zx_code={props.zx_code} html_code={props.html_code} filename="dynamic_attrs.zx" />
             <p>You can use any expression, including conditionals, to compute attribute values dynamically.</p>
 
-            <h3>Template strings</h3>
+            <h3>Template Strings</h3>
             <p>Use backticks for string interpolation in attributes:</p>
             <CodeBlock code={props.template_example} />
 
-            <h3>Spread and shorthand</h3>
+            <h3>Spread and Shorthand</h3>
             <p>Use <code>{"{..struct}"}</code> to spread struct fields as attributes, or <code>{"{variable}"}</code> as shorthand when the attribute name matches the variable:</p>
             <CodeBlock code={props.spread_example} />
-            <p>See the <a href="/reference#attribute-syntax">Attribute Syntax documentation</a> for more details. ZX also provides special <a href="/reference#builtin-attributes">builtin attributes</a> like <code>@allocator</code>, <code>@escaping</code>, and <code>@client</code>.</p>
+            <p>See the <a href="/reference#attribute-syntax">Attributes reference</a> for more details. ZX also provides special <a href="/reference#builtin-attributes">builtin attributes</a> like <code>@allocator</code>, <code>@escaping</code>, and <code>@client</code>.</p>
         </section>
     );
 }
@@ -585,15 +566,15 @@ const InteractivityProps = struct {
 fn Interactivity(allocator: zx.Allocator, props: InteractivityProps) zx.Component {
     return (
         <section id="interactivity" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="interactivity">Adding interactivity</SectionAnchor></h2>
+            <h2><SectionAnchor id="interactivity">Interactivity</SectionAnchor></h2>
             <p>Interactivity can be added using native HTML attributes. Provide a function as a handler for the event and take action on that event.</p>
 
-            <h3 id="event-handlers"><SectionAnchor id="event-handlers">Event handlers</SectionAnchor></h3>
+            <h3 id="event-handlers"><SectionAnchor id="event-handlers">Event Handlers</SectionAnchor></h3>
             <p>Attach event handlers to elements using the <code>{"on<event_name>"}</code> syntax:</p>
             <ExampleBlock id="onclick" zx_code={props.zx_onclick} html_code={props.html_onclick} filename="events.zig" preview_component={props.preview_onclick} />
             <p>Common event handlers include <code>onclick</code>, <code>onsubmit</code>, <code>onchange</code>, <code>onblur</code>, and more. Handler functions receive a <code>zx.client.Event</code> parameter with access to the DOM event object.</p>
 
-            <h3 id="binding-state"><SectionAnchor id="binding-state">Binding state to events</SectionAnchor></h3>
+            <h3 id="binding-state"><SectionAnchor id="binding-state">State</SectionAnchor></h3>
             <p>To update component state in response to events, use <code>ctx.bind(handler)</code> and access state through the event handler:</p>
             <ExampleBlock id="onclick-state" zx_code={props.zx_onclick_state} html_code={props.html_onclick_state} filename="events.zig" preview_component={props.preview_onclick_state} />
             <p>When you use <code>ctx.bind()</code>, the handler receives a <code>zx.client.Event.Stateful</code> which provides access to component state through <code>event.state(T)</code>. Call <code>state(T)</code> in the same order as the <code>ctx.state()</code> calls in the component; the types must match.</p>
@@ -601,15 +582,15 @@ fn Interactivity(allocator: zx.Allocator, props: InteractivityProps) zx.Componen
                 <strong>Note:</strong>{" "}For event handlers to run in the browser, <code>@client</code>{" "}must be set on the interactive component or a parent that wraps it. Without it, the component renders server-side only and event handlers are ignored.
             </div>
 
-            <h3 id="form-actions"><SectionAnchor id="form-actions">Form actions</SectionAnchor></h3>
+            <h3 id="form-actions"><SectionAnchor id="form-actions">Form Actions</SectionAnchor></h3>
             <p>For form submissions, prefer the <code>action</code> attribute with an Action handler. Actions parse form fields into a typed struct via <code>data(T)</code>, instead of reading the raw DOM event.</p>
 
-            <h4 id="client-actions">Client actions</h4>
+            <h4 id="client-actions">Client Actions</h4>
             <p>Use <code>zx.client.Action</code> (or <code>*zx.client.Action.Stateful</code> with <code>ctx.bind()</code>) when the form should be handled in the browser:</p>
             <CodeBlock code={props.client_action_example} filename="contact_form.zx" />
             <p><code>a.data(T)</code>{" "}maps each form field name to a struct field. Supported field types include strings, ints, floats, bools, optionals, and <code>[]const []const u8</code>{" "}for repeated fields.</p>
 
-            <h4 id="server-actions">Server actions <Experimental /></h4>
+            <h4 id="server-actions">Server Actions <Experimental /></h4>
             <p>Use <code>zx.server.Action</code> when the form should be handled on the server. Point <code>action</code>{" "}at the handler directly (no <code>ctx.bind()</code>{" "}needed for a plain server action):</p>
             <CodeBlock code={props.server_action_example} filename="login_form.zx" />
             <p>Server actions also expose <code>request</code>, <code>response</code>, and <code>arena</code>. Use <code>*zx.server.Action.Stateful</code>{" "}with <code>ctx.bind()</code>{" "}when the handler needs component state. See the <a href="/reference#form-actions">Form Actions reference</a>{" "}for details.</p>
@@ -620,23 +601,21 @@ fn Interactivity(allocator: zx.Allocator, props: InteractivityProps) zx.Componen
 
 const ConditionalRenderingProps = struct {
     zx_conditional: []const u8,
-    zig_conditional: []const u8,
     html_conditional: []const u8,
     zx_switch: []const u8,
-    zig_switch: []const u8,
     html_switch: []const u8,
 };
 
 fn ConditionalRendering(allocator: zx.Allocator, props: ConditionalRenderingProps) zx.Component {
     return (
         <section id="conditional-rendering" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="conditional-rendering">Conditional rendering</SectionAnchor></h2>
+            <h2><SectionAnchor id="conditional-rendering">Conditional Rendering</SectionAnchor></h2>
             <p>Use Zig's <code>if</code> expressions to conditionally render content:</p>
-            <ExampleBlock id="conditional" zx_code={props.zx_conditional} zig_code={props.zig_conditional} html_code={props.html_conditional} filename="user_status.zx" />
+            <ExampleBlock id="conditional" zx_code={props.zx_conditional} html_code={props.html_conditional} filename="user_status.zx" />
 
-            <h3>Switch expressions</h3>
+            <h3>Switch</h3>
             <p>Use <code>switch</code> expressions to match against enum values. Each case can return text or a component:</p>
-            <ExampleBlock id="switch-expr" zx_code={props.zx_switch} zig_code={props.zig_switch} html_code={props.html_switch} filename="role_badge.zx" />
+            <ExampleBlock id="switch-expr" zx_code={props.zx_switch} html_code={props.html_switch} filename="role_badge.zx" />
             <p>ZX also supports <code>while</code> loops for conditional iteration. See the <a href="/reference#control-flow">Control Flow documentation</a> for all patterns.</p>
         </section>
     );
@@ -644,16 +623,15 @@ fn ConditionalRendering(allocator: zx.Allocator, props: ConditionalRenderingProp
 
 const RenderingListsProps = struct {
     zx_code: []const u8,
-    zig_code: []const u8,
     html_code: []const u8,
 };
 
 fn RenderingLists(allocator: zx.Allocator, props: RenderingListsProps) zx.Component {
     return (
         <section id="rendering-lists" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="rendering-lists">Rendering lists</SectionAnchor></h2>
+            <h2><SectionAnchor id="rendering-lists">Lists</SectionAnchor></h2>
             <p>Use <code>for</code> loops to iterate over arrays and render a component for each item:</p>
-            <ExampleBlock id="list" zx_code={props.zx_code} zig_code={props.zig_code} html_code={props.html_code} filename="product_list.zx" />
+            <ExampleBlock id="list" zx_code={props.zx_code} html_code={props.html_code} filename="product_list.zx" />
             <p>The loop variable can be used within the component body to display item-specific content. See the <a href="/reference#for-loops">For Loops documentation</a> for more examples.</p>
         </section>
     );
@@ -662,18 +640,17 @@ fn RenderingLists(allocator: zx.Allocator, props: RenderingListsProps) zx.Compon
 const PassingPropsProps = struct {
     signatures: []const u8,
     zx_code: []const u8,
-    zig_code: []const u8,
     html_code: []const u8,
 };
 
 fn PassingProps(allocator: zx.Allocator, props: PassingPropsProps) zx.Component {
     return (
         <section id="passing-props" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="passing-props">Passing props to components</SectionAnchor></h2>
+            <h2><SectionAnchor id="passing-props">Props</SectionAnchor></h2>
             <p>Components can accept <em>props</em> (properties) to customize their behavior. Define a props struct as the second parameter:</p>
-            <ExampleBlock id="props" zx_code={props.zx_code} zig_code={props.zig_code} html_code={props.html_code} filename="button_demo.zx" />
+            <ExampleBlock id="props" zx_code={props.zx_code} html_code={props.html_code} filename="button_demo.zx" />
             <p>ZX automatically coerces attributes to the props struct. Fields with default values are optional. See the <a href="/reference#components">Components documentation</a> for more on props coercion.</p>
-            <h3 id="component-signatures"><SectionAnchor id="component-signatures">Component signatures</SectionAnchor></h3>
+            <h3 id="component-signatures"><SectionAnchor id="component-signatures">Signatures</SectionAnchor></h3>
             <p>A component takes an allocator (optionally followed by props), or a single context pointer. The context form is needed for state and <code>ctx.bind()</code>:</p>
             <CodeBlock code={props.signatures} />
             <p>See <a href="/reference#components">Components</a>{" "}for the context fields.</p>
@@ -683,38 +660,35 @@ fn PassingProps(allocator: zx.Allocator, props: PassingPropsProps) zx.Component 
 
 const ChildrenPropsProps = struct {
     zx_code: []const u8,
-    zig_code: []const u8,
     html_code: []const u8,
 };
 
 fn ChildrenProps(allocator: zx.Allocator, props: ChildrenPropsProps) zx.Component {
     return (
         <section id="children" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="children">Passing children to components</SectionAnchor></h2>
+            <h2><SectionAnchor id="children">Children</SectionAnchor></h2>
             <p>Components can accept <em>children</em> - content passed between opening and closing tags. Add a <code>children: zx.Component</code> field to your props:</p>
-            <ExampleBlock id="children" zx_code={props.zx_code} zig_code={props.zig_code} html_code={props.html_code} filename="card_demo.zx" />
-            <p>This pattern is useful for creating wrapper components like cards, modals, or layout containers. See the <a href="/reference#children-props">Children Props documentation</a> for more details.</p>
+            <ExampleBlock id="children" zx_code={props.zx_code} html_code={props.html_code} filename="card_demo.zx" />
+            <p>This pattern is useful for creating wrapper components like cards, modals, or layout containers. See the <a href="/reference#children-props">Children reference</a> for more details.</p>
         </section>
     );
 }
 
 const PagesAndLayoutsProps = struct {
     zx_page: []const u8,
-    zig_page: []const u8,
     html_page: []const u8,
     zx_layout: []const u8,
     html_layout: []const u8,
     zx_dynamic: []const u8,
-    zig_dynamic: []const u8,
     html_dynamic: []const u8,
 };
 
 fn PagesAndLayouts(allocator: zx.Allocator, props: PagesAndLayoutsProps) zx.Component {
     return (
         <section id="pages-layouts" class="section" @allocator={allocator}>
-            <h2><SectionAnchor id="pages-layouts">Pages and Layouts</SectionAnchor></h2>
+            <h2><SectionAnchor id="pages-layouts">Pages</SectionAnchor></h2>
             <p>Ziex uses file-based routing. Create <code>page.zx</code> files in the <code>app/pages/</code> directory:</p>
-            <ExampleBlock id="page-example" zx_code={props.zx_page} zig_code={props.zig_page} html_code={props.html_page} filename="page.zx" />
+            <ExampleBlock id="page-example" zx_code={props.zx_page} html_code={props.html_page} filename="page.zx" />
             <p>The file path determines the URL: <code>app/pages/about/page.zx</code> → <code>/about</code></p>
 
             <h3 id="dynamic-routes"><SectionAnchor id="dynamic-routes">Dynamic routes</SectionAnchor></h3>
@@ -724,14 +698,14 @@ fn PagesAndLayouts(allocator: zx.Allocator, props: PagesAndLayoutsProps) zx.Comp
                 <li><code>app/pages/blog/[slug]/page.zx</code> → <code>/blog/:slug</code></li>
             </ul>
             <p>Access the parameter value using <code>ctx.request.params.get("name")</code>:</p>
-            <ExampleBlock id="dynamic-route" zx_code={props.zx_dynamic} zig_code={props.zig_dynamic} html_code={props.html_dynamic} filename="pages/user/[id]/page.zx" />
+            <ExampleBlock id="dynamic-route" zx_code={props.zx_dynamic} html_code={props.html_dynamic} filename="pages/user/[id]/page.zx" />
 
-            <h3 id="layouts"><SectionAnchor id="layouts">Creating layouts</SectionAnchor></h3>
+            <h3 id="layouts"><SectionAnchor id="layouts">Layouts</SectionAnchor></h3>
             <p>Layouts wrap pages with common UI. Create a <code>layout.zx</code> file:</p>
-            <ExampleBlock id="layout-example" files={layoutFiles(allocator, props.zx_layout, props.zx_page)} zig_code={props.zx_layout} html_code={props.html_layout} />
+            <ExampleBlock id="layout-example" files={layoutFiles(allocator, props.zx_layout, props.zx_page)} html_code={props.html_layout} />
 
-            <h3 id="page-context"><SectionAnchor id="page-context">PageContext and LayoutContext</SectionAnchor></h3>
-            <p>Both contexts have the same fields:</p>
+            <h3 id="page-context"><SectionAnchor id="page-context">Context</SectionAnchor></h3>
+            <p><code>zx.PageContext</code>{" "}and <code>zx.LayoutContext</code>{" "}have the same fields:</p>
             <ApiTable fields={api_docs.page_context} />
             <div class="callout tip">
                 <strong>Best practice:</strong>{" "}Use <code>ctx.arena</code>{" "}for allocations - it's automatically freed after the request.
@@ -742,7 +716,7 @@ fn PagesAndLayouts(allocator: zx.Allocator, props: PagesAndLayoutsProps) zx.Comp
 }
 
 const APIRoutesProps = struct {
-    zig_code: []const u8,
+    code: []const u8,
 };
 
 fn APIRoutes(allocator: zx.Allocator, props: APIRoutesProps) zx.Component {
@@ -751,7 +725,7 @@ fn APIRoutes(allocator: zx.Allocator, props: APIRoutesProps) zx.Component {
             <h2><SectionAnchor id="api-routes">API Routes</SectionAnchor></h2>
             <p>Ziex makes it easy to create APIs by adding <code>route.zig</code> files to your <code>app/pages/</code> directory. These files handle HTTP methods like GET, POST, and more.</p>
             <p>Create a <code>route.zig</code> file to handle API requests:</p>
-            <CodeBlock code={props.zig_code} filename="routes/api/route.zig" />
+            <CodeBlock code={props.code} filename="routes/api/route.zig" />
             <p>API routes have access to <code>zx.RouteContext</code>, which provides the request, response, and even WebSocket support. Learn more in the <a href="/reference#api-routes">API documentation</a>.</p>
         </section>
     );
@@ -770,7 +744,7 @@ fn KVStorage(allocator: zx.Allocator, props: KVStorageProps) zx.Component {
             <h2><SectionAnchor id="kv">Key-Value</SectionAnchor></h2>
             <p>Ziex includes a key-value store for persisting small pieces of data across requests and restarts. Access it through <code>zx.kv</code>.</p>
 
-            <h3>Enabling</h3>
+            <h3 id="kv-setup"><SectionAnchor id="kv-setup">Setup</SectionAnchor></h3>
             <p>KV is disabled by default. Enable it in <code>build.zig</code> by passing <code>features</code> to your <code>ziex.init</code> call:</p>
             <CodeBlock code={props.enable_build} filename="build.zig" translate="no" />
             <p>Use <code>.kv = .{"{ .server = .enabled }"}</code> for server-side storage only, or <code>.kv = .enabled</code> to enable both server and client KV.</p>
@@ -779,12 +753,12 @@ fn KVStorage(allocator: zx.Allocator, props: KVStorageProps) zx.Component {
             <CodeBlock code={props.kv_basic} />
             <p><code>zx.kv.get</code> returns owned bytes (or <code>null</code>), so free them when you're done - or use the request arena as shown. List keys with a prefix using <code>zx.kv.list</code>.</p>
 
-            <h3>Typed values</h3>
+            <h3 id="kv-typed"><SectionAnchor id="kv-typed">Typed Values</SectionAnchor></h3>
             <p>Use <code>zx.kv.putAs</code> and <code>zx.kv.as</code> to store and read typed Zig structs directly:</p>
             <CodeBlock code={props.kv_typed} />
             <p>If the stored value's type doesn't match, <code>zx.kv.as</code> returns <code>error.InvalidType</code>.</p>
 
-            <h3>Scoped namespaces</h3>
+            <h3 id="kv-scoped"><SectionAnchor id="kv-scoped">Namespaces</SectionAnchor></h3>
             <p>Group keys into separate namespaces with <code>zx.kv.scoped</code>, passing an enum literal for the namespace name:</p>
             <CodeBlock code={props.kv_scoped} />
             <p>A scoped store exposes the same methods as the default one.</p>
@@ -807,30 +781,61 @@ fn Database(allocator: zx.Allocator, props: DatabaseProps) zx.Component {
     return (
         <section id="database" class="section" @allocator={allocator}>
             <h2><SectionAnchor id="database">Database</SectionAnchor></h2>
-            <p>Ziex ships with a SQL database layer accessed through <code>zx.db</code>.</p>
+            <p>One SQL API, <code>zx.db</code>, for SQLite, Postgres, MySQL and edge databases like Cloudflare D1.</p>
 
-            <h3>Enabling</h3>
-            <p>The embedded SQLite database is disabled by default. Enable it in <code>build.zig</code> by passing <code>features</code> to your <code>ziex.init</code> call:</p>
+            <h3 id="db-setup"><SectionAnchor id="db-setup">Setup</SectionAnchor></h3>
+            <p>Turn on the backend you need in <code>build.zig</code>:</p>
             <CodeBlock code={props.enable_build} filename="build.zig" translate="no" />
-            <p><code>zx.db</code>{" "}uses <code>DATABASE_URL</code>, and its scheme picks the backend: <code>sqlite:data/app.db</code>, <code>sqlite:/abs/app.db</code> or <code>sqlite::memory:</code>{" "}(add <code>?mode=ro</code>{" "}for read-only), <code>postgres://</code>, <code>mysql://</code>, or <code>binding://name</code>{" "}for a database the wasm host provides. Without it, SQLite uses <code>data/db/default.db</code>{" "}(<code>binding://default</code>{" "}on wasm). The URL is checked at startup; SQLite and wasm bindings open on first use, while Postgres and MySQL connect at startup. Open one yourself with <code>zx.Db.open(allocator, io, try .parse(url), .{"{}"})</code>.</p>
-            <p>For Postgres, use <code>.postgres = .enabled</code> instead and set <code>DATABASE_URL</code> (for example <code>postgres://user:pass@host:5432/app?sslmode=verify-full</code>). Use <code>$1</code> or named placeholders, and <code>RETURNING id</code> in place of a last-insert id. Repeated queries reuse a server-side prepared statement on each connection; add <code>statement_cache_size=0</code>{" "}to the URL when connecting through PgBouncer in transaction mode. TLS uses <code>sslmode</code>{" "}(<code>disable</code>, <code>prefer</code> by default, <code>require</code>, <code>verify-ca</code>, <code>verify-full</code>); client certificates are not supported yet.</p>
+            <p>Use <code>.postgres = .enabled</code>{" "}or <code>.mysql = .enabled</code>{" "}for those databases.</p>
 
-            <p>Create tables and insert rows with <code>zx.db.run</code>:</p>
+            <h3 id="db-connect"><SectionAnchor id="db-connect">Connecting</SectionAnchor></h3>
+            <p>Set <code>DATABASE_URL</code>. Its scheme picks the backend:</p>
+            <table class="options-table">
+                <thead>
+                    <tr>
+                        <th>Database</th>
+                        <th>URL</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>SQLite file</td><td><code>sqlite:data/app.db</code>{" "}or <code>sqlite:/abs/app.db</code></td></tr>
+                    <tr><td>SQLite in memory</td><td><code>sqlite::memory:</code></td></tr>
+                    <tr><td>Postgres</td><td><code>postgres://user:pass@host:5432/app</code></td></tr>
+                    <tr><td>MySQL</td><td><code>mysql://user:pass@host:3306/app</code></td></tr>
+                    <tr><td>Edge (wasm host)</td><td><code>binding://name</code>, e.g. D1 on Cloudflare</td></tr>
+                </tbody>
+            </table>
+            <p>No URL? You get SQLite at <code>data/db/default.db</code>, or <code>binding://default</code>{" "}on wasm.</p>
+
+            <h3 id="db-queries"><SectionAnchor id="db-queries">Queries</SectionAnchor></h3>
             <CodeBlock code={props.db_basic} />
-            <p>Pass bindings as an inline literal: <code>.empty</code> for none, a tuple for positional <code>?1</code> placeholders, or a struct for named <code>$name</code> placeholders. Read a single row with <code>zx.db.get</code>, then pull columns with <code>row.text</code>, <code>row.int</code>, <code>row.float</code>, or <code>row.boolean</code>.</p>
+            <ul>
+                <li><code>zx.db.run</code>{" "}runs a statement, <code>zx.db.get</code>{" "}returns one row or <code>null</code>.</li>
+                <li>Read columns with <code>row.text</code>, <code>row.int</code>, <code>row.float</code>{" "}or <code>row.boolean</code>.</li>
+                <li>Bindings: <code>.empty</code>{" "}for none, a tuple for <code>?1</code>, a struct for <code>$name</code>.</li>
+            </ul>
 
-            <h3>Reading typed rows</h3>
-            <p>Map query results straight into Zig structs with <code>zx.db.rows</code> (or <code>zx.db.row</code> for a single result). Column names are matched to struct fields:</p>
+            <h3 id="db-typed-rows"><SectionAnchor id="db-typed-rows">Typed rows</SectionAnchor></h3>
+            <p><code>zx.db.rows</code>{" "}(or <code>zx.db.row</code>{" "}for one) fills a struct by column name:</p>
             <CodeBlock code={props.db_typed} />
 
-            <h3>Transactions</h3>
-            <p>Run multiple statements atomically with <code>zx.db.transaction</code>. It takes options, a context value and a callback that receives that value plus a <code>zx.Db</code> handle:</p>
+            <h3 id="db-transactions"><SectionAnchor id="db-transactions">Transactions</SectionAnchor></h3>
+            <p>Return an error from the callback and everything rolls back:</p>
             <CodeBlock code={props.db_transaction} />
-            <p>If the callback returns an error, the transaction rolls back. Set <code>.mode</code> in the options to pick <code>.deferred</code> (the default), <code>.immediate</code>, or <code>.exclusive</code>.</p>
+            <p>Set <code>.mode</code>{" "}to <code>.deferred</code>{" "}(default), <code>.immediate</code>{" "}or <code>.exclusive</code>.</p>
 
-            <div class="callout note">
-                <strong>Backends:</strong>{" "}Ziex uses SQLite on native platforms and Cloudflare D1 on Workers. The same <code>zx.db</code>{" "}API works across both.
-            </div>
+            <h3 id="db-notes"><SectionAnchor id="db-notes">Good to know</SectionAnchor></h3>
+            <ul>
+                <li>Add <code>?mode=ro</code>{" "}to a SQLite URL for read-only.</li>
+                <li>Postgres and MySQL connect at startup; SQLite and edge bindings open on first query.</li>
+                <li>Need a second database? <code>zx.Db.open(allocator, io, try .parse(url), .{"{}"})</code>.</li>
+            </ul>
+            <p><strong>Postgres</strong></p>
+            <ul>
+                <li>Use <code>$1</code>{" "}placeholders and <code>RETURNING id</code>{" "}instead of a last-insert id.</li>
+                <li>TLS via <code>sslmode</code>: <code>disable</code>, <code>prefer</code>{" "}(default), <code>require</code>, <code>verify-ca</code>, <code>verify-full</code>. Client certificates aren't supported yet.</li>
+                <li>Behind PgBouncer in transaction mode, add <code>statement_cache_size=0</code>.</li>
+            </ul>
         </section>
     );
 }

@@ -84,6 +84,19 @@ pub const BaseContext = struct {
 
 pub const PageContext = BaseContext;
 pub const LayoutContext = BaseContext;
+
+// `Page()` (built at compile time) or `Page(ctx)`; app/state forms are the server's.
+pub fn callPage(comptime func: anytype, ctx: PageContext) anyerror!zx.Component {
+    const info = @typeInfo(@TypeOf(func)).@"fn";
+    if (info.param_types.len == 0) return comptime zx.x.callComptime(func, .{});
+    return if (info.return_type.? == zx.Component) func(ctx) else try func(ctx);
+}
+
+// `Layout(children)` (built at compile time, `children` filled per render) or `Layout(ctx, children)`.
+pub fn callLayout(comptime func: anytype, ctx: LayoutContext, children: zx.Component) zx.Component {
+    if (@typeInfo(@TypeOf(func)).@"fn".param_types.len == 1) return zx.x.fillSlot(ctx.arena, comptime zx.x.slotted(func), children);
+    return func(ctx, children);
+}
 pub const NotFoundContext = BaseContext;
 
 pub const ErrorContext = struct {

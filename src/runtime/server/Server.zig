@@ -6,6 +6,7 @@ const zx = @import("../../root.zig");
 const constants = @import("../core/constants.zig");
 const AppConfig = @import("../core/App/Config.zig");
 const validate = @import("validate.zig");
+const routing = @import("../core/App/Router/routing.zig");
 
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
@@ -589,10 +590,7 @@ pub const ServerApp = struct {
 
         return struct {
             fn wrapper(ctx: zx.PageContext, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
-                if (n_params == 0) return comptime zx.x.callComptime(pageFn, .{});
-                if (n_params == 1) {
-                    if (R == Component) return pageFn(ctx) else return try pageFn(ctx);
-                }
+                if (n_params <= 1) return routing.callPage(pageFn, ctx);
                 if (n_params == 2) {
                     const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
                     if (R == Component) return pageFn(ctx, app_with_ctx) else return try pageFn(ctx, app_with_ctx);
@@ -617,11 +615,7 @@ pub const ServerApp = struct {
 
         return struct {
             fn wrapper(ctx: zx.LayoutContext, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component {
-                // `Layout(children)`: built at compile time; only the path to `children` is copied.
-                if (n_params == 1) return zx.x.fillSlot(ctx.arena, comptime zx.x.slotted(layoutFn), component);
-                if (n_params == 2) {
-                    return layoutFn(ctx, component);
-                }
+                if (n_params <= 2) return routing.callLayout(layoutFn, ctx, component);
                 if (n_params == 3) {
                     const app_with_ctx = injectApp(fn_info.param_types[2].?, app_ptr);
                     return layoutFn(ctx, component, app_with_ctx);

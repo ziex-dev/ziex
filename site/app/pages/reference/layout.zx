@@ -13,7 +13,7 @@ const tabs = [_]SidebarProps.Tab{
 
 pub const categories = [_]SidebarProps.Category{
     .{
-        .title = "ZX Language",
+        .title = "Core",
         .sections = &[_]SidebarProps.Section{
             .{
                 .title = "Expressions",
@@ -34,10 +34,10 @@ pub const categories = [_]SidebarProps.Category{
                 .title = "Control Flow",
                 .href = "/reference#control-flow",
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/reference#if-statements", .text = "If Statements" },
-                    .{ .href = "/reference#switch-statements", .text = "Switch Statements" },
-                    .{ .href = "/reference#for-loops", .text = "For Loops" },
-                    .{ .href = "/reference#while-loops", .text = "While Loops" },
+                    .{ .href = "/reference#if-statements", .text = "If" },
+                    .{ .href = "/reference#switch-statements", .text = "Switch" },
+                    .{ .href = "/reference#for-loops", .text = "For" },
+                    .{ .href = "/reference#while-loops", .text = "While" },
                     .{ .href = "/reference#optional-capture", .text = "Optional Capture" },
                     .{ .href = "/reference#error-capture", .text = "Error Capture" },
                 },
@@ -48,41 +48,30 @@ pub const categories = [_]SidebarProps.Category{
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#component-signatures", .text = "Signatures" },
                     .{ .href = "/reference#component-context", .text = "ComponentContext" },
-                    .{ .href = "/reference#component-ctx-props", .text = "ComponentCtx" },
-                    .{ .href = "/reference#defining-components", .text = "Defining Components" },
+                    .{ .href = "/reference#component-ctx-props", .text = "ComponentCtx(Props)" },
+                    .{ .href = "/reference#defining-components", .text = "Defining" },
                     .{ .href = "/reference#props-coercion", .text = "Props Coercion" },
                 },
             },
             .{ .title = "Fragments", .href = "/reference#fragments" },
-            .{ .title = "Children Props", .href = "/reference#children-props" },
+            .{ .title = "Children", .href = "/reference#children-props" },
             .{
-                .title = "Attribute Syntax",
+                .title = "Attributes",
                 .href = "/reference#attribute-syntax",
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/reference#spread-attributes", .text = "Spread Attributes" },
+                    .{ .href = "/reference#spread-attributes", .text = "Spread" },
                     .{ .href = "/reference#shorthand-attributes", .text = "Shorthand" },
                     .{ .href = "/reference#template-attributes", .text = "Template Strings" },
                 },
             },
             .{
-                .title = "Builtin Attributes",
+                .title = "Built-in Attributes",
                 .href = "/reference#builtin-attributes",
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#allocator", .text = "@allocator" },
                     .{ .href = "/reference#escaping", .text = "@escaping" },
                     .{ .href = "/reference#client", .text = "@client" },
                     .{ .href = "/reference#caching-components", .text = "@caching" },
-                },
-            },
-            .{
-                .title = "Client Components",
-                .href = "/reference#client",
-                .items = &[_]SidebarProps.Link{
-                    .{ .href = "/reference#client-rendering", .text = "Client Rendering" },
-                    .{ .href = "/reference#client-state", .text = "Managing State" },
-                    .{ .href = "/reference#client-events", .text = "Event Handlers" },
-                    .{ .href = "/reference#form-actions", .text = "Form Actions" },
-                    .{ .href = "/reference#server-events", .text = "Server Events", .tags = &.{experimental.label} },
                 },
             },
             .{
@@ -93,11 +82,21 @@ pub const categories = [_]SidebarProps.Category{
                     .{ .href = "/reference#comments", .text = "Comments" },
                 },
             },
-            .{ .title = "Importing", .href = "/reference#importing" },
+            .{ .title = "Imports", .href = "/reference#importing" },
         },
     },
     .{
-        .title = "Routing & Server",
+        .title = "Client",
+        .sections = &[_]SidebarProps.Section{
+            .{ .title = "Rendering", .href = "/reference#client-rendering" },
+            .{ .title = "State", .href = "/reference#client-state" },
+            .{ .title = "Event Handlers", .href = "/reference#client-events" },
+            .{ .title = "Form Actions", .href = "/reference#form-actions" },
+            .{ .title = "Server Events", .href = "/reference#server-events", .tags = &.{experimental.label} },
+        },
+    },
+    .{
+        .title = "Server",
         .sections = &[_]SidebarProps.Section{
             .{
                 .title = "Routing",
@@ -105,15 +104,15 @@ pub const categories = [_]SidebarProps.Category{
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#pages", .text = "Pages" },
                     .{ .href = "/reference#layouts", .text = "Layouts" },
-                    .{ .href = "/reference#page-context", .text = "Page Context" },
+                    .{ .href = "/reference#page-context", .text = "Context" },
                 },
             },
             .{
                 .title = "Dynamic Routes",
                 .href = "/reference#dynamic-routes",
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/reference#dynamic-route-segments", .text = "Route Segments" },
-                    .{ .href = "/reference#route-params", .text = "Route & Query Params" },
+                    .{ .href = "/reference#dynamic-route-segments", .text = "Segments" },
+                    .{ .href = "/reference#route-params", .text = "Route and Query Params" },
                 },
             },
             .{
@@ -129,13 +128,18 @@ pub const categories = [_]SidebarProps.Category{
                 },
             },
             .{
-                .title = "API & WebSockets",
+                .title = "API Routes",
                 .href = "/reference#api-and-websockets",
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/reference#api-routes", .text = "API Routes" },
+                    .{ .href = "/reference#api-routes", .text = "Handlers" },
                     .{ .href = "/reference#route-context", .text = "RouteContext" },
-                    .{ .href = "/reference#websockets", .text = "WebSockets" },
-                    .{ .href = "/reference#websocket-lifecycle", .text = "Lifecycle Handlers" },
+                },
+            },
+            .{
+                .title = "WebSockets",
+                .href = "/reference#websockets",
+                .items = &[_]SidebarProps.Link{
+                    .{ .href = "/reference#websocket-lifecycle", .text = "Lifecycle" },
                     .{ .href = "/reference#socket-context", .text = "SocketContext" },
                     .{ .href = "/reference#pub-sub", .text = "Pub/Sub" },
                 },
@@ -145,11 +149,11 @@ pub const categories = [_]SidebarProps.Category{
                 .href = "/reference#caching",
                 .tags = &.{experimental.label},
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/reference#caching-enabling", .text = "Enabling" },
+                    .{ .href = "/reference#caching-enabling", .text = "Setup" },
                     .{ .href = "/reference#caching-overview", .text = "Overview" },
-                    .{ .href = "/reference#caching-components", .text = "Component Caching" },
-                    .{ .href = "/reference#caching-pages", .text = "Page Caching" },
-                    .{ .href = "/reference#caching-layouts", .text = "Layout Caching" },
+                    .{ .href = "/reference#caching-components", .text = "Components" },
+                    .{ .href = "/reference#caching-pages", .text = "Pages" },
+                    .{ .href = "/reference#caching-layouts", .text = "Layouts" },
                     .{ .href = "/reference#cache-invalidation", .text = "Invalidation" },
                     .{ .href = "/reference#caching-best-practices", .text = "Best Practices" },
                 },
@@ -157,7 +161,7 @@ pub const categories = [_]SidebarProps.Category{
         },
     },
     .{
-        .title = "Build & Tools",
+        .title = "Build",
         .sections = &[_]SidebarProps.Section{
             .{
                 .title = "CLI",
