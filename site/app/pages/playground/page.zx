@@ -391,19 +391,15 @@ fn CloseIcon(allocator: zx.Allocator) zx.Component {
 // --- Model ---
 
 const Engine = @import("worker.zig");
-const ClientBuilder = @import("client/worker.zig");
 const Tools = @import("tools/worker.zig");
 const Store = @import("store/worker.zig");
-// The server and the client build at the same time, in their own workers.
 const engine = zx.worker(Engine);
-const client_builder = zx.worker(ClientBuilder);
 const tools = zx.worker(Tools);
 const store = zx.worker(Store);
 const tpl = @import("templates.zig");
 const File = tpl.File;
 const Template = tpl.Template;
 const Preview = Store.Preview;
-const Built = Engine.Built;
 
 const gpa = zx.allocator;
 
@@ -606,7 +602,6 @@ fn start(_: []const js.Value) void {
 fn warm() void {
     tools.warm() catch |err| return workerFailed(err);
     engine.warm() catch |err| return workerFailed(err);
-    client_builder.warm() catch |err| return workerFailed(err);
 }
 
 fn workerFailed(err: anyerror) void {
@@ -1327,7 +1322,6 @@ fn onResetTemplate(_: *zx.client.Event.Stateful) void {
 
 fn onClearCache(_: *zx.client.Event.Stateful) void {
     engine.clearCache(gpa) catch {};
-    client_builder.clearCache() catch {};
     setMessage("Compiler cache cleared");
     refresh();
 }
@@ -1453,7 +1447,7 @@ fn showFailure(log: []const u8) void {
 const Loaded = struct { key: u64, client_url: []u8, glue: []u8 };
 var loaded: ?Loaded = null;
 
-/// Builds the server and the client at the same time, unless the files are built already.
+/// Builds the server and the client, unless the files are built already.
 /// Returns whether there's a build to serve; `w` gets the log.
 fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
     // A copy: edits while the workers build free the model's file contents.
@@ -1472,30 +1466,15 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
         } else |_| {}
     }
 
-    const io = zx.Io.default();
-    var client = io.concurrent(buildClient, .{files}) catch null;
-    const server_result = engine.build(gpa, files);
-    const client_result = if (client) |*c| c.await(io) else buildClient(files);
-
-    const s = server_result catch |err| return workerError(w, err);
-    w.writeAll(s.log) catch {};
-    const c = client_result catch |err| return workerError(w, err);
-    defer if (c.wasm.len > 0) gpa.free(c.wasm);
-    w.writeAll(c.log) catch {};
-    if (!s.ok or !c.ok) return false;
-
-    const done = engine.commit(gpa, files, project, c.wasm) catch |err| return workerError(w, err);
-    w.writeAll(done.log) catch {};
-    if (!done.ok) return false;
-    install(c.wasm, key) catch |err| {
+    const built = engine.build(gpa, files, project) catch |err| return workerError(w, err);
+    defer if (built.client.len > 0) gpa.free(built.client);
+    w.writeAll(built.log) catch {};
+    if (!built.ok) return false;
+    install(built.client, key) catch |err| {
         w.print("Couldn't load the build ({t})\n", .{err}) catch {};
         return false;
     };
     return true;
-}
-
-fn buildClient(files: []const File) anyerror!Built {
-    return client_builder.build(gpa, files);
 }
 
 // Keeps the client wasm for the preview; the server's is in the engine worker.

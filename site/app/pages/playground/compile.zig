@@ -1,6 +1,6 @@
 //! Turns a playground app into wasm, under the WASI host in `wasi.zig`: `zx transpile`
-//! makes the Zig, `zig build-exe` one side of it. The server (`worker.zig`) and the
-//! client (`client/worker.zig`) build in their own workers, at the same time.
+//! makes the Zig, then `zig build-exe` the server and the client, one after the other.
+//! One build at a time keeps Safari from running out of fast wasm memories.
 const std = @import("std");
 const zx = @import("zx");
 const js = zx.client.js;
@@ -14,15 +14,16 @@ const gpa = zx.allocator;
 pub const File = tpl.File;
 pub const Side = enum { ssr, client };
 
-/// One side's build: its log, and the wasm when it worked.
+/// The build's log, and both sides' wasm when it worked.
 pub const Built = struct {
     ok: bool,
     log: []const u8,
-    wasm: []const u8 = "",
+    ssr: []const u8 = "",
+    client: []const u8 = "",
 };
 
-/// Transpiles `files` and compiles one side of the app.
-pub fn build(a: std.mem.Allocator, files: []const File, side: Side) !Built {
+/// Transpiles `files` and compiles both sides of the app.
+pub fn build(a: std.mem.Allocator, files: []const File) !Built {
     var log: std.Io.Writer.Allocating = .init(a);
     const w = &log.writer;
     for (files) |f| if (std.mem.endsWith(u8, f.name, ".zx") and std.mem.trim(u8, f.content, &std.ascii.whitespace).len == 0) {
@@ -33,14 +34,14 @@ pub fn build(a: std.mem.Allocator, files: []const File, side: Side) !Built {
         try w.print("Couldn't load the compiler ({t})\n", .{err});
         return .{ .ok = false, .log = log.written() };
     };
-    const wasm = run(a, w, files, side) catch |err| switch (err) {
+    const out = run(a, w, files) catch |err| switch (err) {
         error.BuildFailed => return .{ .ok = false, .log = log.written() },
         else => {
             try w.print("\nBuild stopped ({t})\n", .{err});
             return .{ .ok = false, .log = log.written() };
         },
     };
-    return .{ .ok = true, .log = log.written(), .wasm = wasm };
+    return .{ .ok = true, .log = log.written(), .ssr = out.ssr, .client = out.client };
 }
 
 var cache_dir: ?*Node = null;
@@ -50,7 +51,7 @@ pub fn clearCache() void {
     cache_dir = Node.newDir(gpa) catch null;
 }
 
-fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File, side: Side) ![]const u8 {
+fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File) !struct { ssr: []const u8, client: []const u8 } {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -62,8 +63,7 @@ fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File, side: Side)
     for (tpl.stubs) |s| try project.writePath(s.name, s.content);
 
     var timer: Timer = .start();
-    // Both workers transpile; the server's log says so.
-    if (side == .ssr) try w.writeAll(step("transpile", "app"));
+    try w.writeAll(step("transpile", "app"));
     const app_dir = project.get("app") orelse {
         try w.writeAll(failed ++ "The app needs files under app/\n");
         return error.BuildFailed;
@@ -84,18 +84,18 @@ fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File, side: Side)
         try w.writeAll(failed ++ "Transpile did not produce app/app.zig\n");
         return error.BuildFailed;
     }
-    if (side == .ssr) try w.print(done, .{timer.lap()});
+    try w.print(done, .{timer.lap()});
 
     try project.put("zx", assets.zx_dir);
     try project.put("libcompiler_rt.a", assets.compiler_rt);
 
-    try w.writeAll(if (side == .ssr) step("build", "server") else step("build", "client"));
-    const wasm = switch (side) {
-        .ssr => try runZig(arena, project, appArgs(.ssr), "ziex_ssr.wasm", w),
-        .client => try runZig(arena, project, appArgs(.client), "ziex_client.wasm", w),
-    } orelse return error.BuildFailed;
+    try w.writeAll(step("build", "server"));
+    const ssr = try runZig(arena, project, appArgs(.ssr), "ziex_ssr.wasm", w) orelse return error.BuildFailed;
     try w.print(done, .{timer.lap()});
-    return a.dupe(u8, wasm);
+    try w.writeAll(step("build", "client"));
+    const client = try runZig(arena, project, appArgs(.client), "ziex_client.wasm", w) orelse return error.BuildFailed;
+    try w.print(done, .{timer.lap()});
+    return .{ .ssr = try a.dupe(u8, ssr), .client = try a.dupe(u8, client) };
 }
 
 /// Copies `out/**.{zig,zon}` from `zx transpile` into the app dir.

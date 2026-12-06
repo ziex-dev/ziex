@@ -1,5 +1,5 @@
 //! The playground's server, in its own Web Worker (`zx.worker`). Builds the app's server
-//! wasm while `client/worker.zig` builds the client's (see `compile.zig`), then serves
+//! and client wasm (see `compile.zig`), then serves
 //! requests with it under the WASI host in `wasi.zig`. The server is a plain WASI build
 //! (`app.server.wasi = .stdio`): the request goes in as argv and stdin, the response
 //! comes back on stdout, and its data (`zx.kv`) lives in its directory, kept in OPFS.
@@ -36,7 +36,7 @@ pub const Served = struct {
     body: []const u8 = "",
 };
 
-// --- Builds: `loadSaved`, else `build` then `commit` ---
+// --- Builds: `loadSaved`, else `build` ---
 
 /// Makes the build of `files` saved for `project` (an OPFS id) current; its client wasm.
 pub fn loadSaved(a: std.mem.Allocator, files: []const File, project: []const u8) ?[]const u8 {
@@ -51,27 +51,18 @@ pub fn loadSaved(a: std.mem.Allocator, files: []const File, project: []const u8)
     return client;
 }
 
-/// Builds the server wasm; `commit` makes it current with the client's.
-pub fn build(a: std.mem.Allocator, files: []const File) !Built {
-    const built = try compile.build(a, files, .ssr);
+/// Builds both sides, makes the server current and saves the build for `project`.
+/// Returns the client wasm (the server's stays here).
+pub fn build(a: std.mem.Allocator, files: []const File, project: []const u8) !Built {
+    const built = try compile.build(a, files);
     if (!built.ok) return built;
-    if (pending) |p| gpa.free(p.ssr);
-    pending = .{ .key = tpl.hash(files), .ssr = try gpa.dupe(u8, built.wasm) };
-    return .{ .ok = true, .log = built.log };
-}
-
-/// Makes the server from `build` current, and saves it with `client` for `project`.
-pub fn commit(a: std.mem.Allocator, files: []const File, project: []const u8, client: []const u8) !Built {
-    const p = pending orelse return .{ .ok = false, .log = "The server wasn't built\n" };
-    defer {
-        gpa.free(p.ssr);
-        pending = null;
-    }
     const key = tpl.hash(files);
-    if (p.key != key) return .{ .ok = false, .log = "The files changed while building; run again\n" };
-    activate(key, p.ssr) catch |err| return .{ .ok = false, .log = try a.print("Couldn't load the server ({t})\n", .{err}) };
-    save(a, project, key, p.ssr, client);
-    return .{ .ok = true, .log = "" };
+    activate(key, built.ssr) catch |err| return .{
+        .ok = false,
+        .log = try a.print("{s}Couldn't load the server ({t})\n", .{ built.log, err }),
+    };
+    save(a, project, key, built.ssr, built.client);
+    return .{ .ok = true, .log = built.log, .client = built.client };
 }
 
 /// Answers one request with the current build. `project` picks the data directory.
@@ -135,8 +126,6 @@ pub fn clearCache(a: std.mem.Allocator) void {
 // --- The current server ---
 
 var current: ?struct { key: u64, ssr: js.Value } = null;
-// The server wasm from `build`, until `commit`.
-var pending: ?struct { key: u64, ssr: []u8 } = null;
 
 fn activate(key: u64, ssr: []const u8) !void {
     const module = try wasi.compile(ssr);
