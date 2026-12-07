@@ -261,6 +261,10 @@ const Diff = struct {
             .element => |new_element| {
                 // Same type, so the old vnode is an element too.
                 const old_element = old_vnode.component.element;
+                if (unchanged(old_element, new_element)) {
+                    old_vnode.component = resolved;
+                    return;
+                }
                 try d.attributes(old_vnode.id, old_element.attributes orelse &.{}, new_element.attributes orelse &.{});
                 // Repoint: the old component lives in the previous render's arena.
                 old_vnode.component = resolved;
@@ -465,7 +469,7 @@ pub fn areComponentsSameType(old: zx.Component, new: zx.Component) bool {
         .component_fn => new == .component_fn,
         .element => |old_elem| switch (new) {
             .element => |new_elem| old_elem.tag == new_elem.tag and
-                (old_elem.tag != .custom or std.mem.eql(u8, old_elem.custom_tag orelse "", new_elem.custom_tag orelse "")),
+                (old_elem.tag != .custom or std.mem.eql(u8, old_elem.tagName(), new_elem.tagName())),
             else => false,
         },
     };
@@ -490,6 +494,18 @@ pub fn resolveComponent(allocator: zx.Allocator, component: zx.Component, owner_
         }
     }
     return curr;
+}
+
+// Static subtrees are immutable comptime data: the same slices mean nothing below changed.
+fn unchanged(a: zx.Element, b: zx.Element) bool {
+    return a.static and b.static and a.tag == b.tag and a.custom_tag == b.custom_tag and
+        a.escaping == b.escaping and same(a.children, b.children) and same(a.attributes, b.attributes);
+}
+
+fn same(a: anytype, b: @TypeOf(a)) bool {
+    const x = a orelse return b == null;
+    const y = b orelse return false;
+    return x.ptr == y.ptr and x.len == y.len;
 }
 
 fn concatRawText(allocator: zx.Allocator, children: ?[]const zx.Component) ![]const u8 {

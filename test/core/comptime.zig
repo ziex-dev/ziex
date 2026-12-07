@@ -423,3 +423,103 @@ test "struct component > render(self) builds at comptime" {
     try testing.expectEqual(0, fa.allocations);
     try testing.expectEqual(.hr, c.element.tag);
 }
+
+// Baked static subtrees (server)
+
+fn Markup() Component {
+    var _zx = x.init(.{});
+    return _zx.ele(.div, .{
+        .attributes = _zx.attrs(.{
+            _zx.attr(null, "title", "a<b & \"c\" 'd'"),
+            _zx.attr(null, "hidden", true),
+            _zx.attr(null, "href", "/docs"),
+        }),
+        .children = _zx.chs(.{
+            _zx.txt("x < y & z"),
+            _zx.ele(.input, .{ .attributes = _zx.attrs(.{_zx.attr(null, "defaultValue", "v")}) }),
+            _zx.ele(.br, .{}),
+            _zx.ele(.meta, .{}),
+            _zx.ele(.custom, .{ .custom_tag = "my-el", .children = _zx.chs(.{_zx.txt("c")}) }),
+            _zx.ele(.fragment, .{ .children = _zx.chs(.{ _zx.txt("f1"), _zx.txt("f2") }) }),
+            _zx.ele(.script, .{ .escaping = .none, .children = _zx.chs(.{_zx.txt("a<b")}) }),
+        }),
+    });
+}
+
+fn unbaked(a: std.mem.Allocator, c: Component) !Component {
+    if (c != .element) return c;
+    var e = c.element;
+    e.baked = null;
+    if (e.children) |kids| {
+        const copy = try a.alloc(Component, kids.len);
+        for (kids, copy) |k, *d| d.* = try unbaked(a, k);
+        e.children = copy;
+    }
+    return .{ .element = e };
+}
+
+fn renderWith(a: std.mem.Allocator, c: Component, base_path: ?[]const u8) ![]const u8 {
+    var aw: std.Io.Writer.Allocating = .init(a);
+    try c.render(&aw.writer, .{ .base_path = base_path });
+    return aw.toOwnedSlice();
+}
+
+test "bake > matches the runtime walk" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var ctx = x.allocInit(a, .{});
+
+    const c = ctx.cmp(Markup, .{}, .{}, .{});
+    try testing.expect(c.element.static);
+    const baked = c.element.baked orelse return error.NotBaked;
+    const walked = try render(a, try unbaked(a, c));
+    try testing.expectEqualStrings(walked, baked.markup);
+    try testing.expectEqualStrings(walked, try render(a, c));
+    try testing.expectEqualStrings(
+        \\<div title="a&lt;b &amp; &quot;c&quot; &#x27;d&#x27;" hidden href="/docs">x &lt; y &amp; z<input value="v"><br /><meta><my-el>c</my-el>f1f2<script>a<b</script></div>
+    , walked);
+}
+
+test "bake > another base path walks the tree" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var ctx = x.allocInit(a, .{});
+
+    const c = ctx.cmp(Markup, .{}, .{}, .{});
+    const out = try renderWith(a, c, "/base");
+    try testing.expectEqualStrings(try renderWith(a, try unbaked(a, c), "/base"), out);
+    try testing.expect(std.mem.indexOf(u8, out, "href=\"/base/docs\"") != null);
+}
+
+fn Document() Component {
+    var _zx = x.init(.{});
+    return _zx.ele(.html, .{ .children = _zx.chs(.{
+        _zx.ele(.head, .{ .children = _zx.chs(.{_zx.ele(.title, .{ .children = _zx.chs(.{_zx.txt("Doc")}) })}) }),
+        _zx.ele(.body, .{ .children = _zx.chs(.{_zx.ele(.p, .{ .children = _zx.chs(.{_zx.txt("hi")}) })}) }),
+    }) });
+}
+
+test "bake > injecting into head keeps body baked" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var ctx = x.allocInit(a, .{});
+
+    var root = ctx.cmp(Document, .{}, .{}, .{});
+    const head = tree.getElementByName(&root, a, testing.io, .head) orelse return error.NotFound;
+    try tree.appendChild(head, a, .{ .text = "injected" });
+    try testing.expectEqual(null, root.element.baked);
+    try testing.expect(root.element.children.?[1].element.baked != null);
+    try testing.expectEqualStrings(
+        "<html><head><title>Doc</title>injected</head><body><p>hi</p></body></html>",
+        try render(a, root),
+    );
+}
+
+test "bake > slots keep their holes, static siblings are baked" {
+    const s = comptime x.slotted(Shell);
+    try testing.expectEqual(null, s.tree.element.baked);
+    try testing.expect(s.tree.element.children.?[0].element.baked != null);
+}

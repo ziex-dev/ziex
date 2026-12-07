@@ -87,6 +87,42 @@ test "text > empty string" {
     try testing.expectEqualStrings("", r);
 }
 
+// Every special at every offset across vector-sized chunks.
+test "escape > long inputs match a byte-by-byte escape" {
+    const specials = "&<>\"'";
+    var buf: [100]u8 = undefined;
+    for (0..buf.len) |at| for (specials) |c| {
+        @memset(&buf, 'a');
+        buf[at] = c;
+        buf[buf.len - 1 - at / 2] = '&';
+        inline for (.{ true, false }) |attr| {
+            var expected: std.Io.Writer.Allocating = .init(testing.allocator);
+            defer expected.deinit();
+            for (buf) |b| try expected.writer.writeAll(switch (b) {
+                '&' => "&amp;",
+                '<' => "&lt;",
+                '>' => "&gt;",
+                '"' => if (attr) "&quot;" else "\"",
+                '\'' => if (attr) "&#x27;" else "'",
+                else => &.{b},
+            });
+            const r = try escape(if (attr) html.escapeAttr else html.escapeText, &buf);
+            defer testing.allocator.free(r);
+            try testing.expectEqualStrings(expected.written(), r);
+        }
+    };
+}
+
+test "escape > comptime matches runtime" {
+    const input = "a<b & \"c\" 'd' x<y & \"z\" 'w' a<b & \"c\" 'd' x<y";
+    inline for (.{ true, false }) |attr| {
+        const r = try escape(if (attr) html.escapeAttr else html.escapeText, input);
+        defer testing.allocator.free(r);
+        try testing.expectEqualStrings(r, comptime html.escaped(input, attr));
+    }
+    try testing.expectEqual(@as([]const u8, "plain").ptr, (comptime html.escaped("plain", false)).ptr);
+}
+
 // ----- unescape -----
 
 test "unescape > plain text unchanged" {

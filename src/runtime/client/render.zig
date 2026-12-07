@@ -352,7 +352,7 @@ fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: 
     const base = options.base_path;
     const tag: zx.ElementTag, const name: []const u8 = if (elem.tag != .custom)
         .{ elem.tag, "" }
-    else if (elem.custom_tag) |custom| .{ .custom, custom } else .{ .div, "" };
+    else if (elem.custom_tag) |custom| .{ .custom, std.mem.span(custom) } else .{ .div, "" };
     newElement(tag, name, vnode.id, options.hydrate);
     try setAttributes(allocator, vnode.id, elem, base);
 
@@ -408,15 +408,14 @@ fn withBasePath(allocator: zx.Allocator, prefix: ?[]const u8, name: []const u8, 
     return std.mem.concat(dom_cmd.stringAllocator() orelse allocator, u8, &.{ bp, val });
 }
 
+// IDL live state: setAttribute alone is wrong or incomplete for these.
+const properties: std.StaticStringMap(void) = .initComptime(.{
+    .{"checked"},      .{"value"},          .{"selected"},      .{"muted"},
+    .{"defaultValue"}, .{"defaultChecked"}, .{"indeterminate"},
+});
+
 fn isDomProperty(name: []const u8) bool {
-    // IDL live state: setAttribute alone is wrong or incomplete for these.
-    return std.mem.eql(u8, name, "checked") or
-        std.mem.eql(u8, name, "value") or
-        std.mem.eql(u8, name, "selected") or
-        std.mem.eql(u8, name, "muted") or
-        std.mem.eql(u8, name, "defaultValue") or
-        std.mem.eql(u8, name, "defaultChecked") or
-        std.mem.eql(u8, name, "indeterminate");
+    return properties.has(name);
 }
 
 fn setAttrOrProp(vnode_id: u64, name: []const u8, val: []const u8) void {

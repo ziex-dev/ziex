@@ -23,8 +23,8 @@ pub const testing = @import("testing.zig");
 
 // -- Core -- //
 pub const ElementTag = element.Tag;
-pub const Component = @import("Component.zig").Component;
-pub const Element = @import("Component.zig").Element;
+pub const Component = @import("component.zig").Component;
+pub const Element = @import("component.zig").Element;
 
 // Internal - Used by the .zx to .zig transpiler
 pub const x = @import("x.zig");

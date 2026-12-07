@@ -179,20 +179,16 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
                 const cmp_cache = zx.cache.scoped(.cmp);
 
                 if (caching.ttl.nanoseconds > 0) {
-                    // Generate cache key from function pointer + props pointer + optional custom key
+                    // A custom key is used as-is (documented as `cmp:<key>`, for invalidation);
+                    // otherwise the call site's id (stable across builds) and props.
                     var key_buf: [128]u8 = undefined;
-                    const generated_key = key_blk: {
-                        if (caching.key) |custom_key| {
-                            // TODO: figure out a better way generate unique stable component id
-                            // for now we will just use the custom key directly as the cache key
-                            break :key_blk try std.mem.print(&key_buf, "cmp:{s}", .{custom_key});
-                        } else {
-                            break :key_blk try std.mem.print(&key_buf, "cmp:{x}:{x}", .{
-                                @intFromPtr(func.vtable.call),
-                                @intFromPtr(func.data),
-                            });
-                        }
-                    };
+                    const generated_key = if (caching.key) |custom_key|
+                        try std.mem.print(&key_buf, "cmp:{s}", .{custom_key})
+                    else
+                        try std.mem.print(&key_buf, "cmp:{x}:{x}", .{
+                            if (func.id != .undef) func.id.asU64() else @intFromPtr(func.vtable.call),
+                            @intFromPtr(func.data),
+                        });
 
                     // Try to get from cache
                     const cached = cmp_cache.get(func.allocator, generated_key) catch |err| switch (err) {
@@ -249,6 +245,8 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
                 return;
             }
 
+            if (elem.baked) |baked| if (baked.fits(options.base_path)) return writer.writeAll(baked.markup);
+
             // <><div>...</div></> => <div>...</div>
             if (elem.tag == .fragment) {
                 if (elem.children) |children| {
@@ -269,8 +267,10 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
 
             // Otherwise, render normally
             // Opening tag
-            try writer.writeAll("<");
-            try writer.writeAll(elem.htmlTagName());
+            if (elem.tag == .custom) {
+                try writer.writeAll("<");
+                try writer.writeAll(elem.tagName());
+            } else try writer.writeAll(elem.tag.open());
 
             const is_self_closing = elem.tag.isSelf();
             const is_no_closing = elem.tag.isVoid();
@@ -356,9 +356,11 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
 
             // Closing tag
             if (!is_self_closing and !is_no_closing) {
-                try writer.writeAll("</");
-                try writer.writeAll(elem.htmlTagName());
-                try writer.writeAll(">");
+                if (elem.tag == .custom) {
+                    try writer.writeAll("</");
+                    try writer.writeAll(elem.tagName());
+                    try writer.writeAll(">");
+                } else try writer.writeAll(elem.tag.close());
             }
         },
     }

@@ -6,6 +6,7 @@ const Socket = websocket.Socket;
 const Client = @import("../../http/Client.zig");
 const zx = @import("../../../../root.zig");
 const Telemetry = @import("../../Telemetry.zig");
+const bake = @import("../../bake.zig");
 
 // The request's trace, or a new one on `zx.telemetry` outside a server request.
 fn traceOf(request: Request, io: std.Io) Telemetry.Trace {
@@ -113,7 +114,7 @@ fn StructPage(comptime T: type) type {
         // No fields: `init` only gates the request; the tree is built at comptime.
         fn initThenBuilt(ctx: PageContext) anyerror!zx.Component {
             _ = try init(ctx);
-            return comptime zx.x.callComptime(built, .{});
+            return comptime bake.apply(zx.x.callComptime(built, .{}));
         }
 
         fn init(ctx: PageContext) anyerror!T {
@@ -126,7 +127,7 @@ fn StructPage(comptime T: type) type {
 // `Page()` (built at compile time) or `Page(ctx)`; app/state forms are the server's.
 pub fn callPage(comptime func: anytype, ctx: PageContext) anyerror!zx.Component {
     const info = @typeInfo(@TypeOf(func)).@"fn";
-    if (info.param_types.len == 0) return comptime zx.x.callComptime(func, .{});
+    if (info.param_types.len == 0) return comptime bake.apply(zx.x.callComptime(func, .{}));
     return if (info.return_type.? == zx.Component) func(ctx) else try func(ctx);
 }
 

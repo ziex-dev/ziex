@@ -3,6 +3,8 @@ const builtin = @import("builtin");
 
 const zx = @import("root.zig");
 const prp = @import("util/props.zig");
+const html = @import("util/html.zig");
+const ssr = @import("runtime/server/render.zig");
 
 const ElementTag = zx.ElementTag;
 const Allocator = std.mem.Allocator;
@@ -27,7 +29,7 @@ pub const Component = union(enum) {
 
     pub const ComponentFn = struct {
         pub const Caller = *const fn (data: ?*const anyopaque, allocator: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component;
-        pub const Section = @import("runtime/server/render.zig").Section;
+        pub const Section = ssr.Section;
         pub const Destroyer = *const fn (data: ?*const anyopaque, allocator: Allocator) void;
 
         pub const VTable = struct {
@@ -64,7 +66,6 @@ pub const Component = union(enum) {
         name: []const u8,
         key: ?[]const u8 = null,
 
-        // TODO: get the name from inside the InitOptions @src() passed to x.init
         pub fn init(comptime func: anytype, name: []const u8, allocator: Allocator, props: anytype) ComponentFn {
             const FuncInfo = @typeInfo(@TypeOf(func));
             const param_count = FuncInfo.@"fn".param_types.len;
@@ -251,7 +252,6 @@ pub const Component = union(enum) {
             };
         }
 
-
         /// Box into `self.allocator` as a `Component`.
         pub fn toComponent(self: ComponentFn) Component {
             const boxed = self.allocator.create(ComponentFn) catch @panic("OOM");
@@ -311,9 +311,9 @@ pub const Component = union(enum) {
         }
     }
 
-    //TODO: Move these to runtime/server
-    pub const render = @import("runtime/server/render.zig").render;
-    pub const stream = @import("runtime/server/render.zig").stream;
+    // Method sugar; both live in runtime/server/render.zig.
+    pub const render = ssr.render;
+    pub const stream = ssr.stream;
 };
 
 fn keyFromProps(allocator: Allocator, props: anytype) ?[]const u8 {
@@ -331,17 +331,45 @@ pub const Element = struct {
 
     tag: ElementTag,
     /// Set when `tag == .custom` (hyphenated web component name).
-    custom_tag: ?[]const u8 = null,
+    custom_tag: ?[*:0]const u8 = null,
     children: ?[]const Component = null,
     attributes: ?[]const Element.Attribute = null,
 
     escaping: ?BuiltinAttribute.Escaping = .html,
     async: ?BuiltinAttribute.Async = .sync,
+    // Built at comptime with nothing runtime below: immutable, so equal slices mean an equal subtree.
+    static: bool = false,
     fallback: ?*const Component = null,
+    // Server only: the static subtree's markup, rendered at comptime (see runtime/core/bake.zig).
+    baked: ?*const Baked = null,
+
+    pub const Baked = struct {
+        markup: []const u8,
+        // Normalized base path `href`/`src`/`action` were prefixed with.
+        base: ?[]const u8,
+
+        // Whether `markup` is what rendering with `base_path` would write.
+        pub fn fits(self: Baked, base_path: ?[]const u8) bool {
+            const want = html.normalizeBasePathForPrefixing(base_path);
+            const have = self.base orelse return want == null;
+            return std.mem.eql(u8, have, want orelse return false);
+        }
+    };
 
     /// HTML/DOM tag name used for createElement / SSR.
-    pub fn htmlTagName(self: Element) []const u8 {
-        if (self.tag == .custom) return self.custom_tag orelse "div";
+    pub fn tagName(self: Element) []const u8 {
+        if (self.tag == .custom) return if (self.custom_tag) |t| std.mem.span(t) else "div";
         return @tagName(self.tag);
     }
+
+    // Children or attributes are about to change.
+    pub fn invalidate(self: *Element) void {
+        self.static = false;
+        self.baked = null;
+    }
 };
+
+comptime {
+    // `static` and `baked` fit in what `custom_tag` gave up.
+    if (@sizeOf(usize) == 8) std.debug.assert(@sizeOf(Component) == 72);
+}

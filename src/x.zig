@@ -3,6 +3,7 @@ const builtin = @import("builtin");
 
 const zx = @import("root.zig");
 const prp = @import("util/props.zig");
+const bake = @import("runtime/core/bake.zig");
 
 const ElementTag = zx.ElementTag;
 const Element = zx.Element;
@@ -26,7 +27,7 @@ const Options = struct {
     caching: ?BuiltinAttribute.Caching = null,
     client: ?ComponentClientOptions = null,
     /// Real tag name when `tag == .custom` (web components).
-    custom_tag: ?[]const u8 = null,
+    custom_tag: ?[:0]const u8 = null,
     /// The component's display name (e.g. "FeatureCard"), emitted by the
     /// transpiler. This is authoritative: `@src().fn_name` cannot be used here
     /// because it resolves to the enclosing function, not the component.
@@ -90,18 +91,18 @@ fn ContextType(comptime static: ?InitOptions) type {
             }
             if (!@inComptime() and static == null) _ = self.getAlloc();
             const ct = @inComptime();
-            return .{
-                .element = .{
-                    .tag = tag,
-                    .custom_tag = options.custom_tag,
-                    // At comptime, copy out of any comptime var (e.g. a `chsN` buffer).
-                    .children = if (ct) (if (options.children) |c| freeze(Component, c) else null) else options.children,
-                    .attributes = if (ct) (if (options.attributes) |a| freeze(Element.Attribute, a) else null) else options.attributes,
-                    .escaping = options.escaping,
-                    .async = options.async,
-                    .fallback = options.fallback,
-                },
+            var element: Element = .{
+                .tag = tag,
+                .custom_tag = if (options.custom_tag) |t| t.ptr else null,
+                // At comptime, copy out of any comptime var (e.g. a `chsN` buffer).
+                .children = if (ct) (if (options.children) |c| freeze(Component, c) else null) else options.children,
+                .attributes = if (ct) (if (options.attributes) |a| freeze(Element.Attribute, a) else null) else options.attributes,
+                .escaping = options.escaping,
+                .async = options.async,
+                .fallback = options.fallback,
             };
+            if (ct) element.static = fixed(element);
+            return .{ .element = element };
         }
 
         /// Create a text node by borrowing `text` (no copy).
@@ -601,7 +602,6 @@ fn ContextType(comptime static: ?InitOptions) type {
                 @hasField(@typeInfo(FirstPropType).pointer.child, "allocator") and
                 @hasField(@typeInfo(FirstPropType).pointer.child, "children");
 
-            // TODO: use the name from the InitOptions @src() passed to x.init
             const name = options.name orelse "";
             // Self-based component or function with props parameter
             // #230: comptime-known props (and key) live in rodata instead of the heap.
@@ -761,7 +761,11 @@ fn cmpComptime(self: anytype, comptime func: anytype, comptime copts: ComptimeOp
     if (options.client != null) @panic("comptime components can't be @client islands");
 
     const slots = comptime runtimeSlots(P, Props);
-    if (slots.len == 0) return comptime callComptime(func, prp.comptimeValue(Props));
+    if (slots.len == 0) {
+        const tree = comptime callComptime(func, prp.comptimeValue(Props));
+        // Nested comptime trees are baked once, as part of the outermost one.
+        return if (@inComptime()) tree else comptime bake.apply(tree);
+    }
 
     const S = comptime slottedCmp(func, P, Props, slots);
     var values: [slots.len]Component = undefined;
@@ -833,8 +837,10 @@ pub const Slotted = struct {
     paths: []const []const usize,
 };
 
+const hole = "\x00zx:slot:";
+
 fn slotMarker(comptime i: usize) Component {
-    return .{ .text = std.fmt.comptimePrint("\x00zx:slot:{d}\x00", .{i}) };
+    return .{ .text = std.fmt.comptimePrint(hole ++ "{d}\x00", .{i}) };
 }
 
 fn slotsOf(comptime owner: []const u8, comptime tree: Component, comptime names: []const []const u8) Slotted {
@@ -845,7 +851,7 @@ fn slotsOf(comptime owner: []const u8, comptime tree: Component, comptime names:
             @compileError(owner ++ " must render `" ++ name ++ "` exactly once");
         paths[i] = freeze(usize, buf[0..depth]);
     }
-    return .{ .tree = tree, .paths = freeze([]const usize, &paths) };
+    return .{ .tree = bake.apply(tree), .paths = freeze([]const usize, &paths) };
 }
 
 // Builds a comptime layout `func(children)` with a placeholder for `children`.
@@ -884,6 +890,7 @@ pub fn fillSlots(allocator: std.mem.Allocator, s: Slotted, values: []const Compo
         var at = &root;
         for (path) |i| {
             const copy = allocator.dupe(Component, at.element.children.?) catch @panic("OOM");
+            at.element.invalidate();
             at.element.children = copy;
             at = &copy[i];
         }
@@ -894,6 +901,19 @@ pub fn fillSlots(allocator: std.mem.Allocator, s: Slotted, values: []const Compo
 
 pub fn fillSlot(allocator: std.mem.Allocator, s: Slotted, children: Component) Component {
     return fillSlots(allocator, s, &.{children});
+}
+
+// Renders the same on every request: no handlers, slots, streaming or inherited escaping.
+fn fixed(comptime e: Element) bool {
+    if (e.escaping == null or e.async == .stream) return false;
+    for (e.attributes orelse &.{}) |a| if (a.handler != null) return false;
+    for (e.children orelse &.{}) |c| switch (c) {
+        .none => {},
+        .text => |t| if (std.mem.startsWith(u8, t, hole)) return false,
+        .element => |child| if (!child.static) return false,
+        .component_fn => return false,
+    };
+    return true;
 }
 
 // Comptime-only: copy `items` into a const array that runtime code can reference.

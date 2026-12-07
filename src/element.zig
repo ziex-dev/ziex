@@ -1,14 +1,29 @@
-const std = @import("std");
-
 pub const Tag = enum {
     pub fn isSelf(tag: Tag) bool {
-        const self_closing_only: []const Tag = &.{ .br, .hr, .img, .input, .link, .source, .track, .wbr };
-        return std.mem.findScalar(Tag, self_closing_only, tag) != null;
+        return switch (tag) {
+            .br, .hr, .img, .input, .link, .source, .track, .wbr => true,
+            else => false,
+        };
     }
 
     pub fn isVoid(tag: Tag) bool {
-        const no_children_only: []const Tag = &.{ .meta, .link, .input };
-        return std.mem.findScalar(Tag, no_children_only, tag) != null;
+        return switch (tag) {
+            .meta, .link, .input => true,
+            else => false,
+        };
+    }
+
+    // SSR markup per tag, built at comptime so each costs one write.
+    pub fn open(tag: Tag) []const u8 {
+        return switch (tag) {
+            inline else => |t| "<" ++ @tagName(t),
+        };
+    }
+
+    pub fn close(tag: Tag) []const u8 {
+        return switch (tag) {
+            inline else => |t| "</" ++ @tagName(t) ++ ">",
+        };
     }
 
     /// First SVG tag in enum order; JS DomCmd uses this as `SVG_TAG_START_INDEX`.
