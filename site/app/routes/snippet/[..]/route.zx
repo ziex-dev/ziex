@@ -1,0 +1,152 @@
+// `/snippet/[light/|dark/]<template>.svg`: a playground template's page as a syntax-highlighted
+pub fn GET(ctx: zx.RouteContext) !void {
+    const pathname = ctx.request.pathname;
+    const prefix = "/snippet/";
+    const suffix = ".svg";
+    if (!std.mem.startsWith(u8, pathname, prefix) or !std.mem.endsWith(u8, pathname, suffix))
+        return error.NotFound;
+    var id = pathname[prefix.len .. pathname.len - suffix.len];
+    var theme: Theme = .auto;
+    if (std.mem.findScalar(u8, id, '/')) |slash| {
+        theme = std.meta.stringToEnum(Theme, id[0..slash]) orelse return error.NotFound;
+        if (theme == .auto) return error.NotFound;
+        id = id[slash + 1 ..];
+    }
+    const file = try templateFile(ctx.arena, id) orelse return error.NotFound;
+
+    var aw: std.Io.Writer.Allocating = .init(ctx.arena);
+    try Snippet(ctx.arena, try layout(ctx.arena, file, theme)).render(&aw.writer, .{});
+    ctx.response.text(aw.written());
+    ctx.response.setContentType(.@"image/svg+xml");
+    ctx.response.headers.append("Cache-Control", "public, max-age=86400");
+}
+
+const SnippetProps = struct {
+    name: []const u8,
+    width: usize,
+    height: usize,
+    view_box: []const u8,
+    style: []const u8,
+    lines: []const Line,
+};
+
+const Theme = enum { auto, light, dark };
+
+const Line = struct { y: usize, segments: []const Segment };
+// `class` is a highlight class, or `plain`, which has no rule.
+const Segment = struct { text: []const u8, class: []const u8 };
+
+fn Snippet(allocator: zx.Allocator, props: SnippetProps) zx.Component {
+    return (
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" width={props.width} height={props.height} viewBox={props.view_box} xml:space="preserve">
+            <style>{props.style}</style>
+            <text class="name" x={pad} y={pad + font_size}>{props.name}</text>
+            {for (props.lines) |line| (
+                <text x={pad} y={line.y}>{for (line.segments) |s| (<tspan class={s.class}>{s.text}</tspan>)}</text>
+            )}
+        </svg>
+    );
+}
+
+// The template's page, else its first file.
+fn templateFile(arena: std.mem.Allocator, id: []const u8) !?tpl.File {
+    for (try tpl.all(arena)) |t| {
+        if (!std.mem.eql(u8, t.id, id)) continue;
+        for (t.files) |f| if (std.mem.eql(u8, f.name, "app/pages/page.zx")) return f;
+        return if (t.files.len > 0) t.files[0] else null;
+    }
+    return null;
+}
+
+const font_size = 14;
+const line_height = 22;
+// Monospace advance as a fraction of the font size, rounded up so lines never clip.
+const char_width = 8.6;
+const pad = 4;
+// The file name's line plus a gap before the code.
+const header = pad + 36;
+
+// The site's syntax colours (docs.css `--syn-*`).
+const light = "svg{--comment:#9ca3af;--keyword:#be185d;--string:#059669;--function:#2563eb;--number:#d97706;--operator:#6b7280;--type:#7c3aed;--variable:#111827;--punctuation:#6b7280}";
+const dark = "svg{--comment:#5c6370;--keyword:#c792ea;--string:#c3e88d;--function:#82aaff;--number:#f78c6c;--operator:#89ddff;--type:#ffcb6b;--variable:#eeffff;--punctuation:#89ddff}";
+
+const rules =
+    \\text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:14px;white-space:pre;fill:var(--variable)}
+    \\.name,.comment{fill:var(--comment)}.comment{font-style:italic}
+    \\.keyword{fill:var(--keyword);font-weight:500}.property{fill:var(--keyword)}
+    \\.string{fill:var(--string)}.function,.module,.label{fill:var(--function)}
+    \\.number,.boolean,.constant{fill:var(--number)}.operator{fill:var(--operator)}
+    \\.type,.attribute{fill:var(--type)}.punctuation{fill:var(--punctuation)}
+;
+
+// The highlighted source as lines of segments; a token spanning lines is cut at each newline.
+fn layout(arena: std.mem.Allocator, file: tpl.File, theme: Theme) !SnippetProps {
+    const source = try std.mem.replaceOwned(u8, arena, std.mem.trimEnd(u8, file.content, " \t\r\n"), "\t", "    ");
+    const tokens = try util.highlightTokens(arena, source);
+
+    var segments: std.ArrayList(Segment) = .empty;
+    var last: usize = 0;
+    for (tokens) |t| {
+        if (t.start > last) try segments.append(arena, .{ .text = source[last..t.start], .class = "plain" });
+        try segments.append(arena, .{ .text = source[t.start..t.end], .class = class(t.kind) });
+        last = t.end;
+    }
+    if (last < source.len) try segments.append(arena, .{ .text = source[last..], .class = "plain" });
+
+    var lines: std.ArrayList(Line) = .empty;
+    var current: std.ArrayList(Segment) = .empty;
+    for (segments.items) |seg| {
+        var parts = std.mem.splitScalar(u8, seg.text, '\n');
+        var first = true;
+        while (parts.next()) |part| {
+            if (!first) try lines.append(arena, .{ .y = lineY(lines.items.len), .segments = try current.toOwnedSlice(arena) });
+            first = false;
+            if (part.len > 0) try current.append(arena, .{ .text = part, .class = seg.class });
+        }
+    }
+    try lines.append(arena, .{ .y = lineY(lines.items.len), .segments = try current.toOwnedSlice(arena) });
+
+    var cols: usize = file.name.len;
+    var it = std.mem.splitScalar(u8, source, '\n');
+    while (it.next()) |line| cols = @max(cols, std.unicode.utf8CountCodepoints(line) catch line.len);
+
+    const width = pad * 2 + @as(usize, @intFromFloat(@ceil(@as(f64, @floatFromInt(cols)) * char_width)));
+    const height = header + (lines.items.len - 1) * line_height + font_size + pad + 4;
+    return .{
+        .name = file.name,
+        .width = width,
+        .height = height,
+        .view_box = try std.fmt.allocPrint(arena, "0 0 {d} {d}", .{ width, height }),
+        .style = switch (theme) {
+            .light => light ++ rules,
+            .dark => dark ++ rules,
+            .auto => light ++ "@media (prefers-color-scheme:dark){" ++ dark ++ "}" ++ rules,
+        },
+        .lines = try lines.toOwnedSlice(arena),
+    };
+}
+
+// Baseline of line `n`.
+fn lineY(n: usize) usize {
+    return header + n * line_height + font_size;
+}
+
+// A token's CSS class: the capture's first segment (`keyword.function` is `keyword`).
+fn class(kind: []const u8) []const u8 {
+    const head = kind[0 .. std.mem.findScalar(u8, kind, '.') orelse kind.len];
+    const known = [_][]const u8{ "comment", "keyword", "property", "string", "function", "module", "label", "number", "boolean", "constant", "operator", "type", "attribute", "punctuation" };
+    for (known) |k| if (std.mem.eql(u8, head, k)) return k;
+    return "plain";
+}
+
+fn staticParams(ctx: *zx.StaticContext) !void {
+    for (try tpl.all(ctx.arena)) |t| for ([_][]const u8{ "", "light/", "dark/" }) |dir|
+        try ctx.params.add(.{ .@"*" = try std.mem.concat(ctx.arena, u8, &.{ dir, t.id, ".svg" }) });
+}
+
+pub const options = zx.RouteOptions{ .static = staticParams };
+
+const tpl = @import("../../../pages/playground/templates.zig");
+const util = @import("../../../pages/reference/util.zig");
+const zx = @import("zx");
+const std = @import("std");

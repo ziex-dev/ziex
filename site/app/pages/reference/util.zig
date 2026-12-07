@@ -489,87 +489,62 @@ const HighlightCache = struct {
     }
 };
 
-pub fn highlightZx(allocator: std.mem.Allocator, source: []const u8) ![]u8 {
-    if (builtin.os.tag == .freestanding) return try allocator.dupe(u8, source);
+// A highlighted span of the source; `kind` is a tree-sitter capture name such as `keyword.function`.
+pub const Token = struct { start: usize, end: usize, kind: []const u8 };
 
-    var total_timer = Timer.start();
+// Non-overlapping tokens in source order. Empty on freestanding, where tree-sitter isn't linked.
+pub fn highlightTokens(allocator: std.mem.Allocator, source: []const u8) ![]Token {
+    if (builtin.os.tag == .freestanding) return &.{};
 
-    // Get cached objects (first call initializes, subsequent calls reuse)
-    var timer = Timer.start();
     const cache = try HighlightCache.getOrInit(std.heap.page_allocator);
-    logTiming("Cache lookup/init", timer.lap());
-
-    // Lock for thread safety (important in concurrent requests)
     cache.mutex.lock(zx.Io.default()) catch return error.Cancelled;
     defer cache.mutex.unlock(zx.Io.default());
 
-    timer.reset();
     const tree = cache.parser.parseString(source, null) orelse return error.ParseError;
     defer tree.destroy();
-    logTimingFmt("Parse source ({d} bytes)", .{source.len}, timer.lap());
-
-    timer.reset();
     const cursor = ts.QueryCursor.create();
     defer cursor.destroy();
     cursor.exec(cache.query, tree.rootNode());
-    logTiming("Query execution", timer.lap());
-    timer.reset();
-    var out: std.ArrayList(u8) = .empty;
+
+    var out: std.ArrayList(Token) = .empty;
     errdefer out.deinit(allocator);
-
     var last: usize = 0;
-    var match_count: usize = 0;
-
     while (cursor.nextMatch()) |match| {
-        match_count += 1;
         for (match.captures) |cap| {
             const start = cap.node.startByte();
-            const end = cap.node.endByte();
-
-            // Skip if this capture overlaps with already processed text
             if (start < last) continue;
-
-            const capture_name = cache.query.captureNameForId(cap.index) orelse continue;
-
-            // Copy text before this token (HTML escaped, preserving newlines)
-            try appendHtmlEscapedPreserveWhitespace(allocator, &out, source[last..start]);
-
-            // Convert dots to spaces for space-separated CSS classes
-            try out.appendSlice(allocator, "<span class='");
-            for (capture_name) |c| {
-                if (c == '.') {
-                    try out.append(allocator, ' ');
-                } else {
-                    try out.append(allocator, c);
-                }
-            }
-            try out.appendSlice(allocator, "'>");
-            try appendHtmlEscapedPreserveWhitespace(allocator, &out, source[start..end]);
-            try out.appendSlice(allocator, "</span>");
-
-            last = end;
+            const kind = cache.query.captureNameForId(cap.index) orelse continue;
+            last = cap.node.endByte();
+            try out.append(allocator, .{ .start = start, .end = last, .kind = kind });
         }
     }
+    return out.toOwnedSlice(allocator);
+}
 
-    // Append remaining text (HTML escaped, preserving newlines)
+pub fn highlightZx(allocator: std.mem.Allocator, source: []const u8) ![]u8 {
+    if (builtin.os.tag == .freestanding) return try allocator.dupe(u8, source);
+
+    var timer = Timer.start();
+    const tokens = try highlightTokens(allocator, source);
+    defer allocator.free(tokens);
+
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(allocator);
+    var last: usize = 0;
+    for (tokens) |t| {
+        try appendHtmlEscapedPreserveWhitespace(allocator, &out, source[last..t.start]);
+        // Dots become spaces: space-separated CSS classes.
+        try out.appendSlice(allocator, "<span class='");
+        for (t.kind) |c| try out.append(allocator, if (c == '.') ' ' else c);
+        try out.appendSlice(allocator, "'>");
+        try appendHtmlEscapedPreserveWhitespace(allocator, &out, source[t.start..t.end]);
+        try out.appendSlice(allocator, "</span>");
+        last = t.end;
+    }
     try appendHtmlEscapedPreserveWhitespace(allocator, &out, source[last..]);
 
     const result = try out.toOwnedSlice(allocator);
-    logTimingFmt("HTML generation ({d} matches, {d} -> {d} bytes)", .{ match_count, source.len, result.len }, timer.lap());
-
-    const total_elapsed = total_timer.read();
-    logTiming("TOTAL highlightZx", total_elapsed);
-
-    // var aw = std.Io.Writer.Allocating.init(allocator);
-    // try tree.rootNode().format(&aw.writer);
-    // return aw.written();
-    //
-    // var walker = tree.walk();
-    // while (true) {
-    //     const node = walker.node();
-    //     std.log.info("{s}", .{node.kind()});
-    //     if (node.desce() == null) break;
-    // }
+    logTimingFmt("highlightZx ({d} tokens, {d} -> {d} bytes)", .{ tokens.len, source.len, result.len }, timer.lap());
     return result;
 }
 
@@ -611,19 +586,6 @@ const Timer = struct {
         self.start_ts = .now(zx.Io.default(), .awake);
     }
 };
-
-fn logTiming(comptime label: []const u8, elapsed_ns: u64) void {
-    if (true) return;
-    const elapsed_ms = @as(f64, @floatFromInt(elapsed_ns)) / @as(f64, @floatFromInt(std.time.ns_per_ms));
-    const color_reset = "\x1b[0m";
-    const color_label = "\x1b[1;35m"; // magenta
-    const color_time = if (elapsed_ms < 1) "\x1b[1;32m" else if (elapsed_ms < 10) "\x1b[1;33m" else "\x1b[1;31m";
-    std.log.info("  {s}[HL]{s} {s}: {s}{d:.3}ms{s}", .{
-        color_label, color_reset,
-        label,       color_time,
-        elapsed_ms,  color_reset,
-    });
-}
 
 fn logTimingFmt(comptime label: []const u8, args: anytype, elapsed_ns: u64) void {
     if (true) return;

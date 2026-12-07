@@ -61,7 +61,13 @@ test.describe('Ziex Playground', () => {
     await expect(terminal(page)).toContainText(/GET \/ 200/);
     await expect(terminal(page)).not.toContainText(/error:/i);
 
-    await clickUntil(frame.getByRole('button', { name: /Count: 0/ }), frame.getByRole('button', { name: /Count: [1-9]/ }));
+    // `+` updates on the client, `-` through a server event.
+    const count = frame.getByRole('button', { name: /^-?\d+$/ });
+    await expect(count).toHaveText('0');
+    await clickUntil(frame.getByRole('button', { name: '+', exact: true }), frame.getByRole('button', { name: /^[1-9]\d*$/ }));
+    const before = Number(await count.textContent());
+    await frame.getByRole('button', { name: '-', exact: true }).click();
+    await expect(count).toHaveText(String(before - 1), { timeout: 30_000 });
   });
 
   test('Links in the preview navigate', async ({ page }) => {

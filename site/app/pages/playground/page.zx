@@ -564,7 +564,10 @@ fn start(_: []const js.Value) void {
     }
 
     var rerun = false;
-    if (sharedFromHash()) |data| {
+    const linked = hashValue("#template=");
+    if (linked != null) {
+        clearHash();
+    } else if (sharedFromHash()) |data| {
         clearHash();
         // A project of its own, so the one open before stays as it was.
         if (store.openShare(gpa, data)) |files| {
@@ -579,6 +582,13 @@ fn start(_: []const js.Value) void {
     showFiles();
 
     model.templates = templates.await(io) catch &.{};
+    // Opened like a share, so the saved project of the same template stays as it was.
+    if (linked) |id| if (findTemplate(id)) |t| {
+        setFiles(t.files, shared_id);
+        model.has_shared = true;
+        saveStructure();
+        rerun = true;
+    } else setMessage("Couldn't find that template");
     model.ready = true;
     refresh();
     mountEditor();
@@ -627,10 +637,14 @@ fn showFiles() void {
 }
 
 fn sharedFromHash() ?[]const u8 {
+    return hashValue("#data=");
+}
+
+// The value after `prefix` (`#data=`, `#template=`) in the URL hash.
+fn hashValue(comptime prefix: []const u8) ?[]const u8 {
     const loc = web.window().location();
     defer loc.deinit();
     const hash = loc.hash(gpa) catch return null;
-    const prefix = "#data=";
     if (!std.mem.startsWith(u8, hash, prefix) or hash.len == prefix.len) return null;
     return hash[prefix.len..];
 }
@@ -1570,6 +1584,11 @@ fn onPreviewServe(args: []const js.Value) void {
     } }) catch {};
 }
 
+// Runtime notices that say nothing about the user's app.
+const ignored_client_logs = [_][]const u8{
+    "zx: wasm doesn't export __stack_pointer; concurrent suspends are unsafe",
+};
+
 // A line the app logged in the browser: in the Terminal, tagged as the client's.
 fn onPreviewLog(args: []const js.Value) void {
     if (args.len < 2) return;
@@ -1577,6 +1596,7 @@ fn onPreviewLog(args: []const js.Value) void {
     defer gpa.free(level);
     const text = args[1].string(gpa) catch return;
     defer gpa.free(text);
+    for (ignored_client_logs) |noise| if (std.mem.eql(u8, text, noise)) return;
     const color = if (std.mem.eql(u8, level, "error")) "\x1b[31m" else if (std.mem.eql(u8, level, "warning")) "\x1b[33m" else "\x1b[0m";
     const line = std.fmt.allocPrint(gpa, "\x1b[35m[client]\x1b[0m {s}{s}: {s}\x1b[0m\n", .{ color, level, text }) catch return;
     defer gpa.free(line);
