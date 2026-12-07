@@ -6,10 +6,10 @@ pub fn GET(ctx: zx.RouteContext) !void {
     if (!std.mem.startsWith(u8, pathname, prefix) or !std.mem.endsWith(u8, pathname, suffix))
         return error.NotFound;
     var id = pathname[prefix.len .. pathname.len - suffix.len];
-    var theme: Theme = .auto;
+    var theme: Theme = .any;
     if (std.mem.findScalar(u8, id, '/')) |slash| {
         theme = std.meta.stringToEnum(Theme, id[0..slash]) orelse return error.NotFound;
-        if (theme == .auto) return error.NotFound;
+        if (theme == .any) return error.NotFound;
         id = id[slash + 1 ..];
     }
     const file = try templateFile(ctx.arena, id) orelse return error.NotFound;
@@ -30,7 +30,7 @@ const SnippetProps = struct {
     lines: []const Line,
 };
 
-const Theme = enum { auto, light, dark };
+const Theme = enum { any, light, dark };
 
 const Line = struct { y: usize, segments: []const Segment };
 // `class` is a highlight class, or `plain`, which has no rule.
@@ -66,9 +66,9 @@ const pad = 4;
 // The file name's line plus a gap before the code.
 const header = pad + 36;
 
-// The site's syntax colours (docs.css `--syn-*`).
 const light = "svg{--comment:#9ca3af;--keyword:#be185d;--string:#059669;--function:#2563eb;--number:#d97706;--operator:#6b7280;--type:#7c3aed;--variable:#111827;--punctuation:#6b7280}";
 const dark = "svg{--comment:#5c6370;--keyword:#c792ea;--string:#c3e88d;--function:#82aaff;--number:#f78c6c;--operator:#89ddff;--type:#ffcb6b;--variable:#eeffff;--punctuation:#89ddff}";
+const any = "svg{--comment:#848d97;--keyword:#d6336c;--string:#2f9e44;--function:#3b82f6;--number:#e8590c;--operator:#768390;--type:#8b5cf6;--variable:#768390;--punctuation:#768390}";
 
 const rules =
     \\text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:14px;white-space:pre;fill:var(--variable)}
@@ -120,7 +120,7 @@ fn layout(arena: std.mem.Allocator, file: tpl.File, theme: Theme) !SnippetProps 
         .style = switch (theme) {
             .light => light ++ rules,
             .dark => dark ++ rules,
-            .auto => light ++ "@media (prefers-color-scheme:dark){" ++ dark ++ "}" ++ rules,
+            .any => any ++ rules,
         },
         .lines = try lines.toOwnedSlice(arena),
     };
