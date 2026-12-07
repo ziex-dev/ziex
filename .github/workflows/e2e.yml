@@ -46,7 +46,7 @@ on:
         default: 'playwright-report'
     secrets:
       E2E_BYPASS_TOKEN:
-        description: 'Sent as `x-ziex-e2e` to the deployed site; a Cloudflare WAF rule skips rate limiting for it'
+        description: 'Sent as the `ziex_e2e` cookie to the deployed site; a Cloudflare WAF rule skips rate limiting for it'
         required: false
 
 # A newer push to the same PR supersedes the running checks; other runs never cancel.

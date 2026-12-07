@@ -15,6 +15,17 @@ import { defineConfig, devices } from '@playwright/test';
 const edge = process.env.E2E_RUNTIME === 'edge' && !process.env.TEMPLATE_TESTS && !process.env.CSR_BENCH;
 const localUrl = edge ? 'http://127.0.0.1:8788' : 'http://localhost:3000';
 
+/** `ziex_e2e=<E2E_BYPASS_TOKEN>` for the deployed site's host only, when both are set. */
+function bypassCookie() {
+  const token = process.env.E2E_BYPASS_TOKEN;
+  if (!token || !process.env.BASE_URL) return undefined;
+  const { hostname } = new URL(process.env.BASE_URL);
+  return {
+    cookies: [{ name: 'ziex_e2e', value: token, domain: hostname, path: '/', expires: -1, httpOnly: true, secure: true, sameSite: 'Lax' as const }],
+    origins: [],
+  };
+}
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -34,8 +45,8 @@ export default defineConfig({
   use: {
     baseURL: new URL(process.env.BASE_URL || localUrl).href,
     // The deployed site sits behind Cloudflare's rate limiting, which bans the runner mid-run
-    // (error 1015). A WAF rule skips it for requests carrying this secret.
-    extraHTTPHeaders: process.env.E2E_BYPASS_TOKEN ? { 'x-ziex-e2e': process.env.E2E_BYPASS_TOKEN } : undefined,
+    // (error 1015). A WAF rule skips it for requests carrying this cookie.
+    storageState: bypassCookie(),
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
