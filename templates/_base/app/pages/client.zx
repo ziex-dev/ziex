@@ -1,6 +1,6 @@
 var count: *zx.State(i128) = undefined;
 
-pub fn CounterComponent(ctx: *zx.ComponentCtx(struct { count: i128 })) zx.Component {
+pub fn CounterComponent(ctx: *zx.ComponentContext(struct { count: i128 })) zx.Component {
     count = ctx.state(i128, ctx.props.count);
 
     return (

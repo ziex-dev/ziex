@@ -743,9 +743,9 @@ test "jwt > RFC 7515 A.1 HS256 example" {
     var key: [64]u8 = undefined;
     try std.base64.url_safe_no_pad.Decoder.decode(&key, "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow");
 
-    const claims = try Jwt.decode(arena, struct { iss: []const u8 }, token, .{ .HS256 = &key }, .{ .now = 1300819370, .issuer = "joe" });
+    const claims = try Jwt.decode(arena, struct { iss: []const u8 }, token, .{ .hs256 = &key }, .{ .now = 1300819370, .issuer = "joe" });
     try expectEqualStrings("joe", claims.iss);
-    try expectError(error.Expired, Jwt.decode(arena, struct {}, token, .{ .HS256 = &key }, .{ .now = 1300819380 + 30 }));
+    try expectError(error.Expired, Jwt.decode(arena, struct {}, token, .{ .hs256 = &key }, .{ .now = 1300819380 + 30 }));
 }
 
 test "jwt > round-trips with each algorithm" {
@@ -753,9 +753,9 @@ test "jwt > round-trips with each algorithm" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const keys = [_]Jwt.SigningKey{
-        .{ .HS256 = secret },
-        .{ .ES256 = Es256.KeyPair.generate(io) },
-        .{ .EdDSA = Ed25519.KeyPair.generate(io) },
+        .{ .hs256 = secret },
+        .{ .es256 = Es256.KeyPair.generate(io) },
+        .{ .eddsa = Ed25519.KeyPair.generate(io) },
     };
     for (keys) |key| {
         const token = try Jwt.encode(arena, Claims{ .sub = "user-1", .exp = now + 60, .aud = "app" }, key);
@@ -770,27 +770,27 @@ test "jwt > the key decides the algorithm" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const pair = Es256.KeyPair.generate(io);
-    const es = try Jwt.encode(arena, Claims{ .sub = "a", .exp = now + 60 }, .{ .ES256 = pair });
-    try expectError(error.AlgorithmMismatch, Jwt.decode(arena, Claims, es, .{ .HS256 = secret }, .{ .now = now }));
+    const es = try Jwt.encode(arena, Claims{ .sub = "a", .exp = now + 60 }, .{ .es256 = pair });
+    try expectError(error.AlgorithmMismatch, Jwt.decode(arena, Claims, es, .{ .hs256 = secret }, .{ .now = now }));
 
     // An HMAC "signed" with the public key, the classic confusion attack.
     const sec1 = pair.public_key.toUncompressedSec1();
-    const forged = try Jwt.encode(arena, Claims{ .sub = "a", .exp = now + 60 }, .{ .HS256 = &sec1 });
-    try expectError(error.AlgorithmMismatch, Jwt.decode(arena, Claims, forged, .{ .ES256 = pair.public_key }, .{ .now = now }));
+    const forged = try Jwt.encode(arena, Claims{ .sub = "a", .exp = now + 60 }, .{ .hs256 = &sec1 });
+    try expectError(error.AlgorithmMismatch, Jwt.decode(arena, Claims, forged, .{ .es256 = pair.public_key }, .{ .now = now }));
 
     // alg: none with an empty signature.
     const none = "eyJhbGciOiJub25lIn0." ++ "eyJzdWIiOiJhIiwiZXhwIjo5OTk5OTk5OTk5fQ.";
-    try expectError(error.AlgorithmMismatch, Jwt.decode(arena, Claims, none, .{ .HS256 = secret }, .{ .now = now }));
+    try expectError(error.AlgorithmMismatch, Jwt.decode(arena, Claims, none, .{ .hs256 = secret }, .{ .now = now }));
 }
 
 test "jwt > tampering, claims and malformed tokens" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const key: Jwt.VerifyingKey = .{ .HS256 = secret };
-    const token = try Jwt.encode(arena, Claims{ .sub = "a", .exp = now + 60, .iss = "me", .aud = "app" }, .{ .HS256 = secret });
+    const key: Jwt.VerifyingKey = .{ .hs256 = secret };
+    const token = try Jwt.encode(arena, Claims{ .sub = "a", .exp = now + 60, .iss = "me", .aud = "app" }, .{ .hs256 = secret });
 
-    const other = try Jwt.encode(arena, Claims{ .sub = "b", .exp = now + 60 }, .{ .HS256 = secret });
+    const other = try Jwt.encode(arena, Claims{ .sub = "b", .exp = now + 60 }, .{ .hs256 = secret });
     const first = std.mem.findScalar(u8, token, '.').?;
     const sig = std.mem.findScalarLast(u8, token, '.').?;
     const swapped = try std.mem.concat(arena, u8, &.{ token[0..first], other[first..std.mem.findScalarLast(u8, other, '.').?], token[sig..] });
@@ -801,12 +801,12 @@ test "jwt > tampering, claims and malformed tokens" {
     try expectError(error.IssuerMismatch, Jwt.decode(arena, Claims, token, key, .{ .now = now, .issuer = "you" }));
     try expectError(error.AudienceMismatch, Jwt.decode(arena, Claims, token, key, .{ .now = now, .audience = "other" }));
 
-    const nbf = try Jwt.encode(arena, .{ .exp = now + 600, .nbf = now + 300 }, .{ .HS256 = secret });
+    const nbf = try Jwt.encode(arena, .{ .exp = now + 600, .nbf = now + 300 }, .{ .hs256 = secret });
     try expectError(error.NotYetValid, Jwt.decode(arena, struct {}, nbf, key, .{ .now = now }));
-    const forever = try Jwt.encode(arena, .{ .sub = "a" }, .{ .HS256 = secret });
+    const forever = try Jwt.encode(arena, .{ .sub = "a" }, .{ .hs256 = secret });
     try expectError(error.MissingExpiry, Jwt.decode(arena, struct {}, forever, key, .{ .now = now }));
     _ = try Jwt.decode(arena, struct {}, forever, key, .{ .now = now, .require_exp = false });
-    const audiences = try Jwt.encode(arena, .{ .exp = now + 60, .aud = [_][]const u8{ "x", "app" } }, .{ .HS256 = secret });
+    const audiences = try Jwt.encode(arena, .{ .exp = now + 60, .aud = [_][]const u8{ "x", "app" } }, .{ .hs256 = secret });
     _ = try Jwt.decode(arena, struct {}, audiences, key, .{ .now = now, .audience = "app" });
 
     const crit = "eyJhbGciOiJIUzI1NiIsImNyaXQiOlsiYjY0Il19";
@@ -814,8 +814,8 @@ test "jwt > tampering, claims and malformed tokens" {
     for ([_][]const u8{ "", "a", "a.b", "a.b.c.d", "!!.!!.!!" }) |bad| {
         try expectError(error.Malformed, Jwt.decode(arena, Claims, bad, key, .{ .now = now }));
     }
-    try expectError(error.WeakKey, Jwt.encode(arena, .{}, .{ .HS256 = "short" }));
-    try expectError(error.WeakKey, Jwt.decode(arena, Claims, token, .{ .HS256 = "short" }, .{ .now = now }));
+    try expectError(error.WeakKey, Jwt.encode(arena, .{}, .{ .hs256 = "short" }));
+    try expectError(error.WeakKey, Jwt.decode(arena, Claims, token, .{ .hs256 = "short" }, .{ .now = now }));
 }
 
 // --- Over HTTP --- //

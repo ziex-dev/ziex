@@ -31,7 +31,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn RouteSearchInput(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn RouteSearchInput(ctx: *zx.ComponentContext(struct {})) zx.Component {
     return (
         <div @allocator={ctx.allocator} class="search-input-wrapper">
             {icons.Search(ctx.allocator)}
@@ -56,7 +56,7 @@ pub fn handleRouteClick(ctx: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn RoutesList(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+pub fn RoutesList(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
     store.ensureFetched(ctx.allocator);
@@ -92,7 +92,7 @@ pub fn RoutesList(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
     );
 }
 
-pub fn RoutePanelHeader(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+pub fn RoutePanelHeader(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
     store.ensureFetched(ctx.allocator);
@@ -123,7 +123,7 @@ pub fn handleRouteOpen(ctx: zx.client.Event) void {
     if (panel.navigate(selected.path)) ctx.preventDefault();
 }
 
-pub fn RouteDetails(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+pub fn RouteDetails(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
     store.ensureFetched(ctx.allocator);

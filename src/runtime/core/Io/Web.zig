@@ -1,15 +1,15 @@
-//! `std.Io` for the browser. Clocks, entropy, sleep and concurrent tasks go to the
-//! page's JS, files to OPFS (see `Web/fs.zig`); everything else fails like
-//! `std.Io.failing`.
-//!
-//! `sleep` suspends the calling handler through JSPI, like a blocking `Client.fetch`.
-//! Without JSPI it busy-waits. `concurrent` runs a task on its own JSPI stack, so it
-//! can sleep and wait while the page keeps going; `cancel` interrupts its sleep or
-//! futex wait with `error.Canceled`. Without JSPI it fails with
-//! `error.ConcurrencyUnavailable`, and `async` runs the function inline.
-//!
-//! Futexes back `Io.Mutex`, `Condition`, `Event` and `Queue` between tasks; the page
-//! is single-threaded, so a wait can't miss a wake.
+/// `std.Io` for the browser. Clocks, entropy, sleep and concurrent tasks go to the
+/// page's JS, files to OPFS (see `Web/fs.zig`); everything else fails like
+/// `std.Io.failing`.
+///
+/// `sleep` suspends the calling handler through JSPI, like a blocking `Client.fetch`.
+/// Without JSPI it busy-waits. `concurrent` runs a task on its own JSPI stack, so it
+/// can sleep and wait while the page keeps going; `cancel` interrupts its sleep or
+/// futex wait with `error.Canceled`. Without JSPI it fails with
+/// `error.ConcurrencyUnavailable`, and `async` runs the function inline.
+///
+/// Futexes back `Io.Mutex`, `Condition`, `Event` and `Queue` between tasks; the page
+/// is single-threaded, so a wait can't miss a wake.
 const Web = @This();
 
 const std = @import("std");

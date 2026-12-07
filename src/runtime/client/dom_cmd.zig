@@ -36,13 +36,13 @@ pub const DomOp = enum(u8) {
 };
 
 /// `u32` record count, then `u32` flags.
-pub const HEADER_SIZE: usize = 8;
-pub const RECORD_SIZE: usize = 24;
+pub const header_size: usize = 8;
+pub const record_size: usize = 24;
 /// Header flag: more records follow in this render (JS defers after-connect work).
-pub const FLAG_MORE: u32 = 1;
+pub const flag_more: u32 = 1;
 /// Flush mid-render past this size, so the buffer stays small instead of holding
 /// a whole 10k-row mount (and leaving its outgrown copies behind).
-const FLUSH_BYTES = 256 * 1024;
+const flush_bytes = 256 * 1024;
 
 threadlocal var active_buf: ?*DomCmdBuffer = null;
 
@@ -92,7 +92,7 @@ pub const DomCmdBuffer = struct {
     fn send(self: *DomCmdBuffer, more: bool) void {
         if (is_wasm and self.count > 0) {
             std.mem.writeInt(u32, self.bytes.items[0..4], self.count, .little);
-            std.mem.writeInt(u32, self.bytes.items[4..8], if (more) FLAG_MORE else 0, .little);
+            std.mem.writeInt(u32, self.bytes.items[4..8], if (more) flag_more else 0, .little);
             ext.flushDom(self.bytes.items.ptr, self.bytes.items.len);
         }
         self.clear();
@@ -103,12 +103,12 @@ pub const DomCmdBuffer = struct {
     }
 
     fn appendRecord(self: *DomCmdBuffer, op: DomOp, p0: u32, p1: u32, p2: u32, p3: u32, p4: u32) !void {
-        if (self.bytes.items.len == 0) try self.bytes.appendNTimes(self.allocator, 0, HEADER_SIZE);
+        if (self.bytes.items.len == 0) try self.bytes.appendNTimes(self.allocator, 0, header_size);
         const le = std.mem.nativeToLittle;
         const words = [6]u32{ le(u32, @backingInt(op)), le(u32, p0), le(u32, p1), le(u32, p2), le(u32, p3), le(u32, p4) };
-        (try self.bytes.addManyAsArray(self.allocator, RECORD_SIZE)).* = @bitCast(words);
+        (try self.bytes.addManyAsArray(self.allocator, record_size)).* = @bitCast(words);
         self.count += 1;
-        if (self.bytes.items.len >= FLUSH_BYTES) self.send(true);
+        if (self.bytes.items.len >= flush_bytes) self.send(true);
     }
 
     fn id32(id: u64) u32 {

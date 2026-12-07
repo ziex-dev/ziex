@@ -1,5 +1,5 @@
-// Host secret bindings, read as `await env[name].get()` through `secret_get`.
-// Plain string secrets arrive as WASI environ and are served by `Env`.
+/// Host secret bindings, read as `await env[name].get()` through `secret_get`.
+/// Plain string secrets arrive as WASI environ and are served by `Env`.
 const Wasm = @This();
 
 const std = @import("std");

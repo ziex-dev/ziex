@@ -14,7 +14,7 @@ var task: *zx.State([]const u8) = undefined;
 var fetch: *zx.State([]const u8) = undefined;
 var files: *zx.State([]const u8) = undefined;
 
-pub fn IoDemo(ctx: *zx.ComponentContext) zx.Component {
+pub fn IoDemo(ctx: *zx.ComponentContext(void)) zx.Component {
     clock = ctx.state([]const u8, "-");
     random = ctx.state([]const u8, "-");
     sleep = ctx.state([]const u8, "-");

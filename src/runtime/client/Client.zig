@@ -188,7 +188,7 @@ const Instance = struct {
     dirty: bool = false,
 };
 
-/// Active component during `render` (for ComponentCtx / ifpl subscriptions).
+/// Active component during `render` (for ComponentContext / ifpl subscriptions).
 var current_render_id: []const u8 = "";
 // Renders must not nest: a nested one flips the outer's arena and render globals.
 var rendering = false;

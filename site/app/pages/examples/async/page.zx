@@ -14,7 +14,7 @@ var interval: ?Interval = null;
 // An interval keeps its callback registered until cleared.
 const Interval = struct { id: i32, callback: js.Callback };
 
-pub fn AsyncDemo(ctx: *zx.ComponentContext) zx.Component {
+pub fn AsyncDemo(ctx: *zx.ComponentContext(void)) zx.Component {
     interval_count = ctx.state(u32, 0);
     status = ctx.state([]const u8, "Ready");
 

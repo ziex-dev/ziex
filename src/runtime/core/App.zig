@@ -457,8 +457,8 @@ fn initSecrets(alloc: std.mem.Allocator, inita: zx.Init) !void {
 }
 
 fn initAi(alloc: std.mem.Allocator, inita: zx.Init) void {
-    resolved.ai_api_key = envVar(alloc, AiProvider.env.api_key.key());
-    resolved.ai_base_url = envVar(alloc, AiProvider.env.base_url.key());
+    resolved.ai_api_key = envVar(alloc, AiProvider.Env.api_key.key());
+    resolved.ai_base_url = envVar(alloc, AiProvider.Env.base_url.key());
     ai_provider = .{
         .io = inita.io,
         .api_key = resolved.ai_api_key,
@@ -473,16 +473,16 @@ fn initFlag(alloc: std.mem.Allocator, inita: zx.Init) void {
     flag_provider = switch (FlagProvider) {
         zx.Flag.Ofrep => .{
             .io = inita.io,
-            .base_url = envVar(env, zx.Flag.Ofrep.env.url.key()) orelse "",
-            .api_key = envVar(env, zx.Flag.Ofrep.env.api_key.key()),
+            .base_url = envVar(env, zx.Flag.Ofrep.Env.url.key()) orelse "",
+            .api_key = envVar(env, zx.Flag.Ofrep.Env.api_key.key()),
         },
         zx.Flag.Flagship => .{
             .io = inita.io,
-            .binding = envVar(env, zx.Flag.Flagship.env.binding.key()) orelse zx.Flag.Flagship.default_binding,
-            .base_url = envVar(env, zx.Flag.Flagship.env.base_url.key()) orelse zx.Flag.Flagship.default_base_url,
-            .account_id = envVar(env, zx.Flag.Flagship.env.account_id.key()),
-            .app_id = envVar(env, zx.Flag.Flagship.env.app_id.key()),
-            .api_token = envVar(env, zx.Flag.Flagship.env.api_token.key()),
+            .binding = envVar(env, zx.Flag.Flagship.Env.binding.key()) orelse zx.Flag.Flagship.default_binding,
+            .base_url = envVar(env, zx.Flag.Flagship.Env.base_url.key()) orelse zx.Flag.Flagship.default_base_url,
+            .account_id = envVar(env, zx.Flag.Flagship.Env.account_id.key()),
+            .app_id = envVar(env, zx.Flag.Flagship.Env.app_id.key()),
+            .api_token = envVar(env, zx.Flag.Flagship.Env.api_token.key()),
         },
         zx.Flag.Kv => if (app_opts.feat_kv_server) .{ .store = zx.kv } else @compileError("the .kv flag provider needs the .kv server feature"),
         else => unreachable,
@@ -497,21 +497,21 @@ fn initEmail(alloc: std.mem.Allocator, inita: zx.Init) void {
     if (comptime EmailBackend == zx.Email.Resend) {
         email_backend = .{
             .io = inita.io,
-            .api_key = envVar(env, zx.Email.Resend.env.api_key.key()),
-            .base_url = envVar(env, zx.Email.Resend.env.base_url.key()) orelse zx.Email.Resend.default_base_url,
+            .api_key = envVar(env, zx.Email.Resend.Env.api_key.key()),
+            .base_url = envVar(env, zx.Email.Resend.Env.base_url.key()) orelse zx.Email.Resend.default_base_url,
         };
     } else if (comptime EmailBackend == zx.Email.Smtp) {
-        const tls_name = envVar(env, zx.Email.Smtp.env.tls.key());
+        const tls_name = envVar(env, zx.Email.Smtp.Env.tls.key());
         email_backend = .{
             .io = inita.io,
-            .host = envVar(env, zx.Email.Smtp.env.host.key()) orelse "",
-            .port = parsePort(envVar(env, zx.Email.Smtp.env.port.key())) orelse zx.Email.Smtp.default_port,
-            .username = envVar(env, zx.Email.Smtp.env.username.key()),
-            .password = envVar(env, zx.Email.Smtp.env.password.key()),
+            .host = envVar(env, zx.Email.Smtp.Env.host.key()) orelse "",
+            .port = parsePort(envVar(env, zx.Email.Smtp.Env.port.key())) orelse zx.Email.Smtp.default_port,
+            .username = envVar(env, zx.Email.Smtp.Env.username.key()),
+            .password = envVar(env, zx.Email.Smtp.Env.password.key()),
             .tls_mode = if (tls_name) |n| zx.Email.Smtp.parseTls(n) orelse .starttls else .starttls,
         };
     } else if (comptime EmailBackend == zx.Email.Wasm) {
-        email_backend = .{ .binding = envVar(env, zx.Email.Wasm.env.binding.key()) orelse "default" };
+        email_backend = .{ .binding = envVar(env, zx.Email.Wasm.Env.binding.key()) orelse "default" };
     } else if (comptime EmailBackend == zx.Email.Memory) {
         email_backend = .init(alloc, inita.io);
         email_backend.log = true;
@@ -536,7 +536,7 @@ fn initBucket(alloc: std.mem.Allocator, inita: zx.Init, datadir: []const u8) !vo
             .bucket_name = firstEnvVar(env, &zx.Bucket.S3.env.bucket_name) orelse "",
         };
     } else if (comptime BucketBackend == zx.Bucket.Wasm) {
-        bucket_backend = .{ .binding = envVar(env, zx.Bucket.Wasm.env.binding.key()) orelse "default" };
+        bucket_backend = .{ .binding = envVar(env, zx.Bucket.Wasm.Env.binding.key()) orelse "default" };
     } else if (comptime BucketBackend == zx.Bucket.Fs) {
         bucket_backend = .{ .io = inita.io, .root = try std.Io.Dir.path.join(env, &.{ datadir, "bucket" }) };
     } else unreachable;

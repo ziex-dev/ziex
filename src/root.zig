@@ -72,13 +72,9 @@ pub const NotFoundContext = routing.NotFoundContext;
 pub const ErrorContext = routing.ErrorContext;
 pub const RouteContext = routing.RouteContext;
 pub const SocketContext = routing.SocketContext;
-pub const SocketCtx = routing.SocketCtx;
 pub const SocketOpenContext = routing.SocketOpenContext;
-pub const SocketOpenCtx = routing.SocketOpenCtx;
 pub const SocketCloseContext = routing.SocketCloseContext;
-pub const SocketCloseCtx = routing.SocketCloseCtx;
-pub const ComponentCtx = ctxs.ComponentCtx;
-pub const ComponentContext = ComponentCtx(void);
+pub const ComponentContext = ctxs.ComponentContext;
 pub const StateContext = event.StateContext;
 pub const StateHandle = event.StateHandle;
 

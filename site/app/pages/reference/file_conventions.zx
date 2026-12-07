@@ -37,15 +37,15 @@ pub fn Route(ctx: zx.RouteContext) !void {
 }
 
 // --- route.zig sockets ---
-pub fn Socket(ctx: zx.SocketContext) !void {
+pub fn Socket(ctx: zx.SocketContext(void)) !void {
     try ctx.socket.send(ctx.message);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpenContext) void {
+pub fn SocketOpen(ctx: zx.SocketOpenContext(void)) void {
     ctx.socket.subscribe("chat");
 }
 
-pub fn SocketClose(ctx: zx.SocketCloseContext) void {
+pub fn SocketClose(ctx: zx.SocketCloseContext(void)) void {
     ctx.socket.unsubscribe("chat");
 }
 

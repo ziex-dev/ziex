@@ -1,7 +1,7 @@
-//! Bump allocator for one render's component tree. Fixed-size chunks are kept and
-//! rewound on `reset`, so a steady render reuses the same memory. (std's
-//! ArenaAllocator merges its chunks into one bigger buffer on reset; under the
-//! wasm allocator's power-of-two classes the outgrown buffers are stranded.)
+/// Bump allocator for one render's component tree. Fixed-size chunks are kept and
+/// rewound on `reset`, so a steady render reuses the same memory. (std's
+/// ArenaAllocator merges its chunks into one bigger buffer on reset; under the
+/// wasm allocator's power-of-two classes the outgrown buffers are stranded.)
 const RenderArena = @This();
 
 const std = @import("std");

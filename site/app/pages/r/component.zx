@@ -1,4 +1,4 @@
-pub fn Redirect(ctx: *zx.ComponentCtx(struct { link: []const u8 })) zx.Component {
+pub fn Redirect(ctx: *zx.ComponentContext(struct { link: []const u8 })) zx.Component {
     return (
         <html @allocator={ctx.allocator} lang="en-US">
             <head>

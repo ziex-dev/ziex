@@ -1,4 +1,4 @@
-// One Postgres server connection over std.Io (plain TCP or std.crypto.tls).
+/// One Postgres server connection over std.Io (plain TCP or std.crypto.tls).
 const Conn = @This();
 
 const std = @import("std");

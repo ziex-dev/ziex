@@ -1,6 +1,6 @@
-// Objects as files under `root`. Each key segment is a directory, percent-encoded
-// so any key is safe: `.` is always encoded, so names never collide with the
-// `.o` (object) and `.m` (metadata, JSON) suffixes, and `..` can't escape.
+/// Objects as files under `root`. Each key segment is a directory, percent-encoded
+/// so any key is safe: `.` is always encoded, so names never collide with the
+/// `.o` (object) and `.m` (metadata, JSON) suffixes, and `..` can't escape.
 const Fs = @This();
 
 const std = @import("std");

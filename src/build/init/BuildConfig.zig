@@ -1,6 +1,6 @@
-//! Ziex settings for a `zig build` run, passed by the zx CLI as one ZON value:
-//! `zig build -Dziex-config=.{ .command = .dev, .incremental = true }`.
-//! Unknown fields are ignored so a newer CLI can drive an older Ziex build.
+/// Ziex settings for a `zig build` run, passed by the zx CLI as one ZON value:
+/// `zig build -Dziex-config=.{ .command = .dev, .incremental = true }`.
+/// Unknown fields are ignored so a newer CLI can drive an older Ziex build.
 const BuildConfig = @This();
 
 const std = @import("std");

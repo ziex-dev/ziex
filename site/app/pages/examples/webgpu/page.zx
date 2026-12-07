@@ -11,7 +11,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn WebGpuDemo(ctx: *zx.ComponentContext) zx.Component {
+pub fn WebGpuDemo(ctx: *zx.ComponentContext(void)) zx.Component {
     if (zx.platform.role == .client) {
         start();
         ctx.onUnmount(stop);

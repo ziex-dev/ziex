@@ -15,7 +15,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 }
 
 // The key for this browser and OS only.
-pub fn Shortcut(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn Shortcut(ctx: *zx.ComponentContext(struct {})) zx.Component {
     const keys: []const u8 = if (comptime zx.platform.isServer()) "" else switch (detect()) {
         .safari => "⌥⌘I",
         .mac => "⌥⌘I",

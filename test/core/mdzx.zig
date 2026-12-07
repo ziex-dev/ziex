@@ -142,7 +142,7 @@ test "props emits component ctx render and skips default page" {
         \\
     );
     defer testing.allocator.free(out);
-    try testing.expect(std.mem.find(u8, out, "pub fn render(ctx: *@import(\"zx\").ComponentCtx(Props))") != null);
+    try testing.expect(std.mem.find(u8, out, "pub fn render(ctx: *@import(\"zx\").ComponentContext(Props))") != null);
     try testing.expect(std.mem.find(u8, out, "props = ctx.props;") != null);
     try testing.expect(std.mem.find(u8, out, "pub fn Page(") == null);
 }

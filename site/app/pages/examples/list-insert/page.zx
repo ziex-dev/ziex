@@ -10,7 +10,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 const labels = [_][]const u8{ "One", "Two", "Three", "Four" };
 
-pub fn IfBeforeFor(ctx: *zx.ComponentContext) zx.Component {
+pub fn IfBeforeFor(ctx: *zx.ComponentContext(void)) zx.Component {
     const shown = ctx.state(bool, false);
     return (
         <section @allocator={ctx.allocator} id="if-before-for">
@@ -26,7 +26,7 @@ fn show(e: *zx.client.Event.Stateful) void {
     e.state(bool).set(true);
 }
 
-pub fn ForBeforeEmptyIf(ctx: *zx.ComponentContext) zx.Component {
+pub fn ForBeforeEmptyIf(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(usize, 2);
     return (
         <section @allocator={ctx.allocator} id="for-before-empty-if">
@@ -44,7 +44,7 @@ fn add(e: *zx.client.Event.Stateful) void {
 
 const Saved = struct { key: u32 = 0, last: []const u8 = "" };
 
-pub fn KeyedForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn KeyedForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const saved = ctx.state(Saved, .{});
     return (
         <section @allocator={ctx.allocator} id="keyed-form">

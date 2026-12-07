@@ -83,7 +83,7 @@ pub const Component = union(enum) {
                 @hasField(@typeInfo(FirstPropType).pointer.child, "children");
 
             if (!first_is_allocator and !first_is_ctx_ptr)
-                @compileError("Component " ++ fn_signature ++ " must have allocator or *ComponentCtx as the first parameter");
+                @compileError("Component " ++ fn_signature ++ " must have allocator or *ComponentContext as the first parameter");
 
             // If two parameters are passed with allocator first, the props type must be a struct
             if (first_is_allocator and param_count == 2) {
@@ -94,7 +94,7 @@ pub const Component = union(enum) {
 
             // Context-based components should only have 1 parameter
             if (first_is_ctx_ptr and param_count != 1)
-                @compileError("Component " ++ fn_signature ++ " with *ComponentCtx must have exactly 1 parameter");
+                @compileError("Component " ++ fn_signature ++ " with *ComponentContext must have exactly 1 parameter");
 
             // Allocate props on heap to persist
             const data = if (first_is_allocator and param_count == 2) blk: {
@@ -108,7 +108,7 @@ pub const Component = union(enum) {
                 const CtxType = @typeInfo(FirstPropType).pointer.child;
                 const ctx = allocator.create(CtxType) catch @panic("OOM");
                 // allocator.create() does NOT run field default initializers, so explicitly
-                // set all fields that ComponentCtx defines with defaults.
+                // set all fields that ComponentContext defines with defaults.
                 ctx.allocator = allocator;
                 // The browser's only `Io`; on the server the render's `Io` replaces `failing`.
                 ctx.io = if (comptime zx.platform.role == .client) zx.Io.Web.io() else std.Io.failing;

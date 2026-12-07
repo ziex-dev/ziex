@@ -1,15 +1,15 @@
-//! HTTP client for both sides of a Ziex app.
-//!
-//! Native builds use `std.http.Client`. On wasm the request is handed to the
-//! host's `fetch()`, so the browser bundle carries no TLS or HTTP parsing code.
-//!
-//! ```zig
-//! var client: zx.http.Client = .{ .io = io, .allocator = gpa };
-//! defer client.deinit();
-//!
-//! const res = try client.fetch(.{ .url = "https://example.com/api" });
-//! defer res.deinit(gpa);
-//! ```
+/// HTTP client for both sides of a Ziex app.
+///
+/// Native builds use `std.http.Client`. On wasm the request is handed to the
+/// host's `fetch()`, so the browser bundle carries no TLS or HTTP parsing code.
+///
+/// ```zig
+/// var client: zx.http.Client = .{ .io = io, .allocator = gpa };
+/// defer client.deinit();
+///
+/// const res = try client.fetch(.{ .url = "https://example.com/api" });
+/// defer res.deinit(gpa);
+/// ```
 const Client = @This();
 
 const std = @import("std");

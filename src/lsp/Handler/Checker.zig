@@ -1,7 +1,7 @@
-//! Compile diagnostics for `zx lsp`: on save, type-checks the app in the background
-//! (`zx build --check`) and publishes its errors merged with each file's syntax
-//! diagnostics. Errors land on `.zx`/`.zig` source, including comptime validation
-//! (route signatures, server handler registration) relocated onto user code.
+/// Compile diagnostics for `zx lsp`: on save, type-checks the app in the background
+/// (`zx build --check`) and publishes its errors merged with each file's syntax
+/// diagnostics. Errors land on `.zx`/`.zig` source, including comptime validation
+/// (route signatures, server handler registration) relocated onto user code.
 const Checker = @This();
 
 const std = @import("std");

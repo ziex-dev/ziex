@@ -1,4 +1,4 @@
-//! Backend interface behind `Request`, `Response` and `Socket`. Server backends implement the vtable.
+/// Backend interface behind `Request`, `Response` and `Socket`. Server backends implement the vtable.
 const Transport = @This();
 
 const std = @import("std");

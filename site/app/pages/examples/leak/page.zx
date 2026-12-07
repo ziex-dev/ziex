@@ -9,7 +9,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn Leak(ctx: *zx.ComponentContext) zx.Component {
+pub fn Leak(ctx: *zx.ComponentContext(void)) zx.Component {
     const leaked = ctx.state(usize, 0);
     return (<button @allocator={ctx.allocator} onclick={ctx.bind(leak)}>Leaked {leaked.get()} KB</button>);
 }

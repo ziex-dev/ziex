@@ -70,7 +70,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     });
 }
 
-pub fn Ping(ctx: *zx.ComponentContext) zx.Component {
+pub fn Ping(ctx: *zx.ComponentContext(void)) zx.Component {
     var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(.button, .{
         .allocator = ctx.allocator,
@@ -81,7 +81,7 @@ pub fn Ping(ctx: *zx.ComponentContext) zx.Component {
     });
 }
 
-pub fn Shared(ctx: *zx.ComponentContext) zx.Component {
+pub fn Shared(ctx: *zx.ComponentContext(void)) zx.Component {
     var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(.button, .{
         .allocator = ctx.allocator,
@@ -92,7 +92,7 @@ pub fn Shared(ctx: *zx.ComponentContext) zx.Component {
     });
 }
 
-pub fn Counter(ctx: *zx.ComponentContext) zx.Component {
+pub fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 0);
     const text = ctx.state([]const u8, "initial");
     var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });

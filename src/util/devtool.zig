@@ -13,7 +13,7 @@ pub const SerializeOptions = struct {
     only_components: bool = true,
     include_attributes: bool = true,
     include_props: bool = true,
-    // Handed to `*ComponentContext` components when they are resolved.
+    // Handed to `*ComponentContext(void)` components when they are resolved.
     io: ?std.Io = null,
 };
 
@@ -32,7 +32,7 @@ pub fn formatWithOptions(component: zx.Component, w: *std.Io.Writer, options: Se
 
 pub fn namedBoundary(allocator: Allocator, name: []const u8, child: zx.Component) zx.Component {
     const Boundary = struct {
-        fn render(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+        fn render(ctx: *zx.ComponentContext(struct {})) zx.Component {
             return ctx.children orelse .none;
         }
     };

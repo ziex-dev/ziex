@@ -106,7 +106,7 @@ pub const ProxyContext = struct {
     };
 };
 
-//  ----- ComponentCtx ----- //
+//  ----- ComponentContext ----- //
 const BindSignMsg =
     \\
     \\Handler must be one of:
@@ -126,7 +126,7 @@ const BindSignMsg =
     \\ -
 ;
 
-pub fn ComponentCtx(comptime PropsType: type) type {
+pub fn ComponentContext(comptime PropsType: type) type {
     return struct {
         const Self = @This();
         props: PropsType,

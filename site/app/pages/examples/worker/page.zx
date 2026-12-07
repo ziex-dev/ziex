@@ -10,7 +10,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn Notes(ctx: *zx.ComponentContext) zx.Component {
+pub fn Notes(ctx: *zx.ComponentContext(void)) zx.Component {
     const total = ctx.state(i64, 0);
     return (
         <div @allocator={ctx.allocator}>

@@ -7,7 +7,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     );
 }
 
-pub fn EventDemo(ctx: *zx.ComponentContext) zx.Component {
+pub fn EventDemo(ctx: *zx.ComponentContext(void)) zx.Component {
     const clicks = ctx.state(i32, 0);
     return (
         <div @allocator={ctx.allocator}>

@@ -18,7 +18,7 @@ const scroll_scale: f64 = (@as(f64, row_count * row_h) - viewport_h) / (spacer_p
 
 const Sort = enum { id, amount_asc, amount_desc };
 
-pub fn VirtualGrid(ctx: *zx.ComponentContext) zx.Component {
+pub fn VirtualGrid(ctx: *zx.ComponentContext(void)) zx.Component {
     const sort = ctx.state(Sort, .id);
     const sort_ms = ctx.state(f64, -1);
     const tick = ctx.state(u32, 0);

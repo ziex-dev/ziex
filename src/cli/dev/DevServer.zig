@@ -24,7 +24,7 @@ const Allocator = std.mem.Allocator;
 const log = std.log.scoped(.devserver);
 
 /// Served while the inner app is not running (first build, build errors)
-const ERROR_SHELL_HTML = @embedFile("errorshell.html");
+const error_shell_html = @embedFile("errorshell.html");
 
 const DevServer = @This();
 
@@ -95,7 +95,7 @@ const QueuedEvent = struct {
     json: []u8,
 };
 
-const EVENT_QUEUE_CAP = 16;
+const event_queue_cap = 16;
 
 io: std.Io,
 gpa: Allocator,
@@ -115,7 +115,7 @@ live_connections: con,
 
 /// Bounded event queue so rapid transitions (building → reload) don't drop events.
 event_mutex: std.Io.Mutex,
-event_queue: [EVENT_QUEUE_CAP]QueuedEvent = undefined,
+event_queue: [event_queue_cap]QueuedEvent = undefined,
 event_head: u32 = 0, // next write position
 event_tail: u32 = 0, // next read position
 sticky_state_json: ?[]u8 = null,
@@ -184,7 +184,7 @@ pub fn deinit(ds: *DevServer) void {
     }
     // Drain any remaining queued events
     while (ds.event_tail != ds.event_head) {
-        const idx = ds.event_tail % EVENT_QUEUE_CAP;
+        const idx = ds.event_tail % event_queue_cap;
         ds.gpa.free(ds.event_queue[idx].json);
         ds.event_tail +%= 1;
     }
@@ -308,10 +308,10 @@ fn pushEvent(ds: *DevServer, json: []const u8) void {
     const owned = ds.gpa.dupe(u8, json) catch return;
     const io = ds.io;
     ds.event_mutex.lockUncancelable(io);
-    const idx = ds.event_head % EVENT_QUEUE_CAP;
+    const idx = ds.event_head % event_queue_cap;
     // If queue is full, drop oldest event
-    if (ds.event_head -% ds.event_tail >= EVENT_QUEUE_CAP) {
-        const old_idx = ds.event_tail % EVENT_QUEUE_CAP;
+    if (ds.event_head -% ds.event_tail >= event_queue_cap) {
+        const old_idx = ds.event_tail % event_queue_cap;
         ds.gpa.free(ds.event_queue[old_idx].json);
         ds.event_tail +%= 1;
     }
@@ -401,7 +401,7 @@ fn updateStickyState(ds: *DevServer, notification: Notification, json: []const u
     }
 }
 
-/// `ERROR_SHELL_HTML` with the current build state: its errors, or a spinner.
+/// `error_shell_html` with the current build state: its errors, or a spinner.
 fn errorShell(ds: *DevServer) ![]u8 {
     const io = ds.io;
     var arena: std.heap.ArenaAllocator = .init(ds.gpa);
@@ -480,8 +480,8 @@ fn errorShell(ds: *DevServer) ![]u8 {
     }
 
     const marker = "<!--zx-body-->";
-    const at = std.mem.find(u8, ERROR_SHELL_HTML, marker) orelse return error.NoMarker;
-    return std.mem.concat(ds.gpa, u8, &.{ ERROR_SHELL_HTML[0..at], body.written(), ERROR_SHELL_HTML[at + marker.len ..] });
+    const at = std.mem.find(u8, error_shell_html, marker) orelse return error.NoMarker;
+    return std.mem.concat(ds.gpa, u8, &.{ error_shell_html[0..at], body.written(), error_shell_html[at + marker.len ..] });
 }
 
 // Finished steps the build shell lists.
@@ -745,7 +745,7 @@ fn serveRequest(ds: *DevServer, req: *http.Server.Request, client_stream: std.Io
         // If the inner app isn't running (build errors, first startup, etc.),
         // serve the error shell: build state as HTML, refreshing until it is.
         log.debug("proxyToInner failed ({s}), serving error shell", .{@errorName(err)});
-        const shell = ds.errorShell() catch try ds.gpa.dupe(u8, ERROR_SHELL_HTML);
+        const shell = ds.errorShell() catch try ds.gpa.dupe(u8, error_shell_html);
         defer ds.gpa.free(shell);
         try req.respond(shell, .{
             .status = .service_unavailable,
@@ -971,10 +971,10 @@ fn serveWebSocket(ds: *DevServer, sock: *http.Server.WebSocket, stream: std.Io.n
             ds.event_mutex.unlock(io);
             continue;
         }
-        if (head -% last_id > EVENT_QUEUE_CAP) {
-            last_id = head - EVENT_QUEUE_CAP;
+        if (head -% last_id > event_queue_cap) {
+            last_id = head - event_queue_cap;
         }
-        const event_index = last_id % EVENT_QUEUE_CAP;
+        const event_index = last_id % event_queue_cap;
         const json_copy = ds.gpa.dupe(u8, ds.event_queue[event_index].json) catch {
             ds.event_mutex.unlock(io);
             last_id +%= 1;

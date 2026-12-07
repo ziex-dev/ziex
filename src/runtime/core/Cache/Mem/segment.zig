@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 pub fn Segment(comptime T: type) type {
     const Entry = cache.Entry(T);
     const List = @import("list.zig").List(*Entry);
-    const IS_SIZED = comptime std.meta.hasFn(T, "size");
+    const is_sized = comptime std.meta.hasFn(T, "size");
 
     return struct {
         io: Io,
@@ -130,7 +130,7 @@ pub fn Segment(comptime T: type) type {
 
         pub fn put(self: *Self, allocator: Allocator, key: []const u8, value: T, config: cache.PutConfig) !*Entry {
             const io = self.io;
-            const entry_size = if (IS_SIZED) T.size(value) else config.size;
+            const entry_size = if (is_sized) T.size(value) else config.size;
             const expires = @as(u32, @intCast(std.Io.Timestamp.now(io, .real).toSeconds())) + config.ttl;
 
             var lookup = &self.lookup;

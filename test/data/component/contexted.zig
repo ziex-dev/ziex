@@ -41,7 +41,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 }
 
 /// Component using ComponentContext (void props, children only)
-pub fn Wrapper(ctx: *zx.ComponentContext) zx.Component {
+pub fn Wrapper(ctx: *zx.ComponentContext(void)) zx.Component {
     var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(
         .div,
@@ -57,8 +57,8 @@ pub fn Wrapper(ctx: *zx.ComponentContext) zx.Component {
     );
 }
 
-/// Another component using ComponentContext
-fn Card(ctx: *zx.ComponentContext) zx.Component {
+/// Another component using ComponentContext(void)
+fn Card(ctx: *zx.ComponentContext(void)) zx.Component {
     var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(
         .article,

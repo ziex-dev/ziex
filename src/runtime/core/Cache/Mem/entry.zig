@@ -4,7 +4,7 @@ const Allocator = std.mem.Allocator;
 const List = @import("list.zig").List;
 
 pub fn Entry(comptime T: type) type {
-    const NOTIFY_REMOVAL = comptime std.meta.hasMethod(T, "removedFromCache");
+    const notify_removal = comptime std.meta.hasMethod(T, "removedFromCache");
 
     return struct {
         // the cache key
@@ -85,7 +85,7 @@ pub fn Entry(comptime T: type) type {
             std.debug.assert(node.prev == null);
             std.debug.assert(node.next == null);
 
-            if (NOTIFY_REMOVAL) {
+            if (notify_removal) {
                 self.value.removedFromCache(allocator);
             }
             allocator.free(self.key);

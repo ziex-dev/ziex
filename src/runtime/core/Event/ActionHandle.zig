@@ -1,16 +1,15 @@
-//! Bound form/event action with in-flight UX (`pending`) and settle hooks.
-//!
-//! ```zig
-//! const create = ctx.action(handleCreate, .{ .reset = .on_success });
-//! <form action={create}>
-//!   <input name="title" disabled={create.pending} />
-//!   <button disabled={create.pending}>{if (create.pending) "Adding…" else "Add"}</button>
-//! </form>
-//! ```
+/// Bound form/event action with in-flight UX (`pending`) and settle hooks.
+///
+/// ```zig
+/// const create = ctx.action(handleCreate, .{ .reset = .on_success });
+/// <form action={create}>
+///   <input name="title" disabled={create.pending} />
+///   <button disabled={create.pending}>{if (create.pending) "Adding…" else "Add"}</button>
+/// </form>
+/// ```
+const ActionHandle = @This();
 
 const EventHandler = @import("Handler.zig");
-
-const ActionHandle = @This();
 
 /// Put on `action={…}` (and similar). Framework stamps id via `handler`.
 handler: EventHandler,

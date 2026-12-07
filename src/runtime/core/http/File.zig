@@ -1,4 +1,4 @@
-// TODO: get rid of File interface and probably just have reader in file field of MFD.
+/// TODO: get rid of File interface and probably just have reader in file field of MFD.
 pub const File = @This();
 
 const std = @import("std");

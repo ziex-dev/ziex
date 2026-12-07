@@ -29,7 +29,7 @@ pub fn page(comptime Module: type, ctx: PageContext) Component {
 /// Render this MDZX component module (typically with `Props`).
 ///
 /// Pass `@This()` and the component context. When the emitted `render`
-/// takes `*ComponentCtx(Props)`, this forwards `ctx` directly; when it
+/// takes `*ComponentContext(Props)`, this forwards `ctx` directly; when it
 /// takes an allocator, this uses `ctx.allocator`.
 ///
 /// Example frontmatter (author does **not** declare `render`):

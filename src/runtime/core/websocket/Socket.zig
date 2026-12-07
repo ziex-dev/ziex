@@ -1,15 +1,15 @@
-//! Server side of an accepted WebSocket, available as `ctx.socket` in
-//! `route.zig` handlers. Outbound connections use `zx.websocket.Client`.
-//!
-//! ```zig
-//! pub fn GET(ctx: zx.RouteContext) !void {
-//!     try ctx.socket.upgrade({});
-//! }
-//!
-//! pub fn Socket(ctx: zx.SocketContext) !void {
-//!     try ctx.socket.send(.{ .text = "Hello!" });
-//! }
-//! ```
+/// Server side of an accepted WebSocket, available as `ctx.socket` in
+/// `route.zig` handlers. Outbound connections use `zx.websocket.Client`.
+///
+/// ```zig
+/// pub fn GET(ctx: zx.RouteContext) !void {
+///     try ctx.socket.upgrade({});
+/// }
+///
+/// pub fn Socket(ctx: zx.SocketContext(void)) !void {
+///     try ctx.socket.send(.{ .text = "Hello!" });
+/// }
+/// ```
 const Socket = @This();
 
 const std = @import("std");

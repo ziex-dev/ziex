@@ -1,6 +1,6 @@
-//! Where a WASI server's response goes. With `.bindings` (the WASI default), through the `__zx`
-//! `http_*` host ops. With `app.server.transport = .stdio`, to stdout as HTTP/1.1 (status
-//! line, headers, body until exit), so any WASI runtime can host it.
+/// Where a WASI server's response goes. With `.bindings` (the WASI default), through the `__zx`
+/// `http_*` host ops. With `app.server.transport = .stdio`, to stdout as HTTP/1.1 (status
+/// line, headers, body until exit), so any WASI runtime can host it.
 const Host = @This();
 
 const std = @import("std");

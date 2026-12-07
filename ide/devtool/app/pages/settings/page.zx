@@ -48,7 +48,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn ThemeSetting(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn ThemeSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
     theme.applyFromStorage();
     const dark = theme.isDark();
     return (
@@ -71,7 +71,7 @@ fn refetchComponents() void {
     components_data.ensureFetched(zx.allocator);
 }
 
-pub fn NativeElementsSetting(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn NativeElementsSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
     _ = data.loadSettings();
     const label = if (data.show_native_elements) "On" else "Off";
     return (
@@ -91,7 +91,7 @@ pub fn handleNativeElementsToggle(_: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn IncludePropsSetting(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn IncludePropsSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
     _ = data.loadSettings();
     const label = if (data.include_props) "On" else "Off";
     return (
@@ -111,7 +111,7 @@ pub fn handleIncludePropsToggle(_: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn IncludeAttributesSetting(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn IncludeAttributesSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
     _ = data.loadSettings();
     const label = if (data.include_attributes) "On" else "Off";
     return (
@@ -131,7 +131,7 @@ pub fn handleIncludeAttributesToggle(_: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn HostSetting(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn HostSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
     _ = data.loadSettings();
     return (
         <div @allocator={ctx.allocator} class="prefs-row prefs-row-stack">

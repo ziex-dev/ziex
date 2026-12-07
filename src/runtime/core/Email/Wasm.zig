@@ -12,15 +12,14 @@ const host = @import("../../wasm/imports.zig");
 binding: []const u8 = "default",
 
 pub const Env = enum {
-    EMAIL_BINDING,
+    binding,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .binding => "EMAIL_BINDING",
+        };
     }
-};
-
-pub const env = struct {
-    pub const binding = Env.EMAIL_BINDING;
 };
 
 pub fn email(w: *Wasm) Email {

@@ -304,7 +304,7 @@ pub fn client(comptime handler: anytype) Self {
 }
 
 /// Stateful client handler: fn(*zx.client.Event.Stateful) void.
-/// `component_id` points into the component's render arena (see `ComponentCtx.bind`).
+/// `component_id` points into the component's render arena (see `ComponentContext.bind`).
 pub fn clientS(comptime handler: anytype, component_id: *const []const u8) Self {
     const Wrap = struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {

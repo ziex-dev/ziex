@@ -713,7 +713,7 @@ fn comptimeSlots(comptime len: usize) []Component {
     return &buf;
 }
 
-// A component without an allocator or `*ComponentCtx` parameter runs at
+// A component without an allocator or `*ComponentContext` parameter runs at
 // compile time: `fn ()`, `fn (Props)` or `fn (comptime Props)`.
 fn isComptimeComponent(comptime func: anytype) bool {
     const params = @typeInfo(@TypeOf(func)).@"fn".param_types;

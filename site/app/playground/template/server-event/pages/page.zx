@@ -6,7 +6,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn Counter(ctx: *zx.ComponentContext) zx.Component {
+pub fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 0);
     return (
         <button @allocator={ctx.allocator} onclick={ctx.bind(increment)}>Count on the server: {count}</button>

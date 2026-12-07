@@ -10,7 +10,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 }
 
 const CounterProps = struct { initial: i32 = 0, label: []const u8 = "Count" };
-pub fn Counter(ctx: *zx.ComponentCtx(CounterProps)) zx.Component {
+pub fn Counter(ctx: *zx.ComponentContext(CounterProps)) zx.Component {
     return (
         <div @allocator={ctx.allocator} class="counter">
             <span class="label">{ctx.props.label}</span>

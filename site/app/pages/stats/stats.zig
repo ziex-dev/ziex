@@ -2,7 +2,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 const REPO = "ziex-dev/ziex";
-const CODE_EXTS = [_][]const u8{ ".zig", ".zx", ".ts", ".css", ".md" };
+const code_exts = [_][]const u8{ ".zig", ".zx", ".ts", ".css", ".md" };
 
 pub const Language = struct {
     name: []const u8,
@@ -59,7 +59,7 @@ pub fn collect(a: std.mem.Allocator, io: std.Io) !Stats {
     var total_lines: u64 = 0;
     var total_bytes: u64 = 0;
     var file_count: u64 = 0;
-    var lang_lines: [CODE_EXTS.len]u64 = @splat(0);
+    var lang_lines: [code_exts.len]u64 = @splat(0);
     for (tracked) |rel| {
         const ext = std.Io.Dir.path.extension(rel);
         const li = extIndex(ext) orelse continue;
@@ -77,7 +77,7 @@ pub fn collect(a: std.mem.Allocator, io: std.Io) !Stats {
     const age_years = ageYears(first_commit, last_commit);
 
     var languages = std.ArrayList(Language).empty;
-    for (CODE_EXTS, 0..) |ext, i| {
+    for (code_exts, 0..) |ext, i| {
         if (lang_lines[i] == 0) continue;
         try languages.append(a, .{ .name = ext[1..], .lines = lang_lines[i] });
     }
@@ -120,7 +120,7 @@ const Acc = struct {
 fn getTimeline(a: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]const TimelineEntry {
     var args: std.ArrayList([]const u8) = .empty;
     try args.appendSlice(a, &.{ "log", "--reverse", "--format=__C__%ad %aE", "--date=format:%Y-%m", "--numstat", "--" });
-    for (CODE_EXTS) |ext| try args.append(a, try a.print("*{s}", .{ext}));
+    for (code_exts) |ext| try args.append(a, try a.print("*{s}", .{ext}));
 
     const log = try gitOutAt(a, io, repo_root, args.items);
 
@@ -298,7 +298,7 @@ fn statFile(io: std.Io, path: []const u8) ?FileStat {
 }
 
 fn extIndex(ext: []const u8) ?usize {
-    for (CODE_EXTS, 0..) |e, i| {
+    for (code_exts, 0..) |e, i| {
         if (std.mem.eql(u8, e, ext)) return i;
     }
     return null;
@@ -332,7 +332,7 @@ fn countNonEmptyLines(s: []const u8) u64 {
 fn countMatches(a: std.mem.Allocator, io: std.Io, repo_root: []const u8) !u64 {
     var args: std.ArrayList([]const u8) = .empty;
     try args.appendSlice(a, &.{ "grep", "-I", "-E", "TODO|FIXME", "--" });
-    for (CODE_EXTS) |ext| try args.append(a, try a.print("*{s}", .{ext}));
+    for (code_exts) |ext| try args.append(a, try a.print("*{s}", .{ext}));
     const s = gitOutAt(a, io, repo_root, args.items) catch return 0;
     return countNonEmptyLines(s);
 }

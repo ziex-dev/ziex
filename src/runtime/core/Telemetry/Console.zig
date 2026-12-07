@@ -1,5 +1,5 @@
-// Exporter that writes spans through `std.log`: `http.server` spans as the dev access log,
-// `db` spans as query logs, and (opt-in) every other span as `name: 1.23ms key=value ...`.
+/// Exporter that writes spans through `std.log`: `http.server` spans as the dev access log,
+/// `db` spans as query logs, and (opt-in) every other span as `name: 1.23ms key=value ...`.
 const Console = @This();
 
 const std = @import("std");

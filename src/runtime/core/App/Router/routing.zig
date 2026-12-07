@@ -178,11 +178,8 @@ pub const RouteContext = struct {
     pub const fetchThen = Fetch(Self).fetchThen;
 };
 
-/// Context for WebSocket message handlers
-pub const SocketContext = SocketCtx(void);
-
-/// Context for WebSocket handlers with custom data passed during upgrade
-pub fn SocketCtx(comptime DataType: type) type {
+/// Context for WebSocket message handlers; `DataType` is the data passed during upgrade (`void` for none).
+pub fn SocketContext(comptime DataType: type) type {
     return struct {
         /// The WebSocket connection for sending messages
         socket: Socket,
@@ -205,10 +202,8 @@ pub fn SocketCtx(comptime DataType: type) type {
     };
 }
 
-/// Context for SocketOpen handlers
-pub const SocketOpenContext = SocketOpenCtx(void);
-
-pub fn SocketOpenCtx(comptime DataType: type) type {
+/// Context for SocketOpen handlers; `DataType` is the data passed during upgrade (`void` for none).
+pub fn SocketOpenContext(comptime DataType: type) type {
     return struct {
         /// The WebSocket connection for sending messages
         socket: Socket,
@@ -229,11 +224,8 @@ pub fn SocketOpenCtx(comptime DataType: type) type {
     };
 }
 
-/// Context for SocketClose handlers
-pub const SocketCloseContext = SocketCloseCtx(void);
-
-/// Context for SocketClose handlers with custom data passed during upgrade.
-pub fn SocketCloseCtx(comptime DataType: type) type {
+/// Context for SocketClose handlers; `DataType` is the data passed during upgrade (`void` for none).
+pub fn SocketCloseContext(comptime DataType: type) type {
     return struct {
         /// The WebSocket connection
         socket: Socket,

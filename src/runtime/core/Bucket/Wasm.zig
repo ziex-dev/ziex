@@ -1,6 +1,6 @@
-// Objects through the edge host's bucket binding, e.g. `new Ziex({ bucket: "BUCKET" })`.
-// The binding has Cloudflare R2's shape, so an R2 binding works as is and any
-// other runtime can provide an object with the same methods.
+/// Objects through the edge host's bucket binding, e.g. `new Ziex({ bucket: "BUCKET" })`.
+/// The binding has Cloudflare R2's shape, so an R2 binding works as is and any
+/// other runtime can provide an object with the same methods.
 const Wasm = @This();
 
 const std = @import("std");
@@ -16,15 +16,14 @@ binding: []const u8 = "default",
 part_size: usize = 5 * 1024 * 1024,
 
 pub const Env = enum {
-    BUCKET_BINDING,
+    binding,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .binding => "BUCKET_BINDING",
+        };
     }
-};
-
-pub const env = struct {
-    pub const binding = Env.BUCKET_BINDING;
 };
 
 pub fn bucket(w: *Wasm) Bucket {

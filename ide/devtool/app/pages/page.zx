@@ -16,7 +16,7 @@ const Component = data.Component;
 const StateItem = data.StateItem;
 const is_browser_mode = options.platform == .development;
 
-pub fn ComponentSearchInput(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn ComponentSearchInput(ctx: *zx.ComponentContext(struct {})) zx.Component {
     return (
         <div @allocator={ctx.allocator} class="search-input-wrapper">
             {icons.Search(ctx.allocator)}
@@ -32,7 +32,7 @@ pub fn ComponentSearchInput(ctx: *zx.ComponentCtx(struct {})) zx.Component {
 }
 
 /// Route path selector for standalone browser DevTools (not Chrome/Firefox panels).
-pub fn RoutePathSelector(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+pub fn RoutePathSelector(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     if (comptime !is_browser_mode) return null;
     if (comptime zx.platform.isServer()) return null;
 
@@ -69,7 +69,7 @@ pub fn handleRoutePathChange(ctx: zx.client.Event) void {
     }
 }
 
-pub fn ComponentTree(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+pub fn ComponentTree(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
     store.ensureFetched(ctx.allocator);
@@ -104,7 +104,7 @@ pub fn ComponentTree(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
     );
 }
 
-pub fn ComponentState(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+pub fn ComponentState(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
     store.ensureFetched(ctx.allocator);
@@ -162,7 +162,7 @@ pub fn handleStateFilterInput(ctx: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn ComponentStateFilter(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn ComponentStateFilter(ctx: *zx.ComponentContext(struct {})) zx.Component {
     return (
         <div @allocator={ctx.allocator} class="filter-wrapper">
             <input
@@ -197,7 +197,7 @@ pub fn handleOpenInEditor(_: zx.client.Event) void {
     if (comp.source.len > 0) panel.openInEditor(comp.source, comp.line);
 }
 
-pub fn PickButton(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn PickButton(ctx: *zx.ComponentContext(struct {})) zx.Component {
     const active = panel.picking;
     return (
         <button
@@ -217,7 +217,7 @@ pub fn handlePick(_: zx.client.Event) void {
     panel.togglePick();
 }
 
-pub fn NativeToggle(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+pub fn NativeToggle(ctx: *zx.ComponentContext(struct {})) zx.Component {
     const collapsed = data.tree_collapsed;
     const btn_class = if (collapsed) "native-toggle-btn native-toggle-btn-off" else "native-toggle-btn native-toggle-btn-on";
     return (

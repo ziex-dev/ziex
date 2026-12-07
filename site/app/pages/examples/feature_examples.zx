@@ -170,7 +170,7 @@ pub fn Layout(
 // --- Component: basics ---
 const ButtonProps = struct { label: []const u8 };
 pub fn Button(
-    ctx: *zx.ComponentCtx(ButtonProps),
+    ctx: *zx.ComponentContext(ButtonProps),
 ) zx.Component {
     return (
         <button @allocator={ctx.allocator}>
@@ -327,11 +327,11 @@ pub fn GET(ctx: zx.RouteContext) !void {
     try ctx.socket.upgrade({});
 }
 
-pub fn Socket(ctx: zx.SocketContext) !void {
+pub fn Socket(ctx: zx.SocketContext(void)) !void {
     try ctx.socket.send(ctx.message);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpenContext) !void {
+pub fn SocketOpen(ctx: zx.SocketOpenContext(void)) !void {
     try ctx.socket.send(.{ .text = "Opened!" });
 }
 
@@ -343,7 +343,7 @@ pub fn Csr__Page(ctx: zx.PageContext) !zx.Component {
         </main>
     );
 }
-pub fn Counter(ctx: *zx.ComponentCtx(void)) zx.Component {
+pub fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 0);
     return (
         <div @allocator={ctx.allocator} class="counter">
@@ -781,7 +781,7 @@ pub fn unwrap__ref_template_attrs() void {
 }
 
 // --- Reference Inline: component context ---
-pub fn RefInlineNoProps__Container(ctx: *zx.ComponentContext) zx.Component {
+pub fn RefInlineNoProps__Container(ctx: *zx.ComponentContext(void)) zx.Component {
     return (
         <div @allocator={ctx.allocator}>
             {ctx.children}
@@ -791,7 +791,7 @@ pub fn RefInlineNoProps__Container(ctx: *zx.ComponentContext) zx.Component {
 
 // --- Reference Inline: component ctx props ---
 pub const RefInline__CardProps = struct { title: []const u8 };
-pub fn RefInline__Card(ctx: *zx.ComponentCtx(RefInline__CardProps)) zx.Component {
+pub fn RefInline__Card(ctx: *zx.ComponentContext(RefInline__CardProps)) zx.Component {
     return (
         <article @allocator={ctx.allocator}>
             <h2>{ctx.props.title}</h2>
@@ -835,7 +835,7 @@ pub fn RefInline__GET(ctx: zx.RouteContext) !void {
 }
 
 // --- Reference Inline: socket ctx ---
-pub fn RefInline__Socket(ctx: zx.SocketContext) !void {
+pub fn RefInline__Socket(ctx: zx.SocketContext(void)) !void {
     _ = ctx.socket; // WebSocket interface
     _ = ctx.message; // Received message (.text or .binary)
     _ = ctx.data; // Custom data from upgrade
@@ -915,7 +915,7 @@ pub fn Learn__StateDemo(allocator: zx.Allocator) zx.Component {
     return (<Learn__StatePanel @allocator={allocator} @client />);
 }
 
-pub fn Learn__StatePanel(ctx: *zx.ComponentCtx(void)) zx.Component {
+pub fn Learn__StatePanel(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 0);
     const title = ctx.state([]const u8, "Hello");
     return (
@@ -1114,7 +1114,7 @@ pub fn unwrap__learn_spread_attrs() void {
 }
 
 // --- Learn: client action ---
-pub fn ContactForm(ctx: *zx.ComponentCtx(void)) zx.Component {
+pub fn ContactForm(ctx: *zx.ComponentContext(void)) zx.Component {
     return (
         <form @allocator={ctx.allocator} action={ctx.bind(ContactForm__onSubmit)}>
             <input type="text" name="message" />
@@ -1151,7 +1151,7 @@ fn handleInput(event: zx.client.Event) void {
 // Attach: oninput={handleInput}
 
 // --- Reference Inline: csr stateful handler ---
-pub fn CsrStateful__Counter(ctx: *zx.ComponentCtx(void)) zx.Component {
+pub fn CsrStateful__Counter(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 0);
     return (
         <div @allocator={ctx.allocator}>
@@ -1165,7 +1165,7 @@ fn CsrStateful__increment(e: *zx.client.Event.Stateful) void {
 }
 
 // --- Reference Inline: csr state bind ---
-pub fn CsrStateBind__Counter(ctx: *zx.ComponentCtx(void)) zx.Component {
+pub fn CsrStateBind__Counter(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 0);
     return (
         <div @allocator={ctx.allocator}>
@@ -1217,7 +1217,7 @@ pub fn RenderTest(ctx: zx.PageContext) !zx.Component {
         .arena = allocator,
         .io = ctx.io,
     };
-    const socket_ctx = zx.SocketContext{
+    const socket_ctx = zx.SocketContext(void){
         .socket = .{},
         .message = .{ .text = "Hello" },
         .data = {},
@@ -1295,15 +1295,15 @@ pub fn Badge(allocator: zx.Allocator, props: BadgeProps) zx.Component {
     return (<span @allocator={allocator}>{props.label}</span>);
 }
 
-pub fn Panel(ctx: *zx.ComponentContext) zx.Component {
+pub fn Panel(ctx: *zx.ComponentContext(void)) zx.Component {
     return (<section @allocator={ctx.allocator}>{ctx.children}</section>);
 }
 
-pub fn Tooltip(ctx: *zx.ComponentCtx(TooltipProps)) zx.Component {
+pub fn Tooltip(ctx: *zx.ComponentContext(TooltipProps)) zx.Component {
     return (<span @allocator={ctx.allocator} title={ctx.props.text}>{ctx.children}</span>);
 }
 
-pub fn Price(ctx: *zx.ComponentCtx(PriceProps)) !zx.Component {
+pub fn Price(ctx: *zx.ComponentContext(PriceProps)) !zx.Component {
     const text = try ctx.allocator.print("${d:.2}", .{ctx.props.amount});
     return (<span @allocator={ctx.allocator}>{text}</span>);
 }
@@ -1341,7 +1341,7 @@ const TooltipProps = struct { text: []const u8 };
 const PriceProps = struct { amount: f64 };
 
 // Uses every documented signature, so a signature the framework rejects fails the site build.
-pub fn SignatureCheck(ctx: *zx.ComponentContext) zx.Component {
+pub fn SignatureCheck(ctx: *zx.ComponentContext(void)) zx.Component {
     return (
         <div @allocator={ctx.allocator}>
             <Divider />

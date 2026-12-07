@@ -139,7 +139,7 @@ pub fn Editor(comptime Impl: type) type {
             result_tab: *zx.State(?usize),
         };
 
-        pub fn Studio(ctx: *zx.ComponentCtx(struct { tables: []const Table = &.{} })) zx.Component {
+        pub fn Studio(ctx: *zx.ComponentContext(struct { tables: []const Table = &.{} })) zx.Component {
             const u: Ui = .{
                 .tables = ctx.state([]const Table, ctx.props.tables),
                 .results = ctx.state([]const Result, &.{}),
@@ -239,7 +239,7 @@ pub fn Editor(comptime Impl: type) type {
             );
         }
 
-        fn TableRow(ctx: *zx.ComponentCtx(struct { name: []const u8, filter: []const u8 })) zx.Component {
+        fn TableRow(ctx: *zx.ComponentContext(struct { name: []const u8, filter: []const u8 })) zx.Component {
             const name = ctx.props.name;
             const hidden = ctx.props.filter.len > 0 and !DbStudio.containsIgnoreCase(name, ctx.props.filter);
             const value = name;
@@ -252,7 +252,7 @@ pub fn Editor(comptime Impl: type) type {
             );
         }
 
-        fn QueryTab(ctx: *zx.ComponentCtx(struct { name: []const u8, index: usize, active: bool })) zx.Component {
+        fn QueryTab(ctx: *zx.ComponentContext(struct { name: []const u8, index: usize, active: bool })) zx.Component {
             const value = ctx.allocator.print("{d}", .{ctx.props.index}) catch "";
             return (
                 <div @allocator={ctx.allocator} class={if (ctx.props.active) "studio-tab active" else "studio-tab"} role="tab">
@@ -262,7 +262,7 @@ pub fn Editor(comptime Impl: type) type {
             );
         }
 
-        fn Results(ctx: *zx.ComponentCtx(struct { results: []const Result, selected: ?usize, src: []const u8 })) zx.Component {
+        fn Results(ctx: *zx.ComponentContext(struct { results: []const Result, selected: ?usize, src: []const u8 })) zx.Component {
             const all = ctx.props.results;
             if (all.len == 0) return (<div @allocator={ctx.allocator} class="studio-results studio-results-empty"></div>);
             const shown = @min(ctx.props.selected orelse for (all, 0..) |r, i| {
@@ -284,7 +284,7 @@ pub fn Editor(comptime Impl: type) type {
             );
         }
 
-        fn Suggestions(ctx: *zx.ComponentCtx(struct { items: []const DbStudio.Suggestion, active: usize, line: usize, col: usize })) zx.Component {
+        fn Suggestions(ctx: *zx.ComponentContext(struct { items: []const DbStudio.Suggestion, active: usize, line: usize, col: usize })) zx.Component {
             const p = ctx.props;
             return (
                 <ul @allocator={ctx.allocator} class="studio-suggest" style=`top: calc({p.line + 1} * 1.5em + .6rem); left: calc({p.col}ch + .5rem)`>
@@ -553,7 +553,7 @@ fn hoverLines(gpa: std.mem.Allocator, tables: []const Table, kind: DbStudio.Kind
     return lines.items;
 }
 
-fn HoverCard(ctx: *zx.ComponentCtx(struct { hover: Hover, tables: []const Table })) zx.Component {
+fn HoverCard(ctx: *zx.ComponentContext(struct { hover: Hover, tables: []const Table })) zx.Component {
     const h = ctx.props.hover;
     const lines = hoverLines(ctx.allocator, ctx.props.tables, h.kind, h.name);
     return (
@@ -574,7 +574,7 @@ fn HoverCard(ctx: *zx.ComponentCtx(struct { hover: Hover, tables: []const Table 
 
 const Span = struct { text: []const u8, class: []const u8 = "" };
 
-fn Highlight(ctx: *zx.ComponentCtx(struct { text: []const u8, tokens: []const DbStudio.Token, err: ?Diagnostic })) zx.Component {
+fn Highlight(ctx: *zx.ComponentContext(struct { text: []const u8, tokens: []const DbStudio.Token, err: ?Diagnostic })) zx.Component {
     const src = ctx.props.text;
     const err = ctx.props.err;
     var spans: std.ArrayList(Span) = .empty;
@@ -607,7 +607,7 @@ fn elapsed(gpa: std.mem.Allocator, micros: u64) []const u8 {
     return (if (ms < 1) gpa.print("{d:.2} ms", .{ms}) else if (ms < 1000) gpa.print("{d:.0} ms", .{ms}) else gpa.print("{d:.2} s", .{ms / 1000})) catch "";
 }
 
-fn ResultView(ctx: *zx.ComponentCtx(struct { result: Result, src: []const u8 })) zx.Component {
+fn ResultView(ctx: *zx.ComponentContext(struct { result: Result, src: []const u8 })) zx.Component {
     const r = ctx.props.result;
     if (r.err) |err| {
         const before = ctx.props.src[0..@min(err.start, ctx.props.src.len)];

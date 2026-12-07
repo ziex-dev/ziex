@@ -1,4 +1,4 @@
-// Secrets from environment variables, optionally merged with `.env` files.
+/// Secrets from environment variables, optionally merged with `.env` files.
 const Env = @This();
 
 const std = @import("std");

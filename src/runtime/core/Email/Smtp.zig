@@ -1,4 +1,4 @@
-// SMTP (RFC 5321) with AUTH PLAIN / CRAM-MD5 and STARTTLS, shaped like Go's net/smtp.
+/// SMTP (RFC 5321) with AUTH PLAIN / CRAM-MD5 and STARTTLS, shaped like Go's net/smtp.
 const Smtp = @This();
 
 const std = @import("std");
@@ -25,23 +25,22 @@ insecure: bool = false,
 pub const default_port: u16 = 587;
 
 pub const Env = enum {
-    SMTP_HOST,
-    SMTP_PORT,
-    SMTP_USERNAME,
-    SMTP_PASSWORD,
-    SMTP_TLS,
+    host,
+    port,
+    username,
+    password,
+    tls,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .host => "SMTP_HOST",
+            .port => "SMTP_PORT",
+            .username => "SMTP_USERNAME",
+            .password => "SMTP_PASSWORD",
+            .tls => "SMTP_TLS",
+        };
     }
-};
-
-pub const env = struct {
-    pub const host = Env.SMTP_HOST;
-    pub const port = Env.SMTP_PORT;
-    pub const username = Env.SMTP_USERNAME;
-    pub const password = Env.SMTP_PASSWORD;
-    pub const tls = Env.SMTP_TLS;
 };
 
 pub const Tls = enum { none, starttls, tls };

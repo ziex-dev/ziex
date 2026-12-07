@@ -363,7 +363,7 @@ pub const ServerApp = struct {
     }
 
     /// Wrapper to allow socket message handlers to return void or !void
-    /// Supports both SocketContext (simple) and SocketCtx(T) (with custom data)
+    /// Supports `SocketContext(T)` for any upgrade data type (`void` for none)
     fn wrapSocket(comptime socketFn: anytype) SocketHandler {
         const FnInfo = @typeInfo(@TypeOf(socketFn)).@"fn";
         const R = FnInfo.return_type.?;

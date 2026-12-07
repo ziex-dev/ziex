@@ -5,9 +5,9 @@ const test_util = @import("./../util.zig");
 
 const VDOMTree = zx.util.vdom.VDOMTree;
 
-const ROW_COUNT: usize = 1000;
+const row_count: usize = 1000;
 /// Multiplier over local baseline (same style as SSR perf tests).
-const BUDGET_MULT: f64 = 12.0;
+const budget_mult: f64 = 12.0;
 // Baselines (M-series, Debug): create ~3ms, update ~3ms, clear ~0.05ms, swap ~4ms, append ~7ms.
 
 const Item = struct {
@@ -20,7 +20,7 @@ test "flaky: performance > csr" {
     defer _ = gpa_state.deinit();
     const gpa = gpa_state.allocator();
 
-    const items = try buildItems(gpa, ROW_COUNT, 1);
+    const items = try buildItems(gpa, row_count, 1);
     defer freeItems(gpa, items);
 
     // --- create (VDOMTree.init of full table) ---
@@ -41,9 +41,9 @@ test "flaky: performance > csr" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr create > {d:.2}ms | {f} ({d} rows, ~{d} bytes)",
-            .{ ms, rate, ROW_COUNT, bytes },
+            .{ ms, rate, row_count, bytes },
         );
-        try expectLessThan(3.5 * BUDGET_MULT, ms);
+        try expectLessThan(3.5 * budget_mult, ms);
     }
 
     // --- update every 10th row ---
@@ -77,8 +77,8 @@ test "flaky: performance > csr" {
             "csr update > {d:.2}ms | {f} ({d} patches)",
             .{ ms, rate, patches.len },
         );
-        try expectLessThan(4.0 * BUDGET_MULT, ms);
-        try testing.expect(patches.len >= ROW_COUNT / 10);
+        try expectLessThan(4.0 * budget_mult, ms);
+        try testing.expect(patches.len >= row_count / 10);
     }
 
     // --- clear ---
@@ -104,7 +104,7 @@ test "flaky: performance > csr" {
             "csr clear > {d:.2}ms | {f} ({d} patches)",
             .{ ms, rate, patches.len },
         );
-        try expectLessThan(0.5 * BUDGET_MULT, ms);
+        try expectLessThan(0.5 * budget_mult, ms);
         try testing.expectEqual(1, patches.len);
         try testing.expectEqual(.clear, std.meta.activeTag(patches[0]));
     }
@@ -139,7 +139,7 @@ test "flaky: performance > csr" {
             "csr swap > {d:.2}ms | {f} ({d} patches)",
             .{ ms, rate, patches.len },
         );
-        try expectLessThan(5.0 * BUDGET_MULT, ms);
+        try expectLessThan(5.0 * budget_mult, ms);
         try testing.expect(patches.len > 0);
     }
 
@@ -153,12 +153,12 @@ test "flaky: performance > csr" {
         var tree = VDOMTree.init(a, root);
         defer tree.deinit(a);
 
-        const more = try buildItems(gpa, ROW_COUNT, @as(u32, @intCast(ROW_COUNT + 1)));
+        const more = try buildItems(gpa, row_count, @as(u32, @intCast(row_count + 1)));
         defer freeItems(gpa, more);
-        var combined = try gpa.alloc(Item, ROW_COUNT * 2);
+        var combined = try gpa.alloc(Item, row_count * 2);
         defer gpa.free(combined);
-        @memcpy(combined[0..ROW_COUNT], items);
-        @memcpy(combined[ROW_COUNT..], more);
+        @memcpy(combined[0..row_count], items);
+        @memcpy(combined[row_count..], more);
         const next = try buildTable(a, combined);
 
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
@@ -173,12 +173,12 @@ test "flaky: performance > csr" {
             "csr append > {d:.2}ms | {f} ({d} patches)",
             .{ ms, rate, patches.len },
         );
-        try expectLessThan(8.0 * BUDGET_MULT, ms);
-        try testing.expectEqual(@as(usize, ROW_COUNT), patches.len);
+        try expectLessThan(8.0 * budget_mult, ms);
+        try testing.expectEqual(@as(usize, row_count), patches.len);
     }
 }
 
-const LARGE_ROW_COUNT: usize = 10_000;
+const large_row_count: usize = 10_000;
 // Baselines (M-series, Debug): create ~35ms, update ~35ms, clear ~0.5ms, swap ~45ms, append ~15ms.
 
 test "flaky: performance > csr extreme" {
@@ -188,7 +188,7 @@ test "flaky: performance > csr extreme" {
     defer _ = gpa_state.deinit();
     const gpa = gpa_state.allocator();
 
-    const items = try buildItems(gpa, LARGE_ROW_COUNT, 1);
+    const items = try buildItems(gpa, large_row_count, 1);
     defer freeItems(gpa, items);
 
     // --- create 10k ---
@@ -209,9 +209,9 @@ test "flaky: performance > csr extreme" {
         const rate = test_util.Throughput.init(bytes, elapsed_ns);
         test_util.perf(
             "csr create 10k > {d:.2}ms | {f} ({d} rows, ~{d} bytes)",
-            .{ ms, rate, LARGE_ROW_COUNT, bytes },
+            .{ ms, rate, large_row_count, bytes },
         );
-        try expectLessThan(40.0 * BUDGET_MULT, ms);
+        try expectLessThan(40.0 * budget_mult, ms);
     }
 
     // --- update every 10th on 10k ---
@@ -245,8 +245,8 @@ test "flaky: performance > csr extreme" {
             "csr update 10k > {d:.2}ms | {f} ({d} patches)",
             .{ ms, rate, patches.len },
         );
-        try expectLessThan(45.0 * BUDGET_MULT, ms);
-        try testing.expect(patches.len >= LARGE_ROW_COUNT / 10);
+        try expectLessThan(45.0 * budget_mult, ms);
+        try testing.expect(patches.len >= large_row_count / 10);
     }
 
     // --- clear 10k ---
@@ -272,7 +272,7 @@ test "flaky: performance > csr extreme" {
             "csr clear 10k > {d:.2}ms | {f} ({d} patches)",
             .{ ms, rate, patches.len },
         );
-        try expectLessThan(5.0 * BUDGET_MULT, ms);
+        try expectLessThan(5.0 * budget_mult, ms);
         try testing.expectEqual(1, patches.len);
         try testing.expectEqual(.clear, std.meta.activeTag(patches[0]));
     }
@@ -307,7 +307,7 @@ test "flaky: performance > csr extreme" {
             "csr swap 10k > {d:.2}ms | {f} ({d} patches)",
             .{ ms, rate, patches.len },
         );
-        try expectLessThan(55.0 * BUDGET_MULT, ms);
+        try expectLessThan(55.0 * budget_mult, ms);
         try testing.expect(patches.len > 0);
     }
 
@@ -321,12 +321,12 @@ test "flaky: performance > csr extreme" {
         var tree = VDOMTree.init(a, root);
         defer tree.deinit(a);
 
-        const more = try buildItems(gpa, ROW_COUNT, @as(u32, @intCast(LARGE_ROW_COUNT + 1)));
+        const more = try buildItems(gpa, row_count, @as(u32, @intCast(large_row_count + 1)));
         defer freeItems(gpa, more);
-        var combined = try gpa.alloc(Item, LARGE_ROW_COUNT + ROW_COUNT);
+        var combined = try gpa.alloc(Item, large_row_count + row_count);
         defer gpa.free(combined);
-        @memcpy(combined[0..LARGE_ROW_COUNT], items);
-        @memcpy(combined[LARGE_ROW_COUNT..], more);
+        @memcpy(combined[0..large_row_count], items);
+        @memcpy(combined[large_row_count..], more);
         const next = try buildTable(a, combined);
 
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
@@ -341,8 +341,8 @@ test "flaky: performance > csr extreme" {
             "csr append 1k→10k > {d:.2}ms | {f} ({d} patches)",
             .{ ms, rate, patches.len },
         );
-        try expectLessThan(20.0 * BUDGET_MULT, ms);
-        try testing.expectEqual(@as(usize, ROW_COUNT), patches.len);
+        try expectLessThan(20.0 * budget_mult, ms);
+        try testing.expectEqual(@as(usize, row_count), patches.len);
     }
 }
 

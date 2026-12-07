@@ -436,7 +436,7 @@ test "io > default is shared and usable" {
 }
 
 test "io > component context gets the default io" {
-    const Ctx = zx.ComponentCtx(void);
+    const Ctx = zx.ComponentContext(void);
     try std.testing.expect(@FieldType(Ctx, "io") == std.Io);
     try std.testing.expect(@hasDecl(Ctx, "fetch") and @hasDecl(Ctx, "fetchThen"));
 }

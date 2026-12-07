@@ -1,6 +1,6 @@
-//! Request-side HTTP connection state + write-through response VTable.
-//! When `out` is set, body writes go to the transport. When unset (API phase),
-//! writes accumulate in `deferred_aw` / `deferred_body` for a one-shot flush.
+/// Request-side HTTP connection state + write-through response VTable.
+/// When `out` is set, body writes go to the transport. When unset (API phase),
+/// writes accumulate in `deferred_aw` / `deferred_body` for a one-shot flush.
 const Conn = @This();
 
 const std = @import("std");

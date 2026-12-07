@@ -198,8 +198,8 @@ test "http > client talks to a mounted server" {
         defer client.deinit();
 
         const init = try client.initialize(arena);
-        try expectEqualStrings(mcp.version.legacy[0], init.protocolVersion);
-        try expectEqualStrings("test", init.serverInfo.name);
+        try expectEqualStrings(mcp.version.legacy[0], init.protocol_version);
+        try expectEqualStrings("test", init.server_info.name);
         try expectEqualStrings("hi", init.instructions.?);
         try expectEqualStrings("s1", client.sessionId().?);
 
@@ -209,11 +209,11 @@ test "http > client talks to a mounted server" {
         try expectEqual(3, tools.len);
         try expectEqualStrings("echo", tools[0].name);
         try expectEqualStrings("Echo text", tools[0].description.?);
-        try expect(tools[0].annotations.?.readOnlyHint.?);
-        try expectEqualStrings("string", tools[0].inputSchema.object.get("properties").?.object.get("text").?.object.get("type").?.string);
+        try expect(tools[0].annotations.?.read_only_hint.?);
+        try expectEqualStrings("string", tools[0].input_schema.object.get("properties").?.object.get("text").?.object.get("type").?.string);
 
         var result = try client.callTool(arena, "echo", .{ .text = "hello" });
-        try expect(!result.isError);
+        try expect(!result.is_error);
         try expectEqualStrings("hello", try result.text(arena));
 
         // Session id and negotiated version ride along after the handshake.
@@ -221,7 +221,7 @@ test "http > client talks to a mounted server" {
         try expectEqualStrings("s1 " ++ mcp.version.legacy[0], try result.text(arena));
 
         result = try client.callTool(arena, "fail", null);
-        try expect(result.isError);
+        try expect(result.is_error);
         try expectEqualStrings("Tool error: Boom", try result.text(arena));
 
         try expectError(error.Rpc, client.callTool(arena, "nope", null));
@@ -434,7 +434,7 @@ test "http > endpoint runs the OAuth flow and guards the tools" {
         .headers = &.{.{ .name = "authorization", .value = try arena.print("Bearer {s}", .{access.access_token}) }},
     };
     defer client.deinit();
-    try expectEqualStrings("secure", (try client.initialize(arena)).serverInfo.name);
+    try expectEqualStrings("secure", (try client.initialize(arena)).server_info.name);
     try expectEqualStrings("hello", try (try client.callTool(arena, "hello", null)).text(arena));
 
     var stranger: mcp.Client = .{ .io = io, .allocator = gpa, .url = base, .headers = &.{.{ .name = "authorization", .value = "Bearer nope" }} };

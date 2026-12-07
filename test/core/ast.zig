@@ -411,28 +411,28 @@ test "component_optional_error" {
 
 test "flaky: performance > transpile" {
     if (!test_util.shouldRunSlowTest()) return;
-    const MAX_TIME_MS = 50.0 * 12; // 50ms is on M1 Pro
-    const MAX_TIME_PER_FILE_MS = 8.0 * 12; // 5ms is on M1 Pro
+    const max_time_ms = 50.0 * 12; // 50ms is on M1 Pro
+    const max_time_per_file_ms = 8.0 * 12; // 5ms is on M1 Pro
 
     var total_time_ns: f64 = 0.0;
     inline for (TestFileCache.test_files) |comptime_path| {
         const duration: f64 = @floatFromInt(try test_util.bestNs(test_transpile_inner, .{ comptime_path, true }));
         total_time_ns += duration;
         const duration_ms = duration / std.time.ns_per_ms;
-        try expectLessThan(MAX_TIME_PER_FILE_MS, duration_ms);
+        try expectLessThan(max_time_per_file_ms, duration_ms);
     }
 
     const total_time_ms = total_time_ns / std.time.ns_per_ms;
     const average_time_ms = total_time_ms / TestFileCache.test_files.len;
     test_util.perf("ast > {d:.2}ms | Avg: {d:.2}ms", .{ total_time_ms, average_time_ms });
 
-    try expectLessThan(MAX_TIME_MS, total_time_ms);
-    try expectLessThan(MAX_TIME_PER_FILE_MS, average_time_ms);
+    try expectLessThan(max_time_ms, total_time_ms);
+    try expectLessThan(max_time_per_file_ms, average_time_ms);
 }
 
 test "flaky: performance > render" {
-    const MAX_TIME_MS = 5.0 * 12; // 3.5ms is on M1 Pro
-    const MAX_TIME_PER_FILE_MS = 0.25 * 12; // 0.06ms is on M1 Pro
+    const max_time_ms = 5.0 * 12; // 3.5ms is on M1 Pro
+    const max_time_per_file_ms = 0.25 * 12; // 0.06ms is on M1 Pro
 
     var total_time_ns: f64 = 0.0;
     var total_bytes: u64 = 0;
@@ -450,7 +450,7 @@ test "flaky: performance > render" {
         total_time_ns += duration;
         total_bytes += bytes;
         const duration_ms = duration / std.time.ns_per_ms;
-        try expectLessThan(MAX_TIME_PER_FILE_MS, duration_ms);
+        try expectLessThan(max_time_per_file_ms, duration_ms);
     }
 
     const total_time_ms = total_time_ns / std.time.ns_per_ms;
@@ -461,8 +461,8 @@ test "flaky: performance > render" {
         .{ total_time_ms, average_time_ms, rate, total_bytes },
     );
 
-    try expectLessThan(MAX_TIME_MS, total_time_ms);
-    try expectLessThan(MAX_TIME_PER_FILE_MS, average_time_ms);
+    try expectLessThan(max_time_ms, total_time_ms);
+    try expectLessThan(max_time_per_file_ms, average_time_ms);
 }
 
 fn test_transpile(comptime file_path: []const u8) !void {

@@ -14,7 +14,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
+pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
     if (zx.platform.role == .client) startOnce();
     // Until the client knows which files to show (persisted, shared or default), render
     // only what every visit has, so the page doesn't flash the default template.

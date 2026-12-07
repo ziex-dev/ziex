@@ -5,6 +5,7 @@ const Flag = @import("../Flag.zig");
 const Store = @import("../Kv.zig");
 const Memory = @import("Memory.zig");
 const wire = @import("wire.zig");
+const camel_json = @import("../../../util/camel_json.zig");
 
 // Definitions are stored as flagd JSON under `prefix ++ key`.
 store: Store,
@@ -37,7 +38,11 @@ fn resolve(userdata: ?*anyopaque, arena: std.mem.Allocator, key: []const u8, _: 
     const Stored = struct {
         state: []const u8 = "ENABLED",
         variants: std.json.ArrayHashMap(std.json.Value),
-        defaultVariant: []const u8,
+        default_variant: []const u8,
+
+        const camel = camel_json.Camel(@This());
+        pub const jsonParse = camel.parse;
+        pub const jsonParseFromValue = camel.parseFromValue;
     };
     const stored = try wire.parse(Stored, arena, raw);
 
@@ -48,7 +53,7 @@ fn resolve(userdata: ?*anyopaque, arena: std.mem.Allocator, key: []const u8, _: 
     const definition: Memory.Definition = .{
         .key = key,
         .variants = variants,
-        .default_variant = stored.defaultVariant,
+        .default_variant = stored.default_variant,
         .disabled = std.mem.eql(u8, stored.state, "DISABLED"),
     };
     return definition.resolve(context);

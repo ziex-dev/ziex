@@ -561,7 +561,7 @@ fn longestIncreasingRun(allocator: zx.Allocator, slots: []const Slot) !std.Dynam
     return stable;
 }
 
-/// Stable instance id for nested `ComponentCtx` / `ctx.state` / `ctx.bind`:
+/// Stable instance id for nested `ComponentContext` / `ctx.state` / `ctx.bind`:
 /// `owner/c<id>:<key>`, falling back to the sibling index without a key.
 fn writeOwnerId(w: *std.Io.Writer, comp_fn: *const zx.Component.ComponentFn, owner: []const u8, sibling_index: usize) std.Io.Writer.Error!void {
     if (owner.len > 0) try w.print("{s}/", .{owner});

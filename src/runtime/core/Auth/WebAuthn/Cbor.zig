@@ -1,5 +1,5 @@
-// Just enough CBOR (RFC 8949) to read WebAuthn attestation objects and COSE keys.
-// Authenticators only emit definite lengths, so indefinite ones are rejected.
+/// Just enough CBOR (RFC 8949) to read WebAuthn attestation objects and COSE keys.
+/// Authenticators only emit definite lengths, so indefinite ones are rejected.
 const Cbor = @This();
 
 const std = @import("std");

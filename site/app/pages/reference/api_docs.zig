@@ -29,13 +29,13 @@ pub const error_context = fields(zx.ErrorContext, .{
 });
 pub const route_context = fields(zx.RouteContext, .{});
 pub const proxy_context = fields(zx.ProxyContext, .{});
-pub const socket_context = fields(zx.SocketContext, .{
+pub const socket_context = fields(zx.SocketContext(void), .{
     .message = "The received message: `.text` or `.binary`.",
-    .data = "The value passed to `ctx.socket.upgrade(data)`. Use `zx.SocketCtx(T)` to type it.",
+    .data = "The value passed to `ctx.socket.upgrade(data)`. Use `zx.SocketContext(T)` to type it.",
     .arena = "Allocator freed after this message is handled.",
 });
-pub const component_context = fields(zx.ComponentCtx(Props), .{
-    .props = "The component's props; `void` for `zx.ComponentContext`.",
+pub const component_context = fields(zx.ComponentContext(Props), .{
+    .props = "The component's props (`void` when there are none).",
     .allocator = "Allocator for this render. On the server it is the request arena, so it is freed after the response.",
     .children = "Content passed between the component's tags, or null.",
 });
@@ -97,7 +97,7 @@ pub fn typeLabel(comptime T: type) []const u8 {
     }
 }
 
-// Stands in for a user's props type in `zx.ComponentCtx(Props)`.
+// Stands in for a user's props type in `zx.ComponentContext(Props)`.
 const Props = struct {};
 
 const known = .{

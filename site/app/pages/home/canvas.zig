@@ -11,7 +11,7 @@ const C = web.CanvasRenderingContext2D;
 const pi = std.math.pi;
 
 const GREEN = "#4ade80";
-const GREEN_LIGHT = "#86efac";
+const green_light = "#86efac";
 const CYAN = "#7dd3fc";
 const AMBER = "#fbbf24";
 const ROSE = "#fb7185";
@@ -21,8 +21,8 @@ const TEXT = "rgba(255, 255, 255, 0.86)";
 const MUTED = "rgba(255, 255, 255, 0.55)";
 const FAINT = "rgba(255, 255, 255, 0.32)";
 const LINE = "rgba(255, 255, 255, 0.1)";
-const LINE_STRONG = "rgba(255, 255, 255, 0.18)";
-const SURFACE_RAISED = "#121212";
+const line_strong = "rgba(255, 255, 255, 0.18)";
+const surface_raised = "#121212";
 
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 const SANS = "system-ui, -apple-system, sans-serif";
@@ -90,7 +90,7 @@ fn rr(c: C, x: f64, y: f64, w: f64, h: f64, r: f64) void {
     c.closePath();
 }
 
-const PanelOpts = struct { r: f64 = 10, fill: []const u8 = SURFACE_RAISED, stroke: []const u8 = LINE, glow: ?[]const u8 = null, glow_blur: f64 = 24 };
+const PanelOpts = struct { r: f64 = 10, fill: []const u8 = surface_raised, stroke: []const u8 = LINE, glow: ?[]const u8 = null, glow_blur: f64 = 24 };
 
 fn panel(c: C, x: f64, y: f64, w: f64, h: f64, o: PanelOpts) void {
     c.save();
@@ -234,7 +234,7 @@ fn token(src: []const u8, i: usize) ?struct { len: usize, color: []const u8 } {
         while (j < rest.len) : (j += 1) {
             if (rest[j] == '\\') {
                 j += 1;
-            } else if (rest[j] == '"') return .{ .len = j + 1, .color = GREEN_LIGHT };
+            } else if (rest[j] == '"') return .{ .len = j + 1, .color = green_light };
         }
     }
     if (rest[0] == '@' and rest.len > 1 and (std.ascii.isAlphabetic(rest[1]) or rest[1] == '_')) {
@@ -374,7 +374,7 @@ fn drawPerformance(c: C, t: f64) void {
         defer g.deinit();
         if (bar.self) {
             g.addColorStop(0, "#16a34a");
-            g.addColorStop(1, GREEN_LIGHT);
+            g.addColorStop(1, green_light);
             c.setFillStyle(g);
             c.setShadowColor(withAlpha(GREEN, 0.5));
             c.setShadowBlur(18);
@@ -510,7 +510,7 @@ fn drawRouting(c: C, t: f64) void {
     const bw: f64 = 214.0;
     const bh: f64 = 200.0;
     const by = (340 - bh) / 2;
-    windowChrome(c, bx, by, bw, bh, "", .{ .stroke = LINE_STRONG });
+    windowChrome(c, bx, by, bw, bh, "", .{ .stroke = line_strong });
     rr(c, bx + 52, by + 6, bw - 62, 15, 7.5);
     c.setFillStyle("rgba(255,255,255,0.05)");
     c.fill(null);
@@ -544,7 +544,7 @@ fn drawRouting(c: C, t: f64) void {
         text(c, "{children}", cx + cw / 2, cy + (bh - 54) / 2 + 4, .{ .font = "11px " ++ MONO, .color = FAINT, .alignment = .center });
     } else if (std.mem.eql(u8, kind, "route")) {
         text(c, "{", cx, cy + 16, .{ .font = "12px " ++ MONO, .color = MUTED });
-        text(c, "\"status\": \"ok\"", cx + 14, cy + 36, .{ .font = "12px " ++ MONO, .color = GREEN_LIGHT });
+        text(c, "\"status\": \"ok\"", cx + 14, cy + 36, .{ .font = "12px " ++ MONO, .color = green_light });
         text(c, "}", cx, cy + 56, .{ .font = "12px " ++ MONO, .color = MUTED });
         _ = pill(c, "application/json", cx, cy + 84, CYAN, .{});
     } else if (std.mem.eql(u8, kind, "error")) {
@@ -643,12 +643,12 @@ fn drawApiRoutes(c: C, t: f64) void {
 
     // Connectors with travelling packets.
     const mid_x = W / 2;
-    line(c, .{ .x = mid_x, .y = 44 }, .{ .x = mid_x, .y = fy }, LINE_STRONG, .{});
+    line(c, .{ .x = mid_x, .y = 44 }, .{ .x = mid_x, .y = fy }, line_strong, .{});
     const req_p = progress(local, 0.05, 0.35);
     if (req_p > 0 and req_p < 1) glowDot(c, mid_x, 44 + req_p * (fy - 44), color, 2.5);
 
     const ry = fy + fh + 34;
-    line(c, .{ .x = mid_x, .y = fy + fh }, .{ .x = mid_x, .y = ry }, LINE_STRONG, .{});
+    line(c, .{ .x = mid_x, .y = fy + fh }, .{ .x = mid_x, .y = ry }, line_strong, .{});
     const res_p = progress(local, 0.8, 0.35);
     if (res_p > 0 and res_p < 1) glowDot(c, mid_x, fy + fh + res_p * 34, GREEN, 2.5);
 
@@ -674,7 +674,7 @@ fn node(c: C, label: []const u8, cx: f64, cy: f64, on: bool, color: []const u8, 
     const h: f64 = 30.0;
     panel(c, cx - w / 2, cy - h / 2, w, h, .{
         .r = 8,
-        .fill = if (on) withAlpha(color, 0.12) else SURFACE_RAISED,
+        .fill = if (on) withAlpha(color, 0.12) else surface_raised,
         .stroke = if (on) withAlpha(color, 0.75) else LINE,
         .glow = if (on) withAlpha(color, 0.45) else null,
         .glow_blur = 20,
@@ -684,7 +684,7 @@ fn node(c: C, label: []const u8, cx: f64, cy: f64, on: bool, color: []const u8, 
 }
 
 fn branchStroke(c: C, on: bool, flow: f64) void {
-    c.setStrokeStyle(if (on) withAlpha(GREEN, 0.7) else LINE_STRONG);
+    c.setStrokeStyle(if (on) withAlpha(GREEN, 0.7) else line_strong);
     c.setLineWidth(if (on) 1.5 else 1);
     if (on) {
         c.setLineDash(&[_]f64{ 4, 4 });
@@ -784,7 +784,7 @@ fn drawControlFlow(c: C, t: f64) void {
         const rows_top = top + 62;
         const active = floorUsize(local * 1.4) % n_rows;
         const built = @min(n_rows, floorUsize(local * 2.2) + 1);
-        line(c, .{ .x = cx, .y = ly + r + 2 }, .{ .x = cx, .y = rows_top }, LINE_STRONG, .{ .dash = &.{ 3, 3 }, .offset = flow });
+        line(c, .{ .x = cx, .y = ly + r + 2 }, .{ .x = cx, .y = rows_top }, line_strong, .{ .dash = &.{ 3, 3 }, .offset = flow });
         for (0..n_rows) |i| {
             const fi: f64 = @floatFromInt(i);
             const y = rows_top + fi * (row_h + 8);
@@ -795,7 +795,7 @@ fn drawControlFlow(c: C, t: f64) void {
             const yy = y + (1 - appear) * 8;
             panel(c, cx - row_w / 2, yy, row_w, row_h, .{
                 .r = 7,
-                .fill = if (on) withAlpha(GREEN, 0.1) else SURFACE_RAISED,
+                .fill = if (on) withAlpha(GREEN, 0.1) else surface_raised,
                 .stroke = if (on) withAlpha(GREEN, 0.6) else LINE,
             });
             text(c, cf.for_item, cx - row_w / 2 + 14, yy + 19, .{ .font = "12px " ++ MONO, .color = if (on) GREEN else MUTED });
@@ -877,11 +877,11 @@ fn drawHybrid(c: C, t: f64) void {
     const by: f64 = 30.0;
     const bw = W - bx;
     const bh: f64 = 230.0;
-    windowChrome(c, bx, by, bw, bh, "localhost:3000", .{ .stroke = if (beat >= 1) withAlpha(CYAN, 0.45) else LINE_STRONG });
+    windowChrome(c, bx, by, bw, bh, "localhost:3000", .{ .stroke = if (beat >= 1) withAlpha(CYAN, 0.45) else line_strong });
 
     // Wire between server and browser.
     const wy = sy + sh / 2;
-    line(c, .{ .x = sx + sw, .y = wy }, .{ .x = bx, .y = wy }, LINE_STRONG, .{});
+    line(c, .{ .x = sx + sw, .y = wy }, .{ .x = bx, .y = wy }, line_strong, .{});
     if (beat == 0) {
         const p = easeInOut(progress(local, 0.9, 0.9));
         if (p > 0 and p < 1) {
@@ -916,7 +916,7 @@ fn drawHybrid(c: C, t: f64) void {
     rr(c, ix, iy, iw, ih, 8);
     c.save();
     c.setLineDash(if (island_on) &[_]f64{} else &[_]f64{ 4, 4 });
-    c.setStrokeStyle(if (island_on) withAlpha(CYAN, 0.35 + 0.4 * hydrate_p) else LINE_STRONG);
+    c.setStrokeStyle(if (island_on) withAlpha(CYAN, 0.35 + 0.4 * hydrate_p) else line_strong);
     c.setLineWidth(if (island_on) 1.25 else 1);
     if (island_on) {
         c.setShadowColor(withAlpha(CYAN, 0.4 * hydrate_p));
@@ -1063,7 +1063,7 @@ fn drawTooling(c: C, t: f64) void {
             const px = @min(end - 20, W - 190);
             const py = y + 8;
             const items = tl.completions;
-            panel(c, px, py, 180, @as(f64, @floatFromInt(items.len)) * 22 + 8, .{ .r = 7, .fill = "#181818", .stroke = LINE_STRONG, .glow = "rgba(0,0,0,0.6)", .glow_blur = 20 });
+            panel(c, px, py, 180, @as(f64, @floatFromInt(items.len)) * 22 + 8, .{ .r = 7, .fill = "#181818", .stroke = line_strong, .glow = "rgba(0,0,0,0.6)", .glow_blur = 20 });
             const sel: usize = if (local > 2.0) 0 else floorUsize((local - 1.0) * 3) % items.len;
             for (items, 0..) |it, j| {
                 const iy = py + 4 + @as(f64, @floatFromInt(j)) * 22;
@@ -1193,7 +1193,7 @@ fn drawDeploy(c: C, t: f64) void {
         const lit = if (on) easeOut(progress(local, 1.1, 0.3)) else 0;
         panel(c, tg_x, y, tg_w, tg_h, .{
             .r = 7,
-            .fill = if (lit > 0) withAlpha(col, 0.08 * lit) else SURFACE_RAISED,
+            .fill = if (lit > 0) withAlpha(col, 0.08 * lit) else surface_raised,
             .stroke = if (on) withAlpha(col, 0.25 + 0.4 * lit) else LINE,
         });
         c.setFillStyle(if (on) col else "rgba(255,255,255,0.2)");
@@ -1209,7 +1209,7 @@ fn drawDeploy(c: C, t: f64) void {
         const y = artY(art_top, i);
         panel(c, art_x, y, art_w, art_h, .{
             .r = 8,
-            .fill = if (on) withAlpha(col, 0.1) else SURFACE_RAISED,
+            .fill = if (on) withAlpha(col, 0.1) else surface_raised,
             .stroke = if (on) withAlpha(col, 0.7) else LINE,
             .glow = if (on) withAlpha(col, 0.35) else null,
             .glow_blur = 18,

@@ -138,7 +138,7 @@ pub const RenderOptions = struct {
     async_counter: ?*u32 = null,
     base_path: ?[]const u8 = null,
     section: ?*Section = null,
-    // Request `Io`, handed to `*ComponentContext` and the action registry.
+    // Request `Io`, handed to `*ComponentContext(T)` and the action registry.
     io: ?std.Io = null,
 };
 

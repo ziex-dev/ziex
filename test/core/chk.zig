@@ -564,10 +564,10 @@ test "visibility > @client component must be pub" {
         \\pub fn Page(a: zx.Allocator) zx.Component {
         \\    return (<div @allocator={a}><Counter @client /><Label @client /></div>);
         \\}
-        \\fn Counter(ctx: *zx.ComponentContext) zx.Component {
+        \\fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
         \\    return (<p @allocator={ctx.allocator}>0</p>);
         \\}
-        \\pub fn Label(ctx: *zx.ComponentContext) zx.Component {
+        \\pub fn Label(ctx: *zx.ComponentContext(void)) zx.Component {
         \\    return (<p @allocator={ctx.allocator}>x</p>);
         \\}
         \\const zx = @import("zx");
@@ -581,7 +581,7 @@ test "visibility > @client component must be pub" {
 test "visibility > bound server handlers must be pub" {
     const allocator = std.testing.allocator;
     var diags = try validateSource(allocator,
-        \\pub fn Page(ctx: *zx.ComponentContext) zx.Component {
+        \\pub fn Page(ctx: *zx.ComponentContext(void)) zx.Component {
         \\    return (
         \\        <div @allocator={ctx.allocator}>
         \\            <button onclick={ctx.bind(onSave)}>a</button>
@@ -641,7 +641,7 @@ test "visibility > direct action attribute" {
 test "visibility > client handlers may stay private" {
     const allocator = std.testing.allocator;
     var diags = try validateSource(allocator,
-        \\pub fn Page(ctx: *zx.ComponentContext) zx.Component {
+        \\pub fn Page(ctx: *zx.ComponentContext(void)) zx.Component {
         \\    return (
         \\        <div @allocator={ctx.allocator}>
         \\            <button onclick={ctx.bind(onClick)}>a</button>

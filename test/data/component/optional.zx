@@ -7,11 +7,11 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-pub fn None(_: *zx.ComponentContext) ?zx.Component {
+pub fn None(_: *zx.ComponentContext(void)) ?zx.Component {
     if (true) return .none;
 }
 
-pub fn Null(_: *zx.ComponentContext) ?zx.Component {
+pub fn Null(_: *zx.ComponentContext(void)) ?zx.Component {
     if (true) return null;
 }
 

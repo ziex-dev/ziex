@@ -1,13 +1,13 @@
-//! Outbound WebSocket client. In the browser it wraps JS `WebSocket`; natively
-//! it runs over `std.http.Client`, with handlers called from a concurrent `Io`
-//! task. Accepted (inbound) sockets are `zx.websocket.Socket`.
-//!
-//! ```zig
-//! var ws: zx.websocket.Client = .{ .io = io, .allocator = gpa };
-//! defer ws.deinit();
-//! ws.onmessage = &onMessage;
-//! try ws.connect(.{ .url = "/chat" });
-//! ```
+/// Outbound WebSocket client. In the browser it wraps JS `WebSocket`; natively
+/// it runs over `std.http.Client`, with handlers called from a concurrent `Io`
+/// task. Accepted (inbound) sockets are `zx.websocket.Socket`.
+///
+/// ```zig
+/// var ws: zx.websocket.Client = .{ .io = io, .allocator = gpa };
+/// defer ws.deinit();
+/// ws.onmessage = &onMessage;
+/// try ws.connect(.{ .url = "/chat" });
+/// ```
 const Client = @This();
 
 const std = @import("std");

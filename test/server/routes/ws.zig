@@ -6,7 +6,7 @@ pub fn GET(ctx: zx.RouteContext) !void {
 }
 
 // Echoes, except `big` replies with `big_len` patterned bytes and then `done`.
-pub fn Socket(ctx: zx.SocketContext) !void {
+pub fn Socket(ctx: zx.SocketContext(void)) !void {
     if (ctx.message == .text and std.mem.eql(u8, ctx.message.text, "big")) {
         const bytes = try ctx.allocator.alloc(u8, big_len);
         defer ctx.allocator.free(bytes);

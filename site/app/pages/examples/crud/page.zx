@@ -44,7 +44,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     );
 }
 
-pub fn TaskBoard(ctx: *zx.ComponentCtx(struct { tasks: []const Task })) zx.Component {
+pub fn TaskBoard(ctx: *zx.ComponentContext(struct { tasks: []const Task })) zx.Component {
     const tasks = ctx.state([]const Task, ctx.props.tasks);
     const create = ctx.action(handleCreate, .{ .reset = .on_success });
     return (
@@ -84,7 +84,7 @@ pub fn TaskBoard(ctx: *zx.ComponentCtx(struct { tasks: []const Task })) zx.Compo
     );
 }
 
-pub fn TaskRow(ctx: *zx.ComponentCtx(struct { task: Task })) ?zx.Component {
+pub fn TaskRow(ctx: *zx.ComponentContext(struct { task: Task })) ?zx.Component {
     const task = ctx.props.task;
     const task_state = ctx.state(Task, task);
     const completed = task_state.get().status == .completed;

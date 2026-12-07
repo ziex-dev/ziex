@@ -15,8 +15,8 @@ pub fn Fallible(allocator: zx.Allocator, props: FallibleProps) !zx.Component {
     return (<div @allocator={allocator}>Success</div>);
 }
 
-/// Error union with ComponentCtx signature
-pub fn FallibleCtx(ctx: *zx.ComponentCtx(FallibleProps)) !zx.Component {
+/// Error union with ComponentContext signature
+pub fn FallibleCtx(ctx: *zx.ComponentContext(FallibleProps)) !zx.Component {
     if (!ctx.props.success) return error.TestError;
     return (<div @allocator={ctx.allocator}>Ctx Success</div>);
 }

@@ -192,13 +192,13 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
                 <h3 id="component-signatures"><SectionAnchor id="component-signatures">Signatures</SectionAnchor></h3>
                 <p>A component takes an allocator (optionally followed by props), or a single context pointer. Any form can return <code>!zx.Component</code>{" "}to propagate errors:</p>
                 <CodeBlock code={component_signatures} />
-                <h3 id="component-context"><SectionAnchor id="component-context">ComponentContext</SectionAnchor></h3>
-                <p>Use <code>zx.ComponentContext</code> when your component needs access to children but has no custom props:</p>
+                <h3 id="component-context"><SectionAnchor id="component-context">ComponentContext(void)</SectionAnchor></h3>
+                <p>Use <code>zx.ComponentContext(void)</code> when your component needs access to children but has no custom props:</p>
                 <CodeBlock code={component_ctx_example} />
-                <h3 id="component-ctx-props"><SectionAnchor id="component-ctx-props">ComponentCtx(Props)</SectionAnchor></h3>
-                <p>Use <code>zx.ComponentCtx(Props)</code> when you need both custom props and children access:</p>
+                <h3 id="component-ctx-props"><SectionAnchor id="component-ctx-props">ComponentContext(Props)</SectionAnchor></h3>
+                <p>Use <code>zx.ComponentContext(Props)</code> when you need both custom props and children access:</p>
                 <CodeBlock code={component_ctx_props_example} />
-                <p>Fields of <code>zx.ComponentCtx(Props)</code>:</p>
+                <p>Fields of <code>zx.ComponentContext(Props)</code>:</p>
                 <ApiTable fields={api_docs.component_context} />
                 <h3 id="defining-components"><SectionAnchor id="defining-components">Defining</SectionAnchor></h3>
                 <p>To create a component, define a function that returns a <code>zx.Component</code>. The simplest form takes an allocator as its only parameter. If your component needs configuration, add a props struct as the second parameter:</p>
@@ -297,7 +297,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
                 <ExampleBlock id="csr" zx_code={zx_example_csr} html_code={html_example_csr} filename="counter.zx" preview_component={preview_csr} />
 
                 <h3 id="client-state"><SectionAnchor id="client-state">State</SectionAnchor></h3>
-                <p>Client components that need reactive state must use <code>zx.ComponentCtx(Props)</code> (or <code>zx.ComponentCtx(void)</code> when there are no props). The context provides <code>ctx.state(T, initial)</code> to declare a piece of state:</p>
+                <p>Client components that need reactive state must use <code>zx.ComponentContext(Props)</code> (or <code>zx.ComponentContext(void)</code> when there are no props). The context provides <code>ctx.state(T, initial)</code> to declare a piece of state:</p>
                 <ul>
                     <li><code>ctx.state(T, initial_value)</code> - declares a reactive value of type <code>T</code>. Returns a <code>State(T)</code> handle that persists across re-renders.</li>
                     <li><code>state.get()</code> - read the current value. Can be used directly in markup as <code>{"{count}"}</code>.</li>
@@ -513,8 +513,8 @@ fn APIAndWebSockets(allocator: zx.Allocator, props: APIAndWebSocketsProps) zx.Co
                 <li><code>SocketError</code>: Called when an error occurs on the connection.</li>
             </ul>
 
-            <h4 id="socket-context">SocketContext</h4>
-            <p>Message handlers receive a <code>zx.SocketContext</code> (or others like <code>SocketOpenContext</code>):</p>
+            <h4 id="socket-context">SocketContext(T)</h4>
+            <p>Message handlers receive a <code>zx.SocketContext(T)</code>, where <code>T</code> is the upgrade data (<code>void</code> for none). <code>SocketOpen</code> and <code>SocketClose</code> take <code>zx.SocketOpenContext(T)</code> and <code>zx.SocketCloseContext(T)</code>:</p>
             <CodeBlock code={socket_ctx_example} />
             <ApiTable fields={api_docs.socket_context} />
 

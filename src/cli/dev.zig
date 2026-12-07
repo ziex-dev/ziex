@@ -291,7 +291,7 @@ fn runNative(ctx: CommandContext, args: anytype) !void {
 
     try startStatus(status, use_spinner, "{s}{s}Building...{s}", .{ Colors.cyan, Colors.bold, Colors.reset });
 
-    const NO_CHANGE_DEBOUNCE_MS = 200;
+    const no_change_debounce_ms = 200;
 
     while (true) {
         const event = (try builder.next(io)) orelse break;
@@ -377,7 +377,7 @@ fn runNative(ctx: CommandContext, args: anytype) !void {
                 dev_server.notify(.{ .type = .clear });
             },
             .build_complete_no_change => {
-                std.Io.sleep(io, .fromMilliseconds(NO_CHANGE_DEBOUNCE_MS), .awake) catch {};
+                std.Io.sleep(io, .fromMilliseconds(no_change_debounce_ms), .awake) catch {};
                 if (rebuilding_shown) status.clear();
                 log.debug("cached watch cycle completed without output changes", .{});
                 dev_server.notify(.{ .type = .clear });

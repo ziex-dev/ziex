@@ -2,13 +2,13 @@ const std = @import("std");
 
 pub const Tag = enum {
     pub fn isSelf(tag: Tag) bool {
-        const SELF_CLOSING_ONLY: []const Tag = &.{ .br, .hr, .img, .input, .link, .source, .track, .wbr };
-        return std.mem.findScalar(Tag, SELF_CLOSING_ONLY, tag) != null;
+        const self_closing_only: []const Tag = &.{ .br, .hr, .img, .input, .link, .source, .track, .wbr };
+        return std.mem.findScalar(Tag, self_closing_only, tag) != null;
     }
 
     pub fn isVoid(tag: Tag) bool {
-        const NO_CHILDREN_ONLY: []const Tag = &.{ .meta, .link, .input };
-        return std.mem.findScalar(Tag, NO_CHILDREN_ONLY, tag) != null;
+        const no_children_only: []const Tag = &.{ .meta, .link, .input };
+        return std.mem.findScalar(Tag, no_children_only, tag) != null;
     }
 
     /// First SVG tag in enum order; JS DomCmd uses this as `SVG_TAG_START_INDEX`.

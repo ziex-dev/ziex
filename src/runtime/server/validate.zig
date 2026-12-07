@@ -58,9 +58,9 @@ pub fn route(comptime path: []const u8, comptime M: type) void {
         }
     }
 
-    socket(path, M, "Socket", zx.SocketCtx, "zx.SocketContext", .void_or_error);
-    socket(path, M, "SocketOpen", zx.SocketOpenCtx, "zx.SocketOpenContext", .void_or_error);
-    socket(path, M, "SocketClose", zx.SocketCloseCtx, "zx.SocketCloseContext", .void);
+    socket(path, M, "Socket", zx.SocketContext, "zx.SocketContext(void)", .void_or_error);
+    socket(path, M, "SocketOpen", zx.SocketOpenContext, "zx.SocketOpenContext(void)", .void_or_error);
+    socket(path, M, "SocketClose", zx.SocketCloseContext, "zx.SocketCloseContext(void)", .void);
 }
 
 pub fn proxy(comptime path: []const u8, comptime M: type) void {
@@ -86,7 +86,7 @@ fn socket(
     params(path, M, name, sig, f, 1, 1);
     const P = f.param_types[0] orelse fail(path, M, name, sig, "must not take a generic context");
     const ok = @typeInfo(P) == .@"struct" and @hasField(P, "data") and P == Ctx(@FieldType(P, "data"));
-    if (!ok) fail(path, M, name, sig, "must take `" ++ ctx_name ++ "` (or `zx." ++ name ++ "Ctx(T)`) first, got `" ++ label(P) ++ "`");
+    if (!ok) fail(path, M, name, sig, "must take `" ++ ctx_name ++ "` (or `zx." ++ name ++ "Context(T)`) first, got `" ++ label(P) ++ "`");
     returns(path, M, name, sig, f, ret);
 }
 
@@ -174,7 +174,7 @@ fn label(comptime T: type) []const u8 {
         .{ zx.ErrorContext, "zx.ErrorContext" },
         .{ zx.RouteContext, "zx.RouteContext" },
         .{ zx.ProxyContext, "zx.ProxyContext" },
-        .{ zx.ComponentContext, "zx.ComponentContext" },
+        .{ zx.ComponentContext(void), "zx.ComponentContext(void)" },
         .{ Component, "zx.Component" },
     };
     inline for (known) |k| if (T == k[0]) return k[1];

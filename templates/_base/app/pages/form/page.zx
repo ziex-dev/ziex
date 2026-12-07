@@ -15,7 +15,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 const AuthState = struct { msg: []const u8, id: i32 = 0, name: ?[]const u8 = null };
 const AuthInput = struct { name: []const u8, id: i32 };
 
-pub fn AuthForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn AuthForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const auth = ctx.state(AuthState, .{ .msg = "Please log in." }).get();
 
     return (

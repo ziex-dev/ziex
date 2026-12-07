@@ -12,7 +12,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn AppStats(ctx: *zx.ComponentCtx(struct {})) ?zx.Component {
+pub fn AppStats(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
     stats.ensureCountsFetch(ctx.allocator);

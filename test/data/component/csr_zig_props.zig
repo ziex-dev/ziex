@@ -30,7 +30,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 }
 
 const CounterProps = struct { initial: i32 = 0, label: []const u8 = "Count" };
-pub fn Counter(ctx: *zx.ComponentCtx(CounterProps)) zx.Component {
+pub fn Counter(ctx: *zx.ComponentContext(CounterProps)) zx.Component {
     var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(
         .div,

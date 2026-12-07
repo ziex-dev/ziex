@@ -19,7 +19,7 @@ fn WithProps(allocator: std.mem.Allocator, p: LabelProps) Component {
     return .{ .text = p.label };
 }
 
-fn WithCtx(ctx: *zx.ComponentCtx(LabelProps)) Component {
+fn WithCtx(ctx: *zx.ComponentContext(LabelProps)) Component {
     return .{ .text = ctx.props.label };
 }
 
@@ -54,7 +54,7 @@ test "fn > contexted call" {
     try testing.expectEqualStrings("ctx-label", out.text);
 
     // Owner id is stamped onto the ctx before invoke.
-    const ctx: *zx.ComponentCtx(LabelProps) = @ptrCast(@alignCast(@constCast(fn_comp.data.?)));
+    const ctx: *zx.ComponentContext(LabelProps) = @ptrCast(@alignCast(@constCast(fn_comp.data.?)));
     try testing.expectEqualStrings("owner-1", ctx._internal.component_id);
 }
 

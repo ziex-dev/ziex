@@ -109,9 +109,9 @@ pub fn Server(comptime Context: type) type {
                 return fail(allocator, id, .ok, jsonrpc.codes.method_not_found, "Method not found");
             return .{ .body = switch (method) {
                 .initialize => try jsonrpc.writeResult(allocator, id, types.InitializeResult{
-                    .protocolVersion = legacyVersion(msg.params),
-                    .capabilities = .{ .tools = .{ .listChanged = false } },
-                    .serverInfo = self.info(),
+                    .protocol_version = legacyVersion(msg.params),
+                    .capabilities = .{ .tools = .{ .list_changed = false } },
+                    .server_info = self.info(),
                     .instructions = self.config.instructions,
                 }),
                 .ping => try jsonrpc.writeResult(allocator, id, .{}),
@@ -119,8 +119,8 @@ pub fn Server(comptime Context: type) type {
                 .tools_call => switch (try self.call(allocator, context, msg.params)) {
                     .result => |r| try jsonrpc.writeResult(allocator, id, types.CallToolResult{
                         .content = r.content,
-                        .isError = r.isError,
-                        .structuredContent = r.structuredContent,
+                        .is_error = r.is_error,
+                        .structured_content = r.structured_content,
                     }),
                     .invalid => |why| try jsonrpc.writeError(allocator, id, jsonrpc.codes.invalid_params, why),
                 },
@@ -162,8 +162,8 @@ pub fn Server(comptime Context: type) type {
                     .result => |r| try jsonrpc.writeResult(allocator, id, .{
                         .resultType = "complete",
                         .content = r.content,
-                        .isError = r.isError,
-                        .structuredContent = r.structuredContent,
+                        .isError = r.is_error,
+                        .structuredContent = r.structured_content,
                         ._meta = meta,
                     }),
                     .invalid => |why| try jsonrpc.writeError(allocator, id, jsonrpc.codes.invalid_params, why),
@@ -181,7 +181,7 @@ pub fn Server(comptime Context: type) type {
             for (self.tools.items, out) |reg, *d| d.* = .{
                 .name = reg.tool.name,
                 .description = reg.tool.description,
-                .inputSchema = .{ .bytes = reg.tool.input_schema_json },
+                .input_schema = .{ .bytes = reg.tool.input_schema_json },
                 .annotations = reg.tool.annotations,
             };
             return out;

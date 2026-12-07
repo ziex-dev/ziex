@@ -2,7 +2,7 @@ pub fn GET(ctx: zx.RouteContext) !void {
     try ctx.socket.upgrade({});
 }
 
-pub fn Socket(ctx: zx.SocketContext) !void {
+pub fn Socket(ctx: zx.SocketContext(void)) !void {
     var count: usize = 0;
 
     while (count < 10) : (count += 1) {

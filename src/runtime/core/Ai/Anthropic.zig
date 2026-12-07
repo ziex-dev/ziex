@@ -13,17 +13,16 @@ model: ?[]const u8 = null,
 pub const default_base_url = "https://api.anthropic.com/v1";
 
 pub const Env = enum {
-    ANTHROPIC_API_KEY,
-    ANTHROPIC_BASE_URL,
+    api_key,
+    base_url,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .api_key => "ANTHROPIC_API_KEY",
+            .base_url => "ANTHROPIC_BASE_URL",
+        };
     }
-};
-
-pub const env = struct {
-    pub const api_key = Env.ANTHROPIC_API_KEY;
-    pub const base_url = Env.ANTHROPIC_BASE_URL;
 };
 
 const version = "2023-06-01";

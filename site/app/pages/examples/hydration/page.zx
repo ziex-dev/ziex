@@ -29,7 +29,7 @@ pub const CounterProps = struct {
     meta: Meta,
 };
 
-pub fn Counter(ctx: *zx.ComponentCtx(CounterProps)) zx.Component {
+pub fn Counter(ctx: *zx.ComponentContext(CounterProps)) zx.Component {
     const count = ctx.state(i32, ctx.props.initial);
 
     return (

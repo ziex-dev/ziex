@@ -1,11 +1,11 @@
-// OTLP JSON exporter. Batches spans, from a background task on `io` (inline once a batch fills
-// when the io has no concurrency), and sends each batch as an OTLP `ExportTraceServiceRequest`:
-//   .http: POST to `<endpoint>/v1/traces`; Jaeger, Grafana Tempo, Honeycomb, a Collector, ...
-//   .file: one JSON line per batch, the OpenTelemetry Collector file exporter's format.
-//
-//   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
-//   OTEL_SERVICE_NAME=my-app
-//   OTEL_EXPORTER_OTLP_HEADERS=x-honeycomb-team=KEY
+/// OTLP JSON exporter. Batches spans, from a background task on `io` (inline once a batch fills
+/// when the io has no concurrency), and sends each batch as an OTLP `ExportTraceServiceRequest`:
+///   .http: POST to `<endpoint>/v1/traces`; Jaeger, Grafana Tempo, Honeycomb, a Collector, ...
+///   .file: one JSON line per batch, the OpenTelemetry Collector file exporter's format.
+///
+///   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+///   OTEL_SERVICE_NAME=my-app
+///   OTEL_EXPORTER_OTLP_HEADERS=x-honeycomb-team=KEY
 const Otlp = @This();
 
 const std = @import("std");

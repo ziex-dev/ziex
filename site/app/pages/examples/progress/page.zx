@@ -14,7 +14,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     );
 }
 
-pub fn ProgressDemo(ctx: *zx.ComponentContext) zx.Component {
+pub fn ProgressDemo(ctx: *zx.ComponentContext(void)) zx.Component {
     progress = ctx.state(u32, 0);
     running = ctx.state(bool, false);
 

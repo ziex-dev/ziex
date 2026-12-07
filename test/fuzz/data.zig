@@ -88,7 +88,7 @@ test "fuzz: jwt decode" {
             const Jwt = zx.Auth.Jwt;
             const Claims = struct { sub: []const u8 = "", admin: bool = false };
             const validation: Jwt.Validation = .{ .now = 1_700_000_000, .issuer = if (s.value(bool)) "iss" else null, .audience = if (s.value(bool)) "aud" else null };
-            const key: Jwt.VerifyingKey = .{ .HS256 = jwt_secret };
+            const key: Jwt.VerifyingKey = .{ .hs256 = jwt_secret };
 
             var header_buf: [128]u8 = undefined;
             var payload_buf: [512]u8 = undefined;

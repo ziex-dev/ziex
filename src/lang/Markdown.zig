@@ -6,7 +6,7 @@
 ///
 /// Always emits `pub fn render(...)`. Authors must not declare `render`.
 /// Pages may declare `Page` (or get a default). Components may declare `Props`
-/// (+ optional `var props`) for a `ComponentCtx` signature.
+/// (+ optional `var props`) for a `ComponentContext` signature.
 const Markdown = @This();
 
 const std = @import("std");
@@ -354,7 +354,7 @@ fn writeRenderFn(
 ) !void {
     if (has_props) {
         try out.appendSlice(allocator,
-            \\pub fn render(ctx: *@import("zx").ComponentCtx(Props)) @import("zx").Component {
+            \\pub fn render(ctx: *@import("zx").ComponentContext(Props)) @import("zx").Component {
             \\
         );
         if (has_props_var) {

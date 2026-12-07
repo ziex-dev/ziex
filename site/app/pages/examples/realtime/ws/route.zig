@@ -14,17 +14,17 @@ pub fn GET(ctx: zx.RouteContext) !void {
     try ctx.socket.upgrade(data);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpenCtx(SocketData)) !void {
+pub fn SocketOpen(ctx: zx.SocketOpenContext(SocketData)) !void {
     ctx.socket.configure(.{ .publish_to_self = true });
-    ctx.socket.subscribe(CHAT_TOPIC);
+    ctx.socket.subscribe(chat_topic);
 
-    _ = ctx.socket.publish(CHAT_TOPIC, try ctx.fmt(
+    _ = ctx.socket.publish(chat_topic, try ctx.fmt(
         "system: {s} joined the chat",
         .{ctx.data.username()},
     ));
 }
 
-pub fn Socket(ctx: zx.SocketCtx(SocketData)) !void {
+pub fn Socket(ctx: zx.SocketContext(SocketData)) !void {
     const raw = ctx.message.bytes();
 
     // Live typing drafts.
@@ -34,7 +34,7 @@ pub fn Socket(ctx: zx.SocketCtx(SocketData)) !void {
             ""
         else
             raw["typing:1:".len..];
-        _ = ctx.socket.publish(CHAT_TOPIC, try ctx.fmt(
+        _ = ctx.socket.publish(chat_topic, try ctx.fmt(
             "typing:{s}:{s}",
             .{ ctx.data.username(), draft },
         ));
@@ -46,18 +46,18 @@ pub fn Socket(ctx: zx.SocketCtx(SocketData)) !void {
         .{ ctx.data.username(), raw },
     );
 
-    _ = ctx.socket.publish(CHAT_TOPIC, formatted);
+    _ = ctx.socket.publish(chat_topic, formatted);
 }
 
-pub fn SocketClose(ctx: zx.SocketCloseCtx(SocketData)) void {
+pub fn SocketClose(ctx: zx.SocketCloseContext(SocketData)) void {
     const msg = ctx.fmt(
         "system: {s} left the chat",
         .{ctx.data.username()},
     ) catch return;
-    _ = ctx.socket.publish(CHAT_TOPIC, msg);
+    _ = ctx.socket.publish(chat_topic, msg);
 }
 
-const CHAT_TOPIC = "chat-room";
+const chat_topic = "chat-room";
 
 /// Socket data with fixed-size buffer so username bytes are embedded in struct
 const SocketData = struct {

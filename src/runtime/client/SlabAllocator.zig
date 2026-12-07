@@ -1,7 +1,7 @@
-//! Small-object allocator for the vtree: vnodes, their child lists and instance
-//! ids. Sizes are rounded to 8 bytes and carved from 64KiB slabs, with a free list
-//! per size. (`std.heap.wasm_allocator` adds a word and rounds every block up to a
-//! power of two: an 80-byte vnode would take 128.)
+/// Small-object allocator for the vtree: vnodes, their child lists and instance
+/// ids. Sizes are rounded to 8 bytes and carved from 64KiB slabs, with a free list
+/// per size. (`std.heap.wasm_allocator` adds a word and rounds every block up to a
+/// power of two: an 80-byte vnode would take 128.)
 const SlabAllocator = @This();
 
 const std = @import("std");

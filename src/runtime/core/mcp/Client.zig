@@ -1,14 +1,15 @@
-// MCP client over Streamable HTTP, on top of `zx.http.Client`.
-//
-//   var client: zx.mcp.Client = .{ .io = io, .allocator = gpa, .url = "https://example.com/mcp" };
-//   defer client.deinit();
-//   _ = try client.initialize(arena);
-//   const result = try client.callTool(arena, "search", .{ .query = "zig" });
+/// MCP client over Streamable HTTP, on top of `zx.http.Client`.
+///
+///   var client: zx.mcp.Client = .{ .io = io, .allocator = gpa, .url = "https://example.com/mcp" };
+///   defer client.deinit();
+///   _ = try client.initialize(arena);
+///   const result = try client.callTool(arena, "search", .{ .query = "zig" });
 const Client = @This();
 
 const std = @import("std");
 const http = @import("../http.zig");
 const types = @import("types.zig");
+const camel_json = @import("../../../util/camel_json.zig");
 const version = @import("gen/version.zig");
 const Method = @import("gen/methods.zig").Method;
 
@@ -63,7 +64,7 @@ pub fn initialize(client: *Client, arena: std.mem.Allocator) Error!types.Initial
         .clientInfo = client.info,
     });
     const result = std.json.parseFromValueLeaky(types.InitializeResult, arena, value, types.parse_opts) catch return error.InvalidResponse;
-    try replace(client.allocator, &client._internal.protocol_version, result.protocolVersion);
+    try replace(client.allocator, &client._internal.protocol_version, result.protocol_version);
     try client.notify(arena, .notifications_initialized, null);
     return result;
 }
@@ -74,7 +75,12 @@ pub fn ping(client: *Client, arena: std.mem.Allocator) Error!void {
 
 // All tools, following `nextCursor` pages.
 pub fn listTools(client: *Client, arena: std.mem.Allocator) Error![]const types.ToolInfo {
-    const Page = struct { tools: []const types.ToolInfo = &.{}, nextCursor: ?[]const u8 = null };
+    const Page = struct {
+        tools: []const types.ToolInfo = &.{},
+        next_cursor: ?[]const u8 = null,
+
+        pub const jsonParseFromValue = camel_json.Camel(@This()).parseFromValue;
+    };
     var tools: std.ArrayList(types.ToolInfo) = .empty;
     var cursor: ?[]const u8 = null;
     while (true) {
@@ -84,11 +90,11 @@ pub fn listTools(client: *Client, arena: std.mem.Allocator) Error![]const types.
             try client.request(arena, .tools_list, null);
         const page = std.json.parseFromValueLeaky(Page, arena, value, types.parse_opts) catch return error.InvalidResponse;
         try tools.appendSlice(arena, page.tools);
-        cursor = page.nextCursor orelse return tools.items;
+        cursor = page.next_cursor orelse return tools.items;
     }
 }
 
-// A tool failure comes back as `isError = true`, not as a Zig error.
+// A tool failure comes back as `is_error = true`, not as a Zig error.
 pub fn callTool(client: *Client, arena: std.mem.Allocator, name: []const u8, arguments: anytype) Error!types.CallResult {
     const value = if (@TypeOf(arguments) == @TypeOf(null))
         try client.request(arena, .tools_call, .{ .name = name })

@@ -28,7 +28,7 @@ fn wait(ms: i64) void {
 const TickerProps = struct { steps: u32, pause: i64 };
 
 // Flushes "0".."steps-1", pausing `pause` ms between each, then renders "done".
-fn Ticker(ctx: *zx.ComponentCtx(TickerProps)) zx.Component {
+fn Ticker(ctx: *zx.ComponentContext(TickerProps)) zx.Component {
     var x = zx.x.allocInit(ctx.allocator, .{});
     const digits = "0123456789";
     for (0..ctx.props.steps) |i| {
@@ -110,7 +110,7 @@ test "flush outside a section is a no-op" {
 
 var seen_io: ?std.Io = null;
 
-fn IoProbe(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+fn IoProbe(ctx: *zx.ComponentContext(struct {})) zx.Component {
     seen_io = ctx.io;
     return .none;
 }

@@ -42,7 +42,7 @@ pub fn JsFrameworkBench(allocator: zx.Allocator) zx.Component {
 const Item = struct { id: u32, label: []const u8 };
 const RowProps = struct { item: Item };
 
-fn Row(ctx: *zx.ComponentCtx(RowProps)) zx.Component {
+fn Row(ctx: *zx.ComponentContext(RowProps)) zx.Component {
     const is_selected = selected == ctx.props.item.id;
     // The row's handlers read its id back from here.
     _ = ctx.state(u32, ctx.props.item.id);
@@ -65,7 +65,7 @@ fn Row(ctx: *zx.ComponentCtx(RowProps)) zx.Component {
 
 const ButtonProps = struct { onclick: *const fn (*zx.client.Event) void, title: []const u8, id: []const u8 };
 
-fn Button(ctx: *zx.ComponentCtx(ButtonProps)) zx.Component {
+fn Button(ctx: *zx.ComponentContext(ButtonProps)) zx.Component {
     return (
         <div @allocator={ctx.allocator} class="col-sm-6 smallpad">
             <button type="button" class="btn btn-primary btn-block" onclick={ctx.props.onclick} id={ctx.props.id}>

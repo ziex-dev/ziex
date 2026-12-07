@@ -1,6 +1,7 @@
 const std = @import("std");
 const Flag = @import("../Flag.zig");
 const http = @import("../http.zig");
+const camel_json = @import("../../../util/camel_json.zig");
 
 const log = std.log.scoped(.zx_flag);
 
@@ -9,13 +10,17 @@ pub const Reply = struct {
     value: ?std.json.Value = null,
     variant: ?[]const u8 = null,
     reason: ?[]const u8 = null,
-    errorCode: ?[]const u8 = null,
-    errorDetails: ?[]const u8 = null,
-    errorMessage: ?[]const u8 = null,
+    error_code: ?[]const u8 = null,
+    error_details: ?[]const u8 = null,
+    error_message: ?[]const u8 = null,
     metadata: ?std.json.Value = null,
 
+    const camel = camel_json.Camel(@This());
+    pub const jsonParse = camel.parse;
+    pub const jsonParseFromValue = camel.parseFromValue;
+
     pub fn resolution(r: Reply) Flag.Error!Flag.Resolution {
-        if (r.errorCode) |code| return errorCode(code);
+        if (r.error_code) |code| return errorCode(code);
         return .{
             .value = if (r.value) |v| try Flag.Value.fromJson(v) else null,
             .variant = r.variant,

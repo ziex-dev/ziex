@@ -49,7 +49,7 @@ fn JoinScreen(allocator: zx.Allocator) zx.Component {
     );
 }
 
-pub fn ChatRoom(ctx: *zx.ComponentCtx(struct { username: []const u8 })) zx.Component {
+pub fn ChatRoom(ctx: *zx.ComponentContext(struct { username: []const u8 })) zx.Component {
     const msgs_state = ctx.state([]const chat.Message, &.{});
     const typing_state = ctx.state([]const chat.TypingDraft, &.{});
     messages = msgs_state;
@@ -125,7 +125,7 @@ fn chatKv() zx.Kv {
 
 fn loadHistory() void {
     const msgs_state = messages orelse return;
-    const saved = chatKv().as(zx.allocator, HISTORY_KEY, []chat.Message) catch null orelse return;
+    const saved = chatKv().as(zx.allocator, history_key, []chat.Message) catch null orelse return;
     // Re-derive sides so history follows whoever is signed in now.
     for (saved) |*m| m.kind = if (std.mem.eql(u8, m.author, current_username)) .user else .peer;
     msgs_state.set(saved);
@@ -138,12 +138,12 @@ fn saveHistory(all: []const chat.Message) void {
         kept.append(zx.allocator, m) catch return;
     }
     const items = kept.items;
-    const start = items.len -| MAX_HISTORY;
-    chatKv().putAs(HISTORY_KEY, items[start..], .{}) catch {};
+    const start = items.len -| max_history;
+    chatKv().putAs(history_key, items[start..], .{}) catch {};
 }
 
-const HISTORY_KEY = "messages";
-const MAX_HISTORY = 100;
+const history_key = "messages";
+const max_history = 100;
 
 fn sendMessage(e: zx.client.Event) void {
     if (zx.platform.role != .client) return;

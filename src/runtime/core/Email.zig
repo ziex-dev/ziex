@@ -1,5 +1,5 @@
-// Sends email through a provider: Resend over HTTP, SMTP, a host binding on edge
-// runtimes (Cloudflare Email Service or your own), or in memory for tests and dev.
+/// Sends email through a provider: Resend over HTTP, SMTP, a host binding on edge
+/// runtimes (Cloudflare Email Service or your own), or in memory for tests and dev.
 const Email = @This();
 
 const std = @import("std");
