@@ -33,6 +33,9 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL: new URL(process.env.BASE_URL || localUrl).href,
+    // The deployed site sits behind Cloudflare's rate limiting, which bans the runner mid-run
+    // (error 1015). A WAF rule skips it for requests carrying this secret.
+    extraHTTPHeaders: process.env.E2E_BYPASS_TOKEN ? { 'x-ziex-e2e': process.env.E2E_BYPASS_TOKEN } : undefined,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

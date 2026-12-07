@@ -13,8 +13,10 @@ async function openPlayground(page: Page): Promise<Locator> {
 }
 
 async function pickTemplate(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Select template' }).click();
+  const select = page.getByRole('button', { name: 'Select template' });
+  await select.click();
   await page.getByRole('option', { name, exact: true }).click();
+  await expect(select).toHaveText(name);
 }
 
 const preview = (page: Page): FrameLocator => page.frameLocator('iframe');

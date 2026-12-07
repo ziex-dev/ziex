@@ -44,6 +44,10 @@ on:
         required: false
         type: string
         default: 'playwright-report'
+    secrets:
+      E2E_BYPASS_TOKEN:
+        description: 'Sent as `x-ziex-e2e` to the deployed site; a Cloudflare WAF rule skips rate limiting for it'
+        required: false
 
 # A newer push to the same PR supersedes the running checks; other runs never cancel.
 concurrency:
@@ -78,6 +82,8 @@ jobs:
     env:
       CI: true
       BASE_URL: ${{ inputs.base_url }}
+      # Only the deployed site needs it.
+      E2E_BYPASS_TOKEN: ${{ inputs.base_url && secrets.E2E_BYPASS_TOKEN || '' }}
       # wasm32-wasi is served through workerd (the edge runtime)
       E2E_RUNTIME: ${{ matrix.target == 'wasm32-wasi' && 'edge' || 'native' }}
     steps:
