@@ -747,7 +747,8 @@ fn writeHeading(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, 
             const kind = NodeKind.fromNode(child);
             if (kind == .whitespace or kind == .soft_line_break) continue;
             if (kind == .heading_id) {
-                const text = textOf(source, child);
+                // After an inline element the token can include the preceding space.
+                const text = std.mem.trim(u8, textOf(source, child), " \t");
                 id = text[2 .. text.len - 1];
                 end = last - 1;
             }

@@ -473,6 +473,8 @@ test "heading id keeps inline elements" {
     defer testing.allocator.free(out);
     try testing.expect(std.mem.find(u8, out, "<Experimental />") != null);
     try testing.expect(std.mem.find(u8, out, "{#") == null);
+    try testing.expect(std.mem.find(u8, out, "<h4 id=\"server-actions\"") != null);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"#server-actions\"") != null);
 }
 
 test "inline elements and fragments pass through" {

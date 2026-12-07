@@ -1,20 +1,11 @@
 ---
 const zx = @import("zx");
-const QuickExample = @import("../../overview/overview.zx").QuickExample;
+const overview = @import("../../overview/overview.zx");
 const Greeting = @import("./greeting.mdzx");
-
-const Tour = @This();
 
 ctx: zx.PageContext,
 
-pub const meta = .{
-    .title = "MDZX",
-    .description = "Markdown + ZX components, full scenario tour",
-};
-
-pub const options: zx.PageOptions = .{};
-
-pub fn init(ctx: zx.PageContext) Tour {
+pub fn init(ctx: zx.PageContext) @This() {
     return .{ .ctx = ctx };
 }
 ---
@@ -29,7 +20,7 @@ You are on:
 
 Also see the pure markdown sibling: [Pure Markdown](/examples/md).
 
-<QuickExample />
+<overview.QuickExample />
 
 ## Component with props
 

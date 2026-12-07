@@ -12,10 +12,10 @@ languages = ["ZX", "MDZX"]
 
 [grammars.zx]
 repository = "https://github.com/ziex-dev/ziex"
-rev = "736458a4b68236f1c3d51ba72ab5b525b2b6d2aa"
+rev = "f82d013f30a75d5a304716e85bf2e5f5d9305846"
 path = "pkg/tree-sitter-zx"
 
 [grammars.mdzx]
 repository = "https://github.com/ziex-dev/ziex"
-rev = "736458a4b68236f1c3d51ba72ab5b525b2b6d2aa"
+rev = "f82d013f30a75d5a304716e85bf2e5f5d9305846"
 path = "pkg/tree-sitter-mdzx"
