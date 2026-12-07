@@ -581,7 +581,7 @@ pub const ServerApp = struct {
     /// Comptime function to wrap a page module's Page function.
     /// The app context and state are read from type-erased pointers in ctx and cast to the appropriate types.
     pub fn page(comptime T: type) PageHandler {
-        const pageFn = T.Page;
+        const pageFn = routing.pageFn(T);
 
         const FnType = @TypeOf(pageFn);
         const fn_info = @typeInfo(FnType).@"fn";

@@ -2124,6 +2124,10 @@
           "named": true
         },
         {
+          "type": "zx_fragment",
+          "named": true
+        },
+        {
           "type": "zx_self_closing_element",
           "named": true
         }
@@ -2341,6 +2345,61 @@
     }
   },
   {
+    "type": "pipe_table",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "pipe_table_delimiter_row",
+          "named": true
+        },
+        {
+          "type": "pipe_table_header",
+          "named": true
+        },
+        {
+          "type": "pipe_table_row",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "pipe_table_header",
+    "named": true,
+    "fields": {
+      "cell": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "inline",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "pipe_table_row",
+    "named": true,
+    "fields": {
+      "cell": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "inline",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "pointer_type",
     "named": true,
     "fields": {},
@@ -2495,11 +2554,11 @@
           "named": true
         },
         {
-          "type": "thematic_break",
+          "type": "pipe_table",
           "named": true
         },
         {
-          "type": "zx_expression_block",
+          "type": "thematic_break",
           "named": true
         }
       ]
@@ -3901,6 +3960,10 @@
   {
     "type": "packed",
     "named": false
+  },
+  {
+    "type": "pipe_table_delimiter_row",
+    "named": true
   },
   {
     "type": "pub",

@@ -448,6 +448,19 @@ test "sema > distinct ids are fine" {
     try testing.expect(!hasMessage(diags, "duplicate id"));
 }
 
+test "sema > component id props and expression ids are not checked" {
+    const allocator = std.testing.allocator;
+    var diags = try validateSource(allocator,
+        \\pub fn Page(a: zx.Allocator, id: []const u8) zx.Component {
+        \\    return (<div id="x"><Card id="x" /><span id={id}>a</span><p id={id}>b</p></div>);
+        \\}
+        \\const zx = @import("zx");
+    );
+    defer diags.deinit();
+
+    try testing.expect(!hasMessage(diags, "duplicate id"));
+}
+
 test "sema > unknown builtin attribute" {
     const allocator = std.testing.allocator;
     var diags = try validateSource(allocator,

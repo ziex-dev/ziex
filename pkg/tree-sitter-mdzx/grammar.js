@@ -42,7 +42,6 @@ module.exports = grammar(zx, {
     // ==========================================
     _block: $ => choice(
       $.mdzx_component,
-      $.zx_expression_block,
       $.atx_heading,
       $.thematic_break,
       $.indented_code_block,
@@ -50,6 +49,7 @@ module.exports = grammar(zx, {
       $.block_quote,
       $.list,
       $.link_reference_definition,
+      $.pipe_table,
       $.paragraph,
     ),
 
@@ -58,6 +58,7 @@ module.exports = grammar(zx, {
       choice(
         $.zx_element,
         $.zx_self_closing_element,
+        $.zx_fragment,
       ),
       $._newline,
     )),
@@ -205,6 +206,27 @@ module.exports = grammar(zx, {
     // Must outrank the list-item content `/[^\n]*/` token.
     task_list_marker_checked: _$ => token(prec(3, /\[[xX]\][ \t]+/)),
     task_list_marker_unchecked: _$ => token(prec(3, /\[[ \t]\][ \t]+/)),
+
+    // ==========================================
+    // GFM Pipe Table (rows need leading and trailing pipes)
+    // ==========================================
+    pipe_table: $ => prec.right(2, seq(
+      alias($._pipe_table_row, $.pipe_table_header),
+      $.pipe_table_delimiter_row,
+      optional($._pipe_table_body),
+    )),
+    _pipe_table_body: $ => prec.right(repeat1(alias($._pipe_table_row, $.pipe_table_row))),
+    // The closing pipe owns the newline: inherited `\s` extras would skip it.
+    _pipe_table_row: $ => seq(
+      $._pipe_table_pipe,
+      repeat(seq(optional(field('cell', alias($._pipe_table_cell, $.inline))), $._pipe_table_pipe)),
+      optional(field('cell', alias($._pipe_table_cell, $.inline))),
+      $._pipe_table_row_end,
+    ),
+    pipe_table_delimiter_row: _$ => token(prec(5, /\|([ \t]*:?-+:?[ \t]*\|)+[ \t]*\n/)),
+    _pipe_table_pipe: _$ => token(prec(4, '|')),
+    _pipe_table_row_end: _$ => token(prec(5, /\|[ \t]*\r?\n/)),
+    _pipe_table_cell: _$ => token(prec(4, /[^|\n]+/)),
 
     // ==========================================
     // Link Reference Definition

@@ -383,3 +383,43 @@ test "slot > coerce wraps a Component" {
     const p = zx.util.props.coerce(BoxProps, .{ .children = Component{ .text = "t" } });
     try testing.expectEqualStrings("t", p.children.inner.text);
 }
+
+// File structs (e.g. MDZX) as components: attributes fill the fields.
+
+const Greeting = struct {
+    name: []const u8,
+    punct: []const u8 = "!",
+
+    pub fn render(self: @This(), allocator: std.mem.Allocator) Component {
+        var _zx = x.allocInit(allocator, .{});
+        return _zx.ele(.p, .{ .children = _zx.chs(.{ _zx.expr(self.name), _zx.expr(self.punct) }) });
+    }
+};
+
+const Static = struct {
+    pub fn render(_: @This()) Component {
+        var _zx = x.init(.{});
+        return _zx.ele(.hr, .{});
+    }
+};
+
+test "struct component > runtime render gets fields from attributes" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var ctx = x.allocInit(a, .{});
+
+    var name: []const u8 = "Ziex";
+    _ = &name;
+    const c = ctx.cmp(Greeting, .{}, .{}, .{ .name = name });
+    try testing.expectEqualStrings("<p>Ziex!</p>", try render(a, c));
+}
+
+test "struct component > render(self) builds at comptime" {
+    var fa: std.testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });
+    var ctx = x.allocInit(fa.allocator(), .{});
+
+    const c = ctx.cmp(Static, .{}, .{}, .{});
+    try testing.expectEqual(0, fa.allocations);
+    try testing.expectEqual(.hr, c.element.tag);
+}

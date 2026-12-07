@@ -1,15 +1,9 @@
 ---
-const zx = @import("zx");
-
-pub const Props = struct {
-    name: []const u8,
-};
-
-var props: Props = undefined;
+name: []const u8,
 ---
 
 ### Hello
 
-{props.name}
+<>{name}</>
 
-This card is a **pure MDZX component** (`greeting.mdzx`) with `Props`.
+This card is a **pure MDZX component** (`greeting.mdzx`): its fields are its props.

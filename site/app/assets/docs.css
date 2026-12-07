@@ -781,7 +781,7 @@ body {
     max-width: var(--prose-max-width);
 }
 
-.content a:not(.section-anchor):not(.next-step-card) {
+.content a:not(.heading-anchor):not(.next-step-card) {
     color: var(--link-color);
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
@@ -790,7 +790,7 @@ body {
     transition: color .15s, text-decoration-color .15s;
 }
 
-.content a:not(.section-anchor):not(.next-step-card):hover {
+.content a:not(.heading-anchor):not(.next-step-card):hover {
     color: var(--link-hover-color);
     text-decoration-color: var(--link-hover-color);
 }
@@ -886,6 +886,21 @@ body {
     margin-top: .9rem;
 }
 
+.docs-prose .install-box+p {
+    margin-top: 1rem;
+}
+
+.docs-prose .simple-tab-content .install-box+p {
+    margin-top: 1.5rem;
+}
+
+/* Markdown pages: each h2 after the first starts a new section. */
+.docs-prose h2~h2 {
+    border-top: 1px solid var(--border-color);
+    margin-top: 3rem;
+    padding-top: 3rem;
+}
+
 .section-header {
     border-bottom: 1px solid var(--border-color);
     justify-content: space-between;
@@ -923,7 +938,7 @@ body {
     position: relative;
 }
 
-.section-anchor {
+.heading-anchor {
     color: inherit;
     align-items: center;
     gap: .5rem;
@@ -931,27 +946,30 @@ body {
     display: inline-flex;
 }
 
-.section-anchor:hover {
+.heading-anchor:hover {
     color: var(--link-color);
 }
 
-.section-anchor-icon {
+.heading-anchor::after {
+    content: "";
     opacity: 0;
-    color: var(--subtitle-color);
+    background-color: var(--subtitle-color);
     flex-shrink: 0;
     width: .75em;
     height: .75em;
-    transition: opacity .15s, color .15s;
+    transition: opacity .15s, background-color .15s;
+    -webkit-mask: var(--link-icon) center / contain no-repeat;
+    mask: var(--link-icon) center / contain no-repeat;
+    --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7.775 3.275a.75.75 0 0 0 1.06 1.06l1.25-1.25a2 2 0 1 1 2.83 2.83l-2.5 2.5a2 2 0 0 1-2.83 0 .75.75 0 0 0-1.06 1.06 3.5 3.5 0 0 0 4.95 0l2.5-2.5a3.5 3.5 0 0 0-4.95-4.95l-1.25 1.25Z'/%3E%3Cpath d='M8.225 12.725a.75.75 0 0 0-1.06-1.06l-1.25 1.25a2 2 0 1 1-2.83-2.83l2.5-2.5a2 2 0 0 1 2.83 0 .75.75 0 0 0 1.06-1.06 3.5 3.5 0 0 0-4.95 0l-2.5 2.5a3.5 3.5 0 0 0 4.95 4.95l1.25-1.25Z'/%3E%3C/svg%3E");
 }
 
-.section h2:hover .section-anchor-icon,
-.section h3:hover .section-anchor-icon,
-.section-anchor:focus .section-anchor-icon {
+:is(h2, h3, h4):hover>.heading-anchor::after,
+.heading-anchor:focus::after {
     opacity: 1;
 }
 
-.section-anchor:hover .section-anchor-icon {
-    color: var(--link-color);
+.heading-anchor:hover::after {
+    background-color: var(--link-color);
 }
 
 .section h4 {
@@ -2489,7 +2507,8 @@ div:has(#tab-editor-emacs:checked) #content-editor-emacs {
     vertical-align: middle;
 }
 
-.options-table {
+.options-table,
+.docs-prose table {
     width: 100%;
     margin: 1rem 0 1.5rem;
     border-collapse: collapse;
@@ -2499,14 +2518,17 @@ div:has(#tab-editor-emacs:checked) #content-editor-emacs {
 }
 
 .options-table th,
-.options-table td {
+.options-table td,
+.docs-prose th,
+.docs-prose td {
     padding: .5rem .75rem;
     border-bottom: 1px solid var(--border-color);
     text-align: left;
     vertical-align: top;
 }
 
-.options-table th {
+.options-table th,
+.docs-prose th {
     color: var(--subtitle-color);
     font-weight: 600;
 }

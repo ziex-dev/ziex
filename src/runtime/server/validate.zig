@@ -10,12 +10,30 @@ const Component = zx.Component;
 
 pub fn page(comptime path: []const u8, comptime M: type) void {
     const sig = "pub fn Page(ctx: zx.PageContext) zx.Component";
+    if (!@hasDecl(M, "Page") and @hasDecl(M, "render")) return structPage(path, M);
     const f = required(path, M, "Page", sig);
     // `pub fn Page() zx.Component` is a comptime page, built once by the compiler.
     if (f.param_types.len == 0) return returns(path, M, "Page", sig, f, .component_or_error);
     params(path, M, "Page", sig, f, 1, 3);
     first(path, M, "Page", sig, f, zx.PageContext, "zx.PageContext");
     returns(path, M, "Page", sig, f, .component_or_error);
+}
+
+/// A file struct page (e.g. MDZX): `init(ctx)` builds it, or `.{}` when every field has a default.
+fn structPage(comptime path: []const u8, comptime M: type) void {
+    const sig = "pub fn init(ctx: zx.PageContext) !@This()";
+    if (optional(path, M, "init", sig)) |f| {
+        params(path, M, "init", sig, f, 1, 1);
+        first(path, M, "init", sig, f, zx.PageContext, "zx.PageContext");
+        const R = f.return_type orelse fail(path, M, "init", sig, "must not have a generic return type");
+        const payload = if (@typeInfo(R) == .error_union) @typeInfo(R).error_union.payload else R;
+        if (payload != M) fail(path, M, "init", sig, "must return `@This()` or `!@This()`, got `" ++ label(R) ++ "`");
+        return;
+    }
+    const info = @typeInfo(M).@"struct";
+    for (info.field_names, info.field_attrs) |name, attrs| {
+        if (attrs.default_value_ptr == null) fail(path, M, "init", sig, "is missing; field `" ++ name ++ "` has no default, so the page needs `init` (or `Page`) to fill it");
+    }
 }
 
 pub fn layout(comptime path: []const u8, comptime M: type) void {

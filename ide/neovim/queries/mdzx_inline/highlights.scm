@@ -17,3 +17,5 @@
   (link_destination)? @markup.link.url)
 (autolink (uri) @markup.link.url)
 (backslash_escape) @string.escape
+(heading_id) @label
+(inline_zx_element) @tag

@@ -1,20 +1,21 @@
 ---
 const zx = @import("zx");
 
+const Fixture = @This();
+
+ctx: zx.PageContext,
+
 pub const meta = .{
     .title = "MDZX Fixture",
 };
 
 pub const options: zx.PageOptions = .{};
 
-var ctx: zx.PageContext = undefined;
-
-pub fn Page(c: zx.PageContext) zx.Component {
-    ctx = c;
-    return zx.mdzx.page(@This(), c);
+pub fn init(ctx: zx.PageContext) Fixture {
+    return .{ .ctx = ctx };
 }
 ---
 
 # Headers
 
-Fixture page for MDZX.
+Fixture page for MDZX on {ctx.request.pathname}.

@@ -582,6 +582,7 @@ fn ContextType(comptime static: ?InitOptions) type {
         }
 
         pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Component {
+            if (@TypeOf(func) == type) return self.cmp(StructComponent(func).call, copts, options, props);
             if (comptime isComptimeComponent(func)) return cmpComptime(self, func, copts, options, props);
             if (@inComptime()) @compileError(std.fmt.comptimePrint(
                 "comptime components can only render elements and other comptime components, found runtime component `{s}`{s}",
@@ -715,6 +716,24 @@ fn comptimeSlots(comptime len: usize) []Component {
 
 // A component without an allocator or `*ComponentContext` parameter runs at
 // compile time: `fn ()`, `fn (Props)` or `fn (comptime Props)`.
+/// A struct type with `render` (e.g. an MDZX file) is a component: attributes
+/// fill its fields. `render(self)` makes it a comptime component.
+fn StructComponent(comptime T: type) type {
+    if (!@hasDecl(T, "render")) @compileError("`" ++ @typeName(T) ++ "` is used as a component but has no `render` method");
+    const comptime_render = @typeInfo(@TypeOf(T.render)).@"fn".param_types.len == 1;
+    return struct {
+        pub const call = if (comptime_render) built else perInstance;
+
+        fn built(props: T) Component {
+            return props.render();
+        }
+
+        fn perInstance(allocator: std.mem.Allocator, props: T) Component {
+            return props.render(allocator);
+        }
+    };
+}
+
 fn isComptimeComponent(comptime func: anytype) bool {
     const params = @typeInfo(@TypeOf(func)).@"fn".param_types;
     if (params.len == 0) return true;

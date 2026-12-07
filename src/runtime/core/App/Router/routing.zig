@@ -85,6 +85,44 @@ pub const BaseContext = struct {
 pub const PageContext = BaseContext;
 pub const LayoutContext = BaseContext;
 
+/// A page module's entry: its `Page`, or, for a file struct with `render`
+/// (e.g. MDZX), one built from `init(ctx)` or `.{}` and rendered.
+pub fn pageFn(comptime T: type) @TypeOf(if (@hasDecl(T, "Page")) T.Page else StructPage(T).Page) {
+    return if (@hasDecl(T, "Page")) T.Page else StructPage(T).Page;
+}
+
+fn StructPage(comptime T: type) type {
+    const comptime_render = @typeInfo(@TypeOf(T.render)).@"fn".param_types.len == 1;
+    return struct {
+        pub const Page = if (@hasDecl(T, "init"))
+            (if (comptime_render) initThenBuilt else initThenRender)
+        else if (comptime_render) built else perRequest;
+
+        fn built() zx.Component {
+            return (T{}).render();
+        }
+
+        fn perRequest(ctx: PageContext) zx.Component {
+            return (T{}).render(ctx.arena);
+        }
+
+        fn initThenRender(ctx: PageContext) anyerror!zx.Component {
+            return (try init(ctx)).render(ctx.arena);
+        }
+
+        // No fields: `init` only gates the request; the tree is built at comptime.
+        fn initThenBuilt(ctx: PageContext) anyerror!zx.Component {
+            _ = try init(ctx);
+            return comptime zx.x.callComptime(built, .{});
+        }
+
+        fn init(ctx: PageContext) anyerror!T {
+            const R = @typeInfo(@TypeOf(T.init)).@"fn".return_type.?;
+            return if (@typeInfo(R) == .error_union) try T.init(ctx) else T.init(ctx);
+        }
+    };
+}
+
 // `Page()` (built at compile time) or `Page(ctx)`; app/state forms are the server's.
 pub fn callPage(comptime func: anytype, ctx: PageContext) anyerror!zx.Component {
     const info = @typeInfo(@TypeOf(func)).@"fn";

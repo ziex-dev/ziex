@@ -1,7 +1,11 @@
 ---
 const zx = @import("zx");
 const QuickExample = @import("../../overview/overview.zx").QuickExample;
-const Greeting = @import("./greeting.mdzx").render;
+const Greeting = @import("./greeting.mdzx");
+
+const Tour = @This();
+
+ctx: zx.PageContext,
 
 pub const meta = .{
     .title = "MDZX",
@@ -10,22 +14,18 @@ pub const meta = .{
 
 pub const options: zx.PageOptions = .{};
 
-/// Request context for expressions in the markdown body.
-var ctx: zx.PageContext = undefined;
-
-pub fn Page(c: zx.PageContext) zx.Component {
-    ctx = c;
-    return zx.mdzx.page(@This(), c);
+pub fn init(ctx: zx.PageContext) Tour {
+    return .{ .ctx = ctx };
 }
 ---
 
 # MDZX
 
-Markdown pages with embedded ZX, and an explicit `PageContext` when you need it.
+Markdown pages with embedded ZX. The file is a struct: its fields are in scope here, filled by `init`.
 
 You are on:
 
-{ctx.request.pathname}
+<>{ctx.request.pathname}</>
 
 Also see the pure markdown sibling: [Pure Markdown](/examples/md).
 
@@ -33,7 +33,7 @@ Also see the pure markdown sibling: [Pure Markdown](/examples/md).
 
 ## Component with props
 
-MDZX components declare `Props` (and usually `var props`); `render` is generated for you.
+An MDZX component's fields are its props; `render` is generated for you.
 
 <Greeting name="Ziex" />
 

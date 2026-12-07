@@ -1,0 +1,777 @@
+---
+const std = @import("std");
+const zx = @import("zx");
+const util = @import("../reference/util.zig");
+const examples = @import("../examples/feature_examples.zx");
+const examples_src = @embedFile("../examples/feature_examples.zx");
+const api_docs = @import("../reference/api_docs.zig");
+
+const ExampleBlock = @import("../components/example_block.zx").ExampleBlock;
+const File = @import("../components/example_block.zx").File;
+const CodeBlock = @import("../components/code_block.zx").CodeBlock;
+const ApiTable = @import("../components/api_table.zx").ApiTable;
+const Experimental = @import("../components/experimental.zx").Experimental;
+const ProjectTree = @import("../components/project_tree.zx").ProjectTree;
+const InstallCLI = @import("../components/install_guide.zx").InstallCLI;
+const InstallZig = @import("../components/install_guide.zx").InstallZig;
+
+pub const options = zx.PageOptions{
+    .methods = &.{ .GET, .POST },
+};
+
+const ziex_org_url = zx.info.repository[0..(zx.info.repository.len - "/ziex".len)];
+const repo_path = zx.info.repository["https://github.com/".len..];
+
+const Versions = struct {
+    pub const Release = struct {
+        version: []const u8,
+        minimum_zig_version: []const u8,
+        branch: []const u8,
+        status: ReleaseStatus,
+    };
+
+    pub const ReleaseStatus = enum { current, latest, development, stale };
+
+    releases: []const Release,
+};
+
+const versions: Versions = @import("../versions.zon");
+
+const Learn = @This();
+
+ctx: zx.PageContext,
+
+pub fn init(ctx: zx.PageContext) !Learn {
+    if (ctx.request.method != .GET) return error.MethodNotAllowed;
+    return .{ .ctx = ctx };
+}
+
+pub fn Page(ctx: zx.PageContext) !zx.Component {
+    const learn = try init(ctx);
+    return (
+        <fragment @allocator={ctx.arena}>
+            <section class="section learn-header docs-page-header">
+                <p class="section-category">Learn</p>
+                <h1>Quick Start</h1>
+                <p class="lead">An introduction to the core concepts you'll use daily when building with Ziex.</p>
+            </section>
+            <div class="section docs-prose">{learn.render(ctx.arena)}</div>
+        </fragment>
+    );
+}
+
+fn snip(ctx: zx.PageContext, name: []const u8) []const u8 {
+    return util.extractSection(ctx.arena, examples_src, name);
+}
+
+fn unwrapped(ctx: zx.PageContext, name: []const u8) []const u8 {
+    return util.extractUnwrapSection(ctx.arena, examples_src, name);
+}
+
+fn html(ctx: zx.PageContext, component: zx.Component) []const u8 {
+    return util.renderComponentToHtml(ctx.arena, component);
+}
+
+fn layoutHtml(ctx: zx.PageContext) []const u8 {
+    const layout_ctx = zx.LayoutContext{
+        .request = ctx.request,
+        .response = ctx.response,
+        .allocator = ctx.arena,
+        .arena = ctx.arena,
+        .io = ctx.io,
+        .trace = ctx.trace,
+    };
+    return html(ctx, examples.Learn__Layout(layout_ctx, examples.Learn__Page(ctx)));
+}
+
+fn layoutFiles(ctx: zx.PageContext) []const File {
+    const files = ctx.arena.alloc(File, 2) catch unreachable;
+    files[0] = .{ .filename = "layout.zx", .code = snip(ctx, "Learn: layout") };
+    files[1] = .{ .filename = "page.zx", .code = snip(ctx, "Learn: page") };
+    return files;
+}
+---
+
+## Installation {#installation}
+
+Install the Ziex CLI to get started:
+
+<InstallCLI />
+
+You can also scaffold a project with [Node.js](#create-project), clone a [starter template](#create-project), or set things up [manually](#create-project). See [Create a Project](#create-project) for all options.
+
+### Install Zig {#install-zig}
+
+Ziex <code>{zx.info.version}</code> requires Zig <code>{zx.info.minimum_zig_version}</code>:
+
+Other available versions:
+
+<ul>
+    {for (versions.releases) |release| (
+        <li><a href=`{zx.info.repository}/releases/tag/v{release.version}` target="_blank" rel="noopener noreferrer">{release.version}</a> (requires Zig {release.minimum_zig_version})</li>
+    )}
+</ul>
+
+<InstallZig />
+
+## Create a Project {#create-project}
+
+Pick the setup that fits your workflow:
+
+- **CLI** - scaffold a project with `zx init`
+- **Template** - clone the starter repo and run `zig build dev`
+- **Manual** - add Ziex to an existing Zig project with `build.zig`
+- **Node.js** - use `npm create ziex` or `bun create ziex` to download a template
+
+<div>
+    <div class="simple-tab-header">
+        <input type="radio" id="tab-cli" name="create-project" class="simple-tab-radio" checked="true" aria-label="CLI setup method" />
+        <input type="radio" id="tab-template" name="create-project" class="simple-tab-radio" aria-label="Template setup method" />
+        <input type="radio" id="tab-manual" name="create-project" class="simple-tab-radio" aria-label="Manual setup method" />
+        <input type="radio" id="tab-nodejs" name="create-project" class="simple-tab-radio" aria-label="Node.js setup method" />
+        <label for="tab-cli" class="simple-tab-label">CLI</label>
+        <label for="tab-template" class="simple-tab-label">Template</label>
+        <label for="tab-manual" class="simple-tab-label">Manual</label>
+        <label for="tab-nodejs" class="simple-tab-label">Node.js</label>
+    </div>
+    <div class="simple-tab-content" id="content-cli">
+        <p>Create a new Ziex project using the CLI:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code" style="min-height: 28px; margin-top: 5px;">
+                    <span class="install-prompt">$ </span>
+                    <span class="function">zx</span>
+                    <span class="operator"> init </span>
+                    <span class="variable">my-app</span>
+                </div>
+            </div>
+        </div>
+
+        <p>Start the Ziex app in development mode with hot reloading:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code install-code-multiline">
+                    <div><span class="install-prompt">$ </span><span class="function">cd </span><span class="variable">my-app</span></div>
+                    <div><span class="install-prompt">$ </span><span class="function">zig </span><span class="operator">build </span><span class="variable">dev</span></div>
+                </div>
+            </div>
+        </div>
+
+        <p>Open <code>http://localhost:3000</code> in your browser!</p>
+    </div>
+    <div class="simple-tab-content" id="content-template">
+        <p>Clone the starter template from GitHub:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code install-code-multiline">
+                    <div><span class="install-prompt">$ </span><span class="function">git </span><span class="operator">clone </span><span class="variable">{ziex_org_url}/template-starter </span><span class="variable">my-app</span></div>
+                    <div><span class="install-prompt">$ </span><span class="function">cd </span><span class="variable">my-app</span></div>
+                </div>
+            </div>
+        </div>
+
+        <p>Start the app in development mode with hot reloading:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code">
+                    <span class="install-prompt">$ </span>
+                    <span class="function">zig </span>
+                    <span class="operator">build </span>
+                    <span class="variable">dev</span>
+                </div>
+            </div>
+        </div>
+
+        <p>Open <code>http://localhost:3000</code> in your browser!</p>
+    </div>
+    <div class="simple-tab-content" id="content-manual">
+        <p>First, initialize a Zig project if you haven't already:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code">
+                    <span class="install-prompt">$ </span>
+                    <span class="function">zig</span>
+                    <span class="operator"> init</span>
+                </div>
+            </div>
+        </div>
+
+        <p>Add Ziex as a dependency:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code">
+                    <span class="install-prompt">$ </span>
+                    <span class="function">zig</span>
+                    <span class="operator"> fetch </span>
+                    <span class="operator">--save </span>
+                    <span class="variable">git+{zx.info.repository}</span>
+                </div>
+            </div>
+        </div>
+
+        <p>Update your <code translate="no">build.zig</code> to the following:</p>
+        <CodeBlock code={snip(ctx, "Learn: build manual")} filename="build.zig" translate="no" />
+
+        <p style="margin-top: 1.5rem;">Then initialize the project with the default template:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code">
+                    <span class="install-prompt">$ </span>
+                    <span class="function">zig</span>
+                    <span class="operator"> build </span>
+                    <span class="variable">zx</span>
+                    <span class="operator"> -- </span>
+                    <span class="function">init</span>
+                    <span class="operator"> --existing</span>
+                </div>
+            </div>
+        </div>
+
+        <p>Start the Ziex app in development mode with hot reloading:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code install-code-multiline">
+                    <div><span class="install-prompt">$ </span><span class="function">zig </span><span class="operator">build </span><span class="variable">dev</span></div>
+                </div>
+            </div>
+        </div>
+
+        <p>Open <code>http://localhost:3000</code> in your browser!</p>
+    </div>
+    <div class="simple-tab-content" id="content-nodejs">
+        <p>Create a new project with npm or Bun. You'll be prompted to pick a template:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code">
+                    <span class="install-prompt">$ </span>
+                    <span class="function">npm</span>
+                    <span class="operator"> init </span>
+                    <span class="variable">ziex</span>
+                </div>
+            </div>
+        </div>
+
+        <p>Then cd into your project and start the dev server:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code install-code-multiline">
+                    <div><span class="install-prompt">$ </span><span class="function">cd </span><span class="variable">my-app</span></div>
+                    <div><span class="install-prompt">$ </span><span class="function">zig </span><span class="operator">build </span><span class="variable">dev</span></div>
+                </div>
+            </div>
+        </div>
+
+        <p>If you chose the <code>node</code> template, install dependencies and use the npm scripts instead:</p>
+        <div class="install-box install-box-simple">
+            <div class="install-box-content">
+                <div class="install-code install-code-multiline">
+                    <div><span class="install-prompt">$ </span><span class="function">npm </span><span class="operator">install</span></div>
+                    <div><span class="install-prompt">$ </span><span class="function">npm </span><span class="operator">run </span><span class="variable">dev</span></div>
+                </div>
+            </div>
+        </div>
+
+        <p>Open <code>http://localhost:3000</code> in your browser!</p>
+    </div>
+</div>
+
+### Project Structure {#project-structure}
+
+<ProjectTree />
+
+> [!TIP]
+> **Tip:** The `app/pages/` directory uses file-based routing. Each `page.zx` file becomes a route.
+
+## Developer Tools {#devtools}
+
+Editor support for ZX files, a language server, and browser DevTools for running apps.
+
+### Editors {#editor-setup}
+
+Every editor gets syntax highlighting for `.zx` files and diagnostics from the language server.
+
+<div>
+    <div class="simple-tab-header">
+        <input type="radio" id="tab-editor-vscode" name="editor-setup" class="simple-tab-radio" checked="true" aria-label="VS Code / Cursor" />
+        <input type="radio" id="tab-editor-neovim" name="editor-setup" class="simple-tab-radio" aria-label="Neovim" />
+        <input type="radio" id="tab-editor-helix" name="editor-setup" class="simple-tab-radio" aria-label="Helix" />
+        <input type="radio" id="tab-editor-zed" name="editor-setup" class="simple-tab-radio" aria-label="Zed" />
+        <input type="radio" id="tab-editor-emacs" name="editor-setup" class="simple-tab-radio" aria-label="Emacs" />
+        <label for="tab-editor-vscode" class="simple-tab-label">VS Code</label>
+        <label for="tab-editor-neovim" class="simple-tab-label">Neovim</label>
+        <label for="tab-editor-helix" class="simple-tab-label">Helix</label>
+        <label for="tab-editor-zed" class="simple-tab-label">Zed</label>
+        <label for="tab-editor-emacs" class="simple-tab-label">Emacs</label>
+    </div>
+    <div class="simple-tab-content" id="content-editor-vscode">
+        <p>Install the official Ziex extension for the best development experience.</p>
+        <p>Install from:</p>
+        <ul>
+            <li><a href="https://marketplace.visualstudio.com/items?itemName=ziex.ziex" target="_blank" rel="noopener noreferrer">VS Code Marketplace</a></li>
+            <li><a href="https://open-vsx.org/extension/ziex/ziex" target="_blank" rel="noopener noreferrer">Open VSX Registry</a> (for Cursor and other forks)</li>
+        </ul>
+        <p>Or from the command palette: <code>ext install ziex.ziex</code></p>
+        <p><strong>Features:</strong> Syntax highlighting, IntelliSense, error diagnostics, bracket matching, and code folding.</p>
+    </div>
+    <div class="simple-tab-content" id="content-editor-neovim">
+        <p>With <a href="https://github.com/folke/lazy.nvim" target="_blank" rel="noopener noreferrer">lazy.nvim</a>, add <code>{repo_path}</code> as a plugin with <code>nvim-treesitter</code> as a dependency.</p>
+        <p>See the <a href=`{zx.info.repository}/tree/main/ide/neovim` target="_blank" rel="noopener noreferrer">Neovim setup guide</a> for the full configuration.</p>
+        <p><strong>Features:</strong> Tree-sitter syntax highlighting, LSP support, and file icons.</p>
+    </div>
+    <div class="simple-tab-content" id="content-editor-helix">
+        <p>See the <a href=`{zx.info.repository}/tree/main/ide/helix` target="_blank" rel="noopener noreferrer">Helix setup guide</a> for the full configuration.</p>
+        <p><strong>Features:</strong> Tree-sitter syntax highlighting and LSP support.</p>
+    </div>
+    <div class="simple-tab-content" id="content-editor-zed">
+        <p>Manual installation (pending marketplace approval):</p>
+        <ol>
+            <li>Clone: <code>git clone {zx.info.repository}</code></li>
+            <li>Open Extensions panel (Cmd/Ctrl + Shift + P)</li>
+            <li>Select "Install Dev Extension"</li>
+            <li>Navigate to <code>ide/zed</code> in the cloned repo</li>
+        </ol>
+        <p>See the <a href=`{zx.info.repository}/tree/main/ide/zed` target="_blank" rel="noopener noreferrer">Zed setup guide</a> for details.</p>
+    </div>
+    <div class="simple-tab-content" id="content-editor-emacs">
+        <p>Add <code>ide/emacs</code> from a checkout to your <code>load-path</code> and run <code>M-x zx-ts-mode-install-grammar</code> once to build the grammar.</p>
+        <p>See the <a href=`{zx.info.repository}/tree/main/ide/emacs` target="_blank" rel="noopener noreferrer">Emacs setup guide</a> for the full configuration, including the required <code>libtree-sitter</code> version.</p>
+        <p><strong>Features:</strong> Tree-sitter syntax highlighting, indentation, imenu, and LSP support via Eglot.</p>
+    </div>
+</div>
+
+### Language Server {#language-server}
+
+All editors run the same ZX language server, `zx lsp`, which ships with the Ziex CLI. It provides diagnostics, completion, hover, and formatting for `.zx` files, and forwards the Zig parts to ZLS. See the <a href=`{zx.info.repository}/tree/main/ide#language-server` target="_blank" rel="noopener noreferrer">language server guide</a> for how it starts and how to configure it.
+
+### Browser DevTools {#browser-devtools}
+
+The [Ziex DevTools](https://chromewebstore.google.com/detail/ziex-devtools/efnedneccooengjfmahlnmicgkalnopj) Chrome extension adds a Ziex panel to Chrome DevTools for inspecting and debugging running Ziex apps. It also works in other Chromium-based browsers that install Chrome Web Store extensions.
+
+## Components {#creating-components}
+
+Ziex apps are made out of *components*. A component is a function that returns a `zx.Component` type. Components can be as small as a button or as large as an entire page.
+
+ZX components are Zig functions that return markup. Notice how `<Greeting />` starts with a capital letter - that's how ZX distinguishes between custom components and HTML elements:
+
+<ExampleBlock id="greeting" zx_code={snip(ctx, "Learn: greeting")} html_code={html(ctx, examples.Learn__HelloWorld(ctx.arena))} filename="hello_world.zx" />
+
+> [!NOTE]
+> **Note:** Every component needs an allocator for memory management. The `@allocator` attribute must be set on the root element of each component. Child components inherit the allocator from their parent. See the [@allocator documentation](/reference#allocator) for details.
+
+## Markup {#writing-markup}
+
+The markup syntax is called *ZX* - it's similar to JSX but designed for Zig. ZX files use the `.zx` extension and are transpiled to efficient Zig code.
+
+ZX is stricter than HTML. You have to close all tags, including self-closing ones like `<br />`:
+
+<ExampleBlock id="markup" zx_code={snip(ctx, "Learn: markup")} html_code={html(ctx, examples.Learn__AboutSection(ctx.arena))} filename="about_section.zx" />
+
+CSS classes are specified with the `class` attribute, same as HTML. Write your CSS in separate files and include them in your layout.
+
+Ziex escapes text content when it renders, for security. If you need to render raw HTML, see the [@escaping documentation](/reference#escaping).
+
+## Fragments {#fragments}
+
+Sometimes you want to return multiple elements from a component without adding an extra wrapper. Use the empty tag syntax `<>...</>`:
+
+<ExampleBlock id="fragment" zx_code={snip(ctx, "Learn: fragment")} html_code={html(ctx, examples.Learn__FragmentDemo(ctx.arena))} filename="fragment_demo.zx" />
+
+Fragments are useful when you need to group elements but don't want to add extra DOM nodes. The children are rendered directly without any wrapper element. Learn more in the [Fragments documentation](/reference#fragments).
+
+## Displaying Data {#displaying-data}
+
+ZX lets you embed dynamic content using curly braces `{expression}`. Expressions are automatically formatted based on their type:
+
+- **Strings** - displayed as text (HTML-escaped for safety)
+- **Numbers** - formatted as decimal
+- **Booleans** - displayed as "true" or "false"
+- **Enums** - displayed as the tag name
+- **Optionals** - unwrapped if present, otherwise renders nothing
+
+<ExampleBlock id="text-expr" zx_code={snip(ctx, "Learn: text expression")} html_code={html(ctx, examples.Learn__UserGreeting(ctx.arena))} filename="user_greeting.zx" />
+
+Different types are automatically handled:
+
+<ExampleBlock id="format-expr" zx_code={snip(ctx, "Learn: format expression")} html_code={html(ctx, examples.Learn__ProductInfo(ctx.arena))} filename="product_info.zx" />
+
+See the [Expressions documentation](/reference#expressions) for detailed information on all supported types including components and component arrays.
+
+## Attributes {#dynamic-attributes}
+
+Use curly braces to pass dynamic values to HTML attributes:
+
+<ExampleBlock id="dynamic-attr" zx_code={snip(ctx, "Learn: dynamic attributes")} html_code={html(ctx, examples.Learn__DynamicAttrs(ctx.arena))} filename="dynamic_attrs.zx" />
+
+You can use any expression, including conditionals, to compute attribute values dynamically.
+
+### Template Strings
+
+Use backticks for string interpolation in attributes:
+
+<CodeBlock code={unwrapped(ctx, "Learn: template attrs")} />
+
+### Spread and Shorthand
+
+Use `{..struct}` to spread struct fields as attributes, or `{variable}` as shorthand when the attribute name matches the variable:
+
+<CodeBlock code={unwrapped(ctx, "Learn: spread attrs")} />
+
+See the [Attributes reference](/reference#attribute-syntax) for more details. ZX also provides special [builtin attributes](/reference#builtin-attributes) like `@allocator`, `@escaping`, and `@client`.
+
+## Props {#passing-props}
+
+Components can accept *props* (properties) to customize their behavior. Define a props struct as the second parameter:
+
+<ExampleBlock id="props" zx_code={snip(ctx, "Learn: props")} html_code={html(ctx, examples.Learn__ButtonDemo(ctx.arena))} filename="button_demo.zx" />
+
+ZX automatically coerces attributes to the props struct. Fields with default values are optional. See the [Components documentation](/reference#components) for more on props coercion.
+
+### Signatures {#component-signatures}
+
+A component takes an allocator (optionally followed by props), or a single context pointer. The context form is needed for state and `ctx.bind()`:
+
+<CodeBlock code={util.extractSignatures(ctx.arena, examples_src, "Signature: component")} />
+
+See [Components](/reference#components) for the context fields.
+
+## Children {#children}
+
+Components can accept *children* - content passed between opening and closing tags. Add a `children: zx.Component` field to your props:
+
+<ExampleBlock id="children" zx_code={snip(ctx, "Learn: children")} html_code={html(ctx, examples.Learn__CardDemo(ctx.arena))} filename="card_demo.zx" />
+
+This pattern is useful for creating wrapper components like cards, modals, or layout containers. See the [Children reference](/reference#children-props) for more details.
+
+## Conditional Rendering {#conditional-rendering}
+
+Use Zig's `if` expressions to conditionally render content:
+
+<ExampleBlock id="conditional" zx_code={snip(ctx, "Learn: conditional")} html_code={html(ctx, examples.Learn__UserStatus(ctx.arena))} filename="user_status.zx" />
+
+### Switch
+
+Use `switch` expressions to match against enum values. Each case can return text or a component:
+
+<ExampleBlock id="switch-expr" zx_code={snip(ctx, "Learn: switch")} html_code={html(ctx, examples.Learn__RoleBadge(ctx.arena))} filename="role_badge.zx" />
+
+ZX also supports `while` loops for conditional iteration. See the [Control Flow documentation](/reference#control-flow) for all patterns.
+
+## Lists {#rendering-lists}
+
+Use `for` loops to iterate over arrays and render a component for each item:
+
+<ExampleBlock id="list" zx_code={snip(ctx, "Learn: list")} html_code={html(ctx, examples.Learn__ProductList(ctx.arena))} filename="product_list.zx" />
+
+The loop variable can be used within the component body to display item-specific content. See the [For Loops documentation](/reference#for-loops) for more examples.
+
+## Interactivity {#interactivity}
+
+Interactivity can be added using native HTML attributes. Provide a function as a handler for the event and take action on that event.
+
+### Event Handlers {#event-handlers}
+
+Attach event handlers to elements using the `on<event_name>` syntax:
+
+<ExampleBlock id="onclick" zx_code={snip(ctx, "Learn: onclick")} html_code={html(ctx, examples.Learn__Interactivity(ctx.arena))} filename="events.zig" preview_component={examples.Learn__Interactivity(ctx.arena)} />
+
+Common event handlers include `onclick`, `onsubmit`, `onchange`, `onblur`, and more. Handler functions receive a `zx.client.Event` parameter with access to the DOM event object.
+
+### State {#binding-state}
+
+To update component state in response to events, use `ctx.bind(handler)` and access state through the event handler:
+
+<ExampleBlock id="onclick-state" zx_code={snip(ctx, "Client-side Rendering")} html_code={html(ctx, examples.Client(ctx.arena))} filename="events.zig" preview_component={examples.Client(ctx.arena)} />
+
+When you use `ctx.bind()`, the handler receives a `zx.client.Event.Stateful` which provides access to component state through `event.state(T)`. Call `state(T)` in the same order as the `ctx.state()` calls in the component; the types must match.
+
+> [!NOTE]
+> **Note:** For event handlers to run in the browser, `@client` must be set on the interactive component or a parent that wraps it. Without it, the component renders server-side only and event handlers are ignored.
+
+### Form Actions {#form-actions}
+
+For form submissions, prefer the `action` attribute with an Action handler. Actions parse form fields into a typed struct via `data(T)`, instead of reading the raw DOM event.
+
+#### Client Actions {#client-actions}
+
+Use `zx.client.Action` (or `*zx.client.Action.Stateful` with `ctx.bind()`) when the form should be handled in the browser:
+
+<CodeBlock code={snip(ctx, "Learn: client action")} filename="contact_form.zx" />
+
+`a.data(T)` maps each form field name to a struct field. Supported field types include strings, ints, floats, bools, optionals, and `[]const []const u8` for repeated fields.
+
+#### Server Actions <Experimental /> {#server-actions}
+
+Use `zx.server.Action` when the form should be handled on the server. Point `action` at the handler directly (no `ctx.bind()` needed for a plain server action):
+
+<CodeBlock code={snip(ctx, "Learn: server action")} filename="login_form.zx" />
+
+Server actions also expose `request`, `response`, and `arena`. Use `*zx.server.Action.Stateful` with `ctx.bind()` when the handler needs component state. See the [Form Actions reference](/reference#form-actions) for details.
+
+Server handlers must be `pub` functions in a `.zx` file: they are registered at compile time and can be called from any route. To use one declared in a `.zig` file, re-export it from the `.zx` file with `pub const handleLogin = handlers.handleLogin;`.
+
+## Pages {#pages-layouts}
+
+Ziex uses file-based routing. Create `page.zx` files in the `app/pages/` directory:
+
+<ExampleBlock id="page-example" zx_code={snip(ctx, "Learn: page")} html_code={html(ctx, examples.Learn__Page(ctx))} filename="page.zx" />
+
+The file path determines the URL: `app/pages/about/page.zx` → `/about`
+
+### Dynamic routes {#dynamic-routes}
+
+Use brackets `[param]` in folder names to create dynamic segments:
+
+- `app/pages/user/[id]/page.zx` → `/user/:id`
+- `app/pages/blog/[slug]/page.zx` → `/blog/:slug`
+
+Access the parameter value using `ctx.request.params.get("name")`:
+
+<ExampleBlock id="dynamic-route" zx_code={snip(ctx, "Learn: dynamic route")} html_code={html(ctx, examples.Learn__UserProfile(ctx))} filename="pages/user/[id]/page.zx" />
+
+### Layouts {#layouts}
+
+Layouts wrap pages with common UI. Create a `layout.zx` file:
+
+<ExampleBlock id="layout-example" files={layoutFiles(ctx)} html_code={layoutHtml(ctx)} />
+
+### Context {#page-context}
+
+`zx.PageContext` and `zx.LayoutContext` have the same fields:
+
+<ApiTable fields={api_docs.page_context} />
+
+> [!TIP]
+> **Best practice:** Use `ctx.arena` for allocations - it's automatically freed after the request.
+
+See the [Routing documentation](/reference#routing) for detailed information on pages, layouts, and dynamic routes.
+
+## API Routes {#api-routes}
+
+Ziex makes it easy to create APIs by adding `route.zig` files to your `app/pages/` directory. These files handle HTTP methods like GET, POST, and more.
+
+Create a `route.zig` file to handle API requests:
+
+<CodeBlock code={snip(ctx, "Learn: api route")} filename="routes/api/route.zig" />
+
+API routes have access to `zx.RouteContext`, which provides the request, response, and even WebSocket support. Learn more in the [API documentation](/reference#api-routes).
+
+## Key-Value {#kv}
+
+Ziex includes a key-value store for persisting small pieces of data across requests and restarts. Access it through `zx.kv`.
+
+### Setup {#kv-setup}
+
+KV is disabled by default. Enable it in `build.zig` by passing `features` to your `ziex.init` call:
+
+<CodeBlock code={unwrapped(ctx, "Learn: enable kv")} filename="build.zig" translate="no" />
+
+Use `.kv = .{ .server = .enabled }` for server-side storage only, or `.kv = .enabled` to enable both server and client KV.
+
+Store and retrieve raw bytes:
+
+<CodeBlock code={snip(ctx, "Learn: kv basic")} />
+
+`zx.kv.get` returns owned bytes (or `null`), so free them when you're done - or use the request arena as shown. List keys with a prefix using `zx.kv.list`.
+
+### Typed Values {#kv-typed}
+
+Use `zx.kv.putAs` and `zx.kv.as` to store and read typed Zig structs directly:
+
+<CodeBlock code={snip(ctx, "Learn: kv typed")} />
+
+If the stored value's type doesn't match, `zx.kv.as` returns `error.InvalidType`.
+
+### Namespaces {#kv-scoped}
+
+Group keys into separate namespaces with `zx.kv.scoped`, passing an enum literal for the namespace name:
+
+<CodeBlock code={snip(ctx, "Learn: kv scoped")} />
+
+A scoped store exposes the same methods as the default one.
+
+> [!NOTE]
+> **Storage backend:** On native platforms, data is stored on the filesystem under `zig-out/data/kv/` in development and `<ZIEX_ROOT_DIR>/data/kv/` in production. On edge runtimes like Cloudflare Workers, Ziex uses the platform's KV binding instead.
+
+## Database {#database}
+
+One SQL API, `zx.db`, for SQLite, Postgres, MySQL and edge databases like Cloudflare D1.
+
+### Setup {#db-setup}
+
+Turn on the backend you need in `build.zig`:
+
+<CodeBlock code={unwrapped(ctx, "Learn: enable db")} filename="build.zig" translate="no" />
+
+Use `.postgres = .enabled` or `.mysql = .enabled` for those databases.
+
+### Connecting {#db-connect}
+
+Set `DATABASE_URL`. Its scheme picks the backend:
+
+| Database | URL |
+| --- | --- |
+| SQLite file | `sqlite:data/app.db` or `sqlite:/abs/app.db` |
+| SQLite in memory | `sqlite::memory:` |
+| Postgres | `postgres://user:pass@host:5432/app` |
+| MySQL | `mysql://user:pass@host:3306/app` |
+| Edge (wasm host) | `binding://name`, e.g. D1 on Cloudflare |
+
+No URL? You get SQLite at `data/db/default.db`, or `binding://default` on wasm.
+
+### Queries {#db-queries}
+
+<CodeBlock code={snip(ctx, "Learn: db basic")} />
+
+- `zx.db.run` runs a statement, `zx.db.get` returns one row or `null`.
+- Read columns with `row.text`, `row.int`, `row.float` or `row.boolean`.
+- Bindings: `.empty` for none, a tuple for `?1`, a struct for `$name`.
+
+### Typed rows {#db-typed-rows}
+
+`zx.db.rows` (or `zx.db.row` for one) fills a struct by column name:
+
+<CodeBlock code={snip(ctx, "Learn: db typed")} />
+
+### Transactions {#db-transactions}
+
+Return an error from the callback and everything rolls back:
+
+<CodeBlock code={snip(ctx, "Learn: db transaction")} />
+
+Set `.mode` to `.deferred` (default), `.immediate` or `.exclusive`.
+
+### Good to know {#db-notes}
+
+- Add `?mode=ro` to a SQLite URL for read-only.
+- Postgres and MySQL connect at startup; SQLite and edge bindings open on first query.
+- Need a second database? `zx.Db.open(allocator, io, try .parse(url), .{})`.
+
+**Postgres**
+
+- Use `$1` placeholders and `RETURNING id` instead of a last-insert id.
+- TLS via `sslmode`: `disable`, `prefer` (default), `require`, `verify-ca`, `verify-full`. Client certificates aren't supported yet.
+- Behind PgBouncer in transaction mode, add `statement_cache_size=0`.
+
+## Deployment {#deployment}
+
+Ziex apps can be deployed in three ways: as a **standalone** binary on your own server, as a **static** site on a CDN, or to an **edge** runtime like Cloudflare Workers or Vercel.
+
+### Standalone {#deployment-standalone}
+
+Compile your app to a single, self-contained binary with zero runtime dependencies. Build for production, then bundle the binary with its static assets:
+
+<CodeBlock code="zig build --release=fast" />
+
+<CodeBlock code="zig build zx -- bundle" />
+
+This creates a `bundle/` directory containing your binary and `static/` assets. Copy the whole directory to your server and run the binary.
+
+#### Docker {#deployment-docker}
+
+Scaffold a project with a ready-to-use Dockerfile using the `docker` template:
+
+<CodeBlock code="zx init --template docker" />
+
+It uses a two-stage Alpine build that compiles your app and ships only the final binary and assets. Build and run the image:
+
+<CodeBlock code="docker build -t myapp ." />
+
+#### Railway {#deployment-railway}
+
+Scaffold a Railway project with the `railway` template, or deploy the starter template in one click:
+
+<CodeBlock code="zx init --template railway" />
+
+The template includes a Dockerfile and Railway configuration. Build for production, bundle assets, and deploy:
+
+<CodeBlock code="zig build --release=fast && zig build zx -- bundle" />
+
+<p><a href=`https://railway.com/new/template?template={ziex_org_url}/template-railway` target="_blank" rel="noopener noreferrer">Deploy on Railway</a> - one-click deploy from the <a href=`{ziex_org_url}/template-railway` target="_blank" rel="noopener noreferrer">template-railway</a> repo.</p>
+
+#### Render {#deployment-render}
+
+Scaffold a Render project with the `render` template, or deploy the starter template in one click:
+
+<CodeBlock code="zx init --template render" />
+
+The template ships a `render.yaml` blueprint that configures build and start commands automatically. Deploy from the Render dashboard or use the one-click button:
+
+<p><a href=`https://render.com/deploy?repo={ziex_org_url}/template-render` target="_blank" rel="noopener noreferrer">Deploy to Render</a> - one-click deploy from the <a href=`{ziex_org_url}/template-render` target="_blank" rel="noopener noreferrer">template-render</a> repo.</p>
+
+### Static {#deployment-static}
+
+For sites without per-request server logic, pre-render every route to static HTML:
+
+<CodeBlock code="zig build zx -- build --static" />
+
+This builds your app for the current machine, crawls all routes and writes the output to a `dist/` directory (change it with `--outdir`), ready to upload to any static host like Netlify, GitHub Pages, or a CDN. Dynamic routes are expanded using their `static` function. Skip a route with `.rendering = .request` in its options.
+
+### Edge {#deployment-edge}
+
+Ziex compiles to WebAssembly (WASI), so it can be deployed to edge runtimes like Cloudflare Workers or Vercel.
+
+#### Cloudflare {#deployment-cloudflare}
+
+Scaffold a Cloudflare Workers project with the `cloudflare` template:
+
+<CodeBlock code="zx init --template cloudflare" />
+
+The template includes a `wrangler.jsonc` that builds your app to WASM with bindings for Cloudflare related services:
+
+<CodeBlock code="npx wrangler deploy" />
+
+#### Vercel {#deployment-vercel}
+
+Scaffold a Vercel project with the `vercel` template:
+
+<CodeBlock code="zx init --template vercel" />
+
+The template includes a `vercel.json` configured for Edge Functions (with an optional Node.js runtime). You can deploy with the Vercel CLI:
+
+<CodeBlock code="vercel deploy" />
+
+#### Pre-rendering {#deployment-prerender}
+
+An edge build can also pre-render selected pages into `zig-out/static`, so the platform serves them as plain files from its CDN while every other route still runs your app. Mark the routes to pre-render:
+
+<CodeBlock code="pub const options = zx.PageOptions{ .rendering = .prerendered };" />
+
+Set it in a layout's `LayoutOptions` to apply it to every page below that layout; a page's own setting wins. The other presets are `.request` (always render per request, never pre-render) and `.streamed` (render per request and stream async components as they resolve). Fields can also be set directly, for example `.{ .stream = true }`.
+
+Then build with `--prerender`, for example for an edge runtime:
+
+<CodeBlock code="zig build zx -- build --target=wasm32-wasi --release=small --prerender" />
+
+With the CLI installed, the same build is `zx build --target=wasm32-wasi --release=small --prerender`. The `zig build zx --` form needs only Zig, so it suits hosted builds: on Cloudflare, put it in `build.command` of `wrangler.jsonc` so `wrangler deploy` does both in one build.
+
+Pre-rendering runs a native build of your app at build time and saves what each marked page renders, so only mark pages that look the same for every visitor. Pages that read the query string, cookies, KV or a database, or that post back to themselves for actions, should stay unmarked.
+
+### Build output {#deployment-output}
+
+Ziex doesn't know about hosting platforms. Every build writes the same layout, and a template (or your own config) points the platform at it:
+
+- `zig-out/bin/`: the app, a native binary or a `.wasm` module for `-Dtarget=wasm32-wasi`
+- `zig-out/static/`: everything served as plain files: `public/`, `assets/`, and pre-rendered pages as `index.html` and `<route>.html`
+- `zig-out/manifest/app.zon`: the route manifest
+- `zig-out/pkg/ziex/`: the JS runtime, when the build installs it
+
+To host on a new platform, serve `zig-out/static/` as static files, map `/about` to `about.html`, and send every other request to the app. For WASM builds, the `Ziex` class from the JS runtime is a standard fetch handler (request in, response out), so a few lines of glue are enough. The `ziex/platforms/*` helpers used by the Cloudflare and Vercel templates are optional.
+
+## Next Steps {#next-steps}
+
+You now know the basics of Ziex! Here's what to explore next:
+
+<div class="next-steps-grid">
+    <a href="/reference" class="next-step-card">
+        <h3>Reference</h3>
+        <p>Syntax, APIs, and behavior details for every Ziex feature.</p>
+    </a>
+    <a href="/reference#cli" class="next-step-card">
+        <h3>CLI Reference</h3>
+        <p>Learn about the Ziex command-line tools.</p>
+    </a>
+    <a href="/examples" class="next-step-card">
+        <h3>Examples</h3>
+        <p>Explore working code examples and patterns.</p>
+    </a>
+</div>

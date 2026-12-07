@@ -322,11 +322,16 @@ fn validateAttributes(
             continue;
         }
 
-        // Duplicate id detection across the whole document.
-        if (std.ascii.eqlIgnoreCase(name, "id")) {
+        // Duplicate id detection across the whole document. Only literal ids
+        // of HTML elements: a component's `id` is a prop, and an expression
+        // is not known until it runs.
+        const tag_name = if (tag.childByFieldName("name")) |n| nodeText(n, source) else "";
+        if (std.ascii.eqlIgnoreCase(name, "id") and isHtmlElement(tag_name)) {
             if (attr.childByFieldName("value")) |value_node| {
+                const raw = nodeText(value_node, source);
+                const literal = raw.len >= 2 and (raw[0] == '"' or raw[0] == '\'');
                 if (attributeValueText(value_node, source)) |id_value| {
-                    if (id_value.len > 0) {
+                    if (literal and id_value.len > 0) {
                         const id_gop = try seen_ids.getOrPut(allocator, id_value);
                         if (id_gop.found_existing) {
                             // Warning, not error: duplicate ids are invalid

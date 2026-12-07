@@ -2,9 +2,109 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "MDZX",
   "scopeName": "source.mdzx",
+  "comment": "Zig frontmatter between --- lines, then markdown. ZX elements and fragments are ZX; braces in prose are plain markdown text.",
   "patterns": [
     {
-      "include": "source.zx"
+      "include": "#frontmatter"
+    },
+    {
+      "include": "#zx-block"
+    },
+    {
+      "include": "text.html.markdown"
     }
-  ]
+  ],
+  "injections": {
+    "L:source.mdzx (meta.paragraph.markdown | markup.heading.markdown | markup.list | markup.quote.markdown | markup.table.markdown) - markup.inline.raw - markup.fenced_code - meta.tag.zx - meta.embedded": {
+      "patterns": [
+        {
+          "include": "#heading-id"
+        },
+        {
+          "include": "#alert"
+        },
+        {
+          "include": "source.zx#zx-fragment"
+        },
+        {
+          "include": "source.zx#zx-element"
+        }
+      ]
+    }
+  },
+  "repository": {
+    "frontmatter": {
+      "name": "meta.embedded.block.frontmatter.mdzx",
+      "begin": "\\A(---)[ \\t]*$",
+      "end": "^(---)[ \\t]*$",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.frontmatter.begin.mdzx"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.frontmatter.end.mdzx"
+        }
+      },
+      "patterns": [
+        {
+          "include": "source.zx"
+        }
+      ]
+    },
+    "zx-block": {
+      "comment": "A line that starts with an element or fragment is a ZX block.",
+      "patterns": [
+        {
+          "begin": "^(?=[ \\t]{0,3}<(?:>|[A-Za-z_]))",
+          "end": "(?<=>)",
+          "patterns": [
+            {
+              "include": "source.zx#zx-fragment"
+            },
+            {
+              "include": "source.zx#zx-element"
+            }
+          ]
+        }
+      ]
+    },
+    "heading-id": {
+      "match": "(\\{)(#)([A-Za-z0-9_-]+)(\\})(?=[ \\t]*$)",
+      "name": "meta.attribute.id.mdzx",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.attribute.begin.mdzx"
+        },
+        "2": {
+          "name": "punctuation.definition.attribute.id.mdzx"
+        },
+        "3": {
+          "name": "entity.other.attribute-name.id.mdzx"
+        },
+        "4": {
+          "name": "punctuation.definition.attribute.end.mdzx"
+        }
+      }
+    },
+    "alert": {
+      "match": "(\\[)(!)(NOTE|TIP|IMPORTANT|WARNING|CAUTION)(\\])",
+      "name": "markup.other.alert.mdzx",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.alert.begin.mdzx"
+        },
+        "2": {
+          "name": "punctuation.definition.alert.mdzx"
+        },
+        "3": {
+          "name": "keyword.other.alert.mdzx"
+        },
+        "4": {
+          "name": "punctuation.definition.alert.end.mdzx"
+        }
+      }
+    }
+  }
 }

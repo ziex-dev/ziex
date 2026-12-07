@@ -144,11 +144,19 @@
           "named": true
         },
         {
+          "type": "heading_id",
+          "named": true
+        },
+        {
           "type": "image",
           "named": true
         },
         {
           "type": "inline_link",
+          "named": true
+        },
+        {
+          "type": "inline_zx_element",
           "named": true
         },
         {
@@ -225,6 +233,10 @@
           "named": true
         },
         {
+          "type": "code_span",
+          "named": true
+        },
+        {
           "type": "link_text_content",
           "named": true
         }
@@ -282,7 +294,7 @@
     "fields": {}
   },
   {
-    "type": "!",
+    "type": "![",
     "named": false
   },
   {
@@ -355,6 +367,14 @@
   },
   {
     "type": "emphasis_content",
+    "named": true
+  },
+  {
+    "type": "heading_id",
+    "named": true
+  },
+  {
+    "type": "inline_zx_element",
     "named": true
   },
   {

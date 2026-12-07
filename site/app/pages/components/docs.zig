@@ -29,7 +29,7 @@ fn onClick(args: []const js.Value) void {
     const ev: web.Event = .{ .h = args[0] };
     const target = ev.target() orelse return;
     defer target.deinit();
-    const anchor = target.as(web.Element).closest(".section-anchor") orelse return;
+    const anchor = target.as(web.Element).closest(".heading-anchor") orelse return;
     defer anchor.deinit();
     const href = anchor.as(web.HTMLAnchorElement).href(gpa) catch return;
     defer gpa.free(href);
