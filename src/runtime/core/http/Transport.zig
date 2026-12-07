@@ -10,10 +10,6 @@ const WebSocketMessage = @import("../websocket.zig").Message;
 userdata: ?*anyopaque = null,
 vtable: *const VTable = &failing_vtable,
 
-pub const Facade = struct {
-    http: Transport = .{},
-};
-
 pub const VTable = struct {
     reqText: *const fn (userdata: ?*anyopaque) ?[]const u8,
 

@@ -476,7 +476,7 @@ const Ws = struct {
     subscriber: Pipeline.PubSub.Subscriber,
 
     fn socket(self: *Ws) Pipeline.Socket {
-        return .{ ._internal = .{ .http = .{ .userdata = @ptrCast(self), .vtable = &vtable }, .attached = true } };
+        return .{ .transport = .{ .userdata = @ptrCast(self), .vtable = &vtable }, .attached = true };
     }
 
     fn writeRaw(self: *Ws, data: []const u8, op: std.http.Server.WebSocket.Opcode) !void {

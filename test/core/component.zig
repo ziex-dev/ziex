@@ -55,7 +55,7 @@ test "fn > contexted call" {
 
     // Owner id is stamped onto the ctx before invoke.
     const ctx: *zx.ComponentContext(LabelProps) = @ptrCast(@alignCast(@constCast(fn_comp.data.?)));
-    try testing.expectEqualStrings("owner-1", ctx._internal.component_id);
+    try testing.expectEqualStrings("owner-1", ctx.instance.id);
 }
 
 test "island > cmp builds hydrate_id + zxon props, ssr runs at render" {

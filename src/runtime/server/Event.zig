@@ -10,20 +10,21 @@ allocator: Allocator = undefined,
 arena: Allocator = undefined,
 io: @import("std").Io = undefined,
 
-_internal: Internal = .{},
+// The event call being served, managed by the dispatcher.
+dispatch: Dispatch = .{},
 
-pub const Internal = struct {
-    action_ref: u64 = 0,
+pub const Dispatch = struct {
+    ref: u64 = 0,
     payload: zx.EventHandler.Payload = .{},
-    state_ctx: ?*StateContext = null,
+    states: ?*StateContext = null,
 };
 
 pub fn init(action_ref: u64) Event {
-    return .{ ._internal = .{ .action_ref = action_ref } };
+    return .{ .dispatch = .{ .ref = action_ref } };
 }
 
 pub fn value(self: Event) ?[]const u8 {
-    return self._internal.payload.value;
+    return self.dispatch.payload.value;
 }
 
 /// Stateful server event - provides `state()` access to bound component state.
@@ -33,7 +34,7 @@ pub const Stateful = struct {
     /// Access the component's state (server-side).
     /// Must be called in the same order as `ctx.state()` in the render function.
     pub fn state(self: *Stateful, comptime T: type) core.StateHandle(T) {
-        return self.inner._internal.state_ctx.?.state(T);
+        return self.inner.dispatch.states.?.state(T);
     }
 
     pub fn value(self: Stateful) ?[]const u8 {

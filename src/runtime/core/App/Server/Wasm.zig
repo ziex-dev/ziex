@@ -206,7 +206,7 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
 
     const handlers = if (matched) |r| r.route else null;
     const socket: zx.websocket.Socket = if (handlers != null and handlers.?.socket != null)
-        .{ ._internal = .{ .http = ctx.http, .attached = true } }
+        .{ .transport = ctx.http, .attached = true }
     else
         .{};
 

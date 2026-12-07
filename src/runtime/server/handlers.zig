@@ -184,8 +184,8 @@ pub fn actionFn(comptime handler: anytype) ActionFn {
 
     if (params.len == 2) return &struct {
         fn w(ctx: *Action) void {
-            const sc = StateContext.init(ctx.arena, ctx._internal.inputs orelse &.{}) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            ctx.dispatch.states = sc;
             if (comptime arg == Action) h(ctx.*, sc) else h(ctx.data(arg), sc);
         }
     }.w;
@@ -197,8 +197,8 @@ pub fn actionFn(comptime handler: anytype) ActionFn {
     }.w;
     if (arg == *Action.Stateful) return &struct {
         fn w(ctx: *Action) void {
-            const sc = StateContext.init(ctx.arena, ctx._internal.inputs orelse &.{}) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            ctx.dispatch.states = sc;
             var sf = Action.Stateful{ .inner = ctx };
             h(&sf);
         }
@@ -223,8 +223,8 @@ pub fn eventFn(comptime handler: anytype) EventFn {
     }.w;
     return &struct {
         fn w(ctx: *Event) void {
-            const sc = StateContext.init(ctx.arena, ctx._internal.payload.states) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = StateContext.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
+            ctx.dispatch.states = sc;
             var sf = Event.Stateful{ .inner = ctx };
             h(&sf);
         }

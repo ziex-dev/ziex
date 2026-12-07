@@ -70,14 +70,14 @@ arena: std.mem.Allocator,
 // Under the request's `http.server` span; null outside a server request.
 trace: ?Telemetry.Trace = null,
 
-/// Internal backend transport carrier. All request reads delegate here.
-_internal: Transport.Facade = .{},
+/// Backend transport. All request reads delegate here.
+transport: Transport = .{},
 
 /// Returns the request body as text.
 ///
 /// MDN: [Request.text](https://developer.mozilla.org/en-US/docs/Web/API/Request/text)
 pub fn text(self: *const Request) ?[]const u8 {
-    return self._internal.http.reqText();
+    return self.transport.reqText();
 }
 
 pub fn json(self: *const Request, comptime T: type, opts: std.json.ParseOptions) !?T {
@@ -90,42 +90,42 @@ pub fn json(self: *const Request, comptime T: type, opts: std.json.ParseOptions)
 ///
 /// MDN: [Request.formData](https://developer.mozilla.org/en-US/docs/Web/API/Request/formData)
 pub fn formData(self: *const Request) FormDataModule {
-    return .{ ._internal = self._internal };
+    return .{ .transport = self.transport };
 }
 
 /// Returns the multipart form data of the request body.
 pub fn multiFormData(self: *const Request) MultiFormDataModule {
-    return .{ ._internal = self._internal };
+    return .{ .transport = self.transport };
 }
 
 /// The URLSearchParams interface defines utility methods to work with the query string of a URL.
 ///
 /// MDN: [URLSearchParams](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams)
 pub const UrlSearchParams = struct {
-    _internal: Transport.Facade = .{},
+    transport: Transport = .{},
 
     /// Returns the first value associated with the given search parameter.
     /// MDN: [URLSearchParams.get](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams/get)
     pub fn get(self: *const UrlSearchParams, name: []const u8) ?[]const u8 {
-        return self._internal.http.reqQueryGet(name);
+        return self.transport.reqQueryGet(name);
     }
 
     /// Returns a boolean indicating if the given parameter exists.
     ///
     /// MDN: [URLSearchParams.has](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams/has)
     pub fn has(self: *const UrlSearchParams, name: []const u8) bool {
-        return self._internal.http.reqQueryHas(name);
+        return self.transport.reqQueryHas(name);
     }
 };
 
 /// The Params interface provides utility methods to work with URL parameters.
 /// extracted from dynamic routes.
 pub const Params = struct {
-    _internal: Transport.Facade = .{},
+    transport: Transport = .{},
 
     /// Returns the value of a URL parameter by name.
     pub fn get(self: *const Params, name: []const u8) ?[]const u8 {
-        return self._internal.http.reqParam(name);
+        return self.transport.reqParam(name);
     }
 
     /// Returns a typed value of a URL parameter by name.
@@ -150,20 +150,20 @@ pub const Params = struct {
 ///
 /// MDN: [Headers](https://developer.mozilla.org/en-US/docs/Web/API/Headers)
 pub const Headers = struct {
-    _internal: Transport.Facade = .{},
+    transport: Transport = .{},
 
     /// Returns the values of a header with the given name.
     ///
     /// MDN: [Headers.get](https://developer.mozilla.org/en-US/docs/Web/API/Headers/get)
     pub fn get(self: *const Headers, name: []const u8) ?[]const u8 {
-        return self._internal.http.reqHeaderGet(name);
+        return self.transport.reqHeaderGet(name);
     }
 
     /// Returns a boolean stating whether a Headers object contains a certain header.
     ///
     /// MDN: [Headers.has](https://developer.mozilla.org/en-US/docs/Web/API/Headers/has)
     pub fn has(self: *const Headers, name: []const u8) bool {
-        return self._internal.http.reqHeaderHas(name);
+        return self.transport.reqHeaderHas(name);
     }
 };
 
@@ -177,7 +177,7 @@ pub const Init = struct {
     version: Version = .@"HTTP/1.1",
     arena: std.mem.Allocator,
     cookie_header: []const u8 = "",
-    http: Transport = .{},
+    transport: Transport = .{},
 };
 
 pub fn init(opts: Init) Request {
@@ -190,11 +190,11 @@ pub fn init(opts: Init) Request {
         .search = opts.search,
         .version = opts.version,
         .arena = opts.arena,
-        ._internal = .{ .http = opts.http },
-        .headers = .{ ._internal = .{ .http = opts.http } },
+        .transport = opts.transport,
+        .headers = .{ .transport = opts.transport },
         .cookies = .{ .header_value = opts.cookie_header },
-        .query = .{ ._internal = .{ .http = opts.http } },
-        .params = .{ ._internal = .{ .http = opts.http } },
+        .query = .{ .transport = opts.transport },
+        .params = .{ .transport = opts.transport },
     };
 }
 

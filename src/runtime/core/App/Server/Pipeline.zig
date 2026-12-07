@@ -520,7 +520,7 @@ pub fn proxyOf(proxy: Router.ProxyResult) AccessLog.Proxy {
 
 pub fn socket(h: zx.http.Transport, handlers: ?RouteHandlers) zx.websocket.Socket {
     if (handlers != null and handlers.?.socket != null) {
-        return .{ ._internal = .{ .http = h, .attached = true } };
+        return .{ .transport = h, .attached = true };
     }
     return .{};
 }

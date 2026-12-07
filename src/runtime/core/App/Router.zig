@@ -61,12 +61,12 @@ pub fn runProxies(
 ) ProxyResult {
     var ctx = zx.ProxyContext.init(req, res, arena, arena, io);
     var chain: zx.ProxyContext.Chain = .{ .handlers = proxies, .terminal = terminal };
-    ctx._internal.chain = &chain;
+    ctx.chain.runner = &chain;
     chain.run(&ctx);
     return .{
         .ran = proxies.len > 0,
         .aborted = ctx.isAborted(),
-        .state_ptr = ctx._internal.state_ptr,
+        .state_ptr = ctx.chain.state,
         .err = chain.err,
     };
 }
@@ -525,7 +525,7 @@ pub fn handle(comptime options: core_handler.Options, opts: HandleOptions) !Hand
 
         fn call(ptr: *anyopaque, ctx: *zx.ProxyContext) void {
             const self: *@This() = @ptrCast(@alignCast(ptr));
-            self.outcome = dispatch(options, self.opts.*, self.route, ctx._internal.state_ptr) catch |e| {
+            self.outcome = dispatch(options, self.opts.*, self.route, ctx.chain.state) catch |e| {
                 self.err = e;
                 return;
             };
@@ -534,7 +534,7 @@ pub fn handle(comptime options: core_handler.Options, opts: HandleOptions) !Hand
     var terminal: Terminal = .{ .opts = &opts, .route = matched_route };
     const proxy = runProxies(
         proxies,
-        .{ .ptr = &terminal, .call = &Terminal.call },
+        .{ .userdata = &terminal, .call = &Terminal.call },
         opts.request,
         opts.response,
         opts.arena,

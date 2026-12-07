@@ -16,7 +16,7 @@ const builtin = @import("builtin");
 const is_wasm = builtin.cpu.arch.isWasm();
 const is_browser = is_wasm and builtin.os.tag == .freestanding;
 
-const backend = if (is_browser)
+const impl = if (is_browser)
     @import("../../client/websocket.zig")
 else if (!is_wasm)
     @import("native.zig")
@@ -40,13 +40,10 @@ onmessage: ?MessageHandler = null,
 onerror: ?ErrorHandler = null,
 onclose: ?CloseHandler = null,
 
-_internal: Internal = .{},
-
-const Internal = struct {
-    user_data: ?*anyopaque = null,
-    protocols: []const []const u8 = &.{},
-    backend: backend.State = .{},
-};
+// Set by `connect`; read through `userData`.
+userdata: ?*anyopaque = null,
+protocols: []const []const u8 = &.{},
+backend: impl.State = .{},
 
 pub const ReadyState = enum { connecting, open, closing, closed };
 
@@ -68,7 +65,7 @@ pub const ConnectOptions = struct {
     /// Absolute `ws://`/`wss://`, or a page-relative path in the browser.
     url: []const u8,
     protocols: []const []const u8 = &.{},
-    user_data: ?*anyopaque = null,
+    userdata: ?*anyopaque = null,
 };
 
 pub const CloseOptions = struct {
@@ -122,7 +119,7 @@ pub const CloseHandler = *const fn (client: *Client, event: CloseEvent) void;
 
 pub fn deinit(client: *Client) void {
     client.closeUnchecked(.{});
-    backend.deinit(client);
+    impl.deinit(client);
     client.clearProtocol();
 }
 
@@ -133,15 +130,15 @@ pub fn connect(client: *Client, options: ConnectOptions) Error!void {
         .connecting, .open => return error.AlreadyConnected,
         .closing, .closed => {},
     }
-    backend.deinit(client);
+    impl.deinit(client);
     client.clearProtocol();
 
     client.url = options.url;
-    client._internal.user_data = options.user_data;
-    client._internal.protocols = options.protocols;
+    client.userdata = options.userdata;
+    client.protocols = options.protocols;
     client.ready_state = .connecting;
     errdefer client.ready_state = .closed;
-    try backend.connect(client);
+    try impl.connect(client);
 }
 
 pub fn send(client: *Client, message: Message) Error!void {
@@ -150,7 +147,7 @@ pub fn send(client: *Client, message: Message) Error!void {
         .connecting => return error.NotConnected,
         .closing, .closed => return error.ConnectionClosed,
     }
-    try backend.send(client, message);
+    try impl.send(client, message);
 }
 
 /// Starts the closing handshake; `onclose` fires when it completes.
@@ -169,9 +166,9 @@ pub fn isConnected(client: *const Client) bool {
     return client.ready_state == .open;
 }
 
-/// The `user_data` passed to `connect`, cast to `*T`.
+/// The `userdata` passed to `connect`, cast to `*T`.
 pub fn userData(client: *const Client, comptime T: type) ?*T {
-    const ptr = client._internal.user_data orelse return null;
+    const ptr = client.userdata orelse return null;
     return @ptrCast(@alignCast(ptr));
 }
 
@@ -181,7 +178,7 @@ fn closeUnchecked(client: *Client, options: CloseOptions) void {
         .closing, .closed => return,
     }
     client.ready_state = .closing;
-    backend.close(client, options);
+    impl.close(client, options);
 }
 
 fn clearProtocol(client: *Client) void {

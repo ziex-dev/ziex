@@ -23,13 +23,14 @@ headers: []const http.Header = &.{},
 info: types.Implementation = .{ .name = "ziex", .version = "0.0.0" },
 // Set when a call fails with `error.Rpc`; points into that call's arena.
 last_error: ?RpcError = null,
-_internal: Internal = .{},
+// Connection state, managed by the client.
+session: Session = .{},
 
-const Internal = struct {
+pub const Session = struct {
     http: ?http.Client = null,
-    session_id: ?[]u8 = null,
-    protocol_version: ?[]u8 = null,
-    next_id: i64 = 1,
+    id: ?[]u8 = null,
+    version: ?[]u8 = null,
+    next: i64 = 1,
 };
 
 pub const RpcError = struct {
@@ -46,14 +47,14 @@ pub const Error = http.Client.Error || error{
 };
 
 pub fn deinit(client: *Client) void {
-    if (client._internal.http) |*h| h.deinit();
-    if (client._internal.session_id) |s| client.allocator.free(s);
-    if (client._internal.protocol_version) |s| client.allocator.free(s);
-    client._internal = .{};
+    if (client.session.http) |*h| h.deinit();
+    if (client.session.id) |s| client.allocator.free(s);
+    if (client.session.version) |s| client.allocator.free(s);
+    client.session = .{};
 }
 
 pub fn sessionId(client: *const Client) ?[]const u8 {
-    return client._internal.session_id;
+    return client.session.id;
 }
 
 // Handshake: `initialize`, then `notifications/initialized`.
@@ -64,7 +65,7 @@ pub fn initialize(client: *Client, arena: std.mem.Allocator) Error!types.Initial
         .clientInfo = client.info,
     });
     const result = std.json.parseFromValueLeaky(types.InitializeResult, arena, value, types.parse_opts) catch return error.InvalidResponse;
-    try replace(client.allocator, &client._internal.protocol_version, result.protocol_version);
+    try replace(client.allocator, &client.session.version, result.protocol_version);
     try client.notify(arena, .notifications_initialized, null);
     return result;
 }
@@ -105,8 +106,8 @@ pub fn callTool(client: *Client, arena: std.mem.Allocator, name: []const u8, arg
 
 // Sends a request and returns its `result`. Pass `null` for no params.
 pub fn request(client: *Client, arena: std.mem.Allocator, comptime method: Method, params: anytype) Error!std.json.Value {
-    const id = client._internal.next_id;
-    client._internal.next_id += 1;
+    const id = client.session.next;
+    client.session.next += 1;
 
     const body = try encode(arena, id, method.toString(), params);
     const reply = try client.post(arena, body);
@@ -135,15 +136,15 @@ fn post(client: *Client, arena: std.mem.Allocator, body: []const u8) Error!Reply
         .{ .name = "content-type", .value = "application/json" },
         .{ .name = "accept", .value = "application/json, text/event-stream" },
     });
-    if (client._internal.session_id) |s| try headers.append(arena, .{ .name = "mcp-session-id", .value = s });
-    if (client._internal.protocol_version) |v| try headers.append(arena, .{ .name = "mcp-protocol-version", .value = v });
+    if (client.session.id) |s| try headers.append(arena, .{ .name = "mcp-session-id", .value = s });
+    if (client.session.version) |v| try headers.append(arena, .{ .name = "mcp-protocol-version", .value = v });
     try headers.appendSlice(arena, client.headers);
 
-    if (client._internal.http == null) client._internal.http = .{ .io = client.io, .allocator = client.allocator };
-    const res = try client._internal.http.?.fetch(.{ .url = client.url, .method = .POST, .headers = headers.items, .payload = body });
+    if (client.session.http == null) client.session.http = .{ .io = client.io, .allocator = client.allocator };
+    const res = try client.session.http.?.fetch(.{ .url = client.url, .method = .POST, .headers = headers.items, .payload = body });
     defer res.deinit(client.allocator);
 
-    if (res.header("mcp-session-id")) |s| try replace(client.allocator, &client._internal.session_id, s);
+    if (res.header("mcp-session-id")) |s| try replace(client.allocator, &client.session.id, s);
 
     switch (res.status) {
         .unauthorized, .forbidden => return error.Unauthorized,

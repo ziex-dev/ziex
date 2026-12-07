@@ -310,7 +310,7 @@ pub fn clientS(comptime handler: anytype, component_id: *const []const u8) Self 
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
             var id_buf: [256]u8 = undefined;
             var e = event;
-            e._internal.component_id = copyId(&id_buf, ctx);
+            e.source.id = copyId(&id_buf, ctx);
             var sf = zx.client.Event.Stateful{ .inner = &e };
             handler(&sf);
         }
@@ -396,7 +396,7 @@ pub fn actionClientStateful(comptime handler: anytype, component_id: *const []co
             event.preventDefault();
             var id_buf: [256]u8 = undefined;
             var action_ctx = zx.client.Action.fromEvent(event, getGlobalAllocator());
-            action_ctx._internal.component_id = copyId(&id_buf, ctx);
+            action_ctx.source.id = copyId(&id_buf, ctx);
             var sf = zx.client.Action.Stateful{ .inner = &action_ctx };
             handler(&sf);
         }
@@ -413,8 +413,8 @@ pub fn actionStateful(
 ) Self {
     const ActionWrap = struct {
         fn wrap(ctx: *zx.server.Action) void {
-            const sc = zx.StateContext.init(ctx.arena, ctx._internal.inputs orelse &.{}) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = zx.StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            ctx.dispatch.states = sc;
             var sf = zx.server.Action.Stateful{ .inner = ctx };
             handler(&sf);
         }
@@ -480,8 +480,8 @@ fn makeServerWrap(
 ) fn (*zx.server.Event) void {
     return struct {
         fn wrap(ctx: *zx.server.Event) void {
-            const sc = zx.StateContext.init(ctx.arena, ctx._internal.payload.states) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = zx.StateContext.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
+            ctx.dispatch.states = sc;
             call(ctx, sc, handler);
         }
     }.wrap;

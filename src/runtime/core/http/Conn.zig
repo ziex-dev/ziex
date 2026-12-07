@@ -71,14 +71,14 @@ pub fn request(self: *Conn, method: Request.Method, pathname: []const u8, url: [
         .search = self.search,
         .arena = self.allocator,
         .cookie_header = self.cookie_header,
-        .http = self.http(),
+        .transport = self.http(),
     });
 }
 
 pub fn response(self: *Conn) Response {
     return .init(.{
         .arena = self.allocator,
-        .http = self.http(),
+        .transport = self.http(),
     });
 }
 

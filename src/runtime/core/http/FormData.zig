@@ -9,17 +9,17 @@ pub const Entry = struct {
     value: []const u8,
 };
 
-/// Internal backend transport carrier. All reads delegate here.
-_internal: Transport.Facade = .{},
+/// Backend transport. All reads delegate here.
+transport: Transport = .{},
 
 /// Returns the first value associated with a given key from within a FormData object.
 pub fn get(self: *const FormData, name: []const u8) ?[]const u8 {
-    return self._internal.http.reqFormGet(name);
+    return self.transport.reqFormGet(name);
 }
 
 /// Returns whether a FormData object contains a certain key.
 pub fn has(self: *const FormData, name: []const u8) bool {
-    return self._internal.http.reqFormHas(name);
+    return self.transport.reqFormHas(name);
 }
 
 /// Iterator for FormData entries backed by parallel key/value arrays.

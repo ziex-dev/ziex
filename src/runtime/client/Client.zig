@@ -96,10 +96,10 @@ pub const ComponentMeta = struct {
                     ctx.children = null;
 
                     // Reset hook slots for stable order across renders.
-                    if (@hasField(CtxType, "_internal")) {
-                        ctx._internal = .{
-                            .component_id = current_render_id,
-                            .state_idx = 0,
+                    if (@hasField(CtxType, "instance")) {
+                        ctx.instance = .{
+                            .id = current_render_id,
+                            .states = 0,
                         };
                     }
 

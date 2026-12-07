@@ -28,7 +28,9 @@ pub const error_context = fields(zx.ErrorContext, .{
     .err = "The error returned by the page or route handler.",
 });
 pub const route_context = fields(zx.RouteContext, .{});
-pub const proxy_context = fields(zx.ProxyContext, .{});
+pub const proxy_context = fields(zx.ProxyContext, .{
+    .chain = "Abort flag, shared state and chain runner. Managed by the router; use `next()`, `abort()` and `state()` instead.",
+});
 pub const socket_context = fields(zx.SocketContext(void), .{
     .message = "The received message: `.text` or `.binary`.",
     .data = "The value passed to `ctx.socket.upgrade(data)`. Use `zx.SocketContext(T)` to type it.",
@@ -38,6 +40,7 @@ pub const component_context = fields(zx.ComponentContext(Props), .{
     .props = "The component's props (`void` when there are none).",
     .allocator = "Allocator for this render. On the server it is the request arena, so it is freed after the response.",
     .children = "Content passed between the component's tags, or null.",
+    .instance = "This instance's id and hook counters. Managed by the renderer; don't write to it.",
 });
 
 pub const page_options = fields(zx.PageOptions, .{

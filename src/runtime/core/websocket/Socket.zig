@@ -16,12 +16,9 @@ const std = @import("std");
 const Transport = @import("../http/Transport.zig");
 const Message = @import("Client.zig").Message;
 
-_internal: Internal = .{},
-
-pub const Internal = struct {
-    http: Transport = .{},
-    attached: bool = false,
-};
+transport: Transport = .{},
+// False until a backend attaches; every call is then a no-op.
+attached: bool = false,
 
 pub const Options = struct {
     /// When true, `publish` also sends the message to the sender.
@@ -31,11 +28,11 @@ pub const Options = struct {
 /// Completes the upgrade. `data` is copied and handed to the `Socket*`
 /// handlers as `ctx.data`.
 pub fn upgrade(socket: Socket, data: anytype) !void {
-    if (!socket._internal.attached) return;
+    if (!socket.attached) return;
     if (@TypeOf(data) == void) {
-        try socket._internal.http.wsUpgrade(null);
+        try socket.transport.wsUpgrade(null);
     } else {
-        try socket._internal.http.wsUpgrade(std.mem.asBytes(&data));
+        try socket.transport.wsUpgrade(std.mem.asBytes(&data));
     }
 }
 
@@ -45,22 +42,22 @@ pub fn upgrade(socket: Socket, data: anytype) !void {
 /// try ctx.socket.send(.{ .text = "Hello!" });
 /// ```
 pub fn send(socket: Socket, message: Message) !void {
-    if (!socket._internal.attached) return;
-    try socket._internal.http.wsSend(message);
+    if (!socket.attached) return;
+    try socket.transport.wsSend(message);
 }
 
 pub fn read(socket: Socket) ?Message {
-    if (!socket._internal.attached) return null;
-    return socket._internal.http.wsRead();
+    if (!socket.attached) return null;
+    return socket.transport.wsRead();
 }
 
 pub fn close(socket: Socket) void {
-    if (!socket._internal.attached) return;
-    socket._internal.http.wsClose();
+    if (!socket.attached) return;
+    socket.transport.wsClose();
 }
 
 pub fn isUpgraded(socket: Socket) bool {
-    return socket._internal.attached;
+    return socket.attached;
 }
 
 /// Subscribes to `topic`; many sockets can share one.
@@ -69,13 +66,13 @@ pub fn isUpgraded(socket: Socket) bool {
 /// ctx.socket.subscribe("chat-room");
 /// ```
 pub fn subscribe(socket: Socket, topic: []const u8) void {
-    if (!socket._internal.attached) return;
-    socket._internal.http.wsSubscribe(topic);
+    if (!socket.attached) return;
+    socket.transport.wsSubscribe(topic);
 }
 
 pub fn unsubscribe(socket: Socket, topic: []const u8) void {
-    if (!socket._internal.attached) return;
-    socket._internal.http.wsUnsubscribe(topic);
+    if (!socket.attached) return;
+    socket.transport.wsUnsubscribe(topic);
 }
 
 /// Sends `message` to every subscriber of `topic` except this socket (see
@@ -85,19 +82,19 @@ pub fn unsubscribe(socket: Socket, topic: []const u8) void {
 /// const sent = ctx.socket.publish("chat-room", "Hello everyone!");
 /// ```
 pub fn publish(socket: Socket, topic: []const u8, message: []const u8) usize {
-    if (!socket._internal.attached) return 0;
-    return socket._internal.http.wsPublish(topic, message);
+    if (!socket.attached) return 0;
+    return socket.transport.wsPublish(topic, message);
 }
 
 pub fn isSubscribed(socket: Socket, topic: []const u8) bool {
-    if (!socket._internal.attached) return false;
-    return socket._internal.http.wsIsSubscribed(topic);
+    if (!socket.attached) return false;
+    return socket.transport.wsIsSubscribed(topic);
 }
 
 /// ```zig
 /// ctx.socket.configure(.{ .publish_to_self = true });
 /// ```
 pub fn configure(socket: Socket, options: Options) void {
-    if (!socket._internal.attached) return;
-    socket._internal.http.wsSetPublishToSelf(options.publish_to_self);
+    if (!socket.attached) return;
+    socket.transport.wsSetPublishToSelf(options.publish_to_self);
 }

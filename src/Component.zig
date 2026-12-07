@@ -113,7 +113,7 @@ pub const Component = union(enum) {
                 ctx.allocator = allocator;
                 // The browser's only `Io`; on the server the render's `Io` replaces `failing`.
                 ctx.io = if (comptime zx.platform.role == .client) zx.Io.Web.io() else std.Io.failing;
-                if (@hasField(CtxType, "_internal")) ctx._internal = .{};
+                if (@hasField(CtxType, "instance")) ctx.instance = .{};
                 ctx.children = if (@hasField(@TypeOf(props), "children")) props.children else null;
                 if (@hasField(CtxType, "props")) {
                     const PropsFieldType = @FieldType(CtxType, "props");
@@ -179,15 +179,15 @@ pub const Component = union(enum) {
                         const CtxType = @typeInfo(FirstPropType).pointer.child;
                         const ctx_ptr: *CtxType = @ptrCast(@alignCast(@constCast(erased orelse @panic("ctx is null"))));
                         // Reset slot counters on every call so hooks run in stable order.
-                        if (@hasField(CtxType, "_internal")) {
-                            ctx_ptr._internal.state_idx = 0;
-                            if (@hasField(@FieldType(CtxType, "_internal"), "action_idx")) ctx_ptr._internal.action_idx = 0;
+                        if (@hasField(CtxType, "instance")) {
+                            ctx_ptr.instance.states = 0;
+                            if (@hasField(@FieldType(CtxType, "instance"), "actions")) ctx_ptr.instance.actions = 0;
                             if (owner_id) |oid| {
                                 // Valid only during the call; `bind` copies it when needed.
-                                ctx_ptr._internal.component_id = oid;
-                                if (@hasField(@FieldType(CtxType, "_internal"), "id_owned")) ctx_ptr._internal.id_owned = false;
+                                ctx_ptr.instance.id = oid;
+                                if (@hasField(@FieldType(CtxType, "instance"), "owned")) ctx_ptr.instance.owned = false;
                             }
-                            if (@hasField(@FieldType(CtxType, "_internal"), "section")) ctx_ptr._internal.section = section;
+                            if (@hasField(@FieldType(CtxType, "instance"), "section")) ctx_ptr.instance.section = section;
                         }
                         if (io) |i| ctx_ptr.io = i;
                         return normalize(func(ctx_ptr));

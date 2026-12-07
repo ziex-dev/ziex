@@ -24,12 +24,12 @@ pub const Entry = struct {
     value: Value,
 };
 
-/// Internal backend transport carrier. All reads delegate here.
-_internal: Transport.Facade = .{},
+/// Backend transport. All reads delegate here.
+transport: Transport = .{},
 
 /// Returns the first value associated with a given key from within a MultiFormData object.
 pub fn get(self: *const MultiFormData, name: []const u8) ?Value {
-    return self._internal.http.reqMultiGet(name);
+    return self.transport.reqMultiGet(name);
 }
 
 /// Returns the first string value associated with a given key.
@@ -42,12 +42,12 @@ pub fn getValue(self: *const MultiFormData, name: []const u8) ?[]const u8 {
 
 /// Returns an array of all the values associated with a given key from within a MultiFormData.
 pub fn getAll(self: *const MultiFormData, name: []const u8, allocator: std.mem.Allocator) ?[]const Value {
-    return self._internal.http.reqMultiGetAll(name, allocator);
+    return self.transport.reqMultiGetAll(name, allocator);
 }
 
 /// Returns whether a MultiFormData object contains a certain key.
 pub fn has(self: *const MultiFormData, name: []const u8) bool {
-    return self._internal.http.reqMultiHas(name);
+    return self.transport.reqMultiHas(name);
 }
 
 /// Iterator for MultiFormData entries backed by parallel key/value arrays.

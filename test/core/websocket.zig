@@ -108,7 +108,7 @@ fn echo(backend: Backend) !void {
     var ws: Client = .{ .io = io, .allocator = gpa, .onmessage = &Recorder.onMessage, .onclose = &Recorder.onClose };
     defer ws.deinit();
 
-    try ws.connect(.{ .url = url, .user_data = &recorder });
+    try ws.connect(.{ .url = url, .userdata = &recorder });
     try std.testing.expect(ws.isConnected());
 
     // Larger than 125 bytes, so it takes the 16-bit length form.
@@ -171,7 +171,7 @@ fn large(backend: Backend) !void {
     var ws: Client = .{ .io = io, .allocator = gpa, .onmessage = &Large.onMessage };
     defer ws.deinit();
 
-    try ws.connect(.{ .url = url, .user_data = &state });
+    try ws.connect(.{ .url = url, .userdata = &state });
     try ws.send(.{ .text = "big" });
     try state.done.waitTimeout(io, after(10_000));
     try std.testing.expectEqual(8 * 1024 * 1024, state.len);
