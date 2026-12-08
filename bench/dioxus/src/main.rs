@@ -11,8 +11,8 @@ enum Route {
     #[route("/ssr-performance-showdown")]
     SsrPerformanceShowdown { },
 
-    #[route("/ssr")]
-    Ssr { },
+    #[route("/ssr?:n")]
+    Ssr { n: u32 },
 }
 
 fn main() {
@@ -122,13 +122,20 @@ fn SsrPerformanceShowdown() -> Element {
 
 
 #[component]
-fn Ssr() -> Element {
-    let items: Vec<u32> = (0..50).map(|_| 1).collect();
+fn Ssr(n: u32) -> Element {
+    let items = [n; 50];
     rsx! {
         main {
             for (i, v) in items.into_iter().enumerate() {
-                div { "SSR {v}-{i}" }
+                Item { v, i }
             }
         }
+    }
+}
+
+#[component]
+fn Item(v: u32, i: usize) -> Element {
+    rsx! {
+        div { "SSR {v}-{i}" }
     }
 }

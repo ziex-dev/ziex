@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim AS build
+FROM debian:trixie-slim AS build
 
 # Setup Zig
 ARG ZIG_VER=0.15.2
@@ -16,10 +16,10 @@ COPY build.zig build.zig.zon ./
 RUN zig build --fetch
 
 COPY src/ ./src/
-RUN zig build -Doptimize=ReleaseFast -Dcpu=baseline
+RUN zig build -Doptimize=ReleaseFast -Dcpu=baseline -Dstrip
 
 # Run the app
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /build/zig-out/bin/jetzig-demo /app/jetzig-demo

@@ -1,9 +1,28 @@
 use leptos::prelude::*;
-use leptos_meta::{provide_meta_context};
+use leptos_meta::{provide_meta_context, MetaTags};
 use leptos_router::{
     components::{Route, Router, Routes},
+    hooks::use_query_map,
     StaticSegment,
 };
+
+pub fn shell(options: LeptosOptions) -> impl IntoView {
+    view! {
+        <!DOCTYPE html>
+        <html lang="en">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <AutoReload options=options.clone() />
+                <HydrationScripts options/>
+                <MetaTags/>
+            </head>
+            <body>
+                <App/>
+            </body>
+        </html>
+    }
+}
 
 #[component]
 pub fn App() -> impl IntoView {
@@ -11,7 +30,7 @@ pub fn App() -> impl IntoView {
 
     view! {
         <Router>
-            <Routes fallback=move || "Not found.">
+            <Routes fallback=|| "Page not found.".into_view()>
                 <Route path=StaticSegment("") view=HomePage/>
                 <Route path=StaticSegment("ssr") view=SsrPage/>
                 <Route path=StaticSegment("ssr-performance-showdown") view=SsrPerformanceShowdown/>
@@ -23,19 +42,25 @@ pub fn App() -> impl IntoView {
 /// Renders the SSR page of your application.
 #[component]
 fn SsrPage() -> impl IntoView {
-    let items: Vec<u32> = (0..50).map(|_| 1).collect();
+    let n: u32 = use_query_map()
+        .with_untracked(|q| q.get_str("n").and_then(|s| s.parse().ok()))
+        .unwrap_or(0);
+    let items = [n; 50];
 
     view! {
         <main>
             {items
                 .into_iter()
                 .enumerate()
-                .map(|(i, v)| {
-                    view! { <div>"SSR " {v} "-" {i}</div> }
-                })
+                .map(|(i, v)| view! { <Item v=v i=i /> })
                 .collect_view()}
         </main>
     }
+}
+
+#[component]
+fn Item(v: u32, i: usize) -> impl IntoView {
+    view! { <div>"SSR " {v} "-" {i}</div> }
 }
 
 /// Renders the home page of your application.

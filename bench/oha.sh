@@ -31,6 +31,14 @@ RUNS=$(zon_field runs) || exit 1
 ENDPOINT=$(zon_field endpoint) || exit 1
 RESULTS_FILE="result.csv"
 
+# Counter values all have the same digit count (e.g. 10000..12999 for 3000
+# requests), so every response from a framework has the same size.
+N_BASE=$((10 ** ${#REQUESTS}))
+
+# oha sends `Accept-Encoding: gzip, ...` by default; the benchmark measures rendering,
+# so ask every framework for uncompressed responses.
+OHA_FLAGS="--disable-compression"
+
 HOST_PREFIX="http://"
 HOST_SUFFIX=""
 
@@ -126,6 +134,31 @@ else
     mv "$tmpfile" "$RESULTS_FILE"
 fi
 
+# ─── Verify ──────────────────────────────────────────
+# Fetches one page through `oha --debug` and checks it rendered all 50 items
+# with the requested value: "SSR <n>-0" .. "SSR <n>-49". Hydration markers
+# (<!-- -->, <!>) that frameworks put between text nodes are stripped first.
+verify() {
+    local name=$1 url=$2
+    local n=$(( N_BASE + (RANDOM * 32768 + RANDOM) % REQUESTS ))
+
+    echo -ne "  Verifying ?n=$n..."
+    local body
+    body=$(oha $OHA_FLAGS --debug "$url?n=$n" 2>&1 | sed -E 's/<!--[^>]*-->//g; s/<!>//g')
+
+    local got expected
+    got=$(grep -oE "SSR $n-[0-9]+" <<< "$body" | sort -u)
+    expected=$(seq 0 49 | sed "s/^/SSR $n-/" | sort -u)
+
+    if ! grep -qE "status: 200" <<< "$body" || [ "$got" != "$expected" ]; then
+        echo -e " ${RED}✗${NC}"
+        echo -e "  ${RED}expected 50 items \"SSR $n-0..49\", got $(grep -c . <<< "$got")${NC}"
+        grep -E "status:|body:" <<< "$body" | cut -c1-300 | sed 's/^/    /'
+        return 1
+    fi
+    echo -e " ${GREEN}✓${NC}"
+}
+
 # ─── Benchmark ───────────────────────────────────────
 benchmark() {
     local name=$1
@@ -135,13 +168,28 @@ benchmark() {
 
     echo -e "${BOLD}▸ $label${NC} ${DIM}($name:$port)${NC}"
 
+    # oha has no counter mode; it picks a random line per request, so every
+    # request carries a counter value that the page must render.
+    local urls="/tmp/${name}_urls.txt"
+    seq $N_BASE $((N_BASE + REQUESTS - 1)) | sed "s|^|$url?n=|" > "$urls"
+
+    verify "$name" "$url" || return 1
+
     # Benchmark runs
     echo -ne "  Benchmarking ×${RUNS}..."
 
     local total_rps=0 total_p50=0 total_p99=0
 
     for run in $(seq 1 $RUNS); do
-        oha -n $REQUESTS -c $CONCURRENCY "$url" --no-tui > "/tmp/${name}_oha_${run}.txt" 2>&1
+        local out="/tmp/${name}_oha_${run}.txt"
+        oha $OHA_FLAGS -n $REQUESTS -c $CONCURRENCY --urls-from-file "$urls" --no-tui > "$out" 2>&1
+
+        if ! grep -qE "^\s*\[200\] $REQUESTS responses" "$out" || grep -q "Error distribution" "$out"; then
+            echo -e " ${RED}✗${NC}"
+            echo -e "  ${RED}run $run: expected $REQUESTS × 200 responses${NC}"
+            sed -n '/Status code distribution/,$p' "$out" | sed 's/^/    /'
+            return 1
+        fi
 
         local rps p50 p99
         rps=$(grep "Requests/sec" "/tmp/${name}_oha_${run}.txt" | awk '{print $2}')
@@ -169,8 +217,9 @@ benchmark() {
     echo "$name,$avg_rps,$avg_p50,$avg_p99" >> "$RESULTS_FILE"
 }
 
+failed=""
 for fw in $FRAMEWORKS; do
-    benchmark "$fw"
+    benchmark "$fw" || failed="$failed $fw"
 done
 
 # ─── Generate bench.zon ─────────────────────────────
@@ -193,3 +242,5 @@ if [ "$QUIET" = false ]; then
     echo -e "  ${DIM}${REQUESTS} req × ${CONCURRENCY} conn × ${RUNS} runs${NC}"
     echo ""
 fi
+
+[ -z "$failed" ] || die "verification failed:$failed"

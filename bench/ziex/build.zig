@@ -4,6 +4,7 @@ const ziex = @import("ziex");
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const strip = b.option(bool, "strip", "Strip debug info and symbols");
 
     const app_exe = b.addExecutable(.{
         .name = "ziex_app",
@@ -11,6 +12,7 @@ pub fn build(b: *std.Build) !void {
             .root_source_file = b.path("app/main.zig"),
             .target = target,
             .optimize = optimize,
+            .strip = strip,
             .imports = &.{},
         }),
     });
