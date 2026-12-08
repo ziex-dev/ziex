@@ -51,7 +51,6 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
                 .io = io,
             },
             else => {
-
                 const State = struct {
                     io: std.Io,
                     config: Config,
@@ -245,6 +244,7 @@ var db: zx.Db = undefined;
 
 var kv_fs: zx.Kv.Fs = undefined;
 var cache_fs: zx.Kv.Fs = undefined;
+var cache_on_kv = false;
 
 const AiProvider = if (app_opts.feat_ai_server) std.meta.stringToEnum(zx.Ai.Provider, app_opts.ai_provider).?.Type() else void;
 var ai_provider: AiProvider = undefined;
@@ -364,6 +364,13 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
             } else if (comptime wasm_kv_enabled) {
                 var kv_wasm = zx.Kv.Wasm{};
                 zx.kv = kv_wasm.kv();
+            }
+
+            // Feature ==> zx.cache (`@caching`): memory in front of `zx.kv`.
+            if (comptime app_opts.feat_cache_server and os == .wasi and wasm_kv_enabled) {
+                cache = try zx.Cache.init(alloc, io, zx.kv, .{ .max_size = cfg.cache.max_size });
+                zx.cache = cache;
+                cache_on_kv = true;
             }
 
             // Feature ==> zx.ai
@@ -684,6 +691,10 @@ fn freeResolved(alloc: std.mem.Allocator) void {
         if (resolved.cache_subdir) |s| {
             zx.cache.deinit();
             alloc.free(s);
+        } else if (cache_on_kv) {
+            zx.cache.deinit();
+            zx.cache = .failing;
+            cache_on_kv = false;
         }
     }
 

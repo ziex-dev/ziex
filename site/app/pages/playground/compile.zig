@@ -1,6 +1,3 @@
-//! Turns a playground app into wasm, under the WASI host in `wasi.zig`: `zx transpile`
-//! makes the Zig, then `zig build-exe` the server and the client, one after the other.
-//! One build at a time keeps Safari from running out of fast wasm memories.
 const std = @import("std");
 const zx = @import("zx");
 const js = zx.client.js;
@@ -115,15 +112,16 @@ fn mergeGenerated(src: *Node, dst: *Node) !void {
 
 fn appArgs(comptime side: Side) []const []const u8 {
     const common = .{
-        "zig",                 "build-exe",            "-target",                     if (side == .ssr) "wasm32-wasi" else "wasm32-freestanding",
-        "-O",                  "ReleaseSmall",         "--dep",                       "zx",
-        "-Mroot=app/main.zig", "--dep",                "zx_info",                     "--dep",
-        "app",                 "--dep",                "app_opts",                    "--dep",
-        "manifest",            "-Mzx=zx/src/root.zig", "-Mzx_info=stubs/zx_info.zig", "--dep",
-        "zx",                  "-Mapp=app/app.zig",    "-Mapp_opts=stubs/app_opts.zig", "-Mmanifest=stubs/manifest.zon",
-        "--name",              if (side == .ssr) "ziex_ssr" else "ziex_client",
-        "libcompiler_rt.a",    "-fno-compiler-rt",     "--export-memory",             "-rdynamic",
+        "zig",                 "build-exe",                                     "-target",                       if (side == .ssr) "wasm32-wasi" else "wasm32-freestanding",
+        "-O",                  "ReleaseSmall",                                  "--dep",                         "zx",
+        "-Mroot=app/main.zig", "--dep",                                         "zx_info",                       "--dep",
+        "app",                 "--dep",                                         "app_opts",                      "--dep",
+        "manifest",            "-Mzx=zx/src/root.zig",                          "-Mzx_info=stubs/zx_info.zig",   "--dep",
+        "zx",                  "-Mapp=app/app.zig",                             "-Mapp_opts=stubs/app_opts.zig", "-Mmanifest=stubs/manifest.zon",
+        "--name",              if (side == .ssr) "ziex_ssr" else "ziex_client", "libcompiler_rt.a",              "-fno-compiler-rt",
+        "--export-memory",     "-rdynamic",
     };
+    // The server's `__stack_pointer` export is added by `worker.zig`: zig.wasm's linker can't.
     const all = comptime if (side == .client) common ++ .{ "-fno-entry", "--stack", "524288", "--max-memory=16777216" } else common;
     const arr: [all.len][]const u8 = all;
     return &arr;

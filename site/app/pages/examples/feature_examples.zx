@@ -114,14 +114,14 @@ fn parseOnce(n: *u32) !u32 {
 
 // --- Caching: component ---
 pub fn CacheComponent(
-    ctx: zx.ComponentContext(void),
+    ctx: *zx.ComponentContext(void),
 ) !zx.Component {
     return (
         <Slow @allocator={ctx.allocator} @caching="10s" />
     );
 }
 
-fn Slow(ctx: zx.ComponentContext(void)) !zx.Component {
+fn Slow(ctx: *zx.ComponentContext(void)) !zx.Component {
     try ctx.io.sleep(.fromSeconds(2), .awake);
     return (<div @allocator={ctx.allocator}>Slow</div>);
 }

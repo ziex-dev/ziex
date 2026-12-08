@@ -1,8 +1,3 @@
-//! The playground's server, in its own Web Worker (`zx.worker`). Builds the app's server
-//! and client wasm (see `compile.zig`), then serves
-//! requests with it under the WASI host in `wasi.zig`. The server is a plain WASI build
-//! (`app.server.wasi = .stdio`): the request goes in as argv and stdin, the response
-//! comes back on stdout, and its data (`zx.kv`) lives in its directory, kept in OPFS.
 const std = @import("std");
 const zx = @import("zx");
 const js = zx.client.js;
@@ -12,7 +7,6 @@ const assets = @import("assets.zig");
 const compile = @import("compile.zig");
 const versions = @import("playground_assets");
 
-const Node = wasi.Node;
 const gpa = zx.allocator;
 
 pub const File = tpl.File;
@@ -68,36 +62,31 @@ pub fn build(a: std.mem.Allocator, files: []const File, project: []const u8) !Bu
 /// Answers one request with the current build. `project` picks the data directory.
 pub fn serve(a: std.mem.Allocator, project: []const u8, req: Request) !Served {
     const server = current orelse return .{ .ok = false, .log = "Run the app first\n" };
+    const sandbox = loadSandbox() catch |err| return .{ .ok = false, .log = try a.print("Couldn't load the server runtime ({t})\n", .{err}) };
     const path = if (req.path.len == 0) "/" else req.path;
-    const q = std.mem.findScalar(u8, path, '?');
+    const url = try a.print("https://playground.local{s}", .{path});
+    const kv_dir = if (validProject(project)) try std.mem.concat(a, u8, &.{ try dataPath(a, project), "/kv" }) else "";
 
-    var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(a, &.{
-        "ziex_ssr.wasm",
-        "--pathname",
-        path[0 .. q orelse path.len],
-        "--method",
-        req.method,
-        "--search",
-        if (q) |i| path[i..] else "",
-        "--url",
-        try a.print("https://playground.local{s}", .{path}),
-    });
-    var lines = std.mem.splitScalar(u8, req.headers, '\n');
-    while (lines.next()) |line| {
-        const header = std.mem.trim(u8, line, &std.ascii.whitespace);
-        if (std.mem.findScalar(u8, header, ':') != null) try argv.appendSlice(a, &.{ "--header", header });
+    const pending = sandbox.call(js.Value, "serve", .{
+        server.ssr, js.string(req.method), js.string(url), js.string(req.headers), js.bytes(req.body), js.string(kv_dir),
+    }) catch return .{ .ok = false, .log = "The server crashed\n" };
+    const value = js.awaitValue(pending) catch return .{ .ok = false, .log = "The server crashed\n" };
+    const res: js.Object = .{ .value = value };
+    defer res.deinit();
+
+    const log = try res.getAlloc(js.String, a, "log");
+    if (try res.getAlloc(?js.String, a, "error")) |err| {
+        return .{ .ok = false, .log = try a.print("{s}The server crashed: {s}\n", .{ log, err }) };
     }
-
-    const data = try dataDir(a, project);
-    var p = try wasi.Process.init(argv.items, &.{.{ .name = ".", .dir = data }});
-    defer p.deinit();
-    p.stdin = req.body;
-    const ran = try wasi.run(&p, server.ssr, .{});
-    storeData(a, project, data);
-    const log = try a.dupe(u8, p.stderr());
-    if (!ran) return .{ .ok = false, .log = try std.mem.concat(a, u8, &.{ log, "The server crashed\n" }) };
-    return parseResponse(a, p.stdout(), log) catch .{ .ok = false, .log = try std.mem.concat(a, u8, &.{ log, "The server sent no response\n" }) };
+    const body = try res.get(js.Value, "body");
+    defer body.deinit();
+    return .{
+        .ok = true,
+        .log = log,
+        .status = try res.get(u16, "status"),
+        .headers = try res.getAlloc(js.String, a, "headers"),
+        .body = try body.bytesAlloc(a),
+    };
 }
 
 /// Downloads the compilers now, so the first Run doesn't wait for them.
@@ -128,90 +117,28 @@ pub fn clearCache(a: std.mem.Allocator) void {
 var current: ?struct { key: u64, ssr: js.Value } = null;
 
 fn activate(key: u64, ssr: []const u8) !void {
-    const module = try wasi.compile(ssr);
+    const patched = try wasi.exportStackPointer(ssr);
+    defer if (patched.ptr != ssr.ptr) gpa.free(patched);
+    const module = try wasi.compile(patched);
     if (current) |c| c.ssr.deinit();
     current = .{ .key = key, .ssr = module };
 }
 
-/// `HTTP/1.1 <status> <reason>`, header lines, a blank line, then the body.
-fn parseResponse(a: std.mem.Allocator, raw: []const u8, log: []const u8) !Served {
-    const head_end = std.mem.find(u8, raw, "\r\n\r\n") orelse return error.InvalidResponse;
-    var lines = std.mem.splitSequence(u8, raw[0..head_end], "\r\n");
-    const status_line = lines.next() orelse return error.InvalidResponse;
-    var parts = std.mem.splitScalar(u8, status_line, ' ');
-    _ = parts.next();
-    const status = std.fmt.parseInt(u16, parts.next() orelse return error.InvalidResponse, 10) catch return error.InvalidResponse;
-    var headers: std.ArrayList(u8) = .empty;
-    while (lines.next()) |line| try headers.print(a, "{s}\n", .{line});
-    return .{ .ok = true, .log = log, .status = status, .headers = headers.items, .body = try a.dupe(u8, raw[head_end + 4 ..]) };
+// `globalThis.__zx_sandbox`, from `importScripts` on first use.
+var sandbox_obj: ?js.Object = null;
+
+fn loadSandbox() !js.Object {
+    if (sandbox_obj) |s| return s;
+    const origin = try assets.originAlloc();
+    defer gpa.free(origin);
+    const url = try std.mem.concat(gpa, u8, &.{ origin, assets.sandbox_js });
+    defer gpa.free(url);
+    try js.global.call(void, "importScripts", .{js.string(url)});
+    sandbox_obj = try js.global.get(js.Object, "__zx_sandbox");
+    return sandbox_obj.?;
 }
 
-// --- App data: a directory per project, kept in OPFS (`playground/projects/<id>/data`) ---
-
-// Loaded on a project's first request; the empty id (no persistence) stays in memory.
-var data_dirs: std.array_hash_map.String(*Node) = .empty;
-
-fn dataDir(a: std.mem.Allocator, project: []const u8) !*Node {
-    if (data_dirs.get(project)) |d| return d;
-    const root = try Node.newDir(gpa);
-    if (validProject(project)) loadTree(a, root, try dataPath(a, project));
-    try data_dirs.put(gpa, try gpa.dupe(u8, project), root);
-    return root;
-}
-
-fn loadTree(a: std.mem.Allocator, node: *Node, path: []const u8) void {
-    var dir = std.Io.Dir.cwd().openDir(io(), path, .{ .iterate = true }) catch return;
-    defer dir.close(io());
-    var it = dir.iterate();
-    while (it.next(io()) catch null) |entry| {
-        const sub = std.mem.concat(a, u8, &.{ path, "/", entry.name }) catch continue;
-        switch (entry.kind) {
-            .directory => {
-                const child = Node.newDir(node.alloc) catch continue;
-                node.put(entry.name, child) catch continue;
-                loadTree(a, child, sub);
-            },
-            .file => {
-                const bytes = std.Io.Dir.cwd().readFileAlloc(io(), sub, a, .limited(64 << 20)) catch continue;
-                node.put(entry.name, Node.newFile(node.alloc, bytes) catch continue) catch continue;
-            },
-            else => {},
-        }
-    }
-}
-
-// Best effort: replaces the saved directory with `node`.
-fn storeData(a: std.mem.Allocator, project: []const u8, node: *Node) void {
-    if (!validProject(project)) return;
-    const path = dataPath(a, project) catch return;
-    deleteTree(a, path);
-    writeTree(a, node, path);
-}
-
-fn writeTree(a: std.mem.Allocator, node: *Node, path: []const u8) void {
-    for (node.children.keys(), node.children.values()) |name, child| {
-        const sub = std.mem.concat(a, u8, &.{ path, "/", name }) catch continue;
-        switch (child.kind) {
-            .dir => writeTree(a, child, sub),
-            .file => writeFile(sub, child.data.items) catch {},
-        }
-    }
-}
-
-fn deleteTree(a: std.mem.Allocator, path: []const u8) void {
-    const cwd = std.Io.Dir.cwd();
-    {
-        var dir = cwd.openDir(io(), path, .{ .iterate = true }) catch return;
-        defer dir.close(io());
-        var it = dir.iterate();
-        while (it.next(io()) catch null) |entry| {
-            const sub = std.mem.concat(a, u8, &.{ path, "/", entry.name }) catch continue;
-            if (entry.kind == .directory) deleteTree(a, sub) else cwd.deleteFile(io(), sub) catch {};
-        }
-    }
-    cwd.deleteDir(io(), path) catch {};
-}
-
+// App data lives in OPFS (`playground/projects/<id>/data`); the runtime keeps `zx.kv` under `kv/`.
 fn dataPath(a: std.mem.Allocator, project: []const u8) ![]const u8 {
     return std.mem.concat(a, u8, &.{ projects_dir, "/", project, "/data" });
 }

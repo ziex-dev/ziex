@@ -25,6 +25,7 @@ const zx_wasm = base ++ "zx-" ++ versions.zx_version ++ ".wasm";
 const sources_tar = base ++ "sources-" ++ versions.zx_version ++ ".tar.gz";
 const zig_wasm = base ++ "zig-" ++ versions.zig_version ++ ".wasm";
 const compiler_rt_lib = base ++ "libcompiler_rt-" ++ versions.zig_version ++ ".a";
+pub const sandbox_js = base ++ "sandbox-" ++ versions.zx_version ++ ".js";
 
 const cache_prefix = "ziex-playground-";
 const cache_name = cache_prefix ++ versions.zx_version;

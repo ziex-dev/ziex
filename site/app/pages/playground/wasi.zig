@@ -296,6 +296,98 @@ fn stripStart(bytes: []const u8) ![]const u8 {
     return bytes;
 }
 
+/// Exports the shadow stack pointer as `__stack_pointer`, for ziex's suspend gate.
+/// Zig's own wasm linker (all `zig.wasm` has) can't export it, but makes it the first
+/// global, as LLD does. Returns `bytes` when there's nothing to do; else a `gpa` copy.
+pub fn exportStackPointer(bytes: []const u8) ![]const u8 {
+    if (bytes.len < 8 or !std.mem.eql(u8, bytes[0..4], "\x00asm")) return error.InvalidWasm;
+    var exports: ?struct { start: usize, end: usize, body: []const u8 } = null;
+    var stack_global = false;
+    var pos: usize = 8;
+    while (pos < bytes.len) {
+        const start = pos;
+        const id = bytes[pos];
+        var r: std.Io.Reader = .fixed(bytes[pos + 1 ..]);
+        const size = r.takeLeb128(u32) catch return error.InvalidWasm;
+        const body_start = pos + 1 + r.seek;
+        const end = body_start + size;
+        if (end > bytes.len) return error.InvalidWasm;
+        const body = bytes[body_start..end];
+        switch (id) {
+            // An imported global would come first.
+            2 => if (importsGlobal(body) catch return error.InvalidWasm) return bytes,
+            6 => stack_global = firstGlobalIsMutI32(body),
+            7 => exports = .{ .start = start, .end = end, .body = body },
+            else => {},
+        }
+        pos = end;
+    }
+    const ex = exports orelse return bytes;
+    if (!stack_global) return bytes;
+
+    var r: std.Io.Reader = .fixed(ex.body);
+    const count = r.takeLeb128(u32) catch return error.InvalidWasm;
+    const entries = ex.body[r.seek..];
+    for (0..count) |_| {
+        const len = r.takeLeb128(u32) catch return error.InvalidWasm;
+        const name = r.take(len) catch return error.InvalidWasm;
+        if (std.mem.eql(u8, name, "__stack_pointer")) return bytes;
+        _ = r.takeByte() catch return error.InvalidWasm;
+        _ = r.takeLeb128(u32) catch return error.InvalidWasm;
+    }
+
+    var body: std.Io.Writer.Allocating = .init(gpa);
+    defer body.deinit();
+    try body.writer.writeUleb128(count + 1);
+    try body.writer.writeAll(entries);
+    try body.writer.writeUleb128(@as(u32, "__stack_pointer".len));
+    try body.writer.writeAll("__stack_pointer\x03\x00"); // global 0
+    var out: std.Io.Writer.Allocating = .init(gpa);
+    errdefer out.deinit();
+    try out.writer.writeAll(bytes[0..ex.start]);
+    try out.writer.writeByte(7);
+    try out.writer.writeUleb128(@as(u32, @intCast(body.written().len)));
+    try out.writer.writeAll(body.written());
+    try out.writer.writeAll(bytes[ex.end..]);
+    return out.toOwnedSlice();
+}
+
+fn firstGlobalIsMutI32(body: []const u8) bool {
+    var r: std.Io.Reader = .fixed(body);
+    const count = r.takeLeb128(u32) catch return false;
+    const ty = r.takeArray(2) catch return false;
+    return count > 0 and ty[0] == 0x7f and ty[1] == 1;
+}
+
+fn importsGlobal(body: []const u8) !bool {
+    var r: std.Io.Reader = .fixed(body);
+    const count = try r.takeLeb128(u32);
+    for (0..count) |_| {
+        for (0..2) |_| _ = try r.take(try r.takeLeb128(u32));
+        switch (try r.takeByte()) {
+            0 => _ = try r.takeLeb128(u32),
+            1 => {
+                _ = try r.takeByte();
+                try skipLimits(&r);
+            },
+            2 => try skipLimits(&r),
+            3 => return true,
+            4 => {
+                _ = try r.takeByte();
+                _ = try r.takeLeb128(u32);
+            },
+            else => return error.InvalidWasm,
+        }
+    }
+    return false;
+}
+
+fn skipLimits(r: *std.Io.Reader) !void {
+    const flags = try r.takeLeb128(u32);
+    _ = try r.takeLeb128(u64);
+    if (flags & 1 != 0) _ = try r.takeLeb128(u64);
+}
+
 fn buildImports(module: js.Value, extra: Extra) !js.Object {
     const Object = try js.global.get(js.Object, "Object");
     defer Object.deinit();

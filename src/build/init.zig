@@ -374,8 +374,11 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
             // Export only what the edge host calls, not every symbol (as rdynamic would):
             // smaller binaries, and the linker can drop unreachable code. Names set on the
             // exe before `init` are kept; set `exe.rdynamic = true` to export everything.
+            // Zig's own wasm linker (`use_lld = false`) can't export `__stack_pointer`.
+            const lld = exe.use_lld != false and exe.use_llvm != false;
             exe.root_module.export_symbol_names = std.mem.concat(b.allocator, []const u8, &.{
                 &wasi_server_exports,
+                if (lld) &.{"__stack_pointer"} else &.{},
                 exe.root_module.export_symbol_names,
             }) catch @panic("OOM");
             exe.export_memory = true;
@@ -858,7 +861,8 @@ fn addWasmLibc(b: *std.Build, zx_dep: *std.Build.Dependency, target: std.Build.R
 }
 
 /// What the wasi edge host calls on a server wasm, besides `_start` and `memory`
-/// (see `pkg/ziex/src/runtime`).
+/// (see `pkg/ziex/src/runtime`). `__stack_pointer` is added under LLD: it lets the
+/// suspend gate give each suspended call its own shadow stack.
 const wasi_server_exports = [_][]const u8{ "__zx_serve", "__zx_cb", "__zx_alloc", "__zx_free" };
 
 /// Resolved init state passed to CLI/asset helpers.

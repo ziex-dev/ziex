@@ -582,6 +582,10 @@ fn ContextType(comptime static: ?InitOptions) type {
 
         pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Component {
             if (@TypeOf(func) == type) return self.cmp(StructComponent(func).call, copts, options, props);
+            if (comptime ctxByValue(func)) |P| @compileError(std.fmt.comptimePrint(
+                "a component takes its context by pointer: `ctx: *zx.ComponentContext({s})`, not `zx.ComponentContext({s})`{s}",
+                .{ @typeName(@FieldType(P, "props")), @typeName(@FieldType(P, "props")), callSite(copts) },
+            ));
             if (comptime isComptimeComponent(func)) return cmpComptime(self, func, copts, options, props);
             if (@inComptime()) @compileError(std.fmt.comptimePrint(
                 "comptime components can only render elements and other comptime components, found runtime component `{s}`{s}",
@@ -730,6 +734,15 @@ fn StructComponent(comptime T: type) type {
             return props.render(allocator);
         }
     };
+}
+
+// `fn (ctx: zx.ComponentContext(P))`: a context struct, not a pointer to one.
+fn ctxByValue(comptime func: anytype) ?type {
+    const params = @typeInfo(@TypeOf(func)).@"fn".param_types;
+    if (params.len != 1) return null;
+    const First = params[0] orelse return null;
+    if (@typeInfo(First) != .@"struct") return null;
+    return if (@hasField(First, "allocator") and @hasField(First, "children") and @hasField(First, "props")) First else null;
 }
 
 fn isComptimeComponent(comptime func: anytype) bool {

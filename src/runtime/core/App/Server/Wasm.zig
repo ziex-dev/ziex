@@ -275,6 +275,7 @@ fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers,
 }
 
 fn emitComponent(ctx: *const Ctx, component: *zx.Component) !void {
+    if (ctx.shouldCapture()) return emitCacheable(ctx, component);
     try Host.commit(ctx.allocator, ctx.conn, false);
     defer Host.end();
 
@@ -291,6 +292,31 @@ fn emitComponent(ctx: *const Ctx, component: *zx.Component) !void {
     };
     try out.flush();
     if (capture) |*cap| ctx.storePageCache(cap.captured());
+}
+
+// A page cache miss renders in full before committing, so the response carries the
+// `Cache-Control`/`ETag` headers that storing it sets.
+fn emitCacheable(ctx: *const Ctx, component: *zx.Component) !void {
+    var body: std.Io.Writer.Allocating = .init(ctx.allocator);
+    defer body.deinit();
+    ctx.conn.out = &body.writer;
+    const rendered = core_handler.renderHtmlDocument(ctx.io, &body.writer, component, base_path);
+    ctx.conn.out = null;
+    rendered catch |err| {
+        const page = if (err == error.NotFound)
+            core_handler.prepareNotFound(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null)
+        else
+            core_handler.prepareError(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, err);
+        return sendComponentOrBody(ctx, page);
+    };
+    ctx.storePageCache(body.written());
+
+    try Host.commit(ctx.allocator, ctx.conn, false);
+    defer Host.end();
+    ctx.conn.out = ctx.out;
+    defer ctx.conn.out = null;
+    try ctx.out.writeAll(body.written());
+    try ctx.out.flush();
 }
 
 fn streamComponent(ctx: *const Ctx, component: zx.Component) !void {

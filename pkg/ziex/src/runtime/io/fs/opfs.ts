@@ -8,7 +8,7 @@ import { basename, join, parent } from "./path";
 
 // Origin Private File System. Directory ops are async on every thread; file data has
 // sync access handles only in Workers. Everything lives under one subdirectory.
-const DIR = "zx";
+export const DIR = "zx";
 
 function storage(): StorageManager | undefined {
     return (globalThis as { navigator?: Navigator }).navigator?.storage;

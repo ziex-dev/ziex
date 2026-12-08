@@ -4,6 +4,7 @@ const std = @import("std");
 
 extern "env" fn wait(id: u32) void;
 extern "env" fn fail(id: u32) u32;
+extern "env" fn plain(id: u32) u32;
 
 fn fill(buf: []u32, id: u32) void {
     for (buf, 0..) |*b, i| b.* = id * 1000 + @as(u32, @intCast(i));
@@ -38,6 +39,15 @@ export fn runFailing(id: u32) u32 {
     var buf: [64]u32 = undefined;
     fill(&buf, id);
     _ = fail(id);
+    return changed(&buf, id);
+}
+
+/// Calls an import that returns a plain value (V8 still suspends), then waits.
+export fn runPlain(id: u32) u32 {
+    var buf: [64]u32 = undefined;
+    fill(&buf, id);
+    _ = plain(id);
+    wait(id);
     return changed(&buf, id);
 }
 

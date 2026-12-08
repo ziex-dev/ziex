@@ -49,6 +49,19 @@ function createSysHandlers(onPark?: () => void): Handlers {
     };
 }
 
+const levelNames = ["error", "warning", "info", "debug"];
+
+// `std.log`'s default format, `level: message`.
+function logImport(memory: () => WebAssembly.Memory, log: (line: string) => void) {
+    const decoder = new TextDecoder();
+    return {
+        log: (level: number, ptr: number, len: number) => {
+            const msg = decoder.decode(new Uint8Array(memory().buffer, ptr >>> 0, len >>> 0));
+            log(`${levelNames[level] ?? "info"}: ${msg}`);
+        },
+    };
+}
+
 export type InstantiateOptions = Bindings & {
     module: WebAssembly.Module;
     request: Request;
@@ -59,6 +72,8 @@ export type InstantiateOptions = Bindings & {
     onPark?: () => void;
     // Read per call so a reused instance sees the current request's env.
     getEnv?: () => unknown;
+    /** Receives the guest's log lines and stderr instead of the console. */
+    log?: (line: string) => void;
 };
 
 export type Instance = {
@@ -78,6 +93,7 @@ export function instantiate(opts: InstantiateOptions): Instance {
         stdinData: opts.stdinData,
         extraArgs: opts.extraArgs,
         env: opts.env,
+        log: opts.log,
     });
 
     let wasmMemory: WebAssembly.Memory = null!;
@@ -111,7 +127,7 @@ export function instantiate(opts: InstantiateOptions): Instance {
         wasi_snapshot_preview1: { ...opts.wasi?.wasiImport, ...wasiImport },
         ...opts.imports?.(memory),
         ...bridge,
-        __zx: { ...bridge.__zx, ...createHostImports(handlers, gate) },
+        __zx: { ...bridge.__zx, ...(opts.log && logImport(memory, opts.log)), ...createHostImports(handlers, gate) },
     };
 
     const instance = new WebAssembly.Instance(opts.module, importObject);

@@ -78,18 +78,18 @@ export class SuspendGate {
         };
     }
 
-    // A result that isn't a promise returns without suspending.
+    // V8 suspends on every call, a plain result included (it resumes a microtask
+    // later), so each one is tracked as a suspend.
     suspending<F extends (...args: any[]) => any>(fn: F): F {
         return new this.#Suspending((...args: Parameters<F>) => {
             const result = fn(...args);
-            if (!(result instanceof Promise)) return result;
             const call = this.#resuming ?? this.#running;
             if (!this.#sp || !call) return result;
             call.sp = this.#sp.value as number;
             call.suspended = true;
             this.#deactivate(call);
             if (this.#resuming === call) this.#settle();
-            return this.#suspend(call, result);
+            return this.#suspend(call, Promise.resolve(result));
         }) as unknown as F;
     }
 

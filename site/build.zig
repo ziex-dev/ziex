@@ -84,6 +84,7 @@ pub fn build(b: *std.Build) !void {
         const playground_assets = b.addNamedWriteFiles("playground_assets");
         _ = playground_assets.addCopyFile(zx_exe.getEmittedBin(), b.fmt("zx-{s}-{s}.wasm", .{ ziex.info.version, id }));
         _ = playground_assets.addCopyFile(pg_init_js, "init.js");
+        _ = playground_assets.addCopyFile(ziex_js_files.getDirectory().path(b, "runtime/sandbox.js"), b.fmt("sandbox-{s}-{s}.js", .{ ziex.info.version, id }));
 
         if (build_zig) {
             const zig_dep = b.dependency("zig", .{

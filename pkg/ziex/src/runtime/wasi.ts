@@ -26,11 +26,14 @@ export function createWasiImports({
     stdinData,
     extraArgs = [],
     env,
+    log,
 }: {
     request: Request;
     stdinData?: Uint8Array;
     extraArgs?: string[];
     env?: unknown;
+    /** Receives stderr line by line; the console otherwise. */
+    log?: (line: string) => void;
 }) {
     const encoder = new TextEncoder();
     const environ = environOf(env).map((e) => encoder.encode(e + "\0"));
@@ -74,9 +77,9 @@ export function createWasiImports({
         const lines = (stderrPartial + text).split('\n');
         stderrPartial = lines.pop() ?? '';
         for (const line of lines) {
-            if (line.length > 0) {
-                console.error('[ziex]', line);
-            }
+            if (line.length === 0) continue;
+            if (log) log(line);
+            else console.error('[ziex]', line);
         }
     }
 

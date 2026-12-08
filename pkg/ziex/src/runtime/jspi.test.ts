@@ -31,7 +31,8 @@ async function setup() {
         await null;
         throw new Error(`fail ${id}`);
     });
-    const { instance } = await WebAssembly.instantiate(wasm as BufferSource, { env: { wait, fail } });
+    const plain = gate.suspending((id: number) => id);
+    const { instance } = await WebAssembly.instantiate(wasm as BufferSource, { env: { wait, fail, plain } });
     const ex = instance.exports as Record<string, any>;
     gate.attach(ex.__stack_pointer, ex.alloc);
     const settle = () => new Promise((r) => setTimeout(r, 5));
@@ -44,6 +45,7 @@ async function setup() {
         run: gate.promising(ex.run) as (id: number) => Promise<number>,
         runTwice: gate.promising(ex.runTwice) as (id: number) => Promise<number>,
         runFailing: gate.promising(ex.runFailing) as (id: number) => Promise<number>,
+        runPlain: gate.promising(ex.runPlain) as (id: number) => Promise<number>,
         scribbleTracked: gate.promising(ex.scribble) as () => Promise<unknown>,
         scribble: ex.scribble as () => void,
         sp: () => ex.__stack_pointer.value as number,
@@ -114,6 +116,16 @@ test("gate > two long-lived loops interleave", { skip }, async () => {
     await w.release(2);
     await w.release(101);
     await w.release(102);
+    assert.deepEqual(await Promise.all([a, b]), [0, 0]);
+});
+
+test("gate > an import with a plain result is tracked like a suspend", { skip }, async () => {
+    const w = await setup();
+    const a = w.runPlain(1); // resumes from `plain` a microtask later, then waits
+    const b = w.run(2);
+    await w.release(2);
+    w.scribble();
+    await w.release(1);
     assert.deepEqual(await Promise.all([a, b]), [0, 0]);
 });
 
