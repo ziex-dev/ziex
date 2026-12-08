@@ -111,17 +111,33 @@ pub const PageOptions = struct {
 
     /// How links into this page are followed. Set it on a page, or on a layout to
     /// apply it to every page below that layout; the nearest setting wins.
-    pub const Navigation = enum {
+    pub const Navigation = union(enum) {
+        /// Plain browser navigation; nothing is injected.
+        native,
+        /// Full page loads, sped up with Speculation Rules.
+        speculative: Speculative,
         /// Swap only the content below the deepest layout both pages share; layouts
-        /// and their islands stay mounted.
+        /// and their islands stay mounted. Links are prefetched by the client router.
+        /// Pages without a layout load in full, as `.speculative`.
         segment,
-        /// Full document loads, prefetched with Speculation Rules.
-        document,
+
+        /// Speculation Rules actions, named as in the spec; null turns one off.
+        pub const Speculative = struct {
+            /// Same-origin links, except API routes and `[data-reload]` links.
+            prefetch: ?Rule = .{ .eagerness = .moderate },
+            /// Links to pre-rendered pages.
+            prerender: ?Rule = .{ .eagerness = .conservative },
+
+            pub const Rule = struct {
+                eagerness: Eagerness,
+            };
+            pub const Eagerness = enum { immediate, eager, moderate, conservative };
+        };
     };
 
     /// Inherits from the nearest layout when null.
     rendering: ?Rendering = null,
-    /// Inherits from the nearest layout when null, else `.segment`.
+    /// Inherits from the nearest layout when null, else `.native`.
     navigation: ?Navigation = null,
     caching: ?BuiltinAttribute.Caching = null,
     methods: []const PageMethod = &.{.GET},

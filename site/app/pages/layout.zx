@@ -158,7 +158,7 @@ fn getOgImageUrl(ctx: zx.LayoutContext) []const u8 {
     return ctx.fmt("{s}/og/{s}.png", .{ origin, og_name }) catch "https://ziex.dev/og/home.png";
 }
 
-pub const options = zx.LayoutOptions{ .navigation = .document };
+pub const options = zx.LayoutOptions{ .navigation = .{ .speculative = .{} } };
 
 const tags = @import("components/tags.zx");
 

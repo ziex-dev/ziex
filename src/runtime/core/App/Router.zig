@@ -302,11 +302,6 @@ pub const Layers = struct {
     pub fn slice(self: *const Layers) []const Layer {
         return self.items[0..self.len];
     }
-
-    pub fn has(self: *const Layers, key: []const u8) bool {
-        for (self.slice()) |l| if (std.mem.eql(u8, l.key, key)) return true;
-        return false;
-    }
 };
 
 fn trimPath(path: []const u8) []const u8 {
@@ -352,11 +347,6 @@ pub fn pathLayouts(path_in: []const u8) Layers {
 pub const Outlets = struct {
     items: [16]struct { key: []const u8, children: Component } = undefined,
     len: usize = 0,
-
-    pub fn deepestIn(self: *const Outlets, layers: *const Layers) ?struct { key: []const u8, children: Component } {
-        for (self.items[0..self.len]) |o| if (layers.has(o.key)) return .{ .key = o.key, .children = o.children };
-        return null;
-    }
 };
 
 /// Wraps `page` in `layers`, deepest first. With `outlets`, each layout's children are

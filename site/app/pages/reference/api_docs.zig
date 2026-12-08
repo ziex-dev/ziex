@@ -45,7 +45,7 @@ pub const component_context = fields(zx.ComponentContext(Props), .{
 
 pub const page_options = fields(zx.PageOptions, .{
     .methods = "HTTP methods the page answers. Add `.POST` for pages that handle form actions.",
-    .navigation = "How links into the page load: `.segment` swaps only the content below the layouts both pages share; `.document` loads the full page, prefetched with Speculation Rules. Inherits from the nearest layout, else `.segment`.",
+    .navigation = "How links into the page load: `.native` leaves them to the browser; `.{ .speculative = .{} }` loads full pages sped up with Speculation Rules (`.prefetch` and `.prerender` rules, each with an `eagerness`; null turns one off); `.segment` swaps only the content below the layouts both pages share. Inherits from the nearest layout, else `.native`.",
 });
 pub const layout_options = fields(zx.LayoutOptions, .{
     .rendering = "Default rendering for every page below this layout. A page's own setting wins.",

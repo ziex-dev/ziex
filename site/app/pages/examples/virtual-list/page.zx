@@ -22,7 +22,10 @@ pub fn VirtualGrid(ctx: *zx.ComponentContext(void)) zx.Component {
     const sort = ctx.state(Sort, .id);
     const sort_ms = ctx.state(f64, -1);
     const tick = ctx.state(u32, 0);
-    startLoop(tick);
+    if (zx.platform.isClient()) {
+        startLoop(tick);
+        ctx.onUnmount(stopLoop);
+    }
 
     const virtual_top = scroll_px * scroll_scale;
     const first: u32 = @intFromFloat(virtual_top / row_h);
@@ -148,6 +151,7 @@ fn onSort(e: *zx.client.Event.Stateful) void {
 
 var scroll_px: f64 = 0;
 var tick_state: ?*zx.State(u32) = null;
+var frame: ?u32 = null;
 
 fn onScroll(e: *zx.client.Event.Stateful) void {
     const el = e.currentTarget() orelse return;
@@ -156,18 +160,31 @@ fn onScroll(e: *zx.client.Event.Stateful) void {
 }
 
 fn startLoop(tick: *zx.State(u32)) void {
-    if (!zx.platform.isClient() or tick_state != null) return;
     tick_state = tick;
-    meter.start = now();
+    if (frame != null) return;
+    meter = .{ .start = now() };
     requestFrame();
 }
 
+fn stopLoop() void {
+    if (frame) |id| web.window().cancelAnimationFrame(id);
+    frame = null;
+    tick_state = null;
+    scroll_px = 0;
+    if (keys.len > 0) {
+        zx.allocator.free(keys);
+        zx.allocator.free(order);
+        keys = &.{};
+        order = &.{};
+    }
+}
+
 fn requestFrame() void {
-    _ = web.window().requestAnimationFrame(.fromFn(onFrame, .{ .once = true }));
+    frame = web.window().requestAnimationFrame(.fromFn(onFrame, .{ .once = true }));
 }
 
 fn onFrame(_: []const zx.client.js.Value) void {
-    const tick = tick_state.?;
+    const tick = tick_state orelse return;
     const t0 = now();
     tick.set(tick.get() +% 1);
     meter.frame(t0, now() - t0);

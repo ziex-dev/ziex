@@ -116,7 +116,7 @@ fn layout(arena: std.mem.Allocator, file: tpl.File, theme: Theme) !SnippetProps 
         .name = file.name,
         .width = width,
         .height = height,
-        .view_box = try std.fmt.allocPrint(arena, "0 0 {d} {d}", .{ width, height }),
+        .view_box = try arena.print("0 0 {d} {d}", .{ width, height }),
         .style = switch (theme) {
             .light => light ++ rules,
             .dark => dark ++ rules,

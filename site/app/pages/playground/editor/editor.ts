@@ -430,6 +430,14 @@ function formatHtml(src: string): string {
     // script/style/pre/textarea are kept whole, as written.
     const tokens = src.match(/<(script|style|pre|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->|<[^>]+>|[^<]+/gi) ?? [];
     const tagName = (t: string) => /^<\/?\s*([\w-]+)/.exec(t)?.[1]?.toLowerCase() ?? "";
+    // `<?start …>…<?end>` ranges nest like elements.
+    const kind = (t: string): "open" | "close" | "leaf" => {
+        if (t.startsWith("</") || /^<\?end\b/.test(t)) return "close";
+        if (/^<\?start\b/.test(t)) return "open";
+        if (t.startsWith("<!") || t.startsWith("<?") || t.endsWith("/>") || voidTags.has(tagName(t))) return "leaf";
+        return /<\/[\w-]+\s*>$/.test(t) ? "leaf" : "open";
+    };
+    const pairs = (open: string, close: string) => (open.startsWith("<?") ? /^<\?end\b/.test(close) : close.startsWith("</") && tagName(close) === tagName(open));
     const out: string[] = [];
     let depth = 0;
     const line = (s: string) => out.push("  ".repeat(depth) + s);
@@ -439,22 +447,21 @@ function formatHtml(src: string): string {
             if (t.trim()) line(t.trim());
             continue;
         }
-        if (t.startsWith("</")) {
+        const k = kind(t);
+        if (k === "close") {
             depth = Math.max(0, depth - 1);
             line(t);
             continue;
         }
-        const name = tagName(t);
-        const opens = !t.startsWith("<!") && !t.endsWith("/>") && !voidTags.has(name) && !/<\/[\w-]+\s*>$/.test(t);
         const text = tokens[i + 1];
         const close = tokens[i + 2];
-        if (opens && text && !text.startsWith("<") && close?.startsWith("</") && tagName(close) === name) {
+        if (k === "open" && text && !text.startsWith("<") && close && pairs(t, close)) {
             line(t + text.trim() + close);
             i += 2;
             continue;
         }
         line(t);
-        if (opens) depth++;
+        if (k === "open") depth++;
     }
     return out.join("\n");
 }

@@ -1598,7 +1598,7 @@ fn onPreviewLog(args: []const js.Value) void {
     defer gpa.free(text);
     for (ignored_client_logs) |noise| if (std.mem.eql(u8, text, noise)) return;
     const color = if (std.mem.eql(u8, level, "error")) "\x1b[31m" else if (std.mem.eql(u8, level, "warning")) "\x1b[33m" else "\x1b[0m";
-    const line = std.fmt.allocPrint(gpa, "\x1b[35m[client]\x1b[0m {s}{s}: {s}\x1b[0m\n", .{ color, level, text }) catch return;
+    const line = gpa.print("\x1b[35m[client]\x1b[0m {s}{s}: {s}\x1b[0m\n", .{ color, level, text }) catch return;
     defer gpa.free(line);
     model.log = std.mem.concat(gpa, u8, &.{ model.log, line }) catch return;
     refresh();
@@ -1654,13 +1654,15 @@ fn previewDocument(path: []const u8, html: []const u8) ![]const u8 {
     defer loc.deinit();
     const origin = try loc.origin(gpa);
     defer gpa.free(origin);
-    const with_wasm = try std.mem.replaceOwned(u8, gpa, html, "__PLAYGROUND_CLIENT_WASM__", l.client_url);
+    const wasm_href = try gpa.print("href=\"{s}\"", .{l.client_url});
+    defer gpa.free(wasm_href);
+    const with_wasm = try std.mem.replaceOwned(u8, gpa, html, "href=\"" ++ client_wasm_path ++ "\"", wasm_href);
     defer gpa.free(with_wasm);
     // The server adds the client runtime (`init.js`, the wasm preload) to `<head>`; a page
     // without a layout has none, so it goes here instead.
-    const runtime = if (std.mem.find(u8, html, "__$wasmlink") != null) "" else try std.fmt.allocPrint(gpa, "<script defer src=\"/assets/playground/init.js\"></script><link id=\"__$wasmlink\" rel=\"preload\" as=\"fetch\" href=\"{s}\" crossorigin>", .{l.client_url});
+    const runtime = if (std.mem.find(u8, html, "__$wasmlink") != null) "" else try gpa.print("<script defer src=\"/assets/playground/init.js\"></script><link id=\"__$wasmlink\" rel=\"preload\" as=\"fetch\" href=\"{s}\" crossorigin>", .{l.client_url});
     defer if (runtime.len > 0) gpa.free(runtime);
-    const head_extra = try std.fmt.allocPrint(gpa, "<base href=\"{s}/\"><script>{s}</script><script src=\"/assets/playground/bridge.js?v={s}\"></script>{s}", .{ origin, l.glue, assets.zx_version, runtime });
+    const head_extra = try gpa.print("<base href=\"{s}/\"><script>{s}</script><script src=\"/assets/playground/bridge.js?v={s}\"></script>{s}", .{ origin, l.glue, assets.zx_version, runtime });
     defer gpa.free(head_extra);
     // Into `<head>`; a page without a layout has none, so right after the doctype.
     const at = if (std.ascii.findIgnoreCase(with_wasm, "<head")) |i|
@@ -1671,6 +1673,9 @@ fn previewDocument(path: []const u8, html: []const u8) ![]const u8 {
         0;
     return std.mem.concat(gpa, u8, &.{ with_wasm[0..at], head_extra, with_wasm[at..] });
 }
+
+// The wasm preload href in the stub manifest (`template/stubs`), swapped for the blob URL.
+const client_wasm_path = "/assets/_/app.pg.wasm";
 
 fn blobUrl(bytes: []const u8) ![]u8 {
     const parts = [_]js.Bytes{js.bytes(bytes)};

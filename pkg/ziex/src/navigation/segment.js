@@ -1,37 +1,55 @@
 // Client router for `.segment` navigation; the server side and wire format are in
 // `src/runtime/core/App/Router/navigation/segment.zig`. Installed by the build as
-// `/assets/_/segment[.hash].js` and injected on every page; inert without outlets.
+// `/assets/_/segment[.hash].js` and injected on `.segment` pages; inert without outlets.
 // A module script: it runs once per page, however often the head is merged.
 const SHOW = 0x80 | 0x40; // comments, and processing instructions where parsed as such
 const START = /^\??start\s+name="([^"]+)"/;
 const END = /^\??end\b/;
-const TTL = 30000;
+const PREFETCH_TTL = 30000;
+const PREFETCH_MAX = 8;
 
-const text = (n) => (n.nodeType === 7 ? n.target + " " + n.data : n.data);
+const markerText = (n) => (n.nodeType === 7 ? n.target + " " + n.data : n.data);
 
-// Named `<?start name=…>…<?end>` ranges under `root`: name -> { start, end, depth }.
-const ranges = (root) => {
+// Named `<?start name=…>…<?end>` ranges under `root`: name -> { name, start, end, depth }.
+// Only ranges whose markers share a parent, so they can be cut out. With `only`, stops
+// once that range is found.
+const ranges = (root, only) => {
     const found = new Map(), open = [];
     const walk = (root.ownerDocument || root).createTreeWalker(root, SHOW);
     for (let n; (n = walk.nextNode());) {
-        const m = START.exec(text(n));
+        const text = markerText(n);
+        const m = START.exec(text);
         if (m) open.push({ name: m[1], start: n, depth: open.length });
-        else if (END.test(text(n)) && open.length) {
+        else if (END.test(text) && open.length) {
             const r = open.pop();
             r.end = n;
+            if (r.start.parentNode !== r.end.parentNode) continue;
             found.set(r.name, r);
+            if (r.name === only) break;
         }
     }
     return found;
+};
+const range = (root, name) => ranges(root, name).get(name);
+
+// A DOM Range over `r`, markers included.
+const around = (r) => {
+    const g = r.start.ownerDocument.createRange();
+    g.setStartBefore(r.start);
+    g.setEndAfter(r.end);
+    return g;
 };
 
 const parse = (html) =>
     Document.parseHTMLUnsafe ? Document.parseHTMLUnsafe(html) : new DOMParser().parseFromString(html, "text/html");
 
-// A script that runs when inserted; parsed ones never do.
-const live = (s) => {
+// A script that runs when inserted; parsed ones never do. A module runs once per URL
+// in a document, so a `fresh` one gets its own fragment and runs again, like a classic script.
+let runs = 0;
+const live = (s, fresh) => {
     const el = document.createElement("script");
     for (const a of s.attributes) el.setAttribute(a.name, a.value);
+    if (fresh && el.type === "module" && el.src) el.src = el.src.split("#")[0] + "#zx" + ++runs;
     el.textContent = s.textContent;
     return el;
 };
@@ -40,17 +58,18 @@ const live = (s) => {
 // re-opens it for later updates.
 const replace = (r, content) => {
     const scripts = [...content.querySelectorAll("script")];
-    const g = document.createRange();
-    g.setStartBefore(r.start);
-    g.setEndAfter(r.end);
+    const g = around(r);
     g.deleteContents();
     g.insertNode(content);
-    for (const s of scripts) s.replaceWith(live(s));
+    for (const s of scripts) s.replaceWith(live(s, true));
 };
 
+// False when the page has no such range.
 const patch = (name, content) => {
-    const r = ranges(document).get(name);
-    if (r && r.start.parentNode === r.end.parentNode) replace(r, content);
+    const r = range(document, name);
+    if (!r) return false;
+    replace(r, content);
+    return true;
 };
 
 // Mounts the islands that arrived and unmounts the ones that left (wasm runtime).
@@ -102,13 +121,14 @@ const mergeHead = (head) => {
     };
 };
 
-let segmentPage = false;
-const hasOutlet = () => [...ranges(document).keys()].some((k) => k.startsWith("o-"));
+// The page's outlets, as sent in `Prefer`; empty on a page without any.
+let outlets = "";
+const scan = () => (outlets = [...ranges(document).keys()].filter((k) => k.startsWith("o-")).join(" "));
 
 // Swaps the layout range `name` and the head; false when this page lacks the range.
 const swap = async (head, name, content, e) => {
-    const target = ranges(document).get(name);
-    if (!target || target.start.parentNode !== target.end.parentNode) return false;
+    const target = range(document, name);
+    if (!target) return false;
     const merge = mergeHead(head);
     await merge.loaded;
     if (e.signal.aborted) return true;
@@ -125,42 +145,43 @@ const swap = async (head, name, content, e) => {
         }
         await vt.updateCallbackDone;
     } else update();
-    segmentPage = hasOutlet();
+    scan();
+    // Islands first: what they render counts for the restored scroll position.
+    sync();
     try {
         e.scroll();
     } catch {}
-    sync();
     return true;
 };
 
 // A full document (no `Preference-Applied`): the deepest layout range both pages have.
 const whole = async (html, e) => {
-    const doc = parse(html), current = ranges(document), next = ranges(doc);
-    let name, depth = -1;
-    for (const [n, r] of next) {
-        if (n.startsWith("o-") && current.has(n) && r.depth > depth) [name, depth] = [n, r.depth];
+    const doc = parse(html), current = ranges(document);
+    let r = null;
+    for (const [n, c] of ranges(doc)) {
+        if (n.startsWith("o-") && current.has(n) && (!r || c.depth > r.depth)) r = c;
     }
-    const r = name && next.get(name);
-    if (!r || r.start.parentNode !== r.end.parentNode) return false;
-    const g = doc.createRange();
-    g.setStartBefore(r.start);
-    g.setEndAfter(r.end);
+    if (!r) return false;
     const content = document.createDocumentFragment();
-    content.append(g.extractContents());
-    if (!(await swap(doc.head, name, content, e))) return false;
+    content.append(around(r).extractContents());
+    if (!(await swap(doc.head, r.name, content, e))) return false;
     // Sections a streamed document resolved after its shell.
-    for (const t of doc.querySelectorAll("template[for]")) patch(t.getAttribute("for"), t.content);
-    sync();
+    let patched = false;
+    for (const t of doc.querySelectorAll("template[for]")) patched = patch(t.getAttribute("for"), t.content) || patched;
+    if (patched) sync();
     return true;
 };
 
 // A partial reply, applied as it streams: `h`, then the layout range, then each
-// `s-N` section. A template is complete once something follows it.
+// `s-N` section. A template is complete once something follows it, so the buffer is
+// parsed again only when one can complete: a new `</template>`, or anything after one
+// that was waiting.
+const CLOSE = "</template>";
 const stream = async (res, e) => {
     if (!/text\/html/.test(res.headers.get("content-type") || "")) return false;
     if (!res.headers.has("preference-applied")) return whole(await res.text(), e);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-    let html = "", done = false, applied = 0, head = null, swapped = false;
+    let html = "", scanned = 0, done = false, waiting = false, applied = 0, head = null, swapped = false;
     while (!done) {
         let chunk;
         try {
@@ -175,15 +196,21 @@ const stream = async (res, e) => {
             reader.cancel().catch(() => {});
             return true;
         }
+        const closed = html.indexOf(CLOSE, scanned) >= 0;
+        scanned = Math.max(0, html.length - CLOSE.length + 1);
+        if (!done && !closed && !waiting) continue;
+        waiting = false;
         const templates = parse(html).querySelectorAll("template[for]");
         for (; applied < templates.length; applied++) {
             const t = templates[applied];
-            if (!done && !t.nextSibling) break;
+            if (!done && !t.nextSibling) {
+                waiting = true;
+                break;
+            }
             const name = t.getAttribute("for");
             if (name === "h") head = t.content;
             else if (swapped) {
-                patch(name, t.content);
-                sync();
+                if (patch(name, t.content)) sync();
             } else if (await swap(head, name, t.content, e)) swapped = true;
             else return false;
         }
@@ -191,42 +218,61 @@ const stream = async (res, e) => {
     return swapped;
 };
 
-const load = (url, from, signal, priority) =>
+// The reply depends only on the URL and `Prefer`, so the HTTP cache can key on both.
+const load = (url, have, signal, priority, cache = "default") =>
     fetch(url, {
-        headers: { Prefer: "return=minimal", Accept: "text/html" },
-        referrer: from,
+        headers: { Prefer: `return=minimal; outlets="${have}"`, Accept: "text/html" },
         signal,
         priority,
+        cache,
     });
 
 const strip = (href) => href.split("#")[0];
+const keyOf = (to, have) => strip(to) + "\n" + have;
 
-// Intent prefetch, keyed by target and the page it was fetched from; single use.
+// Intent prefetch, keyed by target and the outlets it was fetched for; single use, at
+// most `PREFETCH_MAX`, and aborted once dropped so no reply is left unread.
 const cache = new Map();
-const take = (key) => {
-    const hit = cache.get(key);
+const fresh = (hit) => Date.now() - hit.at < PREFETCH_TTL;
+const drop = (key) => {
+    cache.get(key)?.ctrl.abort();
     cache.delete(key);
-    return hit && Date.now() - hit.at < TTL ? hit.p : null;
+};
+// Hands a prefetch to the navigation with `signal`, which can then cancel it.
+const take = (key, signal) => {
+    const hit = cache.get(key);
+    if (!hit || !fresh(hit)) {
+        drop(key);
+        return null;
+    }
+    cache.delete(key);
+    signal.addEventListener("abort", () => hit.ctrl.abort(), { once: true });
+    return hit.p;
 };
 const link = (e) => {
     const a = e.target.closest?.("a[href]");
-    if (!a || !segmentPage || a.target || a.hasAttribute("download") || a.closest("[data-reload]")) return null;
-    const url = new URL(a.href, location.href);
+    if (!a || !outlets || a.target || a.hasAttribute("download") || a.closest("[data-reload]")) return null;
+    // An SVG `<a>`'s `href` is not a string.
+    const url = new URL(a.getAttribute("href"), location.href);
     if (url.origin !== location.origin || strip(url.href) === strip(location.href)) return null;
     return url;
 };
 const prefetch = (url) => {
     if (!url || navigator.connection?.saveData) return;
-    const key = strip(url.href) + "\n" + strip(location.href);
+    const key = keyOf(url.href, outlets);
     const hit = cache.get(key);
-    if (hit && Date.now() - hit.at < TTL) return;
-    const p = load(url.href, location.href, undefined, "low");
-    p.catch(() => cache.delete(key));
-    cache.set(key, { at: Date.now(), p });
+    if (hit && fresh(hit)) return;
+    for (const [k, h] of cache) if (!fresh(h)) drop(k);
+    // Map order is insertion order: oldest first.
+    while (cache.size >= PREFETCH_MAX) drop(cache.keys().next().value);
+    const ctrl = new AbortController();
+    const p = load(url.href, outlets, ctrl.signal, "low");
+    p.catch(() => cache.get(key)?.p === p && cache.delete(key));
+    cache.set(key, { at: Date.now(), p, ctrl });
 };
 
-const init = (nav) => {
-    segmentPage = hasOutlet();
+const init = () => {
+    scan();
 
     let timer;
     document.addEventListener("pointerover", (e) => {
@@ -240,17 +286,22 @@ const init = (nav) => {
 
     const precommit = "NavigationPrecommitController" in window;
 
-    nav.addEventListener("navigate", (e) => {
-        if (!segmentPage || !e.canIntercept || e.hashChange || e.downloadRequest !== null || e.formData) return;
+    navigation.addEventListener("navigate", (e) => {
+        if (!outlets || !e.canIntercept || e.hashChange || e.downloadRequest !== null || e.formData) return;
         if (e.navigationType === "reload" || e.sourceElement?.closest?.("[data-reload]")) return;
         const url = new URL(e.destination.url);
         if (url.origin !== location.origin) return;
 
-        const from = location.href;
+        const have = outlets;
+        const traverse = e.navigationType === "traverse";
         let pending;
+        // Back/Forward reuses any stored reply, however stale, like the bfcache would.
         const reply = () =>
-            (pending ??= (take(strip(url.href) + "\n" + strip(from)) || load(url.href, from, e.signal, "high")).catch(() => null));
-        const redirectable = e.navigationType !== "traverse";
+            (pending ??= (
+                (!traverse && take(keyOf(url.href, have), e.signal)) ||
+                load(url.href, have, e.signal, "high", traverse ? "force-cache" : "default")
+            ).catch(() => null));
+        const redirectable = !traverse;
 
         e.intercept({
             ...(precommit && {
@@ -275,4 +326,4 @@ const init = (nav) => {
     });
 };
 
-if (window.navigation) init(window.navigation);
+if (window.navigation) init();

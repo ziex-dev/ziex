@@ -666,7 +666,7 @@ pub const ServerApp = struct {
         /// Effective rendering after layout inheritance (see `resolveRendering`).
         rendering: zx.PageOptions.Rendering = .default,
         /// Effective navigation after layout inheritance (see `resolveNavigation`).
-        navigation: zx.PageOptions.Navigation = .segment,
+        navigation: zx.PageOptions.Navigation = .native,
 
         /// Prefer `page_opts.static` over `route_opts.static` when both are set.
         pub fn staticFn(self: *const Route) ?zx.StaticFn {
@@ -739,10 +739,10 @@ const server_routes = blk: {
     break :blk routes;
 };
 
-/// A page's own `navigation`, else the nearest layout's at or above its path, else `.segment`.
+/// A page's own `navigation`, else the nearest layout's at or above its path, else `.native`.
 fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.PageOptions.Navigation {
     @setEvalBranchQuota(100_000);
-    const page = route.page orelse return .segment;
+    const page = route.page orelse return .native;
     if (getOptions(page, zx.PageOptions)) |o| if (o.navigation) |n| return n;
 
     var best: ?zx.PageOptions.Navigation = null;
@@ -757,7 +757,7 @@ fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.Page
             best_len = ancestor.path.len;
         }
     }
-    return best orelse .segment;
+    return best orelse .native;
 }
 
 // Signature checks with route-specific messages (see `validate.zig`).

@@ -53,7 +53,7 @@ pub fn parse(gpa: std.mem.Allocator, uri: std.Uri) !Location {
 
 // Decoded, owned copy.
 fn raw(gpa: std.mem.Allocator, component: std.Uri.Component) ![]u8 {
-    return std.fmt.allocPrint(gpa, "{f}", .{std.fmt.alt(component, .formatRaw)});
+    return gpa.print("{f}", .{std.fmt.alt(component, .formatRaw)});
 }
 
 // --- Tests --- //

@@ -141,7 +141,7 @@ test "fields used in inline elements and attributes bind" {
     );
     defer testing.allocator.free(out);
     for ([_][]const u8{ "a", "b", "c", "d" }) |name| {
-        const line = try std.fmt.allocPrint(testing.allocator, "const {s} = self.{s};", .{ name, name });
+        const line = try testing.allocator.print("const {s} = self.{s};", .{ name, name });
         defer testing.allocator.free(line);
         try testing.expect(std.mem.find(u8, out, line) != null);
     }

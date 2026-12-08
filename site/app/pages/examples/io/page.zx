@@ -7,6 +7,10 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
+pub const options: zx.PageOptions = .{
+    .caching = .tag("2m"),
+};
+
 var clock: *zx.State([]const u8) = undefined;
 var random: *zx.State([]const u8) = undefined;
 var sleep: *zx.State([]const u8) = undefined;

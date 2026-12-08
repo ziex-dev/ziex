@@ -137,6 +137,7 @@ pub fn handlePage(
     const layoutctx: zx.LayoutContext = pagectx;
     var used_layout = false;
     var outlets: Router.Outlets = .{};
+    const mode = navigation.mode(route);
     page_component = Router.applyLayouts(
         route,
         request.pathname,
@@ -145,22 +146,26 @@ pub fn handlePage(
         app_ptr,
         proxy_state_ptr,
         if (comptime options.is_dev) &used_layout else null,
-        if (navigation.mode(route) == .segment) &outlets else null,
+        if (mode == .segment) &outlets else null,
     );
 
-    injectZxInjections(arena, pagectx.io, &page_component, request.pathname);
+    injections.inject(arena, pagectx.io, &page_component, request.pathname, mode == .segment);
 
     // Without a layout there is nothing to keep: load documents.
     if (outlets.len > 0) {
         const segment = navigation.segment;
         if (segment.requested(request)) {
             if (segment.partial(arena, pagectx.io, request, &page_component, &outlets)) |p| {
-                segment.setHeaders(response);
+                segment.setHeaders(arena, response, route);
                 return .{ .partial = p };
             }
         }
         segment.markHead(arena, pagectx.io, &page_component);
-    } else navigation.document.inject(arena, pagectx.io, &page_component);
+    } else switch (mode) {
+        .native => {},
+        .speculative => |s| navigation.speculative.inject(arena, pagectx.io, &page_component, s),
+        .segment => navigation.speculative.inject(arena, pagectx.io, &page_component, .{}),
+    }
 
     if (comptime options.is_dev) {
         if (used_layout) {
@@ -248,7 +253,7 @@ pub fn prepareNotFound(
     http.resHeaderSet("Content-Type", "text/html");
     if (renderNotFound(pathname, request, response, allocator, io, matched_route)) |cmp| {
         var page = cmp;
-        injectZxInjections(allocator, io, &page, pathname);
+        injections.inject(allocator, io, &page, pathname, false);
         return page;
     }
     http.resSetBody("404 Not Found");
@@ -277,7 +282,7 @@ pub fn prepareError(
     http.resHeaderSet("Content-Type", "text/html");
     if (renderError(pathname, request, response, allocator, io, err)) |cmp| {
         var page = cmp;
-        injectZxInjections(allocator, io, &page, pathname);
+        injections.inject(allocator, io, &page, pathname, false);
         return page;
     }
     http.resSetBody("500 Internal Server Error");
@@ -293,10 +298,6 @@ pub fn renderHtmlDocument(io: std.Io, writer: *std.Io.Writer, component: *Compon
 /// Inject build-time HTML (scripts, styles, etc.) into head/body elements.
 /// See `injections.zig` for the comptime rendering of structured injections.
 /// Only injections whose `pathname` filter matches are applied.
-pub fn injectZxInjections(allocator: Allocator, io: std.Io, page: *Component, pathname: []const u8) void {
-    injections.inject(allocator, io, page, pathname);
-}
-
 /// Check if streaming is enabled for a route.
 pub fn isStreamingEnabled(route: *const Route) bool {
     return route.rendering.stream;

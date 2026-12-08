@@ -979,7 +979,7 @@ fn Handler(comptime Ctx: type) type {
                 },
                 .telemetry => {
                     const result = try Devtool.telemetry(req.arena, self.io, req.header(Devtool.header_trace), Devtool.since(req.header(Devtool.header_since)));
-                    res.header(Devtool.header_offset, try std.fmt.allocPrint(req.arena, "{d}", .{result.offset}));
+                    res.header(Devtool.header_offset, try req.arena.print("{d}", .{result.offset}));
                     res.content_type = .JSON;
                     try res.writer().writeAll(result.body);
                     return true;

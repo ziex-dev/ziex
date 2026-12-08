@@ -321,7 +321,7 @@ fn handleDevtool(
         },
         .telemetry => {
             const result = try Devtool.telemetry(ctx.arena, ctx.io, http.reqHeaderGet(Devtool.header_trace), Devtool.since(http.reqHeaderGet(Devtool.header_since)));
-            http.resHeaderSet(Devtool.header_offset, try std.fmt.allocPrint(ctx.arena, "{d}", .{result.offset}));
+            http.resHeaderSet(Devtool.header_offset, try ctx.arena.print("{d}", .{result.offset}));
             backend.setContentTypeStr("application/json");
             try transport.write(transport.ptr, backend, result.body);
             return true;

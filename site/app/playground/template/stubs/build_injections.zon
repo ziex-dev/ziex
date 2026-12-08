@@ -23,7 +23,7 @@
             .{ .name = "id", .value = "__$wasmlink" },
             .{ .name = "rel", .value = "preload" },
             .{ .name = "as", .value = "fetch" },
-            .{ .name = "href", .value = "__PLAYGROUND_CLIENT_WASM__" },
+            .{ .name = "href", .value = "/assets/_/app.pg.wasm" },
             .{ .name = "crossorigin", .value = null },
         },
     },

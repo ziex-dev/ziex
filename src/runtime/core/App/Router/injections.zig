@@ -11,9 +11,11 @@ const manifest: Build.Manifest.App = @import("manifest");
 const SlotPiece = struct {
     html: []const u8,
     pathname: Build.AddElementOptions.Pathname,
+    navigation: bool,
 };
 
-pub fn inject(allocator: Allocator, io: std.Io, page: *Component, pathname: []const u8) void {
+// `router`: include the `.segment` client router script.
+pub fn inject(allocator: Allocator, io: std.Io, page: *Component, pathname: []const u8, router: bool) void {
     const pieces = comptime .{
         .head_starting = collectSlot(.head, .starting),
         .head_ending = collectSlot(.head, .ending),
@@ -21,19 +23,19 @@ pub fn inject(allocator: Allocator, io: std.Io, page: *Component, pathname: []co
         .body_ending = collectSlot(.body, .ending),
     };
 
-    if (joinMatching(allocator, pieces.head_starting, pathname)) |html| {
+    if (joinMatching(allocator, router, pieces.head_starting, pathname)) |html| {
         if (tree.getElementByName(page, allocator, io, .head)) |el|
             tree.prependChild(el, allocator, unescapedHtml(allocator, html)) catch {};
     }
-    if (joinMatching(allocator, pieces.head_ending, pathname)) |html| {
+    if (joinMatching(allocator, router, pieces.head_ending, pathname)) |html| {
         if (tree.getElementByName(page, allocator, io, .head)) |el|
             tree.appendChild(el, allocator, unescapedHtml(allocator, html)) catch {};
     }
-    if (joinMatching(allocator, pieces.body_starting, pathname)) |html| {
+    if (joinMatching(allocator, router, pieces.body_starting, pathname)) |html| {
         if (tree.getElementByName(page, allocator, io, .body)) |el|
             tree.prependChild(el, allocator, unescapedHtml(allocator, html)) catch {};
     }
-    if (joinMatching(allocator, pieces.body_ending, pathname)) |html| {
+    if (joinMatching(allocator, router, pieces.body_ending, pathname)) |html| {
         if (tree.getElementByName(page, allocator, io, .body)) |el|
             tree.appendChild(el, allocator, unescapedHtml(allocator, html)) catch {};
     }
@@ -79,18 +81,19 @@ fn collectSlot(comptime parent: Build.AddElementOptions.Parent, comptime positio
         pieces[i] = .{
             .html = renderComponent(comp),
             .pathname = inj.pathname,
+            .navigation = std.mem.eql(u8, inj.id orelse "", Build.AddElementOptions.Id.navigation),
         };
     }
     const final: [match_count]SlotPiece = pieces;
     return &final;
 }
 
-fn joinMatching(allocator: Allocator, pieces: []const SlotPiece, pathname: []const u8) ?[]const u8 {
+fn joinMatching(allocator: Allocator, router: bool, pieces: []const SlotPiece, pathname: []const u8) ?[]const u8 {
     var total: usize = 0;
     var matched: usize = 0;
     var last: []const u8 = "";
     for (pieces) |piece| {
-        if (!piece.pathname.matches(pathname)) continue;
+        if (!piece.pathname.matches(pathname) or (piece.navigation and !router)) continue;
         total += piece.html.len;
         matched += 1;
         last = piece.html;
@@ -102,7 +105,7 @@ fn joinMatching(allocator: Allocator, pieces: []const SlotPiece, pathname: []con
     const buf = allocator.alloc(u8, total) catch return null;
     var offset: usize = 0;
     for (pieces) |piece| {
-        if (!piece.pathname.matches(pathname)) continue;
+        if (!piece.pathname.matches(pathname) or (piece.navigation and !router)) continue;
         @memcpy(buf[offset .. offset + piece.html.len], piece.html);
         offset += piece.html.len;
     }

@@ -329,7 +329,7 @@ fn mountNew(self: *Client) void {
         const cmp = self.components[f.component];
         marker.claim();
         sync_mounts += 1;
-        const key = std.fmt.allocPrint(self.allocator, "{s}~{d}", .{ cmp.id, sync_mounts }) catch {
+        const key = self.allocator.print("{s}~{d}", .{ cmp.id, sync_mounts }) catch {
             marker.deinit(self.allocator);
             continue;
         };
