@@ -199,7 +199,7 @@ fn after(line: []const u8, prefix: []const u8) ?[]const u8 {
 
 fn exists(io: std.Io, dir_path: []const u8, sub_path: []const u8) bool {
     var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
-    const p = std.fmt.bufPrint(&buf, "{s}{c}{s}", .{ dir_path, std.fs.path.sep, sub_path }) catch return false;
+    const p = std.mem.print(&buf, "{s}{c}{s}", .{ dir_path, std.fs.path.sep, sub_path }) catch return false;
     std.Io.Dir.cwd().access(io, p, .{}) catch return false;
     return true;
 }

@@ -6,7 +6,7 @@ const platform = @import("../../platform.zig");
 const host = @import("host.zig");
 const js = @import("../client/js.zig");
 const Client = @import("../client/Client.zig");
-const Web = @import("../core/Io/Web.zig");
+const Web = @import("../core/io/Web.zig");
 const App = @import("../core/App.zig");
 const Edge = @import("../core/App/Server/Wasm.zig");
 

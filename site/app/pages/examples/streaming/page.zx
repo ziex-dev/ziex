@@ -30,52 +30,48 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
+fn UserProfile(ctx: *zx.ComponentContext(struct { user_id: u32 })) zx.Component {
+    if (ctx.props.user_id != 0) wait(ctx.io, 700);
 
-fn UserProfile(allocator: zx.Allocator, props: struct { user_id: u32 }) zx.Component {
-    if (props.user_id != 0) wait(700);
-
-    const name = if (props.user_id == 0) "....." else "Ziguana";
+    const name = if (ctx.props.user_id == 0) "....." else "Ziguana";
     return (
-        <div @{allocator}>
+        <div @allocator={ctx.allocator}>
             <h2>User Profile</h2>
             <p>Name: {name}</p>
         </div>
     );
 }
 
-fn RecentPosts(allocator: zx.Allocator, props: struct { count: u32 }) zx.Component {
-    if (props.count != 0) wait(1600);
+fn RecentPosts(ctx: *zx.ComponentContext(struct { count: u32 })) zx.Component {
+    if (ctx.props.count != 0) wait(ctx.io, 1600);
 
-    const title = if (props.count == 0) "Recent Posts (.....)" else "Recent Posts (3)";
-    const post1 = if (props.count == 0) "....." else "Getting Started with Ziex Framework";
+    const title = if (ctx.props.count == 0) "Recent Posts (.....)" else "Recent Posts (3)";
+    const post1 = if (ctx.props.count == 0) "....." else "Getting Started with Ziex Framework";
 
     return (
-        <div @{allocator}>
+        <div @allocator={ctx.allocator}>
             <h2>{title}</h2>
             <p>{post1}</p>
         </div>
     );
 }
 
-fn SiteStats(allocator: zx.Allocator, props: struct { loading: bool }) zx.Component {
-    if (!props.loading) wait(500);
+fn SiteStats(ctx: *zx.ComponentContext(struct { loading: bool })) zx.Component {
+    if (!ctx.props.loading) wait(ctx.io, 500);
 
-    const users = if (props.loading) "....." else "12,847";
+    const users = if (ctx.props.loading) "....." else "12,847";
 
     return (
-        <div @{allocator}>
+        <div @allocator={ctx.allocator}>
             <h2>Site Statistics</h2>
             <p>Total Users: {users}</p>
         </div>
     );
 }
 
-fn wait(duration_ms: u64) void {
-    // WASI can't block on the edge; `zx.Io.Web` sleeps through the host.
-    const io = if (zx.platform.isWasm()) zx.Io.Web.io() else zx.Io.default();
-    std.Io.sleep(io, .fromMilliseconds(@intCast(duration_ms)), .awake) catch {};
+fn wait(io: std.Io, duration_ms: u64) void {
+    io.sleep(.fromMilliseconds(@intCast(duration_ms)), .awake) catch {};
 }
-
 
 pub const options = zx.PageOptions{
     .rendering = .streamed,

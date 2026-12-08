@@ -136,7 +136,7 @@ pub fn main(init: std.process.Init) !void {
             defer ev_parsed.deinit();
             const ev = ev_parsed.value;
 
-            try std.Io.sleep(init.io, .fromMilliseconds(10), .awake);
+            try init.io.sleep(.fromMilliseconds(10), .awake);
 
             const ev_name = try arena.print("{s} ({d})", .{ ev.name, ev.id });
 

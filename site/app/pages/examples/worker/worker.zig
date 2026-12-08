@@ -6,7 +6,7 @@ const zx = @import("zx");
 var db: zx.Db = undefined;
 
 pub fn init() !void {
-    db = try zx.Db.open(zx.allocator, zx.Io.Web.io(), try .parse("sqlite:db/notes.db"), .{});
+    db = try zx.Db.open(zx.allocator, zx.io.Web.io(), try .parse("sqlite:db/notes.db"), .{});
     _ = try db.run("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)", .empty);
 }
 

@@ -12,6 +12,8 @@ const Allocator = zx.Allocator;
 pub const Kind = generated_events.Kind;
 const platform_role = zx.platform.role;
 
+/// The browser's `Io`, like `ComponentContext.io`.
+io: std.Io = if (platform_role == .client) zx.io.Web.io() else .failing,
 // The DOM event and component instance it came from, set by the runtime.
 source: Source = .{},
 
@@ -166,6 +168,10 @@ fn readField(comptime F: type, allocator: Allocator, obj: js.Object, comptime na
 /// Stateful client event, provides `state()` access to bound component's state.
 pub const Stateful = struct {
     inner: *Event,
+
+    pub fn io(self: Stateful) std.Io {
+        return self.inner.io;
+    }
 
     /// Access the component's state.
     /// Must be called in the same order as `ctx.state()` in the render function.

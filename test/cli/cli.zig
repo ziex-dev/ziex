@@ -905,7 +905,7 @@ fn pastDeadline(deadline: std.Io.Timestamp) bool {
 }
 
 fn sleepMs(ms: u64) void {
-    std.Io.sleep(std.testing.io, .fromMilliseconds(@intCast(ms)), .awake) catch {};
+    std.testing.io.sleep(.fromMilliseconds(@intCast(ms)), .awake) catch {};
 }
 
 fn killPort(port: []const u8) !void {

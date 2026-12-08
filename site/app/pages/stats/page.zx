@@ -1,7 +1,7 @@
 pub fn Page(ctx: zx.PageContext) !zx.Component {
     const allocator = ctx.arena;
 
-    const s = try loadStats(allocator);
+    const s = try loadStats(allocator, ctx.io);
 
     const cards = buildStatCards(allocator, s);
     const lang_rows = buildLanguageRows(allocator, s);
@@ -88,12 +88,12 @@ const Trend = struct {
     points: []const f64,
 };
 
-fn loadStats(arena: zx.Allocator) !Stats {
+fn loadStats(arena: zx.Allocator, io: std.Io) !Stats {
     if (zx.kv.as(arena, kv_key, Stats)) |cached| {
         if (cached) |s| return s;
     } else |_| {} // stale/invalid type - fall through and regenerate
 
-    const fresh = try stats_gen.collect(arena, zx.Io.default());
+    const fresh = try stats_gen.collect(arena, io);
     zx.kv.putAs(kv_key, fresh, .{ .ttl = .fromSeconds(ttl_seconds) }) catch {};
     return fresh;
 }

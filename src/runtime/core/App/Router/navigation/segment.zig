@@ -1,7 +1,7 @@
-// Wire format: each layout's children sit in a `<?start name="o-…">…<?end>` range,
-// the head in `<?start name="h">`. A fetch with `Prefer: return=minimal; outlets="o-… o-…"`,
-// listing the client's outlets, gets back `<template for="h">` and `<template for="o-…">`
-// for the deepest of them this page has, then streamed `<template for="s-N">` sections.
+// Wire format: each layout's children sit in a `<?start name="o…">…<?end>` range,
+// the head in `<?start name="h">`. A fetch with `Prefer: return=minimal; outlets="o… o…"`,
+// listing the client's outlets, gets back `<template for="h">` and `<template for="o…">`
+// for the deepest of them this page has, then streamed `<template for="sN">` sections.
 // Templates repeat their range's markers, since applying one consumes them. A full document is always
 // a valid answer too: the client cuts the same ranges out. The client router is
 // `pkg/ziex/src/navigation/segment.js`, which the build installs and injects.
@@ -87,7 +87,7 @@ fn outletName(buf: *[10]u8, key: []const u8) []const u8 {
     var h = std.hash.Fnv1a_32.init();
     h.update(handlers.build_hex);
     h.update(key);
-    return std.fmt.bufPrint(buf, "o-{x:0>8}", .{h.final()}) catch unreachable;
+    return std.mem.print(buf, "o{x:0>8}", .{h.final()}) catch unreachable;
 }
 
 // The space-separated value of `Prefer`'s `outlets` parameter.

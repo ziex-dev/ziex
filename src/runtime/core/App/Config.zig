@@ -2,6 +2,9 @@ server: ServerConfig = .{},
 cache: CacheConfig = .{},
 telemetry: TelemetryConfig = .{},
 
+/// The app's `Io`, in place of `zx.io.of(init)`, e.g. another event loop's.
+io: ?std.Io = null,
+
 datadir: ?[]const u8 = null,
 staticdir: ?[]const u8 = null,
 

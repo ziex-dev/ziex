@@ -100,7 +100,7 @@ pub fn wait(op: Op, args: anytype) i32 {
     return ext.wait(@backingInt(op), s[0], s[1], s[2], s[3], s[4], s[5], s[6]);
 }
 
-/// The `Io.Web.concurrent` task whose code is running. Cleared while it waits, so
+/// The `io.Web.concurrent` task whose code is running. Cleared while it waits, so
 /// calls that run meanwhile don't inherit it.
 pub var task: ?*anyopaque = null;
 

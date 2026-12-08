@@ -591,9 +591,7 @@ fn Highlight(ctx: *zx.ComponentContext(struct { text: []const u8, tokens: []cons
     }
     // The trailing space gives a final empty line its height.
     spans.appendSlice(ctx.allocator, &.{ .{ .text = src[pos..] }, .{ .text = " " } }) catch {};
-    return (
-        <pre @allocator={ctx.allocator} class="studio-highlight" aria-hidden="true">{for (spans.items) |s| (<span class={s.class}>{s.text}</span>)}</pre>
-    );
+    return (<pre @allocator={ctx.allocator} class="studio-highlight" aria-hidden="true">{for (spans.items) |s| (<span class={s.class}>{s.text}</span>)}</pre>);
 }
 
 fn tokenClass(kind: DbStudio.Kind, squiggle: bool) []const u8 {

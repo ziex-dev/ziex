@@ -331,7 +331,7 @@ fn isClientOnlyHandler(comptime params: []const ?type) bool {
 }
 
 fn collectBoundStates(alloc: Allocator, ctx: anytype) []const zx.EventHandler.Bound {
-    return reactivity.collectStateBoundEntries(alloc, ctx.instance.id, ctx.instance.states);
+    return reactivity.collectBound(alloc, ctx.instance.id, ctx.instance.states);
 }
 
 fn actionBind(comptime handler: anytype, alloc: Allocator, ctx: anytype) zx.EventHandler {

@@ -36,7 +36,7 @@ pub fn namedBoundary(allocator: Allocator, name: []const u8, child: zx.Component
             return ctx.children orelse .none;
         }
     };
-    return zx.Component.ComponentFn.init(Boundary.render, name, allocator, .{ .children = child }).toComponent();
+    return zx.Component.Fn.init(Boundary.render, name, allocator, .{ .children = child }).toComponent();
 }
 
 pub const ComponentSerializable = struct {
@@ -193,7 +193,7 @@ pub const ComponentSerializable = struct {
         value: []const u8,
     };
 
-    tag: ?zx.ElementTag = null,
+    tag: ?zx.Element.Tag = null,
     component: ?[]const u8 = null,
     text: ?[]const u8 = null,
     props: ?[]const StateItem = null,
@@ -277,7 +277,7 @@ pub const ComponentSerializable = struct {
         return try list.toOwnedSlice(allocator);
     }
 
-    fn formatCachingValue(allocator: Allocator, caching: zx.BuiltinAttribute.Caching) ![]const u8 {
+    fn formatCachingValue(allocator: Allocator, caching: zx.attr.Caching) ![]const u8 {
         const secs = caching.ttl.toSeconds();
         if (caching.key) |key| {
             return try allocator.print("{d}s:{s}", .{ secs, key });
@@ -285,7 +285,7 @@ pub const ComponentSerializable = struct {
         return try allocator.print("{d}s", .{secs});
     }
 
-    fn serializeComponentBuiltins(allocator: Allocator, comp_fn: *const zx.Component.ComponentFn) !?[]const BuiltinSerializable {
+    fn serializeComponentBuiltins(allocator: Allocator, comp_fn: *const zx.Component.Fn) !?[]const BuiltinSerializable {
         var list = std.ArrayList(BuiltinSerializable).empty;
         errdefer list.deinit(allocator);
 
@@ -341,7 +341,7 @@ pub const ComponentSerializable = struct {
         return try list.toOwnedSlice(allocator);
     }
 
-    fn serializeProps(allocator: Allocator, comp_fn: *const zx.Component.ComponentFn) !?[]const StateItem {
+    fn serializeProps(allocator: Allocator, comp_fn: *const zx.Component.Fn) !?[]const StateItem {
         if (comptime builtin.optimize != .debug) return null;
         const json = comp_fn.dev.dump_props(allocator, comp_fn.data) orelse return null;
         return try stateItemsFromJson(allocator, json);

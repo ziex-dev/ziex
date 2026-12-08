@@ -460,7 +460,7 @@ fn expectGroupGone(pgid: std.posix.pid_t) !void {
     var waited: u32 = 0;
     while (waited < 1000) : (waited += 10) {
         if (std.posix.errno(std.posix.system.kill(-pgid, @fromBackingInt(0))) == .SRCH) return;
-        std.Io.sleep(std.testing.io, .fromMilliseconds(10), .awake) catch {};
+        std.testing.io.sleep(.fromMilliseconds(10), .awake) catch {};
     }
     return error.TestUnexpectedResult;
 }
@@ -488,7 +488,7 @@ test "process > waitOrKill escalates" {
         .stderr = .ignore,
     });
     const pgid = child.id.?;
-    std.Io.sleep(io, .fromMilliseconds(100), .awake) catch {};
+    io.sleep(.fromMilliseconds(100), .awake) catch {};
 
     const start = std.Io.Timestamp.now(io, .awake);
     Process.stop(&child, io, 200);

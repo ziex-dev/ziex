@@ -24,7 +24,7 @@ pub fn handleSubmit(ctx: *zx.server.Action.Stateful) void {
     const data = ctx.data(LoginInput);
     const msg = ctx.state([]const u8);
 
-    zx.log.info("\n\nName: {s}\nID: {d}\nMessage: {s}\n", .{ data.name, data.id, msg.get()});
+    zx.log.info("\n\nName: {s}\nID: {d}\nMessage: {s}\n", .{ data.name, data.id, msg.get() });
 
     if (!(data.id > 0) or data.id > 100) {
         msg.set("ID must be between 1 and 100");

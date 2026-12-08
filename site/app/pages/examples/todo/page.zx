@@ -34,10 +34,10 @@ pub fn TodoApp(ctx: *zx.ComponentContext(void)) !zx.Component {
 
             <ul class="todo-list" style="max-width: 100%;">
                 {for (todos_list.items) |todo| (
-                    <TodoItem 
-                        id={todo.id} 
-                        text={todo.text} 
-                        completed={todo.completed} 
+                    <TodoItem
+                        id={todo.id}
+                        text={todo.text}
+                        completed={todo.completed}
                         onToggle={ctx.bind(&toggleTodo)}
                         onDelete={ctx.bind(&deleteTodo)}
                     />
@@ -47,13 +47,7 @@ pub fn TodoApp(ctx: *zx.ComponentContext(void)) !zx.Component {
     );
 }
 
-fn TodoItem(ctx: *zx.ComponentContext(struct { 
-    id: u32, 
-    text: []const u8, 
-    completed: bool,
-    onToggle: zx.EventHandler,
-    onDelete: zx.EventHandler
-})) zx.Component {
+fn TodoItem(ctx: *zx.ComponentContext(struct { id: u32, text: []const u8, completed: bool, onToggle: zx.EventHandler, onDelete: zx.EventHandler })) zx.Component {
     const class = if (ctx.props.completed) "todo-item todo-item-completed" else "todo-item";
     const key = ctx.props.id;
     const value = ctx.props.id;
@@ -147,7 +141,6 @@ fn countCompleted(list: TodoList) u32 {
     }
     return count;
 }
-
 
 const zx = @import("zx");
 const std = @import("std");

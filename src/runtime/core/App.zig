@@ -23,31 +23,34 @@ pub const Wasm = Server.Wasm;
 server: Server = .failing,
 alloc: std.mem.Allocator = undefined,
 config: Config = .{},
-// The `Io` passed to `init`, on native servers.
+// `config.io`, else `zx.io.of(inita)`.
 io: ?std.Io = null,
 
 default_create: ?*const fn (userdata: ?*anyopaque) anyerror!Server = null,
 default_destroy: ?*const fn (userdata: ?*anyopaque, alloc: std.mem.Allocator) void = null,
 default_userdata: ?*anyopaque = null,
 
-pub fn init(inita: zx.Init, process_io: anytype, alloc: std.mem.Allocator, config: Config, app_ctx: anytype) !App {
+pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: anytype) !App {
     const H = @TypeOf(app_ctx);
-    const cfg = try resolveOptions(alloc, inita, config);
+    const io = config.io orelse zx.io.of(inita);
+    zx.io.setDefault(io);
+    const cfg = try resolveOptions(alloc, inita, io, config);
 
     switch (platform.role) {
         .client => return .{
             .server = Client.server(),
             .alloc = alloc,
             .config = cfg,
+            .io = io,
         },
         .server => switch (platform.os) {
             .wasi => return .{
                 .server = Wasm.server(inita),
                 .alloc = alloc,
                 .config = cfg,
+                .io = io,
             },
             else => {
-                const io_value = if (@TypeOf(process_io) == std.Io) process_io else return error.InvalidIo;
 
                 const State = struct {
                     io: std.Io,
@@ -76,7 +79,7 @@ pub fn init(inita: zx.Init, process_io: anytype, alloc: std.mem.Allocator, confi
 
                 const state = try alloc.create(State);
                 state.* = .{
-                    .io = io_value,
+                    .io = io,
                     .config = cfg,
                     .app_ctx = app_ctx,
                     .inita = inita,
@@ -87,7 +90,7 @@ pub fn init(inita: zx.Init, process_io: anytype, alloc: std.mem.Allocator, confi
                     .server = .failing,
                     .alloc = alloc,
                     .config = cfg,
-                    .io = io_value,
+                    .io = io,
                     .default_create = &State.create,
                     .default_destroy = &State.destroy,
                     .default_userdata = state,
@@ -158,7 +161,7 @@ pub fn armSignal(instance: *anyopaque, on_stop: *const fn (ctx: *anyopaque) void
     stop_fn = on_stop;
     stopping.store(false, .release);
     sig.install(onSignal) catch {};
-    if (stop_on_eof) if (io) |i| {
+    if (!platform.isEdge() and stop_on_eof) if (io) |i| {
         eof_watch = .{ .io = i, .future = i.concurrent(stopOnStdinEof, .{i}) catch return };
     };
 }
@@ -186,7 +189,7 @@ pub fn disarmSignal() void {
 
 pub fn release(alloc: std.mem.Allocator) void {
     freeResolved(alloc);
-    @import("Io.zig").deinitDefault();
+    @import("io.zig").deinitDefault();
 }
 
 pub fn assertNoLeaks() void {
@@ -298,11 +301,11 @@ const Tel = struct {
     var env: [4]?[]const u8 = @splat(null);
 };
 
-fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Config {
+fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: Config) !Config {
     var cfg = config;
 
     // Feature ==> zx.secrets; first, so `.env` files feed every `envVar` below.
-    if (comptime platform.role == .server) try initSecrets(alloc, inita);
+    if (comptime platform.role == .server) try initSecrets(alloc, inita, io);
 
     if (app_opts.server_port) |p| cfg.server.port = p;
     if (app_opts.server_address) |a| cfg.server.address = a;
@@ -336,7 +339,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
     }
 
     // Feature ==> zx.telemetry; before anything that records spans.
-    if (comptime platform.role == .server) initTelemetry(alloc, inita, cfg, datadir);
+    if (comptime platform.role == .server) initTelemetry(alloc, io, cfg, datadir);
 
     switch (platform.os) {
         .freestanding, .wasi => |os| {
@@ -348,13 +351,13 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
 
             // Feature ==> zx.db (host binding, server-side only)
             if (comptime app_opts.feat_sqlite_server) {
-                if (os == .wasi) try initDb(alloc, inita, null);
+                if (os == .wasi) try initDb(alloc, io, null);
             }
 
             // Feature ==> zx.kv: files in the data dir on plain WASI, else the host's binding.
             if (comptime wasm_kv_enabled and os == .wasi and Wasm.Host.stdio) {
                 const kv_subdir = try std.Io.Dir.path.join(alloc, &.{ datadir, "kv" });
-                kv_fs = .{ .io = inita.io, .subdir = kv_subdir };
+                kv_fs = .{ .io = io, .subdir = kv_subdir };
                 kv = kv_fs.kv();
                 zx.kv = kv;
                 resolved.kv_subdir = kv_subdir;
@@ -365,22 +368,22 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
 
             // Feature ==> zx.ai
             if (comptime app_opts.feat_ai_server) {
-                if (os == .wasi) initAi(alloc, inita);
+                if (os == .wasi) initAi(alloc, io);
             }
 
             // Feature ==> zx.flag
             if (comptime app_opts.feat_flag_server) {
-                if (os == .wasi) initFlag(alloc, inita);
+                if (os == .wasi) initFlag(alloc, io);
             }
 
             // Feature ==> zx.email
             if (comptime app_opts.feat_email_server) {
-                if (os == .wasi) initEmail(alloc, inita);
+                if (os == .wasi) initEmail(alloc, io);
             }
 
             // Feature ==> zx.bucket
             if (comptime app_opts.feat_bucket_server) {
-                if (os == .wasi) try initBucket(alloc, inita, datadir);
+                if (os == .wasi) try initBucket(alloc, io, datadir);
             }
 
             return cfg;
@@ -393,7 +396,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
     // Feature ==> zx.kv (filesystem backend)
     if (comptime app_opts.feat_kv_server) {
         const kv_subdir = try std.Io.Dir.path.join(alloc, &.{ datadir, "kv" });
-        kv_fs = .{ .io = inita.io, .subdir = kv_subdir };
+        kv_fs = .{ .io = io, .subdir = kv_subdir };
         kv = kv_fs.kv();
         zx.kv = kv;
         resolved.kv_subdir = kv_subdir;
@@ -402,9 +405,9 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
     // Feature ==> zx.cache (filesystem backend)
     if (comptime app_opts.feat_cache_server) {
         const cache_subdir = try std.Io.Dir.path.join(alloc, &.{ datadir, "cache" });
-        cache_fs = .{ .io = inita.io, .subdir = cache_subdir };
+        cache_fs = .{ .io = io, .subdir = cache_subdir };
         const cache_kv: zx.Kv = cache_fs.kv();
-        cache = try zx.Cache.init(alloc, inita.io, cache_kv, .{
+        cache = try zx.Cache.init(alloc, io, cache_kv, .{
             .max_size = cfg.cache.max_size,
         });
         zx.cache = cache;
@@ -413,20 +416,20 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
 
     // Feature ==> zx.db (sqlite, postgres or mysql backend)
     if (comptime app_opts.feat_sqlite_server or app_opts.feat_pg_server or app_opts.feat_mysql_server) {
-        try initDb(alloc, inita, datadir);
+        try initDb(alloc, io, datadir);
     }
 
     // Feature ==> zx.ai
-    if (comptime app_opts.feat_ai_server) initAi(alloc, inita);
+    if (comptime app_opts.feat_ai_server) initAi(alloc, io);
 
     // Feature ==> zx.flag
-    if (comptime app_opts.feat_flag_server) initFlag(alloc, inita);
+    if (comptime app_opts.feat_flag_server) initFlag(alloc, io);
 
     // Feature ==> zx.email
-    if (comptime app_opts.feat_email_server) initEmail(alloc, inita);
+    if (comptime app_opts.feat_email_server) initEmail(alloc, io);
 
     // Feature ==> zx.bucket
-    if (comptime app_opts.feat_bucket_server) try initBucket(alloc, inita, datadir);
+    if (comptime app_opts.feat_bucket_server) try initBucket(alloc, io, datadir);
 
     resolved.datadir = datadir;
     resolved.staticdir = staticdir;
@@ -439,7 +442,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, config: Config) !Con
     return cfg;
 }
 
-fn initSecrets(alloc: std.mem.Allocator, inita: zx.Init) !void {
+fn initSecrets(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io) !void {
     secrets_env = try .fromEnviron(alloc, inita.minimal.environ);
     const env = &secrets_env.?;
 
@@ -452,32 +455,32 @@ fn initSecrets(alloc: std.mem.Allocator, inita: zx.Init) !void {
 
     // `.env` files live in the project (cwd), not `ZIEX_ROOT_DIR`, which the CLI points at `zig-out`.
     const env_mode = env.map.get("ZIEX_ENV") orelse if (App.mode == .dev) "development" else "production";
-    try env.load(inita.io, .{ .mode = env_mode });
+    try env.load(io, .{ .mode = env_mode });
     zx.secrets = env.secrets();
 }
 
-fn initAi(alloc: std.mem.Allocator, inita: zx.Init) void {
+fn initAi(alloc: std.mem.Allocator, io: std.Io) void {
     resolved.ai_api_key = envVar(alloc, AiProvider.Env.api_key.key());
     resolved.ai_base_url = envVar(alloc, AiProvider.Env.base_url.key());
     ai_provider = .{
-        .io = inita.io,
+        .io = io,
         .api_key = resolved.ai_api_key,
         .base_url = resolved.ai_base_url orelse AiProvider.default_base_url,
     };
     zx.ai = ai_provider.ai();
 }
 
-fn initFlag(alloc: std.mem.Allocator, inita: zx.Init) void {
+fn initFlag(alloc: std.mem.Allocator, io: std.Io) void {
     flag_env = .init(alloc);
     const env = flag_env.allocator();
     flag_provider = switch (FlagProvider) {
         zx.Flag.Ofrep => .{
-            .io = inita.io,
+            .io = io,
             .base_url = envVar(env, zx.Flag.Ofrep.Env.url.key()) orelse "",
             .api_key = envVar(env, zx.Flag.Ofrep.Env.api_key.key()),
         },
         zx.Flag.Flagship => .{
-            .io = inita.io,
+            .io = io,
             .binding = envVar(env, zx.Flag.Flagship.Env.binding.key()) orelse zx.Flag.Flagship.default_binding,
             .base_url = envVar(env, zx.Flag.Flagship.Env.base_url.key()) orelse zx.Flag.Flagship.default_base_url,
             .account_id = envVar(env, zx.Flag.Flagship.Env.account_id.key()),
@@ -490,20 +493,20 @@ fn initFlag(alloc: std.mem.Allocator, inita: zx.Init) void {
     zx.flag = flag_provider.flag();
 }
 
-fn initEmail(alloc: std.mem.Allocator, inita: zx.Init) void {
+fn initEmail(alloc: std.mem.Allocator, io: std.Io) void {
     email_env = .init(alloc);
     const env = email_env.allocator();
 
     if (comptime EmailBackend == zx.Email.Resend) {
         email_backend = .{
-            .io = inita.io,
+            .io = io,
             .api_key = envVar(env, zx.Email.Resend.Env.api_key.key()),
             .base_url = envVar(env, zx.Email.Resend.Env.base_url.key()) orelse zx.Email.Resend.default_base_url,
         };
     } else if (comptime EmailBackend == zx.Email.Smtp) {
         const tls_name = envVar(env, zx.Email.Smtp.Env.tls.key());
         email_backend = .{
-            .io = inita.io,
+            .io = io,
             .host = envVar(env, zx.Email.Smtp.Env.host.key()) orelse "",
             .port = parsePort(envVar(env, zx.Email.Smtp.Env.port.key())) orelse zx.Email.Smtp.default_port,
             .username = envVar(env, zx.Email.Smtp.Env.username.key()),
@@ -513,20 +516,20 @@ fn initEmail(alloc: std.mem.Allocator, inita: zx.Init) void {
     } else if (comptime EmailBackend == zx.Email.Wasm) {
         email_backend = .{ .binding = envVar(env, zx.Email.Wasm.Env.binding.key()) orelse "default" };
     } else if (comptime EmailBackend == zx.Email.Memory) {
-        email_backend = .init(alloc, inita.io);
+        email_backend = .init(alloc, io);
         email_backend.log = true;
     } else unreachable;
 
     zx.email = email_backend.email();
 }
 
-fn initBucket(alloc: std.mem.Allocator, inita: zx.Init, datadir: []const u8) !void {
+fn initBucket(alloc: std.mem.Allocator, io: std.Io, datadir: []const u8) !void {
     bucket_env = .init(alloc);
     const env = bucket_env.allocator();
 
     if (comptime BucketBackend == zx.Bucket.S3) {
         bucket_backend = .{
-            .io = inita.io,
+            .io = io,
             .allocator = alloc,
             .access_key_id = firstEnvVar(env, &zx.Bucket.S3.env.access_key_id) orelse "",
             .secret_access_key = firstEnvVar(env, &zx.Bucket.S3.env.secret_access_key) orelse "",
@@ -538,19 +541,18 @@ fn initBucket(alloc: std.mem.Allocator, inita: zx.Init, datadir: []const u8) !vo
     } else if (comptime BucketBackend == zx.Bucket.Wasm) {
         bucket_backend = .{ .binding = envVar(env, zx.Bucket.Wasm.Env.binding.key()) orelse "default" };
     } else if (comptime BucketBackend == zx.Bucket.Fs) {
-        bucket_backend = .{ .io = inita.io, .root = try std.Io.Dir.path.join(env, &.{ datadir, "bucket" }) };
+        bucket_backend = .{ .io = io, .root = try std.Io.Dir.path.join(env, &.{ datadir, "bucket" }) };
     } else unreachable;
 
     zx.bucket = bucket_backend.bucket();
 }
 
-fn initTelemetry(alloc: std.mem.Allocator, inita: zx.Init, cfg: Config, datadir: ?[]const u8) void {
+fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, datadir: ?[]const u8) void {
     const t = cfg.telemetry;
     if (t.exporter) |e| {
         zx.telemetry = e;
         return;
     }
-    const io = inita.io;
     var n: usize = 0;
 
     Tel.console.options = t.console orelse .{ .http = mode == .dev };
@@ -623,7 +625,7 @@ fn deinitTelemetry(alloc: std.mem.Allocator) void {
 
 // DATABASE_URL, else sqlite at `<datadir>/db/default.db` (or `binding://default` on wasi).
 // Sqlite and wasm connect on first use; postgres/mysql connect here.
-fn initDb(alloc: std.mem.Allocator, inita: zx.Init, datadir: ?[]const u8) !void {
+fn initDb(alloc: std.mem.Allocator, io: std.Io, datadir: ?[]const u8) !void {
     const db_url = envVar(alloc, "DATABASE_URL") orelse blk: {
         if (comptime wasi) break :blk try alloc.dupe(u8, "binding://default");
         if (comptime !app_opts.feat_sqlite_server) {
@@ -639,7 +641,7 @@ fn initDb(alloc: std.mem.Allocator, inita: zx.Init, datadir: ?[]const u8) !void 
     // Not the URL itself in logs: it may hold a password.
     const uri = std.Uri.parse(db_url) catch return invalidDbUrl(error.InvalidUrl);
     zx.Db.check(alloc, uri) catch |err| return invalidDbUrl(err);
-    zx.db = try zx.Db.open(alloc, inita.io, uri, .{ .telemetry = zx.telemetry });
+    zx.db = try zx.Db.open(alloc, io, uri, .{ .telemetry = zx.telemetry });
     resolved.db_url = db_url;
 }
 

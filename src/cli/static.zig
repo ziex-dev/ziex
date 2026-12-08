@@ -239,7 +239,7 @@ fn waitForServerRetry(
         );
         return error.ExportServerUnavailable;
     }
-    std.Io.sleep(io, .fromMilliseconds(10), .awake) catch {};
+    io.sleep(.fromMilliseconds(10), .awake) catch {};
 }
 
 fn tryReapChild(child: *std.process.Child) ?std.process.Child.Term {

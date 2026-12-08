@@ -22,7 +22,7 @@ pub fn build(b: *std.Build) !void {
     // --- Codegen (manual only; committed outputs live under src/wasm/generated/) --- //
     const tags_gen = addTagsCodegen(b);
     const events_gen = addEventsCodegen(b);
-    const tagsgen_step = b.step("tagsgen", "Regenerate src/wasm/generated/tags.ts from ElementTag");
+    const tagsgen_step = b.step("tagsgen", "Regenerate src/wasm/generated/tags.ts from Element.Tag");
     tagsgen_step.dependOn(&tags_gen.step);
     const eventsgen_step = b.step("delegatedeventsgen", "Regenerate src/wasm/generated/events.ts from EventType");
     eventsgen_step.dependOn(&events_gen.step);

@@ -8,20 +8,11 @@ const handlers = @import("../../server/handlers.zig");
 const is_wasm = zx.platform.role == .client;
 const Allocator = std.mem.Allocator;
 const zxon = zx.util.zxon;
+const ActionHandle = @import("ActionHandle.zig");
 
 fn getGlobalAllocator() std.mem.Allocator {
     return zx.allocator;
 }
-
-pub const ActionOutcome = enum { ok, err };
-
-pub const ActionReset = enum {
-    none,
-    /// `HTMLFormElement.reset()` after a successful response.
-    on_success,
-    /// Reset after any settle (ok or err).
-    on_complete,
-};
 
 pub const Constants = struct {
     /// Header naming the server action or event a request runs.
@@ -97,9 +88,9 @@ id: zx.x.Id = .undef,
 /// Client-only: `*reactivity.State(bool)` for `ctx.action` pending mirror.
 pending_state: ?*anyopaque = null,
 /// Client settle hook from `ctx.action(..., .{ .on_settle })`.
-on_settle: ?*const fn (ActionOutcome) void = null,
+on_settle: ?*const fn (ActionHandle.Outcome) void = null,
 /// Client form reset policy from `ctx.action(..., .{ .reset })`.
-reset_policy: ActionReset = .none,
+reset_policy: ActionHandle.Reset = .none,
 
 const Self = @This();
 
@@ -350,7 +341,7 @@ pub fn serverS(
             h(&sf);
         }
     }.call);
-    return finalizeServer(alloc, &wrap_fn, reactivity.collectStateBoundEntries(alloc, component_id, state_index), handlers.id(handler));
+    return finalizeServer(alloc, &wrap_fn, reactivity.collectBound(alloc, component_id, state_index), handlers.id(handler));
 }
 
 /// Stateful server handler with explicitly listed states (user-provided)
@@ -419,7 +410,7 @@ pub fn actionStateful(
             handler(&sf);
         }
     };
-    const bound = reactivity.collectStateBoundEntries(alloc, component_id, state_index);
+    const bound = reactivity.collectBound(alloc, component_id, state_index);
     const hid = handlers.id(handler);
     const ec = alloc.create(Context) catch @panic("OOM");
     ec.* = .{ .handler_id = hid, .bound_states = bound };
@@ -570,7 +561,7 @@ fn sendToServer(kind: handlers.Kind, target: Context, event_value: ?[]const u8) 
 
 /// Client for requests back to the current page (`url = ""`), on the browser's `Io`.
 fn pageClient() zx.http.Client {
-    return .{ .io = zx.Io.Web.io(), .allocator = getGlobalAllocator() };
+    return .{ .io = zx.io.Web.io(), .allocator = getGlobalAllocator() };
 }
 
 fn reloadIfStale(_: void, result: zx.http.Client.Error!zx.http.Client.Result) void {

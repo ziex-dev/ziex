@@ -6,7 +6,7 @@ const Host = @This();
 const std = @import("std");
 const ext = @import("../../../server/wasm/extern.zig");
 const Conn = @import("../../http/Conn.zig");
-const Io = @import("../../Io.zig");
+const zx_io = @import("../../io.zig");
 
 /// Plain WASI: no `__zx` imports; request in argv/stdin, response on stdout, data in the preopened dir.
 pub const stdio = @import("../../../wasm/imports.zig").stdio;
@@ -41,7 +41,7 @@ fn flush(w: *std.Io.Writer) std.Io.Writer.Error!void {
 
 fn write(bytes: []const u8) std.Io.Writer.Error!void {
     if (comptime stdio) {
-        if (bytes.len > 0) std.Io.File.stdout().writeStreamingAll(Io.default(), bytes) catch return error.WriteFailed;
+        if (bytes.len > 0) std.Io.File.stdout().writeStreamingAll(zx_io.default(), bytes) catch return error.WriteFailed;
     } else ext.http.write(bytes);
 }
 

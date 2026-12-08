@@ -16,8 +16,15 @@ handler: EventHandler,
 /// Snapshot at construction - true while a submission for this handle is in flight.
 pending: bool,
 
-pub const Outcome = EventHandler.ActionOutcome;
-pub const Reset = EventHandler.ActionReset;
+pub const Outcome = enum { ok, err };
+
+pub const Reset = enum {
+    none,
+    /// `HTMLFormElement.reset()` after a successful response.
+    on_success,
+    /// Reset after any settle (ok or err).
+    on_complete,
+};
 
 pub const Options = struct {
     on_settle: ?*const fn (Outcome) void = null,

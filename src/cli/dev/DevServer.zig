@@ -180,7 +180,7 @@ pub fn deinit(ds: *DevServer) void {
 
     var spins: u32 = 0;
     while (ds.active_workers.load(.acquire) != 0 and spins < 2000) : (spins += 1) {
-        std.Io.sleep(ds.io, .fromMilliseconds(1), .awake) catch {};
+        ds.io.sleep(.fromMilliseconds(1), .awake) catch {};
     }
     // Drain any remaining queued events
     while (ds.event_tail != ds.event_head) {
@@ -218,7 +218,7 @@ fn wakeLocalhostPort(io: std.Io, port: u16) void {
 
 fn retryPreferredPort(io: std.Io, port: u16, preferred: u16, waited_ms: *u16) bool {
     if (port != preferred or waited_ms.* >= preferred_port_grace_ms) return false;
-    std.Io.sleep(io, .fromMilliseconds(preferred_port_retry_ms), .awake) catch {};
+    io.sleep(.fromMilliseconds(preferred_port_retry_ms), .awake) catch {};
     waited_ms.* += preferred_port_retry_ms;
     return true;
 }
@@ -529,7 +529,7 @@ pub fn waitUntilInnerReady(ds: *DevServer, timeout_ms: u64) bool {
         } else |_| {}
         const elapsed: u64 = @intCast(begin.durationTo(std.Io.Timestamp.now(ds.io, .awake)).toMilliseconds());
         if (elapsed >= timeout_ms) return false;
-        std.Io.sleep(ds.io, .fromMilliseconds(5), .awake) catch {};
+        ds.io.sleep(.fromMilliseconds(5), .awake) catch {};
     }
 }
 
@@ -549,7 +549,7 @@ fn serve(ds: *DevServer) void {
                         return;
                     }
                     log.warn("accept() failed (transient): {s}", .{@errorName(err)});
-                    std.Io.sleep(ds.io, .fromMilliseconds(50), .awake) catch {};
+                    ds.io.sleep(.fromMilliseconds(50), .awake) catch {};
                     continue;
                 },
                 else => {
@@ -1019,7 +1019,7 @@ fn proxyToInner(
 
     // Retry while the inner server is (re)starting - up to 2 s.
     const inner: std.Io.net.Stream = for (0..200) |_| {
-        if (inner_addr.connect(ds.io, .{ .mode = .stream })) |s| break s else |_| std.Io.sleep(ds.io, .fromMicroseconds(10), .real) catch {};
+        if (inner_addr.connect(ds.io, .{ .mode = .stream })) |s| break s else |_| ds.io.sleep(.fromMicroseconds(10), .real) catch {};
     } else return error.ConnectionRefused;
     defer inner.close(ds.io);
     // We MUST force the inner server to close the connection, otherwise the browser
@@ -1118,7 +1118,7 @@ fn proxyWebSocket(
 
     // Retry while the inner server is (re)starting - up to 2 s.
     const inner: std.Io.net.Stream = for (0..200) |_| {
-        if (inner_addr.connect(ds.io, .{ .mode = .stream })) |s| break s else |_| std.Io.sleep(ds.io, .fromMicroseconds(10), .real) catch {};
+        if (inner_addr.connect(ds.io, .{ .mode = .stream })) |s| break s else |_| ds.io.sleep(.fromMicroseconds(10), .real) catch {};
     } else return error.ConnectionRefused;
     defer inner.close(ds.io);
 

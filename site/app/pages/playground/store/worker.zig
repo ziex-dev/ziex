@@ -1,4 +1,4 @@
-// The playground's saved state, in OPFS through `zx.Io.Web` (a Worker, so plain `std.Io.Dir`):
+// The playground's saved state, in OPFS through `zx.io.Web` (a Worker, so plain `std.Io.Dir`):
 //   playground/settings.zon
 //   playground/state.zon                    the open project
 //   playground/projects/<id>/...            its files, as-is
@@ -76,7 +76,7 @@ const projects_dir = "playground/projects";
 const max_size = 64 << 20;
 
 pub fn load(a: std.mem.Allocator) !Saved {
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     const state = readZon(State, a, io, state_path) orelse State{};
     return .{
         .settings = readZon(Settings, a, io, settings_path) orelse .{},
@@ -88,7 +88,7 @@ pub fn load(a: std.mem.Allocator) !Saved {
 
 pub fn loadProject(a: std.mem.Allocator, id: []const u8) !?Project {
     if (!validId(id)) return null;
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     var files: std.ArrayList(File) = .empty;
     const order = readZon([]const []const u8, a, io, try projectPath(a, id, ".files.zon")) orelse &.{};
     for (order) |name| {
@@ -124,13 +124,13 @@ pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
 }
 
 pub fn saveSettings(a: std.mem.Allocator, settings: Settings) !void {
-    try writeZon(a, zx.Io.Web.io(), settings_path, settings);
+    try writeZon(a, zx.io.Web.io(), settings_path, settings);
 }
 
 // Also makes `id` the project the page opens with.
 pub fn saveSession(a: std.mem.Allocator, id: []const u8, session: Session) !void {
     if (!validId(id)) return error.InvalidProject;
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     try writeZon(a, io, try projectPath(a, id, ".session.zon"), session);
     try writeZon(a, io, state_path, State{ .current = id });
 }
@@ -138,7 +138,7 @@ pub fn saveSession(a: std.mem.Allocator, id: []const u8, session: Session) !void
 /// Also makes `id` the project the page opens with.
 pub fn saveFiles(a: std.mem.Allocator, id: []const u8, files: []const File) !void {
     if (!validId(id)) return error.InvalidProject;
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     var names: std.ArrayList([]const u8) = .empty;
     for (files) |f| {
         if (f.readonly or !validName(f.name)) continue;
@@ -153,7 +153,7 @@ pub fn saveFiles(a: std.mem.Allocator, id: []const u8, files: []const File) !voi
 
 // Every project goes; settings stay.
 pub fn clear(a: std.mem.Allocator) void {
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     removeTree(a, io, projects_dir) catch {};
     std.Io.Dir.cwd().deleteFile(io, state_path) catch {};
 }

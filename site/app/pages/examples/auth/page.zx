@@ -16,7 +16,7 @@ pub fn Page(ctx: zx.PageContext, _: void, state: AuthState) zx.Component {
                 <div>
                     <p>Welcome, <strong>{auth.username}</strong>!</p>
                     <form method="post" action="/examples/auth">
-                        <input type="submit" name="action" value="Logout"/>
+                        <input type="submit" name="action" value="Logout" />
                     </form>
                 </div>
             ) else (
@@ -24,7 +24,7 @@ pub fn Page(ctx: zx.PageContext, _: void, state: AuthState) zx.Component {
                     <p>You are not logged in.</p>
                     <form method="post" action="/examples/auth">
                         <label>Username: <input type="text" name="username" required /></label>
-                        <input type="submit" name="action" value="Login"/>
+                        <input type="submit" name="action" value="Login" />
                     </form>
                 </div>
             )}
@@ -56,7 +56,6 @@ fn handleAction(ctx: zx.PageContext) void {
     ctx.response.headers.set("Location", "/examples/auth");
     ctx.response.setStatus(.found);
 }
-
 
 const AuthState = @import("proxy.zig").AuthState;
 

@@ -991,8 +991,8 @@ fn addWorker(
         \\
         \\pub const zx_worker = true;
         \\pub const std_options = zx.std_options;
-        \\pub const std_options_cwd = zx.Io.Web.cwd;
-        \\pub const std_options_debug_io = zx.Io.web_debug;
+        \\pub const std_options_cwd = zx.io.Web.cwd;
+        \\pub const std_options_debug_io = zx.io.web_debug;
         \\
         \\comptime {{
         \\    zx.Worker.serve(app.workers.@"{s}");
@@ -1116,8 +1116,8 @@ const client_root_source =
     \\
     \\pub const std_options: std.Options = if (@hasDecl(app, "std_options")) app.std_options else .{};
     \\pub const panic = if (@hasDecl(app, "panic")) app.panic else std.debug.FullPanic(std.debug.defaultPanic);
-    \\pub const std_options_cwd = @import("zx").Io.Web.cwd;
-    \\pub const std_options_debug_io = @import("zx").Io.web_debug;
+    \\pub const std_options_cwd = @import("zx").io.Web.cwd;
+    \\pub const std_options_debug_io = @import("zx").io.web_debug;
     \\
 ;
 

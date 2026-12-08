@@ -189,18 +189,18 @@ fn onPromptKey(e: zx.client.Event) void {
 fn sendText(e: zx.client.Event) void {
     if (zx.platform.role != .client) return;
     e.preventDefault();
-    startRequest(.text);
+    startRequest(e.io, .text);
 }
 
 fn sendImage(e: zx.client.Event) void {
     if (zx.platform.role != .client) return;
     e.preventDefault();
-    startRequest(.image);
+    startRequest(e.io, .image);
 }
 
 const Mode = enum { text, image };
 
-fn startRequest(mode: Mode) void {
+fn startRequest(io: std.Io, mode: Mode) void {
     const msgs = messages_state orelse return;
     const streaming = streaming_state orelse return;
     if (streaming.get()) return;
@@ -238,7 +238,7 @@ fn startRequest(mode: Mode) void {
     }
     expect_image_bin = false;
 
-    stream_ws = .{ .io = zx.Io.default(), .allocator = zx.allocator };
+    stream_ws = .{ .io = io, .allocator = zx.allocator };
     if (stream_ws) |*w| {
         w.onopen = &onStreamOpen;
         w.onmessage = &onStreamMessage;
@@ -411,7 +411,7 @@ fn tryWriteApiKey(w: *std.Io.Writer) !void {
 }
 
 pub const options: zx.PageOptions = .{
-    .methods = &.{ .GET },
+    .methods = &.{.GET},
 };
 
 const zx = @import("zx");

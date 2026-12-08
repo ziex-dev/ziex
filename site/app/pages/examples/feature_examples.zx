@@ -114,25 +114,22 @@ fn parseOnce(n: *u32) !u32 {
 
 // --- Caching: component ---
 pub fn CacheComponent(
-    allocator: zx.Allocator,
+    ctx: zx.ComponentContext(void),
 ) !zx.Component {
-    return (<Slow @{allocator} @caching="10s" />);
+    return (
+        <Slow @allocator={ctx.allocator} @caching="10s" />
+    );
 }
 
-fn Slow(allocator: zx.Allocator) !zx.Component {
-    try std.Io
-        .sleep(zx.Io.default(), .fromSeconds(2), .awake);
-    return (<div @{allocator}>Slow</div>);
+fn Slow(ctx: zx.ComponentContext(void)) !zx.Component {
+    try ctx.io.sleep(.fromSeconds(2), .awake);
+    return (<div @allocator={ctx.allocator}>Slow</div>);
 }
 // --- Caching: page ---
-pub fn Caching__Page(
-    ctx: zx.PageContext,
-) !zx.Component {
-    try std.Io
-        .sleep(zx.Io.default(), .fromSeconds(2), .awake);
+pub fn Caching__Page(ctx: zx.PageContext) !zx.Component {
+    try ctx.io.sleep(.fromSeconds(2), .awake);
     return (
         <div @allocator={ctx.arena}>
-            <h1>Expensive Page</h1>
             <p>I take too long to load.</p>
         </div>
     );
@@ -845,25 +842,25 @@ pub fn RefInline__Socket(ctx: zx.SocketContext(void)) !void {
 // --- Reference Inline: component caching basic ---
 pub fn unwrap__ref_component_caching_basic() void {
     // Cache for 10 seconds
-    _ = (<header @caching="10s" />);
+    _ = (<header @caching="10s"></header>);
 
     // Cache for 5 minutes
-    _ = (<aside @caching="5m" />);
+    _ = (<aside @caching="5m"></aside>);
 
     // Cache for 1 hour
-    _ = (<footer @caching="1h" />);
+    _ = (<footer @caching="1h"></footer>);
 
     // Cache for 1 day
-    _ = (<section @caching="1d" />);
+    _ = (<section @caching="1d"></section>);
 }
 
 // --- Reference Inline: component caching key ---
 pub fn unwrap__ref_component_caching_key() void {
     // Cache with a custom key for manual invalidation
-    _ = (<section @caching="10m:user-profile" />);
+    _ = (<section @caching="10m:user-profile"></section>);
 
     // Cache navigation with key
-    _ = (<nav @caching="1h:main-nav" />);
+    _ = (<nav @caching="1h:main-nav"></nav>);
 }
 
 // --- Reference Inline: page caching ---
@@ -1237,10 +1234,9 @@ pub fn RenderTest(ctx: zx.PageContext) !zx.Component {
     _ = try Learn__KvScoped(page_ctx);
     _ = try Learn__DbBasic(page_ctx);
     _ = try Learn__DbTyped(page_ctx);
-    
-    if (!builtin.target.cpu.arch.isWasm()) 
+
+    if (!builtin.target.cpu.arch.isWasm())
         _ = try Learn__DbTransaction(page_ctx);
-    
 
     // TODO: inject proper "ziex" build module to test these
     _ = try Learn__enableKvInit(undefined, undefined);

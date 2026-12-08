@@ -56,7 +56,7 @@ pub const BaseContext = struct {
     allocator: std.mem.Allocator,
     /// Arena allocator cleared automatically after the request is processed.
     arena: std.mem.Allocator,
-    /// Io passed from App.init()
+    /// The app's Io: `Config.io`, else `zx.io.of(init)`.
     io: std.Io,
     // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
     trace: Telemetry.Trace = .none,
@@ -147,7 +147,7 @@ pub const ErrorContext = struct {
     allocator: std.mem.Allocator,
     /// Arena allocator for request-scoped allocations
     arena: std.mem.Allocator,
-    /// Io passed from App.init()
+    /// The app's Io: `Config.io`, else `zx.io.of(init)`.
     io: std.Io,
     // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
     trace: Telemetry.Trace = .none,
@@ -230,7 +230,7 @@ pub fn SocketContext(comptime DataType: type) type {
         allocator: std.mem.Allocator,
         /// Arena allocator for request-scoped allocations
         arena: std.mem.Allocator,
-        /// Io passed from App.init()
+        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
         io: std.Io,
 
         const Self = @This();
@@ -252,7 +252,7 @@ pub fn SocketOpenContext(comptime DataType: type) type {
         allocator: std.mem.Allocator,
         /// Arena allocator for request-scoped allocations
         arena: std.mem.Allocator,
-        /// Io passed from App.init()
+        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
         io: std.Io,
 
         const Self = @This();
@@ -274,7 +274,7 @@ pub fn SocketCloseContext(comptime DataType: type) type {
         allocator: std.mem.Allocator,
         /// Arena allocator for request-scoped allocations
         arena: std.mem.Allocator,
-        /// Io passed from App.init()
+        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
         io: std.Io,
 
         const Self = @This();

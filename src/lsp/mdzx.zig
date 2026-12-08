@@ -358,7 +358,7 @@ pub fn fieldAccessAt(doc: *const Doc, pos: Position) ?Position {
     const name = view[start..end];
 
     var buf: [256]u8 = undefined;
-    const needle = std.fmt.bufPrint(&buf, "const {s} = self.{s};", .{ name, name }) catch return null;
+    const needle = std.mem.print(&buf, "const {s} = self.{s};", .{ name, name }) catch return null;
     const binding = std.mem.find(u8, view, needle) orelse return null;
     return text.offsetToPosition(view, binding + needle.len - name.len - 1, doc.encoding);
 }

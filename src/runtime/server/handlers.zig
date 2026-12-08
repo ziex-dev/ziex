@@ -34,7 +34,7 @@ pub const IdString = [17]u8;
 /// Formats an `id`. It carries its build, so this needs no `app` module.
 pub fn idString(handler_id: u64) IdString {
     var out: IdString = undefined;
-    _ = std.fmt.bufPrint(&out, "{x:0>8}-{x:0>8}", .{ handler_id >> 32, @as(u32, @truncate(handler_id)) }) catch unreachable;
+    _ = std.mem.print(&out, "{x:0>8}-{x:0>8}", .{ handler_id >> 32, @as(u32, @truncate(handler_id)) }) catch unreachable;
     return out;
 }
 

@@ -1,16 +1,66 @@
 import { Suspending } from "../jspi";
 import { i64, type Handlers } from "../host";
 
-/** An `Io.Web.concurrent` task as JS tracks it. */
+/** An `io.Web.concurrent` task as JS tracks it. */
 type Task = { done: boolean; joiners: (() => void)[]; wake: (() => void) | null };
 
+export type IoOptions = {
+    /** Unfinished tasks allowed at once; past it, `concurrent` reports concurrency unavailable. */
+    maxTasks?: number;
+};
+
+// Tasks started in one event-loop turn before the rest wait for the next one.
+const maxBurstTasks = 64;
+const maxBurstMs = 8;
+
+/** Runs `fn` on a later event-loop turn, without `setTimeout`'s nesting clamp. */
+function createMacrotask(): (fn: () => void) => void {
+    if (typeof MessageChannel !== "function") return (fn) => void setTimeout(fn, 0);
+    const queue: (() => void)[] = [];
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => queue.shift()?.();
+    // Node: an open port keeps the process alive.
+    (channel.port1 as any).unref?.();
+    (channel.port2 as any).unref?.();
+    return (fn) => {
+        queue.push(fn);
+        channel.port2.postMessage(0);
+    };
+}
+
 /**
- * Host ops backing `zx.Io.Web`: clocks, entropy, sleep and concurrent tasks.
+ * Host ops backing `zx.io.Web`: clocks, entropy, sleep and concurrent tasks.
  * `runTask` enters the wasm to run a task (`__zx_cb`); without it, or without JSPI,
  * `concurrent` reports that concurrency is unavailable.
+ *
+ * Tasks start on a microtask, so they don't wait for a timer. After a burst of them
+ * in one turn, the rest start on the next turn, so the page can still paint.
  */
-export function createIoHandlers(getMemory: () => WebAssembly.Memory, runTask?: (id: number) => void): Handlers {
+export function createIoHandlers(
+    getMemory: () => WebAssembly.Memory,
+    runTask?: (id: number) => void,
+    options: IoOptions = {},
+): Handlers {
     const tasks = new Map<number, Task>();
+    const maxTasks = options.maxTasks ?? Infinity;
+    let unfinished = 0;
+    const macrotask = createMacrotask();
+    let burst = 0;
+    let burstStart = 0;
+
+    const schedule = (fn: () => void): void => {
+        const now = performance.now();
+        if (burst === 0) {
+            burstStart = now;
+            macrotask(() => { burst = 0; });
+        }
+        if (burst < maxBurstTasks && now - burstStart < maxBurstMs) {
+            burst++;
+            queueMicrotask(fn);
+        } else {
+            macrotask(fn);
+        }
+    };
     // Futex waiters per address, in arrival order.
     const futexes = new Map<number, (() => void)[]>();
     // `getRandomValues` fills at most 64 KiB per call.
@@ -20,7 +70,7 @@ export function createIoHandlers(getMemory: () => WebAssembly.Memory, runTask?: 
     const sleepSync = (ms: number): void => {
         if (!warnedSleep) {
             warnedSleep = true;
-            console.warn("zx.Io.Web: sleep without JSPI blocks the page");
+            console.warn("zx.io.Web: sleep without JSPI blocks the page");
         }
         if (ms < 0) return;
         const end = performance.now() + ms;
@@ -61,15 +111,17 @@ export function createIoHandlers(getMemory: () => WebAssembly.Memory, runTask?: 
             return Suspending ? sleepAsync(ms) : sleepSync(ms);
         },
         task_spawn: (id) => {
-            if (!Suspending || !runTask) return -1;
+            if (!Suspending || !runTask || unfinished >= maxTasks) return -1;
             tasks.set(id, { done: false, joiners: [], wake: null });
-            setTimeout(() => runTask(id), 0);
+            unfinished++;
+            schedule(() => runTask(id));
             return 0;
         },
         task_done: (id) => {
             const task = tasks.get(id);
             if (!task) return;
             task.done = true;
+            unfinished--;
             for (const resume of task.joiners) resume();
         },
         // The awaiter; JS forgets the task once it is joined.

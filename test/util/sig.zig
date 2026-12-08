@@ -47,7 +47,7 @@ test "signal > runs handler" {
 
     var waited: u32 = 0;
     while (Hit.signal.load(.acquire) == 0 and waited < 1000) : (waited += 10) {
-        std.Io.sleep(std.testing.io, .fromMilliseconds(10), .awake) catch {};
+        std.testing.io.sleep(.fromMilliseconds(10), .awake) catch {};
     }
     try std.testing.expectEqual(@backingInt(posix.SIG.TERM), Hit.signal.load(.acquire));
 }

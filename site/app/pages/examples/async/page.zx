@@ -81,11 +81,11 @@ fn onFetchComplete(_: void, result: zx.http.Client.Error!zx.http.Client.Result) 
     std.log.info("Fetch completed! Response: {s}", .{res.body});
 }
 
-fn doFetch(_: zx.client.Event) void {
+fn doFetch(ev: zx.client.Event) void {
     status.set("Fetching");
     std.log.debug("Starting fetch request (client-side)...", .{});
 
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = zx.allocator };
+    var client: zx.http.Client = .{ .io = ev.io, .allocator = zx.allocator };
     client.fetchThen(.{ .url = "/examples/api-route" }, {}, onFetchComplete);
 
     std.log.info("Fetch initiated (async)", .{});

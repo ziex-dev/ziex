@@ -338,7 +338,7 @@ fn newText(text: []const u8, vnode_id: u64, hydrate: bool) void {
 }
 
 /// `name` is the tag name for `.custom`.
-fn newElement(tag: zx.ElementTag, name: []const u8, vnode_id: u64, hydrate: bool) void {
+fn newElement(tag: zx.Element.Tag, name: []const u8, vnode_id: u64, hydrate: bool) void {
     if (hydrate) {
         dom_cmd.claimElement(@backingInt(tag), name, vnode_id);
     } else if (tag == .custom) {
@@ -350,7 +350,7 @@ fn newElement(tag: zx.ElementTag, name: []const u8, vnode_id: u64, hydrate: bool
 
 fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: zx.Element, options: RenderOptions) !void {
     const base = options.base_path;
-    const tag: zx.ElementTag, const name: []const u8 = if (elem.tag != .custom)
+    const tag: zx.Element.Tag, const name: []const u8 = if (elem.tag != .custom)
         .{ elem.tag, "" }
     else if (elem.custom_tag) |custom| .{ .custom, std.mem.span(custom) } else .{ .div, "" };
     newElement(tag, name, vnode.id, options.hydrate);

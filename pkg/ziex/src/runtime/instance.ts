@@ -11,7 +11,8 @@ import { createHostImports, type Handlers } from "./host";
 import { createWasiImports, ProcExit, type WASI } from "./wasi";
 import { createHttpHandlers, type HttpState } from "./http";
 import { createWsHandlers, type WsState } from "./ws";
-import { Suspending } from "./jspi";
+import { Suspending, createSuspendGate, promising } from "./jspi";
+import { CallbackType_Task } from "../wasm/constants";
 import { get, put, del, list } from "./kv/memory";
 import type { KVNamespace } from "./kv";
 import type { Database } from "./db";
@@ -64,7 +65,12 @@ export type Instance = {
     instance: WebAssembly.Instance;
     memory: () => WebAssembly.Memory;
     setRequest: (request: Request, stdin?: Uint8Array) => void;
+    /** Enters an export that may suspend; every such call goes through it (needs JSPI). */
+    promising: <F extends (...args: any[]) => any>(fn: F) => (...args: Parameters<F>) => Promise<unknown>;
 };
+
+// Each unfinished task may hold a 1 MiB wasm stack; a Worker has 128 MB in all.
+const MAX_SERVER_TASKS = 16;
 
 export function instantiate(opts: InstantiateOptions): Instance {
     const { wasiImport, setMemory, setRequest } = createWasiImports({
@@ -78,10 +84,14 @@ export function instantiate(opts: InstantiateOptions): Instance {
     const memory = () => wasmMemory;
     const bridgeRef: [ZxWasiBridge | null] = [null];
     const allocRef: WasmAllocRef = [null];
+    // Calls that suspend at once (the request, its tasks) each need their own stack.
+    const gate = createSuspendGate();
+    const enter = <F extends (...args: any[]) => any>(fn: F) => gate ? gate.promising(fn) : promising!(fn);
+    let runTask: ((id: number) => void) | undefined;
 
     const handlers: Handlers = {
         ...createSysHandlers(opts.onPark),
-        ...createIoHandlers(memory),
+        ...createIoHandlers(memory, (id) => runTask?.(id), { maxTasks: MAX_SERVER_TASKS }),
         ...createWsHandlers(memory, opts.ws),
         ...createHttpHandlers(memory, opts.http),
         ...createFetchHandlers(memory, allocRef),
@@ -101,7 +111,7 @@ export function instantiate(opts: InstantiateOptions): Instance {
         wasi_snapshot_preview1: { ...opts.wasi?.wasiImport, ...wasiImport },
         ...opts.imports?.(memory),
         ...bridge,
-        __zx: { ...bridge.__zx, ...createHostImports(handlers) },
+        __zx: { ...bridge.__zx, ...createHostImports(handlers, gate) },
     };
 
     const instance = new WebAssembly.Instance(opts.module, importObject);
@@ -109,5 +119,11 @@ export function instantiate(opts: InstantiateOptions): Instance {
     setMemory(wasmMemory);
     bridgeRef[0] = new ZxWasiBridge(instance.exports);
     bindWasmAlloc(allocRef, instance.exports);
-    return { instance, memory, setRequest };
+    const callback = instance.exports.__zx_cb as ((...args: any[]) => void) | undefined;
+    if (gate && callback) {
+        gate.attach(instance.exports.__stack_pointer as WebAssembly.Global | undefined, allocRef[0]!);
+        const cb = gate.promising(callback);
+        runTask = (id) => void cb(CallbackType_Task, BigInt(id), 0n, 0n, 0n).catch((e) => console.error(e));
+    }
+    return { instance, memory, setRequest, promising: enter };
 }

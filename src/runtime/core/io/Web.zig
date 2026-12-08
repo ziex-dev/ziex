@@ -6,7 +6,8 @@
 /// Without JSPI it busy-waits. `concurrent` runs a task on its own JSPI stack, so it
 /// can sleep and wait while the page keeps going; `cancel` interrupts its sleep or
 /// futex wait with `error.Canceled`. Without JSPI it fails with
-/// `error.ConcurrencyUnavailable`, and `async` runs the function inline.
+/// `error.ConcurrencyUnavailable`, and `async` runs the function inline. `Group` tasks
+/// are `concurrent` tasks too. Batched operations run synchronously, in order.
 ///
 /// Futexes back `Io.Mutex`, `Condition`, `Event` and `Queue` between tasks; the page
 /// is single-threaded, so a wait can't miss a wake.
@@ -31,19 +32,10 @@ pub fn io() Io {
 
 const vtable: Io.VTable = blk: {
     var vt = Io.failing.vtable.*;
-    vt.async = &async;
-    vt.concurrent = &concurrent;
-    vt.await = &await;
-    vt.cancel = &cancel;
-    vt.recancel = &recancel;
-    vt.swapCancelProtection = &swapCancelProtection;
-    vt.futexWait = &futexWait;
-    vt.futexWaitUncancelable = &futexWaitUncancelable;
-    vt.futexWake = &futexWake;
-    vt.checkCancel = &checkCancel;
-    vt.now = &now;
-    vt.clockResolution = &clockResolution;
-    vt.sleep = &sleep;
+    installTasks(&vt);
+    vt.batchAwaitAsync = &batchAwaitAsync;
+    vt.batchAwaitConcurrent = &batchAwaitConcurrent;
+    vt.batchCancel = &batchCancel;
     vt.random = &random;
     // `failing` traps on these; std asks them before printing to a file.
     vt.fileIsTty = &noTerminal;
@@ -59,6 +51,28 @@ const vtable: Io.VTable = blk: {
     }
     break :blk vt;
 };
+
+/// Tasks, cancelation, futexes, clocks and sleep through the host, over `vt`'s other
+/// functions. The edge uses it over `std.Io.Threaded`.
+pub fn installTasks(vt: *Io.VTable) void {
+    vt.async = &async;
+    vt.concurrent = &concurrent;
+    vt.await = &await;
+    vt.cancel = &cancel;
+    vt.groupAsync = &groupAsync;
+    vt.groupConcurrent = &groupConcurrent;
+    vt.groupAwait = &groupAwait;
+    vt.groupCancel = &groupCancel;
+    vt.recancel = &recancel;
+    vt.swapCancelProtection = &swapCancelProtection;
+    vt.checkCancel = &checkCancel;
+    vt.futexWait = &futexWait;
+    vt.futexWaitUncancelable = &futexWaitUncancelable;
+    vt.futexWake = &futexWake;
+    vt.now = &now;
+    vt.clockResolution = &clockResolution;
+    vt.sleep = &sleep;
+}
 
 /// Which JS clock backs an `Io.Clock`.
 const Source = enum(u32) {
@@ -82,7 +96,7 @@ const gpa = if (@import("builtin").cpu.arch.isWasm()) std.heap.wasm_allocator el
 
 /// A `concurrent` call. Its address is its id with the host.
 const Task = struct {
-    start: *const fn (context: *const anyopaque, result: *anyopaque) void,
+    start: Start,
     context: []u8,
     context_alignment: std.mem.Alignment,
     result: []u8,
@@ -90,6 +104,13 @@ const Task = struct {
     done: bool = false,
     canceled: bool = false,
     protection: Io.CancelProtection = .unblocked,
+    /// Next task of the same `Group`.
+    next: ?*Task = null,
+
+    const Start = union(enum) {
+        future: *const fn (context: *const anyopaque, result: *anyopaque) void,
+        group: struct { start: *const fn (context: *const anyopaque) void, group: *Io.Group },
+    };
 
     // wasm32 pointers fit; native builds never spawn.
     fn id(task: *const Task) u32 {
@@ -121,6 +142,19 @@ fn concurrent(
     context_alignment: std.mem.Alignment,
     start: *const fn (context: *const anyopaque, result: *anyopaque) void,
 ) Io.ConcurrentError!*Io.AnyFuture {
+    const task = try create(.{ .future = start }, result_len, result_alignment, context, context_alignment);
+    errdefer task.destroy();
+    try spawn(task);
+    return @ptrCast(task);
+}
+
+fn create(
+    start: Task.Start,
+    result_len: usize,
+    result_alignment: std.mem.Alignment,
+    context: []const u8,
+    context_alignment: std.mem.Alignment,
+) Io.ConcurrentError!*Task {
     const task = gpa.create(Task) catch return error.ConcurrencyUnavailable;
     task.* = .{
         .start = start,
@@ -133,8 +167,11 @@ fn concurrent(
     task.context = alignedAlloc(context.len, context_alignment) orelse return error.ConcurrencyUnavailable;
     task.result = alignedAlloc(result_len, result_alignment) orelse return error.ConcurrencyUnavailable;
     @memcpy(task.context, context);
+    return task;
+}
+
+fn spawn(task: *Task) Io.ConcurrentError!void {
     if (host.call(.task_spawn, .{task.id()}) < 0) return error.ConcurrencyUnavailable;
-    return @ptrCast(task);
 }
 
 // Concurrent when possible; inline otherwise, which `async` allows.
@@ -157,11 +194,116 @@ pub fn runTask(id: u64) void {
     const task: *Task = @ptrFromInt(@as(usize, @intCast(id)));
     const prev = host.task;
     host.task = task;
-    task.start(task.context.ptr, task.result.ptr);
+    switch (task.start) {
+        .future => |start| start(task.context.ptr, task.result.ptr),
+        .group => |g| g.start(task.context.ptr),
+    }
     host.task = prev;
     task.done = true;
     _ = host.call(.task_done, .{task.id()});
+    // After `task_done`, so the awaiter can join it at once.
+    if (task.start == .group) {
+        const pending = groupPending(task.start.group.group);
+        if (@atomicRmw(u32, pending, .Sub, 1, .acq_rel) == 1) futexWake(null, pending, std.math.maxInt(u32));
+    }
 }
+
+// `Group.state` counts the group's unfinished tasks; `Group.token` is its newest task.
+fn groupPending(group: *Io.Group) *u32 {
+    return @ptrCast(&group.state);
+}
+
+fn groupConcurrent(
+    _: ?*anyopaque,
+    group: *Io.Group,
+    context: []const u8,
+    context_alignment: std.mem.Alignment,
+    start: *const fn (context: *const anyopaque) void,
+) Io.ConcurrentError!void {
+    const task = try create(.{ .group = .{ .start = start, .group = group } }, 0, .@"1", context, context_alignment);
+    errdefer task.destroy();
+    try spawn(task);
+    task.next = @ptrCast(@alignCast(group.token.raw));
+    _ = @atomicRmw(u32, groupPending(group), .Add, 1, .acq_rel);
+    group.token.store(task, .release);
+}
+
+// Concurrent when possible; inline otherwise.
+fn groupAsync(
+    userdata: ?*anyopaque,
+    group: *Io.Group,
+    context: []const u8,
+    context_alignment: std.mem.Alignment,
+    start: *const fn (context: *const anyopaque) void,
+) void {
+    groupConcurrent(userdata, group, context, context_alignment, start) catch start(context.ptr);
+}
+
+fn groupAwait(_: ?*anyopaque, group: *Io.Group, token: *anyopaque) Io.Cancelable!void {
+    const pending = groupPending(group);
+    while (true) {
+        const n = @atomicLoad(u32, pending, .acquire);
+        if (n == 0) break;
+        futexWait(null, pending, n, .none) catch |err| {
+            groupCancel(null, group, token);
+            return err;
+        };
+    }
+    groupRelease(group, token);
+}
+
+fn groupCancel(_: ?*anyopaque, group: *Io.Group, token: *anyopaque) void {
+    var next: ?*Task = @ptrCast(@alignCast(token));
+    while (next) |task| : (next = task.next) {
+        if (task.done) continue;
+        task.canceled = true;
+        _ = host.call(.task_wake, .{task.id()});
+    }
+    const pending = groupPending(group);
+    while (true) {
+        const n = @atomicLoad(u32, pending, .acquire);
+        if (n == 0) break;
+        futexWaitUncancelable(null, pending, n);
+    }
+    groupRelease(group, token);
+}
+
+// Every task is done: join them so the host forgets them, then free them.
+fn groupRelease(group: *Io.Group, token: *anyopaque) void {
+    var next: ?*Task = @ptrCast(@alignCast(token));
+    while (next) |task| {
+        next = task.next;
+        _ = host.wait(.task_join, .{task.id()});
+        task.destroy();
+    }
+    group.token.store(null, .release);
+}
+
+// Operations finish as they run, so nothing is ever left pending.
+fn batchAwaitAsync(_: ?*anyopaque, batch: *Io.Batch) Io.Cancelable!void {
+    try checkCancel(null);
+    var index = batch.submitted.head;
+    while (index != .none) {
+        const storage = &batch.storage[index.toIndex()];
+        const submission = storage.submission;
+        const result = try io().vtable.operate(null, submission.operation);
+        batch.submitted.head = submission.node.next;
+        if (submission.node.next == .none) batch.submitted.tail = .none;
+        storage.* = .{ .completion = .{ .node = .{ .next = .none }, .result = result } };
+        switch (batch.completed.tail) {
+            .none => batch.completed.head = index,
+            else => |tail| batch.storage[tail.toIndex()].completion.node.next = index,
+        }
+        batch.completed.tail = index;
+        index = submission.node.next;
+    }
+}
+
+fn batchAwaitConcurrent(userdata: ?*anyopaque, batch: *Io.Batch, _: Io.Timeout) Io.Batch.AwaitConcurrentError!void {
+    return batchAwaitAsync(userdata, batch);
+}
+
+fn batchCancel(_: ?*anyopaque, _: *Io.Batch) void {}
 
 fn await(_: ?*anyopaque, any_future: *Io.AnyFuture, result: []u8, _: std.mem.Alignment) void {
     const task: *Task = @ptrCast(@alignCast(any_future));

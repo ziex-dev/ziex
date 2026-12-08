@@ -45,5 +45,5 @@ export const CallbackType_WebSocketOpen = 3;
 export const CallbackType_WebSocketMessage = 4;
 export const CallbackType_WebSocketError = 5;
 export const CallbackType_WebSocketClose = 6;
-/** Runs an `Io.Web.concurrent` task on its own JSPI stack. */
+/** Runs an `io.Web.concurrent` task on its own JSPI stack. */
 export const CallbackType_Task = 7;

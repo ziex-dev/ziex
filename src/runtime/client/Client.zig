@@ -242,7 +242,7 @@ pub fn main() callconv(.c) void {
         zx.kv = kv_wasm.kv();
     }
     if (comptime app_opts.feat_sqlite_client) {
-        zx.db = zx.Db.Sqlite.open(zx.allocator, zx.Io.Web.io(), std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
+        zx.db = zx.Db.Sqlite.open(zx.allocator, zx.io.Web.io(), std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
             std.log.err("zx.db: {t}", .{err});
             break :blk zx.db;
         };

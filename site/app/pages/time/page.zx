@@ -17,11 +17,11 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-fn Time(allocator: zx.Allocator) zx.Component {
-    const time: i64 = @intCast(@divFloor(std.Io.Timestamp.now(zx.Io.default(), .real).nanoseconds, std.time.ns_per_s));
+fn Time(ctx: *zx.ComponentContext(void)) zx.Component {
+    const time: i64 = @intCast(@divFloor(std.Io.Timestamp.now(ctx.io, .real).nanoseconds, std.time.ns_per_s));
 
     return (
-        <p @allocator={allocator}>
+        <p @allocator={ctx.allocator}>
             {time}
         </p>
     );

@@ -48,7 +48,7 @@ test "in component" {
     });
     defer comp.deinit(arena_allocator);
 
-    try std.testing.expectEqual(zx.ElementTag.div, comp.element.tag);
+    try std.testing.expectEqual(zx.Element.Tag.div, comp.element.tag);
 
     var found_style = false;
     for (comp.element.attributes.?) |attr| {

@@ -1,4 +1,4 @@
-// Browser file system for `Io.Web`. On the page it's an in-memory OPFS mirror (runtime/fs.ts);
+// Browser file system for `io.Web`. On the page it's an in-memory OPFS mirror (runtime/fs.ts);
 // in a Worker, OPFS sync access handles (runtime/fs_worker.ts), whose path ops are async and
 // so go through `host.wait`. File reads and writes never suspend.
 const std = @import("std");
@@ -193,7 +193,7 @@ fn dirCreateFileAtomic(
 
     while (true) {
         var random: u64 = undefined;
-        Io.random(webIo(), std.mem.asBytes(&random));
+        webIo().random(std.mem.asBytes(&random));
         const tmp = std.fmt.hex(random);
         const file = dirCreateFile(userdata, parent, &tmp, .{ .read = true, .exclusive = true }) catch |err| switch (err) {
             error.PathAlreadyExists => continue,

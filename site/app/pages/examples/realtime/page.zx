@@ -56,7 +56,7 @@ pub fn ChatRoom(ctx: *zx.ComponentContext(struct { username: []const u8 })) zx.C
     typing = typing_state;
 
     const connected = if (ws) |*w| w.isConnected() else false;
-    if (ws == null) joinChat(ctx.props.username);
+    if (ws == null) joinChat(ctx.io, ctx.props.username);
 
     return (
         <div @allocator={ctx.allocator} class="chat">
@@ -102,12 +102,12 @@ var last_typing_draft: []const u8 = "";
 var typing_watch: ?struct { id: i32, callback: js.Callback } = null;
 var typing_idle_ticks: u32 = 0;
 
-fn joinChat(username: []const u8) void {
+fn joinChat(io: std.Io, username: []const u8) void {
     if (zx.platform.role != .client) return;
 
     current_username = zx.allocator.dupe(u8, username) catch return;
     loadHistory();
-    ws = .{ .io = zx.Io.default(), .allocator = zx.allocator };
+    ws = .{ .io = io, .allocator = zx.allocator };
 
     if (ws) |*w| {
         w.onopen = &onWsOpen;
@@ -116,7 +116,6 @@ fn joinChat(username: []const u8) void {
         w.onerror = &onWsError;
         w.connect(.{ .url = "/examples/realtime/ws" }) catch {};
     }
-
 }
 
 fn chatKv() zx.Kv {

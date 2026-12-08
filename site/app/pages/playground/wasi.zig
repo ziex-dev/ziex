@@ -424,6 +424,52 @@ fn now() u64 {
     return @intFromFloat(ms * std.time.ns_per_ms);
 }
 
+/// When a clock subscription at `sub` is due, on the monotonic clock.
+fn clockDue(p: *Process, sub: u32) u64 {
+    const ns = readInt(p, u64, sub + 24);
+    const t = monotonic();
+    // Bit 0: `timeout` is an absolute time on clock `id`.
+    if (readInt(p, u16, sub + 40) & 1 == 0) return t +| ns;
+    const clock_now = if (readInt(p, u32, sub + 16) == 0) now() else t;
+    return t +| (ns -| clock_now);
+}
+
+fn readByte(p: *Process, addr: u32) u8 {
+    var b: [1]u8 = undefined;
+    readMem(p, addr, &b);
+    return b[0];
+}
+
+// The worker may block: `Atomics.wait` when the page is cross-origin isolated, else a spin.
+fn sleepUntil(due: u64) void {
+    while (true) {
+        const t = monotonic();
+        if (t >= due) return;
+        if (!atomicsWait(due - t)) break;
+    }
+    while (monotonic() < due) {}
+}
+
+var wait_cell: ?js.Object = null;
+
+fn atomicsWait(ns: u64) bool {
+    const cell = wait_cell orelse blk: {
+        const Sab = (js.global.get(?js.Object, "SharedArrayBuffer") catch return false) orelse return false;
+        defer Sab.deinit();
+        const buffer = Sab.new(.{@as(u32, 4)}) catch return false;
+        defer buffer.deinit();
+        const I32 = js.global.get(js.Object, "Int32Array") catch return false;
+        defer I32.deinit();
+        wait_cell = I32.new(.{buffer}) catch return false;
+        break :blk wait_cell.?;
+    };
+    const atomics = js.global.get(js.Object, "Atomics") catch return false;
+    defer atomics.deinit();
+    const ms: f64 = @as(f64, @floatFromInt(ns)) / std.time.ns_per_ms;
+    atomics.call(void, "wait", .{ cell, @as(u32, 0), @as(u32, 0), ms }) catch return false;
+    return true;
+}
+
 fn monotonic() u64 {
     const perf = js.global.get(js.Object, "performance") catch return now();
     defer perf.deinit();
@@ -884,18 +930,35 @@ const host = struct {
         return remove(fd, path, len, .file);
     }
     pub fn poll_oneoff(in: u32, out: u32, n: u32, out_n: u32) callconv(.c) u32 {
-        // Single-threaded and nothing blocks: every subscription is ready now.
+        // Nothing else blocks, so only clocks wait: until the earliest one is due, unless
+        // an fd subscription (always ready) is there too.
         const p = proc();
+        var earliest: ?u64 = null;
+        var only_clocks = true;
         for (0..n) |i| {
             const sub = in + @as(u32, @intCast(i)) * 48;
+            if (readByte(p, sub + 8) != 0) {
+                only_clocks = false;
+                continue;
+            }
+            const due = clockDue(p, sub);
+            earliest = if (earliest) |e| @min(e, due) else due;
+        }
+        if (only_clocks) if (earliest) |due| sleepUntil(due);
+
+        const t = monotonic();
+        var count: u32 = 0;
+        for (0..n) |i| {
+            const sub = in + @as(u32, @intCast(i)) * 48;
+            const tag = readByte(p, sub + 8);
+            if (tag == 0 and only_clocks and clockDue(p, sub) > t) continue;
             var ev: [32]u8 = @splat(0);
             readMem(p, sub, ev[0..8]);
-            var tag: [1]u8 = undefined;
-            readMem(p, sub + 8, &tag);
-            ev[10] = tag[0];
-            writeMem(p, out + @as(u32, @intCast(i)) * 32, &ev);
+            ev[10] = tag;
+            writeMem(p, out + count * 32, &ev);
+            count += 1;
         }
-        writeInt(p, u32, out_n, n);
+        writeInt(p, u32, out_n, count);
         return 0;
     }
     pub fn proc_exit(code: u32) callconv(.c) void {

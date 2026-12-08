@@ -497,8 +497,8 @@ pub fn highlightTokens(allocator: std.mem.Allocator, source: []const u8) ![]Toke
     if (builtin.os.tag == .freestanding) return &.{};
 
     const cache = try HighlightCache.getOrInit(std.heap.page_allocator);
-    cache.mutex.lock(zx.Io.default()) catch return error.Cancelled;
-    defer cache.mutex.unlock(zx.Io.default());
+    cache.mutex.lock(zx.io.default()) catch return error.Cancelled;
+    defer cache.mutex.unlock(zx.io.default());
 
     const tree = cache.parser.parseString(source, null) orelse return error.ParseError;
     defer tree.destroy();
@@ -567,23 +567,23 @@ const Timer = struct {
     start_ts: std.Io.Timestamp,
 
     fn start() Timer {
-        return .{ .start_ts = .now(zx.Io.default(), .awake) };
+        return .{ .start_ts = .now(zx.io.default(), .awake) };
     }
 
     fn lap(self: *Timer) u64 {
-        const now = std.Io.Timestamp.now(zx.Io.default(), .awake);
+        const now = std.Io.Timestamp.now(zx.io.default(), .awake);
         const elapsed: u64 = @intCast(now.nanoseconds - self.start_ts.nanoseconds);
         self.start_ts = now;
         return elapsed;
     }
 
     fn read(self: Timer) u64 {
-        const now = std.Io.Timestamp.now(zx.Io.default(), .awake);
+        const now = std.Io.Timestamp.now(zx.io.default(), .awake);
         return @intCast(now.nanoseconds - self.start_ts.nanoseconds);
     }
 
     fn reset(self: *Timer) void {
-        self.start_ts = .now(zx.Io.default(), .awake);
+        self.start_ts = .now(zx.io.default(), .awake);
     }
 };
 

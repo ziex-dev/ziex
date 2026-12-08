@@ -29,9 +29,9 @@ pub const Row = struct {
 };
 
 fn random(max: usize) usize {
-    const io = zx.Io.default();
+    const io = zx.io.default();
     var buffer: [1]u8 = undefined;
-    std.Io.random(io, &buffer);
+    io.random(&buffer);
     return @mod(buffer[0], max);
 }
 

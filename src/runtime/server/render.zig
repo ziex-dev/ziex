@@ -19,13 +19,13 @@ pub const AsyncComponent = struct {
     }
 };
 
-// `<template for="s-N">`; a partial one re-opens the range for the next update.
+// `<template for="sN">`; a partial one re-opens the range for the next update.
 // The trailing comment tells a streaming reader the template is complete.
 fn script(io: std.Io, allocator: std.mem.Allocator, id: u32, component: zx.Component, section: ?*Section, partial: bool) ![]const u8 {
     var out = std.Io.Writer.Allocating.init(allocator);
     errdefer out.deinit();
-    try out.writer.print("<template for=\"s-{d}\">", .{id});
-    if (partial) try out.writer.print("<?start name=\"s-{d}\">", .{id});
+    try out.writer.print("<template for=\"s{d}\">", .{id});
+    if (partial) try out.writer.print("<?start name=\"s{d}\">", .{id});
     try render(component, &out.writer, .{ .section = section, .io = io });
     if (partial) try out.writer.writeAll("<?end>");
     try out.writer.writeAll("</template><!---->");
@@ -133,7 +133,7 @@ const AsyncCollector = struct {
 };
 
 pub const RenderOptions = struct {
-    escaping: ?zx.BuiltinAttribute.Escaping = .html,
+    escaping: ?zx.attr.Escaping = .html,
     async_components: ?*AsyncCollector = null,
     async_counter: ?*u32 = null,
     base_path: ?[]const u8 = null,
@@ -227,8 +227,8 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
                 const async_id = options.async_counter.?.*;
                 options.async_counter.?.* += 1;
 
-                // Range the section's `<template for="s-N">` replaces, holding the fallback.
-                try writer.print("<?start name=\"s-{d}\">", .{async_id});
+                // Range the section's `<template for="sN">` replaces, holding the fallback.
+                try writer.print("<?start name=\"s{d}\">", .{async_id});
                 if (elem.fallback) |fallback| {
                     try render(fallback.*, writer, .{
                         .escaping = options.escaping,

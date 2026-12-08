@@ -211,7 +211,7 @@ fn statusFromError(err: CacheError) Status {
 
 /// The route's `caching` TTL in seconds.
 pub fn routeTtl(route: *const ServerApp.Route) error{ NotConfigured, ZeroTtl }!u32 {
-    const caching: ?zx.BuiltinAttribute.Caching = blk: {
+    const caching: ?zx.attr.Caching = blk: {
         if (route.page_opts) |o| break :blk o.caching;
         if (route.layout_opts) |o| break :blk o.caching;
         if (route.notfound_opts) |o| break :blk o.caching;

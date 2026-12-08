@@ -8,20 +8,7 @@ comptime {
     _ = @import("../../../wasm/exports.zig");
 }
 
-pub const BuiltinAttribute = @import("../../../../attributes.zig").builtin;
-
-pub const PageMethod = enum {
-    GET,
-    POST,
-    PUT,
-    DELETE,
-    PATCH,
-    OPTIONS,
-    HEAD,
-    CONNECT,
-    TRACE,
-    ALL,
-};
+const attr = @import("../../../../attributes.zig").builtin;
 
 pub const StaticParam = struct {
     key: []const u8,
@@ -84,7 +71,18 @@ pub const StaticContext = struct {
 pub const StaticFn = *const fn (ctx: *StaticContext) anyerror!void;
 
 pub const PageOptions = struct {
-    pub const Method = PageMethod;
+    pub const Method = enum {
+        GET,
+        POST,
+        PUT,
+        DELETE,
+        PATCH,
+        OPTIONS,
+        HEAD,
+        CONNECT,
+        TRACE,
+        ALL,
+    };
 
     /// How and when a page or route is rendered. Set it on a page, or on a layout to
     /// apply it to every page below that layout; the nearest setting wins.
@@ -139,8 +137,8 @@ pub const PageOptions = struct {
     rendering: ?Rendering = null,
     /// Inherits from the nearest layout when null, else `.native`.
     navigation: ?Navigation = null,
-    caching: ?BuiltinAttribute.Caching = null,
-    methods: []const PageMethod = &.{.GET},
+    caching: ?attr.Caching = null,
+    methods: []const Method = &.{.GET},
     static: ?StaticFn = null,
 };
 
@@ -149,16 +147,16 @@ pub const LayoutOptions = struct {
     rendering: ?PageOptions.Rendering = null,
     /// Default for every page below this layout.
     navigation: ?PageOptions.Navigation = null,
-    caching: ?BuiltinAttribute.Caching = null,
+    caching: ?attr.Caching = null,
 };
 pub const NotFoundOptions = struct {
-    caching: ?BuiltinAttribute.Caching = null,
+    caching: ?attr.Caching = null,
 };
 pub const ErrorOptions = struct {};
 pub const RouteOptions = struct {
     /// Only `prerender` and `dynamic` apply; not inherited from layouts.
     rendering: ?PageOptions.Rendering = null,
-    caching: ?BuiltinAttribute.Caching = null,
+    caching: ?attr.Caching = null,
     static: ?StaticFn = null,
 };
 

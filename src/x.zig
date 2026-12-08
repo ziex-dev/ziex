@@ -5,10 +5,8 @@ const zx = @import("root.zig");
 const prp = @import("util/props.zig");
 const bake = @import("runtime/core/bake.zig");
 
-const ElementTag = zx.ElementTag;
 const Element = zx.Element;
 const Allocator = std.mem.Allocator;
-const BuiltinAttribute = zx.BuiltinAttribute;
 const Component = zx.Component;
 const ElementAttribute = zx.Element.Attribute;
 const reactivity = zx.client.reactivity;
@@ -21,10 +19,10 @@ const Options = struct {
     children: ?[]const Component = null,
     attributes: ?[]const Element.Attribute = null,
     allocator: ?std.mem.Allocator = null,
-    escaping: ?BuiltinAttribute.Escaping = .html,
-    async: ?BuiltinAttribute.Async = .sync,
+    escaping: ?zx.attr.Escaping = .html,
+    async: ?zx.attr.Async = .sync,
     fallback: ?*const Component = null,
-    caching: ?BuiltinAttribute.Caching = null,
+    caching: ?zx.attr.Caching = null,
     client: ?ComponentClientOptions = null,
     /// Real tag name when `tag == .custom` (web components).
     custom_tag: ?[:0]const u8 = null,
@@ -84,7 +82,7 @@ fn ContextType(comptime static: ?InitOptions) type {
             };
         }
 
-        pub fn ele(self: *Self, tag: ElementTag, options: Options) Component {
+        pub fn ele(self: *Self, tag: zx.Element.Tag, options: Options) Component {
             // Set allocator from @allocator option if provided
             if (options.allocator) |allocator| {
                 self.allocator = allocator;
@@ -609,13 +607,13 @@ fn ContextType(comptime static: ?InitOptions) type {
             var comp_fn = if (static_props) blk: {
                 const PropsType = FuncInfo.@"fn".param_types[1].?;
                 const value = comptime prp.coerce(PropsType, prp.comptimeValue(@TypeOf(props)));
-                break :blk Component.ComponentFn.initStatic(func, name, allocator, value, comptime prp.comptimeKey(value));
+                break :blk Component.Fn.initStatic(func, name, allocator, value, comptime prp.comptimeKey(value));
             } else if (first_is_ctx_ptr or param_count == 2) blk: {
                 const PropsType = if (first_is_ctx_ptr) @TypeOf(props) else FuncInfo.@"fn".param_types[1].?;
                 const coerced_props = prp.coerce(PropsType, props);
-                break :blk Component.ComponentFn.init(func, name, allocator, coerced_props);
+                break :blk Component.Fn.init(func, name, allocator, coerced_props);
             } else blk: {
-                break :blk Component.ComponentFn.init(func, name, allocator, props);
+                break :blk Component.Fn.init(func, name, allocator, props);
             };
 
             // Apply builtin attributes from options
@@ -817,7 +815,7 @@ fn slottedCmp(comptime func: anytype, comptime P: type, comptime Props: type, co
                 @compileError(std.fmt.comptimePrint("Missing required attribute `{s}` in Component `{s}`", .{ name, @typeName(P) }));
         }
     }
-    const tree = Component.ComponentFn.normalize(func(p)) catch |err|
+    const tree = Component.Fn.normalize(func(p)) catch |err|
         @compileError(owner ++ " failed: " ++ @errorName(err));
     return slotsOf(owner, tree, slots);
 }
@@ -826,7 +824,7 @@ pub fn callComptime(comptime func: anytype, comptime props: anytype) Component {
     @setEvalBranchQuota(10_000_000);
     const params = @typeInfo(@TypeOf(func)).@"fn".param_types;
     const result = if (params.len == 0) func() else func(prp.coerce(params[0].?, props));
-    return Component.ComponentFn.normalize(result) catch |err|
+    return Component.Fn.normalize(result) catch |err|
         @compileError("comptime component " ++ @typeName(@TypeOf(func)) ++ " failed: " ++ @errorName(err));
 }
 
@@ -858,7 +856,7 @@ fn slotsOf(comptime owner: []const u8, comptime tree: Component, comptime names:
 pub fn slotted(comptime func: anytype) Slotted {
     @setEvalBranchQuota(10_000_000);
     const owner = @typeName(@TypeOf(func));
-    const tree = Component.ComponentFn.normalize(func(slotMarker(0))) catch |err|
+    const tree = Component.Fn.normalize(func(slotMarker(0))) catch |err|
         @compileError(owner ++ " failed: " ++ @errorName(err));
     return slotsOf(owner, tree, &.{"children"});
 }

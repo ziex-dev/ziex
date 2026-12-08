@@ -9,6 +9,8 @@ const Allocator = std.mem.Allocator;
 const is_wasm = zx.platform.role == .client;
 
 allocator: Allocator = undefined,
+/// The browser's `Io`, like `ComponentContext.io`.
+io: std.Io = if (is_wasm) zx.io.Web.io() else .failing,
 
 // The component instance that fired this action, set by the runtime.
 source: Source = .{},
@@ -85,6 +87,10 @@ fn getAll(allocator: Allocator, entries: []const []const u8, name: []const u8) [
 /// Use `fn(*zx.client.Action.Stateful) void` with `ctx.bind()` to get this type.
 pub const Stateful = struct {
     inner: *Action,
+
+    pub fn io(self: Stateful) std.Io {
+        return self.inner.io;
+    }
 
     /// Access the component's state.
     /// Must be called in the same order as `ctx.state()` in the render function.

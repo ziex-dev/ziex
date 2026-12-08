@@ -6,7 +6,7 @@ const is_client = platform.platform.role == .client;
 const fetch = @import("../client/fetch.zig");
 const websocket = @import("../client/websocket.zig");
 const Client = @import("../client/Client.zig");
-const Web = @import("../core/Io/Web.zig");
+const Web = @import("../core/io/Web.zig");
 
 // Must match CallbackType_* in `pkg/ziex/src/wasm/constants.ts`.
 pub const HostMsg = enum(u8) {
@@ -18,7 +18,7 @@ pub const HostMsg = enum(u8) {
     ws_message = 4,
     ws_error = 5,
     ws_close = 6,
-    /// id: an `Io.Web.concurrent` task to run.
+    /// id: an `io.Web.concurrent` task to run.
     task = 7,
 };
 
@@ -35,6 +35,7 @@ pub fn callback(msg: HostMsg, id: u64, a: u64, b: u64, c: u64) callconv(.c) void
         .fetch_success, .fetch_error => {
             fetch.onFetchComplete(id, a, hostBytes(b, @truncate(c)), msg == .fetch_error);
         },
+        .task => Web.runTask(id),
         // Browser-only callbacks.
         else => if (comptime is_client) clientCallback(msg, id, a, b, c),
     }
@@ -47,8 +48,7 @@ fn clientCallback(msg: HostMsg, id: u64, a: u64, b: u64, c: u64) void {
         .ws_message => websocket.onMessage(id, hostBytes(a, @truncate(b)), c != 0),
         .ws_error => websocket.onError(id, hostBytes(a, @truncate(b))),
         // c: reason length (low 32 bits) | wasClean (high bits).
-        .task => Web.runTask(id),
         .ws_close => websocket.onClose(id, @truncate(a), hostBytes(b, @truncate(c)), c >> 32 != 0),
-        .fetch_success, .fetch_error => unreachable,
+        .fetch_success, .fetch_error, .task => unreachable,
     }
 }

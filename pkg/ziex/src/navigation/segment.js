@@ -5,6 +5,7 @@
 const SHOW = 0x80 | 0x40; // comments, and processing instructions where parsed as such
 const START = /^\??start\s+name="([^"]+)"/;
 const END = /^\??end\b/;
+const OUTLET = /^o[0-9a-f]{8}$/;
 const PREFETCH_TTL = 30000;
 const PREFETCH_MAX = 8;
 
@@ -123,7 +124,7 @@ const mergeHead = (head) => {
 
 // The page's outlets, as sent in `Prefer`; empty on a page without any.
 let outlets = "";
-const scan = () => (outlets = [...ranges(document).keys()].filter((k) => k.startsWith("o-")).join(" "));
+const scan = () => (outlets = [...ranges(document).keys()].filter((k) => OUTLET.test(k)).join(" "));
 
 // Swaps the layout range `name` and the head; false when this page lacks the range.
 const swap = async (head, name, content, e) => {
@@ -159,7 +160,7 @@ const whole = async (html, e) => {
     const doc = parse(html), current = ranges(document);
     let r = null;
     for (const [n, c] of ranges(doc)) {
-        if (n.startsWith("o-") && current.has(n) && (!r || c.depth > r.depth)) r = c;
+        if (OUTLET.test(n) && current.has(n) && (!r || c.depth > r.depth)) r = c;
     }
     if (!r) return false;
     const content = document.createDocumentFragment();
@@ -173,7 +174,7 @@ const whole = async (html, e) => {
 };
 
 // A partial reply, applied as it streams: `h`, then the layout range, then each
-// `s-N` section. A template is complete once something follows it, so the buffer is
+// `sN` section. A template is complete once something follows it, so the buffer is
 // parsed again only when one can complete: a new `</template>`, or anything after one
 // that was waiting.
 const CLOSE = "</template>";

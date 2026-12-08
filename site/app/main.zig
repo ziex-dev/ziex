@@ -3,7 +3,7 @@ const Context = @import("Context.zig");
 const site_opts = @import("site_opts");
 
 const context: Context = .{ .port = 5588 };
-const config: zx.AppConfig = .{
+const config: zx.App.Config = .{
     .telemetry = .{ .console = .{
         .http = zx.App.mode == .dev,
         .db = .{ .queries = true, .slow = .fromMilliseconds(100) },
@@ -20,7 +20,9 @@ pub fn main(init: zx.Init) !void {
         defer rt.deinit();
         const io = rt.io();
 
-        var app = try zx.App.init(init, io, zx.allocator, config, context);
+        var dusty_config = config;
+        dusty_config.io = io;
+        var app = try zx.App.init(init, zx.allocator, dusty_config, context);
         defer app.deinit();
 
         const dusty_server = try Dusty.Backend(Context).init(io, zx.allocator, app.config, context, init);
@@ -30,7 +32,7 @@ pub fn main(init: zx.Init) !void {
         return;
     }
 
-    var app = try zx.App.init(init, zx.Io.default(), zx.allocator, config, context);
+    var app = try zx.App.init(init, zx.allocator, config, context);
     defer app.deinit();
     try app.start();
 }

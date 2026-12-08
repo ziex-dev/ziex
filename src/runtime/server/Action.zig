@@ -68,6 +68,10 @@ pub fn data(self: Action, comptime T: type) T {
 pub const Stateful = struct {
     inner: *Action,
 
+    pub fn io(self: Stateful) std.Io {
+        return self.inner.io;
+    }
+
     /// Access the component's state (server-side).
     /// Must be called in the same order as `ctx.state()` in the render function.
     pub fn state(self: *Stateful, comptime T: type) CoreEvent.StateHandle(T) {

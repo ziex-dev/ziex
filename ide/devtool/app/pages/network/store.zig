@@ -64,7 +64,7 @@ fn poll() void {
     const allocator = request_arena.allocator();
     const url = api.telemetryUrl(allocator, offset) orelse return;
     in_flight = true;
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = allocator };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = allocator };
     client.fetchThen(.{ .url = url }, {}, onFetch);
 }
 

@@ -31,6 +31,10 @@ pub fn value(self: Event) ?[]const u8 {
 pub const Stateful = struct {
     inner: *Event,
 
+    pub fn io(self: Stateful) @import("std").Io {
+        return self.inner.io;
+    }
+
     /// Access the component's state (server-side).
     /// Must be called in the same order as `ctx.state()` in the render function.
     pub fn state(self: *Stateful, comptime T: type) core.StateHandle(T) {

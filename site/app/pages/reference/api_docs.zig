@@ -116,7 +116,7 @@ const known = .{
     .{ zx.StaticFn, "zx.StaticFn" },
     .{ zx.PageOptions.Rendering, "zx.PageOptions.Rendering" },
     .{ zx.PageOptions.Method, "zx.PageOptions.Method" },
-    .{ zx.BuiltinAttribute.Caching, "zx.BuiltinAttribute.Caching" },
+    .{ zx.attr.Caching, "zx.attr.Caching" },
 };
 
 fn defaultLabel(comptime T: type, comptime value: T) []const u8 {

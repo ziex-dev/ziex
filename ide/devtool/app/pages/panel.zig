@@ -338,7 +338,7 @@ pub fn openInEditor(file: []const u8, line: u32) void {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const url = api.openInEditorUrl(arena.allocator(), file, line) orelse return;
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = gpa };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = gpa };
     client.fetchThen(.{ .url = url }, {}, ignoreResponse);
 }
 
@@ -367,7 +367,7 @@ fn connectDevSocket() void {
     else
         gpa.print("ws://{s}/.well-known/_zx/devsocket", .{host});
     socket_url = url catch return;
-    socket = .{ .io = zx.Io.default(), .allocator = gpa };
+    socket = .{ .io = zx.io.default(), .allocator = gpa };
     const s = &socket.?;
     s.onmessage = &onDevMessage;
     s.onclose = &onDevClose;

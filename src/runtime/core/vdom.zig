@@ -579,13 +579,13 @@ fn longestIncreasingRun(allocator: zx.Allocator, slots: []const Slot) !std.Dynam
 
 /// Stable instance id for nested `ComponentContext` / `ctx.state` / `ctx.bind`:
 /// `owner/c<id>:<key>`, falling back to the sibling index without a key.
-fn writeOwnerId(w: *std.Io.Writer, comp_fn: *const zx.Component.ComponentFn, owner: []const u8, sibling_index: usize) std.Io.Writer.Error!void {
+fn writeOwnerId(w: *std.Io.Writer, comp_fn: *const zx.Component.Fn, owner: []const u8, sibling_index: usize) std.Io.Writer.Error!void {
     if (owner.len > 0) try w.print("{s}/", .{owner});
     try w.print("c{x:0>8}:", .{comp_fn.id.short()});
     if (comp_fn.key) |key| try w.writeAll(key) else try w.print("{d}", .{sibling_index});
 }
 
-fn ownerIdAlloc(allocator: zx.Allocator, comp_fn: *const zx.Component.ComponentFn, owner: []const u8, sibling_index: usize) ![]u8 {
+fn ownerIdAlloc(allocator: zx.Allocator, comp_fn: *const zx.Component.Fn, owner: []const u8, sibling_index: usize) ![]u8 {
     var aw = std.Io.Writer.Allocating.init(allocator);
     errdefer aw.deinit();
     writeOwnerId(&aw.writer, comp_fn, owner, sibling_index) catch return error.OutOfMemory;

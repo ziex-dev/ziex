@@ -8,7 +8,7 @@ export type Listing = { entries: [string, Kind][]; cursor: number };
 
 type Result<T> = T | Promise<T>;
 
-/** A backend for `Io/Web/fs.zig`. Async results suspend the guest through JSPI. */
+/** A backend for `io/Web/fs.zig`. Async results suspend the guest through JSPI. */
 export interface FileSystem {
     open(dirFd: number, sub: string, flags: number): Result<number>;
     close(fd: number): number;
@@ -51,7 +51,7 @@ export function packListing(listing: Listing, out: Uint8Array): number {
 }
 
 /**
- * Host ops backing `Io/Web/fs.zig`. Memory views are taken after any await, since
+ * Host ops backing `io/Web/fs.zig`. Memory views are taken after any await, since
  * wasm memory can grow while the guest is suspended.
  */
 export function createFsHandlers(fs: FileSystem, getMemory: () => WebAssembly.Memory): Handlers {

@@ -6,9 +6,7 @@ const prp = @import("util/props.zig");
 const html = @import("util/html.zig");
 const ssr = @import("runtime/server/render.zig");
 
-const ElementTag = zx.ElementTag;
 const Allocator = std.mem.Allocator;
-const BuiltinAttribute = zx.BuiltinAttribute;
 
 const is_debug = builtin.optimize == .debug;
 
@@ -16,9 +14,9 @@ pub const Component = union(enum) {
     none,
     text: []const u8,
     element: Element,
-    /// Boxed: a `ComponentFn` is ~3× an `Element`, and every child slot and
+    /// Boxed: a `Fn` is ~3× an `Element`, and every child slot and
     /// vnode would otherwise pay for it.
-    component_fn: *const ComponentFn,
+    component_fn: *const Fn,
 
     // Markup prop of a comptime component, e.g. `children: zx.Component.Slot`.
     // The component is built at compile time with a hole here, filled with the
@@ -27,7 +25,7 @@ pub const Component = union(enum) {
         inner: Component = .none,
     };
 
-    pub const ComponentFn = struct {
+    pub const Fn = struct {
         pub const Caller = *const fn (data: ?*const anyopaque, allocator: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component;
         pub const Section = ssr.Section;
         pub const Destroyer = *const fn (data: ?*const anyopaque, allocator: Allocator) void;
@@ -61,12 +59,12 @@ pub const Component = union(enum) {
         id: zx.x.Id = .undef,
         allocator: Allocator,
         island: ?Island = null,
-        caching: ?BuiltinAttribute.Caching = null,
+        caching: ?zx.attr.Caching = null,
 
         name: []const u8,
         key: ?[]const u8 = null,
 
-        pub fn init(comptime func: anytype, name: []const u8, allocator: Allocator, props: anytype) ComponentFn {
+        pub fn init(comptime func: anytype, name: []const u8, allocator: Allocator, props: anytype) Fn {
             const FuncInfo = @typeInfo(@TypeOf(func));
             const param_count = FuncInfo.@"fn".param_types.len;
             const fn_name = @typeName(@TypeOf(func));
@@ -112,7 +110,7 @@ pub const Component = union(enum) {
                 // set all fields that ComponentContext defines with defaults.
                 ctx.allocator = allocator;
                 // The browser's only `Io`; on the server the render's `Io` replaces `failing`.
-                ctx.io = if (comptime zx.platform.role == .client) zx.Io.Web.io() else std.Io.failing;
+                ctx.io = if (comptime zx.platform.role == .client) zx.io.Web.io() else std.Io.failing;
                 if (@hasField(CtxType, "instance")) ctx.instance = .{};
                 ctx.children = if (@hasField(@TypeOf(props), "children")) props.children else null;
                 if (@hasField(CtxType, "props")) {
@@ -138,7 +136,7 @@ pub const Component = union(enum) {
 
         // Like `init` for `fn (Allocator, Props)`, but with comptime-known props
         // and key: both live in rodata, so nothing is allocated or freed for them.
-        pub fn initStatic(comptime func: anytype, name: []const u8, allocator: Allocator, comptime props: anytype, comptime key: ?[]const u8) ComponentFn {
+        pub fn initStatic(comptime func: anytype, name: []const u8, allocator: Allocator, comptime props: anytype, comptime key: ?[]const u8) Fn {
             const Static = struct {
                 const value = props;
             };
@@ -253,31 +251,31 @@ pub const Component = union(enum) {
         }
 
         /// Box into `self.allocator` as a `Component`.
-        pub fn toComponent(self: ComponentFn) Component {
-            const boxed = self.allocator.create(ComponentFn) catch @panic("OOM");
+        pub fn toComponent(self: Fn) Component {
+            const boxed = self.allocator.create(Fn) catch @panic("OOM");
             boxed.* = self;
             return .{ .component_fn = boxed };
         }
 
-        pub fn call(self: ComponentFn) anyerror!Component {
+        pub fn call(self: Fn) anyerror!Component {
             return self.vtable.call(self.data, self.allocator, null, null, null);
         }
 
-        pub fn callOwned(self: ComponentFn, owner_id: []const u8) anyerror!Component {
+        pub fn callOwned(self: Fn, owner_id: []const u8) anyerror!Component {
             return self.vtable.call(self.data, self.allocator, owner_id, null, null);
         }
 
         // Calls within an @async={.stream} section, which `ctx.flush` writes to,
         // with the request `io` when rendering on the server.
-        pub fn callIn(self: ComponentFn, section: ?*Section, io: ?std.Io) anyerror!Component {
+        pub fn callIn(self: Fn, section: ?*Section, io: ?std.Io) anyerror!Component {
             return self.vtable.call(self.data, self.allocator, null, section, io);
         }
 
-        pub fn isIsland(self: ComponentFn) bool {
+        pub fn isIsland(self: Fn) bool {
             return self.island != null;
         }
 
-        pub fn deinit(self: ComponentFn) void {
+        pub fn deinit(self: Fn) void {
             if (self.island) |island| {
                 self.allocator.free(island.id);
                 self.allocator.free(self.name);
@@ -322,6 +320,8 @@ fn keyFromProps(allocator: Allocator, props: anytype) ?[]const u8 {
 }
 
 pub const Element = struct {
+    pub const Tag = @import("element.zig").Tag;
+
     pub const Attribute = struct {
         name: []const u8,
         value: ?[]const u8 = null,
@@ -329,14 +329,14 @@ pub const Element = struct {
         handler: ?*const zx.EventHandler = null,
     };
 
-    tag: ElementTag,
+    tag: Tag,
     /// Set when `tag == .custom` (hyphenated web component name).
     custom_tag: ?[*:0]const u8 = null,
     children: ?[]const Component = null,
     attributes: ?[]const Element.Attribute = null,
 
-    escaping: ?BuiltinAttribute.Escaping = .html,
-    async: ?BuiltinAttribute.Async = .sync,
+    escaping: ?zx.attr.Escaping = .html,
+    async: ?zx.attr.Async = .sync,
     // Built at comptime with nothing runtime below: immutable, so equal slices mean an equal subtree.
     static: bool = false,
     fallback: ?*const Component = null,

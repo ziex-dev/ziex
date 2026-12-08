@@ -66,9 +66,7 @@ pub fn Thread(allocator: zx.Allocator, props: ThreadProps) zx.Component {
 fn Bubble(allocator: zx.Allocator, props: struct { message: Message, streaming: bool = false }) zx.Component {
     const msg = props.message;
     if (msg.kind == .system) {
-        return (
-            <div @allocator={allocator} class="chat-bubble chat-bubble-system">{msg.text}</div>
-        );
+        return (<div @allocator={allocator} class="chat-bubble chat-bubble-system">{msg.text}</div>);
     }
 
     const kind_class: []const u8 = switch (msg.kind) {

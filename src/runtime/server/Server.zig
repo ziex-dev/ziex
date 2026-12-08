@@ -113,7 +113,7 @@ pub const SerilizableAppMeta = struct {
         }, writer, .{});
     }
 
-    fn serializeCaching(allocator: std.mem.Allocator, caching: ?zx.BuiltinAttribute.Caching) !struct { ?i64, ?[]const u8 } {
+    fn serializeCaching(allocator: std.mem.Allocator, caching: ?zx.attr.Caching) !struct { ?i64, ?[]const u8 } {
         const c = caching orelse return .{ null, null };
         const ttl_s: i64 = @intCast(c.ttl.toSeconds());
         const key = if (c.key) |k| try allocator.dupe(u8, k) else null;

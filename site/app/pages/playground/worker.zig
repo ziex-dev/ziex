@@ -218,7 +218,7 @@ fn dataPath(a: std.mem.Allocator, project: []const u8) ![]const u8 {
 
 // --- Saved builds (OPFS `playground/projects/<id>/zig-out`, see store/worker.zig) ---
 
-const io = zx.Io.Web.io;
+const io = zx.io.Web.io;
 const projects_dir = "playground/projects";
 const key_file = "build.key";
 const build_files = [_][]const u8{ key_file, "ziex_ssr.wasm", "ziex_client.wasm" };

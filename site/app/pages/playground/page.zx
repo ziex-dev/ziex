@@ -512,7 +512,7 @@ fn ensureFiles() void {
 var message_timer: ?std.Io.Future(void) = null;
 
 fn setMessage(msg: []const u8) void {
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&message_timer, io);
     model.message = msg;
     if (msg.len > 0) message_timer = io.concurrent(clearMessageLater, .{io}) catch null;
@@ -545,7 +545,7 @@ fn startOnce() void {
 }
 
 fn start(_: []const js.Value) void {
-    const io = zx.Io.default();
+    const io = zx.io.default();
     // Compilers download while the saved state and templates load.
     var warming: ?std.Io.Future(void) = io.concurrent(warm, .{}) catch null;
     var templates = io.async(fetchTemplates, .{});
@@ -622,7 +622,7 @@ fn workerFailed(err: anyerror) void {
 }
 
 fn fetchTemplates() ![]const Template {
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = gpa };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = gpa };
     const res = try client.fetch(.{ .url = "/templates.json?v=" ++ assets.zx_version });
     if (@backingInt(res.status) != 200) return error.TemplatesUnavailable;
     // Templates live as long as the page, so `res` is never freed.
@@ -747,7 +747,7 @@ fn saveStructure() void {
 
 fn saveFilesSoon(delay_ms: u32) void {
     if (!persisting()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&files_timer, io);
     files_pending = true;
     files_timer = io.concurrent(saveFilesLater, .{ io, delay_ms }) catch {
@@ -777,7 +777,7 @@ fn saveFilesNow() void {
 
 fn saveSessionSoon() void {
     if (!persisting()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&session_timer, io);
     session_pending = true;
     session_timer = io.concurrent(saveSessionLater, .{io}) catch {
@@ -827,7 +827,7 @@ fn saveFailed(err: anyerror) void {
 // Writes what's waiting (a timer, or edits with auto save off) before the project changes.
 fn flushNow() void {
     if (!persisting()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&files_timer, io);
     stop(&session_timer, io);
     if (files_pending or anyDirty()) saveFilesNow();
@@ -838,7 +838,7 @@ fn flushNow() void {
 // page is gone by then.
 fn onHide(_: []const js.Value) void {
     if (!persisting()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&files_timer, io);
     stop(&session_timer, io);
     var files: ?std.Io.Future(void) = null;
@@ -863,12 +863,12 @@ fn onSettings(_: *zx.client.Event.Stateful) void {
     refresh();
 }
 
-fn onPersist(_: *zx.client.Event.Stateful) void {
+fn onPersist(ev: *zx.client.Event.Stateful) void {
     model.settings.persist = !model.settings.persist;
     refresh();
     saveSettings();
     if (model.settings.persist) return saveStructure();
-    const io = zx.Io.default();
+    const io = ev.io();
     stop(&files_timer, io);
     stop(&session_timer, io);
     files_pending = false;
@@ -923,7 +923,7 @@ fn save() void {
     if (!model.ready) return;
     const formatted = !model.settings.format_on_save or format(.on_save);
     if (persisting()) {
-        stop(&files_timer, zx.Io.default());
+        stop(&files_timer, zx.io.default());
         saveFilesNow();
         if (!anyDirty()) setMessage(if (formatted) "Saved" else "Saved without formatting");
     } else if (!model.settings.run_on_save) setMessage("Persistent mode is off");
@@ -1768,7 +1768,7 @@ fn formattable(name: []const u8) bool {
 
 var copied_timer: ?std.Io.Future(void) = null;
 
-fn onShare(_: *zx.client.Event.Stateful) void {
+fn onShare(ev: *zx.client.Event.Stateful) void {
     model.sharing = true;
     refresh();
     defer refresh();
@@ -1788,7 +1788,7 @@ fn onShare(_: *zx.client.Event.Stateful) void {
     defer clipboard.deinit();
     const copied = clipboard.writeText(url);
     copied.deinit();
-    const io = zx.Io.default();
+    const io = ev.io();
     stop(&copied_timer, io);
     model.copied = true;
     copied_timer = io.concurrent(clearCopiedLater, .{io}) catch null;
@@ -1832,7 +1832,7 @@ var zig_generation: u32 = 0;
 
 fn transpileSoon(delay_ms: u32) void {
     if (!model.ready or !zigVisible()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&zig_timer, io);
     zig_timer = io.concurrent(transpileLater, .{ io, delay_ms }) catch {
         zig_timer = null;

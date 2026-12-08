@@ -157,13 +157,14 @@ const Ctx = struct {
 };
 
 fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
+    const io = zx.io.of(process_init);
     var args = try RequestArgs.parse(allocator, try readArgs(allocator));
     defer args.deinit(allocator);
 
     var body: std.Io.Writer.Allocating = .init(allocator);
     defer body.deinit();
     var stdin_buf: [4096]u8 = undefined;
-    var stdin = std.Io.File.stdin().readerStreaming(process_init.io, &stdin_buf);
+    var stdin = std.Io.File.stdin().readerStreaming(io, &stdin_buf);
     _ = stdin.interface.streamRemaining(&body.writer) catch {};
 
     var conn = Conn.init(allocator);
@@ -180,14 +181,14 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
     host.init();
 
     var page_cache: MaybePageCache = if (feat_cache)
-        try PageCache.initKv(process_init.io, allocator, zx.kv.scoped(.@"page-cache"), AppConfig.CacheConfig{})
+        try PageCache.initKv(io, allocator, zx.kv.scoped(.@"page-cache"), AppConfig.CacheConfig{})
     else {};
     defer if (feat_cache) page_cache.deinit();
 
     const matched = if (conn.route_match) |m| m.route else null;
     var ctx: Ctx = .{
         .allocator = allocator,
-        .io = process_init.io,
+        .io = io,
         .conn = &conn,
         .http = conn.http(),
         .request = conn.request(args.method, args.pathname, args.url),
