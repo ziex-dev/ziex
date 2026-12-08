@@ -1,7 +1,7 @@
 const zx = @import("zx");
 
 pub fn main(init: zx.Init) !void {
-    var app = try zx.App.init(init, zx.io.default(), zx.allocator, .{}, {});
+    var app = try zx.App.init(init, zx.allocator, .{}, {});
     defer app.deinit();
 
     try app.start();
