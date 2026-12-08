@@ -7,25 +7,25 @@ const data = @import("data.zig");
 
 const web = zx.client.web;
 const js = zx.client.js;
-const C = web.CanvasRenderingContext2D;
-const pi = std.math.pi;
+pub const C = web.CanvasRenderingContext2D;
+pub const pi = std.math.pi;
 
-const GREEN = "#4ade80";
-const green_light = "#86efac";
-const CYAN = "#7dd3fc";
-const AMBER = "#fbbf24";
-const ROSE = "#fb7185";
-const VIOLET = "#c4b5fd";
-const WHITE = "#ffffff";
-const TEXT = "rgba(255, 255, 255, 0.86)";
-const MUTED = "rgba(255, 255, 255, 0.55)";
-const FAINT = "rgba(255, 255, 255, 0.32)";
-const LINE = "rgba(255, 255, 255, 0.1)";
-const line_strong = "rgba(255, 255, 255, 0.18)";
-const surface_raised = "#121212";
+pub const GREEN = "#4ade80";
+pub const green_light = "#86efac";
+pub const CYAN = "#7dd3fc";
+pub const AMBER = "#fbbf24";
+pub const ROSE = "#fb7185";
+pub const VIOLET = "#c4b5fd";
+pub const WHITE = "#ffffff";
+pub const TEXT = "rgba(255, 255, 255, 0.86)";
+pub const MUTED = "rgba(255, 255, 255, 0.55)";
+pub const FAINT = "rgba(255, 255, 255, 0.32)";
+pub const LINE = "rgba(255, 255, 255, 0.1)";
+pub const line_strong = "rgba(255, 255, 255, 0.18)";
+pub const surface_raised = "#121212";
 
-const MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
-const SANS = "system-ui, -apple-system, sans-serif";
+pub const MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+pub const SANS = "system-ui, -apple-system, sans-serif";
 
 // --- Scratch strings ---
 // Bindings copy strings synchronously, so a small ring of buffers is enough.
@@ -33,53 +33,53 @@ const SANS = "system-ui, -apple-system, sans-serif";
 var ring: [32][128]u8 = undefined;
 var ring_i: usize = 0;
 
-fn fmt(comptime f: []const u8, args: anytype) []const u8 {
+pub fn fmt(comptime f: []const u8, args: anytype) []const u8 {
     const b = &ring[ring_i % ring.len];
     ring_i +%= 1;
     return std.mem.print(b, f, args) catch b[0..0];
 }
 
 /// `#rrggbb` → `rgba(r, g, b, a)`; like the original, non-hex input yields black.
-fn withAlpha(hex: []const u8, a: f64) []const u8 {
+pub fn withAlpha(hex: []const u8, a: f64) []const u8 {
     const n: u32 = if (hex.len == 7 and hex[0] == '#') std.fmt.parseInt(u32, hex[1..], 16) catch 0 else 0;
     return fmt("rgba({d}, {d}, {d}, {d})", .{ (n >> 16) & 255, (n >> 8) & 255, n & 255, a });
 }
 
 // --- Math ---
 
-fn clamp(v: f64) f64 {
+pub fn clamp(v: f64) f64 {
     return @min(1, @max(0, v));
 }
-fn easeOut(p: f64) f64 {
+pub fn easeOut(p: f64) f64 {
     return 1 - std.math.pow(f64, 1 - clamp(p), 3);
 }
-fn easeInOut(p: f64) f64 {
+pub fn easeInOut(p: f64) f64 {
     const x = clamp(p);
     return if (x < 0.5) 4 * x * x * x else 1 - std.math.pow(f64, -2 * x + 2, 3) / 2;
 }
-fn progress(t: f64, start: f64, dur: f64) f64 {
+pub fn progress(t: f64, start: f64, dur: f64) f64 {
     return clamp((t - start) / dur);
 }
 /// Fade in at the start of a beat and out before it ends.
-fn beatAlpha(local: f64, len: f64, edge: f64) f64 {
+pub fn beatAlpha(local: f64, len: f64, edge: f64) f64 {
     return @min(clamp(local / edge), clamp((len - local) / edge));
 }
-fn beatIndex(t: f64, beat: f64, n: usize) usize {
+pub fn beatIndex(t: f64, beat: f64, n: usize) usize {
     return @as(usize, @intFromFloat(@floor(t / beat))) % n;
 }
-fn floorUsize(v: f64) usize {
+pub fn floorUsize(v: f64) usize {
     return @intFromFloat(@max(0, @floor(v)));
 }
 
 // --- Primitives ---
 
-fn measure(c: C, s: []const u8) f64 {
+pub fn measure(c: C, s: []const u8) f64 {
     const m = c.measureText(s);
     defer m.deinit();
     return m.width();
 }
 
-fn rr(c: C, x: f64, y: f64, w: f64, h: f64, r: f64) void {
+pub fn rr(c: C, x: f64, y: f64, w: f64, h: f64, r: f64) void {
     const rad = @min(r, w / 2, h / 2);
     c.beginPath();
     c.moveTo(x + rad, y);
@@ -90,9 +90,9 @@ fn rr(c: C, x: f64, y: f64, w: f64, h: f64, r: f64) void {
     c.closePath();
 }
 
-const PanelOpts = struct { r: f64 = 10, fill: []const u8 = surface_raised, stroke: []const u8 = LINE, glow: ?[]const u8 = null, glow_blur: f64 = 24 };
+pub const PanelOpts = struct { r: f64 = 10, fill: []const u8 = surface_raised, stroke: []const u8 = LINE, glow: ?[]const u8 = null, glow_blur: f64 = 24 };
 
-fn panel(c: C, x: f64, y: f64, w: f64, h: f64, o: PanelOpts) void {
+pub fn panel(c: C, x: f64, y: f64, w: f64, h: f64, o: PanelOpts) void {
     c.save();
     if (o.glow) |g| {
         c.setShadowColor(g);
@@ -108,7 +108,7 @@ fn panel(c: C, x: f64, y: f64, w: f64, h: f64, o: PanelOpts) void {
     c.stroke();
 }
 
-fn windowChrome(c: C, x: f64, y: f64, w: f64, h: f64, title: []const u8, o: struct { glow: ?[]const u8 = null, stroke: []const u8 = LINE }) void {
+pub fn windowChrome(c: C, x: f64, y: f64, w: f64, h: f64, title: []const u8, o: struct { glow: ?[]const u8 = null, stroke: []const u8 = LINE }) void {
     panel(c, x, y, w, h, .{ .r = 10, .glow = o.glow, .stroke = o.stroke });
     c.setStrokeStyle(LINE);
     c.beginPath();
@@ -124,9 +124,9 @@ fn windowChrome(c: C, x: f64, y: f64, w: f64, h: f64, title: []const u8, o: stru
     if (title.len > 0) text(c, title, x + w / 2, y + 17, .{ .font = "11px " ++ MONO, .color = FAINT, .alignment = .center });
 }
 
-const TextOpts = struct { font: []const u8 = "12px " ++ MONO, color: []const u8 = TEXT, alignment: web.CanvasTextAlign = .left };
+pub const TextOpts = struct { font: []const u8 = "12px " ++ MONO, color: []const u8 = TEXT, alignment: web.CanvasTextAlign = .left };
 
-fn text(c: C, s: []const u8, x: f64, y: f64, o: TextOpts) void {
+pub fn text(c: C, s: []const u8, x: f64, y: f64, o: TextOpts) void {
     c.setFont(o.font);
     c.setFillStyle(o.color);
     c.setTextAlign(o.alignment);
@@ -134,9 +134,9 @@ fn text(c: C, s: []const u8, x: f64, y: f64, o: TextOpts) void {
     c.setTextAlign(.left);
 }
 
-const PillOpts = struct { font: []const u8 = "600 10px " ++ MONO, filled: bool = false, pad_x: f64 = 7, h: f64 = 18, center: bool = false };
+pub const PillOpts = struct { font: []const u8 = "600 10px " ++ MONO, filled: bool = false, pad_x: f64 = 7, h: f64 = 18, center: bool = false };
 
-fn pill(c: C, s: []const u8, x: f64, y: f64, color: []const u8, o: PillOpts) f64 {
+pub fn pill(c: C, s: []const u8, x: f64, y: f64, color: []const u8, o: PillOpts) f64 {
     c.setFont(o.font);
     const w = measure(c, s) + o.pad_x * 2;
     const px = if (o.center) x - w / 2 else x;
@@ -155,7 +155,7 @@ fn pill(c: C, s: []const u8, x: f64, y: f64, color: []const u8, o: PillOpts) f64
     return w;
 }
 
-fn glowDot(c: C, x: f64, y: f64, color: []const u8, r: f64) void {
+pub fn glowDot(c: C, x: f64, y: f64, color: []const u8, r: f64) void {
     c.save();
     const g = c.createRadialGradient(x, y, 0, x, y, r * 5);
     defer g.deinit();
@@ -172,7 +172,7 @@ fn glowDot(c: C, x: f64, y: f64, color: []const u8, r: f64) void {
     c.restore();
 }
 
-const Pt = struct { x: f64, y: f64 };
+pub const Pt = struct { x: f64, y: f64 };
 
 fn bezierPoint(a: Pt, b: Pt, p: f64) Pt {
     const mx = (a.x + b.x) / 2;
@@ -183,7 +183,7 @@ fn bezierPoint(a: Pt, b: Pt, p: f64) Pt {
     };
 }
 
-const StrokeOpts = struct { width: f64 = 1, dash: ?[]const f64 = null, offset: f64 = 0 };
+pub const StrokeOpts = struct { width: f64 = 1, dash: ?[]const f64 = null, offset: f64 = 0 };
 
 fn dashed(c: C, color: []const u8, o: StrokeOpts) void {
     c.setStrokeStyle(color);
@@ -194,7 +194,7 @@ fn dashed(c: C, color: []const u8, o: StrokeOpts) void {
     }
 }
 
-fn curve(c: C, a: Pt, b: Pt, color: []const u8, o: StrokeOpts) void {
+pub fn curve(c: C, a: Pt, b: Pt, color: []const u8, o: StrokeOpts) void {
     const mx = (a.x + b.x) / 2;
     c.save();
     dashed(c, color, o);
@@ -205,7 +205,7 @@ fn curve(c: C, a: Pt, b: Pt, color: []const u8, o: StrokeOpts) void {
     c.restore();
 }
 
-fn line(c: C, a: Pt, b: Pt, color: []const u8, o: StrokeOpts) void {
+pub fn line(c: C, a: Pt, b: Pt, color: []const u8, o: StrokeOpts) void {
     c.save();
     dashed(c, color, o);
     c.beginPath();
@@ -275,7 +275,7 @@ fn token(src: []const u8, i: usize) ?struct { len: usize, color: []const u8 } {
 }
 
 /// Lightweight Zig/ZX token colouring for single code lines. Returns the end x.
-fn codeLine(c: C, src: []const u8, x: f64, y: f64, o: struct { size: f64 = 11.5, dim: bool = false }) f64 {
+pub fn codeLine(c: C, src: []const u8, x: f64, y: f64, o: struct { size: f64 = 11.5, dim: bool = false }) f64 {
     c.setFont(fmt("{d}px " ++ MONO, .{o.size}));
     c.setTextAlign(.left);
     var cx = x;
@@ -1331,7 +1331,7 @@ fn drawMemory(c: C, t: f64) void {
 
 // --- Driver ---
 
-const Scene = struct { id: []const u8, w: f64, h: f64, accent: []const u8 = GREEN, draw: *const fn (C, f64) void };
+pub const Scene = struct { id: []const u8, w: f64, h: f64, accent: []const u8 = GREEN, draw: *const fn (C, f64) void };
 
 const scenes = [_]Scene{
     .{ .id = "performance", .w = 440, .h = 330, .draw = drawPerformance },
@@ -1354,7 +1354,7 @@ const Canvas = struct {
     start: f64 = 0,
 };
 
-var canvases: [scenes.len]Canvas = undefined;
+var canvases: [16]Canvas = undefined;
 var count: usize = 0;
 var perf: web.Performance = undefined;
 var reduced = false;
@@ -1442,6 +1442,16 @@ fn intersect(args: []const js.Value) void {
 }
 
 pub fn setup() void {
+    setupScenes(&scenes);
+}
+
+// Home scenes plus page-specific ones (e.g. the presentation).
+pub fn setupWith(comptime extra: []const Scene) void {
+    const all = comptime scenes ++ extra[0..extra.len].*;
+    setupScenes(&all);
+}
+
+fn setupScenes(all: []const Scene) void {
     const doc = web.document();
     defer doc.deinit();
     const list = doc.querySelectorAll(".feature-canvas");
@@ -1461,7 +1471,7 @@ pub fn setup() void {
             continue;
         };
         defer zx.allocator.free(id);
-        const scene = for (&scenes) |*s| {
+        const scene = for (all) |*s| {
             if (std.mem.eql(u8, s.id, id)) break s;
         } else {
             n.deinit();

@@ -1,0 +1,23 @@
+// The home page's behaviour plus deck navigation and the deck's own canvas scenes.
+// Renders nothing; its first client render wires up the page.
+pub fn DeckScripts(ctx: *zx.ComponentContext(void)) zx.Component {
+    if (zx.platform.role == .client and !ready) {
+        ready = true;
+        canvas.setupWith(&scenes.scenes);
+        ui.setup();
+        mascots.setup();
+        install_os.setup();
+        deck.setup();
+    }
+    return (<span @allocator={ctx.allocator} hidden="true"></span>);
+}
+
+var ready = false;
+
+const deck = @import("deck.zig");
+const scenes = @import("scenes.zig");
+const canvas = @import("../home/canvas.zig");
+const ui = @import("../home/ui.zig");
+const mascots = @import("../home/mascots.zig");
+const install_os = @import("../components/install_os.zig");
+const zx = @import("zx");

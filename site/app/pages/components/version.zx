@@ -166,7 +166,7 @@ fn releasesUrl(allocator: zx.Allocator) ?[]const u8 {
 }
 
 // TODO: dedupe the struct for versions.zon
-const Versions = struct {
+pub const Versions = struct {
     pub const Release = struct {
         version: []const u8,
         minimum_zig_version: []const u8,
@@ -184,6 +184,6 @@ const Versions = struct {
     releases: []const Release,
 };
 
-const versions: Versions = @import("../versions.zon");
+pub const versions: Versions = @import("../versions.zon");
 const std = @import("std");
 const zx = @import("zx");

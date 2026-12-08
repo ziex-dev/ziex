@@ -1,6 +1,6 @@
 const repo = zx.info.repository;
 
-const features = [_]Feature{
+pub const features = [_]Feature{
     .{ .id = "performance", .label = "Performance", .icon_fn = icons.Lightning, .title = "Fast Performance", .description = "Significantly faster at SSR than many other frameworks. Optimized for speed and low latency.", .links = &.{
         .{ .icon_fn = icons.ChartIcon, .label = "Benchmarks", .href = "#benchmarks" },
         .{ .icon_fn = icons.GitHub, .label = "Methodology", .href = repo ++ "/tree/main/bench" },
@@ -223,7 +223,7 @@ const benchmark_cold_start_rows = buildColdStartRows();
 const benchmark_image_size_rows = buildImageSizeRows();
 const benchmark_cpu_usage_rows = buildCpuUsageRows();
 
-const benchmark_tabs = [_]BenchmarkTab{
+pub const benchmark_tabs = [_]BenchmarkTab{
     // .{
     //     .id = "bench-tab-cwv",
     //     .label = "Core Web Vitals",
@@ -365,40 +365,16 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
                 </div>
             </nav>
             <main>
-                <section class="hero">
-                    <div class="hero-visuals">
-                        <div class="hero-visuals-grid"></div>
-                        <div class="hero-visuals-dots"></div>
-                        <div class="hero-visuals-scanline"></div>
+                <Hero>
+                    <div class="hero-install">
+                        <VersionMeta />
+                        <InstallCLI show_init={true} />
                     </div>
-                    <div class="hero-inner">
-                        <div class="hero-content">
-                            <div class="hero-title-wrapper">
-                                <h1 class="hero-title-main">Ziex</h1>
-                                <div class="hero-title-accent">/</div>
-                            </div>
-                            <p class="hero-subtitle">
-                                Full-stack web framework for Zig.
-                            </p>
-                            <p class="hero-description">
-                                Compile-time safety, deterministic performance, absolute simplicity, and a delightful developer experience.
-                            </p>
-                            <div class="hero-install">
-                                <VersionMeta />
-                                <InstallCLI show_init={true} />
-                            </div>
-                            <div class="hero-cta">
-                                <a href="/learn" class="btn btn-primary">Get Started</a>
-                                <a href="/playground" class="btn btn-secondary">Playground</a>
-                            </div>
-                        </div>
-
-                        <div class="hero-mascot">
-                            <div class="hero-mascot-glow"></div>
-                            <img src="/assets/branding/compressed/ziex-ziguana-animated.svg" alt="Ziguana Mascot" />
-                        </div>
+                    <div class="hero-cta">
+                        <a href="/learn" class="btn btn-primary">Get Started</a>
+                        <a href="/playground" class="btn btn-secondary">Playground</a>
                     </div>
-                </section>
+                </Hero>
                 <section class="features" id="features">
                     <div class="features-header">
                         <h2 class="section-title">Features</h2>
@@ -460,8 +436,40 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
+pub fn Hero(allocator: zx.Allocator, props: struct { children: zx.Component }) zx.Component {
+    return (
+        <section @allocator={allocator} class="hero">
+            <div class="hero-visuals">
+                <div class="hero-visuals-grid"></div>
+                <div class="hero-visuals-dots"></div>
+                <div class="hero-visuals-scanline"></div>
+            </div>
+            <div class="hero-inner">
+                <div class="hero-content">
+                    <div class="hero-title-wrapper">
+                        <h1 class="hero-title-main">Ziex</h1>
+                        <div class="hero-title-accent">/</div>
+                    </div>
+                    <p class="hero-subtitle">
+                        Full-stack web framework for Zig.
+                    </p>
+                    <p class="hero-description">
+                        Compile-time safety, deterministic performance, absolute simplicity, and a delightful developer experience.
+                    </p>
+                    {props.children}
+                </div>
+
+                <div class="hero-mascot">
+                    <div class="hero-mascot-glow"></div>
+                    <img src="/assets/branding/compressed/ziex-ziguana-animated.svg" alt="Ziguana Mascot" />
+                </div>
+            </div>
+        </section>
+    );
+}
+
 const FeatureLink = struct { icon_fn: ?*const fn (zx.Allocator) zx.Component = null, label: []const u8, href: []const u8 };
-const Feature = struct {
+pub const Feature = struct {
     id: []const u8,
     label: []const u8,
     icon_fn: *const fn (zx.Allocator) zx.Component,
@@ -480,7 +488,7 @@ const FeaturePanelProps = struct {
     code_source: []const u8 = "",
     code_section: []const u8 = "",
 };
-fn FeaturePanel(allocator: zx.Allocator, props: FeaturePanelProps) zx.Component {
+pub fn FeaturePanel(allocator: zx.Allocator, props: FeaturePanelProps) zx.Component {
     const layer_id = allocator.print("feature-{s}", .{props.id}) catch unreachable;
     const index_str = allocator.print("{d}", .{props.index}) catch unreachable;
 
@@ -690,7 +698,7 @@ fn BenchmarksPanel(allocator: zx.Allocator, tab: BenchmarkTab, run_url: []const 
     );
 }
 
-fn BenchmarksSection(allocator: zx.Allocator, props: BenchmarksSectionProps) zx.Component {
+pub fn BenchmarksSection(allocator: zx.Allocator, props: BenchmarksSectionProps) zx.Component {
     const tab_styles = buildBenchTabStyles(allocator, "benchmarks-tabs", props.tabs);
     return (
         <section @allocator={allocator} class="benchmarks" id="benchmarks">
@@ -744,7 +752,7 @@ const CodeWindowProps = struct {
     source: []const u8,
 };
 
-const CodeTab = struct {
+pub const CodeTab = struct {
     id: []const u8,
     label: []const u8,
     section: []const u8,
@@ -775,7 +783,7 @@ fn filenameFromTitle(title: []const u8) []const u8 {
     return if (t.len > 0) t else "example.zx";
 }
 
-fn CodeWindow(allocator: zx.Allocator, props: CodeWindowProps) zx.Component {
+pub fn CodeWindow(allocator: zx.Allocator, props: CodeWindowProps) zx.Component {
     const highlighted = resolveCode(allocator, props.source, props.section, props.code);
     const link = playgroundUrl(allocator, rawCode(allocator, props.source, props.section, props.code), filenameFromTitle(props.title));
     return (
@@ -815,7 +823,7 @@ const CodePreviewExampleProps = struct {
     preview: zx.Component,
 };
 
-fn CodePreviewExample(allocator: zx.Allocator, props: CodePreviewExampleProps) zx.Component {
+pub fn CodePreviewExample(allocator: zx.Allocator, props: CodePreviewExampleProps) zx.Component {
     const highlighted = resolveCode(allocator, props.source, props.section, props.code);
     const title = std.mem.trim(u8, props.title, &std.ascii.whitespace);
     const link = playgroundUrl(allocator, rawCode(allocator, props.source, props.section, props.code), if (title.len > 0) title else "page.zx");
@@ -866,7 +874,7 @@ fn buildTabStyles(allocator: zx.Allocator, container_id: []const u8, tabs: []con
     return try allocator.dupe(u8, out.items);
 }
 
-fn CodeWindowTabs(allocator: zx.Allocator, props: CodeWindowTabsProps) !zx.Component {
+pub fn CodeWindowTabs(allocator: zx.Allocator, props: CodeWindowTabsProps) !zx.Component {
     const tab_styles = try buildTabStyles(allocator, props.id, props.tabs);
 
     // Routing demos ship page + layout together; other tabs open the visible one.
