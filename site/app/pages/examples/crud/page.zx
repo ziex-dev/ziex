@@ -46,7 +46,7 @@ pub fn Page(page: zx.Page) !zx.Component {
 
 pub fn TaskBoard(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { tasks: []const Task }) zx.Component {
     const tasks = hooks.state([]const Task, props.tasks);
-    const create = hooks.action(handleCreate, .{ .reset = .on_success });
+    const create = hooks.action(handleCreate, .{tasks}, .{ .reset = .on_success });
     return (
         <div @{allocator}>
             <section class="example-section">
@@ -98,18 +98,18 @@ pub fn TaskRow(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { task: 
                     type="checkbox"
                     value={task.id}
                     checked={completed}
-                    onclick={hooks.bind(handleToggle)}
+                    onclick={hooks.bind(handleToggle, .{task_state})}
                 />
             </td>
             <td class={if (completed) "example-task-done" else ""}>
                 <input
                     value={task.title}
-                    onchange={hooks.bind(handleRename)}
+                    onchange={hooks.bind(handleRename, .{task_state})}
                 />
             </td>
             <td class="example-table-actions">
                 <button
-                    onclick={hooks.bind(handleDelete)}
+                    onclick={hooks.bind(handleDelete, .{task_state})}
                     value={task.id}
                     title="Delete task"
                 >
@@ -122,7 +122,8 @@ pub fn TaskRow(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { task: 
 
 const CreateInput = struct { title: []const u8 };
 
-pub fn handleCreate(data: CreateInput, sc: *zx.StateReply) void {
+pub fn handleCreate(ctx: zx.server.Action, tasks: *zx.State([]const Task)) void {
+    const data = ctx.form(CreateInput);
     if (data.title.len == 0) return;
 
     std.log.info("create: title: {s}", .{data.title});
@@ -132,10 +133,9 @@ pub fn handleCreate(data: CreateInput, sc: *zx.StateReply) void {
         return;
     };
 
-    const title = sc.arena.dupe(u8, data.title) catch return;
-    const tasks = sc.state([]const Task);
+    const title = ctx.arena.dupe(u8, data.title) catch return;
     const prev = tasks.get();
-    const next = sc.arena.alloc(Task, prev.len + 1) catch return;
+    const next = ctx.arena.alloc(Task, prev.len + 1) catch return;
     next[0] = .{
         .id = result.last_insert_id,
         .title = title,
@@ -145,8 +145,7 @@ pub fn handleCreate(data: CreateInput, sc: *zx.StateReply) void {
     tasks.set(next);
 }
 
-pub fn handleToggle(e: *zx.server.Event.Stateful) void {
-    const task_state = e.state(Task);
+pub fn handleToggle(_: *zx.server.Event, task_state: *zx.State(Task)) void {
     var task = task_state.get();
 
     task.status = switch (task.status) {
@@ -162,8 +161,7 @@ pub fn handleToggle(e: *zx.server.Event.Stateful) void {
     task_state.set(task);
 }
 
-pub fn handleRename(e: *zx.server.Event.Stateful) void {
-    const task_state = e.state(Task);
+pub fn handleRename(e: *zx.server.Event, task_state: *zx.State(Task)) void {
     var task = task_state.get();
 
     task.title = e.value() orelse return;
@@ -175,8 +173,7 @@ pub fn handleRename(e: *zx.server.Event.Stateful) void {
     task_state.set(task);
 }
 
-pub fn handleDelete(e: *zx.server.Event.Stateful) void {
-    const task_state = e.state(Task);
+pub fn handleDelete(_: *zx.server.Event, task_state: *zx.State(Task)) void {
     var task = task_state.get();
 
     task.status = .deleted;

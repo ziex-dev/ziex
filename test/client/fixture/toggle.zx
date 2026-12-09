@@ -3,7 +3,7 @@ pub fn Toggle(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const shown = hooks.state(bool, false);
     return (
         <div @{allocator}>
-            <button type="button" id="toggle" onclick={hooks.bind(flip)}>Toggle</button>
+            <button type="button" id="toggle" onclick={hooks.bind(flip, .{shown})}>Toggle</button>
             {if (shown.get()) (
                 <div class="children">
                     <Plain />
@@ -14,8 +14,7 @@ pub fn Toggle(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     );
 }
 
-fn flip(e: *zx.client.Event.Stateful) void {
-    const shown = e.state(bool);
+fn flip(_: zx.client.Event, shown: *zx.State(bool)) void {
     shown.set(!shown.get());
 }
 

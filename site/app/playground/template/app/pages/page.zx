@@ -11,20 +11,18 @@ pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { initia
     const count = hooks.state(i32, props.initial);
     return (
         <div @{allocator}>
-            <button onclick={hooks.bind(increment)}>+</button>
+            <button onclick={hooks.bind(increment, .{count})}>+</button>
             <button>{count}</button>
-            <button onclick={hooks.bind(decrement)}>-</button>
+            <button onclick={hooks.bind(decrement, .{count})}>-</button>
         </div>
     );
 }
 
-pub fn increment(e: *zx.client.Event.Stateful) void {
-    const count = e.state(i32);
+pub fn increment(count: *zx.State(i32)) void {
     count.set(count.get() + 1);
 }
 
-pub fn decrement(e: *zx.server.Event.Stateful) void {
-    const count = e.state(i32);
+pub fn decrement(_: *zx.server.Event, count: *zx.State(i32)) void {
     count.set(count.get() - 1);
 }
 

@@ -11,7 +11,7 @@ pub fn EventDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const clicks = hooks.state(i32, 0);
     return (
         <div @{allocator}>
-            <button onclick={hooks.bind(onClick)}>Clicked {clicks}</button>
+            <button onclick={hooks.bind(onClick, .{clicks})}>Clicked {clicks}</button>
             <input oninput={onInput} />
             <form action={onSubmit}>
                 <input name="msg"/>
@@ -21,9 +21,8 @@ pub fn EventDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     );
 }
 
-fn onClick(e: *zx.client.Event.Stateful) void {
-    const c = e.state(i32);
-    c.set(c.get() + 1);
+fn onClick(e: *zx.client.Event, clicks: *zx.State(i32)) void {
+    clicks.set(clicks.get() + 1);
     const pe = e.as(zx.client.events.PointerEvent, zx.allocator);
     std.log.info("click ({d},{d})", .{ pe.client_x, pe.client_y });
 }
@@ -34,7 +33,7 @@ fn onInput(e: zx.client.Event) void {
 }
 
 fn onSubmit(a: zx.client.Action) void {
-    const data = a.data(struct { msg: []const u8 });
+    const data = a.form(struct { msg: []const u8 });
     std.log.info("submit message: {s}", .{data.msg});
 }
 

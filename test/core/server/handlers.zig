@@ -207,10 +207,12 @@ test "registry > kind by signature" {
     const Ctx = struct { io: std.Io, allocator: Allocator };
 
     try expectEqual(handlers.Kind.event, handlers.kind(fn (*zx.server.Event) void).?);
-    try expectEqual(handlers.Kind.event, handlers.kind(fn (*zx.server.Event.Stateful) void).?);
+    try expectEqual(handlers.Kind.event, handlers.kind(fn (*zx.server.Event, *zx.State(i32)) void).?);
+    try expectEqual(handlers.Kind.event, handlers.kind(fn (zx.server.Event, u32) void).?);
     try expectEqual(handlers.Kind.action, handlers.kind(fn (*zx.server.Action) void).?);
     try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload) void).?);
-    try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload, *zx.StateReply) void).?);
+    try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload, *zx.State(i32)) void).?);
+    try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload, zx.States(struct { n: i32 = 0 })) void).?);
 
     // Client handlers, components and non-form structs are not endpoints.
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (*zx.client.Event) void));
@@ -218,6 +220,8 @@ test "registry > kind by signature" {
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (zx.Page) void));
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (Ctx) void));
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (struct {}) void));
+    // Only states may follow form data: a plain value there is a client handler.
+    try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (Upload, u32) void));
 }
 
 test "registry > lookup by kind and id" {
@@ -327,7 +331,7 @@ test "action > direct typed attribute" {
     }.run);
 }
 
-test "action > progressive StateReply" {
+test "action > progressive form data with a bound state" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postMultipart(h, arena, "/actions", idStr(arena, actions.onGreet), &.{
@@ -342,7 +346,7 @@ test "action > progressive StateReply" {
     }.run);
 }
 
-test "action > progressive Action.Stateful" {
+test "action > progressive bound state" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postMultipart(h, arena, "/actions", idStr(arena, actions.onAdd), &.{

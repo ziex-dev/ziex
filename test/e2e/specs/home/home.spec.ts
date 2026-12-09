@@ -33,7 +33,9 @@ test.describe('landing page', () => {
       ['While', 'while ('],
     ];
     for (const [name, code] of cases) {
-      await tabs.getByRole('radio', { name, exact: true }).check({ force: true });
+      // The radios are hidden; visitors click their labels.
+      await tabs.locator('.code-example-tabs').getByText(name, { exact: true }).click();
+      await expect(tabs.getByRole('radio', { name, exact: true })).toBeChecked();
       await expect(tabs.locator('.code-example-panel:visible')).toContainText(code);
     }
   });

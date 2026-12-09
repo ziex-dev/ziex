@@ -24,31 +24,29 @@ pub fn Page(page: zx.Page) zx.Component {
 pub fn ClientEvent(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const count = hooks.state(i32, 1);
     return (
-        <button @{allocator} onclick={hooks.bind(onClient)}>
+        <button @{allocator} onclick={hooks.bind(onClient, .{count})}>
             Click Me {count}
         </button>
     );
 }
 
-fn onClient(e: *zx.client.Event.Stateful) void {
-    const c = e.state(i32);
-    c.set(c.get() + 1);
-    std.log.info("Client> {d}\n", .{c.get()});
+fn onClient(count: *zx.State(i32)) void {
+    count.set(count.get() + 1);
+    std.log.info("Client> {d}\n", .{count.get()});
 }
 
 pub fn ServerEvent(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const count = hooks.state(i32, 1);
     return (
-        <button @{allocator} onclick={hooks.bind(onServer)}>
+        <button @{allocator} onclick={hooks.bind(onServer, .{count})}>
             Click Me {count}
         </button>
     );
 }
 
-pub fn onServer(e: *zx.server.Event.Stateful) void {
-    const c = e.state(i32);
-    c.set(c.get() + 1);
-    std.log.info("Server> {d}\n", .{c.get()});
+pub fn onServer(_: *zx.server.Event, count: *zx.State(i32)) void {
+    count.set(count.get() + 1);
+    std.log.info("Server> {d}\n", .{count.get()});
 }
 
 pub const options: zx.Page.Options = .{

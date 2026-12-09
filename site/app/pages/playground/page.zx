@@ -38,7 +38,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                         disabled={!model.ready or model.running}
                         title="Run (Ctrl+Enter)"
                         aria-label="Run"
-                        onclick={hooks.bind(onRun)}
+                        onclick={hooks.bind(onRun, .{})}
                     >{if (model.running) (<span class="pg-spinner" aria-hidden="true"></span>) else "Run"}</button>
                     <button
                         type="button"
@@ -47,7 +47,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                         disabled={!model.ready or model.sharing}
                         title="Copy a link to this code"
                         aria-label="Share"
-                        onclick={hooks.bind(onShare)}
+                        onclick={hooks.bind(onShare, .{})}
                     >
                         {if (model.sharing) (
                             <span class="pg-spinner" aria-hidden="true"></span>
@@ -63,22 +63,22 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
 
             <div class="pg-ide-body" id="pg-ide-body">
                 <div class="pg-editor" id="pg-editor">
-                    <div class="pg-tabs" id="pg-tabs" onwheel={hooks.bind(onTabsWheel)}>
+                    <div class="pg-tabs" id="pg-tabs" onwheel={hooks.bind(onTabsWheel, .{})}>
                         {for (files, 0..) |f, i| (
                             <button
                                 type="button"
                                 class={tabClass(i, f)}
                                 value={i}
                                 title={if (f.readonly) "Read-only library source" else "Double-click to rename"}
-                                onclick={hooks.bind(onTab)}
-                                ondblclick={hooks.bind(onRenameTab)}
+                                onclick={hooks.bind(onTab, .{})}
+                                ondblclick={hooks.bind(onRenameTab, .{})}
                             >
                                 <span class={fileClass(f.name)} aria-hidden="true">{fileIcon(allocator, f.name)}</span>
                                 {f.name}
                                 <span class={if (f.dirty) "pg-tab-close is-dirty" else "pg-tab-close"} data-close="true" title={if (f.dirty) "Unsaved changes" else "Close"} aria-label="Close tab">×</span>
                             </button>
                         )}
-                        <button type="button" class="pg-tab-add" aria-label="Add new file" title="New file" onclick={hooks.bind(onAddFile)}>+</button>
+                        <button type="button" class="pg-tab-add" aria-label="Add new file" title="New file" onclick={hooks.bind(onAddFile, .{})}>+</button>
                     </div>
                     <div class="pg-code" id="pg-code-area">
                         // Server-rendered code, until the editor mounts in its place.
@@ -86,7 +86,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     </div>
                     {if (model.settings_open) (
                         <div class="pg-settings-panel" id="pg-settings-panel">
-                            <div class="pg-terminal-header" title="Close settings" onclick={hooks.bind(onSettings)}>
+                            <div class="pg-terminal-header" title="Close settings" onclick={hooks.bind(onSettings, .{})}>
                                 <div class="pg-terminal-title">
                                     <span class="pg-panel-tab pg-panel-tab--active">Settings</span>
                                 </div>
@@ -100,7 +100,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                         Persistent mode
                                         <small>Keep files, requests and output across reloads</small>
                                     </span>
-                                    <input type="checkbox" checked={model.settings.persist} onchange={hooks.bind(onPersist)} />
+                                    <input type="checkbox" checked={model.settings.persist} onchange={hooks.bind(onPersist, .{})} />
                                 </label>
                                 // A div, not a label: a label would hand clicks on its text to the select.
                                 <div class={if (model.settings.persist) "pg-settings-row" else "pg-settings-row is-disabled"}>
@@ -113,11 +113,11 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                             class="pg-settings-select"
                                             aria-label="Auto save delay"
                                             disabled={!model.settings.persist or !model.settings.auto_save}
-                                            onchange={hooks.bind(onAutoSaveDelay)}
+                                            onchange={hooks.bind(onAutoSaveDelay, .{})}
                                         >
                                             {for (auto_save_delays) |d| (<option value={d.ms} selected={d.ms == model.settings.auto_save_ms}>{d.label}</option>)}
                                         </select>
-                                        <input type="checkbox" id="pg-auto-save" checked={model.settings.auto_save} disabled={!model.settings.persist} onchange={hooks.bind(onAutoSave)} />
+                                        <input type="checkbox" id="pg-auto-save" checked={model.settings.auto_save} disabled={!model.settings.persist} onchange={hooks.bind(onAutoSave, .{})} />
                                     </div>
                                 </div>
                                 <label class="pg-settings-row">
@@ -125,25 +125,25 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                         Format on save
                                         <small>Format .zx and .zig files on Ctrl/⌘+S</small>
                                     </span>
-                                    <input type="checkbox" checked={model.settings.format_on_save} onchange={hooks.bind(onFormatOnSave)} />
+                                    <input type="checkbox" checked={model.settings.format_on_save} onchange={hooks.bind(onFormatOnSave, .{})} />
                                 </label>
                                 <label class="pg-settings-row">
                                     <span class="pg-settings-label">
                                         Run on save
                                         <small>Run the project on Ctrl/⌘+S</small>
                                     </span>
-                                    <input type="checkbox" checked={model.settings.run_on_save} onchange={hooks.bind(onRunOnSave)} />
+                                    <input type="checkbox" checked={model.settings.run_on_save} onchange={hooks.bind(onRunOnSave, .{})} />
                                 </label>
                                 <label class="pg-settings-row">
                                     <span class="pg-settings-label">
                                         Show transpiled Zig
                                         <small>Add a Zig button to the preview for the open .zx file</small>
                                     </span>
-                                    <input type="checkbox" checked={model.settings.show_zig} onchange={hooks.bind(onShowZig)} />
+                                    <input type="checkbox" checked={model.settings.show_zig} onchange={hooks.bind(onShowZig, .{})} />
                                 </label>
                                 <div class="pg-settings-actions">
-                                    <button type="button" class="pg-settings-action" onclick={hooks.bind(onResetTemplate)}>Reset template</button>
-                                    <button type="button" class="pg-settings-action pg-settings-action--danger" onclick={hooks.bind(onClearCache)}>Clear compiler cache</button>
+                                    <button type="button" class="pg-settings-action" onclick={hooks.bind(onResetTemplate, .{})}>Reset template</button>
+                                    <button type="button" class="pg-settings-action pg-settings-action--danger" onclick={hooks.bind(onClearCache, .{})}>Clear compiler cache</button>
                                 </div>
                             </div>
                         </div>
@@ -160,11 +160,11 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                         aria-label="Select template"
                                         aria-haspopup="listbox"
                                         aria-expanded={if (model.menu == .templates) "true" else "false"}
-                                        onclick={hooks.bind(onTemplateMenu)}
+                                        onclick={hooks.bind(onTemplateMenu, .{})}
                                     >{templateLabel()}</button>
                                     {if (model.menu == .templates) (
                                         <div class="pg-template-list" role="listbox" aria-label="Projects and templates">
-                                            <button type="button" class="pg-template-option pg-template-new" onclick={hooks.bind(onNewProject)}>New project…</button>
+                                            <button type="button" class="pg-template-option pg-template-new" onclick={hooks.bind(onNewProject, .{})}>New project…</button>
                                             {for (userProjects()) |id| (
                                                 <button
                                                     type="button"
@@ -172,7 +172,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                                     class="pg-template-option"
                                                     aria-selected={if (std.mem.eql(u8, id, model.template)) "true" else "false"}
                                                     value={id}
-                                                    onclick={hooks.bind(onTemplate)}
+                                                    onclick={hooks.bind(onTemplate, .{})}
                                                 >{id}</button>
                                             )}
                                             {for (templateList()) |t| (
@@ -182,7 +182,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                                     class="pg-template-option"
                                                     aria-selected={if (std.mem.eql(u8, t.id, model.template)) "true" else "false"}
                                                     value={t.id}
-                                                    onclick={hooks.bind(onTemplate)}
+                                                    onclick={hooks.bind(onTemplate, .{})}
                                                 >{t.label}</button>
                                             )}
                                             {if (model.has_shared) (
@@ -192,7 +192,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                                     class="pg-template-option"
                                                     aria-selected={if (std.mem.eql(u8, shared_id, model.template)) "true" else "false"}
                                                     value={shared_id}
-                                                    onclick={hooks.bind(onTemplate)}
+                                                    onclick={hooks.bind(onTemplate, .{})}
                                                 >Shared link</button>
                                             )}
                                         </div>
@@ -209,7 +209,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                 disabled={!model.ready or model.formatting}
                                 title="Format file (Shift+Alt+F)"
                                 aria-label="Format file"
-                                onclick={hooks.bind(onFormat)}
+                                onclick={hooks.bind(onFormat, .{})}
                             >
                                 <FormatIcon />
                             </button>
@@ -220,7 +220,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                 aria-label="Playground settings"
                                 aria-expanded={if (model.settings_open) "true" else "false"}
                                 aria-controls="pg-settings-panel"
-                                onclick={hooks.bind(onSettings)}
+                                onclick={hooks.bind(onSettings, .{})}
                             >
                                 {if (model.settings_open) (<CloseIcon />) else (<GearIcon />)}
                             </button>
@@ -228,23 +228,23 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     </div>
                 </div>
 
-                <div class="pg-splitter" id="pg-splitter" onpointerdown={hooks.bind(onSplitStart)} onpointermove={hooks.bind(onSplitMove)} onpointerup={hooks.bind(onSplitEnd)}></div>
+                <div class="pg-splitter" id="pg-splitter" onpointerdown={hooks.bind(onSplitStart, .{})} onpointermove={hooks.bind(onSplitMove, .{})} onpointerup={hooks.bind(onSplitEnd, .{})}></div>
 
                 <div class="pg-preview" id="pg-preview">
                     <div class="pg-browser">
                         <div class="pg-browser-toolbar">
                             {if (model.http) (
-                                <select class="pg-http-method" aria-label="Method" onchange={hooks.bind(onMethod)}>
+                                <select class="pg-http-method" aria-label="Method" onchange={hooks.bind(onMethod, .{})}>
                                     {for (methods) |m| (<option value={m} selected={std.mem.eql(u8, m, model.method)}>{m}</option>)}
                                 </select>
                             ) else (
                                 <div class="pg-browser-nav">
-                                    <button class="pg-browser-nav-btn" type="button" aria-label="Back" title="Back" disabled={model.history_at == 0 or model.running} onclick={hooks.bind(onBack)}><BackIcon /></button>
-                                    <button class="pg-browser-nav-btn" type="button" aria-label="Forward" title="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={hooks.bind(onForward)}><ForwardIcon /></button>
-                                    <button class="pg-browser-nav-btn" type="button" aria-label="Reload" title="Reload" disabled={!model.ready or model.running} onclick={hooks.bind(onRefresh)}><ReloadIcon /></button>
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Back" title="Back" disabled={model.history_at == 0 or model.running} onclick={hooks.bind(onBack, .{})}><BackIcon /></button>
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Forward" title="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={hooks.bind(onForward, .{})}><ForwardIcon /></button>
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Reload" title="Reload" disabled={!model.ready or model.running} onclick={hooks.bind(onRefresh, .{})}><ReloadIcon /></button>
                                 </div>
                             )}
-                            <form class="pg-browser-url" onsubmit={hooks.bind(onUrlSubmit)}>
+                            <form class="pg-browser-url" onsubmit={hooks.bind(onUrlSubmit, .{})}>
                                 <span class="pg-browser-url-lock" aria-hidden="true"></span>
                                 <input
                                     class="pg-browser-url-text"
@@ -257,14 +257,14 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                 />
                             </form>
                             {if (model.http) (
-                                <button class="pg-http-send" type="button" disabled={!model.ready or model.running} onclick={hooks.bind(onRun)}>Send</button>
+                                <button class="pg-http-send" type="button" disabled={!model.ready or model.running} onclick={hooks.bind(onRun, .{})}>Send</button>
                             )}
                             <button
                                 class="pg-http-toggle"
                                 type="button"
                                 aria-pressed={if (model.http) "true" else "false"}
                                 title="HTTP mode: send any method, headers and body, and see the raw response"
-                                onclick={hooks.bind(onToggleHttp)}
+                                onclick={hooks.bind(onToggleHttp, .{})}
                             >HTTP</button>
                             {if (model.settings.show_zig) (
                                 <button
@@ -272,14 +272,14 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                     type="button"
                                     aria-pressed={if (model.zig_view) "true" else "false"}
                                     title="Show the Zig the open .zx file transpiles to"
-                                    onclick={hooks.bind(onToggleZigView)}
+                                    onclick={hooks.bind(onToggleZigView, .{})}
                                 >Zig</button>
                             )}
                         </div>
                         {if (model.http) (
                             <div class="pg-http-request">
-                                <textarea class="pg-http-field" placeholder="Headers, one per line: Name: value" spellcheck="false" oninput={hooks.bind(onRequestHeaders)}>{model.request_headers}</textarea>
-                                <textarea class="pg-http-field" placeholder="Body" spellcheck="false" oninput={hooks.bind(onRequestBody)}>{model.request_body}</textarea>
+                                <textarea class="pg-http-field" placeholder="Headers, one per line: Name: value" spellcheck="false" oninput={hooks.bind(onRequestHeaders, .{})}>{model.request_headers}</textarea>
+                                <textarea class="pg-http-field" placeholder="Body" spellcheck="false" oninput={hooks.bind(onRequestBody, .{})}>{model.request_body}</textarea>
                             </div>
                         )}
                         <div class="pg-browser-viewport">
@@ -308,17 +308,17 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     </div>
 
                     {if (model.panel_open) (
-                        <div class="pg-hsplitter" aria-hidden="true" onpointerdown={hooks.bind(onPanelResizeStart)} onpointermove={hooks.bind(onPanelResize)} onpointerup={hooks.bind(onPanelResizeEnd)}></div>
+                        <div class="pg-hsplitter" aria-hidden="true" onpointerdown={hooks.bind(onPanelResizeStart, .{})} onpointermove={hooks.bind(onPanelResize, .{})} onpointerup={hooks.bind(onPanelResizeEnd, .{})}></div>
                     )}
                     <div class={if (model.panel_open) "pg-terminal" else "pg-terminal collapsed"} id="pg-terminal" style={panelStyle(allocator)}>
-                        <div class="pg-terminal-header" title="Show/Hide terminal" onclick={hooks.bind(onTogglePanel)}>
+                        <div class="pg-terminal-header" title="Show/Hide terminal" onclick={hooks.bind(onTogglePanel, .{})}>
                             <div class="pg-terminal-title">
                                 <span class={if (model.failed) "pg-terminal-title-dot is-error" else "pg-terminal-title-dot"}></span>
                                 <span class="pg-panel-tab pg-panel-tab--active">Terminal</span>
                             </div>
                             <div class="pg-terminal-actions">
                                 <button type="button" class="pg-terminal-action-btn" aria-label="Toggle panel" title="Show/Hide">{if (model.panel_open) "▼" else "▲"}</button>
-                                <button type="button" class="pg-terminal-action-btn" aria-label="Clear" title="Clear" onclick={hooks.bind(onClearLog)}>⌫</button>
+                                <button type="button" class="pg-terminal-action-btn" aria-label="Clear" title="Clear" onclick={hooks.bind(onClearLog, .{})}>⌫</button>
                             </div>
                         </div>
                         {if (model.panel_open) (
@@ -858,17 +858,17 @@ fn onBeforeUnload(args: []const js.Value) void {
 
 // --- Settings ---
 
-fn onSettings(_: *zx.client.Event.Stateful) void {
+fn onSettings(_: *zx.client.Event) void {
     model.settings_open = !model.settings_open;
     refresh();
 }
 
-fn onPersist(ev: *zx.client.Event.Stateful) void {
+fn onPersist(ev: *zx.client.Event) void {
     model.settings.persist = !model.settings.persist;
     refresh();
     saveSettings();
     if (model.settings.persist) return saveStructure();
-    const io = ev.io();
+    const io = ev.io;
     stop(&files_timer, io);
     stop(&session_timer, io);
     files_pending = false;
@@ -880,33 +880,33 @@ fn onPersist(ev: *zx.client.Event.Stateful) void {
     refresh();
 }
 
-fn onAutoSave(_: *zx.client.Event.Stateful) void {
+fn onAutoSave(_: *zx.client.Event) void {
     model.settings.auto_save = !model.settings.auto_save;
     refresh();
     saveSettings();
     if (model.settings.auto_save and anyDirty()) saveFilesSoon(0);
 }
 
-fn onAutoSaveDelay(e: *zx.client.Event.Stateful) void {
+fn onAutoSaveDelay(e: *zx.client.Event) void {
     const value = e.value() orelse return;
     defer gpa.free(value);
     model.settings.auto_save_ms = std.fmt.parseInt(u32, value, 10) catch return;
     saveSettings();
 }
 
-fn onFormatOnSave(_: *zx.client.Event.Stateful) void {
+fn onFormatOnSave(_: *zx.client.Event) void {
     model.settings.format_on_save = !model.settings.format_on_save;
     refresh();
     saveSettings();
 }
 
-fn onRunOnSave(_: *zx.client.Event.Stateful) void {
+fn onRunOnSave(_: *zx.client.Event) void {
     model.settings.run_on_save = !model.settings.run_on_save;
     refresh();
     saveSettings();
 }
 
-fn onShowZig(_: *zx.client.Event.Stateful) void {
+fn onShowZig(_: *zx.client.Event) void {
     model.settings.show_zig = !model.settings.show_zig;
     model.zig_view = model.settings.show_zig;
     refresh();
@@ -984,7 +984,7 @@ fn showActive() void {
 }
 
 /// A vertical wheel scrolls the tab bar sideways.
-fn onTabsWheel(e: *zx.client.Event.Stateful) void {
+fn onTabsWheel(e: *zx.client.Event) void {
     const ev = e.native(web.WheelEvent);
     const dy = ev.deltaY();
     if (dy == 0 or @abs(ev.deltaX()) > @abs(dy)) return;
@@ -1090,7 +1090,7 @@ fn onLspMessage(args: []const js.Value) js.Value {
 
 // --- Tabs ---
 
-fn onTab(e: *zx.client.Event.Stateful) void {
+fn onTab(e: *zx.client.Event) void {
     const i = std.fmt.parseInt(usize, e.value() orelse return, 10) catch return;
     const ev = e.native(web.Event);
     const closing = if (ev.target()) |t| blk: {
@@ -1117,7 +1117,7 @@ fn onTab(e: *zx.client.Event.Stateful) void {
     showActive();
 }
 
-fn onAddFile(_: *zx.client.Event.Stateful) void {
+fn onAddFile(_: *zx.client.Event) void {
     const name_raw = (web.window().prompt(gpa, "New file name", "app/pages/about/page.zx") catch null) orelse return;
     const name = std.mem.trim(u8, name_raw, &std.ascii.whitespace);
     if (!validName(name)) return;
@@ -1195,7 +1195,7 @@ fn tabClass(i: usize, f: File) []const u8 {
     return if (f.readonly) "pg-tab pg-tab--readonly" else "pg-tab";
 }
 
-fn onRenameTab(e: *zx.client.Event.Stateful) void {
+fn onRenameTab(e: *zx.client.Event) void {
     const i = std.fmt.parseInt(usize, e.value() orelse return, 10) catch return;
     if (i >= model.files.items.len or model.files.items[i].readonly) return;
     const f = &model.files.items[i];
@@ -1236,14 +1236,14 @@ fn findTemplate(id: []const u8) ?Template {
     return null;
 }
 
-fn onTemplate(e: *zx.client.Event.Stateful) void {
+fn onTemplate(e: *zx.client.Event) void {
     const id = e.value() orelse return;
     model.menu = .none;
     if (std.mem.eql(u8, id, model.template)) return refresh();
     openProject(id);
 }
 
-fn onTemplateMenu(_: *zx.client.Event.Stateful) void {
+fn onTemplateMenu(_: *zx.client.Event) void {
     model.menu = if (model.menu == .templates) .none else .templates;
     refresh();
 }
@@ -1268,7 +1268,7 @@ fn userProjects() []const []const u8 {
 }
 
 // A named project, started from the default template.
-fn onNewProject(_: *zx.client.Event.Stateful) void {
+fn onNewProject(_: *zx.client.Event) void {
     model.menu = .none;
     refresh();
     const raw = (web.window().prompt(gpa, "Project name", "my-app") catch null) orelse return;
@@ -1327,14 +1327,14 @@ fn onDocumentClick(args: []const js.Value) void {
 }
 
 // Back to the template's files; a named project goes back to the default template's.
-fn onResetTemplate(_: *zx.client.Event.Stateful) void {
+fn onResetTemplate(_: *zx.client.Event) void {
     if (std.mem.eql(u8, model.template, shared_id)) return setMessage("A shared link has no template to reset to");
     const t = findTemplate(model.template) orelse findTemplate(tpl.default_id) orelse return;
     setFiles(t.files, model.template);
     saveStructure();
 }
 
-fn onClearCache(_: *zx.client.Event.Stateful) void {
+fn onClearCache(_: *zx.client.Event) void {
     engine.clearCache(gpa) catch {};
     setMessage("Compiler cache cleared");
     refresh();
@@ -1342,11 +1342,11 @@ fn onClearCache(_: *zx.client.Event.Stateful) void {
 
 // --- Run ---
 
-fn onRun(_: *zx.client.Event.Stateful) void {
+fn onRun(_: *zx.client.Event) void {
     run(null);
 }
 
-fn onRefresh(_: *zx.client.Event.Stateful) void {
+fn onRefresh(_: *zx.client.Event) void {
     run(currentPath());
 }
 
@@ -1717,7 +1717,7 @@ fn freeResponse(p: Preview) void {
     gpa.free(p.body);
 }
 
-fn onFormat(_: *zx.client.Event.Stateful) void {
+fn onFormat(_: *zx.client.Event) void {
     _ = format(.manual);
 }
 
@@ -1768,7 +1768,7 @@ fn formattable(name: []const u8) bool {
 
 var copied_timer: ?std.Io.Future(void) = null;
 
-fn onShare(ev: *zx.client.Event.Stateful) void {
+fn onShare(ev: *zx.client.Event) void {
     model.sharing = true;
     refresh();
     defer refresh();
@@ -1788,7 +1788,7 @@ fn onShare(ev: *zx.client.Event.Stateful) void {
     defer clipboard.deinit();
     const copied = clipboard.writeText(url);
     copied.deinit();
-    const io = ev.io();
+    const io = ev.io;
     stop(&copied_timer, io);
     model.copied = true;
     copied_timer = io.concurrent(clearCopiedLater, .{io}) catch null;
@@ -1802,13 +1802,13 @@ fn clearCopiedLater(io: std.Io) void {
 
 // --- Terminal ---
 
-fn onTogglePanel(_: *zx.client.Event.Stateful) void {
+fn onTogglePanel(_: *zx.client.Event) void {
     model.panel_open = !model.panel_open;
     refresh();
     saveSessionSoon();
 }
 
-fn onToggleZigView(_: *zx.client.Event.Stateful) void {
+fn onToggleZigView(_: *zx.client.Event) void {
     model.zig_view = !model.zig_view;
     refresh();
     showZig();
@@ -1887,7 +1887,7 @@ fn showZig() void {
     api.call(void, "showZig", .{ el, model.zig_source, model.zig }) catch el.setTextContent(model.zig);
 }
 
-fn onClearLog(e: *zx.client.Event.Stateful) void {
+fn onClearLog(e: *zx.client.Event) void {
     // The header toggles the panel; clearing shouldn't.
     e.stopPropagation();
     model.log = "";
@@ -1906,14 +1906,14 @@ fn responseHead(a: std.mem.Allocator) []const u8 {
 
 const methods = [_][]const u8{ "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS" };
 
-fn onToggleHttp(_: *zx.client.Event.Stateful) void {
+fn onToggleHttp(_: *zx.client.Event) void {
     model.http = !model.http;
     refresh();
     saveSessionSoon();
     run(currentPath());
 }
 
-fn onMethod(e: *zx.client.Event.Stateful) void {
+fn onMethod(e: *zx.client.Event) void {
     const value = e.value() orelse return;
     defer gpa.free(value);
     model.method = methodOf(value);
@@ -1925,12 +1925,12 @@ fn methodOf(name: []const u8) []const u8 {
     return "GET";
 }
 
-fn onRequestHeaders(e: *zx.client.Event.Stateful) void {
+fn onRequestHeaders(e: *zx.client.Event) void {
     replace(&model.request_headers, e.value() orelse return);
     saveSessionSoon();
 }
 
-fn onRequestBody(e: *zx.client.Event.Stateful) void {
+fn onRequestBody(e: *zx.client.Event) void {
     replace(&model.request_body, e.value() orelse return);
     saveSessionSoon();
 }
@@ -2006,18 +2006,18 @@ fn visit(path: []const u8) void {
     model.history_at = model.history.items.len - 1;
 }
 
-fn onUrlSubmit(e: *zx.client.Event.Stateful) void {
+fn onUrlSubmit(e: *zx.client.Event) void {
     e.preventDefault();
     run(urlBarPath());
 }
 
-fn onBack(_: *zx.client.Event.Stateful) void {
+fn onBack(_: *zx.client.Event) void {
     if (model.history_at == 0) return;
     model.history_at -= 1;
     run(currentPath());
 }
 
-fn onForward(_: *zx.client.Event.Stateful) void {
+fn onForward(_: *zx.client.Event) void {
     if (model.history_at + 1 >= model.history.items.len) return;
     model.history_at += 1;
     run(currentPath());
@@ -2027,7 +2027,7 @@ fn onForward(_: *zx.client.Event.Stateful) void {
 
 var dragging = false;
 
-fn onSplitStart(e: *zx.client.Event.Stateful) void {
+fn onSplitStart(e: *zx.client.Event) void {
     const ev = e.native(web.PointerEvent);
     const target = ev.target() orelse return;
     defer target.deinit();
@@ -2035,7 +2035,7 @@ fn onSplitStart(e: *zx.client.Event.Stateful) void {
     dragging = true;
 }
 
-fn onSplitMove(e: *zx.client.Event.Stateful) void {
+fn onSplitMove(e: *zx.client.Event) void {
     if (!dragging) return;
     const ev = e.native(web.PointerEvent);
     const doc = web.document();
@@ -2060,7 +2060,7 @@ fn setFlex(doc: web.Document, id: []const u8, value: []const u8) void {
     style.setProperty("flex", value, null);
 }
 
-fn onSplitEnd(_: *zx.client.Event.Stateful) void {
+fn onSplitEnd(_: *zx.client.Event) void {
     dragging = false;
 }
 
@@ -2072,7 +2072,7 @@ fn panelStyle(a: std.mem.Allocator) []const u8 {
     return a.print("height: {d}px", .{model.panel_height}) catch "";
 }
 
-fn onPanelResizeStart(e: *zx.client.Event.Stateful) void {
+fn onPanelResizeStart(e: *zx.client.Event) void {
     const ev = e.native(web.PointerEvent);
     const target = ev.target() orelse return;
     defer target.deinit();
@@ -2080,7 +2080,7 @@ fn onPanelResizeStart(e: *zx.client.Event.Stateful) void {
     panel_dragging = true;
 }
 
-fn onPanelResize(e: *zx.client.Event.Stateful) void {
+fn onPanelResize(e: *zx.client.Event) void {
     if (!panel_dragging) return;
     const ev = e.native(web.PointerEvent);
     const doc = web.document();
@@ -2100,7 +2100,7 @@ fn onPanelResize(e: *zx.client.Event.Stateful) void {
     style.setProperty("height", std.mem.print(&buf, "{d}px", .{model.panel_height}) catch return, null);
 }
 
-fn onPanelResizeEnd(_: *zx.client.Event.Stateful) void {
+fn onPanelResizeEnd(_: *zx.client.Event) void {
     panel_dragging = false;
     saveSessionSoon();
 }

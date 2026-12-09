@@ -2,14 +2,13 @@ pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const count = hooks.state(i32, 0);
     return (
         <div @{allocator}>
-            <button type="button" onclick={hooks.bind(increment)}>Increment</button>
+            <button type="button" onclick={hooks.bind(increment, .{count})}>Increment</button>
             <output>{&count}</output>
         </div>
     );
 }
 
-fn increment(e: *zx.client.Event.Stateful) void {
-    const count = e.state(i32);
+fn increment(count: *zx.State(i32)) void {
     count.set(count.get() + 1);
 }
 

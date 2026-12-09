@@ -2,15 +2,15 @@ const Event = @This();
 
 const std = @import("std");
 const builtin = @import("builtin");
-
 const zx = @import("../../root.zig");
+
 const generated_events = @import("events/generated.zig");
 
-const js = zx.client.js;
-const reactivity = @import("reactivity.zig");
 const Allocator = zx.Allocator;
-pub const Kind = generated_events.Kind;
+const js = zx.client.js;
 const platform_role = zx.platform.role;
+
+pub const Kind = generated_events.Kind;
 
 /// The browser's `Io`, like a component's `io: std.Io`.
 io: std.Io = if (platform_role == .client) zx.io.Web.io() else .failing,
@@ -19,8 +19,6 @@ source: Source = .{},
 
 pub const Source = struct {
     ref: u32 = 0,
-    id: []const u8 = "",
-    states: u32 = 0,
 };
 
 pub fn init(event_ref: u32) Event {
@@ -164,52 +162,3 @@ fn readField(comptime F: type, allocator: Allocator, obj: js.Object, comptime na
         else => @compileError("unsupported field type in Event.as: " ++ @typeName(F)),
     }
 }
-
-/// Stateful client event, provides `state()` access to bound component's state.
-pub const Stateful = struct {
-    inner: *Event,
-
-    pub fn io(self: Stateful) std.Io {
-        return self.inner.io;
-    }
-
-    /// Access the component's state.
-    /// Must be called in the same order as `ctx.state()` in the render function.
-    pub fn state(self: *Stateful, comptime T: type) *reactivity.State(T) {
-        const slot = (1 << 20) + self.inner.source.states;
-        self.inner.source.states += 1;
-        return reactivity.State(T).getExisting(self.inner.source.id, slot);
-    }
-
-    pub fn preventDefault(self: Stateful) void {
-        self.inner.preventDefault();
-    }
-
-    pub fn stopPropagation(self: Stateful) void {
-        self.inner.stopPropagation();
-    }
-
-    pub fn stopImmediatePropagation(self: Stateful) void {
-        self.inner.stopImmediatePropagation();
-    }
-
-    pub fn value(self: Stateful) ?[]const u8 {
-        return self.inner.value();
-    }
-
-    pub fn currentTarget(self: Stateful) ?js.Object {
-        return self.inner.currentTarget();
-    }
-
-    pub fn native(self: Stateful, comptime T: type) T {
-        return self.inner.native(T);
-    }
-
-    pub fn key(self: Stateful) ?[]const u8 {
-        return self.inner.key();
-    }
-
-    pub fn as(self: Stateful, comptime T: type, allocator: Allocator) T {
-        return self.inner.as(T, allocator);
-    }
-};

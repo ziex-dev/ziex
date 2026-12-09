@@ -14,7 +14,7 @@ pub const options: zx.Page.Options = .{ .methods = &.{ .GET, .POST } };
 
 // Runs on the server when the form is submitted.
 pub fn greet(a: zx.server.Action) void {
-    const data = a.data(struct { name: []const u8 });
+    const data = a.form(struct { name: []const u8 });
     std.log.info("hello, {s}", .{data.name});
 }
 

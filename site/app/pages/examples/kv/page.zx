@@ -19,18 +19,18 @@ pub fn ClientCounter(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
 
     return (
         <div @{allocator}>
-            <button onclick={hooks.bind(onclick)}>
+            <button onclick={hooks.bind(onclick, .{count})}>
                 Client count: {if (count.get() == 0) ("...") else (<>{count}</>)}
             </button>
             <div style="margin-top: 1rem;">
                 <input
                     type="text"
                     placeholder="Type here to test generated events"
-                    onfocus={hooks.bind(onfocus)}
-                    oninput={hooks.bind(oninput)}
-                    onkeydown={hooks.bind(onkeydown)}
+                    onfocus={hooks.bind(onfocus, .{})}
+                    oninput={hooks.bind(oninput, .{})}
+                    onkeydown={hooks.bind(onkeydown, .{})}
                 />
-                <form onsubmit={hooks.bind(onsubmit)} style="margin-top: 0.75rem;">
+                <form onsubmit={hooks.bind(onsubmit, .{})} style="margin-top: 0.75rem;">
                     <button type="submit">Submit Test Form</button>
                 </form>
             </div>
@@ -38,7 +38,7 @@ pub fn ClientCounter(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
     );
 }
 
-fn onclick(ctx: *zx.client.Event.Stateful) void {
+fn onclick(ctx: *zx.client.Event, count: *zx.State(u64)) void {
     std.log.info("counter click\n", .{});
 
     const data = ctx.as(zx.client.events.PointerEvent, zx.allocator);
@@ -49,12 +49,12 @@ fn onclick(ctx: *zx.client.Event.Stateful) void {
         if (data.target) |target| target.tag_name else "unknown",
     });
 
-    tryonclick(ctx) catch |e| {
+    tryonclick(count) catch |e| {
         std.log.err("Error in onclick handler: {s}", .{@errorName(e)});
     };
 }
 
-fn onfocus(ctx: *zx.client.Event.Stateful) void {
+fn onfocus(ctx: *zx.client.Event) void {
     const data = ctx.as(zx.client.events.FocusEvent, zx.allocator);
     std.log.info("focus: type={s} relatedTarget?={any}", .{
         data.type,
@@ -62,7 +62,7 @@ fn onfocus(ctx: *zx.client.Event.Stateful) void {
     });
 }
 
-fn oninput(ctx: *zx.client.Event.Stateful) void {
+fn oninput(ctx: *zx.client.Event) void {
     const data = ctx.as(zx.client.events.InputEvent, zx.allocator);
     std.log.info("input: type={s} value={s} bubbles={any}", .{
         data.type,
@@ -71,7 +71,7 @@ fn oninput(ctx: *zx.client.Event.Stateful) void {
     });
 }
 
-fn onkeydown(ctx: *zx.client.Event.Stateful) void {
+fn onkeydown(ctx: *zx.client.Event) void {
     const data = ctx.as(zx.client.events.KeyboardEvent, zx.allocator);
     std.log.info("keydown: key={s} code={s} ctrl={any} shift={any}", .{
         data.key,
@@ -81,7 +81,7 @@ fn onkeydown(ctx: *zx.client.Event.Stateful) void {
     });
 }
 
-fn onsubmit(ctx: *zx.client.Event.Stateful) void {
+fn onsubmit(ctx: *zx.client.Event) void {
     ctx.preventDefault();
     const data = ctx.as(zx.client.events.SubmitEvent, zx.allocator);
     std.log.info("submit: type={s} bubbles={any} cancelable={any}", .{
@@ -102,10 +102,8 @@ fn init(count: *zx.State(u64)) !void {
     count.set(count_value);
 }
 
-fn tryonclick(ctx: *zx.client.Event.Stateful) !void {
+fn tryonclick(count_state: *zx.State(u64)) !void {
     std.log.info("counter click inner\n", .{});
-
-    const count_state = ctx.state(u64);
 
     const prev = try zx.kv.as(zx.allocator, "c", u64);
     const count = if (prev) |s| s + 1 else 1;

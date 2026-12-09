@@ -37,7 +37,7 @@ pub fn VirtualGrid(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         <div @{allocator} class="vg">
             <div class="vg-sort" role="group" aria-label="Sort">
                 {for (std.enums.values(Sort)) |s| (
-                    <button class={if (sort.get() == s) "demo-button demo-button-primary" else "demo-button"} value={@tagName(s)} onclick={hooks.bind(onSort)}>{sortLabel(s)}</button>
+                    <button class={if (sort.get() == s) "demo-button demo-button-primary" else "demo-button"} value={@tagName(s)} onclick={hooks.bind(onSort, .{ sort, sort_ms })}>{sortLabel(s)}</button>
                 )}
             </div>
 
@@ -55,7 +55,7 @@ pub fn VirtualGrid(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     <span>Status</span>
                     <span class="vg-num">Amount</span>
                 </div>
-                <div class="vg-scroll" onscroll={hooks.bind(onScroll)}>
+                <div class="vg-scroll" onscroll={onScroll}>
                     <div style={allocator.print("height: {d}px", .{spacer_px}) catch ""}>
                         <div class="vg-window">
                             <div style={allocator.print("transform: translateY({d:.2}px)", .{shift}) catch ""}>
@@ -139,9 +139,7 @@ fn sortRows(sort: Sort) !void {
     for (order, keys) |*o, k| o.* = @truncate(k);
 }
 
-fn onSort(e: *zx.client.Event.Stateful) void {
-    const sort = e.state(Sort);
-    const sort_ms = e.state(f64);
+fn onSort(e: *zx.client.Event, sort: *zx.State(Sort), sort_ms: *zx.State(f64)) void {
     const next = std.meta.stringToEnum(Sort, e.value() orelse return) orelse return;
     const t0 = now();
     sortRows(next) catch return;
@@ -153,7 +151,7 @@ var scroll_px: f64 = 0;
 var tick_state: ?*zx.State(u32) = null;
 var frame: ?u32 = null;
 
-fn onScroll(e: *zx.client.Event.Stateful) void {
+fn onScroll(e: zx.client.Event) void {
     const el = e.currentTarget() orelse return;
     defer el.deinit();
     scroll_px = el.get(f64, "scrollTop") catch return;

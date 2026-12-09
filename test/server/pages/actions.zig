@@ -98,7 +98,7 @@ pub fn ProfileForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return _zx.ele(.form, .{
         .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(src.profile, "action", hooks.bind(onProfile)),
+            _zx.attr(src.profile, "action", hooks.bind(onProfile, .{})),
         }),
         .children = _zx.chs(.{
             _zx.ele(.input, .{ .attributes = _zx.attrs(.{_zx.attr(@src(), "name", "name")}) }),
@@ -113,7 +113,7 @@ pub fn GreetForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return _zx.ele(.form, .{
         .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(src.greet, "action", hooks.bind(onGreet)),
+            _zx.attr(src.greet, "action", hooks.bind(onGreet, .{greeting})),
         }),
         .children = _zx.chs(.{
             _zx.ele(.p, .{ .children = _zx.chs(.{_zx.expr(greeting)}) }),
@@ -128,7 +128,7 @@ pub fn AddForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return _zx.ele(.form, .{
         .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(src.add, "action", hooks.bind(onAdd)),
+            _zx.attr(src.add, "action", hooks.bind(onAdd, .{total})),
         }),
         .children = _zx.chs(.{
             _zx.ele(.output, .{ .children = _zx.chs(.{_zx.expr(total)}) }),
@@ -152,24 +152,24 @@ pub fn DirectForm(allocator: zx.Allocator) zx.Component {
 
 pub fn onProfile(ctx: *zx.server.Action) void {
     calls.profile += 1;
-    calls.record(ctx.data(ProfileInput));
+    calls.record(ctx.form(ProfileInput));
 }
 
-pub fn onGreet(data: GreetInput, sc: *zx.StateReply) void {
+var greet_buf: [64]u8 = undefined;
+
+pub fn onGreet(data: GreetInput, greeting: *zx.State([]const u8)) void {
     calls.greet += 1;
-    sc.state([]const u8).set(sc.fmt("Hello, {s}!", .{data.name}) catch "Err");
+    greeting.set(std.fmt.bufPrint(&greet_buf, "Hello, {s}!", .{data.name}) catch "Err");
 }
 
-pub fn onAdd(ctx: *zx.server.Action.Stateful) void {
+pub fn onAdd(ctx: *zx.server.Action, total: *zx.State(i32)) void {
     calls.add += 1;
-    const total = ctx.state(i32);
-    total.set(total.get() + ctx.data(AmountInput).amount);
+    total.set(total.get() + ctx.form(AmountInput).amount);
 }
 
 // Bound to a button: its state arrives as the JSON body, not a form field.
-pub fn onDouble(ctx: *zx.server.Action.Stateful) void {
+pub fn onDouble(_: *zx.server.Action, total: *zx.State(i32)) void {
     calls.double += 1;
-    const total = ctx.state(i32);
     total.set(total.get() * 2);
 }
 

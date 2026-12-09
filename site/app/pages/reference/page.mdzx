@@ -254,7 +254,7 @@ A component asks for what it needs as parameters, always in this order: `allocat
 |---|---|---|
 | `allocator` | `zx.Allocator` | Allocator for this render. On the server it is the request arena, so it is freed after the response. Pass it to the root element with `@{allocator}`. |
 | `io` | `std.Io` | The request's `Io` on the server, the browser's in `@client` components. Use it for a `zx.http.Client` or any other I/O. |
-| `hooks` | `*zx.Hooks` | This instance's state, handlers and lifecycle: `hooks.state`, `hooks.bind`, `hooks.sbind`, `hooks.action`, `hooks.onUnmount`, `hooks.flush`. |
+| `hooks` | `*zx.Hooks` | This instance's state, handlers and lifecycle: `hooks.state`, `hooks.states`, `hooks.bind`, `hooks.action`, `hooks.onUnmount`, `hooks.flush`. |
 | `props` | your struct | The attributes passed to the component, coerced to the struct. |
 | `children` | `zx.Component` | Content between the component's tags, or `.none`. |
 
@@ -428,7 +428,8 @@ Write `<Counter @client />` to make a component interactive. The component is se
 
 Client components that need reactive state take `hooks: *zx.Hooks`. `hooks.state(T, initial)` declares a piece of state:
 
-- `hooks.state(T, initial_value)` - declares a reactive value of type `T`. Returns a `State(T)` handle that persists across re-renders.
+- `hooks.state(T, initial_value)` - declares a reactive value of type `T`. Returns a `*zx.State(T)` that persists across re-renders. Call it in the same order on every render.
+- `hooks.states(struct { ... })` - one state per field, initialised from the field defaults. Returns a `zx.States(T)` whose fields are `*zx.State`, so there is no order to keep.
 - `state.get()` - read the current value. Can be used directly in markup as `{count}`.
 - `state.set(new_value)` - update the value and trigger a re-render.
 - `state.update(fn(T) T)` - update via a transform function.
@@ -450,11 +451,13 @@ The handler receives a `zx.client.Event` value. Useful methods:
 - `event.value()` - returns `?[]const u8` with `event.target.value` (for inputs and selects).
 - `event.key()` - returns `?[]const u8` with the pressed key name (for keyboard events).
 
-**2. Stateful handler** via `hooks.bind()` - for reading or writing component state:
+**2. Bound handler** via `hooks.bind(handler, .{args})` - for reading or writing component state:
 
 <CodeBlock code={snip(ctx, "Reference Inline: csr stateful handler")} />
 
-The handler receives `*zx.client.Event.Stateful`. Call `e.state(T)` in the same order as `hooks.state()` in the component to access each piece of state.
+Like `std.Thread.spawn(config, f, args)`, `hooks.bind` takes the handler and a tuple of args to pass after the event, checked against the handler's params at compile time. Bind the states it changes (`*zx.State(T)`) or plain values such as a row id. The event param is optional: a handler whose params are all bound doesn't get one. Pass a whole `zx.States(T)` to hand over several states at once:
+
+<CodeBlock code={snip(ctx, "Reference Inline: csr states struct")} />
 
 **3. State transform** via `state.bind()` - the simplest option when the update is a pure function of the current value:
 
@@ -464,13 +467,13 @@ The transform function takes the current value and returns the new value. No eve
 
 ### Form Actions {#form-actions}
 
-Form submissions use the `action` attribute with an Action handler. Unlike event handlers, actions parse posted fields into a typed struct with `data(T)`.
+Form submissions use the `action` attribute with an Action handler. Unlike event handlers, actions parse posted fields into a typed struct with `form(T)`.
 
 **Client actions** run in the browser via `zx.client.Action`:
 
 <CodeBlock code={snip(ctx, "Learn: client action")} />
 
-Handler signatures. Use the `Stateful` form with `hooks.bind()` to read component state via `a.state(T)`:
+Handler signatures. Bind states after the action with `hooks.bind()`:
 
 <CodeBlock code={signatures(ctx, "Signature: client actions")} />
 
@@ -478,17 +481,17 @@ Handler signatures. Use the `Stateful` form with `hooks.bind()` to read componen
 
 <CodeBlock code={snip(ctx, "Learn: server action")} />
 
-Handler signatures. Use the `Stateful` form with `hooks.bind()` to update bound component state on the server:
+Handler signatures. States bound with `hooks.bind()` or `hooks.action()` are sent with the form, and the changes the handler makes are sent back. Form data can also come first, followed only by states:
 
 <CodeBlock code={signatures(ctx, "Signature: server actions")} />
 
 Server action and event handlers must be `pub` functions in a `.zx` file; they are registered at compile time and reachable from any route. Re-export handlers declared in `.zig` files: `pub const save = handlers.save;`. A handler bound inside a `@client` component must be declared or re-exported in that component's own `.zx` file.
 
-Supported `data(T)` field types include `[]const u8`, integers, floats, bools, optionals, `[]const []const u8` for multi-value fields, and on the server `zx.http.File` / `?zx.http.File` for multipart uploads.
+Supported `form(T)` field types include `[]const u8`, integers, floats, bools, optionals, `[]const []const u8` for multi-value fields, and on the server `zx.http.File` / `?zx.http.File` for multipart uploads.
 
 ### Server Events <Experimental /> {#server-events}
 
-Bind a DOM event to a handler that runs on the server with `hooks.bind()`. The handler receives the element's value via `e.value()`; the `Stateful` form can also read and update bound component state:
+Point a DOM event at a handler that runs on the server. The handler receives the element's value via `e.value()`. Bound states round-trip like for server actions; other bound values are sent to the server only:
 
 <CodeBlock code={signatures(ctx, "Signature: server events")} />
 

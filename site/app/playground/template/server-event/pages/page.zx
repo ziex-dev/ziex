@@ -9,13 +9,12 @@ pub fn Page(page: zx.Page) zx.Component {
 pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const count = hooks.state(i32, 0);
     return (
-        <button @{allocator} onclick={hooks.bind(increment)}>Count on the server: {count}</button>
+        <button @{allocator} onclick={hooks.bind(increment, .{count})}>Count on the server: {count}</button>
     );
 }
 
 // Runs on the server; the new state goes back to the browser.
-pub fn increment(e: *zx.server.Event.Stateful) void {
-    const count = e.state(i32);
+pub fn increment(_: *zx.server.Event, count: *zx.State(i32)) void {
     const next = count.get() + 1;
     count.set(next);
     std.log.info("count: {d}", .{next});

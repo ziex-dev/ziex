@@ -16,7 +16,7 @@ pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { ind
     const sel = selected.get();
 
     return (
-        <div @{allocator} class="top-bar-search" role="search" onblur={hooks.bind(onBlur)}>
+        <div @{allocator} class="top-bar-search" role="search" onblur={hooks.bind(onBlur, .{open})}>
             <input
                 id="docs-search"
                 class="top-bar-search-input"
@@ -27,20 +27,20 @@ pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { ind
                 role="combobox"
                 aria-expanded={if (open.get()) "true" else "false"}
                 aria-controls="docs-search-results"
-                oninput={hooks.bind(onInput)}
-                onkeydown={hooks.bind(onKeyDown)}
-                onfocus={hooks.bind(onFocus)}
+                oninput={hooks.bind(onInput, .{ query, selected, open })}
+                onkeydown={hooks.bind(onKeyDown, .{ query, selected, open })}
+                onfocus={hooks.bind(onFocus, .{ query, open })}
             />
             <span class="top-bar-search-hint" aria-hidden="true">/</span>
             {if (open.get()) (
-                <ul id="docs-search-results" class="top-bar-search-results" role="listbox" onmousedown={hooks.bind(keepFocus)}>
+                <ul id="docs-search-results" class="top-bar-search-results" role="listbox" onmousedown={hooks.bind(keepFocus, .{})}>
                     {if (results.len == 0) (
                         <li class="top-bar-search-empty">No results</li>
                     ) else (
                         <fragment>
                             {for (results, 0..) |r, i| (
                                 <li role="option" aria-selected={if (i == sel) "true" else "false"}>
-                                    <a href={r.href} class="top-bar-search-result" onclick={hooks.bind(onPick)}>
+                                    <a href={r.href} class="top-bar-search-result" onclick={hooks.bind(onPick, .{open})}>
                                         <span class="top-bar-search-result-title">{r.title}</span>
                                         <span class="top-bar-search-result-group">{r.group}</span>
                                     </a>
@@ -100,12 +100,9 @@ fn score(entry: Entry, query: []const u8) u32 {
     return total;
 }
 
-// --- Handlers (states in declaration order: query, selected, open) ---
+// --- Handlers ---
 
-fn onInput(e: *zx.client.Event.Stateful) void {
-    const query = e.state([]const u8);
-    const selected = e.state(u32);
-    const open = e.state(bool);
+fn onInput(e: *zx.client.Event, query: *zx.State([]const u8), selected: *zx.State(u32), open: *zx.State(bool)) void {
     const value = e.value() orelse "";
     const prev = query.get();
     query.set(value);
@@ -114,17 +111,11 @@ fn onInput(e: *zx.client.Event.Stateful) void {
     open.set(std.mem.trim(u8, value, &std.ascii.whitespace).len > 0);
 }
 
-fn onFocus(e: *zx.client.Event.Stateful) void {
-    const query = e.state([]const u8);
-    _ = e.state(u32);
-    const open = e.state(bool);
+fn onFocus(query: *zx.State([]const u8), open: *zx.State(bool)) void {
     if (query.get().len > 0) open.set(true);
 }
 
-fn onKeyDown(e: *zx.client.Event.Stateful) void {
-    const query = e.state([]const u8);
-    const selected = e.state(u32);
-    const open = e.state(bool);
+fn onKeyDown(e: *zx.client.Event, query: *zx.State([]const u8), selected: *zx.State(u32), open: *zx.State(bool)) void {
     const key = e.key() orelse return;
     defer zx.allocator.free(key);
 
@@ -153,10 +144,7 @@ fn onKeyDown(e: *zx.client.Event.Stateful) void {
 }
 
 /// Closes when focus leaves the search box (results keep focus via keepFocus).
-fn onBlur(e: *zx.client.Event.Stateful) void {
-    _ = e.state([]const u8);
-    _ = e.state(u32);
-    const open = e.state(bool);
+fn onBlur(e: *zx.client.Event, open: *zx.State(bool)) void {
     const ev = e.native(web.FocusEvent);
     const box = (ev.currentTarget() orelse return).as(web.Element);
     defer box.deinit();
@@ -172,17 +160,15 @@ fn onBlur(e: *zx.client.Event.Stateful) void {
 }
 
 /// Clicking a result must not blur the input before the click lands.
-fn keepFocus(e: *zx.client.Event.Stateful) void {
+fn keepFocus(e: *zx.client.Event) void {
     e.preventDefault();
 }
 
-fn onPick(e: *zx.client.Event.Stateful) void {
-    _ = e.state([]const u8);
-    _ = e.state(u32);
-    e.state(bool).set(false);
+fn onPick(open: *zx.State(bool)) void {
+    open.set(false);
 }
 
-fn blurTarget(e: *zx.client.Event.Stateful) void {
+fn blurTarget(e: *zx.client.Event) void {
     const target = e.native(web.Event).target() orelse return;
     defer target.deinit();
     target.as(web.HTMLElement).blur();

@@ -1,14 +1,16 @@
 const std = @import("std");
-const builtin = @import("builtin");
-const zx = @import("../../../root.zig");
-const reactivity = @import("../../client/reactivity.zig");
-const Client = @import("../../client/Client.zig");
-const handlers = @import("../../server/handlers.zig");
+const zx = @import("../../root.zig");
 
-const is_wasm = zx.platform.role == .client;
+const ActionHandle = @import("ActionHandle.zig");
+const bound = @import("EventHandler/bound.zig");
+const Client = @import("../client/Client.zig");
+const handlers = @import("../server/handlers.zig");
+const reactivity = @import("../client/reactivity.zig");
+
 const Allocator = std.mem.Allocator;
 const zxon = zx.util.zxon;
-const ActionHandle = @import("ActionHandle.zig");
+
+const is_wasm = zx.platform.role == .client;
 
 fn getGlobalAllocator() std.mem.Allocator {
     return zx.allocator;
@@ -22,10 +24,12 @@ pub const Constants = struct {
     pub const states_field = "__$states";
 };
 
+/// One wire slot of a handler's bound args (see `bound.zig`).
 pub const Bound = struct {
-    state_ptr: *anyopaque,
+    ptr: *anyopaque,
     encode: *const fn (alloc: std.mem.Allocator, ptr: *anyopaque) []const u8,
-    apply: *const fn (ptr: *anyopaque, bytes: []const u8) void,
+    // Null for plain values: only states take the server's changes.
+    apply: ?*const fn (ptr: *anyopaque, bytes: []const u8) void = null,
 };
 
 /// Server event request body.
@@ -43,7 +47,7 @@ pub const StateChange = struct {
 /// Bound states' current values, as sent to the server.
 pub fn encodeStates(a: Allocator, bound_states: []const Bound) ![]zxon.Raw {
     const states = try a.alloc(zxon.Raw, bound_states.len);
-    for (bound_states, states) |bs, *raw| raw.* = .{ .bytes = bs.encode(a, bs.state_ptr) };
+    for (bound_states, states) |bs, *raw| raw.* = .{ .bytes = bs.encode(a, bs.ptr) };
     return states;
 }
 
@@ -58,7 +62,7 @@ pub fn applyChanges(bound_states: []const Bound, body: []const u8) !void {
     for (changes) |change| {
         if (change.index >= bound_states.len) continue;
         const bs = bound_states[change.index];
-        bs.apply(bs.state_ptr, change.value.bytes);
+        if (bs.apply) |apply| apply(bs.ptr, change.value.bytes);
     }
 }
 
@@ -85,7 +89,7 @@ bound_states: []const Bound = &.{},
 /// component block's id and the handler's attribute name. `.undef` until set
 /// by the creating `Context` (see `x.Context.attr`).
 id: zx.x.Id = .undef,
-/// Client-only: `*reactivity.State(bool)` for `ctx.action` pending mirror.
+/// Client-only: `*zx.State(bool)` for `ctx.action` pending mirror.
 pending_state: ?*anyopaque = null,
 /// Client settle hook from `ctx.action(..., .{ .on_settle })`.
 on_settle: ?*const fn (ActionHandle.Outcome) void = null,
@@ -136,15 +140,16 @@ pub fn wrap(comptime func: anytype) Self {
     const FnType = @TypeOf(func);
     const fn_info = @typeInfo(FnType);
     const params = fn_info.@"fn".param_types;
+    if (comptime params.len > 1) @compileError("`" ++ @typeName(FnType) ++ "` takes bound args: use `hooks.bind(f, .{...})`");
 
     // Server action: fn (zx.server.Action) void
     if (comptime params.len == 1) {
         const arg_type = params[0].?;
         switch (arg_type) {
-            zx.server.Action => {
+            zx.server.Action, *zx.server.Action => {
                 const Wrap = struct {
                     fn w(ctx: *zx.server.Action) void {
-                        func(ctx.*);
+                        func(if (arg_type == zx.server.Action) ctx.* else ctx);
                     }
                 };
                 return .{
@@ -161,10 +166,10 @@ pub fn wrap(comptime func: anytype) Self {
                     }
                 }.w);
             },
-            zx.server.Event => {
+            zx.server.Event, *zx.server.Event => {
                 const Wrapper = struct {
                     fn w(ctx: *zx.server.Event) void {
-                        func(ctx.*);
+                        func(if (arg_type == zx.server.Event) ctx.* else ctx);
                     }
                 };
                 return .{
@@ -173,12 +178,6 @@ pub fn wrap(comptime func: anytype) Self {
                     .server_event_fn = &Wrapper.w,
                     .handler_id = handlers.id(func),
                 };
-            },
-            *zx.server.Event.Stateful => {
-                @compileError(
-                    "fn(*zx.server.Event.Stateful) void handlers require hooks.bind(). " ++
-                        "Use fn(zx.server.Event) void for non-bind server event handlers.",
-                );
             },
             else => {
                 if (comptime @typeInfo(arg_type) == .pointer) {
@@ -239,7 +238,7 @@ pub fn action(comptime func: anytype) Self {
             }
             const DirectTyped = struct {
                 fn w(ctx: *zx.server.Action) void {
-                    func(ctx.data(arg_type));
+                    func(ctx.form(arg_type));
                 }
             };
             return .{
@@ -280,83 +279,87 @@ pub fn runtimePtr(func: *const fn (*zx.client.Event) void) Self {
     };
 }
 
-/// Stateless client handler: fn(*zx.client.Event) void
-pub fn client(comptime handler: anytype) Self {
-    const Wrap = struct {
-        fn w(_: *anyopaque, event: zx.client.Event) void {
-            var e = event;
-            handler(&e);
-        }
-    };
-    return .{
-        .callback = &Wrap.w,
-        .context = @as(*anyopaque, @ptrFromInt(1)),
+/// What a bound handler's first param receives.
+const First = enum { none, client_event, client_action, server_event, server_action };
+
+fn firstOf(comptime F: type, comptime n_bound: usize) First {
+    const params = @typeInfo(F).@"fn".param_types;
+    if (params.len == n_bound) return .none;
+    if (params.len != n_bound + 1) @compileError(std.fmt.comptimePrint(
+        "`{s}` takes {d} param(s) but {d} are bound: bind all of them, or all but a first event/action",
+        .{ @typeName(F), params.len, n_bound },
+    ));
+    const P = params[0] orelse @compileError("handler params can't be `anytype`");
+    if (P == zx.client.Event or P == *zx.client.Event) return .client_event;
+    if (P == zx.client.Action or P == *zx.client.Action) return .client_action;
+    if (P == zx.server.Event or P == *zx.server.Event) return .server_event;
+    if (P == zx.server.Action or P == *zx.server.Action or handlers.kind(F) == .action) return .server_action;
+    @compileError("`" ++ @typeName(F) ++ "`: the first param must be a zx.client/zx.server Event or Action, " ++
+        "or form data followed by bound states, unless every param is bound");
+}
+
+/// `handler` with `args` bound after its event (`hooks.bind`).
+pub fn bind(comptime handler: anytype, alloc: Allocator, args: anytype) Self {
+    const h = comptime fnOf(handler);
+    const F = @TypeOf(h);
+    const first = comptime firstOf(F, @typeInfo(@TypeOf(args)).@"struct".field_types.len);
+    const R = bound.Rest(F, if (first == .none) 0 else 1);
+    const rest = bound.pack(alloc, R, F, args);
+    return switch (first) {
+        .none, .client_event, .client_action => if (is_wasm) clientBound(h, first, R, rest) else clientStub(),
+        .server_event => serverEventStub(h, alloc, bound.collect(alloc, R, rest)),
+        .server_action => serverActionStub(h, alloc, bound.collect(alloc, R, rest)),
     };
 }
 
-/// Stateful client handler: fn(*zx.client.Event.Stateful) void.
-/// `component_id` points into the component's render arena (see `zx.Hooks.bind`).
-pub fn clientS(comptime handler: anytype, component_id: *const []const u8) Self {
+fn fnOf(comptime handler: anytype) FnOf(@TypeOf(handler)) {
+    return if (@typeInfo(@TypeOf(handler)) == .pointer) handler.* else handler;
+}
+
+fn FnOf(comptime T: type) type {
+    return switch (@typeInfo(T)) {
+        .@"fn" => T,
+        .pointer => |p| if (@typeInfo(p.child) == .@"fn") p.child else @compileError("expected a handler function, got " ++ @typeName(T)),
+        else => @compileError("expected a handler function, got " ++ @typeName(T)),
+    };
+}
+
+fn clientBound(comptime handler: anytype, comptime first: First, comptime R: type, rest: *const R) Self {
+    const n = @typeInfo(R).@"struct".field_types.len;
     const Wrap = struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
-            var id_buf: [256]u8 = undefined;
-            var e = event;
-            e.source.id = copyId(&id_buf, ctx);
-            var sf = zx.client.Event.Stateful{ .inner = &e };
-            handler(&sf);
+            const F = @TypeOf(handler);
+            var args: std.meta.ArgsTuple(F) = undefined;
+            if (n > 0) {
+                // A re-render inside the handler can recycle the arena `rest` lives in.
+                const copy = @as(*const R, @ptrCast(@alignCast(ctx))).*;
+                const off = if (first == .none) 0 else 1;
+                inline for (0..n) |i| args[off + i] = copy[i];
+            }
+            switch (first) {
+                .none => @call(.auto, handler, args),
+                .client_event => callFirst(handler, &args, event),
+                .client_action => {
+                    event.preventDefault();
+                    callFirst(handler, &args, zx.client.Action.fromEvent(event, getGlobalAllocator()));
+                },
+                else => comptime unreachable,
+            }
         }
     };
-    return .{ .callback = &Wrap.w, .context = @ptrCast(@constCast(component_id)) };
+    return .{ .callback = &Wrap.w, .context = if (n > 0) @ptrCast(@constCast(rest)) else @ptrFromInt(1) };
 }
 
-/// A re-render inside a handler can recycle the arena the id lives in, so
-/// handlers work on a copy.
-fn copyId(buf: []u8, ctx: *anyopaque) []const u8 {
-    const id: *const []const u8 = @ptrCast(@alignCast(ctx));
-    if (id.len > buf.len) return id.*;
-    @memcpy(buf[0..id.len], id.*);
-    return buf[0..id.len];
-}
-
-/// Stateless server handler: fn(*zx.server.Event) void
-pub fn server(comptime handler: anytype, alloc: Allocator) Self {
-    const Wrap = struct {
-        fn wrap(ctx: *zx.server.Event) void {
-            handler(ctx);
-        }
-    };
-    return finalizeServer(alloc, &Wrap.wrap, &.{}, handlers.id(handler));
-}
-
-/// Stateful server handler: fn(*zx.server.Event.Stateful) void (auto-binds states)
-pub fn serverS(
-    comptime handler: anytype,
-    alloc: Allocator,
-    component_id: []const u8,
-    state_index: u32,
-) Self {
-    const wrap_fn = makeServerWrap(handler, struct {
-        fn call(ctx: *zx.server.Event, _: *zx.StateReply, h: anytype) void {
-            var sf = zx.server.Event.Stateful{ .inner = ctx };
-            h(&sf);
-        }
-    }.call);
-    return finalizeServer(alloc, &wrap_fn, reactivity.collectBound(alloc, component_id, state_index), handlers.id(handler));
-}
-
-/// Stateful server handler with explicitly listed states (user-provided)
-pub fn serverSS(
-    comptime handler: anytype,
-    alloc: Allocator,
-    bound_states: []const Bound,
-) Self {
-    const wrap_fn = makeServerWrap(handler, struct {
-        fn call(ctx: *zx.server.Event, _: *zx.StateReply, h: anytype) void {
-            var sf = zx.server.Event.Stateful{ .inner = ctx };
-            h(&sf);
-        }
-    }.call);
-    return finalizeServer(alloc, &wrap_fn, bound_states, handlers.id(handler));
+// Passes `value` by value or by pointer, as the handler's first param asks.
+fn callFirst(comptime handler: anytype, args: *std.meta.ArgsTuple(@TypeOf(handler)), value: anytype) void {
+    if (comptime @typeInfo(@TypeOf(handler)).@"fn".param_types[0].? == @TypeOf(value)) {
+        args[0] = value;
+        @call(.auto, handler, args.*);
+    } else {
+        var v = value;
+        args[0] = &v;
+        @call(.auto, handler, args.*);
+    }
 }
 
 /// Stateless client form action: fn(*zx.client.Action) void / fn(zx.client.Action) void
@@ -378,61 +381,6 @@ pub fn actionClient(comptime handler: anytype) Self {
         .callback = &Wrap.w,
         .context = @as(*anyopaque, @ptrFromInt(1)),
     };
-}
-
-/// Stateful client form action: fn(*zx.client.Action.Stateful) void
-pub fn actionClientStateful(comptime handler: anytype, component_id: *const []const u8) Self {
-    const Wrap = struct {
-        fn w(ctx: *anyopaque, event: zx.client.Event) void {
-            event.preventDefault();
-            var id_buf: [256]u8 = undefined;
-            var action_ctx = zx.client.Action.fromEvent(event, getGlobalAllocator());
-            action_ctx.source.id = copyId(&id_buf, ctx);
-            var sf = zx.client.Action.Stateful{ .inner = &action_ctx };
-            handler(&sf);
-        }
-    };
-    return .{ .callback = &Wrap.w, .context = @ptrCast(@constCast(component_id)) };
-}
-
-/// Stateful action handler: fn(*zx.server.Action.Stateful) void (auto-binds states from component)
-pub fn actionStateful(
-    comptime handler: anytype,
-    alloc: Allocator,
-    component_id: []const u8,
-    state_index: u32,
-) Self {
-    const ActionWrap = struct {
-        fn wrap(ctx: *zx.server.Action) void {
-            const sc = zx.StateReply.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
-            ctx.dispatch.states = sc;
-            var sf = zx.server.Action.Stateful{ .inner = ctx };
-            handler(&sf);
-        }
-    };
-    const bound = reactivity.collectBound(alloc, component_id, state_index);
-    const hid = handlers.id(handler);
-    const ec = alloc.create(Context) catch @panic("OOM");
-    ec.* = .{ .handler_id = hid, .bound_states = bound };
-    return .{
-        .callback = &actionHandler,
-        .context = @ptrCast(ec),
-        .action_fn = &ActionWrap.wrap,
-        .handler_id = hid,
-        .bound_states = bound,
-    };
-}
-
-/// Build Bound vtable for explicitly listed states.
-pub fn buildStates(alloc: Allocator, states: anytype) []const Bound {
-    const state_fields = @typeInfo(@TypeOf(states)).@"struct".field_names;
-    const arr = alloc.alloc(Bound, state_fields.len) catch @panic("OOM");
-    inline for (state_fields, 0..) |field_name, i| {
-        const s = @field(states, field_name);
-        const S = @typeInfo(@TypeOf(s)).pointer.child;
-        arr[i] = .{ .state_ptr = @ptrCast(s), .encode = &S.encode, .apply = &S.apply };
-    }
-    return arr;
 }
 
 /// Minimal server action handler (POSTs to current page).
@@ -463,45 +411,6 @@ pub fn stampId(self: *Self, alloc: Allocator, id: zx.x.Id) void {
         const ec: *Context = @ptrCast(@alignCast(self.context));
         ec.handler_id = hid;
     }
-}
-
-fn makeServerWrap(
-    comptime handler: anytype,
-    comptime call: fn (*zx.server.Event, *zx.StateReply, anytype) void,
-) fn (*zx.server.Event) void {
-    return struct {
-        fn wrap(ctx: *zx.server.Event) void {
-            const sc = zx.StateReply.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
-            ctx.dispatch.states = sc;
-            call(ctx, sc, handler);
-        }
-    }.wrap;
-}
-
-fn finalizeServer(
-    alloc: Allocator,
-    comptime wrap_fn: *const fn (*zx.server.Event) void,
-    bound_states: []const Bound,
-    handler_id: u64,
-) Self {
-    const ctx = alloc.create(Context) catch @panic("OOM");
-    ctx.* = .{ .handler_id = handler_id, .bound_states = bound_states };
-    var h = init(wrap_fn, @ptrCast(ctx), bound_states);
-    h.handler_id = handler_id;
-    return h;
-}
-
-pub fn init(
-    comptime server_fn: *const fn (*zx.server.Event) void,
-    context: *anyopaque,
-    bound_states: []const Bound,
-) Self {
-    return .{
-        .callback = &eventHandler,
-        .context = context,
-        .server_event_fn = server_fn,
-        .bound_states = bound_states,
-    };
 }
 
 pub fn actionHandler(ctx: *anyopaque, event: zx.client.Event) void {
@@ -555,8 +464,8 @@ fn sendToServer(kind: handlers.Kind, target: Context, event_value: ?[]const u8) 
 
     if (target.bound_states.len == 0) return page.fetchThen(request, {}, reloadIfStale);
     // The handler's states live in a render arena; the response may come later.
-    const pending = StateReply.create(target.bound_states) orelse return;
-    page.fetchThen(request, pending, StateReply.apply);
+    const pending = PendingReply.create(target.bound_states) orelse return;
+    page.fetchThen(request, pending, PendingReply.apply);
 }
 
 /// Client for requests back to the current page (`url = ""`), on the browser's `Io`.
@@ -570,12 +479,12 @@ fn reloadIfStale(_: void, result: zx.http.Client.Error!zx.http.Client.Result) vo
 }
 
 /// Owns a copy of the bound states until the server's reply is applied to them.
-const StateReply = struct {
+const PendingReply = struct {
     bound_states: []Bound,
 
-    fn create(bound_states: []const Bound) ?*StateReply {
+    fn create(bound_states: []const Bound) ?*PendingReply {
         const gpa = getGlobalAllocator();
-        const reply = gpa.create(StateReply) catch return null;
+        const reply = gpa.create(PendingReply) catch return null;
         reply.bound_states = gpa.dupe(Bound, bound_states) catch {
             gpa.destroy(reply);
             return null;
@@ -583,7 +492,7 @@ const StateReply = struct {
         return reply;
     }
 
-    fn apply(reply: *StateReply, result: zx.http.Client.Error!zx.http.Client.Result) void {
+    fn apply(reply: *PendingReply, result: zx.http.Client.Error!zx.http.Client.Result) void {
         const gpa = getGlobalAllocator();
         defer {
             gpa.free(reply.bound_states);

@@ -11,12 +11,11 @@ pub fn Page(page: zx.Page) zx.Component {
 
 pub fn Leak(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const leaked = hooks.state(usize, 0);
-    return (<button @{allocator} onclick={hooks.bind(leak)}>Leaked {leaked.get()} KB</button>);
+    return (<button @{allocator} onclick={hooks.bind(leak, .{leaked})}>Leaked {leaked.get()} KB</button>);
 }
 
-fn leak(e: *zx.client.Event.Stateful) void {
+fn leak(leaked: *zx.State(usize)) void {
     _ = zx.allocator.alloc(u8, 1024) catch return;
-    const leaked = e.state(usize);
     leaked.set(leaked.get() + 1);
 }
 

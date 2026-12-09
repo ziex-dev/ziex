@@ -14,7 +14,7 @@ pub fn Notes(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const total = hooks.state(i64, 0);
     return (
         <div @{allocator}>
-            <button onclick={hooks.bind(addNote)}>Add note</button>
+            <button onclick={hooks.bind(addNote, .{total})}>Add note</button>
             <span>Notes stored: {total}</span>
         </div>
     );
@@ -22,8 +22,7 @@ pub fn Notes(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
 
 const notes = zx.worker(@import("worker.zig"));
 
-fn addNote(e: *zx.client.Event.Stateful) void {
-    const total = e.state(i64);
+fn addNote(total: *zx.State(i64)) void {
     const n = notes.add("hello from the page") catch |err| {
         std.log.err("worker: {t}", .{err});
         return;

@@ -478,26 +478,26 @@ Common event handlers include `onclick`, `onsubmit`, `onchange`, `onblur`, and m
 
 ### State {#binding-state}
 
-To update component state in response to events, use `hooks.bind(handler)` and access state through the event handler:
+To update component state in response to events, bind the state to the handler with `hooks.bind(handler, .{state})`:
 
 <ExampleBlock id="onclick-state" zx_code={snip(ctx, "Client-side Rendering")} html_code={html(ctx, examples.Client(ctx.arena))} filename="events.zig" preview_component={examples.Client(ctx.arena)} />
 
-When you use `hooks.bind()`, the handler receives a `zx.client.Event.Stateful` which provides access to component state through `event.state(T)`. Call `state(T)` in the same order as the `hooks.state()` calls in the component; the types must match.
+`hooks.bind` passes the tuple's values to the handler after the event, like `std.Thread.spawn(config, f, args)` does, and checks them against the handler's params at compile time. Here every param is bound, so the handler takes no event.
 
 > [!NOTE]
 > **Note:** For event handlers to run in the browser, `@client` must be set on the interactive component or a parent that wraps it. Without it, the component renders server-side only and event handlers are ignored.
 
 ### Form Actions {#form-actions}
 
-For form submissions, prefer the `action` attribute with an Action handler. Actions parse form fields into a typed struct via `data(T)`, instead of reading the raw DOM event.
+For form submissions, prefer the `action` attribute with an Action handler. Actions parse form fields into a typed struct via `form(T)`, instead of reading the raw DOM event.
 
 #### Client Actions {#client-actions}
 
-Use `zx.client.Action` (or `*zx.client.Action.Stateful` with `hooks.bind()`) when the form should be handled in the browser:
+Use `zx.client.Action` when the form should be handled in the browser. To change component state, bind it with `hooks.bind(handler, .{state})` and take it after the action:
 
 <CodeBlock code={snip(ctx, "Learn: client action")} filename="contact_form.zx" />
 
-`a.data(T)` maps each form field name to a struct field. Supported field types include strings, ints, floats, bools, optionals, and `[]const []const u8` for repeated fields.
+`a.form(T)` maps each form field name to a struct field. Supported field types include strings, ints, floats, bools, optionals, and `[]const []const u8` for repeated fields.
 
 #### Server Actions <Experimental /> {#server-actions}
 
@@ -505,7 +505,7 @@ Use `zx.server.Action` when the form should be handled on the server. Point `act
 
 <CodeBlock code={snip(ctx, "Learn: server action")} filename="login_form.zx" />
 
-Server actions also expose `request`, `response`, and `arena`. Use `*zx.server.Action.Stateful` with `hooks.bind()` when the handler needs component state. See the [Form Actions reference](/reference#form-actions) for details.
+Server actions also expose `request`, `response`, and `arena`. When the handler needs component state, bind it with `hooks.bind(handler, .{state})`: its current value is sent with the form and the handler's changes come back. See the [Form Actions reference](/reference#form-actions) for details.
 
 Server handlers must be `pub` functions in a `.zx` file: they are registered at compile time and can be called from any route. To use one declared in a `.zig` file, re-export it from the `.zx` file with `pub const handleLogin = handlers.handleLogin;`.
 

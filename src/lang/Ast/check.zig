@@ -510,13 +510,13 @@ fn checkHandlerAttribute(v: *Visibility, attr: ts.Node) AllocError!void {
     try checkServerHandler(v, text[1 .. text.len - 1], is_action);
 }
 
-/// `ctx.bind(handle)`, `ctx.sbind(handle, ...)` and `ctx.action(handle, ...)`.
+/// `hooks.bind(handler, args)` and `hooks.action(handler, args, opts)`.
 fn checkBindCall(v: *Visibility, call: ts.Node) AllocError!void {
     const callee = call.childByFieldName("function") orelse return;
     if (Parse.NodeKind.fromNode(callee) != .field_expression) return;
     const member = callee.childByFieldName("member") orelse return;
     const method = nodeText(member, v.source);
-    if (!std.mem.eql(u8, method, "bind") and !std.mem.eql(u8, method, "sbind") and !std.mem.eql(u8, method, "action")) return;
+    if (!std.mem.eql(u8, method, "bind") and !std.mem.eql(u8, method, "action")) return;
 
     const args = call.childByFieldName("arguments") orelse return;
     const first = args.namedChild(0) orelse return;
@@ -543,15 +543,15 @@ fn checkServerHandler(v: *Visibility, expr: []const u8, is_action_attr: bool) Al
     );
 }
 
-/// Mirrors `zx.server.handlers.kind` from the signature text: a `void` fn taking
-/// a server Action/Event (or `*Stateful`), or `(T, *StateReply)`. A typed
-/// `fn(T) void` passed straight to `action={}` is a server form action too.
+/// Mirrors `zx.server.handlers.kind` from the signature text: a `void` fn whose
+/// first param is a server Action/Event, or form data followed only by bound
+/// states. A typed `fn(T) void` passed straight to `action={}` is a server form action too.
 fn isServerHandler(v: *Visibility, fn_node: ts.Node, is_action_attr: bool) bool {
     const ret = fn_node.childByFieldName("type") orelse return false;
     if (!std.mem.eql(u8, compact(nodeText(ret, v.source)), "void")) return false;
 
     const params = childOfKindName(fn_node, "parameters") orelse return false;
-    var types: [2][]const u8 = undefined;
+    var types: [16][]const u8 = undefined;
     var n: usize = 0;
     const count = params.namedChildCount();
     var i: u32 = 0;
@@ -563,30 +563,28 @@ fn isServerHandler(v: *Visibility, fn_node: ts.Node, is_action_attr: bool) bool 
         types[n] = resolveAlias(v, compact(nodeText(t, v.source)));
         n += 1;
     }
+    if (n == 0) return false;
 
-    if (n == 2) return std.mem.endsWith(u8, types[1], "StateReply") or std.mem.endsWith(u8, types[1], "StateReply");
-    if (n != 1) return false;
     const t = std.mem.trimStart(u8, types[0], "*");
-    for ([_][]const u8{ "server.Action", "server.Action.Stateful", "server.Event", "server.Event.Stateful" }) |s| {
+    for ([_][]const u8{ "server.Action", "server.Event" }) |s| {
         if (std.mem.endsWith(u8, t, s)) return true;
     }
-    return is_action_attr and std.mem.find(u8, t, "client.") == null and
-        !std.mem.endsWith(u8, t, "Event") and !std.mem.endsWith(u8, t, "Action");
+    if (std.mem.find(u8, t, "client.") != null or std.mem.endsWith(u8, t, "Event") or std.mem.endsWith(u8, t, "Action")) return false;
+    if (n == 1) return is_action_attr;
+    for (types[1..n]) |rest| {
+        if (std.mem.find(u8, rest, "zx.State") == null) return false;
+    }
+    return true;
 }
 
-// `*Action.Stateful` with `const Action = zx.server.Action;` -> `zx.server.Action.Stateful`.
+// `*Action` with `const Action = zx.server.Action;` -> `zx.server.Action`.
 fn resolveAlias(v: *Visibility, t: []const u8) []const u8 {
     const base = std.mem.trimStart(u8, t, "*");
     const head_len = std.mem.findScalar(u8, base, '.') orelse base.len;
     const target = v.aliases.get(base[0..head_len]) orelse return t;
-    const rest = base[head_len..];
-    // Only the common `X` / `X.Stateful` shapes; anything else stays unresolved.
-    if (rest.len == 0) return target;
-    if (std.mem.eql(u8, rest, ".Stateful")) {
-        if (std.mem.endsWith(u8, target, "server.Action")) return "zx.server.Action.Stateful";
-        if (std.mem.endsWith(u8, target, "server.Event")) return "zx.server.Event.Stateful";
-    }
-    return t;
+    // Only a bare alias; anything else stays unresolved.
+    if (head_len != base.len) return t;
+    return target;
 }
 
 fn declValue(decl: ts.Node) ?ts.Node {

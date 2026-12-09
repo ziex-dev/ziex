@@ -16,7 +16,7 @@ pub fn WebBench(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         <div @{allocator}>
             <canvas id="bench-canvas" width="64" height="64"></canvas>
             <div id="bench-el"></div>
-            <button id="bench-run" onclick={hooks.bind(run)}>Run</button>
+            <button id="bench-run" onclick={hooks.bind(run, .{})}>Run</button>
             <output id="bench-result"></output>
         </div>
     );
@@ -31,7 +31,7 @@ fn now() f64 {
     return web.window().performance().now();
 }
 
-fn run(_: *zx.client.Event.Stateful) void {
+fn run(_: zx.client.Event) void {
     const doc = web.document();
     defer doc.deinit();
     const canvas = doc.getElementById("bench-canvas") orelse return;

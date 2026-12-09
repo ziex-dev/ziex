@@ -2,12 +2,11 @@ const Action = @This();
 
 const std = @import("std");
 const zx = @import("../../root.zig");
+
+const File = @import("../core/http/File.zig");
 const Request = @import("../core/http/Request.zig");
 const Response = @import("../core/http/Response.zig");
-const CoreEvent = @import("../core/Event.zig");
-const File = @import("../core/http/File.zig");
 
-const StateReply = CoreEvent.StateReply;
 const Allocator = std.mem.Allocator;
 
 request: Request = undefined,
@@ -21,16 +20,17 @@ dispatch: Dispatch = .{},
 
 pub const Dispatch = struct {
     ref: u64 = 0,
-    states: ?*StateReply = null,
     inputs: ?[]const zx.util.zxon.Raw = null,
+    // Changed bound states, set by the handler wrapper.
+    reply: ?[]u8 = null,
 };
 
 pub fn init(action_ref: u64) Action {
     return .{ .dispatch = .{ .ref = action_ref } };
 }
 
-pub fn data(self: Action, comptime T: type) T {
-    comptime if (@typeInfo(T) != .@"struct") @compileError("ctx.data() requires a struct type, got: " ++ @typeName(T));
+pub fn form(self: Action, comptime T: type) T {
+    comptime if (@typeInfo(T) != .@"struct") @compileError("form() requires a struct type, got: " ++ @typeName(T));
 
     const content_type = self.request.headers.get("content-type") orelse "";
     var result: T = undefined;
@@ -63,37 +63,12 @@ pub fn data(self: Action, comptime T: type) T {
     return result;
 }
 
-/// Stateful server action - provides `state()` access to bound component state.
-/// Use `fn(*zx.server.Action.Stateful) void` with `ctx.bind()` to get this type.
-pub const Stateful = struct {
-    inner: *Action,
-
-    pub fn io(self: Stateful) std.Io {
-        return self.inner.io;
-    }
-
-    /// Access the component's state (server-side).
-    /// Must be called in the same order as `ctx.state()` in the render function.
-    pub fn state(self: *Stateful, comptime T: type) CoreEvent.StateHandle(T) {
-        return self.inner.dispatch.states.?.state(T);
-    }
-
-    /// Parse form data from the action request into struct type T.
-    pub fn data(self: *Stateful, comptime T: type) T {
-        return self.inner.data(T);
-    }
-
-    pub fn fmt(self: Stateful, comptime format: []const u8, args: anytype) ![]u8 {
-        return self.inner.dispatch.states.?.arena.print(format, args);
-    }
-};
-
 fn parseFormField(comptime T: type, raw: ?[]const u8, allocator: Allocator) T {
     _ = allocator;
     switch (@typeInfo(T)) {
         .optional => |opt| return parseFormField(opt.child, raw orelse return null, undefined),
         .pointer => {
-            comptime if (T != []const u8) @compileError("ctx.data(): unsupported pointer type: " ++ @typeName(T));
+            comptime if (T != []const u8) @compileError("form(): unsupported pointer type: " ++ @typeName(T));
             return raw orelse "";
         },
         .bool => {
@@ -102,6 +77,6 @@ fn parseFormField(comptime T: type, raw: ?[]const u8, allocator: Allocator) T {
         },
         .int => return std.fmt.parseInt(T, raw orelse return 0, 10) catch 0,
         .float => return std.fmt.parseFloat(T, raw orelse return 0) catch 0,
-        else => @compileError("ctx.data(): unsupported field type '" ++ @typeName(T) ++ "'"),
+        else => @compileError("form(): unsupported field type '" ++ @typeName(T) ++ "'"),
     }
 }

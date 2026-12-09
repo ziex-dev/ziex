@@ -75,7 +75,7 @@ pub fn Ping(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return _zx.ele(.button, .{
         .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(src.ping, "onclick", hooks.bind(onPing)),
+            _zx.attr(src.ping, "onclick", hooks.bind(onPing, .{})),
         }),
         .children = _zx.chs(.{_zx.txt("Ping")}),
     });
@@ -86,7 +86,7 @@ pub fn Shared(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return _zx.ele(.button, .{
         .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(@src(), "onclick", hooks.bind(shared.onShared)),
+            _zx.attr(@src(), "onclick", hooks.bind(shared.onShared, .{})),
         }),
         .children = _zx.chs(.{_zx.txt("Shared")}),
     });
@@ -101,19 +101,19 @@ pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         .children = _zx.chs(.{
             _zx.ele(.button, .{
                 .attributes = _zx.attrs(.{
-                    _zx.attr(src.inc, "onclick", hooks.bind(onInc)),
+                    _zx.attr(src.inc, "onclick", hooks.bind(onInc, .{count})),
                 }),
                 .children = _zx.chs(.{ _zx.txt("+ "), _zx.expr(count) }),
             }),
             _zx.ele(.button, .{
                 .attributes = _zx.attrs(.{
-                    _zx.attr(src.dec, "onclick", hooks.bind(onDec)),
+                    _zx.attr(src.dec, "onclick", hooks.bind(onDec, .{count})),
                 }),
                 .children = _zx.chs(.{_zx.txt("-")}),
             }),
             _zx.ele(.input, .{
                 .attributes = _zx.attrs(.{
-                    _zx.attr(src.label, "oninput", hooks.bind(onLabel)),
+                    _zx.attr(src.label, "oninput", hooks.bind(onLabel, .{ count, text })),
                 }),
             }),
             _zx.ele(.span, .{
@@ -128,24 +128,21 @@ pub fn onPing(e: *zx.server.Event) void {
     calls.recordValue(e.value());
 }
 
-pub fn onInc(e: *zx.server.Event.Stateful) void {
+pub fn onInc(_: *zx.server.Event, c: *zx.State(i32)) void {
     calls.inc += 1;
-    const c = e.state(i32);
     c.set(c.get() + 1);
 }
 
-pub fn onDec(e: *zx.server.Event.Stateful) void {
+pub fn onDec(_: *zx.server.Event, c: *zx.State(i32)) void {
     calls.dec += 1;
-    const c = e.state(i32);
     c.set(c.get() - 1);
 }
 
-/// Leaves the first state untouched and writes the event value into the second.
-pub fn onLabel(e: *zx.server.Event.Stateful) void {
+// Leaves the first state untouched and writes the event value into the second.
+pub fn onLabel(e: *zx.server.Event, _: *zx.State(i32), text: *zx.State([]const u8)) void {
     calls.label += 1;
     calls.recordValue(e.value());
-    _ = e.state(i32);
-    e.state([]const u8).set(e.value() orelse "");
+    text.set(e.value() orelse "");
 }
 
 pub const options: zx.Page.Options = .{

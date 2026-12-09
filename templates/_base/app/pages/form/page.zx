@@ -16,10 +16,11 @@ const AuthState = struct { msg: []const u8, id: i32 = 0, name: ?[]const u8 = nul
 const AuthInput = struct { name: []const u8, id: i32 };
 
 pub fn AuthForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
-    const auth = hooks.state(AuthState, .{ .msg = "Please log in." }).get();
+    const state = hooks.state(AuthState, .{ .msg = "Please log in." });
+    const auth = state.get();
 
     return (
-        <form @{allocator} action={hooks.bind(handleSubmit)}>
+        <form @{allocator} action={hooks.bind(handleSubmit, .{state})}>
             {if (auth.id != 0) (
                 <p>Welcome back, {auth.name}!</p>
             )}
@@ -31,9 +32,8 @@ pub fn AuthForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     );
 }
 
-pub fn handleSubmit(ctx: *zx.server.Action.Stateful) void {
-    const auth = ctx.state(AuthState);
-    const input = ctx.data(AuthInput);
+pub fn handleSubmit(ctx: *zx.server.Action, auth: *zx.State(AuthState)) void {
+    const input = ctx.form(AuthInput);
 
     if (input.id < 10 or input.id > 100)
         return auth.set(.{ .msg = "ID must be between 10 and 100." });
@@ -41,7 +41,7 @@ pub fn handleSubmit(ctx: *zx.server.Action.Stateful) void {
     auth.set(.{
         .id = input.id,
         .name = input.name,
-        .msg = ctx.fmt("Hi {s}! You can register again!", .{input.name}) catch "Err",
+        .msg = ctx.arena.print("Hi {s}! You can register again!", .{input.name}) catch "Err",
     });
 }
 

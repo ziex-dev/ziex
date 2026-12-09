@@ -26,17 +26,17 @@ pub fn ProfileForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return (
         <div @{allocator}>
             <span>Count: {count}</span>
-            <button onclick={hooks.bind(serverIncrement)} value="server">+ (Server)</button>
-            <button onclick={hooks.bind(clientIncrement)} value="server">+ (Client)</button>
-            <button onclick={hooks.sbind(serverSIncrementHandler, .{count})} value="server">+ (Server sbind)</button>
+            <button onclick={hooks.bind(serverIncrement, .{count})} value="server">+ (Server)</button>
+            <button onclick={hooks.bind(clientIncrement, .{count})} value="server">+ (Client)</button>
+            <button onclick={hooks.bind(serverIncrement, .{count})} value="server">+ (Server sbind)</button>
             <br />
 
             <span>Age: {age}</span>
-            <button onclick={hooks.bind(serverAgeIncrement)} value="server">+ (Server)</button>
+            <button onclick={hooks.bind(serverAgeIncrement, .{age})} value="server">+ (Server)</button>
             <br />
 
             <span>{person.first_name} {person.last_name} - {person.age}</span>
-            <button onclick={hooks.bind(serverStateUpdateHandler)} value="server">Update (Server))</button>
+            <button onclick={hooks.bind(serverStateUpdateHandler, .{p})} value="server">Update (Server))</button>
             <br />
 
             <form action={handleSubmit}>
@@ -80,34 +80,21 @@ pub fn serverEvent(ctx: zx.server.Event) void {
 }
 
 // This will execute on the browser
-fn clientIncrement(ctx: *zx.client.Event.Stateful) void {
-    const val = ctx.state(i32);
+fn clientIncrement(val: *zx.State(i32)) void {
     val.set(val.get() + 1);
     log.debug("increment: {d}", .{val.get()});
 }
 
-pub fn serverIncrement(e: *zx.server.Event.Stateful) void {
-    const val = e.state(i32);
+pub fn serverIncrement(_: *zx.server.Event, val: *zx.State(i32)) void {
     val.set(val.get() + 1);
     log.debug("increment: {d}", .{val.get()});
 }
 
-pub fn serverAgeIncrement(e: *zx.server.Event.Stateful) void {
-    _ = e.state(i32);
-    const val = e.state(i32);
+pub fn serverAgeIncrement(_: *zx.server.Event, val: *zx.State(i32)) void {
     val.set(val.get() + 1);
 }
 
-pub fn serverSIncrementHandler(e: *zx.server.Event.Stateful) void {
-    const val = e.state(i32);
-    val.set(val.get() + 1);
-    log.debug("increment: {d}", .{val.get()});
-}
-
-pub fn serverStateUpdateHandler(e: *zx.server.Event.Stateful) void {
-    _ = e.state(i32);
-    _ = e.state(i32);
-    var person = e.state(Person);
+pub fn serverStateUpdateHandler(_: *zx.server.Event, person: *zx.State(Person)) void {
 
     const updated_person = Person{
         .first_name = "Ziex",
@@ -123,7 +110,7 @@ pub fn handleSubmit(ctx: zx.server.Action) void {
     // const username = formdata.get("username") orelse "";
     // log.debug("server form handler username: {s}", .{username});
 
-    const data = ctx.data(struct {
+    const data = ctx.form(struct {
         username: []const u8,
     });
 
@@ -143,7 +130,7 @@ const FormData = struct {
 
 // This should be a server action
 pub fn typedform(ctx: zx.server.Action) void {
-    const data = ctx.data(FormData);
+    const data = ctx.form(FormData);
 
     log.debug("server form handler name: {s}, id: {d}", .{ data.name, data.id });
 }

@@ -44,17 +44,15 @@ const RowProps = struct { item: Item };
 
 fn Row(allocator: zx.Allocator, hooks: *zx.Hooks, props: RowProps) zx.Component {
     const is_selected = selected == props.item.id;
-    // The row's handlers read its id back from here.
-    _ = hooks.state(u32, props.item.id);
 
     return (
         <tr key={props.item.id} @{allocator} class={if(is_selected) "danger" else ""}>
             <td class="col-md-1">{props.item.id}</td>
             <td class="col-md-4">
-                <a onclick={hooks.bind(onSelect)}>{props.item.label}</a>
+                <a onclick={hooks.bind(onSelect, .{props.item.id})}>{props.item.label}</a>
             </td>
             <td class="col-md-1">
-                <a onclick={hooks.bind(onRemove)}>
+                <a onclick={hooks.bind(onRemove, .{props.item.id})}>
                     <span class="glyphicon glyphicon-remove" aria-hidden="true"></span>
                 </a>
             </td>
@@ -104,13 +102,12 @@ fn updateRows(_: *zx.client.Event) void {
     zx.client.rerender();
 }
 
-fn onSelect(e: *zx.client.Event.Stateful) void {
-    selected = e.state(u32).get();
+fn onSelect(id: u32) void {
+    selected = id;
     zx.client.rerender();
 }
 
-fn onRemove(e: *zx.client.Event.Stateful) void {
-    const id = e.state(u32).get();
+fn onRemove(id: u32) void {
     for (items.items, 0..) |item, i| {
         if (item.id == id) {
             _ = items.orderedRemove(i);

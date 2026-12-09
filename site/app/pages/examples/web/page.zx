@@ -18,15 +18,15 @@ pub fn WebDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                 <h2>Canvas 2D</h2>
                 <canvas id="web-canvas" width="200" height="100"></canvas>
                 <div class="example-actions">
-                    <button id="web-draw" onclick={hooks.bind(onDraw)}>Draw</button>
+                    <button id="web-draw" onclick={hooks.bind(onDraw, .{})}>Draw</button>
                 </div>
             </section>
 
             <section>
                 <h2>Drag and drop</h2>
                 <ul>
-                    <li id="web-item-a" draggable="true" ondragstart={hooks.bind(onDragStart)} ondragover={hooks.bind(onDragOver)} ondrop={hooks.bind(onDrop)}>Item A</li>
-                    <li id="web-item-b" draggable="true" ondragstart={hooks.bind(onDragStart)} ondragover={hooks.bind(onDragOver)} ondrop={hooks.bind(onDrop)}>Item B</li>
+                    <li id="web-item-a" draggable="true" ondragstart={hooks.bind(onDragStart, .{})} ondragover={hooks.bind(onDragOver, .{})} ondrop={hooks.bind(onDrop, .{})}>Item A</li>
+                    <li id="web-item-b" draggable="true" ondragstart={hooks.bind(onDragStart, .{})} ondragover={hooks.bind(onDragOver, .{})} ondrop={hooks.bind(onDrop, .{})}>Item B</li>
                 </ul>
                 <output id="web-dropped"></output>
             </section>
@@ -34,14 +34,14 @@ pub fn WebDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
             <section>
                 <h2>requestAnimationFrame</h2>
                 <div class="example-actions">
-                    <button id="web-frames" onclick={hooks.bind(onFrames)}>Count 10 frames</button>
+                    <button id="web-frames" onclick={hooks.bind(onFrames, .{})}>Count 10 frames</button>
                 </div>
                 <output id="web-frame-count"></output>
             </section>
 
             <section>
                 <h2>Non-bubbling events</h2>
-                <p id="web-hover" onmouseenter={hooks.bind(onEnter)}>Hover me</p>
+                <p id="web-hover" onmouseenter={hooks.bind(onEnter, .{})}>Hover me</p>
                 <output id="web-hovered"></output>
             </section>
         </div>
@@ -59,7 +59,7 @@ fn setText(id: []const u8, text: []const u8) void {
     el.setTextContent(text);
 }
 
-fn onDraw(_: *zx.client.Event.Stateful) void {
+fn onDraw(_: *zx.client.Event) void {
     const doc = web.document();
     defer doc.deinit();
     const el = doc.getElementById("web-canvas") orelse return;
@@ -74,7 +74,7 @@ fn onDraw(_: *zx.client.Event.Stateful) void {
     c2d.fillRect(110, 10, 80, 80);
 }
 
-fn onDragStart(ctx: *zx.client.Event.Stateful) void {
+fn onDragStart(ctx: *zx.client.Event) void {
     const ev = ctx.native(web.DragEvent);
     const dt = ev.dataTransfer() orelse return;
     defer dt.deinit();
@@ -85,12 +85,12 @@ fn onDragStart(ctx: *zx.client.Event.Stateful) void {
     dt.setData("text/plain", id);
 }
 
-fn onDragOver(ctx: *zx.client.Event.Stateful) void {
+fn onDragOver(ctx: *zx.client.Event) void {
     // Allows dropping here.
     ctx.preventDefault();
 }
 
-fn onDrop(ctx: *zx.client.Event.Stateful) void {
+fn onDrop(ctx: *zx.client.Event) void {
     ctx.preventDefault();
     const ev = ctx.native(web.DragEvent);
     const dt = ev.dataTransfer() orelse return;
@@ -109,7 +109,7 @@ fn onDrop(ctx: *zx.client.Event.Stateful) void {
 
 var frames: u32 = 0;
 
-fn onFrames(_: *zx.client.Event.Stateful) void {
+fn onFrames(_: *zx.client.Event) void {
     frames = 0;
     _ = web.window().requestAnimationFrame(.fromFn(onFrame, .{ .once = true }));
 }
@@ -121,7 +121,7 @@ fn onFrame(_: []const zx.client.js.Value) void {
     if (frames < 10) _ = web.window().requestAnimationFrame(.fromFn(onFrame, .{ .once = true }));
 }
 
-fn onEnter(_: *zx.client.Event.Stateful) void {
+fn onEnter(_: *zx.client.Event) void {
     setText("web-hovered", "Entered");
 }
 

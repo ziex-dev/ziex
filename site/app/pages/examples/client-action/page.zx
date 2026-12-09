@@ -11,10 +11,10 @@ pub fn EventForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const count = hooks.state(i32, 1);
     return (
         <div @{allocator}>
-            <button onclick={hooks.bind(onclick)}>
+            <button onclick={hooks.bind(onclick, .{count})}>
                 Click Me {count}
             </button>
-            <form action={hooks.bind(handleSubmit)}>
+            <form action={hooks.bind(handleSubmit, .{count})}>
                 <input type="text" name="message" value="hello" />
                 <button type="submit">Submit</button>
             </form>
@@ -22,15 +22,13 @@ pub fn EventForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     );
 }
 
-fn onclick(e: *zx.client.Event.Stateful) void {
-    const c = e.state(i32);
+fn onclick(c: *zx.State(i32)) void {
     c.set(c.get() + 1);
     std.log.info("Count> {d}. \n", .{c.get()});
 }
 
-fn handleSubmit(ctx: *zx.client.Action.Stateful) void {
-    const data = ctx.data(struct { message: []const u8 });
-    const count = ctx.state(i32);
+fn handleSubmit(ctx: *zx.client.Action, count: *zx.State(i32)) void {
+    const data = ctx.form(struct { message: []const u8 });
     count.set(count.get() + 1);
     std.log.info("Client action message: {s}, count: {d}\n", .{ data.message, count.get() });
 }

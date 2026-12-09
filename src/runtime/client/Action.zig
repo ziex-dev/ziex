@@ -2,10 +2,11 @@ const Action = @This();
 
 const std = @import("std");
 const zx = @import("../../root.zig");
+
 const ext = @import("../wasm/browser.zig");
-const reactivity = @import("reactivity.zig");
 
 const Allocator = std.mem.Allocator;
+
 const is_wasm = zx.platform.role == .client;
 
 allocator: Allocator = undefined,
@@ -16,8 +17,6 @@ io: std.Io = if (is_wasm) zx.io.Web.io() else .failing,
 source: Source = .{},
 
 pub const Source = struct {
-    id: []const u8 = "",
-    states: u32 = 0,
     /// form entries from: `[k1, v1, k2, v2, ...]`.
     entries: []const []const u8 = &.{},
 };
@@ -41,8 +40,8 @@ fn readFormEntries(alloc: Allocator, event_ref: u32) []const []const u8 {
 }
 
 /// Parse form fields into struct `T` (same field coercion as server Action).
-pub fn data(self: Action, comptime T: type) T {
-    comptime if (@typeInfo(T) != .@"struct") @compileError("ctx.data() requires a struct type, got: " ++ @typeName(T));
+pub fn form(self: Action, comptime T: type) T {
+    comptime if (@typeInfo(T) != .@"struct") @compileError("form() requires a struct type, got: " ++ @typeName(T));
 
     var result: T = undefined;
     const type_struct = @typeInfo(T).@"struct";
@@ -83,28 +82,6 @@ fn getAll(allocator: Allocator, entries: []const []const u8, name: []const u8) [
     return values;
 }
 
-/// Stateful client action - provides `state()` access to bound component state.
-/// Use `fn(*zx.client.Action.Stateful) void` with `ctx.bind()` to get this type.
-pub const Stateful = struct {
-    inner: *Action,
-
-    pub fn io(self: Stateful) std.Io {
-        return self.inner.io;
-    }
-
-    /// Access the component's state.
-    /// Must be called in the same order as `ctx.state()` in the render function.
-    pub fn state(self: *Stateful, comptime T: type) *reactivity.State(T) {
-        const slot = (1 << 20) + self.inner.source.states;
-        self.inner.source.states += 1;
-        return reactivity.State(T).getExisting(self.inner.source.id, slot);
-    }
-
-    pub fn data(self: *Stateful, comptime T: type) T {
-        return self.inner.data(T);
-    }
-};
-
 // TODO: this is duplicated logic that we can later re-use by isolating to it's own thing and adding tests for it.
 fn parseFormField(
     comptime T: type,
@@ -120,7 +97,7 @@ fn parseScalar(comptime T: type, raw: ?[]const u8) T {
     switch (@typeInfo(T)) {
         .optional => |opt| return parseScalar(opt.child, raw orelse return null),
         .pointer => {
-            comptime if (T != []const u8) @compileError("ctx.data(): unsupported pointer type: " ++ @typeName(T));
+            comptime if (T != []const u8) @compileError("form(): unsupported pointer type: " ++ @typeName(T));
             return raw orelse "";
         },
         .bool => {
@@ -129,6 +106,6 @@ fn parseScalar(comptime T: type, raw: ?[]const u8) T {
         },
         .int => return std.fmt.parseInt(T, raw orelse return 0, 10) catch 0,
         .float => return std.fmt.parseFloat(T, raw orelse return 0) catch 0,
-        else => @compileError("ctx.data(): unsupported field type '" ++ @typeName(T) ++ "'"),
+        else => @compileError("form(): unsupported field type '" ++ @typeName(T) ++ "'"),
     }
 }

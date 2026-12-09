@@ -24,13 +24,11 @@ const Item = struct { id: u32, label: []const u8 };
 
 fn Row(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { item: Item }) zx.Component {
     const id = props.item.id;
-    // The row's handlers read its id back from here.
-    _ = hooks.state(u32, id);
     return (
         <tr key={id} @{allocator} class={if (selected == id) "danger" else ""}>
             <td class="id">{id}</td>
-            <td><a class="label" onclick={hooks.bind(select)}>{props.item.label}</a></td>
-            <td><a class="remove" onclick={hooks.bind(remove)}>x</a></td>
+            <td><a class="label" onclick={hooks.bind(select, .{id})}>{props.item.label}</a></td>
+            <td><a class="remove" onclick={hooks.bind(remove, .{id})}>x</a></td>
         </tr>
     );
 }
@@ -106,13 +104,12 @@ fn swap(_: *zx.client.Event) void {
     }
 }
 
-fn select(e: *zx.client.Event.Stateful) void {
-    selected = e.state(u32).get();
+fn select(id: u32) void {
+    selected = id;
     zx.client.rerender();
 }
 
-fn remove(e: *zx.client.Event.Stateful) void {
-    const id = e.state(u32).get();
+fn remove(_: *zx.client.Event, id: u32) void {
     for (items.items, 0..) |item, i| if (item.id == id) {
         zx.allocator.free(items.orderedRemove(i).label);
         break;

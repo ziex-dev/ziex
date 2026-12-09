@@ -66,38 +66,34 @@ pub fn Server(comptime Backend: type) type {
 
         pub fn handlers(hooks: *zx.Hooks, s: States) Handlers {
             return .{
-                .check = hooks.sbind(onCheck, .{ .diagnostic = s.diagnostic }),
-                .run = hooks.sbind(onRun, .{ .query = s.query, .tables = s.tables, .results = s.results, .running = s.running }),
-                .refresh = hooks.sbind(onRefresh, .{ .tables = s.tables }),
+                .check = hooks.bind(onCheck, .{s.diagnostic}),
+                .run = hooks.bind(onRun, .{ s.query, s.tables, s.results, s.running }),
+                .refresh = hooks.bind(onRefresh, .{s.tables}),
             };
         }
 
-        pub fn onCheck(e: *zx.server.Event.Stateful) void {
-            var state = e.state(?Diagnostic);
-            const ev = e.inner;
-            var database = Backend.open(ev.io) catch |err| return state.set(.{ .message = @errorName(err) });
-            state.set(Backend.studio.diagnose(&database, ev.arena, e.value() orelse ""));
+        pub fn onCheck(e: *zx.server.Event, diagnostic: *zx.State(?Diagnostic)) void {
+            var database = Backend.open(e.io) catch |err| return diagnostic.set(.{ .message = @errorName(err) });
+            diagnostic.set(Backend.studio.diagnose(&database, e.arena, e.value() orelse ""));
         }
 
-        pub fn onRun(e: *zx.server.Event.Stateful) void {
-            const src = e.state([]const u8);
-            var schema_state = e.state([]const Table);
-            var results = e.state([]const Result);
-            var running = e.state(bool);
+        pub fn onRun(
+            e: *zx.server.Event,
+            src: *zx.State([]const u8),
+            tables: *zx.State([]const Table),
+            results: *zx.State([]const Result),
+            running: *zx.State(bool),
+        ) void {
             defer running.set(false);
-            const ev = e.inner;
-
-            var database = Backend.open(ev.io) catch |err|
-                return results.set(ev.arena.dupe(Result, &.{.{ .err = .{ .message = @errorName(err) } }}) catch &.{});
-            results.set(DbStudio.execAll(&database, ev.arena, ev.io, src.get()));
-            if (schema(ev.arena, ev.io)) |t| schema_state.set(t) else |_| {}
+            var database = Backend.open(e.io) catch |err|
+                return results.set(e.arena.dupe(Result, &.{.{ .err = .{ .message = @errorName(err) } }}) catch &.{});
+            results.set(DbStudio.execAll(&database, e.arena, e.io, src.get()));
+            if (schema(e.arena, e.io)) |t| tables.set(t) else |_| {}
         }
 
-        pub fn onRefresh(e: *zx.server.Event.Stateful) void {
-            var schema_state = e.state([]const Table);
-            const ev = e.inner;
-            if (schema(ev.arena, ev.io)) |t| {
-                schema_state.set(t);
+        pub fn onRefresh(e: *zx.server.Event, tables: *zx.State([]const Table)) void {
+            if (schema(e.arena, e.io)) |t| {
+                tables.set(t);
             } else |err| {
                 std.log.err("{s} schema: {t}", .{ Backend.input_id, err });
             }

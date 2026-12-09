@@ -597,19 +597,19 @@ test "visibility > bound server handlers must be pub" {
         \\pub fn Page(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         \\    return (
         \\        <div @allocator={allocator}>
-        \\            <button onclick={hooks.bind(onSave)}>a</button>
-        \\            <button onclick={hooks.bind(&onSave)}>b</button>
-        \\            <button onclick={hooks.sbind(onInc, .{})}>c</button>
-        \\            <form action={hooks.action(onSubmit, .{})}></form>
-        \\            <form action={hooks.bind(onTyped)}></form>
-        \\            <button onclick={hooks.bind(onPub)}>d</button>
+        \\            <button onclick={hooks.bind(onSave, .{})}>a</button>
+        \\            <button onclick={hooks.bind(&onSave, .{})}>b</button>
+        \\            <button onclick={hooks.bind(onInc, .{n})}>c</button>
+        \\            <form action={hooks.action(onSubmit, .{n}, .{})}></form>
+        \\            <form action={hooks.bind(onTyped, .{n})}></form>
+        \\            <button onclick={hooks.bind(onPub, .{})}>d</button>
         \\        </div>
         \\    );
         \\}
         \\fn onSave(_: *zx.server.Event) void {}
-        \\fn onInc(_: *Event.Stateful) void {}
-        \\fn onSubmit(_: *zx.server.Action.Stateful) void {}
-        \\fn onTyped(_: Input, _: *zx.StateReply) void {}
+        \\fn onInc(_: *Event, _: *zx.State(i32)) void {}
+        \\fn onSubmit(_: zx.server.Action, _: *zx.State(i32)) void {}
+        \\fn onTyped(_: Input, _: *zx.State(i32)) void {}
         \\pub fn onPub(_: *zx.server.Event) void {}
         \\const Input = struct { name: []const u8 };
         \\const Event = zx.server.Event;
@@ -657,13 +657,16 @@ test "visibility > client handlers may stay private" {
         \\pub fn Page(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         \\    return (
         \\        <div @allocator={allocator}>
-        \\            <button onclick={hooks.bind(onClick)}>a</button>
-        \\            <form action={hooks.bind(onForm)}></form>
+        \\            <button onclick={hooks.bind(onClick, .{n})}>a</button>
+        \\            <form action={hooks.bind(onForm, .{})}></form>
+        \\            <button onclick={hooks.bind(onRow, .{row})}>r</button>
         \\            <input oninput={onInput} />
         \\        </div>
         \\    );
         \\}
-        \\fn onClick(_: *zx.client.Event.Stateful) void {}
+        \\fn onClick(_: *zx.client.Event, _: *zx.State(i32)) void {}
+        \\fn onRow(_: Row) void {}
+        \\const Row = struct { name: []const u8 };
         \\fn onForm(_: *zx.client.Action) void {}
         \\fn onInput(_: zx.client.Event) void {}
         \\const zx = @import("zx");

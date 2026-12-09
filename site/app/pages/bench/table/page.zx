@@ -14,7 +14,7 @@ pub fn TableBench(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const text = input.get();
     return (
         <div @{allocator}>
-            <input oninput={hooks.bind(onInput)} placeholder="Type to re-render all rows" />
+            <input oninput={hooks.bind(onInput, .{input})} placeholder="Type to re-render all rows" />
             <table>
                 <tbody>
                     {for (0..row_count) |i| (
@@ -29,8 +29,7 @@ pub fn TableBench(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     );
 }
 
-fn onInput(e: *zx.client.Event.Stateful) void {
-    const input = e.state([]const u8);
+fn onInput(e: *zx.client.Event, input: *zx.State([]const u8)) void {
     const prev = input.get();
     input.set(e.value() orelse "");
     if (prev.len > 0) zx.allocator.free(prev);

@@ -7,6 +7,22 @@ import {
   type SnippetEntry,
 } from '../../helpers/playground_share';
 
+// A component with props opens through a generated `Preview.zx` wrapper (see share.zig),
+// which docs.ts never made: check its shape, then compare the rest without it.
+function withoutPreview(files: Record<string, string>): Record<string, string> {
+  if (!('Preview.zx' in files)) return normalizePub(files);
+  const { 'Preview.zx': preview, 'page.zx': page, ...rest } = files;
+  expect(preview).toContain('pub fn render(self: @This())');
+  expect(preview).toContain('@import("Playground.zx")');
+  expect(page).toContain('<Preview />');
+  return normalizePub(rest);
+}
+
+// The wrapper needs the component's decls to be `pub`.
+function normalizePub(files: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v.replace(/^pub (fn|const) /gm, '$1 ')]));
+}
+
 // Docs behaviour formerly in scripts/docs.ts, now server-rendered or Zig.
 test.describe('Docs pages', () => {
   test('load no page script besides the ziex runtime', async ({ page }) => {
@@ -69,7 +85,8 @@ test.describe('Docs pages', () => {
       const expected = createDocsSnippetFilesFromEntries(entries.filter((e) => isPlaygroundOpenable(e.filename, e.code)));
       const href = (await sandbox.locator('a.sandbox-open-playground-btn').getAttribute('href'))!;
       expect(href).toMatch(/^\/playground#data=/);
-      expect(await decodeFilesFromQuery(href.split('#data=')[1]!), `sandbox ${i}`).toEqual(expected);
+      const files = await decodeFilesFromQuery(href.split('#data=')[1]!);
+      expect(withoutPreview(files ?? {}), `sandbox ${i}`).toEqual(normalizePub(expected));
     }
   });
 });

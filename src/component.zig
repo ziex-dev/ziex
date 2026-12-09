@@ -212,13 +212,10 @@ pub const Component = union(enum) {
                             .hooks => blk: {
                                 const h = &dataOf(erased).hooks;
                                 // Reset slot counters on every call so hooks run in stable order.
-                                h.states = 0;
+                                h.slots = 0;
                                 h.actions = 0;
-                                if (owner_id) |oid| {
-                                    // Valid only during the call; `bind` copies it when needed.
-                                    h.id = oid;
-                                    h.owned = false;
-                                }
+                                // The caller's id is only valid during the call; handlers keep a pointer to it.
+                                if (owner_id) |oid| h.id = try alloc.dupe(u8, oid);
                                 h.section = section;
                                 break :blk h;
                             },

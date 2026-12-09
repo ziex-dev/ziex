@@ -11,7 +11,7 @@ pub fn Page(page: zx.Page) zx.Component {
 pub fn LoginForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const msg = hooks.state([]const u8, "Please log in");
     return (
-        <form @{allocator} action={hooks.bind(handleSubmit)}>
+        <form @{allocator} action={hooks.bind(handleSubmit, .{msg})}>
             <p>{msg}</p>
             <input placeholder="Enter name" name="name" defaultValue="John Doe" required />
             <input placeholder="Enter ID" name="id" defaultValue="123" required />
@@ -28,23 +28,22 @@ pub fn handleLogin(data: LoginInput) void {
     std.log.info("\n\nName: {s}\nID: {d}\nFile: {s}\n", .{ data.name, data.id, data.file });
 }
 
-pub fn handleSubmit(data: LoginInput, sc: *zx.StateReply) void {
-    sc.state([]const u8).set(sc.fmt("Hello, {s}!", .{data.name}) catch "Err");
+pub fn handleSubmit(ctx: zx.server.Action, msg: *zx.State([]const u8)) void {
+    const data = ctx.form(LoginInput);
+    msg.set(ctx.arena.print("Hello, {s}!", .{data.name}) catch "Err");
     std.log.info("\n\nName: {s}\nID: {d}\nFile: {s}\n", .{ data.name, data.id, data.file });
 }
 
 pub fn EventForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const count = hooks.state(i32, 1);
     return (
-        <button @{allocator} onclick={hooks.bind(onclick)}>
+        <button @{allocator} onclick={hooks.bind(onclick, .{count})}>
             Click Me {count}
         </button>
     );
 }
 
-pub fn onclick(e: *zx.server.Event.Stateful) void {
-    const c = e.state(i32);
-
+pub fn onclick(_: *zx.server.Event, c: *zx.State(i32)) void {
     c.set(c.get() + 1);
 
     std.log.info("{d} \n\n", .{c.get()});

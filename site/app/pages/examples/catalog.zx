@@ -41,10 +41,10 @@ pub const realtime_and_ai = [_]SidebarProps.Section{
 pub const forms_and_actions = [_]SidebarProps.Section{
     .{ .title = "Forms", .href = "/examples/form", .tags = &.{ "queries", "request handler" } },
     .{ .title = "File Upload", .href = "/examples/form/file", .tags = &.{"multiFormData"} },
-    .{ .title = "Validation", .href = "/examples/server-form-validation", .tags = &.{ "zx.server.Action.Stateful", experimental.label } },
+    .{ .title = "Validation", .href = "/examples/server-form-validation", .tags = &.{ "zx.server.Action", "zx.State", experimental.label } },
     .{ .title = "Auth", .href = "/examples/auth", .tags = &.{ "cookies", "AuthState", "formData" } },
     .{ .title = "Client Actions", .href = "/examples/client-action", .tags = &.{ "zx.client.Action", "zx.client.Event" } },
-    .{ .title = "Server Actions", .href = "/examples/server-action", .tags = &.{ "zx.server.Action", "ctx.sbind", experimental.label } },
+    .{ .title = "Server Actions", .href = "/examples/server-action", .tags = &.{ "zx.server.Action", "hooks.bind", experimental.label } },
     .{ .title = "Server Forms", .href = "/examples/server-form", .tags = &.{ "zx.server.Action", "zx.State", experimental.label } },
 };
 

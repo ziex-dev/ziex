@@ -9,7 +9,7 @@
 /// ```
 const ActionHandle = @This();
 
-const EventHandler = @import("Handler.zig");
+const EventHandler = @import("EventHandler.zig");
 
 /// Put on `action={…}` (and similar). Framework stamps id via `handler`.
 handler: EventHandler,

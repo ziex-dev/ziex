@@ -17,13 +17,13 @@ pub fn IfBeforeFor(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
             <h2>Title</h2>
             {if (shown.get()) (<p class="item">New</p>)}
             {for (labels[0..2]) |label| (<p class="item">{label}</p>)}
-            <button type="button" onclick={hooks.bind(show)}>Show</button>
+            <button type="button" onclick={hooks.bind(show, .{shown})}>Show</button>
         </section>
     );
 }
 
-fn show(e: *zx.client.Event.Stateful) void {
-    e.state(bool).set(true);
+fn show(shown: *zx.State(bool)) void {
+    shown.set(true);
 }
 
 pub fn ForBeforeEmptyIf(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
@@ -32,13 +32,12 @@ pub fn ForBeforeEmptyIf(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component 
         <section @{allocator} id="for-before-empty-if">
             {for (labels[0..count.get()]) |label| (<p class="item">{label}</p>)}
             {if (count.get() > labels.len) (<p class="item">Never</p>)}
-            <button type="button" onclick={hooks.bind(add)}>Add</button>
+            <button type="button" onclick={hooks.bind(add, .{count})}>Add</button>
         </section>
     );
 }
 
-fn add(e: *zx.client.Event.Stateful) void {
-    const count = e.state(usize);
+fn add(count: *zx.State(usize)) void {
     count.set(@min(count.get() + 1, labels.len));
 }
 
@@ -48,7 +47,7 @@ pub fn KeyedForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const saved = hooks.state(Saved, .{});
     return (
         <section @{allocator} id="keyed-form">
-            <form key={saved.get().key} action={hooks.bind(save)}>
+            <form key={saved.get().key} action={hooks.bind(save, .{saved})}>
                 <input type="text" name="text" />
                 <button type="submit">Save</button>
             </form>
@@ -58,9 +57,8 @@ pub fn KeyedForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
 }
 
 // Changing the form's key remounts it with empty fields; "keep" leaves it alone.
-fn save(a: *zx.client.Action.Stateful) void {
-    const text = a.data(struct { text: []const u8 }).text;
-    const saved = a.state(Saved);
+fn save(a: *zx.client.Action, saved: *zx.State(Saved)) void {
+    const text = a.form(struct { text: []const u8 }).text;
     const cur = saved.get();
     if (std.mem.eql(u8, text, "keep")) return saved.set(.{ .key = cur.key, .last = "kept" });
     saved.set(.{ .key = cur.key + 1, .last = zx.allocator.dupe(u8, text) catch "" });

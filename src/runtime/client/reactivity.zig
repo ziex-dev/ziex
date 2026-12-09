@@ -1,8 +1,9 @@
 const std = @import("std");
-const builtin = @import("builtin");
+const zx = @import("../../root.zig");
 
 const Client = @import("Client.zig");
-const zx = @import("../../root.zig");
+
+const State = zx.State;
 
 const is_wasm = zx.platform.role == .client;
 
@@ -135,145 +136,48 @@ pub fn actionPendingState(
     component_id: []const u8,
     action_idx: u32,
 ) *State(bool) {
-    return State(bool).getOrCreate(alloc, component_id, action_pending_slot_base + action_idx, false) catch
+    return getOrCreate(bool, alloc, component_id, action_pending_slot_base + action_idx, false) catch
         @panic("actionPendingState");
 }
 
-pub fn State(comptime T: type) type {
-    return struct {
-        const Self = @This();
-        pub const ValueType = T;
-
-        value: T,
-        /// The owning component ID - used to call scheduleRender on mutation.
-        component_id: []const u8,
-
-        pub fn init(value: T, component_id: []const u8) Self {
-            return .{ .value = value, .component_id = component_id };
-        }
-
-        /// Get the current value.
-        pub inline fn get(self: *const Self) T {
-            return self.value;
-        }
-
-        /// Set a new value and trigger a component re-render.
-        pub fn set(self: *Self, new_value: T) void {
-            self.value = new_value;
-            scheduleRender(self.component_id);
-        }
-
-        /// The value as ZXON, for server round-trips.
-        pub fn encode(a: std.mem.Allocator, ptr: *anyopaque) []const u8 {
-            const self: *const Self = @ptrCast(@alignCast(ptr));
-            var aw = std.Io.Writer.Allocating.init(a);
-            zx.util.zxon.serialize(self.value, &aw.writer, .{}) catch return "null";
-            return aw.written();
-        }
-
-        /// Sets the value from ZXON a server sent back.
-        pub fn apply(ptr: *anyopaque, bytes: []const u8) void {
-            const self: *Self = @ptrCast(@alignCast(ptr));
-            self.set(zx.util.zxon.parse(T, getGlobalAllocator(), bytes, .{}) catch return);
-        }
-
-        /// Update the value using a transform function `fn(T) T` and trigger a re-render.
-        /// Example: `count.update(struct { fn f(x: i32) i32 { return x + 1; } }.f)`
-        pub fn update(self: *Self, transform: *const fn (T) T) void {
-            self.value = transform(self.value);
-            scheduleRender(self.component_id);
-        }
-
-        /// Create an event handler that updates the state using a transform function.
-        pub fn bind(self: *Self, comptime transform: *const fn (T) T) zx.EventHandler {
-            return .{
-                .callback = &struct {
-                    fn handler(ctx: *anyopaque, _: zx.client.Event) void {
-                        const s: *Self = @ptrCast(@alignCast(ctx));
-                        s.set(transform(s.get()));
-                    }
-                }.handler,
-                .context = self,
-            };
-        }
-
-        pub fn getOrCreate(alloc: std.mem.Allocator, component_id: []const u8, slot: u32, initial: T) !*Self {
-            if (is_wasm) {
-                const key = StateKey{ .component_id = component_id, .slot = slot };
-
-                if (state_store.get(key)) |entry| {
-                    return @ptrCast(@alignCast(entry.ptr));
-                }
-
-                // The initial value may point into this render's arena.
-                if (comptime hasPointers(T)) state_created = true;
-                const gpa = getGlobalAllocator();
-                const state_ptr = try gpa.create(Self);
-                const id_copy = try gpa.dupe(u8, component_id);
-                state_ptr.* = Self.init(initial, id_copy);
-                const stored_key = StateKey{ .component_id = id_copy, .slot = slot };
-                const slots = try component_states.getOrPut(gpa, id_copy);
-                if (!slots.found_existing) slots.value_ptr.* = .empty;
-                try slots.value_ptr.append(gpa, stored_key);
-                try state_store.put(gpa, stored_key, .{
-                    .ptr = @ptrCast(state_ptr),
-                    .destroy = &struct {
-                        fn f(ptr: *anyopaque) void {
-                            getGlobalAllocator().destroy(@as(*Self, @ptrCast(@alignCast(ptr))));
-                        }
-                    }.f,
-                    .encode = &encode,
-                    .apply = &apply,
-                });
-                return state_ptr;
-            } else {
-                // Server SSR: return default state
-                const state_ptr = try alloc.create(Self);
-                state_ptr.* = Self.init(initial, component_id);
-                return state_ptr;
-            }
-        }
-
-        /// Look up an existing state by (component_id, slot). Used by StateReply in event handlers
-        /// where the state was already created during render.
-        pub fn getExisting(component_id: []const u8, slot: u32) *Self {
-            const key = StateKey{ .component_id = component_id, .slot = slot };
-            if (state_store.get(key)) |entry| {
-                return @ptrCast(@alignCast(entry.ptr));
-            }
-            @panic("State not found - ensure sc.state() is called in the same order as hooks.state()");
-        }
-    };
-}
-
-/// Top-level alias for State(T) pointer to improve IDE/ZLS type resolution.
-pub fn StateInstance(comptime T: type) type {
-    return *State(T);
-}
-
-/// Collect a BoundStateEntry for every state belonging to `component_id`, in slot order.
-/// Used by ctx.bind(serverFn) to auto-bind all component states for server event round-trips.
-/// Returns an empty slice on SSR (state_store is not populated server-side).
-pub fn collectBound(
-    alloc: std.mem.Allocator,
-    component_id: []const u8,
-    state_count: u32,
-) []EventHandler.Bound {
-    if (!is_wasm) return &.{};
-
-    var list = std.ArrayList(EventHandler.Bound).empty;
-    for (0..state_count) |i| {
-        const slot = (1 << 20) + @as(u32, @intCast(i));
+/// This instance's state in `slot`, created with `initial` on first use. On the
+/// server every render starts from `initial`, in `alloc`.
+pub fn getOrCreate(comptime T: type, alloc: std.mem.Allocator, component_id: []const u8, slot: u32, initial: T) !*State(T) {
+    const Self = State(T);
+    if (is_wasm) {
         const key = StateKey{ .component_id = component_id, .slot = slot };
+
         if (state_store.get(key)) |entry| {
-            list.append(alloc, .{
-                .state_ptr = entry.ptr,
-                .encode = entry.encode,
-                .apply = entry.apply,
-            }) catch {};
+            return @ptrCast(@alignCast(entry.ptr));
         }
+
+        // The initial value may point into this render's arena.
+        if (comptime hasPointers(T)) state_created = true;
+        const gpa = getGlobalAllocator();
+        const state_ptr = try gpa.create(Self);
+        const id_copy = try gpa.dupe(u8, component_id);
+        state_ptr.* = Self.init(initial, id_copy);
+        const stored_key = StateKey{ .component_id = id_copy, .slot = slot };
+        const slots = try component_states.getOrPut(gpa, id_copy);
+        if (!slots.found_existing) slots.value_ptr.* = .empty;
+        try slots.value_ptr.append(gpa, stored_key);
+        try state_store.put(gpa, stored_key, .{
+            .ptr = @ptrCast(state_ptr),
+            .destroy = &struct {
+                fn f(ptr: *anyopaque) void {
+                    getGlobalAllocator().destroy(@as(*Self, @ptrCast(@alignCast(ptr))));
+                }
+            }.f,
+            .encode = &Self.encode,
+            .apply = &Self.apply,
+        });
+        return state_ptr;
+    } else {
+        // Server SSR: return default state
+        const state_ptr = try alloc.create(Self);
+        state_ptr.* = Self.init(initial, component_id);
+        return state_ptr;
     }
-    return list.toOwnedSlice(alloc) catch &.{};
 }
 
 /// Re-render every mounted island (VDOM diff, like React).
@@ -299,5 +203,3 @@ pub fn scheduleRender(component_id: []const u8) void {
         if (!client.rerenderKey(component_id)) client.rerenderAll();
     }
 }
-
-pub const EventHandler = zx.EventHandler;

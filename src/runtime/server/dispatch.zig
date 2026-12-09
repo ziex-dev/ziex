@@ -1,5 +1,6 @@
 const std = @import("std");
 const zx = @import("../../root.zig");
+
 const handlers = @import("handlers.zig");
 
 const Constants = zx.EventHandler.Constants;
@@ -42,8 +43,7 @@ pub fn dispatch(
             .dispatch = .{ .inputs = actionStates(request, arena) },
         };
         af(&ctx);
-        const body = if (ctx.dispatch.states) |sc| try sc.reply() else null;
-        return if (is_progressive) .{ .ok = .{ .body = body } } else .ok_native;
+        return if (is_progressive) .{ .ok = .{ .body = ctx.dispatch.reply } } else .ok_native;
     }
 
     // Events only come from the client runtime, never as a native post.
@@ -56,8 +56,7 @@ pub fn dispatch(
         .dispatch = .{ .payload = payload },
     };
     ef(&ctx);
-    const body = if (ctx.dispatch.states) |sc| try sc.reply() else null;
-    return .{ .ok = .{ .body = body } };
+    return .{ .ok = .{ .body = ctx.dispatch.reply } };
 }
 
 // The header wins: the client runtime knows the form's current handler, while the

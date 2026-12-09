@@ -8,16 +8,16 @@
 //!
 //! On the wire an id is `<build>-<key>` (`IdString`): a request from another
 //! build is stale, and the client reloads instead of calling the wrong handler.
+
 const std = @import("std");
 const zx = @import("../../root.zig");
+
+const bound = @import("../core/EventHandler/bound.zig");
+const File = @import("../core/http/File.zig");
 const app = @import("app");
 
 const Action = zx.server.Action;
 const Event = zx.server.Event;
-const StateReply = zx.StateReply;
-const ClientAction = zx.client.Action;
-const ClientEvent = zx.client.Event;
-const File = @import("../core/http/File.zig");
 
 pub const ActionFn = *const fn (*Action) void;
 pub const EventFn = *const fn (*Event) void;
@@ -92,20 +92,20 @@ fn kindOf(comptime F: type) ?Kind {
     };
     if (info.is_generic or info.return_type != void) return null;
     const params = info.param_types;
-    if (params.len == 0 or params.len > 2) return null;
-    const arg = params[0] orelse return null;
+    if (params.len == 0) return null;
+    for (params) |P| if (P == null) return null;
+    const arg = params[0].?;
 
-    if (params.len == 2) {
-        if (params[1] != *StateReply) return null;
-        return if (arg == Action or isFormData(arg)) .action else null;
-    }
-    if (arg == *Action or arg == Action or arg == *Action.Stateful) return .action;
-    if (arg == *Event or arg == Event or arg == *Event.Stateful) return .event;
-    // `fn(struct { ... }) void` receives typed form data.
-    return if (isFormData(arg)) .action else null;
+    // Anything after the first param is bound with `hooks.bind(f, .{...})`.
+    if (arg == *Action or arg == Action) return .action;
+    if (arg == *Event or arg == Event) return .event;
+    // `fn(struct { ... }, ...states) void` receives typed form data.
+    if (!isFormData(arg)) return null;
+    for (params[1..]) |P| if (!bound.isStateArg(P.?)) return null;
+    return .action;
 }
 
-// A struct `ctx.data()` can decode: one or more string, bool, int, float or file fields.
+// A struct `form(T)` can decode: one or more string, bool, int, float or file fields.
 fn isFormData(comptime T: type) bool {
     const info = switch (@typeInfo(T)) {
         .@"struct" => |s| s,
@@ -181,31 +181,11 @@ pub fn actionFn(comptime handler: anytype) ActionFn {
     const h = fnOf(handler);
     const params = @typeInfo(@TypeOf(h)).@"fn".param_types;
     const arg = params[0].?;
-
-    if (params.len == 2) return &struct {
-        fn w(ctx: *Action) void {
-            const sc = StateReply.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
-            ctx.dispatch.states = sc;
-            if (comptime arg == Action) h(ctx.*, sc) else h(ctx.data(arg), sc);
-        }
-    }.w;
-    if (arg == *Action) return &h;
-    if (arg == Action) return &struct {
-        fn w(ctx: *Action) void {
-            h(ctx.*);
-        }
-    }.w;
-    if (arg == *Action.Stateful) return &struct {
-        fn w(ctx: *Action) void {
-            const sc = StateReply.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
-            ctx.dispatch.states = sc;
-            var sf = Action.Stateful{ .inner = ctx };
-            h(&sf);
-        }
-    }.w;
+    if (params.len == 1 and arg == *Action) return &h;
     return &struct {
         fn w(ctx: *Action) void {
-            h(ctx.data(arg));
+            const first = if (arg == *Action) ctx else if (arg == Action) ctx.* else ctx.form(arg);
+            ctx.dispatch.reply = bound.call(h, first, ctx.arena, ctx.dispatch.inputs orelse &.{});
         }
     }.w;
 }
@@ -213,20 +193,12 @@ pub fn actionFn(comptime handler: anytype) ActionFn {
 /// Adapts any event signature to `fn(*Event) void`.
 pub fn eventFn(comptime handler: anytype) EventFn {
     const h = fnOf(handler);
-    const arg = @typeInfo(@TypeOf(h)).@"fn".param_types[0].?;
-
-    if (arg == *Event) return &h;
-    if (arg == Event) return &struct {
-        fn w(ctx: *Event) void {
-            h(ctx.*);
-        }
-    }.w;
+    const params = @typeInfo(@TypeOf(h)).@"fn".param_types;
+    if (params.len == 1 and params[0].? == *Event) return &h;
     return &struct {
         fn w(ctx: *Event) void {
-            const sc = StateReply.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
-            ctx.dispatch.states = sc;
-            var sf = Event.Stateful{ .inner = ctx };
-            h(&sf);
+            const first = if (params[0].? == *Event) ctx else ctx.*;
+            ctx.dispatch.reply = bound.call(h, first, ctx.arena, ctx.dispatch.payload.states);
         }
     }.w;
 }

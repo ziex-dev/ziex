@@ -331,14 +331,13 @@ pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const count = hooks.state(i32, 0);
     return (
         <div @{allocator} class="counter">
-            <button onclick={hooks.bind(increment)}>
+            <button onclick={hooks.bind(increment, .{count})}>
                 Click Me: {count}
             </button>
         </div>
     );
 }
-fn increment(e: *zx.client.Event.Stateful) void {
-    const count = e.state(i32);
+fn increment(count: *zx.State(i32)) void {
     count.set(count.get() + 1);
 }
 
@@ -1098,17 +1097,17 @@ pub fn unwrap__learn_spread_attrs() void {
 }
 
 // --- Learn: client action ---
-pub fn ContactForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+pub fn ContactForm(allocator: zx.Allocator) zx.Component {
     return (
-        <form @{allocator} action={hooks.bind(ContactForm__onSubmit)}>
+        <form @{allocator} action={ContactForm__onSubmit}>
             <input type="text" name="message" />
             <button type="submit">Send</button>
         </form>
     );
 }
 
-fn ContactForm__onSubmit(a: *zx.client.Action.Stateful) void {
-    const data = a.data(struct { message: []const u8 });
+fn ContactForm__onSubmit(a: zx.client.Action) void {
+    const data = a.form(struct { message: []const u8 });
     std.log.info("message: {s}", .{data.message});
 }
 
@@ -1123,7 +1122,7 @@ pub fn LoginForm() zx.Component {
 }
 
 pub fn onLogin(a: zx.server.Action) void {
-    const data = a.data(struct { username: []const u8 });
+    const data = a.form(struct { username: []const u8 });
     std.log.info("username: {s}", .{data.username});
 }
 
@@ -1139,13 +1138,27 @@ pub fn CsrStateful__Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Compon
     const count = hooks.state(i32, 0);
     return (
         <div @{allocator}>
-            <button onclick={hooks.bind(CsrStateful__increment)}>{count}</button>
+            <button onclick={hooks.bind(CsrStateful__increment, .{count})}>{count}</button>
         </div>
     );
 }
-fn CsrStateful__increment(e: *zx.client.Event.Stateful) void {
-    const count = e.state(i32); // same order as hooks.state()
+fn CsrStateful__increment(_: zx.client.Event, count: *zx.State(i32)) void {
     count.set(count.get() + 1);
+}
+
+// --- Reference Inline: csr states struct ---
+pub fn CsrStates__Toggle(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const s = hooks.states(CsrStates__Fields);
+    return (
+        <div @{allocator}>
+            <button onclick={hooks.bind(CsrStates__flip, .{s})}>{if (s.open.get()) "Hide" else "Show"} ({s.clicks})</button>
+        </div>
+    );
+}
+const CsrStates__Fields = struct { open: bool = false, clicks: i32 = 0 };
+fn CsrStates__flip(s: zx.States(CsrStates__Fields)) void {
+    s.open.set(!s.open.get());
+    s.clicks.set(s.clicks.get() + 1);
 }
 
 // --- Reference Inline: csr state bind ---
@@ -1323,20 +1336,27 @@ pub fn Feed(allocator: zx.Allocator, io: std.Io, hooks: *zx.Hooks, props: FeedPr
 
 // --- Signature: client actions ---
 fn onSend(a: zx.client.Action) void {
-    _ = a.data(struct { message: []const u8 });
+    _ = a.form(struct { message: []const u8 });
 }
 
-fn onSendStateful(a: *zx.client.Action.Stateful) void {
-    _ = a.data(struct { message: []const u8 });
+fn onSendBound(a: zx.client.Action, sent: *zx.State(i32)) void {
+    _ = a.form(struct { message: []const u8 });
+    sent.set(sent.get() + 1);
 }
 
 // --- Signature: server actions ---
 pub fn onSave(a: zx.server.Action) void {
-    _ = a.data(struct { title: []const u8 });
+    _ = a.form(struct { title: []const u8 });
 }
 
-pub fn onSaveStateful(a: *zx.server.Action.Stateful) void {
-    _ = a.data(struct { title: []const u8 });
+pub fn onSaveBound(a: zx.server.Action, saved: *zx.State(bool)) void {
+    _ = a.form(struct { title: []const u8 });
+    saved.set(true);
+}
+
+pub fn onSaveForm(form: struct { title: []const u8 }, saved: *zx.State(bool)) void {
+    _ = form;
+    saved.set(true);
 }
 
 // --- Signature: server events ---
@@ -1344,8 +1364,10 @@ pub fn onRefresh(e: *zx.server.Event) void {
     _ = e;
 }
 
-pub fn onRefreshStateful(e: *zx.server.Event.Stateful) void {
+pub fn onRefreshBound(e: *zx.server.Event, count: *zx.State(i32), id: u32) void {
     _ = e;
+    _ = id;
+    count.set(count.get() + 1);
 }
 
 // --- Signature: support ---
@@ -1359,6 +1381,8 @@ const FeedProps = struct { open: bool = true };
 
 // Uses every documented signature, so a signature the framework rejects fails the site build.
 pub fn SignatureCheck(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    const saved = hooks.state(bool, false);
     return (
         <div @{allocator}>
             <Divider />
@@ -1366,12 +1390,14 @@ pub fn SignatureCheck(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
             <Panel>Body</Panel>
             <Tooltip text="Hint">Hover</Tooltip>
             <Price amount={9.5} />
+            <CsrStates__Toggle />
             <form action={onSend}></form>
-            <form action={hooks.bind(onSendStateful)}></form>
+            <form action={hooks.bind(onSendBound, .{count})}></form>
             <form action={onSave}></form>
-            <form action={hooks.bind(onSaveStateful)}></form>
-            <button onclick={hooks.bind(onRefresh)}>Refresh</button>
-            <button onclick={hooks.bind(onRefreshStateful)}>Refresh</button>
+            <form action={hooks.bind(onSaveBound, .{saved})}></form>
+            <form action={hooks.action(onSaveForm, .{saved}, .{ .reset = .on_success })}></form>
+            <button onclick={onRefresh}>Refresh</button>
+            <button onclick={hooks.bind(onRefreshBound, .{ count, 7 })}>Refresh</button>
         </div>
     );
 }

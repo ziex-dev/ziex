@@ -1,16 +1,15 @@
 const std = @import("std");
-const app_opts = @import("app_opts");
-
 const zx = @import("../../root.zig");
+
 const html_util = @import("../../util/html.zig");
 const vdom = @import("../core/vdom.zig");
 const dom_cmd = @import("dom_cmd.zig");
 const ext = @import("../wasm/browser.zig");
-
 const reactivity = @import("reactivity.zig");
 const Client = @import("Client.zig");
 const EventType = @import("event_type.zig").EventType;
 
+const app_opts = @import("app_opts");
 const is_wasm = zx.platform.role == .client;
 
 pub const Options = struct {
@@ -235,7 +234,7 @@ const FormActionReply = struct {
     }
 };
 
-fn pendingFromOpaque(ptr: *anyopaque) *reactivity.State(bool) {
+fn pendingFromOpaque(ptr: *anyopaque) *zx.State(bool) {
     return @ptrCast(@alignCast(ptr));
 }
 
