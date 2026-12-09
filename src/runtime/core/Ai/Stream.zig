@@ -25,8 +25,10 @@ delta: []const u8 = "",
 done: bool = false,
 buffer: [1024]u8 = undefined,
 span: ?Telemetry.Span = null,
-span_model: []const u8 = "",
-span_host: []const u8 = "",
+// The span's borrowed strings, copied as the stream may outlive them.
+span_strings: [span_keys.len][]const u8 = @splat(""),
+
+const span_keys = [_][]const u8{ "gen_ai.request.model", "server.address" };
 
 // Slices stay valid until the next call to `next`.
 pub const Event = union(enum) {
@@ -67,26 +69,25 @@ pub fn open(io: std.Io, gpa: std.mem.Allocator, url: []const u8, headers: []cons
     return s;
 }
 
-pub fn attachSpan(s: *Stream, span: Telemetry.Span, model: ?[]const u8) void {
+// Ends `span` when the stream does: on completion, on error, or as cancelled in `deinit`.
+pub fn attachSpan(s: *Stream, span: Telemetry.Span) void {
     if (!span.recording()) return;
     s.span = span;
-    if (model) |m| {
-        s.span_model = s.gpa.dupe(u8, m) catch "";
-        s.span.?.set("gen_ai.request.model", s.span_model);
-    }
-    if (s.span.?.get("server.address")) |host| {
-        s.span_host = s.gpa.dupe(u8, host.string) catch "";
-        s.span.?.set("server.address", s.span_host);
+    for (&s.span_strings, span_keys) |*owned, key| {
+        const value = span.get(key) orelse continue;
+        owned.* = s.gpa.dupe(u8, value.string) catch continue;
+        s.span.?.set(key, owned.*);
     }
 }
 
+fn endSpan(s: *Stream, f: Spans.Finish) void {
+    if (s.span) |*span| Spans.finish(span, f);
+    s.span = null;
+}
+
 pub fn deinit(s: *Stream) void {
-    if (s.span) |*span| {
-        span.set("zx.ai.cancelled", true);
-        Spans.finish(span, .{ .usage = s.usage });
-    }
-    s.gpa.free(s.span_model);
-    s.gpa.free(s.span_host);
+    s.endSpan(.{ .usage = s.usage, .cancelled = true });
+    for (s.span_strings) |owned| s.gpa.free(owned);
     s.body.close();
     s.client.deinit();
     s.line.deinit();
@@ -98,7 +99,7 @@ pub fn deinit(s: *Stream) void {
 pub fn next(s: *Stream) Ai.Error!?Event {
     return s.nextEvent() catch |err| {
         s.err = err;
-        if (s.span) |*span| Spans.finish(span, .{ .usage = s.usage, .err = err });
+        s.endSpan(.{ .usage = s.usage, .err = err });
         return err;
     };
 }
@@ -145,6 +146,6 @@ fn nextEvent(s: *Stream) Ai.Error!?Event {
         return event;
     }
     s.done = true;
-    if (s.span) |*span| Spans.finish(span, .{ .reason = s.finish, .usage = s.usage });
+    s.endSpan(.{ .reason = s.finish, .usage = s.usage });
     return null;
 }

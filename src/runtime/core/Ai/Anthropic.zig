@@ -32,7 +32,7 @@ const version = "2023-06-01";
 const default_max_tokens = 4096;
 
 pub fn ai(p: *Anthropic) Ai {
-    return .{ .gen = .{ .userdata = p, .provider = "anthropic", .base_url = p.base_url, .default_model = &p.model, .vtable = &.{
+    return .{ .gen = .{ .userdata = p, .provider = .anthropic, .vtable = &.{
         .text = &text,
         .stream = &stream,
         .image = &image,

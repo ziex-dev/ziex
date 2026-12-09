@@ -17,7 +17,7 @@ pub const Options = struct {
     db: ?Db = null,
     // One line per `zx.Ai` call, at `.debug`.
     ai: bool = false,
-    // Spans other than `http.server` and `db`, at `.debug`.
+    // Spans other than `http.server` and `db` (`ai` included), at `.debug`.
     other: bool = false,
     // Include values that may carry personal data (db bindings).
     sensitive: bool = false,

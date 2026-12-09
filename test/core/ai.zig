@@ -71,11 +71,13 @@ const Spy = struct {
 };
 
 test "telemetry > only the host of the base url is recorded" {
+    var openai: Ai.OpenAi = .{ .io = io, .base_url = "https://user:secret@api.groq.com/openai/v1?key=secret" };
     var ai = Ai.failing;
-    ai.gen.base_url = "https://user:secret@api.groq.com/openai/v1?key=secret";
+    ai.gen.userdata = &openai;
+    ai.gen.provider = .openai;
 
     try std.testing.expectError(error.Unavailable, ai.traced(Spy.telemetry().trace(io)).gen.text(gpa, .{ .prompt = "hi" }));
-    try Spy.expect("chat @api.groq.com error=Unavailable");
+    try Spy.expect("chat openai @api.groq.com error=Unavailable");
 }
 
 test "telemetry > text records one span" {
