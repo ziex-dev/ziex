@@ -1,0 +1,10 @@
+node_modules/
+
+# Playwright (`npm run e2e` writes next to this package.json)
+test-results/
+playwright-report/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/
+.playwright-mcp/

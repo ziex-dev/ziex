@@ -10,11 +10,14 @@ export const hasJspi: boolean = typeof Suspending === "function" && typeof promi
 type Call = {
     /** Top of its stack: the main stack's, or a region from `#region`. */
     top: number;
-    onMain: boolean;
+    /** Start of its region, or 0 on the main stack. */
+    base: number;
     /** `__stack_pointer` while it was suspended. */
     sp: number;
     suspended: boolean;
     active: boolean;
+    /** Its stack was handed back (`#release`). */
+    released: boolean;
     /** What it interrupted: restored when it suspends or finishes. */
     saved: { sp: number; running: Call | null };
 };
@@ -32,6 +35,10 @@ const stackSize = (1 << 20) - 16;
  * One call resumes at a time: until it suspends again or finishes, other resumes and
  * new calls wait.
  *
+ * A call gives its stack back as soon as its wasm code returns, so back-to-back calls
+ * that don't suspend (e.g. a burst of events) all run on the main stack, and a region
+ * lives only as long as the suspended call that needed it.
+ *
  * Route every export that may suspend through `promising` and every suspending import
  * through `suspending`, then `attach` the instance.
  */
@@ -40,11 +47,10 @@ export class SuspendGate {
     #Suspending: SuspendingCtor;
     #sp: WebAssembly.Global | null = null;
     #alloc: ((size: number) => number) | null = null;
+    #free: ((ptr: number, size: number) => void) | null = null;
     #mainTop = 0;
     // Call that holds the main stack until it finishes.
     #mainCall: Call | null = null;
-    // Free region tops.
-    #pool: number[] = [];
     // Call whose code is running right now.
     #running: Call | null = null;
     // Call that was resumed and hasn't suspended again or finished yet.
@@ -59,12 +65,17 @@ export class SuspendGate {
         this.#Suspending = jspi.Suspending;
     }
 
-    /** The instance's `__stack_pointer` and an allocator for extra stacks. */
-    attach(stackPointer: WebAssembly.Global | undefined, alloc: (size: number) => number): void {
+    /** The instance's `__stack_pointer`, and `__zx_alloc`/`__zx_free` for extra stacks. */
+    attach(
+        stackPointer: WebAssembly.Global | undefined,
+        alloc: (size: number) => number,
+        free: (ptr: number, size: number) => void,
+    ): void {
         if (!stackPointer) return console.warn("zx: wasm doesn't export __stack_pointer; concurrent suspends are unsafe");
         this.#sp = stackPointer;
         this.#mainTop = stackPointer.value as number;
         this.#alloc = alloc;
+        this.#free = free;
     }
 
     promising<F extends (...args: any[]) => any>(fn: F): (...args: Parameters<F>) => Promise<unknown> {
@@ -95,12 +106,14 @@ export class SuspendGate {
 
     #enter(run: (...args: any[]) => Promise<unknown>, args: any[]): Promise<unknown> {
         const onMain = this.#running === null && this.#mainCall === null;
+        const base = onMain ? 0 : this.#region();
         const call: Call = {
-            top: onMain ? this.#mainTop : this.#region(),
-            onMain,
+            top: onMain ? this.#mainTop : (base + stackSize) & ~15,
+            base,
             sp: 0,
             suspended: false,
             active: false,
+            released: false,
             saved: { sp: 0, running: null },
         };
         if (onMain) this.#mainCall = call;
@@ -112,14 +125,22 @@ export class SuspendGate {
             // Unless it suspended, which already switched back.
             if (call.active) this.#deactivate(call);
         }
+        // Resumes only start from a microtask, so a call that isn't suspended here has
+        // returned: its promise settles later, but its stack is free now.
+        if (!call.suspended) this.#release(call);
         this.#tryResume();
         return result.finally(() => {
-            // Release its stack first, so idle isn't computed from a finished call.
-            if (call.onMain) this.#mainCall = null;
-            else this.#pool.push(call.top);
             if (call.active) this.#deactivate(call);
+            this.#release(call);
             if (this.#resuming === call) this.#settle();
         });
+    }
+
+    #release(call: Call): void {
+        if (call.released) return;
+        call.released = true;
+        if (call.base === 0) this.#mainCall = null;
+        else this.#free!(call.base, stackSize);
     }
 
     async #suspend(call: Call, pending: Promise<unknown>): Promise<unknown> {
@@ -175,12 +196,11 @@ export class SuspendGate {
         this.#sp!.value = this.#running ? call.saved.sp : main?.suspended ? main.sp : this.#mainTop;
     }
 
+    // Freed regions go back to the wasm allocator, which hands the same block out again.
     #region(): number {
-        const top = this.#pool.pop();
-        if (top !== undefined) return top;
         const base = this.#alloc!(stackSize) >>> 0;
         if (!base) throw new Error("zx: out of memory for a wasm stack");
-        return (base + stackSize) & ~15;
+        return base;
     }
 }
 

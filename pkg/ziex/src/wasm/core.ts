@@ -4,7 +4,7 @@ import { createHostImports, type Handlers, type HostImports } from "../runtime/h
 import { createSuspendGate, type SuspendGate } from "../runtime/jspi";
 import { BaseBridge, baseImports, type CallbackHandler } from "./base";
 import { createJsImports } from "./js";
-import { memoryIO, textEncoder } from "./mem";
+import { memoryIO } from "./mem";
 import { CallbackType_Task } from "./constants";
 
 export {
@@ -17,7 +17,7 @@ export {
     CallbackType_WebSocketClose,
     CallbackType_Task,
 } from "./constants";
-export { textDecoder, textEncoder } from "./mem";
+export { textDecoder, textEncoder, writeBytesOut, writeJsonOut, bindWasmAlloc, type WasmAllocRef } from "./mem";
 export type { CallbackHandler } from "./base";
 
 /** The single client wasm instance (browser). */
@@ -82,7 +82,7 @@ export class ZxBridgeCore extends BaseBridge {
         if (exports.memory) wasm.memory = exports.memory as WebAssembly.Memory;
         wasm.alloc = exports.__zx_alloc as (size: number) => number;
         wasm.exports = exports;
-        gate?.attach(exports.__stack_pointer as WebAssembly.Global | undefined, wasm.alloc);
+        gate?.attach(exports.__stack_pointer as WebAssembly.Global | undefined, wasm.alloc, exports.__zx_free as (ptr: number, size: number) => void);
         wasm.callback = wrapPromisingExport(exports.__zx_cb as CallbackHandler | undefined) ?? null;
         super(mem, wasm.alloc, wasm.callback ?? undefined);
     }
@@ -113,41 +113,4 @@ export class ZxBridgeCore extends BaseBridge {
             __zx_js: { ...js, await: suspendingImport(js.awaitValue) },
         };
     }
-}
-
-/** Mutable slot for `__zx_alloc` - array so the slot name itself can minify. */
-export type WasmAllocRef = [((size: number) => number) | null];
-
-export function writeBytesOut(
-    getMemory: () => WebAssembly.Memory,
-    allocRef: WasmAllocRef,
-    outPtrAddr: number,
-    data: Uint8Array,
-): number {
-    if (data.length === 0) {
-        new DataView(getMemory().buffer).setUint32(outPtrAddr, 0, true);
-        return 0;
-    }
-    const alloc = allocRef[0];
-    if (!alloc) return -1;
-    const ptr = alloc(data.length) >>> 0;
-    if (!ptr) return -1;
-    const buffer = getMemory().buffer;
-    if (ptr + data.length > buffer.byteLength) return -1;
-    new Uint8Array(buffer, ptr, data.length).set(data);
-    new DataView(buffer).setUint32(outPtrAddr >>> 0, ptr, true);
-    return data.length;
-}
-
-export function writeJsonOut(
-    getMemory: () => WebAssembly.Memory,
-    allocRef: WasmAllocRef,
-    outPtrAddr: number,
-    value: unknown,
-): number {
-    return writeBytesOut(getMemory, allocRef, outPtrAddr, textEncoder.encode(JSON.stringify(value)));
-}
-
-export function bindWasmAlloc(allocRef: WasmAllocRef, exports: WebAssembly.Exports): void {
-    allocRef[0] = exports.__zx_alloc as (size: number) => number;
 }

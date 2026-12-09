@@ -57,6 +57,10 @@ export fn alloc(size: usize) ?[*]u8 {
     return buf.ptr;
 }
 
+export fn free(ptr: [*]u8, size: usize) void {
+    std.heap.wasm_allocator.free(ptr[0..size]);
+}
+
 /// A plain call that overwrites whatever stack space is free.
 export fn scribble() void {
     var junk: [256]u32 = undefined;

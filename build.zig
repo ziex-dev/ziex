@@ -171,7 +171,7 @@ pub fn build(b: *std.Build) !void {
         // The JS packages' `npm test`, on node (skipped when it isn't on PATH), with this zig.
         tests_run.addArg(b.fmt("--zig={s}", .{b.graph.zig_exe}));
         tests_run.addPrefixedFileArg("--node-reporter=", b.path("test/node.mjs"));
-        for ([_][]const u8{ "pkg/ziex", "pkg/create-ziex" }) |dir| tests_run.addPrefixedDirectoryArg("--node=", b.path(dir));
+        for ([_][]const u8{ "pkg/ziex", "pkg/create-ziex", "test" }) |dir| tests_run.addPrefixedDirectoryArg("--node=", b.path(dir));
         const test_step = b.step("test", "Run tests");
         test_step.dependOn(&tests_run.step);
 
@@ -181,6 +181,49 @@ pub fn build(b: *std.Build) !void {
         test_build_step.dependOn(&test_all.step);
 
         addTestRun(b, tests_run, test_build_step, "zx", testing_mod);
+
+        // test/client's islands as a browser wasm, without an app or server build. Installed
+        // to zig-out/test/client.wasm before the node tests run; `zig build client-fixture`
+        // builds it alone.
+        {
+            const client_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+            // What ships, so the perf tests' numbers mean something.
+            const client_optimize: std.lang.Optimize = .small;
+            const client_zx = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = client_target, .optimize = client_optimize });
+            client_zx.addOptions("zx_info", options);
+            client_zx.addOptions("zx_db", dbOptions(b, false, false, false));
+            const client_app = @import("src/Build.zig").Testing.configure(b, client_zx, .{
+                .target = client_target,
+                .optimize = client_optimize,
+                .app = b.path("test/client/fixture/app.zig"),
+                .manifest = b.path("test/server/manifest.zon"),
+                .enable_httpz = false,
+            });
+            for ([_][]const u8{ "counter", "rows", "toggle" }) |name| {
+                const island = TranslatedZx.create(b, exe, .{
+                    .root_source_file = b.path(b.fmt("test/client/fixture/{s}.zx", .{name})),
+                    .target = client_target,
+                    .optimize = client_optimize,
+                }).createModule();
+                island.addImport("zx", client_zx);
+                client_app.addImport(name, island);
+            }
+            const client_root = b.createModule(.{
+                .root_source_file = b.path("test/client/fixture/root.zig"),
+                .target = client_target,
+                .optimize = client_optimize,
+                .imports = &.{.{ .name = "zx", .module = client_zx }},
+            });
+            const client_wasm = b.addExecutable(.{ .name = "client", .root_module = client_root });
+            client_wasm.entry = .disabled;
+            client_wasm.export_memory = true;
+            client_wasm.rdynamic = true;
+            const install_client = b.addInstallArtifact(client_wasm, .{ .dest_dir = .{ .override = .{ .custom = "test" } } });
+            tests_run.step.dependOn(&install_client.step);
+            test_build_step.dependOn(&install_client.step);
+            b.step("client-fixture", "Build test/client's wasm").dependOn(&install_client.step);
+        }
+
         const bare = b.addExecutable(.{
             .name = "bare",
             .root_module = b.createModule(.{
@@ -221,8 +264,8 @@ pub fn build(b: *std.Build) !void {
     // --- Steps: e2e (Runs e2e step for site/) --- //
     if (b.isRoot()) {
         const e2e_step = b.step("e2e", "Run the site in development mode");
-        const e2e_cmd = b.addSystemCommand(&.{ "npx", "playwright", "test" });
-        e2e_cmd.setCwd(b.path("test/e2e"));
+        const e2e_cmd = b.addSystemCommand(&.{ "npx", "playwright", "test", "--config", "e2e/playwright.config.ts" });
+        e2e_cmd.setCwd(b.path("test"));
         e2e_step.dependOn(&e2e_cmd.step);
         e2e_cmd.addPassthruArgs();
     }

@@ -6,6 +6,8 @@ on:
     paths:
       - 'src/**'
       - 'test/e2e/**'
+      - 'test/package.json'
+      - 'test/package-lock.json'
       - 'pkg/adapters/**'
       - 'pkg/tree-sitter-zx/**'
       - 'pkg/tree-sitter-mdzx/**'
@@ -111,21 +113,21 @@ jobs:
           echo "E2E_SERVER_COMMAND=cd site && npx -y wrangler@4 dev --port 8788 --ip 127.0.0.1" >> "$GITHUB_ENV"
 
       - name: Install dependencies
-        working-directory: test/e2e
+        working-directory: test
         run: npm ci
 
       - name: Install browser
-        working-directory: test/e2e
+        working-directory: test
         run: npx playwright install --with-deps ${{ matrix.browser }}
 
       - name: Run tests
-        working-directory: test/e2e
-        run: npx playwright test --reporter=html,github --browser ${{ matrix.browser }}
+        working-directory: test
+        run: npx playwright test --config e2e/playwright.config.ts --reporter=html,github --browser ${{ matrix.browser }}
 
       - name: Upload report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: ${{ inputs.report_name || 'playwright-report' }}-${{ matrix.target }}-${{ matrix.browser }}
-          path: test/e2e/playwright-report/
+          path: test/playwright-report/
           retention-days: 30

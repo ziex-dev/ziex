@@ -1,6 +1,6 @@
 import { Suspending } from "./jspi";
 import type { Handlers } from "./host";
-import { type WasmAllocRef, writeBytesOut } from "../wasm/core";
+import { type WasmAllocRef, writeBytesOut } from "../wasm/mem";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

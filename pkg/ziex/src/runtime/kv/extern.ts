@@ -2,7 +2,7 @@ import {
     type WasmAllocRef,
     textDecoder,
     writeBytesOut,
-} from "../../wasm/core";
+} from "../../wasm/mem";
 import type { KVNamespace, SyncKVNamespace } from "../kv";
 import { type KVValue, textOrBytes, toBytes } from "./entry";
 import { Suspending } from "../jspi";

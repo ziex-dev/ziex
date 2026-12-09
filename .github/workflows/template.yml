@@ -9,8 +9,8 @@ on:
       - 'tools/template.sh'
       - 'test/e2e/specs/template/**'
       - 'test/e2e/playwright.config.ts'
-      - 'test/e2e/package.json'
-      - 'test/e2e/package-lock.json'
+      - 'test/package.json'
+      - 'test/package-lock.json'
       - '.github/workflows/template.yml'
   workflow_dispatch:
 
@@ -115,16 +115,16 @@ jobs:
           zig fetch --save "git+https://github.com/ziex-dev/ziex#${{ github.sha }}"
 
       - name: Install E2E Dependencies
-        working-directory: test/e2e
+        working-directory: test
         run: npm install
 
       - name: Install Playwright Browsers
-        working-directory: test/e2e
+        working-directory: test
         run: npx playwright install --with-deps chromium
 
       - name: Run Template E2E Tests
-        working-directory: test/e2e
-        run: npx playwright test specs/template --reporter=html,github --browser chromium
+        working-directory: test
+        run: npx playwright test --config e2e/playwright.config.ts specs/template --reporter=html,github --browser chromium
         env:
           CI: true
           TEMPLATE_TESTS: '1'
@@ -134,7 +134,7 @@ jobs:
         if: always()
         with:
           name: template-playwright-report
-          path: test/e2e/playwright-report/
+          path: test/playwright-report/
           retention-days: 30
 
   sync:

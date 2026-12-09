@@ -1,5 +1,5 @@
 import { ZxWasiBridge } from "../wasm/wasi";
-import { bindWasmAlloc, type WasmAllocRef } from "../wasm/core";
+import { bindWasmAlloc, type WasmAllocRef } from "../wasm/mem";
 import { createFetchHandlers } from "./fetch";
 import { createIoHandlers } from "./io";
 import { createKvHandlers } from "./kv/extern";
@@ -137,7 +137,11 @@ export function instantiate(opts: InstantiateOptions): Instance {
     bindWasmAlloc(allocRef, instance.exports);
     const callback = instance.exports.__zx_cb as ((...args: any[]) => void) | undefined;
     if (gate && callback) {
-        gate.attach(instance.exports.__stack_pointer as WebAssembly.Global | undefined, allocRef[0]!);
+        gate.attach(
+            instance.exports.__stack_pointer as WebAssembly.Global | undefined,
+            allocRef[0]!,
+            instance.exports.__zx_free as (ptr: number, size: number) => void,
+        );
         const cb = gate.promising(callback);
         runTask = (id) => void cb(CallbackType_Task, BigInt(id), 0n, 0n, 0n).catch((e) => console.error(e));
     }

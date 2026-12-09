@@ -1,0 +1,16 @@
+{
+  "name": "ziex-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npm run client",
+    "client": "node --import ../pkg/ziex/test/resolve.mjs --test-global-setup=./client/setup.ts --test \"client/*.test.ts\"",
+    "e2e": "playwright test --config e2e/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.1.2",
+    "happy-dom": "^21.0.4"
+  }
+}

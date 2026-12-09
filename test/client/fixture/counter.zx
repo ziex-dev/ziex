@@ -1,0 +1,16 @@
+pub fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
+    const count = ctx.state(i32, 0);
+    return (
+        <div @allocator={ctx.allocator}>
+            <button type="button" onclick={ctx.bind(increment)}>Increment</button>
+            <output>{&count}</output>
+        </div>
+    );
+}
+
+fn increment(e: *zx.client.Event.Stateful) void {
+    const count = e.state(i32);
+    count.set(count.get() + 1);
+}
+
+const zx = @import("zx");

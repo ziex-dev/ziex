@@ -1,0 +1,124 @@
+//! The js-framework-benchmark keyed table. Unlike `bench/`, labels are owned and
+//! freed, so memory tests see only the runtime.
+pub fn Rows(allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator}>
+            <button type="button" id="run" onclick={&create}>Create 1,000 rows</button>
+            <button type="button" id="runlots" onclick={&createLots}>Create 10,000 rows</button>
+            <button type="button" id="add" onclick={&append}>Append 1,000 rows</button>
+            <button type="button" id="update" onclick={&update}>Update every 10th row</button>
+            <button type="button" id="clear" onclick={&clear}>Clear</button>
+            <button type="button" id="swaprows" onclick={&swap}>Swap Rows</button>
+            <table>
+                <tbody>
+                    {for (items.items) |item| (
+                        <Row item={item} key={item.id} />
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+const Item = struct { id: u32, label: []const u8 };
+
+fn Row(ctx: *zx.ComponentContext(struct { item: Item })) zx.Component {
+    const id = ctx.props.item.id;
+    // The row's handlers read its id back from here.
+    _ = ctx.state(u32, id);
+    return (
+        <tr key={id} @allocator={ctx.allocator} class={if (selected == id) "danger" else ""}>
+            <td class="id">{id}</td>
+            <td><a class="label" onclick={ctx.bind(select)}>{ctx.props.item.label}</a></td>
+            <td><a class="remove" onclick={ctx.bind(remove)}>x</a></td>
+        </tr>
+    );
+}
+
+var items: std.ArrayList(Item) = .empty;
+var next_id: u32 = 1;
+var selected: u32 = 0;
+var seed: u32 = 12345;
+
+const adjectives = [_][]const u8{ "pretty", "large", "big", "small", "tall", "short", "long", "handsome", "plain", "quaint", "clean", "elegant", "easy", "angry", "crazy", "helpful", "mushy", "odd", "unsightly", "adorable", "important", "inexpensive", "cheap", "expensive", "fancy" };
+const colours = [_][]const u8{ "red", "yellow", "blue", "green", "pink", "brown", "purple", "brown", "white", "black", "orange" };
+const nouns = [_][]const u8{ "table", "chair", "house", "bbq", "desk", "car", "pony", "cookie", "sandwich", "burger", "pizza", "mouse", "keyboard" };
+
+fn random(max: usize) usize {
+    seed = seed *% 1103515245 +% 12345;
+    return seed % max;
+}
+
+fn freeAll() void {
+    for (items.items) |item| zx.allocator.free(item.label);
+    items.clearRetainingCapacity();
+    selected = 0;
+}
+
+fn add(n: usize) void {
+    items.ensureUnusedCapacity(zx.allocator, n) catch @panic("OOM");
+    for (0..n) |_| {
+        const label = zx.allocator.print("{s} {s} {s}", .{
+            adjectives[random(adjectives.len)],
+            colours[random(colours.len)],
+            nouns[random(nouns.len)],
+        }) catch @panic("OOM");
+        items.appendAssumeCapacity(.{ .id = next_id, .label = label });
+        next_id += 1;
+    }
+    zx.client.rerender();
+}
+
+fn create(_: *zx.client.Event) void {
+    freeAll();
+    add(1000);
+}
+
+fn createLots(_: *zx.client.Event) void {
+    freeAll();
+    add(10_000);
+}
+
+fn append(_: *zx.client.Event) void {
+    add(1000);
+}
+
+fn update(_: *zx.client.Event) void {
+    var i: usize = 0;
+    while (i < items.items.len) : (i += 10) {
+        const item = &items.items[i];
+        const label = zx.allocator.print("{s} !!!", .{item.label}) catch @panic("OOM");
+        zx.allocator.free(item.label);
+        item.label = label;
+    }
+    zx.client.rerender();
+}
+
+fn clear(_: *zx.client.Event) void {
+    freeAll();
+    zx.client.rerender();
+}
+
+fn swap(_: *zx.client.Event) void {
+    if (items.items.len > 998) {
+        std.mem.swap(Item, &items.items[1], &items.items[998]);
+        zx.client.rerender();
+    }
+}
+
+fn select(e: *zx.client.Event.Stateful) void {
+    selected = e.state(u32).get();
+    zx.client.rerender();
+}
+
+fn remove(e: *zx.client.Event.Stateful) void {
+    const id = e.state(u32).get();
+    for (items.items, 0..) |item, i| if (item.id == id) {
+        zx.allocator.free(items.orderedRemove(i).label);
+        break;
+    };
+    zx.client.rerender();
+}
+
+const std = @import("std");
+const zx = @import("zx");

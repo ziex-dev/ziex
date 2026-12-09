@@ -1,4 +1,4 @@
-import { type WasmAllocRef, textDecoder, textEncoder, writeBytesOut, writeJsonOut } from "../wasm/core";
+import { type WasmAllocRef, textDecoder, textEncoder, writeBytesOut, writeJsonOut } from "../wasm/mem";
 import type { Handlers } from "./host";
 
 /** No such binding or method on `env`. */

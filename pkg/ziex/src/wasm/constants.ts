@@ -37,7 +37,7 @@ export const DomOp_HydrateExit = 20;
 /** Header flag: more records follow in this render. */
 export const DOM_CMD_FLAG_MORE = 1;
 
-// --- Host→guest `__zx_cb` type ids (must match `HostMsg` in src/runtime/wasm/host.zig) ---
+// --- Host→guest `__zx_cb` type ids (must match `Message` in src/runtime/wasm/host.zig) ---
 export const CallbackType_Event = 0;
 export const CallbackType_FetchSuccess = 1;
 export const CallbackType_FetchError = 2;

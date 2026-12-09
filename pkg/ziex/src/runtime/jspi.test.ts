@@ -34,7 +34,13 @@ async function setup() {
     const plain = gate.suspending((id: number) => id);
     const { instance } = await WebAssembly.instantiate(wasm as BufferSource, { env: { wait, fail, plain } });
     const ex = instance.exports as Record<string, any>;
-    gate.attach(ex.__stack_pointer, ex.alloc);
+    // Regions handed out and not yet freed.
+    let regions = 0;
+    gate.attach(
+        ex.__stack_pointer,
+        (size: number) => (regions++, ex.alloc(size)),
+        (ptr: number, size: number) => (regions--, ex.free(ptr, size)),
+    );
     const settle = () => new Promise((r) => setTimeout(r, 5));
     const release = async (id: number) => {
         await settle();
@@ -49,6 +55,8 @@ async function setup() {
         scribbleTracked: gate.promising(ex.scribble) as () => Promise<unknown>,
         scribble: ex.scribble as () => void,
         sp: () => ex.__stack_pointer.value as number,
+        regions: () => regions,
+        pages: () => (ex.memory.buffer as ArrayBuffer).byteLength >>> 16,
         release,
         // Several promises settle in the same tick.
         releaseTogether: async (...ids: number[]) => {
@@ -164,4 +172,39 @@ test("gate > a call that never suspends leaves the stack pointer at the top", { 
     assert.equal(w.sp(), top); // checked before its promise settles
     await pending;
     assert.equal(w.sp(), top);
+});
+
+test("gate > back-to-back calls that never suspend all run on the main stack", { skip }, async () => {
+    const w = await setup();
+    // A burst in one task: each starts before the previous one's promise settles.
+    const calls = Array.from({ length: 64 }, () => w.scribbleTracked());
+    assert.equal(w.regions(), 0);
+    await Promise.all(calls);
+    assert.equal(w.regions(), 0);
+});
+
+test("gate > a region is freed when its call finishes", { skip }, async () => {
+    const w = await setup();
+    const a = w.run(1); // holds the main stack
+    const b = w.run(2);
+    assert.equal(w.regions(), 1);
+    await w.release(2);
+    assert.equal(await b, 0);
+    assert.equal(w.regions(), 0);
+    await w.release(1);
+    assert.equal(await a, 0);
+});
+
+test("gate > overlapping suspends don't grow memory without bound", { skip }, async () => {
+    const w = await setup();
+    const round = async (base: number) => {
+        const calls = [w.run(base), w.run(base + 1), w.run(base + 2)];
+        await w.releaseTogether(base, base + 1, base + 2);
+        assert.deepEqual(await Promise.all(calls), [0, 0, 0]);
+    };
+    await round(10);
+    const pages = w.pages();
+    for (let i = 1; i <= 16; i++) await round(10 + i * 10);
+    assert.equal(w.regions(), 0);
+    assert.equal(w.pages(), pages);
 });

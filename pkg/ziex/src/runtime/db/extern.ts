@@ -1,4 +1,4 @@
-import { type WasmAllocRef, writeBytesOut } from "../../wasm/core";
+import { type WasmAllocRef, writeBytesOut } from "../../wasm/mem";
 import { Suspending } from "../jspi";
 import type { Handlers } from "../host";
 import {

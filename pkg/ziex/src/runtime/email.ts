@@ -1,4 +1,4 @@
-import { type WasmAllocRef, textDecoder, writeBytesOut } from "../wasm/core";
+import { type WasmAllocRef, textDecoder, writeBytesOut } from "../wasm/mem";
 import type { Handlers } from "./host";
 import { type Scalar, decodeRows, encodeArgsList } from "./wire";
 

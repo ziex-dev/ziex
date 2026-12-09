@@ -23,8 +23,8 @@ const MAX_CPU_MS = process.env.EDGE_BENCH_MAX_CPU_MS ? Number(process.env.EDGE_B
 // Debug builds carry more static data (5.1 MiB measured)
 const MAX_INITIAL_MEMORY_BYTES = (optimize === 'debug' ? 8 : 4) * 1024 * 1024;
 
-const siteOut = join(__dirname, '../../../../site/zig-out');
-const runner = join(__dirname, '../../helpers/edge-runner.mjs');
+const siteOut = join(import.meta.dirname, '../../../../site/zig-out');
+const runner = join(import.meta.dirname, '../../helpers/edge-runner.mjs');
 
 const pages: Record<string, { status: number; marker: string }> = {
   '/': { status: 200, marker: 'hero-title-main' },

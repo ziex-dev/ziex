@@ -1,4 +1,4 @@
-import { writeBytesOut, type WasmAllocRef } from "../wasm/core";
+import { writeBytesOut, type WasmAllocRef } from "../wasm/mem";
 import { ZxBridgeCore, wrapPromisingExport } from "../wasm/core";
 import { createFsHandlers, mountFs } from "./io/fs";
 import { hasJspi } from "./jspi";

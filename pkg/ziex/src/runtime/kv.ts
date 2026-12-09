@@ -1,4 +1,4 @@
-export type { WasmAllocRef } from "../wasm/core";
+export type { WasmAllocRef } from "../wasm/mem";
 export { createKvHandlers } from "./kv/extern";
 export { hasJspi } from "./jspi";
 
