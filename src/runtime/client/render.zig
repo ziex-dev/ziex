@@ -13,7 +13,7 @@ const EventType = @import("event_type.zig").EventType;
 
 const is_wasm = zx.platform.role == .client;
 
-pub const RenderOptions = struct {
+pub const Options = struct {
     base_path: ?[]const u8 = base_path,
     /// Append created nodes here (fragment children have no DOM parent of their own).
     dom_parent_id: ?u64 = null,
@@ -37,7 +37,7 @@ pub fn applyPatches(
     allocator: zx.Allocator,
     client: anytype, // *Client
     patches: []const Patch,
-    options: RenderOptions,
+    options: Options,
 ) !void {
     dom_parent_cache = null;
     defer dom_parent_cache = null;
@@ -305,7 +305,7 @@ pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.clien
 /// Returns the root id, or null for a fragment root, whose children are appended
 /// to `options.dom_parent_id` (if any) like any other created node.
 /// With `options.hydrate`, nodes come from the hydration cursor instead.
-pub fn createPlatformNodes(allocator: zx.Allocator, vnode: *VNode, client: anytype, options: RenderOptions) anyerror!?u64 {
+pub fn createPlatformNodes(allocator: zx.Allocator, vnode: *VNode, client: anytype, options: Options) anyerror!?u64 {
     if (!is_wasm) return vnode.id;
 
     switch (vnode.component) {
@@ -348,7 +348,7 @@ fn newElement(tag: zx.Element.Tag, name: []const u8, vnode_id: u64, hydrate: boo
     }
 }
 
-fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: zx.Element, options: RenderOptions) !void {
+fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: zx.Element, options: Options) !void {
     const base = options.base_path;
     const tag: zx.Element.Tag, const name: []const u8 = if (elem.tag != .custom)
         .{ elem.tag, "" }
@@ -369,7 +369,7 @@ fn createElement(allocator: zx.Allocator, client: anytype, vnode: *VNode, elem: 
 
     if (options.hydrate) dom_cmd.hydrateEnter(vnode.id);
     defer if (options.hydrate) dom_cmd.hydrateExit();
-    const child_options: RenderOptions = if (options.hydrate)
+    const child_options: Options = if (options.hydrate)
         .{ .base_path = base, .hydrate = true }
     else
         .{ .base_path = base, .dom_parent_id = vnode.id };

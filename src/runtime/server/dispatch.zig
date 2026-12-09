@@ -5,7 +5,7 @@ const handlers = @import("handlers.zig");
 const Constants = zx.EventHandler.Constants;
 const Raw = zx.util.zxon.Raw;
 
-pub const DispatchResult = union(enum) {
+pub const Result = union(enum) {
     /// Not a server action or event request - continue normal handling.
     not_triggered,
     /// Handler was invoked successfully. `body` holds the changed states, null if none.
@@ -26,8 +26,8 @@ pub fn dispatch(
     response: zx.server.Response,
     allocator: std.mem.Allocator,
     arena: std.mem.Allocator,
-    pagectx: zx.PageContext,
-) !DispatchResult {
+    pagectx: zx.Page,
+) !Result {
     const id = handlerId(request) orelse return .not_triggered;
     const is_progressive = request.headers.has(Constants.handler_id);
     const key = handlers.parseId(id) orelse return if (is_progressive) .stale else .stale_native;

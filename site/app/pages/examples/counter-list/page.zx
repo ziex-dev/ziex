@@ -1,7 +1,7 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     const starts = [_]i32{ 0, 10, 20 };
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Counter List">The same counter rendered three times, each keeping its own count.</Header>
             {for (starts) |start| (
                 <Counter @client initial={start} />

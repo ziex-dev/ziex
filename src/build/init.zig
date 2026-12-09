@@ -3,13 +3,13 @@ const html_util = @import("../util/html.zig");
 const build_zig = @import("../../build.zig");
 const CliConstant = @import("../cli/shared/constant.zig");
 const WorkerName = @import("../runtime/core/Worker/name.zig");
-pub const InitOptions = @import("init/InitOptions.zig");
-pub const BuildConfig = @import("init/BuildConfig.zig");
+pub const Options = @import("init/Options.zig");
+pub const Config = @import("init/Config.zig");
 
 const LazyPath = std.Build.LazyPath;
 const AddElementOptions = @import("../Build.zig").AddElementOptions;
 
-pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !Build {
+pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Build {
     const target = exe.root_module.resolved_target;
     const optimize = exe.root_module.optimize;
     const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding, .abi = .none });
@@ -41,8 +41,8 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
     const ziex_version = try std.SemanticVersion.parse(build_zon.version);
     const is_pre_release = ziex_version.pre != null;
 
-    const client = if (options.app) |app| app.client else InitOptions.ClientOptions.default;
-    const features = if (options.app) |app| app.features else InitOptions.AppOptions.FeatureOptions.default;
+    const client = if (options.app) |app| app.client else Options.ClientOptions.default;
+    const features = if (options.app) |app| app.features else Options.AppOptions.FeatureOptions.default;
 
     // Prefer a matching `zx` on PATH so we don't compile the CLI from source on
     // every app build. `.cli.build = .enabled` (or no usable PATH `zx`) forces a
@@ -870,9 +870,9 @@ const Resolved = struct {
     site_path: LazyPath,
     base_path: ?[]const u8,
     cli_path: ?LazyPath,
-    steps: InitOptions.CliOptions.Steps,
-    features: InitOptions.AppOptions.FeatureOptions = .default,
-    client: InitOptions.ClientOptions,
+    steps: Options.CliOptions.Steps,
+    features: Options.AppOptions.FeatureOptions = .default,
+    client: Options.ClientOptions,
     static_path: ?LazyPath,
     /// Root of the JS bindings package (`pkg/ziex` prebuilt or esbuild output when `bindings.build` is set).
     ziex_js_root: LazyPath,
@@ -888,19 +888,19 @@ const AppOptsParams = struct {
     server_address: ?[]const u8,
     cli_command: []const u8,
     enable_httpz: bool,
-    features: InitOptions.AppOptions.FeatureOptions,
+    features: Options.AppOptions.FeatureOptions,
     omit_prerendered: bool = false,
     server_wasi_stdio: bool = false,
 };
 
 /// Reads `-Dziex-config`, which the zx CLI sets; a plain `zig build` uses the defaults.
-fn buildConfig(b: *std.Build) BuildConfig {
-    const source = b.option([]const u8, BuildConfig.option_name, "Ziex settings as ZON, set by the zx CLI (`zig build zx -- <command>`)") orelse return .{};
+fn buildConfig(b: *std.Build) Config {
+    const source = b.option([]const u8, Config.option_name, "Ziex settings as ZON, set by the zx CLI (`zig build zx -- <command>`)") orelse return .{};
     var diagnostics: std.zon.parse.Diagnostics = undefined;
-    return BuildConfig.parse(b.allocator, source, &diagnostics) catch |err| {
+    return Config.parse(b.allocator, source, &diagnostics) catch |err| {
         switch (err) {
-            error.ParseZon => diagnostics.log("-D" ++ BuildConfig.option_name),
-            else => std.log.err("-D" ++ BuildConfig.option_name ++ ": {t}", .{err}),
+            error.ParseZon => diagnostics.log("-D" ++ Config.option_name),
+            else => std.log.err("-D" ++ Config.option_name ++ ": {t}", .{err}),
         }
         std.process.exit(1);
     };
@@ -922,16 +922,16 @@ fn addAppOpts(b: *std.Build, params: AppOptsParams) *std.Build.Step.Options {
     app_opts.addOption(bool, "feat_kv_server", if (params.features.kv) |k| k.server != null else false);
     app_opts.addOption(bool, "feat_kv_client", if (params.features.kv) |k| k.client != null else false);
     app_opts.addOption(bool, "feat_cache_server", if (params.features.cache) |c| c.server != null else false);
-    const ai: InitOptions.AppOptions.FeatureOptions.AiOptions.AiServerOptions = if (params.features.ai) |a| a.server orelse .{} else .{};
+    const ai: Options.AppOptions.FeatureOptions.AiOptions.AiServerOptions = if (params.features.ai) |a| a.server orelse .{} else .{};
     app_opts.addOption(bool, "feat_ai_server", if (params.features.ai) |a| a.server != null else false);
     app_opts.addOption([]const u8, "ai_provider", @tagName(ai.provider));
-    const flag: InitOptions.AppOptions.FeatureOptions.FlagOptions.FlagServerOptions = if (params.features.flag) |f| f.server orelse .{} else .{};
+    const flag: Options.AppOptions.FeatureOptions.FlagOptions.FlagServerOptions = if (params.features.flag) |f| f.server orelse .{} else .{};
     app_opts.addOption(bool, "feat_flag_server", if (params.features.flag) |f| f.server != null else false);
     app_opts.addOption([]const u8, "flag_provider", @tagName(flag.provider));
-    const email: InitOptions.AppOptions.FeatureOptions.EmailOptions.EmailServerOptions = if (params.features.email) |e| e.server orelse .{} else .{};
+    const email: Options.AppOptions.FeatureOptions.EmailOptions.EmailServerOptions = if (params.features.email) |e| e.server orelse .{} else .{};
     app_opts.addOption(bool, "feat_email_server", if (params.features.email) |e| e.server != null else false);
     app_opts.addOption([]const u8, "email_provider", @tagName(email.provider));
-    const bucket: InitOptions.AppOptions.FeatureOptions.BucketOptions.BucketServerOptions = if (params.features.bucket) |o| o.server orelse .{} else .{};
+    const bucket: Options.AppOptions.FeatureOptions.BucketOptions.BucketServerOptions = if (params.features.bucket) |o| o.server orelse .{} else .{};
     app_opts.addOption(bool, "feat_bucket_server", if (params.features.bucket) |o| o.server != null else false);
     app_opts.addOption(?[]const u8, "bucket_provider", if (bucket.provider) |p| @tagName(p) else null);
     return app_opts;

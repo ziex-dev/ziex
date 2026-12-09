@@ -1,9 +1,9 @@
 // The playground UI. Builds and the language server run in workers (`worker.zig`,
 // `tools/worker.zig`); the editor is CodeMirror (`editor/editor.ts`).
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena} class="pg-ide" id="playground-ide">
+        <div @allocator={page.arena} class="pg-ide" id="playground-ide">
             <style @escaping={.none}>
                 {@embedFile("../../assets/playground.css")}
             </style>
@@ -14,7 +14,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     if (zx.platform.role == .client) startOnce();
     // Until the client knows which files to show (persisted, shared or default), render
     // only what every visit has, so the page doesn't flash the default template.
@@ -22,7 +22,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
     const active: File = if (files.len > 0) files[@min(model.active, files.len - 1)] else .{ .name = "", .content = "" };
 
     return (
-        <div @allocator={ctx.allocator} class="pg-ide-root">
+        <div @{allocator} class="pg-ide-root">
             <nav class="pg-nav">
                 <div class="pg-nav-left">
                     <a href="/" class="pg-nav-logo">Ziex</a>
@@ -38,7 +38,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                         disabled={!model.ready or model.running}
                         title="Run (Ctrl+Enter)"
                         aria-label="Run"
-                        onclick={ctx.bind(onRun)}
+                        onclick={hooks.bind(onRun)}
                     >{if (model.running) (<span class="pg-spinner" aria-hidden="true"></span>) else "Run"}</button>
                     <button
                         type="button"
@@ -47,7 +47,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                         disabled={!model.ready or model.sharing}
                         title="Copy a link to this code"
                         aria-label="Share"
-                        onclick={ctx.bind(onShare)}
+                        onclick={hooks.bind(onShare)}
                     >
                         {if (model.sharing) (
                             <span class="pg-spinner" aria-hidden="true"></span>
@@ -63,22 +63,22 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
 
             <div class="pg-ide-body" id="pg-ide-body">
                 <div class="pg-editor" id="pg-editor">
-                    <div class="pg-tabs" id="pg-tabs" onwheel={ctx.bind(onTabsWheel)}>
+                    <div class="pg-tabs" id="pg-tabs" onwheel={hooks.bind(onTabsWheel)}>
                         {for (files, 0..) |f, i| (
                             <button
                                 type="button"
                                 class={tabClass(i, f)}
                                 value={i}
                                 title={if (f.readonly) "Read-only library source" else "Double-click to rename"}
-                                onclick={ctx.bind(onTab)}
-                                ondblclick={ctx.bind(onRenameTab)}
+                                onclick={hooks.bind(onTab)}
+                                ondblclick={hooks.bind(onRenameTab)}
                             >
-                                <span class={fileClass(f.name)} aria-hidden="true">{fileIcon(ctx.allocator, f.name)}</span>
+                                <span class={fileClass(f.name)} aria-hidden="true">{fileIcon(allocator, f.name)}</span>
                                 {f.name}
                                 <span class={if (f.dirty) "pg-tab-close is-dirty" else "pg-tab-close"} data-close="true" title={if (f.dirty) "Unsaved changes" else "Close"} aria-label="Close tab">×</span>
                             </button>
                         )}
-                        <button type="button" class="pg-tab-add" aria-label="Add new file" title="New file" onclick={ctx.bind(onAddFile)}>+</button>
+                        <button type="button" class="pg-tab-add" aria-label="Add new file" title="New file" onclick={hooks.bind(onAddFile)}>+</button>
                     </div>
                     <div class="pg-code" id="pg-code-area">
                         // Server-rendered code, until the editor mounts in its place.
@@ -86,7 +86,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                     </div>
                     {if (model.settings_open) (
                         <div class="pg-settings-panel" id="pg-settings-panel">
-                            <div class="pg-terminal-header" title="Close settings" onclick={ctx.bind(onSettings)}>
+                            <div class="pg-terminal-header" title="Close settings" onclick={hooks.bind(onSettings)}>
                                 <div class="pg-terminal-title">
                                     <span class="pg-panel-tab pg-panel-tab--active">Settings</span>
                                 </div>
@@ -100,7 +100,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                         Persistent mode
                                         <small>Keep files, requests and output across reloads</small>
                                     </span>
-                                    <input type="checkbox" checked={model.settings.persist} onchange={ctx.bind(onPersist)} />
+                                    <input type="checkbox" checked={model.settings.persist} onchange={hooks.bind(onPersist)} />
                                 </label>
                                 // A div, not a label: a label would hand clicks on its text to the select.
                                 <div class={if (model.settings.persist) "pg-settings-row" else "pg-settings-row is-disabled"}>
@@ -113,11 +113,11 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                             class="pg-settings-select"
                                             aria-label="Auto save delay"
                                             disabled={!model.settings.persist or !model.settings.auto_save}
-                                            onchange={ctx.bind(onAutoSaveDelay)}
+                                            onchange={hooks.bind(onAutoSaveDelay)}
                                         >
                                             {for (auto_save_delays) |d| (<option value={d.ms} selected={d.ms == model.settings.auto_save_ms}>{d.label}</option>)}
                                         </select>
-                                        <input type="checkbox" id="pg-auto-save" checked={model.settings.auto_save} disabled={!model.settings.persist} onchange={ctx.bind(onAutoSave)} />
+                                        <input type="checkbox" id="pg-auto-save" checked={model.settings.auto_save} disabled={!model.settings.persist} onchange={hooks.bind(onAutoSave)} />
                                     </div>
                                 </div>
                                 <label class="pg-settings-row">
@@ -125,25 +125,25 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                         Format on save
                                         <small>Format .zx and .zig files on Ctrl/⌘+S</small>
                                     </span>
-                                    <input type="checkbox" checked={model.settings.format_on_save} onchange={ctx.bind(onFormatOnSave)} />
+                                    <input type="checkbox" checked={model.settings.format_on_save} onchange={hooks.bind(onFormatOnSave)} />
                                 </label>
                                 <label class="pg-settings-row">
                                     <span class="pg-settings-label">
                                         Run on save
                                         <small>Run the project on Ctrl/⌘+S</small>
                                     </span>
-                                    <input type="checkbox" checked={model.settings.run_on_save} onchange={ctx.bind(onRunOnSave)} />
+                                    <input type="checkbox" checked={model.settings.run_on_save} onchange={hooks.bind(onRunOnSave)} />
                                 </label>
                                 <label class="pg-settings-row">
                                     <span class="pg-settings-label">
                                         Show transpiled Zig
                                         <small>Add a Zig button to the preview for the open .zx file</small>
                                     </span>
-                                    <input type="checkbox" checked={model.settings.show_zig} onchange={ctx.bind(onShowZig)} />
+                                    <input type="checkbox" checked={model.settings.show_zig} onchange={hooks.bind(onShowZig)} />
                                 </label>
                                 <div class="pg-settings-actions">
-                                    <button type="button" class="pg-settings-action" onclick={ctx.bind(onResetTemplate)}>Reset template</button>
-                                    <button type="button" class="pg-settings-action pg-settings-action--danger" onclick={ctx.bind(onClearCache)}>Clear compiler cache</button>
+                                    <button type="button" class="pg-settings-action" onclick={hooks.bind(onResetTemplate)}>Reset template</button>
+                                    <button type="button" class="pg-settings-action pg-settings-action--danger" onclick={hooks.bind(onClearCache)}>Clear compiler cache</button>
                                 </div>
                             </div>
                         </div>
@@ -160,11 +160,11 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                         aria-label="Select template"
                                         aria-haspopup="listbox"
                                         aria-expanded={if (model.menu == .templates) "true" else "false"}
-                                        onclick={ctx.bind(onTemplateMenu)}
+                                        onclick={hooks.bind(onTemplateMenu)}
                                     >{templateLabel()}</button>
                                     {if (model.menu == .templates) (
                                         <div class="pg-template-list" role="listbox" aria-label="Projects and templates">
-                                            <button type="button" class="pg-template-option pg-template-new" onclick={ctx.bind(onNewProject)}>New project…</button>
+                                            <button type="button" class="pg-template-option pg-template-new" onclick={hooks.bind(onNewProject)}>New project…</button>
                                             {for (userProjects()) |id| (
                                                 <button
                                                     type="button"
@@ -172,7 +172,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                                     class="pg-template-option"
                                                     aria-selected={if (std.mem.eql(u8, id, model.template)) "true" else "false"}
                                                     value={id}
-                                                    onclick={ctx.bind(onTemplate)}
+                                                    onclick={hooks.bind(onTemplate)}
                                                 >{id}</button>
                                             )}
                                             {for (templateList()) |t| (
@@ -182,7 +182,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                                     class="pg-template-option"
                                                     aria-selected={if (std.mem.eql(u8, t.id, model.template)) "true" else "false"}
                                                     value={t.id}
-                                                    onclick={ctx.bind(onTemplate)}
+                                                    onclick={hooks.bind(onTemplate)}
                                                 >{t.label}</button>
                                             )}
                                             {if (model.has_shared) (
@@ -192,7 +192,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                                     class="pg-template-option"
                                                     aria-selected={if (std.mem.eql(u8, shared_id, model.template)) "true" else "false"}
                                                     value={shared_id}
-                                                    onclick={ctx.bind(onTemplate)}
+                                                    onclick={hooks.bind(onTemplate)}
                                                 >Shared link</button>
                                             )}
                                         </div>
@@ -209,7 +209,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                 disabled={!model.ready or model.formatting}
                                 title="Format file (Shift+Alt+F)"
                                 aria-label="Format file"
-                                onclick={ctx.bind(onFormat)}
+                                onclick={hooks.bind(onFormat)}
                             >
                                 <FormatIcon />
                             </button>
@@ -220,7 +220,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                 aria-label="Playground settings"
                                 aria-expanded={if (model.settings_open) "true" else "false"}
                                 aria-controls="pg-settings-panel"
-                                onclick={ctx.bind(onSettings)}
+                                onclick={hooks.bind(onSettings)}
                             >
                                 {if (model.settings_open) (<CloseIcon />) else (<GearIcon />)}
                             </button>
@@ -228,23 +228,23 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                     </div>
                 </div>
 
-                <div class="pg-splitter" id="pg-splitter" onpointerdown={ctx.bind(onSplitStart)} onpointermove={ctx.bind(onSplitMove)} onpointerup={ctx.bind(onSplitEnd)}></div>
+                <div class="pg-splitter" id="pg-splitter" onpointerdown={hooks.bind(onSplitStart)} onpointermove={hooks.bind(onSplitMove)} onpointerup={hooks.bind(onSplitEnd)}></div>
 
                 <div class="pg-preview" id="pg-preview">
                     <div class="pg-browser">
                         <div class="pg-browser-toolbar">
                             {if (model.http) (
-                                <select class="pg-http-method" aria-label="Method" onchange={ctx.bind(onMethod)}>
+                                <select class="pg-http-method" aria-label="Method" onchange={hooks.bind(onMethod)}>
                                     {for (methods) |m| (<option value={m} selected={std.mem.eql(u8, m, model.method)}>{m}</option>)}
                                 </select>
                             ) else (
                                 <div class="pg-browser-nav">
-                                    <button class="pg-browser-nav-btn" type="button" aria-label="Back" title="Back" disabled={model.history_at == 0 or model.running} onclick={ctx.bind(onBack)}><BackIcon /></button>
-                                    <button class="pg-browser-nav-btn" type="button" aria-label="Forward" title="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={ctx.bind(onForward)}><ForwardIcon /></button>
-                                    <button class="pg-browser-nav-btn" type="button" aria-label="Reload" title="Reload" disabled={!model.ready or model.running} onclick={ctx.bind(onRefresh)}><ReloadIcon /></button>
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Back" title="Back" disabled={model.history_at == 0 or model.running} onclick={hooks.bind(onBack)}><BackIcon /></button>
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Forward" title="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={hooks.bind(onForward)}><ForwardIcon /></button>
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Reload" title="Reload" disabled={!model.ready or model.running} onclick={hooks.bind(onRefresh)}><ReloadIcon /></button>
                                 </div>
                             )}
-                            <form class="pg-browser-url" onsubmit={ctx.bind(onUrlSubmit)}>
+                            <form class="pg-browser-url" onsubmit={hooks.bind(onUrlSubmit)}>
                                 <span class="pg-browser-url-lock" aria-hidden="true"></span>
                                 <input
                                     class="pg-browser-url-text"
@@ -257,14 +257,14 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                 />
                             </form>
                             {if (model.http) (
-                                <button class="pg-http-send" type="button" disabled={!model.ready or model.running} onclick={ctx.bind(onRun)}>Send</button>
+                                <button class="pg-http-send" type="button" disabled={!model.ready or model.running} onclick={hooks.bind(onRun)}>Send</button>
                             )}
                             <button
                                 class="pg-http-toggle"
                                 type="button"
                                 aria-pressed={if (model.http) "true" else "false"}
                                 title="HTTP mode: send any method, headers and body, and see the raw response"
-                                onclick={ctx.bind(onToggleHttp)}
+                                onclick={hooks.bind(onToggleHttp)}
                             >HTTP</button>
                             {if (model.settings.show_zig) (
                                 <button
@@ -272,14 +272,14 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                     type="button"
                                     aria-pressed={if (model.zig_view) "true" else "false"}
                                     title="Show the Zig the open .zx file transpiles to"
-                                    onclick={ctx.bind(onToggleZigView)}
+                                    onclick={hooks.bind(onToggleZigView)}
                                 >Zig</button>
                             )}
                         </div>
                         {if (model.http) (
                             <div class="pg-http-request">
-                                <textarea class="pg-http-field" placeholder="Headers, one per line: Name: value" spellcheck="false" oninput={ctx.bind(onRequestHeaders)}>{model.request_headers}</textarea>
-                                <textarea class="pg-http-field" placeholder="Body" spellcheck="false" oninput={ctx.bind(onRequestBody)}>{model.request_body}</textarea>
+                                <textarea class="pg-http-field" placeholder="Headers, one per line: Name: value" spellcheck="false" oninput={hooks.bind(onRequestHeaders)}>{model.request_headers}</textarea>
+                                <textarea class="pg-http-field" placeholder="Body" spellcheck="false" oninput={hooks.bind(onRequestBody)}>{model.request_body}</textarea>
                             </div>
                         )}
                         <div class="pg-browser-viewport">
@@ -287,7 +287,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                                 .html => (<iframe key={model.run_id} class="pg-frame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms" srcdoc={model.preview.body}></iframe>),
                                 .text => (
                                     <div class="pg-browser-response">
-                                        <div class="pg-browser-response-head">{responseHead(ctx.allocator)}</div>
+                                        <div class="pg-browser-response-head">{responseHead(allocator)}</div>
                                         {if (model.http and model.preview.headers.len > 0) (<pre class="pg-browser-response-headers">{model.preview.headers}</pre>)}
                                         <div class="pg-browser-response-body" id="pg-response"></div>
                                     </div>
@@ -308,21 +308,21 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
                     </div>
 
                     {if (model.panel_open) (
-                        <div class="pg-hsplitter" aria-hidden="true" onpointerdown={ctx.bind(onPanelResizeStart)} onpointermove={ctx.bind(onPanelResize)} onpointerup={ctx.bind(onPanelResizeEnd)}></div>
+                        <div class="pg-hsplitter" aria-hidden="true" onpointerdown={hooks.bind(onPanelResizeStart)} onpointermove={hooks.bind(onPanelResize)} onpointerup={hooks.bind(onPanelResizeEnd)}></div>
                     )}
-                    <div class={if (model.panel_open) "pg-terminal" else "pg-terminal collapsed"} id="pg-terminal" style={panelStyle(ctx.allocator)}>
-                        <div class="pg-terminal-header" title="Show/Hide terminal" onclick={ctx.bind(onTogglePanel)}>
+                    <div class={if (model.panel_open) "pg-terminal" else "pg-terminal collapsed"} id="pg-terminal" style={panelStyle(allocator)}>
+                        <div class="pg-terminal-header" title="Show/Hide terminal" onclick={hooks.bind(onTogglePanel)}>
                             <div class="pg-terminal-title">
                                 <span class={if (model.failed) "pg-terminal-title-dot is-error" else "pg-terminal-title-dot"}></span>
                                 <span class="pg-panel-tab pg-panel-tab--active">Terminal</span>
                             </div>
                             <div class="pg-terminal-actions">
                                 <button type="button" class="pg-terminal-action-btn" aria-label="Toggle panel" title="Show/Hide">{if (model.panel_open) "▼" else "▲"}</button>
-                                <button type="button" class="pg-terminal-action-btn" aria-label="Clear" title="Clear" onclick={ctx.bind(onClearLog)}>⌫</button>
+                                <button type="button" class="pg-terminal-action-btn" aria-label="Clear" title="Clear" onclick={hooks.bind(onClearLog)}>⌫</button>
                             </div>
                         </div>
                         {if (model.panel_open) (
-                            <pre role="log" aria-label="Terminal" class="pg-terminal-body pg-terminal-text">{for (terminalSpans(ctx.allocator)) |span| (<span class={span.class}>{span.text}</span>)}</pre>
+                            <pre role="log" aria-label="Terminal" class="pg-terminal-body pg-terminal-text">{for (terminalSpans(allocator)) |span| (<span class={span.class}>{span.text}</span>)}</pre>
                         )}
                     </div>
                 </div>
@@ -333,7 +333,7 @@ pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
 
 fn FormatIcon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
             <path d="M3 4.75A.75.75 0 0 1 3.75 4h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 4.75ZM3 9.75A.75.75 0 0 1 3.75 9h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 3 9.75ZM3 14.75a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1-.75-.75Z"/>
             <path d="M15.28 9.22a.75.75 0 0 1 1.06 0l2.22 2.22a.75.75 0 1 1-1.06 1.06l-.94-.94V16.5a.75.75 0 0 1-1.5 0v-4.94l-.94.94a.75.75 0 1 1-1.06-1.06l2.22-2.22Z"/>
         </svg>
@@ -342,7 +342,7 @@ fn FormatIcon(allocator: zx.Allocator) zx.Component {
 
 fn BackIcon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5" /><path d="m12 19-7-7 7-7" />
         </svg>
     );
@@ -350,7 +350,7 @@ fn BackIcon(allocator: zx.Allocator) zx.Component {
 
 fn ForwardIcon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
         </svg>
     );
@@ -358,7 +358,7 @@ fn ForwardIcon(allocator: zx.Allocator) zx.Component {
 
 fn ReloadIcon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
         </svg>
     );
@@ -366,7 +366,7 @@ fn ReloadIcon(allocator: zx.Allocator) zx.Component {
 
 fn CheckIcon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
             <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/>
         </svg>
     );
@@ -374,7 +374,7 @@ fn CheckIcon(allocator: zx.Allocator) zx.Component {
 
 fn GearIcon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
             <path fill-rule="evenodd" d="M7.84 1.804A1 1 0 0 1 8.82 1h2.36a1 1 0 0 1 .98.804l.331 1.652a6.993 6.993 0 0 1 1.929 1.115l1.598-.54a1 1 0 0 1 1.186.447l1.18 2.044a1 1 0 0 1-.205 1.251l-1.267 1.113a7.047 7.047 0 0 1 0 2.228l1.267 1.113a1 1 0 0 1 .206 1.25l-1.18 2.045a1 1 0 0 1-1.187.447l-1.598-.54a6.993 6.993 0 0 1-1.929 1.115l-.33 1.652a1 1 0 0 1-.98.804H8.82a1 1 0 0 1-.98-.804l-.331-1.652a6.993 6.993 0 0 1-1.929-1.115l-1.598.54a1 1 0 0 1-1.186-.447l-1.18-2.044a1 1 0 0 1 .205-1.251l1.267-1.114a7.05 7.05 0 0 1 0-2.227L1.821 7.773a1 1 0 0 1-.206-1.25l1.18-2.045a1 1 0 0 1 1.187-.447l1.598.54A6.993 6.993 0 0 1 7.51 3.456l.33-1.652ZM10 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clip-rule="evenodd"/>
         </svg>
     );
@@ -382,7 +382,7 @@ fn GearIcon(allocator: zx.Allocator) zx.Component {
 
 fn CloseIcon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
             <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/>
         </svg>
     );
@@ -1147,7 +1147,7 @@ fn starterFor(name: []const u8) []const u8 {
 }
 
 const starter_page =
-    \\pub fn Page(ctx: zx.PageContext) zx.Component {
+    \\pub fn Page(ctx: zx.Page) zx.Component {
     \\    return (
     \\        <main @allocator={ctx.arena}>
     \\            <h1>New page</h1>
@@ -1160,7 +1160,7 @@ const starter_page =
 ;
 
 const starter_layout =
-    \\pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+    \\pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
     \\    return (
     \\        <section @allocator={ctx.arena}>
     \\            {children}
@@ -1173,7 +1173,7 @@ const starter_layout =
 ;
 
 const starter_route =
-    \\pub fn GET(ctx: zx.RouteContext) !void {
+    \\pub fn GET(ctx: zx.Route) !void {
     \\    try ctx.response.json(.{ .status = "ok" }, .{});
     \\}
     \\
@@ -1183,7 +1183,7 @@ const starter_route =
 
 const starter_component =
     \\pub fn Component(allocator: zx.Allocator) zx.Component {
-    \\    return (<p @allocator={allocator}>Hello</p>);
+    \\    return (<p @{allocator}>Hello</p>);
     \\}
     \\
     \\const zx = @import("zx");

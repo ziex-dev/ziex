@@ -3,7 +3,7 @@ pub fn QuickExample(allocator: zx.Allocator) zx.Component {
     const chars = "Hello, Ziex Dev!";
     var i: usize = 0;
     return (
-        <div @allocator={allocator} class="example-test-list">
+        <div @{allocator} class="example-test-list">
             <section class="example-test">
                 {if (is_loading) (<h1>Loading...</h1>) else (<h1>Loaded</h1>)}
             </section>
@@ -27,7 +27,7 @@ pub fn QuickExample(allocator: zx.Allocator) zx.Component {
 
 fn Profile(allocator: zx.Allocator, user: User) zx.Component {
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <h1>{user.name}</h1>
             <p>{user.age}</p>
             {switch (user.role) {

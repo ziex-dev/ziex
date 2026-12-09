@@ -4,7 +4,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     const user_name = "Alice";
 
     return (
-        <main @allocator={allocator}>
+        <main @{allocator}>
             <h2>Dynamic Attributes</h2>
             <button class={if (is_dark) "btn-dark" else "btn-light"}>
                 Click Me

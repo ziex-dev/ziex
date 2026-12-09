@@ -25,13 +25,13 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 
 /// Error union of optional - !?Component
 const MaybeProps = struct { show: bool };
-pub fn MaybeContent(ctx: *zx.ComponentContext(MaybeProps)) !?zx.Component {
-    if (!ctx.props.show) return null;
-    var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn MaybeContent(allocator: zx.Allocator, props: MaybeProps) !?zx.Component {
+    if (!props.show) return null;
+    var _zx = @import("zx").x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(
         .div,
         .{
-            .allocator = ctx.allocator,
+            .allocator = allocator,
             .children = _zx.chs(.{
                 _zx.txt("Shown Content"),
             }),

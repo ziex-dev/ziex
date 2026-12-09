@@ -6,7 +6,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     };
 
     return (
-        <main @allocator={allocator}>
+        <main @{allocator}>
             <h2>Team Members</h2>
             <ul>
                 {for (users) |user| (

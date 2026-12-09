@@ -7,7 +7,7 @@ const navigation = @import("../navigation.zig");
 
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
-const Speculative = zx.PageOptions.Navigation.Speculative;
+const Speculative = zx.Page.Options.Navigation.Speculative;
 
 pub fn inject(arena: Allocator, io: std.Io, page: *Component, s: Speculative) void {
     if (navigation.static) return;

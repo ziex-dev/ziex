@@ -3,10 +3,10 @@ const zx = @import("zx");
 const overview = @import("../../overview/overview.zx");
 const Greeting = @import("./greeting.mdzx");
 
-ctx: zx.PageContext,
+ctx: zx.Page,
 
-pub fn init(ctx: zx.PageContext) @This() {
-    return .{ .ctx = ctx };
+pub fn init(page: zx.Page) @This() {
+    return .{ .ctx = page };
 }
 ---
 

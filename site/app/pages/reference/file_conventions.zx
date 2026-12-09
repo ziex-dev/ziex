@@ -2,69 +2,69 @@
 // passes this file through the router, so a signature it rejects fails the site build.
 
 // --- page.zx ---
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    return (<h1 @allocator={ctx.arena}>Home</h1>);
+pub fn Page(page: zx.Page) zx.Component {
+    return (<h1 @allocator={page.arena}>Home</h1>);
 }
 
-pub const options = zx.PageOptions{ .methods = &.{ .GET, .POST } };
+pub const options = zx.Page.Options{ .methods = &.{ .GET, .POST } };
 
 // --- layout.zx ---
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
-    return (<main @allocator={ctx.arena}>{children}</main>);
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    return (<main @allocator={layout.arena}>{children}</main>);
 }
 
 // --- notfound.zx ---
-pub fn NotFound(ctx: zx.NotFoundContext) zx.Component {
-    return (<h1 @allocator={ctx.arena}>Page not found</h1>);
+pub fn NotFound(page: zx.Page) zx.Component {
+    return (<h1 @allocator={page.arena}>Page not found</h1>);
 }
 
 // --- error.zx ---
-pub fn Error(ctx: zx.ErrorContext) zx.Component {
-    return (<h1 @allocator={ctx.arena}>{@errorName(ctx.err)}</h1>);
+pub fn Error(page: zx.Page, err: anyerror) zx.Component {
+    return (<h1 @allocator={page.arena}>{@errorName(err)}</h1>);
 }
 
 // --- route.zig ---
-pub fn GET(ctx: zx.RouteContext) !void {
-    try ctx.response.json(.{ .ok = true }, .{});
+pub fn GET(route: zx.Route) !void {
+    try route.response.json(.{ .ok = true }, .{});
 }
 
-pub fn POST(ctx: zx.RouteContext) !void {
-    ctx.response.setStatus(.created);
+pub fn POST(route: zx.Route) !void {
+    route.response.setStatus(.created);
 }
 
-pub fn Route(ctx: zx.RouteContext) !void {
-    ctx.response.setStatus(.method_not_allowed);
+pub fn Route(route: zx.Route) !void {
+    route.response.setStatus(.method_not_allowed);
 }
 
 // --- route.zig sockets ---
-pub fn Socket(ctx: zx.SocketContext(void)) !void {
+pub fn Socket(ctx: zx.SocketMessage(void)) !void {
     try ctx.socket.send(ctx.message);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpenContext(void)) void {
+pub fn SocketOpen(ctx: zx.SocketOpen(void)) void {
     ctx.socket.subscribe("chat");
 }
 
-pub fn SocketClose(ctx: zx.SocketCloseContext(void)) void {
+pub fn SocketClose(ctx: zx.SocketClose(void)) void {
     ctx.socket.unsubscribe("chat");
 }
 
 // --- proxy.zig ---
-pub fn Proxy(ctx: *zx.ProxyContext) !void {
+pub fn Proxy(proxy: *zx.Proxy) !void {
     // Before: runs ahead of child proxies and the handler.
-    ctx.next();
+    proxy.next();
     // After: the handler has run; status and headers can still change.
-    ctx.response.headers.set("X-Served-By", "ziex");
+    proxy.response.headers.set("X-Served-By", "ziex");
 }
 
-pub fn PageProxy(ctx: *zx.ProxyContext) !void {
-    ctx.next();
+pub fn PageProxy(proxy: *zx.Proxy) !void {
+    proxy.next();
 }
 
-pub fn RouteProxy(ctx: *zx.ProxyContext) !void {
-    if (ctx.request.headers.get("Authorization") == null) {
-        ctx.response.setStatus(.unauthorized);
-        return ctx.abort();
+pub fn RouteProxy(proxy: *zx.Proxy) !void {
+    if (proxy.request.headers.get("Authorization") == null) {
+        proxy.response.setStatus(.unauthorized);
+        return proxy.abort();
     }
 }
 

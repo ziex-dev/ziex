@@ -112,7 +112,7 @@ fn renderSection(out: *Out, component: AsyncComponent) void {
 
 /// Stream method that renders HTML while collecting async components
 /// Writes placeholders for @async={.stream} components and returns them for parallel rendering
-pub fn stream(self: zx.Component, allocator: std.mem.Allocator, writer: *std.Io.Writer, options: RenderOptions) ![]AsyncComponent {
+pub fn stream(self: zx.Component, allocator: std.mem.Allocator, writer: *std.Io.Writer, options: Options) ![]AsyncComponent {
     var async_components: AsyncCollector = .{ .allocator = allocator };
     errdefer async_components.list.deinit(allocator);
 
@@ -132,17 +132,17 @@ const AsyncCollector = struct {
     allocator: std.mem.Allocator,
 };
 
-pub const RenderOptions = struct {
+pub const Options = struct {
     escaping: ?zx.attr.Escaping = .html,
     async_components: ?*AsyncCollector = null,
     async_counter: ?*u32 = null,
     base_path: ?[]const u8 = null,
     section: ?*Section = null,
-    // Request `Io`, handed to `*ComponentContext(T)` and the action registry.
+    // Request `Io`, handed to components taking `io` and to the action registry.
     io: ?std.Io = null,
 };
 
-pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions) !void {
+pub fn render(self: zx.Component, writer: *std.Io.Writer, options: Options) !void {
     switch (self) {
         .none => {
             // Render nothing
@@ -250,7 +250,7 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
             // <><div>...</div></> => <div>...</div>
             if (elem.tag == .fragment) {
                 if (elem.children) |children| {
-                    const child_options = RenderOptions{
+                    const child_options = Options{
                         .escaping = elem.escaping orelse options.escaping,
                         .async_components = options.async_components,
                         .async_counter = options.async_counter,
@@ -341,7 +341,7 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: RenderOptions
 
             // Render children
             if (elem.children) |children| {
-                const child_options = RenderOptions{
+                const child_options = Options{
                     .escaping = elem.escaping orelse options.escaping,
                     .async_components = options.async_components,
                     .async_counter = options.async_counter,

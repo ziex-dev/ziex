@@ -8,10 +8,10 @@ const cli_args = @import("root.zig");
 const CliConstant = @import("shared/constant.zig");
 const WorkerName = @import("../runtime/core/Worker/name.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 pub const command = cli_args.transpile;
 
-pub fn run(ctx: CommandContext, args: anytype) !void {
+pub fn run(ctx: Invocation, args: anytype) !void {
     const app = ctx.app;
     const io = app.io;
     const outdir = args.outdir;
@@ -78,7 +78,7 @@ fn parseMapMode(sourcemap_str: []const u8) lang.Ast.ParseOptions.MapMode {
 
 /// Transpile a single .zx/.mdzx file and write the result to stdout, emitting
 /// the configured sourcemap alongside it.
-fn transpileToStdout(ctx: CommandContext, io: std.Io, path: []const u8, map: lang.Ast.ParseOptions.MapMode) !void {
+fn transpileToStdout(ctx: Invocation, io: std.Io, path: []const u8, map: lang.Ast.ParseOptions.MapMode) !void {
     const allocator = ctx.allocator;
 
     const source = try readFile(io, allocator, path);

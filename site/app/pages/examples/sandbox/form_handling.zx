@@ -1,6 +1,6 @@
 pub fn Page(allocator: zx.Allocator) zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main @{allocator}>
             <h2>Contact Form</h2>
             <form method="post" action="/api/contact">
                 <div>

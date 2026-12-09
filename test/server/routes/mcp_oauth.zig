@@ -10,24 +10,24 @@ pub var port: u16 = 0;
 const Ctx = struct { arena: std.mem.Allocator };
 
 pub const api = struct {
-    pub fn Route(ctx: zx.RouteContext) !void {
-        var server = mcp.Server(*Ctx).init(ctx.arena, .{ .name = "secure" });
+    pub fn Route(route: zx.Route) !void {
+        var server = mcp.Server(*Ctx).init(route.arena, .{ .name = "secure" });
         defer server.deinit();
         try server.addTool(.{ .name = "hello" }, hello);
-        var c: Ctx = .{ .arena = ctx.arena };
-        try (try endpoint(ctx)).handle(ctx, &server, &c);
+        var c: Ctx = .{ .arena = route.arena };
+        try (try endpoint(route)).handle(route, &server, &c);
     }
 };
 
 pub const consent = struct {
-    pub fn GET(ctx: zx.RouteContext) !void {
-        const ep = try endpoint(ctx);
-        const a = ep.authorization(ctx.arena, ctx.request.query) catch |err| {
-            ctx.response.setStatus(.bad_request);
-            return ctx.response.text(@errorName(err));
+    pub fn GET(route: zx.Route) !void {
+        const ep = try endpoint(route);
+        const a = ep.authorization(route.arena, route.request.query) catch |err| {
+            route.response.setStatus(.bad_request);
+            return route.response.text(@errorName(err));
         };
-        const to = if (ctx.request.query.get("deny") != null) try ep.deny(ctx.arena, a) else try ep.approve(ctx.arena, a, "tester");
-        ctx.response.redirect(to, .found);
+        const to = if (route.request.query.get("deny") != null) try ep.deny(route.arena, a) else try ep.approve(route.arena, a, "tester");
+        route.response.redirect(to, .found);
     }
 };
 
@@ -35,14 +35,14 @@ fn hello(c: *Ctx, _: ?std.json.Value) anyerror!mcp.ToolResult {
     return mcp.ToolResult.text(c.arena, "hello");
 }
 
-fn endpoint(ctx: zx.RouteContext) !mcp.Endpoint {
-    const io = try ctx.arena.create(std.Io);
-    io.* = ctx.io;
+fn endpoint(route: zx.Route) !mcp.Endpoint {
+    const io = try route.arena.create(std.Io);
+    io.* = route.io;
     return .{
-        .io = ctx.io,
+        .io = route.io,
         .store = .{ .userdata = io, .vtable = &store },
         .options = .{
-            .origin = try ctx.arena.print("http://127.0.0.1:{d}", .{port}),
+            .origin = try route.arena.print("http://127.0.0.1:{d}", .{port}),
             .path = "/secure/mcp",
             .consent_path = "/secure/consent",
         },

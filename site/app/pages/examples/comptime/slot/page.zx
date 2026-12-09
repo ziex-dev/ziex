@@ -1,10 +1,10 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Comptime slots">A comptime component can take markup through <code>zx.Component.Slot</code> props. The component is built at compile time; each render copies only the path to the slot.</Header>
 
             <Card title="Runtime children">
-                <p>Rendered for <code>{ctx.request.pathname}</code>.</p>
+                <p>Rendered for <code>{page.request.pathname}</code>.</p>
             </Card>
 
             <Split

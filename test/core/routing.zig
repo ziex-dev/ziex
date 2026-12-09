@@ -3,10 +3,8 @@ const zx = @import("zx");
 
 const Request = zx.server.Request;
 const Response = zx.server.Response;
-const PageContext = zx.PageContext;
-const LayoutContext = zx.LayoutContext;
-const NotFoundContext = zx.NotFoundContext;
-const ErrorContext = zx.ErrorContext;
+const Page = zx.Page;
+const Layout = zx.Layout;
 const ServerApp = zx.server.App;
 const tryExtractParams = zx.Router.tryExtractParams;
 const patternMatchScore = zx.Router.patternMatchScore;
@@ -22,8 +20,8 @@ var seen_layout_app_port: u16 = 0;
 var seen_layout_state_count: i32 = 0;
 
 const PageModule = struct {
-    pub fn Page(ctx: zx.PageContext, app: AppCtx, state: StateCtx) zx.Component {
-        _ = ctx;
+    pub fn Page(page: zx.Page, app: AppCtx, state: StateCtx) zx.Component {
+        _ = page;
         seen_page_app_port = app.port;
         seen_page_state_count = state.count;
         return .{ .text = "ok" };
@@ -31,8 +29,8 @@ const PageModule = struct {
 };
 
 const LayoutModule = struct {
-    pub fn Layout(ctx: zx.LayoutContext, child: zx.Component, app: AppCtx, state: StateCtx) zx.Component {
-        _ = ctx;
+    pub fn Layout(layout: zx.Layout, child: zx.Component, app: AppCtx, state: StateCtx) zx.Component {
+        _ = layout;
         seen_layout_app_port = app.port;
         seen_layout_state_count = state.count;
         return child;
@@ -42,8 +40,8 @@ const LayoutModule = struct {
 const OptionalPageModule = struct {
     pub var saw_null: bool = false;
 
-    pub fn Page(ctx: zx.PageContext, app: ?*const AppCtx) zx.Component {
-        _ = ctx;
+    pub fn Page(page: zx.Page, app: ?*const AppCtx) zx.Component {
+        _ = page;
         saw_null = (app == null);
         return .{ .text = "ok" };
     }
@@ -57,15 +55,15 @@ fn makeReqRes(alloc: std.mem.Allocator) struct { req: Request, res: Response } {
 
 // --- Context Type Aliases --- //
 
-test "page ctx > same as layout ctx" {
-    try std.testing.expect(PageContext == LayoutContext);
+test "page ctx > layout is its own type with the same fields" {
+    try std.testing.expect(Page != Layout);
+    const a = @typeInfo(Page).@"struct".field_names;
+    const b = @typeInfo(Layout).@"struct".field_names;
+    try std.testing.expectEqual(a.len, b.len);
+    inline for (a, b) |x, y| try std.testing.expectEqualStrings(x, y);
 }
 
-test "page ctx > same as not found ctx" {
-    try std.testing.expect(PageContext == NotFoundContext);
-}
-
-// --- PageContext --- //
+// --- Page --- //
 
 test "page ctx > has request field" {
     var buffer: [4096]u8 = undefined;
@@ -80,7 +78,7 @@ test "page ctx > has request field" {
 
     const res = Response.init(.{ .arena = alloc });
 
-    const ctx = PageContext.init(req, res, alloc, std.testing.io);
+    const ctx = Page.init(req, res, alloc, std.testing.io);
 
     try std.testing.expectEqualStrings("/test", ctx.request.url);
     try std.testing.expectEqual(Request.Method.POST, ctx.request.method);
@@ -94,7 +92,7 @@ test "page ctx > has response field" {
     const req = Request.init(.{ .arena = alloc });
     const res = Response.init(.{ .arena = alloc });
 
-    const ctx = PageContext.init(req, res, alloc, std.testing.io);
+    const ctx = Page.init(req, res, alloc, std.testing.io);
 
     try std.testing.expect(ctx.response.headers.get("Content-Type") == null);
 }
@@ -106,7 +104,7 @@ test "page ctx > has allocator and arena fields" {
 
     const req = Request.init(.{ .arena = alloc });
     const res = Response.init(.{ .arena = alloc });
-    const ctx = PageContext.init(req, res, alloc, std.testing.io);
+    const ctx = Page.init(req, res, alloc, std.testing.io);
 
     // Verify fields are accessible
     _ = ctx.allocator;
@@ -120,7 +118,7 @@ test "page data > get returns null when unset" {
     var fba = std.heap.FixedBufferAllocator.init(&buffer);
     const alloc = fba.allocator();
 
-    const data = zx.PageData.init(alloc);
+    const data = zx.Page.Store.init(alloc);
     try std.testing.expect(data.get("title") == null);
 }
 
@@ -129,7 +127,7 @@ test "page data > set then get round-trips and overwrites" {
     var fba = std.heap.FixedBufferAllocator.init(&buffer);
     const alloc = fba.allocator();
 
-    const data = zx.PageData.init(alloc);
+    const data = zx.Page.Store.init(alloc);
     data.set("title", "Hello");
     try std.testing.expectEqualStrings("Hello", data.get("title").?);
 
@@ -143,8 +141,8 @@ test "page data > shared store visible across page and layout contexts" {
     const alloc = fba.allocator();
 
     const rr = makeReqRes(alloc);
-    const page_ctx = PageContext.init(rr.req, rr.res, alloc, std.testing.io);
-    const layout_ctx: LayoutContext = page_ctx;
+    const page_ctx = Page.init(rr.req, rr.res, alloc, std.testing.io);
+    const layout_ctx = zx.Router.cast(Layout, page_ctx);
 
     page_ctx.data.set("title", "From page");
     page_ctx.data.set("description", "Meta");
@@ -159,58 +157,11 @@ test "page data > separate init contexts do not share" {
     const alloc = fba.allocator();
 
     const rr = makeReqRes(alloc);
-    const a = PageContext.init(rr.req, rr.res, alloc, std.testing.io);
-    const b = PageContext.init(rr.req, rr.res, alloc, std.testing.io);
+    const a = Page.init(rr.req, rr.res, alloc, std.testing.io);
+    const b = Page.init(rr.req, rr.res, alloc, std.testing.io);
 
     a.data.set("title", "only-a");
     try std.testing.expect(b.data.get("title") == null);
-}
-
-// --- ErrorContext --- //
-
-test "error ctx > has error field" {
-    var buffer: [4096]u8 = undefined;
-    var fba = std.heap.FixedBufferAllocator.init(&buffer);
-    const alloc = fba.allocator();
-
-    const req = Request.init(.{ .arena = alloc });
-    const res = Response.init(.{ .arena = alloc });
-    const err = error.OutOfMemory;
-
-    const ctx = ErrorContext.init(req, res, alloc, std.testing.io, err);
-
-    try std.testing.expectEqual(error.OutOfMemory, ctx.err);
-}
-
-test "error ctx > has request and response fields" {
-    var buffer: [4096]u8 = undefined;
-    var fba = std.heap.FixedBufferAllocator.init(&buffer);
-    const alloc = fba.allocator();
-
-    const req = Request.init(.{
-        .url = "/error-page",
-        .arena = alloc,
-    });
-
-    const res = Response.init(.{ .arena = alloc });
-
-    const ctx = ErrorContext.init(req, res, alloc, std.testing.io, error.Unexpected);
-
-    try std.testing.expectEqualStrings("/error-page", ctx.request.url);
-}
-
-test "error ctx > has allocator and arena fields" {
-    var buffer: [4096]u8 = undefined;
-    var fba = std.heap.FixedBufferAllocator.init(&buffer);
-    const alloc = fba.allocator();
-
-    const req = Request.init(.{ .arena = alloc });
-    const res = Response.init(.{ .arena = alloc });
-    const ctx = ErrorContext.init(req, res, alloc, std.testing.io, error.Unexpected);
-
-    _ = ctx.allocator;
-    _ = ctx.arena;
-    _ = ctx.io;
 }
 
 test "meta > page injects app/state positional values" {
@@ -220,7 +171,7 @@ test "meta > page injects app/state positional values" {
 
     const rr = makeReqRes(alloc);
     const page_fn = ServerApp.page(PageModule);
-    const ctx = zx.PageContext.init(rr.req, rr.res, alloc, std.testing.io);
+    const ctx = zx.Page.init(rr.req, rr.res, alloc, std.testing.io);
 
     var app = AppCtx{ .port = 5588 };
     var state = StateCtx{ .count = 42 };
@@ -238,7 +189,7 @@ test "meta > layout injects app/state positional values" {
 
     const rr = makeReqRes(alloc);
     const layout_fn = ServerApp.layout(LayoutModule);
-    const ctx = zx.LayoutContext.init(rr.req, rr.res, alloc, std.testing.io);
+    const ctx = zx.Layout.init(rr.req, rr.res, alloc, std.testing.io);
 
     var app = AppCtx{ .port = 9000 };
     var state = StateCtx{ .count = 7 };
@@ -260,7 +211,7 @@ test "meta > page injects null for optional app param" {
 
     const rr = makeReqRes(alloc);
     const page_fn = ServerApp.page(OptionalPageModule);
-    const ctx = zx.PageContext.init(rr.req, rr.res, alloc, std.testing.io);
+    const ctx = zx.Page.init(rr.req, rr.res, alloc, std.testing.io);
 
     _ = try page_fn(ctx, null, null);
 

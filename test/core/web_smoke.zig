@@ -158,7 +158,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_AudioProcessingEvent.new("", null);
     _ = web.impl_AudioProcessingEvent.outputBuffer(s);
     _ = web.impl_AudioProcessingEvent.playbackTime(s);
-    _ = web.impl_AudioSinkInfo.@"type"(s);
+    _ = web.impl_AudioSinkInfo.type(s);
     _ = web.impl_AudioTrack.enabled(s);
     _ = web.impl_AudioTrack.sourceBuffer(s);
     _ = web.impl_AudioTrackList.getTrackById(s, "");
@@ -207,7 +207,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_BatteryManager.chargingTime(s);
     _ = web.impl_BatteryManager.dischargingTime(s);
     _ = web.impl_BatteryManager.level(s);
-    _ = web.impl_BiquadFilterNode.@"type"(s);
+    _ = web.impl_BiquadFilterNode.type(s);
     _ = web.impl_BiquadFilterNode.Q(s);
     _ = web.impl_BiquadFilterNode.detune(s);
     _ = web.impl_BiquadFilterNode.frequency(s);
@@ -407,7 +407,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_CSSMatrixComponent.matrix(s);
     _ = web.impl_CSSMatrixComponent.new(js.Value.null, null);
     _ = web.impl_CSSNumericArray.length(s);
-    _ = web.impl_CSSNumericValue.@"type"(s);
+    _ = web.impl_CSSNumericValue.type(s);
     _ = web.impl_CSSNumericValue.add(s, .{});
     _ = web.impl_CSSNumericValue.div(s, .{});
     _ = web.impl_CSSNumericValue.equals(s, .{});
@@ -442,7 +442,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_CSSRotate.x(s);
     _ = web.impl_CSSRotate.y(s);
     _ = web.impl_CSSRotate.z(s);
-    _ = web.impl_CSSRule.@"type"(s);
+    _ = web.impl_CSSRule.type(s);
     _ = web.impl_CSSRule.parentRule(s);
     _ = web.impl_CSSRule.parentStyleSheet(s);
     _ = web.impl_CSSRuleList.item(s, 0);
@@ -583,7 +583,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_CredentialsContainer.store(s, js.Value.null);
     _ = web.impl_Crypto.getRandomValues(s, null);
     _ = web.impl_Crypto.subtle(s);
-    _ = web.impl_CryptoKey.@"type"(s);
+    _ = web.impl_CryptoKey.type(s);
     _ = web.impl_CryptoKey.algorithm(s);
     _ = web.impl_CryptoKey.extractable(s);
     _ = web.impl_CryptoKey.usages(s);
@@ -887,12 +887,12 @@ test "web bindings: every member compiles" {
     _ = web.impl_ElementInternals.states(s);
     _ = web.impl_ElementInternals.validity(s);
     _ = web.impl_ElementInternals.willValidate(s);
-    _ = web.impl_EncodedAudioChunk.@"type"(s);
+    _ = web.impl_EncodedAudioChunk.type(s);
     _ = web.impl_EncodedAudioChunk.byteLength(s);
     _ = web.impl_EncodedAudioChunk.duration(s);
     _ = web.impl_EncodedAudioChunk.new(null);
     _ = web.impl_EncodedAudioChunk.timestamp(s);
-    _ = web.impl_EncodedVideoChunk.@"type"(s);
+    _ = web.impl_EncodedVideoChunk.type(s);
     _ = web.impl_EncodedVideoChunk.byteLength(s);
     _ = web.impl_EncodedVideoChunk.duration(s);
     _ = web.impl_EncodedVideoChunk.new(null);
@@ -1003,7 +1003,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_GPUCommandEncoder.beginRenderPass(s, null);
     _ = web.impl_GPUCommandEncoder.finish(s, null);
     _ = web.impl_GPUCompilationInfo.messages(s);
-    _ = web.impl_GPUCompilationMessage.@"type"(s);
+    _ = web.impl_GPUCompilationMessage.type(s);
     _ = web.impl_GPUCompilationMessage.length(s);
     _ = web.impl_GPUCompilationMessage.lineNum(s);
     _ = web.impl_GPUCompilationMessage.linePos(s);
@@ -1035,7 +1035,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_GPUPipelineBase.getBindGroupLayout(s, 0);
     _ = web.impl_GPUPipelineError.new(null, null);
     _ = web.impl_GPUPipelineError.reason(s);
-    _ = web.impl_GPUQuerySet.@"type"(s);
+    _ = web.impl_GPUQuerySet.type(s);
     _ = web.impl_GPUQuerySet.count(s);
     _ = web.impl_GPUQueue.onSubmittedWorkDone(s);
     _ = web.impl_GPURenderBundleEncoder.finish(s, null);
@@ -1841,7 +1841,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_Origin.isSameOrigin(s, js.Value.null);
     _ = web.impl_Origin.isSameSite(s, js.Value.null);
     _ = web.impl_Origin.new();
-    _ = web.impl_OscillatorNode.@"type"(s);
+    _ = web.impl_OscillatorNode.type(s);
     _ = web.impl_OscillatorNode.detune(s);
     _ = web.impl_OscillatorNode.frequency(s);
     _ = web.impl_OscillatorNode.new(js.Value.null, null);
@@ -1923,10 +1923,10 @@ test "web bindings: every member compiles" {
     _ = web.impl_PerformanceMark.detail(s);
     _ = web.impl_PerformanceMark.new("", null);
     _ = web.impl_PerformanceMeasure.detail(s);
-    _ = web.impl_PerformanceNavigation.@"type"(s);
+    _ = web.impl_PerformanceNavigation.type(s);
     _ = web.impl_PerformanceNavigation.redirectCount(s);
     _ = web.impl_PerformanceNavigation.toJSON(s);
-    _ = web.impl_PerformanceNavigationTiming.@"type"(s);
+    _ = web.impl_PerformanceNavigationTiming.type(s);
     _ = web.impl_PerformanceNavigationTiming.confidence(s);
     _ = web.impl_PerformanceNavigationTiming.criticalCHRestart(s);
     _ = web.impl_PerformanceNavigationTiming.domComplete(s);
@@ -2089,7 +2089,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_RTCError.sentAlert(s);
     _ = web.impl_RTCErrorEvent.@"error"(s);
     _ = web.impl_RTCErrorEvent.new("", null);
-    _ = web.impl_RTCIceCandidate.@"type"(s);
+    _ = web.impl_RTCIceCandidate.type(s);
     _ = web.impl_RTCIceCandidate.component(s);
     _ = web.impl_RTCIceCandidate.new(null);
     _ = web.impl_RTCIceCandidate.port(s);
@@ -2172,7 +2172,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_RTCSctpTransport.maxMessageSize(s);
     _ = web.impl_RTCSctpTransport.state(s);
     _ = web.impl_RTCSctpTransport.transport(s);
-    _ = web.impl_RTCSessionDescription.@"type"(s);
+    _ = web.impl_RTCSessionDescription.type(s);
     _ = web.impl_RTCSessionDescription.new(null);
     _ = web.impl_RTCSessionDescription.toJSON(s);
     _ = web.impl_RTCTrackEvent.new("", null);
@@ -2233,7 +2233,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_ResizeObserverSize.blockSize(s);
     _ = web.impl_ResizeObserverSize.inlineSize(s);
     _ = web.impl_Response.@"error"();
-    _ = web.impl_Response.@"type"(s);
+    _ = web.impl_Response.type(s);
     _ = web.impl_Response.clone(s);
     _ = web.impl_Response.headers(s);
     _ = web.impl_Response.json(null, null);
@@ -2263,7 +2263,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_Screen.orientation(s);
     _ = web.impl_Screen.pixelDepth(s);
     _ = web.impl_Screen.width(s);
-    _ = web.impl_ScreenOrientation.@"type"(s);
+    _ = web.impl_ScreenOrientation.type(s);
     _ = web.impl_ScreenOrientation.angle(s);
     _ = web.impl_ScreenOrientation.lock(s, @fromBackingInt(0));
     _ = web.impl_ScriptProcessorNode.bufferSize(s);
@@ -2563,7 +2563,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_USBDevice.usbVersionMinor(s);
     _ = web.impl_USBDevice.usbVersionSubminor(s);
     _ = web.impl_USBDevice.vendorId(s);
-    _ = web.impl_USBEndpoint.@"type"(s);
+    _ = web.impl_USBEndpoint.type(s);
     _ = web.impl_USBEndpoint.direction(s);
     _ = web.impl_USBEndpoint.endpointNumber(s);
     _ = web.impl_USBEndpoint.new(js.Value.null, 0, @fromBackingInt(0));
@@ -2664,7 +2664,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_VisualViewport.scale(s);
     _ = web.impl_VisualViewport.width(s);
     _ = web.impl_WakeLock.request(s, null);
-    _ = web.impl_WakeLockSentinel.@"type"(s);
+    _ = web.impl_WakeLockSentinel.type(s);
     _ = web.impl_WakeLockSentinel.release(s);
     _ = web.impl_WakeLockSentinel.released(s);
     _ = web.impl_WaveShaperNode.curve(s);
@@ -2693,7 +2693,7 @@ test "web bindings: every member compiles" {
     _ = web.impl_WebGL2RenderingContextBase.isSync(s, null);
     _ = web.impl_WebGL2RenderingContextBase.isTransformFeedback(s, null);
     _ = web.impl_WebGL2RenderingContextBase.isVertexArray(s, null);
-    _ = web.impl_WebGLActiveInfo.@"type"(s);
+    _ = web.impl_WebGLActiveInfo.type(s);
     _ = web.impl_WebGLActiveInfo.size(s);
     _ = web.impl_WebGLContextEvent.new("", null);
     _ = web.impl_WebGLRenderingContextBase.canvas(s);
@@ -2956,7 +2956,7 @@ test "web bindings: every member compiles" {
     if (web.impl_AudioTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_AudioTrack.language(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_BeforeUnloadEvent.returnValue(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Blob.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_Blob.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_BluetoothAdvertisingEvent.name(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_BluetoothDevice.id(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_BluetoothDevice.name(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
@@ -3016,7 +3016,7 @@ test "web bindings: every member compiles" {
     if (web.impl_CloseEvent.reason(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_CommandEvent.command(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_CompositionEvent.data(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Credential.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_Credential.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_Credential.id(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_CredentialUserData.iconURL(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_CredentialUserData.name(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3030,7 +3030,7 @@ test "web bindings: every member compiles" {
     if (web.impl_DataTransfer.dropEffect(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_DataTransfer.effectAllowed(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_DataTransfer.getData(s, gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_DataTransferItem.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_DataTransferItem.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_DataTransferItem.kind(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_Document.URL(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_Document.alinkColor(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3071,7 +3071,7 @@ test "web bindings: every member compiles" {
     if (web.impl_ElementInternals.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_ErrorEvent.filename(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_ErrorEvent.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Event.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_Event.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_EventSource.url(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_FederatedCredential.protocol(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_FederatedCredential.provider(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3131,7 +3131,7 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLBodyElement.link(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLBodyElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLBodyElement.vLink(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLButtonElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLButtonElement.command(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLButtonElement.formAction(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLButtonElement.formEnctype(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3157,12 +3157,12 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLElement.title(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLElement.writingSuggestions(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLEmbedElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLEmbedElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLEmbedElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLEmbedElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLEmbedElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLEmbedElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLEmbedElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFieldSetElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLFieldSetElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLFieldSetElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLFieldSetElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLFontElement.color(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3224,7 +3224,7 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLImageElement.srcset(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLImageElement.useMap(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLInputElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLInputElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLInputElement.accept(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLInputElement.alt(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLInputElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3247,10 +3247,10 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLInputElement.useMap(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLInputElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLInputElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLIElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLLIElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLLabelElement.htmlFor(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLLegendElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLLinkElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLLinkElement.as(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLLinkElement.charset(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLLinkElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
@@ -3283,9 +3283,9 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLMetaElement.scheme(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLModElement.cite(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLModElement.dateTime(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOListElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLOListElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLObjectElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLObjectElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLObjectElement.archive(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLObjectElement.border(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLObjectElement.code(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3303,18 +3303,18 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLOptionElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLOptionElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLOrSVGOrMathMLElement.nonce(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOutputElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLOutputElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLOutputElement.defaultValue(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLOutputElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLOutputElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLOutputElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLParagraphElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLParamElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLParamElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLParamElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLParamElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLParamElement.valueType(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLQuoteElement.cite(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLScriptElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLScriptElement.charset(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLScriptElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_HTMLScriptElement.event(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3324,18 +3324,18 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLScriptElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLScriptElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLScriptElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSelectElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLSelectElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSelectElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSelectElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSelectElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSelectElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSlotElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSourceElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLSourceElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSourceElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSourceElement.sizes(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSourceElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLSourceElement.srcset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLStyleElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLStyleElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLStyleElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTableCaptionElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTableCellElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3375,7 +3375,7 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLTemplateElement.shadowRootCustomElementRegistry(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTemplateElement.shadowRootMode(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTemplateElement.shadowRootSlotAssignment(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLTextAreaElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTextAreaElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTextAreaElement.defaultValue(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTextAreaElement.dirName(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3391,12 +3391,12 @@ test "web bindings: every member compiles" {
     if (web.impl_HTMLTrackElement.label(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTrackElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLTrackElement.srclang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLUListElement.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HTMLUListElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HTMLVideoElement.poster(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HashChangeEvent.newURL(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HashChangeEvent.oldURL(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_Headers.get(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_HyperlinkElementUtils.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_HyperlinkElementUtils.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HyperlinkElementUtils.hash(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HyperlinkElementUtils.host(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_HyperlinkElementUtils.hostname(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3411,7 +3411,7 @@ test "web bindings: every member compiles" {
     if (web.impl_IDBDatabase.name(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_IDBIndex.name(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_IDBObjectStore.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ImageDecoder.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_ImageDecoder.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_InputEvent.data(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_InputEvent.inputType(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_IntersectionObserver.rootMargin(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3449,10 +3449,10 @@ test "web bindings: every member compiles" {
     if (web.impl_MediaStreamTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_MessageEvent.lastEventId(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_MessageEvent.origin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MimeType.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_MimeType.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_MimeType.description(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_MimeType.suffixes(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MutationRecord.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_MutationRecord.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_MutationRecord.attributeName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_MutationRecord.attributeNamespace(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_MutationRecord.oldValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
@@ -3551,7 +3551,7 @@ test "web bindings: every member compiles" {
     if (web.impl_Request.url(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_Response.statusText(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_Response.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Selection.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_Selection.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_Selection.direction(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_ServiceWorker.scriptURL(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_ServiceWorkerRegistration.scope(s, gpa)) |v| gpa.free(v) else |_| {}
@@ -3573,7 +3573,7 @@ test "web bindings: every member compiles" {
     if (web.impl_StorageEvent.newValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_StorageEvent.oldValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_StorageEvent.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_StyleSheet.@"type"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl_StyleSheet.type(s, gpa)) |v| gpa.free(v) else |_| {}
     if (web.impl_StyleSheet.href(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_StyleSheet.title(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
     if (web.impl_TaskAttributionTiming.containerId(s, gpa)) |v| gpa.free(v) else |_| {}

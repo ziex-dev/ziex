@@ -18,14 +18,14 @@ const ByteRange = struct {
     end: usize,
 };
 
-const ZxFileState = struct {
+const Document = struct {
     zig_uri: []const u8,
     source: []const u8,
     zx_block_ranges: []const ByteRange,
     /// `.mdzx` only: the transpiled ZX that ZLS sees, with its source segments.
     mdzx: ?lang.Markdown.Mapped = null,
 
-    fn deinit(self: *ZxFileState, allocator: std.mem.Allocator) void {
+    fn deinit(self: *Document, allocator: std.mem.Allocator) void {
         allocator.free(self.zig_uri);
         allocator.free(self.source);
         allocator.free(self.zx_block_ranges);
@@ -101,7 +101,7 @@ allocator: std.mem.Allocator,
 transport: *lsp.Transport,
 io: std.Io,
 offset_encoding: lsp.offsets.Encoding,
-zx_files: std.StringHashMap(ZxFileState),
+zx_files: std.StringHashMap(Document),
 checker: Checker,
 ptr: *anyopaque,
 vtable: *const VTable,
@@ -116,7 +116,7 @@ pub fn init(
         .transport = transport,
         .io = io,
         .offset_encoding = .@"utf-16",
-        .zx_files = std.StringHashMap(ZxFileState).init(allocator),
+        .zx_files = std.StringHashMap(Document).init(allocator),
         .checker = .init(allocator, io, transport),
         .ptr = noop_ptr,
         .vtable = &noop_vtable,
@@ -360,7 +360,7 @@ fn storeAndDiagnose(handler: *Handler, uri: []const u8, source: []const u8) void
     }, uri_key);
 }
 
-fn putState(handler: *Handler, uri: []const u8, state: ZxFileState, uri_key: []const u8) void {
+fn putState(handler: *Handler, uri: []const u8, state: Document, uri_key: []const u8) void {
     if (handler.zx_files.fetchRemove(uri)) |old| {
         handler.allocator.free(old.key);
         var old_state = old.value;
@@ -486,7 +486,7 @@ fn offsetInAnyRange(offset: usize, ranges: []const ByteRange) bool {
 fn filterInlayHintsForZxBlocks(
     arena: std.mem.Allocator,
     hints: []const lsp.types.flat.InlayHint,
-    state: *const ZxFileState,
+    state: *const Document,
     encoding: lsp.offsets.Encoding,
 ) ![]const lsp.types.flat.InlayHint {
     if (hints.len == 0 or state.zx_block_ranges.len == 0) return hints;

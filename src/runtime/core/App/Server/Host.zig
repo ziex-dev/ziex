@@ -62,7 +62,7 @@ pub fn end() void {
 }
 
 fn writeHead(writer: *std.Io.Writer, conn: *const Conn) !void {
-    const status: std.http.Status = @enumFromInt(conn.status);
+    const status: std.http.Status = @fromBackingInt(@intCast(conn.status));
     try writer.print("HTTP/1.1 {d} {s}\r\n", .{ conn.status, status.phrase() orelse "" });
     for (conn.resp_headers.items) |entry| try writer.print("{s}: {s}\r\n", .{ entry.name, entry.value });
     try writer.writeAll("\r\n");

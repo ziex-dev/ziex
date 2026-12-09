@@ -88,7 +88,7 @@ pub fn checkEsbuildBin(io: std.Io, allocator: std.mem.Allocator, pkg_rootdir: []
     return if (std.Io.Dir.cwd().statFile(io, esbuild_bin_path, .{}) catch null) |_| true else false;
 }
 
-pub fn buildjs(ctx: CommandContext, binpath: []const u8, is_dev: bool, verbose: bool) !void {
+pub fn buildjs(ctx: Invocation, binpath: []const u8, is_dev: bool, verbose: bool) !void {
     const app = ctx.app;
     const io = app.io;
     var program_meta = try util.findprogram(io, ctx.allocator, binpath);
@@ -488,5 +488,5 @@ pub const TransformError = error{
 const std = @import("std");
 const util = @import("util.zig");
 const tui = @import("../../tui/main.zig");
-const CommandContext = @import("context.zig").CommandContext;
+const Invocation = @import("context.zig").Invocation;
 const log = std.log.scoped(.cli);

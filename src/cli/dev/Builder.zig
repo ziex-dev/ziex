@@ -120,7 +120,7 @@ pub fn child(self: Builder) *std.process.Child {
 
 // --- Shared helpers (used by CLI parsing, diagnostics formatting, tests) ---
 
-pub const BuildState = Cli.BuildState;
+pub const Progress = Cli.Progress;
 pub const parseDiagnostic = Cli.parseDiagnostic;
 pub const parseInstallStatus = Cli.parseInstallStatus;
 pub const parseAssetDirStatus = Cli.parseAssetDirStatus;

@@ -1,7 +1,7 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
-    const allocator = ctx.arena;
+pub fn Page(page: zx.Page) !zx.Component {
+    const allocator = page.arena;
 
-    const s = try loadStats(allocator, ctx.io);
+    const s = try loadStats(allocator, page.io);
 
     const cards = buildStatCards(allocator, s);
     const lang_rows = buildLanguageRows(allocator, s);
@@ -20,7 +20,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     const since_str = allocator.print("Since {s} · {s}", .{ s.first_commit[0..@min(10, s.first_commit.len)], age_str }) catch "";
 
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <style @escaping={.none}>{@embedFile("stats.css")}</style>
             <main class="stats-page">
                 <header class="stats-header">

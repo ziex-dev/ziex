@@ -387,7 +387,7 @@ test "sm > e2e alloc init allocator expr remaps to @allocator value" {
     // Typo in @allocator value: Zig errors on allocInit(ctx.arenad, ...) which must
     // remap to the .zx attribute expression, not the function signature above it.
     const source =
-        \\pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+        \\pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
         \\    return (
         \\        <html @allocator={ctx.arenad} lang="en">
         \\            <body>{children}</body>

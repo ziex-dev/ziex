@@ -1,11 +1,12 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
-    ctx.data.set("title", "Ziex - Presentation");
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
+    page.data.set("title", "Ziex - Presentation");
 
     const control_tabs = [_]home.CodeTab{
         .{ .id = "control-tab-if", .label = "If", .section = "Control Flow: if", .code = "", .checked = true },
         .{ .id = "control-tab-if-opt", .label = "If Optional", .section = "Control Flow: if optional capture", .code = "", .checked = false },
         .{ .id = "control-tab-if-err", .label = "If Error", .section = "Control Flow: if error capture", .code = "", .checked = false },
+        .{ .id = "control-tab-for", .label = "For", .section = "Control Flow: for", .code = "", .checked = false },
         .{ .id = "control-tab-while", .label = "While", .section = "Control Flow: while", .code = "", .checked = false },
     };
     const component_tabs = [_]home.CodeTab{
@@ -23,7 +24,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     };
 
     return (
-        <div @allocator={allocator} class="deck">
+        <div @{allocator} class="deck">
             <style @escaping={.none}>{@embedFile("style.css")}</style>
 
             <Slide n={1} class="slide--hero">
@@ -183,7 +184,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 const SlideProps = struct { n: u8, class: []const u8 = "", children: zx.Component };
 fn Slide(allocator: zx.Allocator, props: SlideProps) zx.Component {
     return (
-        <section @allocator={allocator} class=`slide {props.class}` id={allocator.print("{d}", .{props.n}) catch unreachable}>
+        <section @{allocator} class=`slide {props.class}` id={allocator.print("{d}", .{props.n}) catch unreachable}>
             <div class="slide-inner">{props.children}</div>
         </section>
     );
@@ -191,7 +192,7 @@ fn Slide(allocator: zx.Allocator, props: SlideProps) zx.Component {
 
 fn Heading(allocator: zx.Allocator, props: struct { title: []const u8 }) zx.Component {
     return (
-        <header @allocator={allocator} class="deck-heading">
+        <header @{allocator} class="deck-heading">
             <h2 class="section-title">{props.title}</h2>
         </header>
     );
@@ -200,7 +201,7 @@ fn Heading(allocator: zx.Allocator, props: struct { title: []const u8 }) zx.Comp
 // Drawn by the home canvas driver; scenes live in scenes.zig.
 fn SceneCanvas(allocator: zx.Allocator, props: struct { id: []const u8 }) zx.Component {
     return (
-        <div @allocator={allocator} class="deck-scene" aria-hidden="true">
+        <div @{allocator} class="deck-scene" aria-hidden="true">
             <canvas class="feature-canvas" data-feature={props.id}></canvas>
         </div>
     );
@@ -211,7 +212,7 @@ fn FeatureSlide(allocator: zx.Allocator, props: struct { n: u8, id: []const u8 }
     for (home.features) |f| {
         if (!std.mem.eql(u8, f.id, props.id)) continue;
         return (
-            <Slide @allocator={allocator} n={props.n}>
+            <Slide @{allocator} n={props.n}>
                 <home.FeaturePanel id={f.id} label={f.label} title={f.title} description={f.description} links={f.links} index={0} show_code={std.mem.eql(u8, f.id, "syntax")} code_source={examples_source} code_section="Control Flow: if" />
             </Slide>
         );

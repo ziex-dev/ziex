@@ -1,5 +1,5 @@
 const std = @import("std");
-const BuildConfig = @import("../build/init/BuildConfig.zig");
+const BuildConfig = @import("../build/init/Config.zig");
 
 const util = @import("shared/util.zig");
 const context = @import("shared/context.zig");
@@ -11,11 +11,11 @@ const cli_args = @import("root.zig");
 const static_cmd = @import("static.zig");
 const check = @import("shared/check.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 const Colors = tui.Colors;
 pub const command = cli_args.build;
 
-pub fn run(ctx: CommandContext, args: anytype) !void {
+pub fn run(ctx: Invocation, args: anytype) !void {
     const app = ctx.app;
     const io = app.io;
     const allocator = ctx.allocator;
@@ -83,7 +83,7 @@ pub fn run(ctx: CommandContext, args: anytype) !void {
     defer builder.deinit(io);
 
     var spinner = ctx.spinner;
-    spinner.updateStyle(.{ .frames = tui.Spinner.SpinnerStyles.dots2, .refresh_rate_ms = 80 });
+    spinner.updateStyle(.{ .frames = tui.Spinner.Styles.dots2, .refresh_rate_ms = 80 });
     try spinner.start("{s}{s}Building...{s}", .{ Colors.cyan, Colors.bold, Colors.reset });
 
     const start_ts = std.Io.Timestamp.now(io, .awake);
@@ -142,7 +142,7 @@ pub fn run(ctx: CommandContext, args: anytype) !void {
     try spinner.succeed("{s}Built {s}({d:.2}s){s}", .{ Colors.green, Colors.gray, elapsed_s, Colors.reset });
 }
 
-fn runCheck(ctx: CommandContext, args: anytype) !void {
+fn runCheck(ctx: Invocation, args: anytype) !void {
     const io = ctx.app.io;
     const allocator = ctx.allocator;
 
@@ -158,7 +158,7 @@ fn runCheck(ctx: CommandContext, args: anytype) !void {
     defer allocator.free(root);
 
     var spinner = ctx.spinner;
-    spinner.updateStyle(.{ .frames = tui.Spinner.SpinnerStyles.dots2, .refresh_rate_ms = 80 });
+    spinner.updateStyle(.{ .frames = tui.Spinner.Styles.dots2, .refresh_rate_ms = 80 });
     try spinner.start("{s}{s}Checking...{s}", .{ Colors.cyan, Colors.bold, Colors.reset });
     const start_ts = std.Io.Timestamp.now(io, .awake);
 

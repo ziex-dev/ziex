@@ -1,5 +1,5 @@
 const std = @import("std");
-const BuildConfig = @import("../build/init/BuildConfig.zig");
+const BuildConfig = @import("../build/init/Config.zig");
 const builtin = @import("builtin");
 
 const util = @import("shared/util.zig");
@@ -16,7 +16,7 @@ const sig = @import("../util/sig.zig");
 const cli_args = @import("root.zig");
 const constants = @import("../runtime/core/constants.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 const Colors = tui.Colors;
 const log = std.log.scoped(.cli);
 pub const command = cli_args.dev;
@@ -149,7 +149,7 @@ fn waitUntilPortFree(io: std.Io, port: u16, timeout_ms: u64) bool {
 // Wasm has no processes or sockets, so the host drives the dev loop
 pub const run = if (builtin.cpu.arch.isWasm()) @import("dev/Host.zig").run else runNative;
 
-fn runNative(ctx: CommandContext, args: anytype) !void {
+fn runNative(ctx: Invocation, args: anytype) !void {
     const app = ctx.app;
     const io = app.io;
     const env_map = app.environ_map;
@@ -605,7 +605,7 @@ fn exeContentFingerprint(io: std.Io, path: []const u8) ?u64 {
 /// application logs; without `--tui-spinner` it just doesn't animate.
 fn startStatus(status: *tui.Spinner, animated: bool, comptime format: []const u8, args: anytype) !void {
     status.updateStyle(if (animated)
-        .{ .frames = tui.Spinner.SpinnerStyles.dots2, .refresh_rate_ms = 80 }
+        .{ .frames = tui.Spinner.Styles.dots2, .refresh_rate_ms = 80 }
     else
         .{ .frames = &.{Colors.cyan ++ "↺ " ++ Colors.reset}, .refresh_rate_ms = 100 });
     try status.start(format, args);
@@ -678,7 +678,7 @@ fn buildNotificationDiagnostics(
 
         if (d.kind == .@"error") {
             items[idx].source = Diagnostics.readSourceContext(io, allocator, d.file, d.line, 3);
-            items[idx].source_html = Diagnostics.readHighlightedSourceContext(io, allocator, d.file, d.line, 3, Highlight.highlightZx) catch null;
+            items[idx].source_html = Diagnostics.readHighlightedSourceContext(io, allocator, d.file, d.line, 3, Highlight.zx) catch null;
         }
     }
 

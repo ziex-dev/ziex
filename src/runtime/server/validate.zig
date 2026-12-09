@@ -2,29 +2,29 @@
 //! `error`, `route` and `proxy` files. Errors name the route, the module and the
 //! declaration, and show the expected signature:
 //!
-//!   /about: `pages.about.page.Page` must take `zx.PageContext` first; expected `pub fn Page(ctx: zx.PageContext) zx.Component`
+//!   /about: `pages.about.page.Page` must take `zx.Page` first; expected `pub fn Page(page: zx.Page) zx.Component`
 const std = @import("std");
 const zx = @import("../../root.zig");
 
 const Component = zx.Component;
 
 pub fn page(comptime path: []const u8, comptime M: type) void {
-    const sig = "pub fn Page(ctx: zx.PageContext) zx.Component";
+    const sig = "pub fn Page(page: zx.Page) zx.Component";
     if (!@hasDecl(M, "Page") and @hasDecl(M, "render")) return structPage(path, M);
     const f = required(path, M, "Page", sig);
     // `pub fn Page() zx.Component` is a comptime page, built once by the compiler.
     if (f.param_types.len == 0) return returns(path, M, "Page", sig, f, .component_or_error);
     params(path, M, "Page", sig, f, 1, 3);
-    first(path, M, "Page", sig, f, zx.PageContext, "zx.PageContext");
+    first(path, M, "Page", sig, f, zx.Page, "zx.Page");
     returns(path, M, "Page", sig, f, .component_or_error);
 }
 
 /// A file struct page (e.g. MDZX): `init(ctx)` builds it, or `.{}` when every field has a default.
 fn structPage(comptime path: []const u8, comptime M: type) void {
-    const sig = "pub fn init(ctx: zx.PageContext) !@This()";
+    const sig = "pub fn init(page: zx.Page) !@This()";
     if (optional(path, M, "init", sig)) |f| {
         params(path, M, "init", sig, f, 1, 1);
-        first(path, M, "init", sig, f, zx.PageContext, "zx.PageContext");
+        first(path, M, "init", sig, f, zx.Page, "zx.Page");
         const R = f.return_type orelse fail(path, M, "init", sig, "must not have a generic return type");
         const payload = if (@typeInfo(R) == .error_union) @typeInfo(R).error_union.payload else R;
         if (payload != M) fail(path, M, "init", sig, "must return `@This()` or `!@This()`, got `" ++ label(R) ++ "`");
@@ -37,29 +37,31 @@ fn structPage(comptime path: []const u8, comptime M: type) void {
 }
 
 pub fn layout(comptime path: []const u8, comptime M: type) void {
-    const sig = "pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component";
+    const sig = "pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component";
     const f = required(path, M, "Layout", sig);
     // `pub fn Layout(children: zx.Component) zx.Component` is a comptime layout.
     if (f.param_types.len == 1 and f.param_types[0] == Component) return returns(path, M, "Layout", sig, f, .component);
     params(path, M, "Layout", sig, f, 2, 4);
-    first(path, M, "Layout", sig, f, zx.LayoutContext, "zx.LayoutContext");
+    first(path, M, "Layout", sig, f, zx.Layout, "zx.Layout");
     if (f.param_types[1] != Component) fail(path, M, "Layout", sig, "must take `zx.Component` children second");
     returns(path, M, "Layout", sig, f, .component);
 }
 
 pub fn notfound(comptime path: []const u8, comptime M: type) void {
-    const sig = "pub fn NotFound(ctx: zx.NotFoundContext) zx.Component";
+    const sig = "pub fn NotFound(page: zx.Page) zx.Component";
     const f = optional(path, M, "NotFound", sig) orelse return;
     params(path, M, "NotFound", sig, f, 1, 1);
-    first(path, M, "NotFound", sig, f, zx.NotFoundContext, "zx.NotFoundContext");
+    first(path, M, "NotFound", sig, f, zx.Page, "zx.Page");
     returns(path, M, "NotFound", sig, f, .component);
 }
 
 pub fn @"error"(comptime path: []const u8, comptime M: type) void {
-    const sig = "pub fn Error(ctx: zx.ErrorContext) zx.Component";
+    const sig = "pub fn Error(page: zx.Page, err: anyerror) zx.Component";
     const f = optional(path, M, "Error", sig) orelse return;
-    params(path, M, "Error", sig, f, 1, 1);
-    first(path, M, "Error", sig, f, zx.ErrorContext, "zx.ErrorContext");
+    if (f.param_types.len == 1) fail(path, M, "Error", sig, "now takes the error as its second parameter");
+    params(path, M, "Error", sig, f, 2, 2);
+    first(path, M, "Error", sig, f, zx.Page, "zx.Page");
+    if (f.param_types[1] != anyerror) fail(path, M, "Error", sig, "must take `anyerror` second");
     returns(path, M, "Error", sig, f, .component);
 }
 
@@ -69,24 +71,24 @@ pub fn route(comptime path: []const u8, comptime M: type) void {
         // `Route` catch-all, the standard methods and custom ALL-CAPS methods.
         if (std.mem.eql(u8, name, "Route") or isAllUpper(name)) {
             const f = fnInfo(@TypeOf(@field(M, name))) orelse continue;
-            const sig = "pub fn " ++ name ++ "(ctx: zx.RouteContext) !void";
+            const sig = "pub fn " ++ name ++ "(route: zx.Route) !void";
             params(path, M, name, sig, f, 1, 3);
-            first(path, M, name, sig, f, zx.RouteContext, "zx.RouteContext");
+            first(path, M, name, sig, f, zx.Route, "zx.Route");
             returns(path, M, name, sig, f, .void_or_error);
         }
     }
 
-    socket(path, M, "Socket", zx.SocketContext, "zx.SocketContext(void)", .void_or_error);
-    socket(path, M, "SocketOpen", zx.SocketOpenContext, "zx.SocketOpenContext(void)", .void_or_error);
-    socket(path, M, "SocketClose", zx.SocketCloseContext, "zx.SocketCloseContext(void)", .void);
+    socket(path, M, "Socket", zx.SocketMessage, "zx.SocketMessage(void)", .void_or_error);
+    socket(path, M, "SocketOpen", zx.SocketOpen, "zx.SocketOpen(void)", .void_or_error);
+    socket(path, M, "SocketClose", zx.SocketClose, "zx.SocketClose(void)", .void);
 }
 
 pub fn proxy(comptime path: []const u8, comptime M: type) void {
     for ([_][]const u8{ "Proxy", "PageProxy", "RouteProxy" }) |name| {
-        const sig = "pub fn " ++ name ++ "(ctx: *zx.ProxyContext) !void";
+        const sig = "pub fn " ++ name ++ "(proxy: *zx.Proxy) !void";
         const f = optional(path, M, name, sig) orelse continue;
         params(path, M, name, sig, f, 1, 1);
-        first(path, M, name, sig, f, *zx.ProxyContext, "*zx.ProxyContext");
+        first(path, M, name, sig, f, *zx.Proxy, "*zx.Proxy");
         returns(path, M, name, sig, f, .void_or_error);
     }
 }
@@ -188,11 +190,9 @@ fn label(comptime T: type) []const u8 {
     if (@typeInfo(T) == .error_union) return "!" ++ label(@typeInfo(T).error_union.payload);
     if (@typeInfo(T) == .pointer) return "*" ++ label(@typeInfo(T).pointer.child);
     const known = .{
-        .{ zx.PageContext, "zx.PageContext" },
-        .{ zx.ErrorContext, "zx.ErrorContext" },
-        .{ zx.RouteContext, "zx.RouteContext" },
-        .{ zx.ProxyContext, "zx.ProxyContext" },
-        .{ zx.ComponentContext(void), "zx.ComponentContext(void)" },
+        .{ zx.Page, "zx.Page" },
+        .{ zx.Route, "zx.Route" },
+        .{ zx.Proxy, "zx.Proxy" },
         .{ Component, "zx.Component" },
     };
     inline for (known) |k| if (T == k[0]) return k[1];

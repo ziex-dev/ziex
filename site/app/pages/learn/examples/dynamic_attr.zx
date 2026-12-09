@@ -1,10 +1,10 @@
-pub fn DynamicAttrs(allocator: zx.Allocator) zx.Component {
+pub fn DynamicAttrs() zx.Component {
     const class_name = "primary-btn";
     const user_id = "user-123";
     const is_active = true;
 
     return (
-        <main @allocator={allocator}>
+        <main>
             <button class={class_name} id={user_id}>
                 Submit
             </button>

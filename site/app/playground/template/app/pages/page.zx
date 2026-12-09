@@ -1,19 +1,19 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h2>Home</h2>
             <Counter @client initial={0} />
         </main>
     );
 }
 
-pub fn Counter(ctx: *zx.ComponentContext(struct { initial: i32 })) ?zx.Component {
-    const count = ctx.state(i32, ctx.props.initial);
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { initial: i32 }) ?zx.Component {
+    const count = hooks.state(i32, props.initial);
     return (
-        <div @allocator={ctx.allocator}>
-            <button onclick={ctx.bind(increment)}>+</button>
+        <div @{allocator}>
+            <button onclick={hooks.bind(increment)}>+</button>
             <button>{count}</button>
-            <button onclick={ctx.bind(decrement)}>-</button>
+            <button onclick={hooks.bind(decrement)}>-</button>
         </div>
     );
 }

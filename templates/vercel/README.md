@@ -34,7 +34,7 @@ npx vercel deploy
 
 Runtime: Edge Functions by default (`api/index.ts`). To use the Node.js runtime instead, remove `api/nodejs.ts` from `.vercelignore` and point `vercel.json` at `api/nodejs.ts`.
 
-Pre-rendering: pages that look the same for every visitor can be served from Vercel's CDN. Mark them with `pub const options = zx.PageOptions{ .rendering = .prerendered };` and set `buildCommand` in `vercel.json` to:
+Pre-rendering: pages that look the same for every visitor can be served from Vercel's CDN. Mark them with `pub const options = zx.Page.Options{ .rendering = .prerendered };` and set `buildCommand` in `vercel.json` to:
 
 ```bash
 zig build zx -- build --target=wasm32-wasi --release=small --prerender

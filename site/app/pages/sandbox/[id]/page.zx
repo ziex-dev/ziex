@@ -1,15 +1,15 @@
-pub fn Page(ctx: zx.PageContext, app: Context, state: UserState) zx.Component {
-    const allocator = ctx.arena;
+pub fn Page(page: zx.Page, app: Context, state: UserState) zx.Component {
+    const allocator = page.arena;
 
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <h2>About Ziex {app.port}</h2>
             <h2>About State {state.count}</h2>
         </div>
     );
 }
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .methods = &.{.GET},
 };
 

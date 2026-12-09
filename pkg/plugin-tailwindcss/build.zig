@@ -2,7 +2,7 @@ const std = @import("std");
 const plugin_system = @import("plugin_system");
 const util = @import("src/util.zig");
 
-pub const BuildConfig = @import("src/TailwindBuildConfig.zig");
+pub const BuildConfig = @import("src/BuildConfig.zig");
 
 pub const Build = struct {
     name: ?[]const u8 = null,

@@ -1,6 +1,6 @@
-pub fn NotFound(ctx: zx.NotFoundContext) zx.Component {
+pub fn NotFound(page: zx.Page) zx.Component {
     return (
-        <html @allocator={ctx.arena} lang="en">
+        <html @allocator={page.arena} lang="en">
             <body>
                 <h1>Not Found</h1>
             </body>

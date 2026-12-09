@@ -1,10 +1,10 @@
 const zx = @import("zx");
 const nav = @import("nav.zig");
 
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     // The toolbar popup: a small card, not the panel.
-    if (nav.isActive(ctx.request.url, "popup")) return (
-        <html @allocator={ctx.arena} lang="en-US" class="popup-html">
+    if (nav.isActive(layout.request.url, "popup")) return (
+        <html @allocator={layout.arena} lang="en-US" class="popup-html">
             <head>
                 <meta charset="UTF-8" />
                 <meta name="color-scheme" content="dark" />
@@ -16,7 +16,7 @@ pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
     );
 
     return (
-        <html @allocator={ctx.arena} lang="en-US">
+        <html @allocator={layout.arena} lang="en-US">
             <head>
                 <meta charset="UTF-8" />
                 <meta name="color-scheme" content="dark" />
@@ -29,8 +29,8 @@ pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
                     <header class="app-tabs">
                         {for (nav.menu) |item| (
                             <a
-                                href={nav.buildUrl(ctx.arena, item.href)}
-                                class={if (nav.isActive(ctx.request.url, item.active_match)) "app-tab active" else "app-tab"}
+                                href={nav.buildUrl(layout.arena, item.href)}
+                                class={if (nav.isActive(layout.request.url, item.active_match)) "app-tab active" else "app-tab"}
                             >
                                 {item.label}
                             </a>

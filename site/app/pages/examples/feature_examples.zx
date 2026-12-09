@@ -2,12 +2,9 @@
 
 // --- Control Flow: if ---
 const ControlIfProps = struct { is_admin: bool };
-pub fn ControlIf(
-    allocator: zx.Allocator,
-    props: ControlIfProps,
-) zx.Component {
+pub fn ControlIf(props: ControlIfProps) zx.Component {
     return (
-        <div @{allocator}>
+        <div>
             {if (props.is_admin) (
                 <span>Admin</span>
             ) else (
@@ -18,22 +15,22 @@ pub fn ControlIf(
 }
 
 // --- Control Flow: if optional capture ---
-pub fn ControlIfOptional(allocator: zx.Allocator) zx.Component {
+pub fn ControlIfOptional() zx.Component {
     const maybe_name: ?[]const u8 = "Zig";
     return (
-        <div @{allocator}>
+        <div>
             {if (maybe_name) |name| (<span>{name}</span>)}
         </div>
     );
 }
 
 // --- Control Flow: if error capture ---
-pub fn ControlIfError(allocator: zx.Allocator) zx.Component {
+pub fn ControlIfError() zx.Component {
     const parsed =
         std.fmt.parseInt(u32, "42", 10);
 
     return (
-        <div @{allocator}>
+        <div>
             {if (parsed) |value| (
                 <span>{value}</span>
             ) else |err| (
@@ -46,9 +43,9 @@ pub fn ControlIfError(allocator: zx.Allocator) zx.Component {
 // --- Control Flow: switch ---
 const Role = enum { admin, member, guest };
 const ControlSwitchProps = struct { role: Role };
-pub fn ControlSwitch(allocator: zx.Allocator, props: ControlSwitchProps) zx.Component {
+pub fn ControlSwitch(props: ControlSwitchProps) zx.Component {
     return (
-        <div @{allocator}>
+        <div>
             {switch (props.role) {
                 .admin => (<span>Admin</span>),
                 .member => (<span>Member</span>),
@@ -60,9 +57,9 @@ pub fn ControlSwitch(allocator: zx.Allocator, props: ControlSwitchProps) zx.Comp
 
 // --- Control Flow: for ---
 const ControlForProps = struct { items: []const []const u8 };
-pub fn ControlFor(allocator: zx.Allocator, props: ControlForProps) zx.Component {
+pub fn ControlFor(props: ControlForProps) zx.Component {
     return (
-        <ul @{allocator}>
+        <ul>
             {for (props.items) |item| (<li>{item}</li>)}
         </ul>
     );
@@ -113,35 +110,33 @@ fn parseOnce(n: *u32) !u32 {
 }
 
 // --- Caching: component ---
-pub fn CacheComponent(
-    ctx: *zx.ComponentContext(void),
-) !zx.Component {
+pub fn CacheComponent(allocator: zx.Allocator) !zx.Component {
     return (
-        <Slow @allocator={ctx.allocator} @caching="10s" />
+        <Slow @{allocator} @caching="10s" />
     );
 }
 
-fn Slow(ctx: *zx.ComponentContext(void)) !zx.Component {
-    try ctx.io.sleep(.fromSeconds(2), .awake);
-    return (<div @allocator={ctx.allocator}>Slow</div>);
+fn Slow(allocator: zx.Allocator, io: std.Io) !zx.Component {
+    try io.sleep(.fromSeconds(2), .awake);
+    return (<div @{allocator}>Slow</div>);
 }
 // --- Caching: page ---
-pub fn Caching__Page(ctx: zx.PageContext) !zx.Component {
-    try ctx.io.sleep(.fromSeconds(2), .awake);
+pub fn Caching__Page(page: zx.Page) !zx.Component {
+    try page.io.sleep(.fromSeconds(2), .awake);
     return (
-        <div @allocator={ctx.arena}>
+        <div @allocator={page.arena}>
             <p>I take too long to load.</p>
         </div>
     );
 }
 
-pub const CachingPage__options = zx.PageOptions{
+pub const CachingPage__options = zx.Page.Options{
     .caching = .{ .ttl = .fromSeconds(300) },
 };
 
 // --- File System Routing: page ---
 pub fn Routing__Page(
-    ctx: zx.PageContext,
+    ctx: zx.Page,
 ) zx.Component {
     return (
         <div @allocator={ctx.arena}>
@@ -152,7 +147,7 @@ pub fn Routing__Page(
 
 // --- File System Routing: layout ---
 pub fn Layout(
-    ctx: zx.LayoutContext,
+    ctx: zx.Layout,
     children: zx.Component,
 ) zx.Component {
     return (
@@ -166,22 +161,18 @@ pub fn Layout(
 
 // --- Component: basics ---
 const ButtonProps = struct { label: []const u8 };
-pub fn Button(
-    ctx: *zx.ComponentContext(ButtonProps),
-) zx.Component {
+pub fn Button(props: ButtonProps) zx.Component {
     return (
-        <button @allocator={ctx.allocator}>
-            Click {ctx.props.label}
+        <button>
+            Click {props.label}
         </button>
     );
 }
 
 // --- Component: fragment ---
-pub fn Fragment(
-    allocator: zx.Allocator,
-) zx.Component {
+pub fn Fragment() zx.Component {
     return (
-        <fragment @{allocator}>
+        <fragment>
             <span>One</span>
             <>
                 <p>Two</p><p>Three</p>
@@ -191,14 +182,12 @@ pub fn Fragment(
 }
 
 // --- Component: props ---
-pub fn SpreadProps(
-    allocator: zx.Allocator,
-) zx.Component {
+pub fn SpreadProps() zx.Component {
     const attrs =
         .{ .class = "btn", .id = "cta" };
     const class = "primary";
     return (
-        <section @{allocator}>
+        <section>
             <button {..attrs}>Spreading</button>
             <button {class}>Shorthand</button>
         </section>
@@ -206,14 +195,12 @@ pub fn SpreadProps(
 }
 
 // --- Component: attr ---
-pub fn DynamicAttr(
-    allocator: zx.Allocator,
-) zx.Component {
+pub fn DynamicAttr() zx.Component {
     const is_active = true;
     const class = if (is_active) "active" else "idle";
     const color = if (is_active) "green" else "red";
     return (
-        <section @{allocator}>
+        <section>
             <button class={class}>Go</button>
             <button style=`color: {color};`>
                 Template String
@@ -223,23 +210,23 @@ pub fn DynamicAttr(
 }
 
 // --- Dynamic Path ---
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const id = ctx.request.params.get("id");
+pub fn Page(page: zx.Page) zx.Component {
+    const id = page.request.params.get("id");
     return (
-        <section @allocator={ctx.arena}>
+        <section @allocator={page.arena}>
             <h1>User {id}</h1>
         </section>
     );
 }
 
 // --- Expressions ---
-pub fn Expressions(allocator: zx.Allocator) zx.Component {
+pub fn Expressions() zx.Component {
     const name = "Alice";
     const count: u32 = 42;
     const price: f32 = 19.99;
     const active = true;
     return (
-        <main @allocator={allocator}>
+        <main>
             <p>{name}</p>
             <p>{count}</p>
             <p>${price}</p>
@@ -249,23 +236,23 @@ pub fn Expressions(allocator: zx.Allocator) zx.Component {
 }
 
 // --- Builtin Attributes: allocator ---
-pub fn AllocatorDemo(ctx: zx.PageContext) zx.Component {
+pub fn AllocatorDemo(page: zx.Page) zx.Component {
     const message = "Allocator is inherited by children";
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <section>
                 <h2>{message}</h2>
-                <p>Use ctx.arena for request-scoped allocations.</p>
+                <p>Use page.arena for request-scoped allocations.</p>
             </section>
         </main>
     );
 }
 
 // --- Builtin Attributes: escaping ---
-pub fn RawHtml(allocator: zx.Allocator) zx.Component {
+pub fn RawHtml() zx.Component {
     const trusted = "<strong>Trusted HTML</strong>";
     return (
-        <main @allocator={allocator}>
+        <main>
             <div>{trusted}</div>
             <div @escaping={.none}>{trusted}</div>
         </main>
@@ -273,9 +260,9 @@ pub fn RawHtml(allocator: zx.Allocator) zx.Component {
 }
 
 // --- Importing ---
-pub fn ImportDemo(allocator: zx.Allocator) zx.Component {
+pub fn ImportDemo() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <ControlIf is_admin={true} />
             <ControlSwitch role={Role.member} />
         </main>
@@ -284,9 +271,9 @@ pub fn ImportDemo(allocator: zx.Allocator) zx.Component {
 
 // --- Component: children ---
 const CardChildrenProps = struct { title: []const u8, children: zx.Component };
-pub fn CardDemo(allocator: zx.Allocator) zx.Component {
+pub fn CardDemo() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <Card title="Welcome">
                 <p>This content is passed as children.</p>
             </Card>
@@ -294,9 +281,9 @@ pub fn CardDemo(allocator: zx.Allocator) zx.Component {
     );
 }
 
-fn Card(allocator: zx.Allocator, props: CardChildrenProps) zx.Component {
+fn Card(props: CardChildrenProps) zx.Component {
     return (
-        <div @allocator={allocator} class="card">
+        <div class="card">
             <h2>{props.title}</h2>
             <div>{props.children}</div>
         </div>
@@ -304,47 +291,47 @@ fn Card(allocator: zx.Allocator, props: CardChildrenProps) zx.Component {
 }
 
 // --- API Route ---
-pub fn Api__GET(ctx: zx.RouteContext) !void {
-    try ctx.response.json(.{ .status = "ok" }, .{});
+pub fn Api__GET(route: zx.Route) !void {
+    try route.response.json(.{ .status = "ok" }, .{});
 }
 
-pub fn POST(ctx: zx.RouteContext) !void {
+pub fn POST(route: zx.Route) !void {
     const Data = struct { id: u32 };
     const data =
-        try ctx.request.json(Data, .{});
+        try route.request.json(Data, .{});
 
-    try ctx.response.json(.{
+    try route.response.json(.{
         .id = if (data) |d| d.id else 0,
         .created = true,
     }, .{});
 }
 
 // --- WebSocket ---
-pub fn GET(ctx: zx.RouteContext) !void {
-    try ctx.socket.upgrade({});
+pub fn GET(route: zx.Route) !void {
+    try route.socket.upgrade({});
 }
 
-pub fn Socket(ctx: zx.SocketContext(void)) !void {
+pub fn Socket(ctx: zx.SocketMessage(void)) !void {
     try ctx.socket.send(ctx.message);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpenContext(void)) !void {
+pub fn SocketOpen(ctx: zx.SocketOpen(void)) !void {
     try ctx.socket.send(.{ .text = "Opened!" });
 }
 
 // --- Client-side Rendering ---
-pub fn Csr__Page(ctx: zx.PageContext) !zx.Component {
+pub fn Csr__Page(page: zx.Page) !zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <Counter @client />
         </main>
     );
 }
-pub fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 0);
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
     return (
-        <div @allocator={ctx.allocator} class="counter">
-            <button onclick={ctx.bind(increment)}>
+        <div @{allocator} class="counter">
+            <button onclick={hooks.bind(increment)}>
                 Click Me: {count}
             </button>
         </div>
@@ -383,23 +370,23 @@ pub fn buildEsbuild(b: *std.Build) !void {
 }
 
 // --- Learn: greeting ---
-pub fn Learn__HelloWorld(allocator: zx.Allocator) zx.Component {
+pub fn Learn__HelloWorld() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <h1>Welcome to my app</h1>
             <Learn__Greeting />
         </main>
     );
 }
 
-fn Learn__Greeting(allocator: zx.Allocator) zx.Component {
-    return (<p @allocator={allocator}>Hello, World!</p>);
+fn Learn__Greeting() zx.Component {
+    return (<p>Hello, World!</p>);
 }
 
 // --- Learn: markup ---
-pub fn Learn__AboutSection(allocator: zx.Allocator) zx.Component {
+pub fn Learn__AboutSection() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <h1>About</h1>
             <p>Hello there.<br />How are you?</p>
             <Learn__AboutCard />
@@ -407,9 +394,9 @@ pub fn Learn__AboutSection(allocator: zx.Allocator) zx.Component {
     );
 }
 
-fn Learn__AboutCard(allocator: zx.Allocator) zx.Component {
+fn Learn__AboutCard() zx.Component {
     return (
-        <div @allocator={allocator} class="card">
+        <div class="card">
             <h2>User Profile</h2>
             <p>Welcome to the card component!</p>
         </div>
@@ -417,11 +404,11 @@ fn Learn__AboutCard(allocator: zx.Allocator) zx.Component {
 }
 
 // --- Learn: text expression ---
-pub fn Learn__UserGreeting(allocator: zx.Allocator) zx.Component {
+pub fn Learn__UserGreeting() zx.Component {
     const user_name = "Alice";
     const greeting = "Welcome back";
     return (
-        <main @allocator={allocator}>
+        <main>
             <h1>{greeting}, {user_name}!</h1>
             <p>Your profile is ready.</p>
         </main>
@@ -429,12 +416,12 @@ pub fn Learn__UserGreeting(allocator: zx.Allocator) zx.Component {
 }
 
 // --- Learn: format expression ---
-pub fn Learn__ProductInfo(allocator: zx.Allocator) zx.Component {
+pub fn Learn__ProductInfo() zx.Component {
     const price: f32 = 19.99;
     const quantity: u32 = 3;
     const is_available = true;
     return (
-        <main @allocator={allocator}>
+        <main>
             <p>Price: ${price}</p>
             <p>Quantity: {quantity}</p>
             <p>Available: {is_available}</p>
@@ -443,11 +430,11 @@ pub fn Learn__ProductInfo(allocator: zx.Allocator) zx.Component {
 }
 
 // --- Learn: conditional ---
-pub fn Learn__UserStatus(allocator: zx.Allocator) zx.Component {
+pub fn Learn__UserStatus() zx.Component {
     const is_logged_in = true;
     const is_admin = false;
     return (
-        <main @allocator={allocator}>
+        <main>
             {if (is_logged_in) (<p>Welcome back!</p>) else (<p>Please log in.</p>)}
             {if (is_admin) (<button>Admin Panel</button>)}
         </main>
@@ -456,10 +443,10 @@ pub fn Learn__UserStatus(allocator: zx.Allocator) zx.Component {
 
 // --- Learn: switch ---
 const Learn__Role = enum { admin, member, guest };
-pub fn Learn__RoleBadge(allocator: zx.Allocator) zx.Component {
+pub fn Learn__RoleBadge() zx.Component {
     const role: Learn__Role = .admin;
     return (
-        <main @allocator={allocator}>
+        <main>
             <span class="badge">
                 {switch (role) {
                     .admin => (<strong>Admin</strong>),
@@ -472,10 +459,10 @@ pub fn Learn__RoleBadge(allocator: zx.Allocator) zx.Component {
 }
 
 // --- Learn: list ---
-pub fn Learn__ProductList(allocator: zx.Allocator) zx.Component {
+pub fn Learn__ProductList() zx.Component {
     const products = [_][]const u8{ "Apple", "Banana", "Orange" };
     return (
-        <main @allocator={allocator}>
+        <main>
             <h2>Products</h2>
             <ul>{for (products) |product| (<li>{product}</li>)}</ul>
         </main>
@@ -487,9 +474,9 @@ const Learn__ButtonProps = struct {
     title: []const u8 = "Click Me",
     class: []const u8 = "btn",
 };
-pub fn Learn__ButtonDemo(allocator: zx.Allocator) zx.Component {
+pub fn Learn__ButtonDemo() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <Learn__Button title="Submit" class="primary" />
             <Learn__Button title="Cancel" />
             <Learn__Button />
@@ -497,25 +484,25 @@ pub fn Learn__ButtonDemo(allocator: zx.Allocator) zx.Component {
     );
 }
 
-fn Learn__Button(allocator: zx.Allocator, props: Learn__ButtonProps) zx.Component {
-    return (<button @allocator={allocator} class={props.class}>{props.title}</button>);
+fn Learn__Button(props: Learn__ButtonProps) zx.Component {
+    return (<button class={props.class}>{props.title}</button>);
 }
 
 // --- Learn: page ---
-pub fn Learn__Page(ctx: zx.PageContext) zx.Component {
+pub fn Learn__Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h1>About Us</h1>
             <p>Welcome to our website!</p>
-            <p>Path: {ctx.request.pathname}</p>
+            <p>Path: {page.request.pathname}</p>
         </main>
     );
 }
 
 // --- Learn: layout ---
-pub fn Learn__Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+pub fn Learn__Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     return (
-        <html @allocator={ctx.arena}>
+        <html @allocator={layout.arena}>
             <head><title>My App</title></head>
             <body>
                 <nav><a href="/">Home</a> <a href="/about">About</a></nav>
@@ -542,10 +529,10 @@ pub fn Learn__build(b: *std.Build) !void {
 }
 
 // --- Learn: dynamic route ---
-pub fn Learn__UserProfile(ctx: zx.PageContext) zx.Component {
-    const user_id = ctx.request.params.get("id") orelse "unknown";
+pub fn Learn__UserProfile(page: zx.Page) zx.Component {
+    const user_id = page.request.params.get("id") orelse "unknown";
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h1>User Profile</h1>
             <p>User ID: {user_id}</p>
         </main>
@@ -553,9 +540,9 @@ pub fn Learn__UserProfile(ctx: zx.PageContext) zx.Component {
 }
 
 // --- Learn: fragment ---
-pub fn Learn__FragmentDemo(allocator: zx.Allocator) zx.Component {
+pub fn Learn__FragmentDemo() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <>
                 <h1>Welcome</h1>
                 <p>Multiple elements without a wrapper</p>
@@ -566,9 +553,9 @@ pub fn Learn__FragmentDemo(allocator: zx.Allocator) zx.Component {
 
 // --- Learn: children ---
 const Learn__CardProps = struct { title: []const u8, children: zx.Component };
-pub fn Learn__CardDemo(allocator: zx.Allocator) zx.Component {
+pub fn Learn__CardDemo() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <Learn__Card title="Welcome">
                 <p>This content is passed as children.</p>
                 <button>Click me</button>
@@ -577,9 +564,9 @@ pub fn Learn__CardDemo(allocator: zx.Allocator) zx.Component {
     );
 }
 
-fn Learn__Card(allocator: zx.Allocator, props: Learn__CardProps) zx.Component {
+fn Learn__Card(props: Learn__CardProps) zx.Component {
     return (
-        <div @allocator={allocator} class="card">
+        <div class="card">
             <h2>{props.title}</h2>
             <div class="card-body">{props.children}</div>
         </div>
@@ -587,12 +574,12 @@ fn Learn__Card(allocator: zx.Allocator, props: Learn__CardProps) zx.Component {
 }
 
 // --- Learn: dynamic attributes ---
-pub fn Learn__DynamicAttrs(allocator: zx.Allocator) zx.Component {
+pub fn Learn__DynamicAttrs() zx.Component {
     const class_name = "primary-btn";
     const user_id = "user-123";
     const is_active = true;
     return (
-        <main @allocator={allocator}>
+        <main>
             <button class={class_name} id={user_id}>Submit</button>
             <div class={if (is_active) "active" else "inactive"}>Dynamic class</div>
         </main>
@@ -600,15 +587,15 @@ pub fn Learn__DynamicAttrs(allocator: zx.Allocator) zx.Component {
 }
 
 // --- Learn: onclick ---
-pub fn Onclick__Page(ctx: zx.PageContext) !zx.Component {
-    return (<Learn__EventHandling @allocator={ctx.arena} @client />);
+pub fn Onclick__Page(page: zx.Page) !zx.Component {
+    return (<Learn__EventHandling @allocator={page.arena} @client />);
 }
 pub fn Learn__Interactivity(allocator: zx.Allocator) zx.Component {
     return (<Learn__EventHandling @{allocator} @client />);
 }
 pub fn Learn__EventHandling(allocator: zx.Allocator) zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main @{allocator}>
             <button onclick={Learn__handleClick}>Click me</button>
             <input oninput={Learn__handleInput} />
         </main>
@@ -616,12 +603,12 @@ pub fn Learn__EventHandling(allocator: zx.Allocator) zx.Component {
 }
 
 fn Learn__handleClick(_: zx.client.Event) void {
-    zx.log.info("Clicked!", .{});
+    std.log.info("Clicked!", .{});
 }
 
 fn Learn__handleInput(event: zx.client.Event) void {
     const v = event.value() orelse "";
-    zx.log.info("Input: {s}", .{v});
+    std.log.info("Input: {s}", .{v});
 }
 
 // --- Learn: onnull ---
@@ -778,21 +765,21 @@ pub fn unwrap__ref_template_attrs() void {
 }
 
 // --- Reference Inline: component context ---
-pub fn RefInlineNoProps__Container(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn RefInlineNoProps__Container(allocator: zx.Allocator, children: zx.Component) zx.Component {
     return (
-        <div @allocator={ctx.allocator}>
-            {ctx.children}
+        <div @{allocator}>
+            {children}
         </div>
     );
 }
 
 // --- Reference Inline: component ctx props ---
 pub const RefInline__CardProps = struct { title: []const u8 };
-pub fn RefInline__Card(ctx: *zx.ComponentContext(RefInline__CardProps)) zx.Component {
+pub fn RefInline__Card(allocator: zx.Allocator, props: RefInline__CardProps, children: zx.Component) zx.Component {
     return (
-        <article @allocator={ctx.allocator}>
-            <h2>{ctx.props.title}</h2>
-            {ctx.children}
+        <article @{allocator}>
+            <h2>{props.title}</h2>
+            {children}
         </article>
     );
 }
@@ -824,15 +811,15 @@ pub fn unwrap__ref_comments() void {
 }
 
 // --- Reference Inline: route ctx ---
-pub fn RefInline__GET(ctx: zx.RouteContext) !void {
-    _ = ctx.request; // Request details
-    _ = ctx.response; // Set headers, body, json, etc.
-    _ = ctx.socket; // WebSocket upgrade and pub/sub
-    _ = ctx.arena; // Request-scoped allocator
+pub fn RefInline__GET(route: zx.Route) !void {
+    _ = route.request; // Request details
+    _ = route.response; // Set headers, body, json, etc.
+    _ = route.socket; // WebSocket upgrade and pub/sub
+    _ = route.arena; // Request-scoped allocator
 }
 
 // --- Reference Inline: socket ctx ---
-pub fn RefInline__Socket(ctx: zx.SocketContext(void)) !void {
+pub fn RefInline__Socket(ctx: zx.SocketMessage(void)) !void {
     _ = ctx.socket; // WebSocket interface
     _ = ctx.message; // Received message (.text or .binary)
     _ = ctx.data; // Custom data from upgrade
@@ -864,9 +851,9 @@ pub fn unwrap__ref_component_caching_key() void {
 }
 
 // --- Reference Inline: page caching ---
-pub fn RefPageCaching__Page(ctx: zx.PageContext) zx.Component {
+pub fn RefPageCaching__Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
+        <div @allocator={page.arena}>
             <h1>Cached Page</h1>
             <p>This page is cached for 5 minutes.</p>
         </div>
@@ -874,14 +861,14 @@ pub fn RefPageCaching__Page(ctx: zx.PageContext) zx.Component {
 }
 
 // Enable page-level caching
-pub const RefPageCaching__options = zx.PageOptions{
+pub const RefPageCaching__options = zx.Page.Options{
     .caching = .{ .ttl = .fromSeconds(300) }, // 5 minutes
 };
 
 // --- Reference Inline: layout caching ---
-pub fn Ref__Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+pub fn Ref__Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     return (
-        <html @allocator={ctx.arena}>
+        <html @allocator={layout.arena}>
             <body>
                 {children}
             </body>
@@ -890,7 +877,7 @@ pub fn Ref__Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
 }
 
 // Cache the entire layout for 1 hour
-pub const RefLayout__options = zx.LayoutOptions{
+pub const RefLayout__options = zx.Layout.Options{
     .caching = .{ .ttl = .fromSeconds(3600) },
 };
 
@@ -905,18 +892,18 @@ pub fn unwrap__ref_cache_invalidation() void {
 }
 
 // --- Learn: state management ---
-pub fn State__Page(ctx: zx.PageContext) !zx.Component {
-    return (<Learn__StatePanel @allocator={ctx.arena} @client />);
+pub fn State__Page(page: zx.Page) !zx.Component {
+    return (<Learn__StatePanel @allocator={page.arena} @client />);
 }
 pub fn Learn__StateDemo(allocator: zx.Allocator) zx.Component {
-    return (<Learn__StatePanel @allocator={allocator} @client />);
+    return (<Learn__StatePanel @{allocator} @client />);
 }
 
-pub fn Learn__StatePanel(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 0);
-    const title = ctx.state([]const u8, "Hello");
+pub fn Learn__StatePanel(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    const title = hooks.state([]const u8, "Hello");
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <h1>App State: {title.get()}</h1>
             <p>Count: {count.get()}</p>
             <button onclick={count.bind(Learn__incrementCount)}>Increment Count</button>
@@ -929,8 +916,8 @@ fn Learn__incrementCount(value: i32) i32 {
 }
 
 // --- Learn: api route ---
-pub fn Learn__GET(ctx: zx.RouteContext) !void {
-    try ctx.response.json(.{ .message = "Hello World!" }, .{});
+pub fn Learn__GET(route: zx.Route) !void {
+    try route.response.json(.{ .message = "Hello World!" }, .{});
 }
 
 // --- Learn: enable kv ---
@@ -967,20 +954,20 @@ pub fn Learn__enableCacheInit(b: *std.Build, app_exe: *std.Build.Step.Compile) !
 }
 
 // --- Learn: kv basic ---
-pub fn Learn__KvBasic(ctx: zx.PageContext) !zx.Component {
+pub fn Learn__KvBasic(page: zx.Page) !zx.Component {
     try zx.kv.put("greeting", "hello from kv", .{});
-    const value = try zx.kv.get(ctx.arena, "greeting");
+    const value = try zx.kv.get(page.arena, "greeting");
     try zx.kv.delete("greeting");
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <p>Stored value: {value orelse "not found"}</p>
         </main>
     );
 }
 
 // --- Learn: kv typed ---
-pub fn Learn__KvTyped(ctx: zx.PageContext) !zx.Component {
+pub fn Learn__KvTyped(page: zx.Page) !zx.Component {
     const User = struct {
         id: u32,
         name: []const u8,
@@ -993,10 +980,10 @@ pub fn Learn__KvTyped(ctx: zx.PageContext) !zx.Component {
         .active = true,
     }, .{});
 
-    const user = try zx.kv.as(ctx.arena, "user:123", User);
+    const user = try zx.kv.as(page.arena, "user:123", User);
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             {if (user) |u| (
                 <p>User: {u.name} (#{u.id})</p>
             ) else (
@@ -1007,20 +994,20 @@ pub fn Learn__KvTyped(ctx: zx.PageContext) !zx.Component {
 }
 
 // --- Learn: kv scoped ---
-pub fn Learn__KvScoped(ctx: zx.PageContext) !zx.Component {
+pub fn Learn__KvScoped(page: zx.Page) !zx.Component {
     const sessions = zx.kv.scoped(.sessions);
     try sessions.put("abc123", "token-xyz", .{});
-    const token = try sessions.get(ctx.arena, "abc123");
+    const token = try sessions.get(page.arena, "abc123");
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <p>Session token: {token orelse "none"}</p>
         </main>
     );
 }
 
 // --- Learn: db basic ---
-pub fn Learn__DbBasic(ctx: zx.PageContext) !zx.Component {
+pub fn Learn__DbBasic(page: zx.Page) !zx.Component {
     _ = try zx.db.run(
         \\CREATE TABLE IF NOT EXISTS posts (
         \\  id INTEGER PRIMARY KEY,
@@ -1030,17 +1017,17 @@ pub fn Learn__DbBasic(ctx: zx.PageContext) !zx.Component {
 
     _ = try zx.db.run("INSERT INTO posts (title) VALUES (?1)", .{"Hello World"});
 
-    const row = try zx.db.get(ctx.arena, "SELECT title FROM posts ORDER BY id DESC LIMIT 1", .{});
+    const row = try zx.db.get(page.arena, "SELECT title FROM posts ORDER BY id DESC LIMIT 1", .{});
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <p>Latest post: {if (row) |r| r.text("title") else "none"}</p>
         </main>
     );
 }
 
 // --- Learn: db typed ---
-pub fn Learn__DbTyped(ctx: zx.PageContext) !zx.Component {
+pub fn Learn__DbTyped(page: zx.Page) !zx.Component {
     const Post = struct {
         id: i64,
         title: []const u8,
@@ -1055,10 +1042,10 @@ pub fn Learn__DbTyped(ctx: zx.PageContext) !zx.Component {
 
     _ = try zx.db.run("INSERT INTO blog_posts (title) VALUES (?1)", .{"Ziex Guide"});
 
-    const posts = try zx.db.rows(ctx.arena, Post, "SELECT id, title FROM blog_posts", .{});
+    const posts = try zx.db.rows(page.arena, Post, "SELECT id, title FROM blog_posts", .{});
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             {for (posts) |post| (
                 <p>{post.title} (#{post.id})</p>
             )}
@@ -1067,7 +1054,7 @@ pub fn Learn__DbTyped(ctx: zx.PageContext) !zx.Component {
 }
 
 // --- Learn: db transaction ---
-pub fn Learn__DbTransaction(ctx: zx.PageContext) !zx.Component {
+pub fn Learn__DbTransaction(page: zx.Page) !zx.Component {
     const Account = struct { id: i64, balance: i64 };
 
     _ = try zx.db.run(
@@ -1080,10 +1067,10 @@ pub fn Learn__DbTransaction(ctx: zx.PageContext) !zx.Component {
 
     try zx.db.transaction(.{}, {}, transfer);
 
-    const accounts = try zx.db.rows(ctx.arena, Account, "SELECT id, balance FROM accounts ORDER BY id", .{});
+    const accounts = try zx.db.rows(page.arena, Account, "SELECT id, balance FROM accounts ORDER BY id", .{});
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             {for (accounts) |account| (
                 <p>Account #{account.id}: {account.balance}</p>
             )}
@@ -1111,9 +1098,9 @@ pub fn unwrap__learn_spread_attrs() void {
 }
 
 // --- Learn: client action ---
-pub fn ContactForm(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn ContactForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return (
-        <form @allocator={ctx.allocator} action={ctx.bind(ContactForm__onSubmit)}>
+        <form @{allocator} action={hooks.bind(ContactForm__onSubmit)}>
             <input type="text" name="message" />
             <button type="submit">Send</button>
         </form>
@@ -1122,13 +1109,13 @@ pub fn ContactForm(ctx: *zx.ComponentContext(void)) zx.Component {
 
 fn ContactForm__onSubmit(a: *zx.client.Action.Stateful) void {
     const data = a.data(struct { message: []const u8 });
-    zx.log.info("message: {s}", .{data.message});
+    std.log.info("message: {s}", .{data.message});
 }
 
 // --- Learn: server action ---
-pub fn LoginForm(allocator: zx.Allocator) zx.Component {
+pub fn LoginForm() zx.Component {
     return (
-        <form @allocator={allocator} action={onLogin}>
+        <form action={onLogin}>
             <input type="text" name="username" />
             <button type="submit">Log in</button>
         </form>
@@ -1137,35 +1124,35 @@ pub fn LoginForm(allocator: zx.Allocator) zx.Component {
 
 pub fn onLogin(a: zx.server.Action) void {
     const data = a.data(struct { username: []const u8 });
-    zx.log.info("username: {s}", .{data.username});
+    std.log.info("username: {s}", .{data.username});
 }
 
 // --- Reference Inline: csr simple handler ---
 fn handleInput(event: zx.client.Event) void {
     const value = event.value() orelse "";
-    zx.log.info("Input: {s}", .{value});
+    std.log.info("Input: {s}", .{value});
 }
 // Attach: oninput={handleInput}
 
 // --- Reference Inline: csr stateful handler ---
-pub fn CsrStateful__Counter(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 0);
+pub fn CsrStateful__Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
     return (
-        <div @allocator={ctx.allocator}>
-            <button onclick={ctx.bind(CsrStateful__increment)}>{count}</button>
+        <div @{allocator}>
+            <button onclick={hooks.bind(CsrStateful__increment)}>{count}</button>
         </div>
     );
 }
 fn CsrStateful__increment(e: *zx.client.Event.Stateful) void {
-    const count = e.state(i32); // same order as ctx.state()
+    const count = e.state(i32); // same order as hooks.state()
     count.set(count.get() + 1);
 }
 
 // --- Reference Inline: csr state bind ---
-pub fn CsrStateBind__Counter(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 0);
+pub fn CsrStateBind__Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <button onclick={count.bind(CsrStateBind__increment)}>{count}</button>
         </div>
     );
@@ -1180,47 +1167,47 @@ pub fn Client(allocator: zx.Allocator) zx.Component {
     return (<Counter @{allocator} @client />);
 }
 
-pub fn RenderTest(ctx: zx.PageContext) !zx.Component {
+pub fn RenderTest(page: zx.Page) !zx.Component {
     if (builtin.optimize != .debug) return .none;
 
-    const allocator = ctx.arena;
+    const allocator = page.arena;
 
     var conn = zx.http.Conn.init(allocator);
     defer conn.deinit();
-    conn.search = ctx.request.search;
-    const request = conn.request(ctx.request.method, ctx.request.pathname, ctx.request.url);
+    conn.search = page.request.search;
+    const request = conn.request(page.request.method, page.request.pathname, page.request.url);
     const response = conn.response();
 
-    const layout_ctx = zx.LayoutContext{
+    const layout_ctx = zx.Layout{
         .request = request,
         .response = response,
         .allocator = allocator,
         .arena = allocator,
-        .io = ctx.io,
+        .io = page.io,
     };
-    const page_ctx = zx.PageContext{
+    const page_ctx = zx.Page{
         .request = request,
         .response = response,
         .allocator = allocator,
         .arena = allocator,
-        .io = ctx.io,
+        .io = page.io,
     };
 
-    const route_ctx = zx.RouteContext{
+    const route_ctx = zx.Route{
         .request = request,
         .response = response,
         .socket = .{},
         .allocator = allocator,
         .arena = allocator,
-        .io = ctx.io,
+        .io = page.io,
     };
-    const socket_ctx = zx.SocketContext(void){
+    const socket_ctx = zx.SocketMessage(void){
         .socket = .{},
         .message = .{ .text = "Hello" },
         .data = {},
         .allocator = allocator,
         .arena = allocator,
-        .io = ctx.io,
+        .io = page.io,
     };
 
     _ = try RefInline__GET(route_ctx);
@@ -1283,25 +1270,55 @@ pub fn RenderTest(ctx: zx.PageContext) !zx.Component {
 }
 
 // --- Signature: component ---
+pub fn Brand() zx.Component {
+    return (<strong>Ziex</strong>);
+}
+
+pub fn Pill(props: PillProps) zx.Component {
+    return (<span class="pill">{props.label}</span>);
+}
+
+pub fn Show(props: ShowProps, children: zx.Component) ?zx.Component {
+    return if (props.when) children else null;
+}
+
 pub fn Divider(allocator: zx.Allocator) zx.Component {
-    return (<hr @allocator={allocator} />);
+    return (<hr @{allocator} />);
 }
 
 pub fn Badge(allocator: zx.Allocator, props: BadgeProps) zx.Component {
-    return (<span @allocator={allocator}>{props.label}</span>);
+    return (<span @{allocator}>{props.label}</span>);
 }
 
-pub fn Panel(ctx: *zx.ComponentContext(void)) zx.Component {
-    return (<section @allocator={ctx.allocator}>{ctx.children}</section>);
+pub fn Panel(allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<section @{allocator}>{children}</section>);
 }
 
-pub fn Tooltip(ctx: *zx.ComponentContext(TooltipProps)) zx.Component {
-    return (<span @allocator={ctx.allocator} title={ctx.props.text}>{ctx.children}</span>);
+pub fn Tooltip(allocator: zx.Allocator, props: TooltipProps, children: zx.Component) zx.Component {
+    return (<span @{allocator} title={props.text}>{children}</span>);
 }
 
-pub fn Price(ctx: *zx.ComponentContext(PriceProps)) !zx.Component {
-    const text = try ctx.allocator.print("${d:.2}", .{ctx.props.amount});
-    return (<span @allocator={ctx.allocator}>{text}</span>);
+pub fn Price(allocator: zx.Allocator, props: PriceProps) !zx.Component {
+    const text = try allocator.print("${d:.2}", .{props.amount});
+    return (<span @{allocator}>{text}</span>);
+}
+
+pub fn Clicks(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    return (<span @{allocator}>{count}</span>);
+}
+
+pub fn Health(allocator: zx.Allocator, io: std.Io, props: HealthProps) !zx.Component {
+    var client: zx.http.Client = .{ .io = io, .allocator = allocator };
+    defer client.deinit();
+    const res = try client.fetch(.{ .url = props.url });
+    return (<span @{allocator}>{@tagName(res.status)}</span>);
+}
+
+pub fn Feed(allocator: zx.Allocator, io: std.Io, hooks: *zx.Hooks, props: FeedProps, children: zx.Component) zx.Component {
+    _ = io;
+    const open = hooks.state(bool, props.open);
+    return (<section @{allocator}>{if (open.get()) children else .none}</section>);
 }
 
 // --- Signature: client actions ---
@@ -1335,22 +1352,26 @@ pub fn onRefreshStateful(e: *zx.server.Event.Stateful) void {
 const BadgeProps = struct { label: []const u8 };
 const TooltipProps = struct { text: []const u8 };
 const PriceProps = struct { amount: f64 };
+const HealthProps = struct { url: []const u8 };
+const PillProps = struct { label: []const u8 };
+const ShowProps = struct { when: bool };
+const FeedProps = struct { open: bool = true };
 
 // Uses every documented signature, so a signature the framework rejects fails the site build.
-pub fn SignatureCheck(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn SignatureCheck(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <Divider />
             <Badge label="New" />
             <Panel>Body</Panel>
             <Tooltip text="Hint">Hover</Tooltip>
             <Price amount={9.5} />
             <form action={onSend}></form>
-            <form action={ctx.bind(onSendStateful)}></form>
+            <form action={hooks.bind(onSendStateful)}></form>
             <form action={onSave}></form>
-            <form action={ctx.bind(onSaveStateful)}></form>
-            <button onclick={ctx.bind(onRefresh)}>Refresh</button>
-            <button onclick={ctx.bind(onRefreshStateful)}>Refresh</button>
+            <form action={hooks.bind(onSaveStateful)}></form>
+            <button onclick={hooks.bind(onRefresh)}>Refresh</button>
+            <button onclick={hooks.bind(onRefreshStateful)}>Refresh</button>
         </div>
     );
 }

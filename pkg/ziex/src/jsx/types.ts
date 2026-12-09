@@ -153,7 +153,7 @@ export type ComponentMetadata = {
    *
    * // Component file (CounterComponent.zig):
    * pub fn CounterComponent(allocator: zx.Allocator) zx.Component {
-   *   return (<div @allocator={allocator}>Counter</div>);
+   *   return (<div @{allocator}>Counter</div>);
    * }
    * ```
    */

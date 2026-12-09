@@ -6,6 +6,9 @@ const render = @import("../../server/render.zig");
 const Transport = @import("../http/Transport.zig");
 const server = @import("../../server/Server.zig");
 const navigation = @import("Router/navigation.zig");
+const routing = @import("Router/routing.zig");
+
+pub const cast = routing.cast;
 
 const Component = zx.Component;
 const ServerApp = zx.server.App;
@@ -49,18 +52,18 @@ pub const ProxyResult = struct {
     err: ?anyerror = null,
 };
 
-/// Runs `proxies` as an onion around `terminal` (see `zx.ProxyContext`).
+/// Runs `proxies` as an onion around `terminal` (see `zx.Proxy`).
 /// `terminal` runs once, unless a proxy aborts or fails first.
 pub fn runProxies(
     proxies: []const ServerApp.ProxyHandler,
-    terminal: zx.ProxyContext.Chain.Terminal,
+    terminal: zx.Proxy.Chain.Terminal,
     req: zx.server.Request,
     res: zx.server.Response,
     arena: std.mem.Allocator,
     io: std.Io,
 ) ProxyResult {
-    var ctx = zx.ProxyContext.init(req, res, arena, arena, io);
-    var chain: zx.ProxyContext.Chain = .{ .handlers = proxies, .terminal = terminal };
+    var ctx = zx.Proxy.init(req, res, arena, arena, io);
+    var chain: zx.Proxy.Chain = .{ .handlers = proxies, .terminal = terminal };
     ctx.chain.runner = &chain;
     chain.run(&ctx);
     return .{
@@ -353,7 +356,7 @@ pub const Outlets = struct {
 /// marked as a replaceable range and recorded.
 pub fn wrapLayouts(
     layers: []const Layer,
-    layoutctx: zx.LayoutContext,
+    layoutctx: zx.Layout,
     page: Component,
     app_ptr: ?*const anyopaque,
     state_ptr: ?*const anyopaque,
@@ -378,7 +381,7 @@ pub fn wrapLayouts(
 pub fn applyLayouts(
     route: *const Route,
     pathname: []const u8,
-    layoutctx: zx.LayoutContext,
+    layoutctx: zx.Layout,
     page_component: Component,
     app_ptr: ?*const anyopaque,
     state_ptr: ?*const anyopaque,
@@ -394,7 +397,7 @@ pub fn applyLayouts(
 /// Collects all layouts from root to deepest matching ancestor.
 pub fn applyLayoutsForPath(
     path: []const u8,
-    layoutctx: zx.LayoutContext,
+    layoutctx: zx.Layout,
     page_component: Component,
     app_ptr: ?*const anyopaque,
     state_ptr: ?*const anyopaque,
@@ -417,18 +420,10 @@ pub fn renderErrorComponent(
     const route = findRoute(path, .{ .match = .closest, .has_error = true }) orelse return null;
     const err_fn = route.@"error" orelse return null;
 
-    const errorctx = zx.ErrorContext.init(req, res, arena, io, err);
-    const layoutctx: zx.LayoutContext = .{
-        .request = errorctx.request,
-        .response = errorctx.response,
-        .allocator = errorctx.allocator,
-        .arena = errorctx.arena,
-        .io = errorctx.io,
-        .trace = errorctx.trace,
-        .data = errorctx.data,
-    };
+    const pagectx = zx.Page.init(req, res, arena, io);
+    const layoutctx = routing.cast(zx.Layout, pagectx);
 
-    var component = err_fn(errorctx);
+    var component = err_fn(pagectx, err);
     component = applyLayoutsForPath(path, layoutctx, component, null, null);
     return component;
 }
@@ -444,7 +439,7 @@ pub fn renderNotFoundComponent(
     matched_route: ?*const Route,
 ) ?Component {
     // First try the matched route's own notfound handler
-    var notfound_fn: ?*const fn (zx.NotFoundContext) Component = null;
+    var notfound_fn: ?*const fn (zx.Page) Component = null;
     if (matched_route) |r| notfound_fn = r.notfound;
 
     // Walk up the hierarchy
@@ -456,10 +451,10 @@ pub fn renderNotFoundComponent(
 
     const nf_fn = notfound_fn orelse return null;
 
-    const notfoundctx = zx.NotFoundContext.init(req, res, arena, io);
-    const layoutctx: zx.LayoutContext = notfoundctx;
+    const pagectx = zx.Page.init(req, res, arena, io);
+    const layoutctx = routing.cast(zx.Layout, pagectx);
 
-    var component = nf_fn(notfoundctx);
+    var component = nf_fn(pagectx);
     component = applyLayoutsForPath(path, layoutctx, component, null, null);
     return component;
 }
@@ -513,7 +508,7 @@ pub fn handle(comptime options: core_handler.Options, opts: HandleOptions) !Hand
         outcome: ?Outcome = null,
         err: ?anyerror = null,
 
-        fn call(ptr: *anyopaque, ctx: *zx.ProxyContext) void {
+        fn call(ptr: *anyopaque, ctx: *zx.Proxy) void {
             const self: *@This() = @ptrCast(@alignCast(ptr));
             self.outcome = dispatch(options, self.opts.*, self.route, ctx.chain.state) catch |e| {
                 self.err = e;

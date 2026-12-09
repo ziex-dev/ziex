@@ -1,10 +1,10 @@
 //! Splitter between the tree and the side panel. The saved size is applied before
 //! the wasm loads, by assets/devtools-ui.js.
 
-pub fn ResizeHandle(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn ResizeHandle(allocator: zx.Allocator) zx.Component {
     return (
         <div
-            @allocator={ctx.allocator}
+            @{allocator}
             class="devtools-resize-handle"
             onpointerdown={onStart}
             onpointermove={onMove}

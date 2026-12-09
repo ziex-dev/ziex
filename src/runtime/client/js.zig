@@ -50,9 +50,9 @@ const ext = if (is_client) struct {
     extern "__zx_js" fn release(h: u32) void;
     extern "__zx_js" fn bytes(h: u32, ptr: [*]u8, len: usize) usize;
     extern "__zx_js" fn exports() u32;
-    extern "__zx_js" fn @"await"(h: u32, out: *Raw) bool;
+    extern "__zx_js" fn await(h: u32, out: *Raw) bool;
 } else struct {
-    fn @"await"(_: u32, out: *Raw) bool {
+    fn await(_: u32, out: *Raw) bool {
         out.* = Raw.undef;
         return false;
     }
@@ -296,7 +296,7 @@ pub fn awaitValue(v: Value) Error!Value {
     const host = @import("../wasm/imports.zig");
     const task = host.task;
     host.task = null;
-    const ok = ext.@"await"(@backingInt(v), &out);
+    const ok = ext.await(@backingInt(v), &out);
     host.task = task;
     const result = fromHandleRaw(out);
     if (!ok) {

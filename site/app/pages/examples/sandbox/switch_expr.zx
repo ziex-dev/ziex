@@ -2,7 +2,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     const status: Status = .active;
 
     return (
-        <main @allocator={allocator}>
+        <main @{allocator}>
             <h2>Account Status</h2>
             <div class="status">
                 {switch (status) {

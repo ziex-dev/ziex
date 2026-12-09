@@ -350,7 +350,7 @@ fn batch(ud: ?*anyopaque, allocator: std.mem.Allocator, items: []const Db.Batch.
     var bind_buf = std.Io.Writer.Allocating.init(std.heap.wasm_allocator);
     defer bind_buf.deinit();
     for (items) |item| {
-        try w.writeByte(@intFromEnum(item.kind));
+        try w.writeByte(@backingInt(item.kind));
         try w.writeInt(u32, @intCast(item.sql.len), .little);
         try w.writeAll(item.sql);
         bind_buf.clearRetainingCapacity();
@@ -383,7 +383,7 @@ fn batch(ud: ?*anyopaque, allocator: std.mem.Allocator, items: []const Db.Batch.
         const kind = r.takeByte() catch return error.QueryFailed;
         const len = r.takeInt(u32, .little) catch return error.QueryFailed;
         const payload = r.take(len) catch return error.QueryFailed;
-        if (kind != @intFromEnum(item.kind)) return error.QueryFailed;
+        if (kind != @backingInt(item.kind)) return error.QueryFailed;
         slot.* = switch (item.kind) {
             .rows => .{ .rows = if (len == 0) &.{} else try decodeRows(allocator, payload) },
             .row => .{ .row = if (len == 0) null else blk: {

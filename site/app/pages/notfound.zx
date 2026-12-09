@@ -1,6 +1,6 @@
-pub fn NotFound(ctx: zx.NotFoundContext) zx.Component {
+pub fn NotFound(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
+        <div @allocator={page.arena}>
             <h1>404 - Page Not Found</h1>
             <p>The page you are looking for does not exist.</p>
             <a href="/">Go back to the home page</a>

@@ -4,11 +4,11 @@
 
 pub const Entry = struct { title: []const u8, group: []const u8, href: []const u8 };
 
-pub fn DocsSearch(ctx: *zx.ComponentContext(struct { index: []const Entry })) zx.Component {
-    index = ctx.props.index;
-    const query = ctx.state([]const u8, "");
-    const selected = ctx.state(u32, 0);
-    const open = ctx.state(bool, false);
+pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { index: []const Entry }) zx.Component {
+    index = props.index;
+    const query = hooks.state([]const u8, "");
+    const selected = hooks.state(u32, 0);
+    const open = hooks.state(bool, false);
     if (zx.platform.role == .client) listenForShortcuts();
 
     var buf: [max_results]Entry = undefined;
@@ -16,7 +16,7 @@ pub fn DocsSearch(ctx: *zx.ComponentContext(struct { index: []const Entry })) zx
     const sel = selected.get();
 
     return (
-        <div @allocator={ctx.allocator} class="top-bar-search" role="search" onblur={ctx.bind(onBlur)}>
+        <div @{allocator} class="top-bar-search" role="search" onblur={hooks.bind(onBlur)}>
             <input
                 id="docs-search"
                 class="top-bar-search-input"
@@ -27,20 +27,20 @@ pub fn DocsSearch(ctx: *zx.ComponentContext(struct { index: []const Entry })) zx
                 role="combobox"
                 aria-expanded={if (open.get()) "true" else "false"}
                 aria-controls="docs-search-results"
-                oninput={ctx.bind(onInput)}
-                onkeydown={ctx.bind(onKeyDown)}
-                onfocus={ctx.bind(onFocus)}
+                oninput={hooks.bind(onInput)}
+                onkeydown={hooks.bind(onKeyDown)}
+                onfocus={hooks.bind(onFocus)}
             />
             <span class="top-bar-search-hint" aria-hidden="true">/</span>
             {if (open.get()) (
-                <ul id="docs-search-results" class="top-bar-search-results" role="listbox" onmousedown={ctx.bind(keepFocus)}>
+                <ul id="docs-search-results" class="top-bar-search-results" role="listbox" onmousedown={hooks.bind(keepFocus)}>
                     {if (results.len == 0) (
                         <li class="top-bar-search-empty">No results</li>
                     ) else (
                         <fragment>
                             {for (results, 0..) |r, i| (
                                 <li role="option" aria-selected={if (i == sel) "true" else "false"}>
-                                    <a href={r.href} class="top-bar-search-result" onclick={ctx.bind(onPick)}>
+                                    <a href={r.href} class="top-bar-search-result" onclick={hooks.bind(onPick)}>
                                         <span class="top-bar-search-result-title">{r.title}</span>
                                         <span class="top-bar-search-result-group">{r.group}</span>
                                     </a>

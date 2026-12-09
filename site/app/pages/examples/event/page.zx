@@ -12,21 +12,21 @@
 // fields print. In a debug build, clicking "Trigger type mismatch" panics with
 // a descriptive message - that's the guard working.
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Events">Read typed data from clicks, key presses, input and form submits. Open the browser console to see each event.</Header>
             <EventDemo @client />
         </main>
     );
 }
 
-pub fn EventDemo(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn EventDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <section>
                 <p>1. PointerEvent (click)</p>
-                <button onclick={ctx.bind(onClick)}>Click me</button>
+                <button onclick={hooks.bind(onClick)}>Click me</button>
             </section>
 
             <section>
@@ -34,26 +34,26 @@ pub fn EventDemo(ctx: *zx.ComponentContext(void)) zx.Component {
                 <input
                     type="text"
                     placeholder="Type here"
-                    onkeydown={ctx.bind(onKeyDown)}
-                    oninput={ctx.bind(onInput)}
+                    onkeydown={hooks.bind(onKeyDown)}
+                    oninput={hooks.bind(onInput)}
                 />
             </section>
 
             <section>
                 <p>4. SubmitEvent (submit)</p>
-                <form onsubmit={ctx.bind(onSubmit)}>
+                <form onsubmit={hooks.bind(onSubmit)}>
                     <button type="submit">Submit form</button>
                 </form>
             </section>
 
             <section>
                 <p>5. Catch-all Event (any type is valid)</p>
-                <button onclick={ctx.bind(onAnyEvent)}>Read as generic Event</button>
+                <button onclick={hooks.bind(onAnyEvent)}>Read as generic Event</button>
             </section>
 
             <section>
                 <p>6. Deliberate mismatch (debug build panics)</p>
-                <button onclick={ctx.bind(onMismatch)}>Trigger type mismatch</button>
+                <button onclick={hooks.bind(onMismatch)}>Trigger type mismatch</button>
             </section>
         </div>
     );
@@ -62,7 +62,7 @@ pub fn EventDemo(ctx: *zx.ComponentContext(void)) zx.Component {
 // 1. Correct: click events are backed by PointerEvent (a superset of MouseEvent).
 fn onClick(ctx: *zx.client.Event.Stateful) void {
     const e = ctx.as(zx.client.events.PointerEvent, zx.allocator);
-    zx.log.info("PointerEvent: type={s} at ({d},{d}) button={d} pointerType={s} on <{s}>", .{
+    std.log.info("PointerEvent: type={s} at ({d},{d}) button={d} pointerType={s} on <{s}>", .{
         e.type,
         e.client_x,
         e.client_y,
@@ -75,7 +75,7 @@ fn onClick(ctx: *zx.client.Event.Stateful) void {
 // 2. Correct: keydown events are backed by KeyboardEvent.
 fn onKeyDown(ctx: *zx.client.Event.Stateful) void {
     const e = ctx.as(zx.client.events.KeyboardEvent, zx.allocator);
-    zx.log.info("KeyboardEvent: key={s} code={s} ctrl={any} shift={any} repeat={any}", .{
+    std.log.info("KeyboardEvent: key={s} code={s} ctrl={any} shift={any} repeat={any}", .{
         e.key,
         e.code,
         e.ctrl_key,
@@ -87,7 +87,7 @@ fn onKeyDown(ctx: *zx.client.Event.Stateful) void {
 // 3. Correct: input events are backed by InputEvent.
 fn onInput(ctx: *zx.client.Event.Stateful) void {
     const e = ctx.as(zx.client.events.InputEvent, zx.allocator);
-    zx.log.info("InputEvent: type={s} inputType={s} data={s} value={s}", .{
+    std.log.info("InputEvent: type={s} inputType={s} data={s} value={s}", .{
         e.type,
         e.input_type,
         e.data orelse "",
@@ -99,7 +99,7 @@ fn onInput(ctx: *zx.client.Event.Stateful) void {
 fn onSubmit(ctx: *zx.client.Event.Stateful) void {
     ctx.preventDefault();
     const e = ctx.as(zx.client.events.SubmitEvent, zx.allocator);
-    zx.log.info("SubmitEvent: type={s} bubbles={any} cancelable={any}", .{
+    std.log.info("SubmitEvent: type={s} bubbles={any} cancelable={any}", .{
         e.type,
         e.bubbles,
         e.cancelable,
@@ -109,7 +109,7 @@ fn onSubmit(ctx: *zx.client.Event.Stateful) void {
 // 5. Catch-all: `Event` is valid for every event type, so the guard is skipped.
 fn onAnyEvent(ctx: *zx.client.Event.Stateful) void {
     const e = ctx.as(zx.client.events.Event, zx.allocator);
-    zx.log.info("Event (catch-all): type={s} bubbles={any} isTrusted={any}", .{
+    std.log.info("Event (catch-all): type={s} bubbles={any} isTrusted={any}", .{
         e.type,
         e.bubbles,
         e.is_trusted,
@@ -120,14 +120,15 @@ fn onAnyEvent(ctx: *zx.client.Event.Stateful) void {
 // in `as()` panics with a message naming the requested vs. actual type. This is
 // the bug the guard exists to catch.
 fn onMismatch(ctx: *zx.client.Event.Stateful) void {
-    zx.log.info("About to request KeyboardEvent for a click - expect a debug panic.", .{});
+    std.log.info("About to request KeyboardEvent for a click - expect a debug panic.", .{});
     const e = ctx.as(zx.client.events.KeyboardEvent, zx.allocator);
-    zx.log.info("Unreachable in debug builds: {s}", .{e.key});
+    std.log.info("Unreachable in debug builds: {s}", .{e.key});
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 
 const zx = @import("zx");
+const std = @import("std");
 const Header = @import("../header.zx").Header;

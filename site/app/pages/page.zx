@@ -296,10 +296,10 @@ pub const benchmark_tabs = [_]BenchmarkTab{
 
 };
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
     const current_year = blk: {
-        const timestamp: i64 = @intCast(@divFloor(std.Io.Timestamp.now(ctx.io, .real).nanoseconds, std.time.ns_per_s));
+        const timestamp: i64 = @intCast(@divFloor(std.Io.Timestamp.now(page.io, .real).nanoseconds, std.time.ns_per_s));
         const seconds_per_year = 365.25 * 24 * 60 * 60;
         const years_since_epoch = @as(i64, @intFromFloat(@as(f64, @floatFromInt(timestamp)) / seconds_per_year));
         break :blk 1970 + years_since_epoch;
@@ -311,6 +311,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
         .{ .id = "control-tab-if", .label = "If", .section = "Control Flow: if", .code = "", .checked = true },
         .{ .id = "control-tab-if-opt", .label = "If Optional", .section = "Control Flow: if optional capture", .code = "", .checked = false },
         .{ .id = "control-tab-if-err", .label = "If Error", .section = "Control Flow: if error capture", .code = "", .checked = false },
+        .{ .id = "control-tab-for", .label = "For", .section = "Control Flow: for", .code = "", .checked = false },
         .{ .id = "control-tab-while", .label = "While", .section = "Control Flow: while", .code = "", .checked = false },
         .{ .id = "control-tab-while-opt", .label = "While Optional", .section = "Control Flow: while optional capture", .code = "", .checked = false },
         .{ .id = "control-tab-while-err", .label = "While Error", .section = "Control Flow: while error capture", .code = "", .checked = false },
@@ -334,7 +335,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     };
 
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <nav class="nav">
                 <div class="nav-content">
                     <a href="/" class="nav-logo">Ziex</a>
@@ -438,7 +439,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 pub fn Hero(allocator: zx.Allocator, props: struct { children: zx.Component }) zx.Component {
     return (
-        <section @allocator={allocator} class="hero">
+        <section @{allocator} class="hero">
             <div class="hero-visuals">
                 <div class="hero-visuals-grid"></div>
                 <div class="hero-visuals-dots"></div>
@@ -496,7 +497,7 @@ pub fn FeaturePanel(allocator: zx.Allocator, props: FeaturePanelProps) zx.Compon
         const code_html = resolveCode(allocator, props.code_source, props.code_section, "");
         if (props.index == 0) {
             return (
-                <article @allocator={allocator} class="feature-panel" id={layer_id} data-feature={props.id} data-feature-index={index_str}>
+                <article @{allocator} class="feature-panel" id={layer_id} data-feature={props.id} data-feature-index={index_str}>
                     <div class="feature-panel-copy">
                         <div class="feature-panel-copy-main">
                             <span class="feature-panel-label">{props.label}</span>
@@ -512,7 +513,7 @@ pub fn FeaturePanel(allocator: zx.Allocator, props: FeaturePanelProps) zx.Compon
             );
         }
         return (
-            <article @allocator={allocator} class="feature-panel feature-panel--bordered" id={layer_id} data-feature={props.id} data-feature-index={index_str}>
+            <article @{allocator} class="feature-panel feature-panel--bordered" id={layer_id} data-feature={props.id} data-feature-index={index_str}>
                 <div class="feature-panel-copy">
                     <div class="feature-panel-copy-main">
                         <span class="feature-panel-label">{props.label}</span>
@@ -529,7 +530,7 @@ pub fn FeaturePanel(allocator: zx.Allocator, props: FeaturePanelProps) zx.Compon
     }
     if (props.index == 0) {
         return (
-            <article @allocator={allocator} class="feature-panel" id={layer_id} data-feature={props.id} data-feature-index={index_str}>
+            <article @{allocator} class="feature-panel" id={layer_id} data-feature={props.id} data-feature-index={index_str}>
                 <div class="feature-panel-copy">
                     <div class="feature-panel-copy-main">
                         <span class="feature-panel-label">{props.label}</span>
@@ -545,7 +546,7 @@ pub fn FeaturePanel(allocator: zx.Allocator, props: FeaturePanelProps) zx.Compon
         );
     }
     return (
-        <article @allocator={allocator} class="feature-panel feature-panel--bordered" id={layer_id} data-feature={props.id} data-feature-index={index_str}>
+        <article @{allocator} class="feature-panel feature-panel--bordered" id={layer_id} data-feature={props.id} data-feature-index={index_str}>
             <div class="feature-panel-copy">
                 <div class="feature-panel-copy-main">
                     <span class="feature-panel-label">{props.label}</span>
@@ -564,7 +565,7 @@ pub fn FeaturePanel(allocator: zx.Allocator, props: FeaturePanelProps) zx.Compon
 const FeatureLinksProps = struct { links: []const FeatureLink };
 fn FeatureLinks(allocator: zx.Allocator, props: FeatureLinksProps) zx.Component {
     return (
-        <ul @allocator={allocator} class="feature-panel-links">
+        <ul @{allocator} class="feature-panel-links">
             {for (props.links) |link| (
                 <li>
                     {if (std.mem.startsWith(u8, link.href, "http")) (
@@ -643,7 +644,7 @@ fn buildBenchTabStyles(allocator: zx.Allocator, container_id: []const u8, tabs: 
 fn BenchmarkRowView(allocator: zx.Allocator, props: BenchmarkRowViewProps) zx.Component {
     const style_value = allocator.print("--value: {d:.3};", .{props.normalized_value}) catch unreachable;
     return (
-        <div @allocator={allocator} class="bench-row" style={style_value} data-self={if (props.row.url.len == 0) "true" else "false"}>
+        <div @{allocator} class="bench-row" style={style_value} data-self={if (props.row.url.len == 0) "true" else "false"}>
             <div class="bench-label">
                 {if (props.row.url.len > 0) (
                     <a href={props.row.url} target="_blank" rel="noopener noreferrer" class="bench-label-link">{props.row.label}</a>
@@ -681,7 +682,7 @@ fn BenchmarksPanel(allocator: zx.Allocator, tab: BenchmarkTab, run_url: []const 
     const panel_id = allocator.print("panel-{s}", .{tab.id}) catch unreachable;
     const tab_id = allocator.print("tab-{s}", .{tab.id}) catch unreachable;
     return (
-        <div @allocator={allocator} class="benchmarks-panel" data-tab={tab.id} data-lower-is-better={if (tab.lower_is_better) "true" else "false"} role="tabpanel" id={panel_id} aria-labelledby={tab_id}>
+        <div @{allocator} class="benchmarks-panel" data-tab={tab.id} data-lower-is-better={if (tab.lower_is_better) "true" else "false"} role="tabpanel" id={panel_id} aria-labelledby={tab_id}>
             // <div class="benchmarks-metric">{tab.metric}</div>
             <div class="benchmarks-chart">
                 {for (tab.rows) |row| (
@@ -701,7 +702,7 @@ fn BenchmarksPanel(allocator: zx.Allocator, tab: BenchmarkTab, run_url: []const 
 pub fn BenchmarksSection(allocator: zx.Allocator, props: BenchmarksSectionProps) zx.Component {
     const tab_styles = buildBenchTabStyles(allocator, "benchmarks-tabs", props.tabs);
     return (
-        <section @allocator={allocator} class="benchmarks" id="benchmarks">
+        <section @{allocator} class="benchmarks" id="benchmarks">
             <div class="benchmarks-header">
                 <span class="benchmarks-eyebrow">{props.eyebrow}</span>
                 <h2 class="section-title">{props.title}</h2>
@@ -738,7 +739,7 @@ const FeatureExampleProps = struct {
 fn FeatureExample(allocator: zx.Allocator, props: FeatureExampleProps) zx.Component {
     const class_name = if (props.wide) "feature-example feature-example--wide" else "feature-example";
     return (
-        <div @allocator={allocator} class={class_name}>
+        <div @{allocator} class={class_name}>
             <div class="feature-example-title">{props.title}</div>
             {props.child}
         </div>
@@ -787,7 +788,7 @@ pub fn CodeWindow(allocator: zx.Allocator, props: CodeWindowProps) zx.Component 
     const highlighted = resolveCode(allocator, props.source, props.section, props.code);
     const link = playgroundUrl(allocator, rawCode(allocator, props.source, props.section, props.code), filenameFromTitle(props.title));
     return (
-        <div @allocator={allocator} class="code-example code-example--compact">
+        <div @{allocator} class="code-example code-example--compact">
             <div class="code-example-header">
                 <div class="code-example-dots">
                     <span></span>
@@ -828,7 +829,7 @@ pub fn CodePreviewExample(allocator: zx.Allocator, props: CodePreviewExampleProp
     const title = std.mem.trim(u8, props.title, &std.ascii.whitespace);
     const link = playgroundUrl(allocator, rawCode(allocator, props.source, props.section, props.code), if (title.len > 0) title else "page.zx");
     return (
-        <div @allocator={allocator} class="code-preview-example code-example code-example--compact" data-code-container-type="preview">
+        <div @{allocator} class="code-preview-example code-example code-example--compact" data-code-container-type="preview">
             <div class="code-example-header">
                 <div class="code-example-dots">
                     <span></span>
@@ -901,7 +902,7 @@ pub fn CodeWindowTabs(allocator: zx.Allocator, props: CodeWindowTabsProps) !zx.C
     };
 
     return (
-        <div @allocator={allocator} id={props.id} class="code-example code-example--tabs code-example--compact">
+        <div @{allocator} id={props.id} class="code-example code-example--tabs code-example--compact">
             <style @escaping={.none}>{tab_styles}</style>
             <div class="code-example-header code-example-header--tabs">
                 <div class="code-example-dots">
@@ -943,7 +944,7 @@ pub fn CodeWindowTabs(allocator: zx.Allocator, props: CodeWindowTabsProps) !zx.C
 fn renderTabPanel(allocator: zx.Allocator, source: []const u8, tab: CodeTab, url: []const u8) zx.Component {
     const highlighted = resolveCode(allocator, source, tab.section, tab.code);
     return (
-        <div @allocator={allocator} class="code-example-panel" data-tab={tab.id} data-section={tab.section} data-playground-url={url}>
+        <div @{allocator} class="code-example-panel" data-tab={tab.id} data-section={tab.section} data-playground-url={url}>
             <pre><code class="hljs" @escaping={.none}>{highlighted}</code></pre>
         </div>
     );

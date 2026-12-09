@@ -1,20 +1,20 @@
 const zx = @import("zx");
 
-pub fn GET(ctx: zx.RouteContext) !void {
-    try ctx.response.json(.{
+pub fn GET(route: zx.Route) !void {
+    try route.response.json(.{
         .method = "GET",
-        .path = ctx.request.pathname,
+        .path = route.request.pathname,
     }, .{});
 }
 
-pub fn POST(ctx: zx.RouteContext) !void {
-    const user = try ctx.request.json(struct { name: []const u8 }, .{});
+pub fn POST(route: zx.Route) !void {
+    const user = try route.request.json(struct { name: []const u8 }, .{});
 
-    if (user == null) return try ctx.response.json(.{
+    if (user == null) return try route.response.json(.{
         .message = "`name` field is required",
     }, .{});
 
-    try ctx.response.json(.{
+    try route.response.json(.{
         .id = 1,
         .name = user.?.name,
         .status = "created",

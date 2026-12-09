@@ -1,23 +1,23 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
-    const slug = ctx.request.params.get("slug") orelse "unknown";
-    const page_title = ctx.fmt("Post: {s}", .{slug}) catch "Post";
-    ctx.data.set("title", page_title);
-    ctx.data.set("description", ctx.fmt("Statically generated post page for slug: {s}", .{slug}) catch "Post page");
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
+    const slug = page.request.params.get("slug") orelse "unknown";
+    const page_title = page.fmt("Post: {s}", .{slug}) catch "Post";
+    page.data.set("title", page_title);
+    page.data.set("description", page.fmt("Statically generated post page for slug: {s}", .{slug}) catch "Post page");
 
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <h1>Post: {slug}</h1>
             <p>This is a statically generated page for slug: {slug}</p>
         </div>
     );
 }
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .static = staticParams,
 };
 
-fn staticParams(ctx: *zx.StaticContext) !void {
+fn staticParams(ctx: *zx.Static) !void {
     try ctx.params.add(.{ .slug = "hello-world" });
     try ctx.params.add(.{ .slug = "intro" });
     try ctx.params.add(.{ .slug = "start-1" });

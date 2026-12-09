@@ -9,7 +9,7 @@ const Allocator = std.mem.Allocator;
 const is_wasm = zx.platform.role == .client;
 
 allocator: Allocator = undefined,
-/// The browser's `Io`, like `ComponentContext.io`.
+/// The browser's `Io`, like a component's `io: std.Io`.
 io: std.Io = if (is_wasm) zx.io.Web.io() else .failing,
 
 // The component instance that fired this action, set by the runtime.

@@ -11,7 +11,7 @@ export type SnippetEntry = {
 const ZX_IMPORT_LINE = 'const zx = @import("zx");';
 const STD_IMPORT_LINE = 'const std = @import("std");';
 
-const MINIMAL_LAYOUT = `pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+const MINIMAL_LAYOUT = `pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
     return (
         <html @allocator={ctx.arena} lang="en-US">
             <head>
@@ -100,9 +100,9 @@ function hasLayoutExport(code: string): boolean {
 function looksLikeRoute(code: string, filename: string): boolean {
     const name = basename(filename).toLowerCase();
     if (name === "route.zig") return true;
-    if (/\bzx\.RouteContext\b/.test(code)) return true;
-    if (/\bzx\.SocketContext\b/.test(code) || /\bzx\.SocketOpenContext\b/.test(code)) return true;
-    if (/\bpub\s+fn\s+(GET|POST|PUT|DELETE|PATCH|Socket|SocketOpen)\s*\(/.test(code) && /RouteContext|SocketContext|SocketOpenContext/.test(code)) {
+    if (/\bzx\.Route\b/.test(code)) return true;
+    if (/\bzx\.SocketMessage\b/.test(code) || /\bzx\.SocketOpen\b/.test(code)) return true;
+    if (/\bpub\s+fn\s+(GET|POST|PUT|DELETE|PATCH|Socket|SocketOpen)\s*\(/.test(code) && /Route|SocketMessage|SocketOpen/.test(code)) {
         return true;
     }
     return false;
@@ -116,8 +116,8 @@ export function needsAppMode(code: string, filename = "Playground.zx"): boolean 
     if (/@client\b/.test(code)) return true;
     if (/\bzx\.client\./.test(code)) return true;
     if (/\bzx\.server\.Action\b/.test(code)) return true;
-    if (/\bzx\.PageContext\b/.test(code)) return true;
-    if (/\bzx\.LayoutContext\b/.test(code)) return true;
+    if (/\bzx\.Page\b/.test(code)) return true;
+    if (/\bzx\.Layout\b/.test(code)) return true;
     if (/\[.+\]/.test(filename.replace(/\\/g, "/"))) return true;
     return false;
 }
@@ -172,7 +172,7 @@ function wrapComponentAsPage(code: string): string {
     const allocatorAttr = componentTakesAllocator(code, name) ? " @allocator={ctx.arena}" : "";
     const renderingAttr = wantsClient ? " @client" : "";
 
-    return `pub fn Page(ctx: zx.PageContext) !zx.Component {
+    return `pub fn Page(ctx: zx.Page) !zx.Component {
     return (
         <main @allocator={ctx.arena}>
             <${name}${allocatorAttr}${renderingAttr} />
@@ -323,8 +323,8 @@ function detectUnsupportedFeatures(files: PlaygroundFilesMap): UnsupportedFeatur
             /\bLayoutOptions\b[\s\S]*caching/.test(allCode),
         websocket:
             /\bpub\s+fn\s+Socket(Open)?\s*\(/.test(allCode) ||
-            /\bzx\.SocketContext\b/.test(allCode) ||
-            /\bzx\.SocketOpenContext\b/.test(allCode) ||
+            /\bzx\.SocketMessage\b/.test(allCode) ||
+            /\bzx\.SocketOpen\b/.test(allCode) ||
             /\.socket\.upgrade\b/.test(allCode) ||
             /\bzx\.WebSocket\b/.test(allCode),
         nonGetMethods,
@@ -379,7 +379,7 @@ ${linkItems}
             : `
             <p>Edit files under <code>app/</code> and run to preview.</p>`;
 
-    return `pub fn Page(ctx: zx.PageContext) !zx.Component {
+    return `pub fn Page(ctx: zx.Page) !zx.Component {
     return (
         <main @allocator={ctx.arena}>
             <h1>Playground</h1>

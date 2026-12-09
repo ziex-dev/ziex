@@ -9,7 +9,7 @@ pub const Task = struct {
     status: Status,
 };
 
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     // Initialize DB & Table
     _ = try zx.db.run(
         \\CREATE TABLE IF NOT EXISTS tasks (
@@ -21,14 +21,14 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
 
     // Fetch tasks
     var tasks = std.ArrayList(Task).empty;
-    const rows = try zx.db.all(ctx.arena,
+    const rows = try zx.db.all(page.arena,
         \\SELECT id, title, status
         \\FROM tasks
         \\WHERE status is not 2
         \\ORDER BY id DESC
     , .{});
     for (rows) |row| {
-        try tasks.append(ctx.arena, .{
+        try tasks.append(page.arena, .{
             .id = row.get("id").?.integer,
             .title = row.get("title").?.text,
             .status = @fromBackingInt(@intCast(row.get("status").?.integer)),
@@ -36,7 +36,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     }
 
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="CRUD">Create, complete and delete tasks stored in a database.</Header>
 
             <TaskBoard tasks={tasks.items} @client />
@@ -44,11 +44,11 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     );
 }
 
-pub fn TaskBoard(ctx: *zx.ComponentContext(struct { tasks: []const Task })) zx.Component {
-    const tasks = ctx.state([]const Task, ctx.props.tasks);
-    const create = ctx.action(handleCreate, .{ .reset = .on_success });
+pub fn TaskBoard(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { tasks: []const Task }) zx.Component {
+    const tasks = hooks.state([]const Task, props.tasks);
+    const create = hooks.action(handleCreate, .{ .reset = .on_success });
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <section class="example-section">
                 <form class="example-form" action={create}>
                     <input
@@ -84,32 +84,32 @@ pub fn TaskBoard(ctx: *zx.ComponentContext(struct { tasks: []const Task })) zx.C
     );
 }
 
-pub fn TaskRow(ctx: *zx.ComponentContext(struct { task: Task })) ?zx.Component {
-    const task = ctx.props.task;
-    const task_state = ctx.state(Task, task);
+pub fn TaskRow(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { task: Task }) ?zx.Component {
+    const task = props.task;
+    const task_state = hooks.state(Task, task);
     const completed = task_state.get().status == .completed;
 
     if (task_state.get().status == .deleted) return null;
 
     return (
-        <tr @allocator={ctx.allocator}>
+        <tr @{allocator}>
             <td>
                 <input
                     type="checkbox"
                     value={task.id}
                     checked={completed}
-                    onclick={ctx.bind(handleToggle)}
+                    onclick={hooks.bind(handleToggle)}
                 />
             </td>
             <td class={if (completed) "example-task-done" else ""}>
                 <input
                     value={task.title}
-                    onchange={ctx.bind(handleRename)}
+                    onchange={hooks.bind(handleRename)}
                 />
             </td>
             <td class="example-table-actions">
                 <button
-                    onclick={ctx.bind(handleDelete)}
+                    onclick={hooks.bind(handleDelete)}
                     value={task.id}
                     title="Delete task"
                 >
@@ -122,13 +122,13 @@ pub fn TaskRow(ctx: *zx.ComponentContext(struct { task: Task })) ?zx.Component {
 
 const CreateInput = struct { title: []const u8 };
 
-pub fn handleCreate(data: CreateInput, sc: *zx.StateContext) void {
+pub fn handleCreate(data: CreateInput, sc: *zx.StateReply) void {
     if (data.title.len == 0) return;
 
-    zx.log.info("create: title: {s}", .{data.title});
+    std.log.info("create: title: {s}", .{data.title});
 
     const result = zx.db.run("INSERT INTO tasks (title, status) VALUES (?, 0)", .{data.title}) catch |err| {
-        zx.log.err("Failed to create task: {any}", .{err});
+        std.log.err("Failed to create task: {any}", .{err});
         return;
     };
 
@@ -156,7 +156,7 @@ pub fn handleToggle(e: *zx.server.Event.Stateful) void {
     };
 
     _ = zx.db.run("UPDATE tasks SET status = ? WHERE id = ?", .{ @backingInt(task.status), task.id }) catch |err| {
-        zx.log.err("Failed to toggle task: {any}", .{err});
+        std.log.err("Failed to toggle task: {any}", .{err});
     };
 
     task_state.set(task);
@@ -169,7 +169,7 @@ pub fn handleRename(e: *zx.server.Event.Stateful) void {
     task.title = e.value() orelse return;
 
     _ = zx.db.run("UPDATE tasks SET title = ? WHERE id = ?", .{ task.title, task.id }) catch |err| {
-        zx.log.err("Failed to rename task: {any}", .{err});
+        std.log.err("Failed to rename task: {any}", .{err});
     };
 
     task_state.set(task);
@@ -182,13 +182,13 @@ pub fn handleDelete(e: *zx.server.Event.Stateful) void {
     task.status = .deleted;
 
     _ = zx.db.run("UPDATE tasks SET status = ? WHERE id = ?", .{ @backingInt(task.status), task.id }) catch |err| {
-        zx.log.err("Failed to delete task: {any}", .{err});
+        std.log.err("Failed to delete task: {any}", .{err});
     };
 
     task_state.set(task);
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 

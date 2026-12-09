@@ -9,14 +9,14 @@ const tui = @import("../../tui/main.zig");
 const Diagnostics = @import("Diagnostics.zig");
 const dev = @import("../dev.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 const Colors = tui.Colors;
 
 const Event = enum { start, rebuilding, unchanged, errors, restart, stop };
 
 const clear_line = "\r\x1b[K";
 
-pub fn run(ctx: CommandContext, args: anytype) !void {
+pub fn run(ctx: Invocation, args: anytype) !void {
     const env = ctx.app.environ_map;
     const w = ctx.writer;
 
@@ -43,7 +43,7 @@ fn status(w: *std.Io.Writer, message: []const u8) !void {
     try w.print("{s}{s}↺ {s}{s}{s}{s}{s}", .{ clear_line, Colors.cyan, Colors.reset, Colors.cyan, Colors.bold, message, Colors.reset });
 }
 
-fn errors(ctx: CommandContext) !void {
+fn errors(ctx: Invocation) !void {
     const allocator = ctx.allocator;
     const w = ctx.writer;
 
@@ -64,7 +64,7 @@ fn errors(ctx: CommandContext) !void {
     }
 }
 
-fn restart(ctx: CommandContext, args: anytype) !void {
+fn restart(ctx: Invocation, args: anytype) !void {
     const env = ctx.app.environ_map;
     const w = ctx.writer;
 

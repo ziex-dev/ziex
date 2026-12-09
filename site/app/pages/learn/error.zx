@@ -1,8 +1,8 @@
-pub fn Error(ctx: zx.ErrorContext) zx.Component {
+pub fn Error(page: zx.Page, err: anyerror) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
+        <div @allocator={page.arena}>
             <h1>Error Rendering Learning Page</h1>
-            <p>{@errorName(ctx.err)}</p>
+            <p>{@errorName(err)}</p>
         </div>
     );
 }

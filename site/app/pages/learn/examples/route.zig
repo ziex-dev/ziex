@@ -1,5 +1,5 @@
 const zx = @import("zx");
 
-pub fn GET(ctx: zx.RouteContext) !void {
-    try ctx.response.json(.{ .message = "Hello World!" }, .{});
+pub fn GET(route: zx.Route) !void {
+    try route.response.json(.{ .message = "Hello World!" }, .{});
 }

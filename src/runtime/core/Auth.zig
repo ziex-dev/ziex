@@ -11,8 +11,8 @@
 /// `handle` serves every sign-in endpoint from one catch-all route:
 ///
 ///     // app/routes/auth/[..]/route.zig
-///     pub fn Route(ctx: zx.RouteContext) !void {
-///         return (try app.auth(ctx)).handle(ctx);
+///     pub fn Route(route: zx.Route) !void {
+///         return (try app.auth(route)).handle(route);
 ///     }
 const Auth = @This();
 
@@ -276,9 +276,9 @@ pub fn account(auth: Auth, arena: std.mem.Allocator) ?Account {
 // aborts. GET requests are redirected to `login` with `?next=` set to the page;
 // anything else gets 401.
 //
-//     pub fn Proxy(ctx: *zx.ProxyContext) void {
-//         const auth = app.auth(ctx) catch return ctx.abort();
-//         if (auth.guard(ctx, "/auth/login")) |owner| ctx.state(owner);
+//     pub fn Proxy(proxy: *zx.Proxy) void {
+//         const auth = app.auth(proxy) catch return proxy.abort();
+//         if (auth.guard(proxy, "/auth/login")) |owner| proxy.state(owner);
 //     }
 pub fn guard(auth: Auth, ctx: anytype, login: []const u8) ?Account {
     if (auth.account(ctx.arena)) |owner| return owner;

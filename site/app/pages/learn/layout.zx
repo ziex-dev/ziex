@@ -1,5 +1,5 @@
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
-    const allocator = ctx.arena;
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    const allocator = layout.arena;
 
     return (
         <Sidebar @{allocator} categories={&categories} toc={toc_links} tabs={&tabs} active_path="/learn">

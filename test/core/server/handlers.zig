@@ -210,12 +210,12 @@ test "registry > kind by signature" {
     try expectEqual(handlers.Kind.event, handlers.kind(fn (*zx.server.Event.Stateful) void).?);
     try expectEqual(handlers.Kind.action, handlers.kind(fn (*zx.server.Action) void).?);
     try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload) void).?);
-    try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload, *zx.StateContext) void).?);
+    try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload, *zx.StateReply) void).?);
 
     // Client handlers, components and non-form structs are not endpoints.
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (*zx.client.Event) void));
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (*zx.server.Action) zx.Component));
-    try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (zx.PageContext) void));
+    try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (zx.Page) void));
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (Ctx) void));
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (struct {}) void));
 }
@@ -327,7 +327,7 @@ test "action > direct typed attribute" {
     }.run);
 }
 
-test "action > progressive StateContext" {
+test "action > progressive StateReply" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try postMultipart(h, arena, "/actions", idStr(arena, actions.onGreet), &.{

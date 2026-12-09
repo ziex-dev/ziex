@@ -164,8 +164,8 @@ test "author Page is kept and calls render" {
     const out = try transpile(
         \\---
         \\const zx = @import("zx");
-        \\ctx: zx.PageContext,
-        \\pub fn Page(ctx: zx.PageContext) zx.Component {
+        \\ctx: zx.Page,
+        \\pub fn Page(ctx: zx.Page) zx.Component {
         \\    return (@This(){ .ctx = ctx }).render(ctx.arena);
         \\}
         \\---
@@ -174,7 +174,7 @@ test "author Page is kept and calls render" {
         \\
     );
     defer testing.allocator.free(out);
-    try testing.expect(std.mem.find(u8, out, "pub fn Page(ctx: zx.PageContext)") != null);
+    try testing.expect(std.mem.find(u8, out, "pub fn Page(ctx: zx.Page)") != null);
     try testing.expect(std.mem.find(u8, out, "const ctx = self.ctx;") != null);
 }
 

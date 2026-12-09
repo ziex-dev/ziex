@@ -1,17 +1,17 @@
 // Deliberate client leak for the Debug build's leak check: after 20 clicks in a row
 // the console warns that live memory keeps growing.
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Leak">Each click allocates 1 KB and never frees it. Debug builds warn in the console after 20 clicks.</Header>
             <Leak @client />
         </main>
     );
 }
 
-pub fn Leak(ctx: *zx.ComponentContext(void)) zx.Component {
-    const leaked = ctx.state(usize, 0);
-    return (<button @allocator={ctx.allocator} onclick={ctx.bind(leak)}>Leaked {leaked.get()} KB</button>);
+pub fn Leak(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const leaked = hooks.state(usize, 0);
+    return (<button @{allocator} onclick={hooks.bind(leak)}>Leaked {leaked.get()} KB</button>);
 }
 
 fn leak(e: *zx.client.Event.Stateful) void {

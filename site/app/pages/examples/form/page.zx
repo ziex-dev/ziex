@@ -1,9 +1,9 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
-    const request_info = handler.handleRequest(ctx);
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
+    const request_info = handler.handleRequest(page);
 
     return (
-        <main @allocator={allocator} class="example-page">
+        <main @{allocator} class="example-page">
             <Header title="Forms">Add, search and delete users with plain HTML forms handled on the server.</Header>
             <Form />
 
@@ -26,7 +26,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 pub fn Form(allocator: zx.Allocator) zx.Component {
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <form method="get">
                 <input type="text" name="search" placeholder="Search users..." />
                 <button>Search</button>

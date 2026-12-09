@@ -54,7 +54,7 @@ const open_allow_directory: u32 = 64;
 // Written by `fs_stat`; mirrored in fs.ts.
 const Stat = extern struct {
     kind: u32,
-    _pad: u32 = 0,
+    padding: u32 = 0,
     size: u64,
     mtime_ns: i64,
 

@@ -11,7 +11,7 @@ const Io = std.Io;
 const ArrayList = std.ArrayList;
 const Allocator = std.mem.Allocator;
 
-pub const SpinnerStyles = union(enum) {
+pub const Styles = union(enum) {
     pub const none = &.{""};
     pub const line = &.{ "- ", "\\ ", "| ", "/ " };
     pub const arc = &.{ "◜ ", "◠ ", "◝ ", "◞ ", "◡ ", "◟ " };
@@ -58,8 +58,8 @@ const State = enum {
     preserve,
 };
 
-pub const SpinnerOptions = struct {
-    frames: []const []const u8 = SpinnerStyles.dots,
+pub const Options = struct {
+    frames: []const []const u8 = Styles.dots,
     refresh_rate_ms: u64 = 80,
 };
 
@@ -82,9 +82,9 @@ terminal: ?Io.File = null,
 ///
 /// If no options are provided `init(..., .{})`, the default spinner will be dots with a 80ms refresh rate.
 ///
-/// Use `Spinner.SpinnerStyles.[option]` or pass in `.{ .frames = " []const []const u8 " }` for a custom style.
+/// Use `Spinner.Styles.[option]` or pass in `.{ .frames = " []const []const u8 " }` for a custom style.
 ///
-pub fn init(io: Io, writer: *Io.Writer, reader: *Io.Reader, allocator: Allocator, options: SpinnerOptions) Spinner {
+pub fn init(io: Io, writer: *Io.Writer, reader: *Io.Reader, allocator: Allocator, options: Options) Spinner {
     return Spinner{
         .io = io,
         .writer = writer,
@@ -151,7 +151,7 @@ pub fn clear(self: *Spinner) void {
     self.clearLine();
 }
 
-pub fn updateStyle(self: *Spinner, options: SpinnerOptions) void {
+pub fn updateStyle(self: *Spinner, options: Options) void {
     self.mutex.lockUncancelable(self.io);
     defer self.mutex.unlock(self.io);
 

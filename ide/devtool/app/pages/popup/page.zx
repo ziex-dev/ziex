@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena} class="popup">
+        <div @allocator={page.arena} class="popup">
             <div class="popup-brand">
                 <img src="assets/branding/ziex-logo-colored-128x128.png" alt="" width="28" height="28" />
                 <div>
@@ -15,13 +15,13 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 }
 
 // The key for this browser and OS only.
-pub fn Shortcut(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn Shortcut(allocator: zx.Allocator) zx.Component {
     const keys: []const u8 = if (comptime zx.platform.isServer()) "" else switch (detect()) {
         .safari => "⌥⌘I",
         .mac => "⌥⌘I",
         .other => "F12",
     };
-    return (<kbd @allocator={ctx.allocator}>{keys}</kbd>);
+    return (<kbd @{allocator}>{keys}</kbd>);
 }
 
 fn detect() enum { safari, mac, other } {

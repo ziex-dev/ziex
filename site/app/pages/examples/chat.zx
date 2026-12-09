@@ -26,7 +26,7 @@ pub fn Bar(allocator: zx.Allocator, props: BarProps) zx.Component {
         "chat-status chat-status-hidden";
 
     return (
-        <div @allocator={allocator} class="chat-bar">
+        <div @{allocator} class="chat-bar">
             <span class="chat-tab">{props.title}</span>
             <div class="chat-bar-meta">
                 <span class={status_class} aria-hidden="true"></span>
@@ -46,7 +46,7 @@ pub fn Thread(allocator: zx.Allocator, props: ThreadProps) zx.Component {
     // DOM order is newest-first; CSS `column-reverse` puts the latest at the
     // visual bottom and keeps the viewport pinned there without JS.
     return (
-        <div @allocator={allocator} class="chat-thread">
+        <div @{allocator} class="chat-thread">
             {if (props.typing.len > 0) (
                 <Typing drafts={props.typing} />
             )}
@@ -66,7 +66,7 @@ pub fn Thread(allocator: zx.Allocator, props: ThreadProps) zx.Component {
 fn Bubble(allocator: zx.Allocator, props: struct { message: Message, streaming: bool = false }) zx.Component {
     const msg = props.message;
     if (msg.kind == .system) {
-        return (<div @allocator={allocator} class="chat-bubble chat-bubble-system">{msg.text}</div>);
+        return (<div @{allocator} class="chat-bubble chat-bubble-system">{msg.text}</div>);
     }
 
     const kind_class: []const u8 = switch (msg.kind) {
@@ -77,7 +77,7 @@ fn Bubble(allocator: zx.Allocator, props: struct { message: Message, streaming: 
     };
 
     return (
-        <div @allocator={allocator} class={kind_class}>
+        <div @{allocator} class={kind_class}>
             {if (msg.author.len > 0) (<span class="chat-bubble-author">{msg.author}</span>)}
             {if (msg.text.len > 0 or props.streaming) (
                 <p class="chat-bubble-text">{msg.text}</p>
@@ -89,7 +89,7 @@ fn Bubble(allocator: zx.Allocator, props: struct { message: Message, streaming: 
 
 fn Typing(allocator: zx.Allocator, props: struct { drafts: []const TypingDraft }) zx.Component {
     return (
-        <div @allocator={allocator} class="chat-typing-list" aria-live="polite">
+        <div @{allocator} class="chat-typing-list" aria-live="polite">
             {for (props.drafts) |d| (
                 <div class="chat-bubble chat-bubble-peer chat-bubble-typing">
                     <span class="chat-bubble-author">

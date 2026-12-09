@@ -1,5 +1,5 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    return (<div @allocator={ctx.arena}>Wildcard Page: {ctx.request.pathname}</div>);
+pub fn Page(page: zx.Page) zx.Component {
+    return (<div @allocator={page.arena}>Wildcard Page: {page.request.pathname}</div>);
 }
 
 const zx = @import("zx");

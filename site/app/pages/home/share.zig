@@ -13,7 +13,7 @@ const zx_import = "const zx = @import(\"zx\");";
 const std_import = "const std = @import(\"std\");";
 
 const minimal_layout =
-    \\pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+    \\pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
     \\    return (
     \\        <html @allocator={ctx.arena} lang="en-US">
     \\            <head>
@@ -185,12 +185,12 @@ fn lowerEndsWith(s: []const u8, suffix: []const u8) bool {
 
 fn looksLikeRoute(code: []const u8, filename: []const u8) bool {
     if (lowerEql(basename(filename), "route.zig")) return true;
-    if (hasWord(code, "zx.RouteContext")) return true;
-    if (hasWord(code, "zx.SocketContext") or hasWord(code, "zx.SocketOpenContext")) return true;
+    if (hasWord(code, "zx.Route")) return true;
+    if (hasWord(code, "zx.SocketMessage") or hasWord(code, "zx.SocketOpen")) return true;
     const handler = for ([_][]const u8{ "GET", "POST", "PUT", "DELETE", "PATCH", "Socket", "SocketOpen" }) |m| {
         if (hasPubFn(code, m)) break true;
     } else false;
-    const ctx_type = std.mem.find(u8, code, "RouteContext") != null or std.mem.find(u8, code, "SocketContext") != null;
+    const ctx_type = std.mem.find(u8, code, "Route") != null or std.mem.find(u8, code, "SocketMessage") != null;
     return handler and ctx_type;
 }
 
@@ -202,7 +202,7 @@ fn needsAppMode(code: []const u8, filename: []const u8) bool {
     if (hasWord(code, "@client")) return true;
     if (hasWord(code, "zx.client.")) return true;
     if (hasWord(code, "zx.server.Action")) return true;
-    if (hasWord(code, "zx.PageContext") or hasWord(code, "zx.LayoutContext")) return true;
+    if (hasWord(code, "zx.Page") or hasWord(code, "zx.Layout")) return true;
     if (std.mem.findScalar(u8, filename, '[')) |open| {
         if (std.mem.findScalarPos(u8, filename, open + 2, ']') != null) return true;
     }
@@ -303,7 +303,7 @@ fn wrapComponentAsPage(a: Allocator, code: []const u8) ![]const u8 {
     const name = findPrimaryComponentName(code) orelse return code;
     const wants_client = hasWord(code, "@client") or hasWord(code, "zx.client.");
     return a.print(
-        \\pub fn Page(ctx: zx.PageContext) !zx.Component {{
+        \\pub fn Page(ctx: zx.Page) !zx.Component {{
         \\    return (
         \\        <main @allocator={{ctx.arena}}>
         \\            <{s}{s}{s} />
@@ -318,6 +318,260 @@ fn wrapComponentAsPage(a: Allocator, code: []const u8) ![]const u8 {
         if (wants_client) " @client" else "",
         code,
     });
+}
+
+// --- Preview: a component with props ---
+
+const preview_page =
+    \\pub fn Page(page: zx.Page) zx.Component {
+    \\    return (
+    \\        <main @allocator={page.arena}>
+    \\            <Preview />
+    \\        </main>
+    \\    );
+    \\}
+    \\
+    \\const Preview = @import("Preview.zx");
+    \\const zx = @import("zx");
+    \\
+;
+
+const Field = struct { name: []const u8, type: []const u8, default: ?[]const u8 };
+
+/// `Preview.zx`, a file struct whose fields are the primary component's props (each
+/// with a value) and whose `render` shows the component with them, plus `Playground.zx`
+/// with the declarations those fields name made `pub`. Null when the component takes no props.
+fn preview(a: Allocator, code: []const u8) !?struct { file: []const u8, playground: []const u8 } {
+    const name = findPrimaryComponentName(code) orelse return null;
+    const params = fnParams(code, name) orelse return null;
+    var props_type: ?[]const u8 = null;
+    var takes_allocator = false;
+    for (try splitTop(a, params)) |raw| {
+        const colon = std.mem.findScalar(u8, raw, ':') orelse continue;
+        const t = std.mem.trim(u8, raw[colon + 1 ..], &std.ascii.whitespace);
+        if (std.mem.eql(u8, t, "zx.Allocator") or std.mem.eql(u8, t, "std.mem.Allocator")) {
+            takes_allocator = true;
+            continue;
+        }
+        if (std.mem.eql(u8, t, "std.Io") or std.mem.eql(u8, t, "*zx.Hooks") or std.mem.eql(u8, t, "zx.Component")) continue;
+        props_type = t;
+    }
+    const pt = props_type orelse return null;
+    const body = structBody(code, pt) orelse return null;
+    const fields = try parseFields(a, body);
+    if (fields.len == 0) return null;
+
+    // Declarations of the snippet that the fields refer to, made `pub` and reached through `playground`.
+    var playground = code;
+    const decls = try topDecls(a, code);
+
+    var w: std.Io.Writer.Allocating = .init(a);
+    const out = &w.writer;
+    try out.print("// `{s}` from Playground.zx, shown with these props. Edit them to try other values.\n\n", .{name});
+    for (fields) |f| {
+        const ty = try qualify(a, f.type, decls, &playground);
+        const value = if (f.default) |d| try qualify(a, d, decls, &playground) else try sample(a, f, ty);
+        try out.print("{s}: {s} = {s},\n", .{ f.name, ty, value });
+    }
+    try out.print("\npub fn render(self: @This(){s}) zx.Component {{\n    return (\n        <playground.{s}{s}", .{
+        if (takes_allocator) ", allocator: zx.Allocator" else "",
+        name,
+        if (takes_allocator) " @{allocator}" else "",
+    });
+    for (fields) |f| try out.print(" {s}={{self.{s}}}", .{ f.name, f.name });
+    try out.writeAll(" />\n    );\n}\n\nconst playground = @import(\"Playground.zx\");\n");
+    if (usesStd(w.written())) try out.writeAll(std_import ++ "\n");
+    try out.writeAll(zx_import ++ "\n");
+    return .{ .file = w.written(), .playground = playground };
+}
+
+/// The text between the parens of `pub fn name(`.
+fn fnParams(code: []const u8, name: []const u8) ?[]const u8 {
+    var found: ?[]const u8 = null;
+    const Ctx = struct { code: []const u8, name: []const u8, out: *?[]const u8 };
+    pubFns(code, Ctx{ .code = code, .name = name, .out = &found }, struct {
+        fn f(c: Ctx, n: []const u8, after: usize) bool {
+            if (!std.mem.eql(u8, n, c.name)) return false;
+            const close = matching(c.code, after - 1) orelse return true;
+            c.out.* = c.code[after..close];
+            return true;
+        }
+    }.f);
+    return found;
+}
+
+/// Index of the bracket closing the one at `open`, skipping strings and nested brackets.
+fn matching(s: []const u8, open: usize) ?usize {
+    var depth: usize = 0;
+    var i = open;
+    while (i < s.len) : (i += 1) switch (s[i]) {
+        '(', '{', '[' => depth += 1,
+        ')', '}', ']' => {
+            if (depth <= 1) return if (depth == 1) i else null;
+            depth -= 1;
+        },
+        '"' => {
+            i += 1;
+            while (i < s.len and s[i] != '"') : (i += 1) {
+                if (s[i] == '\\') i += 1;
+            }
+        },
+        else => {},
+    };
+    return null;
+}
+
+/// `s` split at commas outside brackets and strings, trimmed, empty parts dropped.
+fn splitTop(a: Allocator, s: []const u8) ![]const []const u8 {
+    var parts: std.ArrayList([]const u8) = .empty;
+    var start: usize = 0;
+    var i: usize = 0;
+    while (i <= s.len) : (i += 1) {
+        if (i < s.len) switch (s[i]) {
+            '(', '{', '[' => {
+                i = matching(s, i) orelse s.len;
+                continue;
+            },
+            '"' => {
+                i += 1;
+                while (i < s.len and s[i] != '"') : (i += 1) {
+                    if (s[i] == '\\') i += 1;
+                }
+                continue;
+            },
+            ',' => {},
+            else => continue,
+        };
+        const part = std.mem.trim(u8, s[start..@min(i, s.len)], &std.ascii.whitespace);
+        if (part.len > 0) try parts.append(a, part);
+        start = i + 1;
+    }
+    return parts.items;
+}
+
+/// The field list of `struct { ... }`, inline or declared as `const name = struct { ... };`.
+fn structBody(code: []const u8, ty: []const u8) ?[]const u8 {
+    const src, const at = if (std.mem.startsWith(u8, ty, "struct"))
+        .{ ty, 0 }
+    else blk: {
+        if (!isIdent(ty)) return null;
+        var i: usize = 0;
+        while (std.mem.findPos(u8, code, i, ty)) |pos| : (i = pos + 1) {
+            const line_start = if (std.mem.findScalarLast(u8, code[0..pos], '\n')) |n| n + 1 else 0;
+            const head = std.mem.trim(u8, code[line_start..pos], " \t");
+            if (!std.mem.eql(u8, head, "const") and !std.mem.eql(u8, head, "pub const")) continue;
+            var j = skipWs(code, pos + ty.len);
+            if (j >= code.len or code[j] != '=') continue;
+            j = skipWs(code, j + 1);
+            if (!std.mem.startsWith(u8, code[j..], "struct")) return null;
+            break :blk .{ code, j };
+        }
+        return null;
+    };
+    const open = std.mem.findScalarPos(u8, src, at, '{') orelse return null;
+    const close = matching(src, open) orelse return null;
+    return src[open + 1 .. close];
+}
+
+fn isIdent(s: []const u8) bool {
+    if (s.len == 0 or std.ascii.isDigit(s[0])) return false;
+    for (s) |c| if (!isWord(c)) return false;
+    return true;
+}
+
+fn parseFields(a: Allocator, body: []const u8) ![]const Field {
+    // Line comments would hide commas; drop them first.
+    var clean: std.ArrayList(u8) = .empty;
+    var lines = std.mem.splitScalar(u8, body, '\n');
+    while (lines.next()) |line| {
+        const cut = if (std.mem.find(u8, line, "//")) |c| line[0..c] else line;
+        try clean.appendSlice(a, cut);
+        try clean.append(a, '\n');
+    }
+    var fields: std.ArrayList(Field) = .empty;
+    for (try splitTop(a, clean.items)) |part| {
+        // Declarations inside the struct end the field list.
+        if (std.mem.startsWith(u8, part, "pub ") or std.mem.startsWith(u8, part, "const ") or std.mem.startsWith(u8, part, "fn ")) break;
+        const colon = std.mem.findScalar(u8, part, ':') orelse continue;
+        const name = std.mem.trim(u8, part[0..colon], &std.ascii.whitespace);
+        if (!isIdent(name)) continue;
+        const rest = part[colon + 1 ..];
+        const eq = topEquals(rest);
+        try fields.append(a, .{
+            .name = name,
+            .type = std.mem.trim(u8, if (eq) |e| rest[0..e] else rest, &std.ascii.whitespace),
+            .default = if (eq) |e| std.mem.trim(u8, rest[e + 1 ..], &std.ascii.whitespace) else null,
+        });
+    }
+    return fields.items;
+}
+
+/// The `=` that starts a default value: outside brackets, not part of `==`.
+fn topEquals(s: []const u8) ?usize {
+    var i: usize = 0;
+    while (i < s.len) : (i += 1) switch (s[i]) {
+        '(', '{', '[' => i = matching(s, i) orelse return null,
+        '=' => if (i + 1 >= s.len or s[i + 1] != '=') return i else {
+            i += 1;
+        },
+        else => {},
+    };
+    return null;
+}
+
+/// Names of the snippet's top-level `const`s.
+fn topDecls(a: Allocator, code: []const u8) ![]const []const u8 {
+    var names: std.ArrayList([]const u8) = .empty;
+    var lines = std.mem.splitScalar(u8, code, '\n');
+    while (lines.next()) |line| {
+        const rest = if (std.mem.startsWith(u8, line, "pub const ")) line[10..] else if (std.mem.startsWith(u8, line, "const ")) line[6..] else continue;
+        var j: usize = 0;
+        while (j < rest.len and isWord(rest[j])) j += 1;
+        if (j > 0 and !std.mem.eql(u8, rest[0..j], "zx") and !std.mem.eql(u8, rest[0..j], "std")) try names.append(a, rest[0..j]);
+    }
+    return names.items;
+}
+
+/// `text` with each snippet declaration it names written as `playground.Name`, made `pub` in `playground`.
+fn qualify(a: Allocator, text: []const u8, decls: []const []const u8, playground: *[]const u8) ![]const u8 {
+    var out = text;
+    for (decls) |d| {
+        if (!hasWord(out, d)) continue;
+        var w: std.Io.Writer.Allocating = .init(a);
+        var i: usize = 0;
+        while (i < out.len) {
+            if (std.mem.startsWith(u8, out[i..], d) and (i == 0 or (!isWord(out[i - 1]) and out[i - 1] != '.')) and
+                (i + d.len == out.len or !isWord(out[i + d.len])))
+            {
+                try w.writer.print("playground.{s}", .{d});
+                i += d.len;
+            } else {
+                try w.writer.writeByte(out[i]);
+                i += 1;
+            }
+        }
+        out = w.written();
+        const plain = try a.print("\nconst {s} ", .{d});
+        const made = try a.print("\npub const {s} ", .{d});
+        const padded = try a.print("\n{s}", .{playground.*});
+        if (std.mem.find(u8, padded, plain) != null) playground.* = (try std.mem.replaceOwned(u8, a, padded, plain, made))[1..];
+    }
+    return out;
+}
+
+/// A value for a field without a default, from its type.
+fn sample(a: Allocator, f: Field, ty: []const u8) ![]const u8 {
+    const t = f.type;
+    if (std.mem.eql(u8, t, "[]const u8")) return a.print("\"{s}\"", .{f.name});
+    if (std.mem.eql(u8, t, "[]const []const u8")) return "&.{ \"one\", \"two\", \"three\" }";
+    if (std.mem.eql(u8, t, "bool")) return "false";
+    if (t.len > 0 and t[0] == '?') return "null";
+    if (std.mem.startsWith(u8, t, "[]")) return "&.{}";
+    if (std.mem.eql(u8, t, "zx.Component")) return ".none";
+    if (std.mem.eql(u8, t, "zx.Component.Slot")) return ".{}";
+    if (std.mem.eql(u8, t, "usize") or std.mem.eql(u8, t, "isize") or std.mem.eql(u8, t, "f32") or std.mem.eql(u8, t, "f64")) return "0";
+    if (t.len > 1 and (t[0] == 'u' or t[0] == 'i') and std.ascii.isDigit(t[1])) return "0";
+    return a.print("std.mem.zeroes({s})", .{ty});
 }
 
 // --- App paths ---
@@ -487,9 +741,9 @@ fn detectUnsupported(a: Allocator, files: Files) !Unsupported {
     }
     return .{
         .caching = hasWord(code, "@caching") or dot_caching or hasWord(code, "zx.cache.") or
-            containsAfter(code, "PageOptions", "caching") or containsAfter(code, "LayoutOptions", "caching"),
+            containsAfter(code, "Page.Options", "caching") or containsAfter(code, "Layout.Options", "caching"),
         .websocket = hasPubFn(code, "Socket") or hasPubFn(code, "SocketOpen") or
-            hasWord(code, "zx.SocketContext") or hasWord(code, "zx.SocketOpenContext") or
+            hasWord(code, "zx.SocketMessage") or hasWord(code, "zx.SocketOpen") or
             hasWord(code, ".socket.upgrade") or hasWord(code, "zx.websocket"),
         .non_get = non_get.items,
     };
@@ -507,7 +761,7 @@ fn buildSampleHomePage(a: Allocator, files: Files) ![]const u8 {
     var w: std.Io.Writer.Allocating = .init(a);
     const out = &w.writer;
     try out.writeAll(
-        \\pub fn Page(ctx: zx.PageContext) !zx.Component {
+        \\pub fn Page(ctx: zx.Page) !zx.Component {
         \\    return (
         \\        <main @allocator={ctx.arena}>
         \\            <h1>Playground</h1>
@@ -579,7 +833,14 @@ fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
         if (needsAppMode(e.code, e.filename)) break true;
     } else false;
     if (!use_app) {
-        try files.put(a, "Playground.zx", try processSnippetCode(a, cleaned.items[0].code));
+        const code = try processSnippetCode(a, cleaned.items[0].code);
+        if (try preview(a, code)) |p| {
+            try files.put(a, "Playground.zx", p.playground);
+            try files.put(a, "Preview.zx", p.file);
+            try files.put(a, "page.zx", preview_page);
+        } else {
+            try files.put(a, "Playground.zx", code);
+        }
         return files;
     }
 
@@ -635,7 +896,7 @@ test "urlFromAppPath maps page paths to routes" {
 
 test "share url round trips through zlib + base64url" {
     const gpa = std.testing.allocator;
-    const link = (try url(gpa, &.{.{ .code = "pub fn Hello(allocator: zx.Allocator) zx.Component { return (<p @allocator={allocator}>Hi</p>); }", .filename = "hello.zx" }})).?;
+    const link = (try url(gpa, &.{.{ .code = "pub fn Hello(allocator: zx.Allocator) zx.Component { return (<p @{allocator}>Hi</p>); }", .filename = "hello.zx" }})).?;
     defer gpa.free(link);
     try std.testing.expect(std.mem.startsWith(u8, link, "/playground#data="));
 }
@@ -648,4 +909,48 @@ test "share payload decodes back to the same files" {
     const files = try decode(a, data);
     try std.testing.expectEqual(@as(usize, 2), files.count());
     try std.testing.expectEqualStrings("body{}", files.get("style.css").?);
+}
+
+test "preview gives a component with required props a Preview.zx" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const code =
+        \\const Role = enum { admin, member };
+        \\const ButtonProps = struct {
+        \\    label: []const u8,
+        \\    role: Role = .member,
+        \\    count: u32,
+        \\};
+        \\pub fn Button(props: ButtonProps) zx.Component {
+        \\    return (<button>{props.label}</button>);
+        \\}
+        \\
+        \\const zx = @import("zx");
+    ;
+    const p = (try preview(a, code)).?;
+    try std.testing.expect(std.mem.find(u8, p.file, "label: []const u8 = \"label\",") != null);
+    try std.testing.expect(std.mem.find(u8, p.file, "role: playground.Role = .member,") != null);
+    try std.testing.expect(std.mem.find(u8, p.file, "count: u32 = 0,") != null);
+    try std.testing.expect(std.mem.find(u8, p.file, "pub fn render(self: @This()) zx.Component") != null);
+    try std.testing.expect(std.mem.find(u8, p.file, "<playground.Button label={self.label} role={self.role} count={self.count} />") != null);
+    try std.testing.expect(std.mem.find(u8, p.playground, "pub const Role = enum") != null);
+}
+
+test "preview passes the allocator and skips framework parameters" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const code =
+        \\pub fn Card(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { title: []const u8, open: bool = true }, children: zx.Component) zx.Component {
+        \\    _ = hooks;
+        \\    return (<div @{allocator}>{props.title}{children}</div>);
+        \\}
+        \\
+        \\const zx = @import("zx");
+    ;
+    const p = (try preview(a, code)).?;
+    try std.testing.expect(std.mem.find(u8, p.file, "pub fn render(self: @This(), allocator: zx.Allocator) zx.Component") != null);
+    try std.testing.expect(std.mem.find(u8, p.file, "<playground.Card @{allocator} title={self.title} open={self.open} />") != null);
+    try std.testing.expect((try preview(a, "pub fn Plain(allocator: zx.Allocator) zx.Component { return (<p @{allocator}>x</p>); }")) == null);
 }

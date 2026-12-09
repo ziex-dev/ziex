@@ -2,16 +2,16 @@
 //! `useChat({ transport: new DefaultChatTransport({ api: "/examples/ai/api" }) })`
 //! can talk to it. Extra body fields: `mode` ("text" or "image") and `api_key`.
 
-pub fn POST(ctx: zx.RouteContext) !void {
-    const body = try ctx.request.json(Body, .{ .ignore_unknown_fields = true }) orelse
-        return zx.Ai.ui.respond(ctx.response, error.InvalidRequest);
+pub fn POST(route: zx.Route) !void {
+    const body = try route.request.json(Body, .{ .ignore_unknown_fields = true }) orelse
+        return zx.Ai.ui.respond(route.response, error.InvalidRequest);
 
-    const messages = try zx.Ai.ui.messages(ctx.arena, body.messages);
-    if (messages.len == 0) return zx.Ai.ui.respond(ctx.response, error.InvalidRequest);
+    const messages = try zx.Ai.ui.messages(route.arena, body.messages);
+    if (messages.len == 0) return zx.Ai.ui.respond(route.response, error.InvalidRequest);
     const api_key = if (body.api_key) |k| if (k.len > 0) k else null else null;
 
     if (std.mem.eql(u8, body.mode, "image")) {
-        return zx.Ai.ui.respond(ctx.response, zx.ai.gen.streamImage(ctx.allocator, .{
+        return zx.Ai.ui.respond(route.response, zx.ai.gen.streamImage(route.allocator, .{
             .model = "gpt-image-1-mini",
             .prompt = messages[messages.len - 1].content,
             .size = "1024x1024",
@@ -20,7 +20,7 @@ pub fn POST(ctx: zx.RouteContext) !void {
         }));
     }
 
-    try zx.Ai.ui.respond(ctx.response, zx.ai.gen.stream(ctx.allocator, .{
+    try zx.Ai.ui.respond(route.response, zx.ai.gen.stream(route.allocator, .{
         .model = "gpt-4o-mini",
         .system = "You are a helpful assistant in a short chat demo. Keep replies concise.",
         .messages = messages,

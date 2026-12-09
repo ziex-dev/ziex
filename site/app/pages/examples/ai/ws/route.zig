@@ -6,15 +6,15 @@
 //! Text: plain delta frames, then `[DONE]` (or `error:Name`).
 //! Image: for each partial/final PNG: text `image-bin` then one binary frame, then `[DONE]`.
 
-pub fn GET(ctx: zx.RouteContext) !void {
-    try ctx.socket.upgrade({});
+pub fn GET(route: zx.Route) !void {
+    try route.socket.upgrade({});
 }
 
-pub fn Socket(ctx: zx.SocketContext(void)) !void {
+pub fn Socket(ctx: zx.SocketMessage(void)) !void {
     handle(ctx) catch |err| sendError(ctx, err) catch {};
 }
 
-fn handle(ctx: zx.SocketContext(void)) !void {
+fn handle(ctx: zx.SocketMessage(void)) !void {
     const req = std.json.parseFromSliceLeaky(Request, ctx.arena, ctx.message.bytes(), .{
         .ignore_unknown_fields = true,
         .allocate = .alloc_always,
@@ -26,7 +26,7 @@ fn handle(ctx: zx.SocketContext(void)) !void {
     try handleText(ctx, req.messages, api_key);
 }
 
-fn handleText(ctx: zx.SocketContext(void), wire: []const zx.Ai.ui.Message, api_key: ?[]const u8) !void {
+fn handleText(ctx: zx.SocketMessage(void), wire: []const zx.Ai.ui.Message, api_key: ?[]const u8) !void {
     const messages = try zx.Ai.ui.messages(ctx.arena, wire);
     if (messages.len == 0) return error.InvalidRequest;
 
@@ -46,7 +46,7 @@ fn handleText(ctx: zx.SocketContext(void), wire: []const zx.Ai.ui.Message, api_k
     try ctx.socket.send(.{ .text = "[DONE]" });
 }
 
-fn handleImage(ctx: zx.SocketContext(void), prompt_raw: []const u8, api_key: ?[]const u8) !void {
+fn handleImage(ctx: zx.SocketMessage(void), prompt_raw: []const u8, api_key: ?[]const u8) !void {
     const prompt = std.mem.trim(u8, prompt_raw, " \t\r\n");
     if (prompt.len == 0) return error.InvalidRequest;
 
@@ -76,7 +76,7 @@ fn handleImage(ctx: zx.SocketContext(void), prompt_raw: []const u8, api_key: ?[]
     try ctx.socket.send(.{ .text = "[DONE]" });
 }
 
-fn sendError(ctx: zx.SocketContext(void), err: anyerror) !void {
+fn sendError(ctx: zx.SocketMessage(void), err: anyerror) !void {
     try ctx.socket.send(.{ .text = try ctx.fmt("error:{s}", .{@errorName(err)}) });
 }
 

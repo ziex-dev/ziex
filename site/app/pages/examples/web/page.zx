@@ -2,31 +2,31 @@
 // drag and drop, requestAnimationFrame, and a non-bubbling `mouseenter`.
 // No hand-written JS: the build ships only the bindings this page calls.
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Web APIs">Draw on a canvas, drag and drop items and run animations, all written in Zig.</Header>
             <WebDemo @client />
         </main>
     );
 }
 
-pub fn WebDemo(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn WebDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return (
-        <div @allocator={ctx.allocator} class="example-test">
+        <div @{allocator} class="example-test">
             <section>
                 <h2>Canvas 2D</h2>
                 <canvas id="web-canvas" width="200" height="100"></canvas>
                 <div class="example-actions">
-                    <button id="web-draw" onclick={ctx.bind(onDraw)}>Draw</button>
+                    <button id="web-draw" onclick={hooks.bind(onDraw)}>Draw</button>
                 </div>
             </section>
 
             <section>
                 <h2>Drag and drop</h2>
                 <ul>
-                    <li id="web-item-a" draggable="true" ondragstart={ctx.bind(onDragStart)} ondragover={ctx.bind(onDragOver)} ondrop={ctx.bind(onDrop)}>Item A</li>
-                    <li id="web-item-b" draggable="true" ondragstart={ctx.bind(onDragStart)} ondragover={ctx.bind(onDragOver)} ondrop={ctx.bind(onDrop)}>Item B</li>
+                    <li id="web-item-a" draggable="true" ondragstart={hooks.bind(onDragStart)} ondragover={hooks.bind(onDragOver)} ondrop={hooks.bind(onDrop)}>Item A</li>
+                    <li id="web-item-b" draggable="true" ondragstart={hooks.bind(onDragStart)} ondragover={hooks.bind(onDragOver)} ondrop={hooks.bind(onDrop)}>Item B</li>
                 </ul>
                 <output id="web-dropped"></output>
             </section>
@@ -34,14 +34,14 @@ pub fn WebDemo(ctx: *zx.ComponentContext(void)) zx.Component {
             <section>
                 <h2>requestAnimationFrame</h2>
                 <div class="example-actions">
-                    <button id="web-frames" onclick={ctx.bind(onFrames)}>Count 10 frames</button>
+                    <button id="web-frames" onclick={hooks.bind(onFrames)}>Count 10 frames</button>
                 </div>
                 <output id="web-frame-count"></output>
             </section>
 
             <section>
                 <h2>Non-bubbling events</h2>
-                <p id="web-hover" onmouseenter={ctx.bind(onEnter)}>Hover me</p>
+                <p id="web-hover" onmouseenter={hooks.bind(onEnter)}>Hover me</p>
                 <output id="web-hovered"></output>
             </section>
         </div>
@@ -125,7 +125,7 @@ fn onEnter(_: *zx.client.Event.Stateful) void {
     setText("web-hovered", "Entered");
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 

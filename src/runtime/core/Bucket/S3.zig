@@ -255,7 +255,7 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
     };
     // The body stays in the response's buffer, handed to the object.
     gpa.free(res.headers);
-    return .{ .meta = meta, .body = res.body, .arena = arena, .owned = res._bytes };
+    return .{ .meta = meta, .body = res.body, .arena = arena, .owned = res.backing };
 }
 
 fn put(userdata: ?*anyopaque, key: []const u8, body: []const u8, opts: Bucket.PutOptions) Bucket.Error!void {

@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Virtual List"><a href="/examples/virtual-list/react">Compare with React</a>.</Header>
             <VirtualGrid @client />
             <style @escaping={.none}>{@embedFile("grid.css")}</style>
@@ -18,13 +18,13 @@ const scroll_scale: f64 = (@as(f64, row_count * row_h) - viewport_h) / (spacer_p
 
 const Sort = enum { id, amount_asc, amount_desc };
 
-pub fn VirtualGrid(ctx: *zx.ComponentContext(void)) zx.Component {
-    const sort = ctx.state(Sort, .id);
-    const sort_ms = ctx.state(f64, -1);
-    const tick = ctx.state(u32, 0);
+pub fn VirtualGrid(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const sort = hooks.state(Sort, .id);
+    const sort_ms = hooks.state(f64, -1);
+    const tick = hooks.state(u32, 0);
     if (zx.platform.isClient()) {
         startLoop(tick);
-        ctx.onUnmount(stopLoop);
+        hooks.onUnmount(stopLoop);
     }
 
     const virtual_top = scroll_px * scroll_scale;
@@ -34,16 +34,16 @@ pub fn VirtualGrid(ctx: *zx.ComponentContext(void)) zx.Component {
     const shift = @as(f64, @floatFromInt(start * row_h)) - virtual_top;
 
     return (
-        <div @allocator={ctx.allocator} class="vg">
+        <div @{allocator} class="vg">
             <div class="vg-sort" role="group" aria-label="Sort">
                 {for (std.enums.values(Sort)) |s| (
-                    <button class={if (sort.get() == s) "demo-button demo-button-primary" else "demo-button"} value={@tagName(s)} onclick={ctx.bind(onSort)}>{sortLabel(s)}</button>
+                    <button class={if (sort.get() == s) "demo-button demo-button-primary" else "demo-button"} value={@tagName(s)} onclick={hooks.bind(onSort)}>{sortLabel(s)}</button>
                 )}
             </div>
 
             <div class="vg-stats">
                 <span>{row_count} rows · {dom_rows} in DOM · from #{first + 1}</span>
-                {if (sort_ms.get() >= 0) (<span>{ctx.allocator.print("sort {d:.1}ms", .{sort_ms.get()}) catch ""}</span>)}
+                {if (sort_ms.get() >= 0) (<span>{allocator.print("sort {d:.1}ms", .{sort_ms.get()}) catch ""}</span>)}
                 <output id="vg-meter" class="vg-live"></output>
             </div>
 
@@ -55,10 +55,10 @@ pub fn VirtualGrid(ctx: *zx.ComponentContext(void)) zx.Component {
                     <span>Status</span>
                     <span class="vg-num">Amount</span>
                 </div>
-                <div class="vg-scroll" onscroll={ctx.bind(onScroll)}>
-                    <div style={ctx.allocator.print("height: {d}px", .{spacer_px}) catch ""}>
+                <div class="vg-scroll" onscroll={hooks.bind(onScroll)}>
+                    <div style={allocator.print("height: {d}px", .{spacer_px}) catch ""}>
                         <div class="vg-window">
-                            <div style={ctx.allocator.print("transform: translateY({d:.2}px)", .{shift}) catch ""}>
+                            <div style={allocator.print("transform: translateY({d:.2}px)", .{shift}) catch ""}>
                                 {for (start..end) |pos| (<Row index={rowAt(@intCast(pos))} tick={tick.get()} />)}
                             </div>
                         </div>
@@ -77,7 +77,7 @@ fn Row(allocator: zx.Allocator, props: RowProps) zx.Component {
     const status = statuses[(h >> 12) & 3];
 
     return (
-        <div @allocator={allocator} class={if (props.index % 2 == 0) "vg-row" else "vg-row vg-odd"}>
+        <div @{allocator} class={if (props.index % 2 == 0) "vg-row" else "vg-row vg-odd"}>
             <span class="vg-id">{props.index + 1}</span>
             <span>{first_names[h & 15]} {last_names[(h >> 4) & 15]}</span>
             <span>{cities[(h >> 8) % cities.len]}</span>

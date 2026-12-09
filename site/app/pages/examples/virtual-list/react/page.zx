@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Virtual List (React)"><a href="/examples/virtual-list">See the Ziex version</a>.</Header>
             <div id="vg-root"></div>
             <script type="module" src="/assets/examples/virtual-list/index.js"></script>

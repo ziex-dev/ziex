@@ -7,9 +7,9 @@ const icons = @import("../components/icons.zx");
 const panel = @import("../panel.zig");
 pub const ResizeHandle = @import("../resize.zx").ResizeHandle;
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena} class="devtools-container">
+        <div @allocator={page.arena} class="devtools-container">
             <div class="tree-pane">
                 <div class="search-box">
                     <div class="search-wrapper">
@@ -31,12 +31,12 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn RouteSearchInput(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn RouteSearchInput(allocator: zx.Allocator) zx.Component {
     return (
-        <div @allocator={ctx.allocator} class="search-input-wrapper">
-            {icons.Search(ctx.allocator)}
+        <div @{allocator} class="search-input-wrapper">
+            {icons.Search(allocator)}
             <input
-                @allocator={ctx.allocator}
+                @{allocator}
                 oninput={handleRouteSearchInput}
                 type="text"
                 placeholder="Filter routes…"
@@ -56,17 +56,17 @@ pub fn handleRouteClick(ctx: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn RoutesList(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn RoutesList(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
-    store.ensureFetched(ctx.allocator);
+    store.ensureFetched(allocator);
 
     if (connection.isUnavailable()) {
-        return ConnectionFallback.Fallback(ctx.allocator);
+        return ConnectionFallback.Fallback(allocator);
     }
 
     return (
-        <div @allocator={ctx.allocator} class="routes-list">
+        <div @{allocator} class="routes-list">
             {for (store.routes) |route| (
                 <button
                     class={store.getRouteItemClass(route)}
@@ -92,22 +92,22 @@ pub fn RoutesList(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     );
 }
 
-pub fn RoutePanelHeader(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn RoutePanelHeader(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
-    store.ensureFetched(ctx.allocator);
+    store.ensureFetched(allocator);
     const selected = store.findSelected() orelse {
         return (
-            <div @allocator={ctx.allocator} class="filter-wrapper"></div>
+            <div @{allocator} class="filter-wrapper"></div>
         );
     };
 
     return (
-        <div @allocator={ctx.allocator} class="route-panel-header">
+        <div @{allocator} class="route-panel-header">
             <span class="route-panel-title">{selected.path}</span>
             <a
                 class="route-open-link"
-                href={store.getRouteHref(ctx.allocator, selected.path)}
+                href={store.getRouteHref(allocator, selected.path)}
                 onclick={handleRouteOpen}
                 target="_blank"
             >
@@ -123,30 +123,30 @@ pub fn handleRouteOpen(ctx: zx.client.Event) void {
     if (panel.navigate(selected.path)) ctx.preventDefault();
 }
 
-pub fn RouteDetails(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn RouteDetails(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
-    store.ensureFetched(ctx.allocator);
+    store.ensureFetched(allocator);
     const selected = store.findSelected() orelse {
         return (
-            <div @allocator={ctx.allocator} class="component-state-wrapper">
-                <div @allocator={ctx.allocator} class="state-content"></div>
+            <div @{allocator} class="component-state-wrapper">
+                <div @{allocator} class="state-content"></div>
             </div>
         );
     };
 
     return (
-        <div @allocator={ctx.allocator} class="component-state-wrapper">
-            <div @allocator={ctx.allocator} class="state-content">
-                <RouteSection allocator={ctx.allocator} route={selected} />
+        <div @{allocator} class="component-state-wrapper">
+            <div @{allocator} class="state-content">
+                <RouteSection allocator={allocator} route={selected} />
                 {if (selected.page_opts) |opts| (
-                    <OptsSection allocator={ctx.allocator} title="page_opts" opts={opts} />
+                    <OptsSection allocator={allocator} title="page_opts" opts={opts} />
                 ) else ""}
                 {if (selected.route_opts) |opts| (
-                    <OptsSection allocator={ctx.allocator} title="route_opts" opts={opts} />
+                    <OptsSection allocator={allocator} title="route_opts" opts={opts} />
                 ) else ""}
                 {if (selected.layout_opts) |opts| (
-                    <OptsSection allocator={ctx.allocator} title="layout_opts" opts={opts} />
+                    <OptsSection allocator={allocator} title="layout_opts" opts={opts} />
                 ) else ""}
             </div>
         </div>
@@ -167,7 +167,7 @@ fn RouteSection(allocator: zx.Allocator, props: struct { route: store.AppRoute }
     const route = props.route;
     const id = "route-section-route";
     return (
-        <div @allocator={allocator} class="state-section">
+        <div @{allocator} class="state-section">
             <input type="checkbox" id={id} class="state-toggle" checked />
             <label for={id} class="section-header">
                 <span class="section-arrow">{icons.ChevronRight(allocator)}</span>
@@ -200,7 +200,7 @@ fn OptsSection(allocator: zx.Allocator, props: struct { title: []const u8, opts:
         "—";
     const cache_key = opts.caching_key orelse "—";
     return (
-        <div @allocator={allocator} class="state-section">
+        <div @{allocator} class="state-section">
             <input type="checkbox" id={id} class="state-toggle" checked />
             <label for={id} class="section-header">
                 <span class="section-arrow">{icons.ChevronRight(allocator)}</span>
@@ -225,7 +225,7 @@ fn DetailRow(allocator: zx.Allocator, props: struct { key: []const u8, value: []
     else
         "value-default";
     return (
-        <div @allocator={allocator} class="state-item-group">
+        <div @{allocator} class="state-item-group">
             <div class="state-item">
                 <span class="item-spacer"></span>
                 <span class="key-default">{props.key}</span>

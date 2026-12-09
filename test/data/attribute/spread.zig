@@ -36,18 +36,18 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 }
 
 const InputProps = struct { value: []const u8, name: []const u8, extra: []const u8 = "" };
-fn Input(ctx: *zx.ComponentContext(InputProps)) zx.Component {
-    var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
+fn Input(allocator: zx.Allocator, props: InputProps) zx.Component {
+    var _zx = @import("zx").x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(
         .div,
         .{
-            .allocator = ctx.allocator,
+            .allocator = allocator,
             .children = _zx.chs(.{
                 _zx.ele(
                     .label,
                     .{
                         .children = _zx.chs(.{
-                            _zx.expr(ctx.props.name),
+                            _zx.expr(props.name),
                         }),
                     },
                 ),
@@ -56,7 +56,7 @@ fn Input(ctx: *zx.ComponentContext(InputProps)) zx.Component {
                     .{
                         .attributes = _zx.attrsM(.{
                             _zx.attr(@src(), "type", "text"),
-                            _zx.attrSpr(ctx.props),
+                            _zx.attrSpr(props),
                         }),
                     },
                 ),
@@ -65,7 +65,7 @@ fn Input(ctx: *zx.ComponentContext(InputProps)) zx.Component {
                     .{
                         .attributes = _zx.attrsM(.{
                             _zx.attr(@src(), "extra", "override-by-spr"),
-                            _zx.attrSpr(ctx.props),
+                            _zx.attrSpr(props),
                         }),
                     },
                 ),
@@ -74,7 +74,7 @@ fn Input(ctx: *zx.ComponentContext(InputProps)) zx.Component {
                     .{
                         .attributes = _zx.attrsM(.{
                             _zx.attr(@src(), "type", "text"),
-                            _zx.attrSpr(ctx.props),
+                            _zx.attrSpr(props),
                             _zx.attr(@src(), "extra", "override-by-attr"),
                         }),
                     },

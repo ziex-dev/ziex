@@ -1,6 +1,6 @@
 // The home page's behaviour plus deck navigation and the deck's own canvas scenes.
 // Renders nothing; its first client render wires up the page.
-pub fn DeckScripts(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn DeckScripts(allocator: zx.Allocator) zx.Component {
     if (zx.platform.role == .client and !ready) {
         ready = true;
         canvas.setupWith(&scenes.scenes);
@@ -9,7 +9,7 @@ pub fn DeckScripts(ctx: *zx.ComponentContext(void)) zx.Component {
         install_os.setup();
         deck.setup();
     }
-    return (<span @allocator={ctx.allocator} hidden="true"></span>);
+    return (<span @{allocator} hidden="true"></span>);
 }
 
 var ready = false;

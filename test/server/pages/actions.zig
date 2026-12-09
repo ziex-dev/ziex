@@ -80,10 +80,10 @@ pub const calls = struct {
     }
 };
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    var _zx = zx.x.allocInit(ctx.arena, .{ .src = @src() });
+pub fn Page(page: zx.Page) zx.Component {
+    var _zx = zx.x.allocInit(page.arena, .{ .src = @src() });
     return _zx.ele(.main, .{
-        .allocator = ctx.arena,
+        .allocator = page.arena,
         .children = _zx.chs(.{
             _zx.cmp(ProfileForm, .{ .src = @src() }, .{ .name = "ProfileForm" }, .{}),
             _zx.cmp(GreetForm, .{ .src = @src() }, .{ .name = "GreetForm" }, .{}),
@@ -93,12 +93,12 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     });
 }
 
-pub fn ProfileForm(ctx: *zx.ComponentContext(void)) zx.Component {
-    var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn ProfileForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    var _zx = zx.x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(.form, .{
-        .allocator = ctx.allocator,
+        .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(src.profile, "action", ctx.bind(onProfile)),
+            _zx.attr(src.profile, "action", hooks.bind(onProfile)),
         }),
         .children = _zx.chs(.{
             _zx.ele(.input, .{ .attributes = _zx.attrs(.{_zx.attr(@src(), "name", "name")}) }),
@@ -107,13 +107,13 @@ pub fn ProfileForm(ctx: *zx.ComponentContext(void)) zx.Component {
     });
 }
 
-pub fn GreetForm(ctx: *zx.ComponentContext(void)) zx.Component {
-    const greeting = ctx.state([]const u8, "Please log in");
-    var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn GreetForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const greeting = hooks.state([]const u8, "Please log in");
+    var _zx = zx.x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(.form, .{
-        .allocator = ctx.allocator,
+        .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(src.greet, "action", ctx.bind(onGreet)),
+            _zx.attr(src.greet, "action", hooks.bind(onGreet)),
         }),
         .children = _zx.chs(.{
             _zx.ele(.p, .{ .children = _zx.chs(.{_zx.expr(greeting)}) }),
@@ -122,13 +122,13 @@ pub fn GreetForm(ctx: *zx.ComponentContext(void)) zx.Component {
     });
 }
 
-pub fn AddForm(ctx: *zx.ComponentContext(void)) zx.Component {
-    const total = ctx.state(i32, 0);
-    var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn AddForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const total = hooks.state(i32, 0);
+    var _zx = zx.x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(.form, .{
-        .allocator = ctx.allocator,
+        .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(src.add, "action", ctx.bind(onAdd)),
+            _zx.attr(src.add, "action", hooks.bind(onAdd)),
         }),
         .children = _zx.chs(.{
             _zx.ele(.output, .{ .children = _zx.chs(.{_zx.expr(total)}) }),
@@ -137,10 +137,10 @@ pub fn AddForm(ctx: *zx.ComponentContext(void)) zx.Component {
     });
 }
 
-pub fn DirectForm(ctx: *zx.ComponentContext(void)) zx.Component {
-    var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn DirectForm(allocator: zx.Allocator) zx.Component {
+    var _zx = zx.x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(.form, .{
-        .allocator = ctx.allocator,
+        .allocator = allocator,
         .attributes = _zx.attrs(.{
             _zx.attr(src.direct, "action", onDirect),
         }),
@@ -155,7 +155,7 @@ pub fn onProfile(ctx: *zx.server.Action) void {
     calls.record(ctx.data(ProfileInput));
 }
 
-pub fn onGreet(data: GreetInput, sc: *zx.StateContext) void {
+pub fn onGreet(data: GreetInput, sc: *zx.StateReply) void {
     calls.greet += 1;
     sc.state([]const u8).set(sc.fmt("Hello, {s}!", .{data.name}) catch "Err");
 }
@@ -178,6 +178,6 @@ pub fn onDirect(data: ProfileInput) void {
     calls.record(data);
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };

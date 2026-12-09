@@ -74,7 +74,7 @@ const Snapshot = struct {
 
 pub const Finished = struct { at: i64, ok: bool };
 
-pub const TraceState = union(enum) {
+pub const Trace = union(enum) {
     none,
     loading,
     missing,
@@ -124,7 +124,7 @@ pub const State = struct {
     steps: std.ArrayList(Step) = .empty,
     shortcut: []const u8 = "Alt+Shift+D",
     trace_arena: std.heap.ArenaAllocator = .init(gpa),
-    trace: TraceState = .none,
+    trace: Trace = .none,
     refresh_attempt: u8 = 0,
     last_html_hash: u64 = 0,
 

@@ -1,6 +1,6 @@
-pub fn Proxy(ctx: *zx.ProxyContext) !void {
-    ctx.state(UserState{ .count = 5 });
-    ctx.next();
+pub fn Proxy(proxy: *zx.Proxy) !void {
+    proxy.state(UserState{ .count = 5 });
+    proxy.next();
 }
 
 pub const UserState = struct {

@@ -63,7 +63,7 @@ pub const ProjectTreeProps = struct {
 
 pub fn ProjectTree(allocator: zx.Allocator, props: ProjectTreeProps) zx.Component {
     return (
-        <div class="project-tree" @allocator={allocator}>
+        <div class="project-tree" @{allocator}>
             <div class="project-tree-container" role="tree" aria-label="Project structure">
                 <EntryRow entry={props.root} depth={0} is_last={true} show_descriptions={props.show_descriptions} />
             </div>
@@ -85,8 +85,8 @@ fn EntryRow(allocator: zx.Allocator, props: EntryRowProps) zx.Component {
     const indent = allocator.print("--depth:{d}", .{props.depth}) catch "--depth:0";
 
     return (
-        <fragment @allocator={allocator}>
-            <div class={row_class} style={indent} role="treeitem" @allocator={allocator}>
+        <fragment @{allocator}>
+            <div class={row_class} style={indent} role="treeitem" @{allocator}>
                 {if (props.depth > 0) (
                     <span class="project-tree-indent" aria-hidden="true"></span>
                 )}
@@ -116,12 +116,12 @@ fn renderChildren(allocator: zx.Allocator, children: []const Entry, depth: usize
             .show_descriptions = show_descriptions,
         });
     }
-    return (<fragment @allocator={allocator}>{components}</fragment>);
+    return (<fragment @{allocator}>{components}</fragment>);
 }
 
 fn FolderIcon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg class="project-tree-icon project-tree-icon-folder" viewBox="0 0 16 16" fill="none" aria-hidden="true" @allocator={allocator}>
+        <svg class="project-tree-icon project-tree-icon-folder" viewBox="0 0 16 16" fill="none" aria-hidden="true" @{allocator}>
             <path d="M1.75 2.5A.75.75 0 0 1 2.5 1.75h3.38c.2 0 .39.08.53.22L7.72 3.28c.14.14.33.22.53.22H13.5a.75.75 0 0 1 .75.75v8.25a.75.75 0 0 1-.75.75H2.5a.75.75 0 0 1-.75-.75V2.5Z" fill="currentColor" opacity="0.9" />
         </svg>
     );

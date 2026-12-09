@@ -1,6 +1,6 @@
 const zx = @import("zx");
 
-pub fn POST(ctx: zx.RouteContext) !void {
-    ctx.response.setStatus(.too_many_requests);
-    ctx.response.text("slow down");
+pub fn POST(route: zx.Route) !void {
+    route.response.setStatus(.too_many_requests);
+    route.response.text("slow down");
 }

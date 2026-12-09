@@ -1,21 +1,21 @@
 const chat = @import("../chat.zx");
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    var chat_username = ctx.request.cookies.get("username") orelse "";
-    const set_username = ctx.request.query.get("username") orelse "";
-    const leave_username = ctx.request.query.get("leave") orelse "";
+pub fn Page(page: zx.Page) zx.Component {
+    var chat_username = page.request.cookies.get("username") orelse "";
+    const set_username = page.request.query.get("username") orelse "";
+    const leave_username = page.request.query.get("leave") orelse "";
     if (set_username.len > 0) {
-        ctx.response.cookies.set("username", set_username, .{});
+        page.response.cookies.set("username", set_username, .{});
         chat_username = set_username;
-        ctx.response.redirect("/examples/realtime", null);
+        page.response.redirect("/examples/realtime", null);
     }
     if (leave_username.len > 0) {
-        ctx.response.cookies.delete("username", .{});
+        page.response.cookies.delete("username", .{});
         chat_username = "";
     }
 
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="WebSocket Chat">Chat with everyone on this page over a WebSocket and see what others are typing. History stays in your browser.</Header>
             {if (chat_username.len > 0) (<ChatRoom username={chat_username} @client />) else (<JoinScreen />)}
         </main>
@@ -24,7 +24,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 fn JoinScreen(allocator: zx.Allocator) zx.Component {
     return (
-        <div @allocator={allocator} class="chat chat-join">
+        <div @{allocator} class="chat chat-join">
             <chat.Bar allocator={allocator} title="Room" />
             <div class="chat-join-body">
                 <form class="chat-join-form">
@@ -49,25 +49,25 @@ fn JoinScreen(allocator: zx.Allocator) zx.Component {
     );
 }
 
-pub fn ChatRoom(ctx: *zx.ComponentContext(struct { username: []const u8 })) zx.Component {
-    const msgs_state = ctx.state([]const chat.Message, &.{});
-    const typing_state = ctx.state([]const chat.TypingDraft, &.{});
+pub fn ChatRoom(allocator: zx.Allocator, io: std.Io, hooks: *zx.Hooks, props: struct { username: []const u8 }) zx.Component {
+    const msgs_state = hooks.state([]const chat.Message, &.{});
+    const typing_state = hooks.state([]const chat.TypingDraft, &.{});
     messages = msgs_state;
     typing = typing_state;
 
     const connected = if (ws) |*w| w.isConnected() else false;
-    if (ws == null) joinChat(ctx.io, ctx.props.username);
+    if (ws == null) joinChat(io, props.username);
 
     return (
-        <div @allocator={ctx.allocator} class="chat">
+        <div @{allocator} class="chat">
             <chat.Bar
-                allocator={ctx.allocator}
+                allocator={allocator}
                 title="Room"
-                meta={ctx.props.username}
+                meta={props.username}
                 online={connected}
             />
             <chat.Thread
-                allocator={ctx.allocator}
+                allocator={allocator}
                 messages={msgs_state.get()}
                 typing={typing_state.get()}
             />
@@ -85,7 +85,7 @@ pub fn ChatRoom(ctx: *zx.ComponentContext(struct { username: []const u8 })) zx.C
                         <button type="submit" class="chat-send" onclick={sendMessage}>Send</button>
                     </form>
                     <form>
-                        <button name="leave" class="chat-leave" value={ctx.props.username}>Leave</button>
+                        <button name="leave" class="chat-leave" value={props.username}>Leave</button>
                     </form>
                 </div>
             </div>

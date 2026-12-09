@@ -9,8 +9,6 @@ pub const MultiFormData = @import("http/MultiFormData.zig");
 pub const File = @import("http/File.zig");
 pub const Conn = @import("http/Conn.zig");
 
-pub const MultiFormValue = MultiFormData.Value;
-
 /// HTTP request methods - re-exported from std.http.Method for convenience.
 ///
 /// https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods

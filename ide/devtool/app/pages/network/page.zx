@@ -6,9 +6,9 @@ const ConnectionFallback = @import("../connection_fallback.zx");
 const icons = @import("../components/icons.zx");
 pub const ResizeHandle = @import("../resize.zx").ResizeHandle;
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena} class="devtools-container">
+        <div @allocator={page.arena} class="devtools-container">
             <div class="tree-pane">
                 <div class="search-box">
                     <Toolbar @client />
@@ -66,11 +66,11 @@ const filters = [_]Filter{
     .{ .category = .other, .label = "Other spans", .title = "Spans recorded outside a request, e.g. queries on an untraced zx.db" },
 };
 
-pub fn Toolbar(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn Toolbar(allocator: zx.Allocator) zx.Component {
     return (
-        <div @allocator={ctx.allocator} class="network-toolbar">
+        <div @{allocator} class="network-toolbar">
             <div class="search-input-wrapper">
-                {icons.Search(ctx.allocator)}
+                {icons.Search(allocator)}
                 <input oninput={handleQuery} type="text" placeholder="Filter requests…" class="search-input" />
             </div>
             <div class="network-filter">
@@ -95,59 +95,59 @@ pub fn Toolbar(ctx: *zx.ComponentContext(struct {})) zx.Component {
     );
 }
 
-pub fn RequestList(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn RequestList(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
     store.ensureFetched();
-    if (connection.isUnavailable()) return ConnectionFallback.Fallback(ctx.allocator);
+    if (connection.isUnavailable()) return ConnectionFallback.Fallback(allocator);
 
     if (store.visibleCount() == 0) return (
-        <div @allocator={ctx.allocator} class="network-empty">
+        <div @{allocator} class="network-empty">
             {if (store.loading) "Loading…" else "No requests yet. Reload the page to record its activity."}
         </div>
     );
 
     return (
-        <div @allocator={ctx.allocator} class="routes-list">
-            {for (store.visible(ctx.allocator)) |t| (
+        <div @{allocator} class="routes-list">
+            {for (store.visible(allocator)) |t| (
                 <button key={t.id} class={store.itemClass(t)} value={t.id} onclick={handleSelect}>
                     {if (store.method(t).len > 0) (
                         <span class="route-methods"><span class="route-method-token">{store.method(t)}</span></span>
                     ) else ""}
                     <span class="route-path">{store.label(t)}</span>
                     <span class={store.statusClass(t)}>{store.status(t)}</span>
-                    <span class="route-kind-quiet">{store.ms(ctx.allocator, t.duration)}</span>
+                    <span class="route-kind-quiet">{store.ms(allocator, t.duration)}</span>
                 </button>
             )}
         </div>
     );
 }
 
-pub fn RequestHeader(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn RequestHeader(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
     const t = store.findSelected() orelse return (
-        <div @allocator={ctx.allocator} class="route-panel-header">
+        <div @{allocator} class="route-panel-header">
             <span class="route-panel-title">Network</span>
         </div>
     );
 
     return (
-        <div @allocator={ctx.allocator} class="route-panel-header">
+        <div @{allocator} class="route-panel-header">
             <span class="route-panel-title">{t.name()}</span>
             <span class={store.statusClass(t)}>{store.status(t)}</span>
-            <span class="route-kind-quiet">{store.ms(ctx.allocator, t.duration)} · {t.spans.len} spans</span>
+            <span class="route-kind-quiet">{store.ms(allocator, t.duration)} · {t.spans.len} spans</span>
         </div>
     );
 }
 
-pub fn Waterfall(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn Waterfall(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
     const t = store.findSelected() orelse return (
-        <div @allocator={ctx.allocator} class="component-state-wrapper"></div>
+        <div @{allocator} class="component-state-wrapper"></div>
     );
-    const ticks = store.ticks(ctx.allocator, t);
+    const ticks = store.ticks(allocator, t);
 
     return (
-        <div @allocator={ctx.allocator} class="waterfall">
+        <div @{allocator} class="waterfall">
             <div class="waterfall-row waterfall-ruler">
                 <div class="waterfall-label"></div>
                 <div class="waterfall-ticks">
@@ -157,14 +157,14 @@ pub fn Waterfall(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
             </div>
             {for (t.spans) |span| (
                 <button key={span.id} class={store.spanClass(span)} value={span.id} onclick={handleSelectSpan}>
-                    <div class="waterfall-label" style={store.labelStyle(ctx.allocator, span)}>
+                    <div class="waterfall-label" style={store.labelStyle(allocator, span)}>
                         <span class="waterfall-name">{span.name}</span>
                         <span class="route-kind-quiet">{store.detail(span)}</span>
                     </div>
                     <div class="waterfall-track">
-                        <div class={store.barClass(span)} style={store.barStyle(ctx.allocator, t, span)}></div>
+                        <div class={store.barClass(span)} style={store.barStyle(allocator, t, span)}></div>
                     </div>
-                    <div class="waterfall-ms">{store.ms(ctx.allocator, span.duration)}</div>
+                    <div class="waterfall-ms">{store.ms(allocator, span.duration)}</div>
                 </button>
             )}
             {if (store.findSelectedSpan(t)) |span| (
@@ -173,7 +173,7 @@ pub fn Waterfall(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
                     {if (span.err) |err| (
                         <div class="state-item"><span class="key-default">error</span><span class="item-colon">:</span><span class="status-error">{err}</span></div>
                     ) else ""}
-                    <div class="state-item"><span class="key-default">duration</span><span class="item-colon">:</span><span class="value-default">{store.ms(ctx.allocator, span.duration)}</span></div>
+                    <div class="state-item"><span class="key-default">duration</span><span class="item-colon">:</span><span class="value-default">{store.ms(allocator, span.duration)}</span></div>
                     {for (span.attributes) |a| (
                         <div class="state-item"><span class="key-default">{a.key}</span><span class="item-colon">:</span><span class="value-default">{a.value}</span></div>
                     )}

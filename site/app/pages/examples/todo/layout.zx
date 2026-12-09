@@ -1,6 +1,6 @@
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     return (
-        <section @allocator={ctx.arena}>
+        <section @allocator={layout.arena}>
             {children}
         </section>
     );

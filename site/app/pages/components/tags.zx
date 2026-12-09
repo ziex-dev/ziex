@@ -2,7 +2,7 @@ pub fn GtmHead(allocator: zx.Allocator) ?zx.Component {
     if (builtin.optimize == .debug)  return null;
     
     return (
-        <script @allocator={allocator} @escaping={.none}>
+        <script @{allocator} @escaping={.none}>
             {
                 \\(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
                 \\new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -18,7 +18,7 @@ pub fn GtmBody(allocator: zx.Allocator) ?zx.Component {
     if (builtin.optimize == .debug)  return null;
 
     return (
-        <noscript @allocator={allocator}>
+        <noscript @{allocator}>
             <iframe src=`https://www.googletagmanager.com/ns.html?id={gtm_id}` height="0" width="0" style="display:none;visibility:hidden"> </iframe>
         </noscript>
     );

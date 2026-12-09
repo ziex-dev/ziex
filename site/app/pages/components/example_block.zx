@@ -77,14 +77,14 @@ pub fn ExampleBlock(allocator: zx.Allocator, props: ExampleBlockProps) zx.Compon
     const zig_content_id = allocator.print("tab-zig-{s}", .{props.id}) catch unreachable;
 
     return (
-        <div class="sandbox" @allocator={allocator}>
+        <div class="sandbox" @{allocator}>
             <div class="sandbox-container">
                 <div class="sandbox-editor">
                     <div class="sandbox-editor-header">
                         <div class="sandbox-tabs sandbox-file-tabs">
                             {for (files) |file| (
                                 <>
-                                    <input @allocator={allocator} type="radio" id={file.radio_id} name={file_radio_name} class="file-radio" checked={file.is_first} />
+                                    <input @{allocator} type="radio" id={file.radio_id} name={file_radio_name} class="file-radio" checked={file.is_first} />
                                     <label for={file.radio_id} class="sandbox-tab">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                                             <path d="M13 9h5.5L13 3.5V9M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4c0-1.11.89-2 2-2m5 2H6v16h12v-9h-7V4z" />
@@ -107,7 +107,7 @@ pub fn ExampleBlock(allocator: zx.Allocator, props: ExampleBlockProps) zx.Compon
                         </div>
                     </div>
                     {for (files) |file| (
-                        <div @allocator={allocator} class="sandbox-code file-content" id={file.content_id}>
+                        <div @{allocator} class="sandbox-code file-content" id={file.content_id}>
                             <pre translate="no" class="sandbox-code-pre"><code class="hljs sandbox-code-lines" @escaping={.none}>{file.highlighted}</code></pre>
                         </div>
                     )}
@@ -133,7 +133,7 @@ pub fn ExampleBlock(allocator: zx.Allocator, props: ExampleBlockProps) zx.Compon
                     </div>
                     <div class="sandbox-preview-content" id={preview_content_id}>
                         {if (props.preview_component) |preview| (
-                            <div class="sandbox-preview-live" @allocator={allocator}>{preview}</div>
+                            <div class="sandbox-preview-live" @{allocator}>{preview}</div>
                         ) else (
                             <iframe class="sandbox-preview-frame" srcdoc={html_with_style} title="Code example preview"></iframe>
                         )}

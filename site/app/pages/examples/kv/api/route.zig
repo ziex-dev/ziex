@@ -1,19 +1,19 @@
-pub fn PUT(ctx: zx.RouteContext) !void {
-    try ctx.response.json(.{ .message = "HI" }, .{});
+pub fn PUT(route: zx.Route) !void {
+    try route.response.json(.{ .message = "HI" }, .{});
 }
 
-pub fn DELETE(ctx: zx.RouteContext) !void {
-    ctx.response.cookies.delete("body", .{});
-    ctx.response.cookies.delete("body-1", .{});
-    try ctx.response.json(.{ .message = "Deleted" }, .{});
+pub fn DELETE(route: zx.Route) !void {
+    route.response.cookies.delete("body", .{});
+    route.response.cookies.delete("body-1", .{});
+    try route.response.json(.{ .message = "Deleted" }, .{});
 }
 
 // Too much column width of codes
-pub fn POST(ctx: zx.RouteContext) !void {
-    const body = ctx.request.text() orelse "No body";
-    ctx.response.cookies.set("body", body, .{});
-    ctx.response.cookies.set("body-1", body, .{});
-    try ctx.response.json(.{
+pub fn POST(route: zx.Route) !void {
+    const body = route.request.text() orelse "No body";
+    route.response.cookies.set("body", body, .{});
+    route.response.cookies.set("body-1", body, .{});
+    try route.response.json(.{
         .message = "PST",
         .body = body,
     }, .{});
@@ -40,7 +40,7 @@ pub fn POST(ctx: zx.RouteContext) !void {
 // }
 
 // // Add shorter high-level methods on ctx
-// pub fn POST(res: zx.RouteContext) !void {
+// pub fn POST(res: zx.Route) !void {
 //     ctx.cookie("id", "0");
 //     try ctx.res.json(.{
 //         .message = "PST",

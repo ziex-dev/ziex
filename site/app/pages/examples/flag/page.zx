@@ -1,14 +1,14 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
-    const query = ctx.request.query;
+pub fn Page(page: zx.Page) !zx.Component {
+    const query = page.request.query;
     if (query.get("checkout")) |variant| try toggle(variant);
 
     const user = query.get("user") orelse "guest";
     const context: zx.Flag.Context = .{ .targeting_key = user };
-    const checkout = zx.flag.details(bool, ctx.arena, "new-checkout", false, context);
-    const banner = zx.flag.details([]const u8, ctx.arena, "banner", "Welcome", context);
+    const checkout = zx.flag.details(bool, page.arena, "new-checkout", false, context);
+    const banner = zx.flag.details([]const u8, page.arena, "banner", "Welcome", context);
 
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Flags">Turn features on or off per user with <code>zx.flag</code>. Enter a user to see how each flag evaluates.</Header>
 
             <section class="example-section">

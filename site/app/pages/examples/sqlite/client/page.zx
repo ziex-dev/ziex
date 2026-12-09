@@ -1,12 +1,12 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="SQLite">Query a SQLite database that runs in your browser and is saved between visits.</Header>
             <Studio @client />
         </main>
     );
 }
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .caching = .tag("2m"),
 };
 
@@ -18,9 +18,9 @@ const Local = struct {
 
     var s: studio_ui.States = undefined;
 
-    pub fn handlers(ctx: anytype, states: studio_ui.States) studio_ui.Handlers {
+    pub fn handlers(hooks: *zx.Hooks, states: studio_ui.States) studio_ui.Handlers {
         // Per instance, not a global: client navigation remounts the island.
-        const loaded = ctx.state(bool, false);
+        const loaded = hooks.state(bool, false);
         if (zx.platform.isClient()) {
             s = states;
             if (!loaded.value) {
@@ -44,7 +44,7 @@ const Local = struct {
     }
 
     fn refresh() void {
-        s.tables.set(repl.schema(zx.allocator) catch |err| return zx.log.err("sqlite schema: {t}", .{err}));
+        s.tables.set(repl.schema(zx.allocator) catch |err| return std.log.err("sqlite schema: {t}", .{err}));
     }
 };
 

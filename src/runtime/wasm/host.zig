@@ -9,7 +9,7 @@ const Client = @import("../client/Client.zig");
 const Web = @import("../core/io/Web.zig");
 
 // Must match CallbackType_* in `pkg/ziex/src/wasm/constants.ts`.
-pub const HostMsg = enum(u8) {
+pub const Message = enum(u8) {
     /// id: vnode, a: `EventType`, b: JS event handle.
     event = 0,
     fetch_success = 1,
@@ -30,7 +30,7 @@ fn hostBytes(addr: u64, len: usize) []const u8 {
 }
 
 /// Host-to-guest callback (`__zx_cb`); a, b and c depend on `msg`.
-pub fn callback(msg: HostMsg, id: u64, a: u64, b: u64, c: u64) callconv(.c) void {
+pub fn callback(msg: Message, id: u64, a: u64, b: u64, c: u64) callconv(.c) void {
     switch (msg) {
         .fetch_success, .fetch_error => {
             fetch.onFetchComplete(id, a, hostBytes(b, @truncate(c)), msg == .fetch_error);
@@ -41,7 +41,7 @@ pub fn callback(msg: HostMsg, id: u64, a: u64, b: u64, c: u64) callconv(.c) void
     }
 }
 
-fn clientCallback(msg: HostMsg, id: u64, a: u64, b: u64, c: u64) void {
+fn clientCallback(msg: Message, id: u64, a: u64, b: u64, c: u64) void {
     switch (msg) {
         .event => if (comptime platform.has_dom) Client.dispatchEvent(id, @fromBackingInt(@as(u8, @truncate(a))), @truncate(b)),
         .ws_open => websocket.onOpen(id, hostBytes(a, @truncate(b))),

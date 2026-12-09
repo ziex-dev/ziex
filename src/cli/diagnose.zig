@@ -5,10 +5,10 @@ const Builder = @import("dev/Builder.zig");
 const Diagnostics = @import("dev/Diagnostics.zig");
 const cli_args = @import("root.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 pub const command = cli_args.diagnose;
 
-pub fn run(ctx: CommandContext, args: anytype) !void {
+pub fn run(ctx: Invocation, args: anytype) !void {
     _ = args;
     try formatErrorFromStdin(ctx.app.io, ctx.allocator, ctx.writer);
 }

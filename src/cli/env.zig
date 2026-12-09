@@ -6,7 +6,7 @@ const context = @import("shared/context.zig");
 const zx_module = @import("shared/zx_module.zig");
 const cli_args = @import("root.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 pub const command = cli_args.env;
 
 const Format = cli_args.EnvFormat;
@@ -30,7 +30,7 @@ const Info = struct {
     env: EnvVars = .{},
 };
 
-pub fn run(ctx: CommandContext, args: anytype) !void {
+pub fn run(ctx: Invocation, args: anytype) !void {
     const environ_map = ctx.app.environ_map;
 
     const zx_exe: ?[:0]u8 = if (builtin.os.tag == .wasi)

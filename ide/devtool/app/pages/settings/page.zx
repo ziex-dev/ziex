@@ -4,9 +4,9 @@ const theme = @import("theme.zig");
 const ConnectionFallback = @import("../connection_fallback.zx");
 const components_data = @import("../components_data.zig");
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena} class="prefs-page">
+        <div @allocator={page.arena} class="prefs-page">
             <section class="prefs-group">
                 <h3 class="prefs-group-title">Appearance</h3>
                 <div class="prefs-list">
@@ -48,13 +48,13 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn ThemeSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn ThemeSetting(allocator: zx.Allocator) zx.Component {
     theme.applyFromStorage();
     const dark = theme.isDark();
     return (
-        <div @allocator={ctx.allocator} class="prefs-row">
+        <div @{allocator} class="prefs-row">
             <span class="prefs-label">Theme</span>
-            <button @allocator={ctx.allocator} onclick={handleThemeToggle} class="prefs-chip">
+            <button @{allocator} onclick={handleThemeToggle} class="prefs-chip">
                 {if (dark) "Dark" else "Light"}
             </button>
         </div>
@@ -71,13 +71,13 @@ fn refetchComponents() void {
     components_data.ensureFetched(zx.allocator);
 }
 
-pub fn NativeElementsSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn NativeElementsSetting(allocator: zx.Allocator) zx.Component {
     _ = data.loadSettings();
     const label = if (data.show_native_elements) "On" else "Off";
     return (
-        <div @allocator={ctx.allocator} class="prefs-row">
+        <div @{allocator} class="prefs-row">
             <span class="prefs-label">Show native elements</span>
-            <button @allocator={ctx.allocator} onclick={handleNativeElementsToggle} class="prefs-chip">
+            <button @{allocator} onclick={handleNativeElementsToggle} class="prefs-chip">
                 {label}
             </button>
         </div>
@@ -91,13 +91,13 @@ pub fn handleNativeElementsToggle(_: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn IncludePropsSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn IncludePropsSetting(allocator: zx.Allocator) zx.Component {
     _ = data.loadSettings();
     const label = if (data.include_props) "On" else "Off";
     return (
-        <div @allocator={ctx.allocator} class="prefs-row">
+        <div @{allocator} class="prefs-row">
             <span class="prefs-label">Include props</span>
-            <button @allocator={ctx.allocator} onclick={handleIncludePropsToggle} class="prefs-chip">
+            <button @{allocator} onclick={handleIncludePropsToggle} class="prefs-chip">
                 {label}
             </button>
         </div>
@@ -111,13 +111,13 @@ pub fn handleIncludePropsToggle(_: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn IncludeAttributesSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn IncludeAttributesSetting(allocator: zx.Allocator) zx.Component {
     _ = data.loadSettings();
     const label = if (data.include_attributes) "On" else "Off";
     return (
-        <div @allocator={ctx.allocator} class="prefs-row">
+        <div @{allocator} class="prefs-row">
             <span class="prefs-label">Include attributes</span>
-            <button @allocator={ctx.allocator} onclick={handleIncludeAttributesToggle} class="prefs-chip">
+            <button @{allocator} onclick={handleIncludeAttributesToggle} class="prefs-chip">
                 {label}
             </button>
         </div>
@@ -131,10 +131,10 @@ pub fn handleIncludeAttributesToggle(_: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn HostSetting(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn HostSetting(allocator: zx.Allocator) zx.Component {
     _ = data.loadSettings();
     return (
-        <div @allocator={ctx.allocator} class="prefs-row prefs-row-stack">
+        <div @{allocator} class="prefs-row prefs-row-stack">
             <label class="prefs-label" for="zx-host-input">Host</label>
             <input
                 id="zx-host-input"

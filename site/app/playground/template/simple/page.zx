@@ -1,8 +1,9 @@
 // Renders each component `Playground.zx` exports that needs no props, as `<Name />` would.
-pub fn Page(ctx: zx.PageContext) zx.Component {
+// Share links for a component with props bring their own `Preview.zx` instead.
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
-            {components(ctx.arena)}
+        <main @allocator={page.arena}>
+            {components(page.arena)}
         </main>
     );
 }
@@ -32,22 +33,14 @@ fn exported() []const []const u8 {
     return out;
 }
 
-// `()`, `(allocator)`, `(ctx)` or `(allocator, props)`, with every prop defaulted.
+// Parameters the renderer fills in, plus props with every field defaulted.
 fn withoutProps(comptime params: []const ?type) bool {
-    for (params) |p| if (p == null) return false;
-    return switch (params.len) {
-        0 => true,
-        1 => params[0].? == zx.Allocator or (if (@typeInfo(params[0].?) == .pointer) ctxDefaults(@typeInfo(params[0].?).pointer.child) else defaults(params[0].?)),
-        2 => params[0].? == zx.Allocator and defaults(params[1].?),
-        else => false,
-    };
-}
-
-// A component context's props, if it has any.
-fn ctxDefaults(comptime Ctx: type) bool {
-    if (@typeInfo(Ctx) != .@"struct" or !@hasField(Ctx, "props")) return false;
-    const P = @FieldType(Ctx, "props");
-    return P == void or defaults(P);
+    for (params) |p| {
+        const T = p orelse return false;
+        if (T == zx.Allocator or T == std.Io or T == *zx.Hooks or T == zx.Component) continue;
+        if (!defaults(T)) return false;
+    }
+    return true;
 }
 
 fn defaults(comptime P: type) bool {
@@ -60,4 +53,5 @@ fn defaults(comptime P: type) bool {
 }
 
 const playground = @import("Playground.zx");
+const std = @import("std");
 const zx = @import("zx");

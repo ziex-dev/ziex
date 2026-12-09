@@ -1,6 +1,6 @@
 pub fn ExamplesSection(allocator: zx.Allocator) zx.Component {
     return (
-        <section id="examples" class="section" @allocator={allocator}>
+        <section id="examples" class="section" @{allocator}>
             <h2><SectionAnchor id="examples">Examples</SectionAnchor></h2>
             <ul>
                 <li>

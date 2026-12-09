@@ -286,7 +286,7 @@ test "comptime layout > router wrapper fills the page" {
     const handler = zx.server.App.layout(struct {
         pub const Layout = Shell;
     });
-    var ctx: zx.LayoutContext = undefined;
+    var ctx: zx.Layout = undefined;
     ctx.arena = a;
     const out = handler(ctx, .{ .text = "routed" }, null, null);
     try testing.expectEqualStrings(

@@ -5,7 +5,7 @@ const sqlite = @import("db_sqlite");
 const Db = @import("../Db.zig");
 
 pub const OpenOptions = Sqlite.OpenOptions;
-pub const FileControlValue = Sqlite.FileControlValue;
+pub const FileControlArg = Sqlite.FileControlArg;
 
 pub fn open(allocator: std.mem.Allocator, io: std.Io, location: std.Uri, options: OpenOptions) !Db {
     const database = try Sqlite.open(allocator, io, location, options);

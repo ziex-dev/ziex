@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Streaming">The page shows right away with placeholders, and each card fills in as its data is ready.</Header>
 
             <section
@@ -30,39 +30,39 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-fn UserProfile(ctx: *zx.ComponentContext(struct { user_id: u32 })) zx.Component {
-    if (ctx.props.user_id != 0) wait(ctx.io, 700);
+fn UserProfile(allocator: zx.Allocator, io: std.Io, props: struct { user_id: u32 }) zx.Component {
+    if (props.user_id != 0) wait(io, 700);
 
-    const name = if (ctx.props.user_id == 0) "....." else "Ziguana";
+    const name = if (props.user_id == 0) "....." else "Ziguana";
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <h2>User Profile</h2>
             <p>Name: {name}</p>
         </div>
     );
 }
 
-fn RecentPosts(ctx: *zx.ComponentContext(struct { count: u32 })) zx.Component {
-    if (ctx.props.count != 0) wait(ctx.io, 1600);
+fn RecentPosts(allocator: zx.Allocator, io: std.Io, props: struct { count: u32 }) zx.Component {
+    if (props.count != 0) wait(io, 1600);
 
-    const title = if (ctx.props.count == 0) "Recent Posts (.....)" else "Recent Posts (3)";
-    const post1 = if (ctx.props.count == 0) "....." else "Getting Started with Ziex Framework";
+    const title = if (props.count == 0) "Recent Posts (.....)" else "Recent Posts (3)";
+    const post1 = if (props.count == 0) "....." else "Getting Started with Ziex Framework";
 
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <h2>{title}</h2>
             <p>{post1}</p>
         </div>
     );
 }
 
-fn SiteStats(ctx: *zx.ComponentContext(struct { loading: bool })) zx.Component {
-    if (!ctx.props.loading) wait(ctx.io, 500);
+fn SiteStats(allocator: zx.Allocator, io: std.Io, props: struct { loading: bool }) zx.Component {
+    if (!props.loading) wait(io, 500);
 
-    const users = if (ctx.props.loading) "....." else "12,847";
+    const users = if (props.loading) "....." else "12,847";
 
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <h2>Site Statistics</h2>
             <p>Total Users: {users}</p>
         </div>
@@ -73,7 +73,7 @@ fn wait(io: std.Io, duration_ms: u64) void {
     io.sleep(.fromMilliseconds(@intCast(duration_ms)), .awake) catch {};
 }
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .rendering = .streamed,
 };
 

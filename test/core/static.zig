@@ -4,11 +4,11 @@ const zx = @import("zx");
 const ServerApp = zx.server.App;
 const Route = ServerApp.Route;
 
-fn pageStatic(ctx: *zx.StaticContext) !void {
+fn pageStatic(ctx: *zx.Static) !void {
     try ctx.params.add(.{ .slug = "from-page" });
 }
 
-fn routeStatic(ctx: *zx.StaticContext) !void {
+fn routeStatic(ctx: *zx.Static) !void {
     try ctx.params.add(.{ .slug = "from-route" });
     try ctx.params.add(.{ .slug = "also-route" });
 }

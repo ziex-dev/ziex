@@ -30,7 +30,6 @@ pub const info = @import("zx_info");
 
 // --- Aliases --- //
 pub const Allocator = std.mem.Allocator;
-pub const log = std.log;
 pub const Init = switch (builtin.os.tag) {
     .freestanding => std.process.Init.Minimal,
     else => std.process.Init,
@@ -48,31 +47,40 @@ pub const EventHandler = @import("runtime/core/Event/Handler.zig");
 pub const ActionHandle = @import("runtime/core/Event/ActionHandle.zig");
 pub const State = reactivity.State;
 
-// --- Options --- //
-pub const PageOptions = opts.PageOptions;
-pub const LayoutOptions = opts.LayoutOptions;
-pub const NotFoundOptions = opts.NotFoundOptions;
-pub const ErrorOptions = opts.ErrorOptions;
-pub const RouteOptions = opts.RouteOptions;
-
-// --- Contexts --- //
-pub const ProxyContext = ctxs.ProxyContext;
-pub const StaticContext = opts.StaticContext;
+// --- Handler arguments --- //
+pub const Page = routing.Page;
+pub const Layout = routing.Layout;
+pub const Route = routing.Route;
+pub const Proxy = ctxs.Proxy;
+pub const SocketMessage = routing.SocketMessage;
+pub const SocketOpen = routing.SocketOpen;
+pub const SocketClose = routing.SocketClose;
+pub const Hooks = ctxs.Hooks;
+pub const Static = opts.Static;
 pub const StaticParams = opts.StaticParams;
 pub const StaticParam = opts.StaticParam;
 pub const StaticFn = opts.StaticFn;
-pub const PageData = routing.PageData;
-pub const PageContext = routing.PageContext;
-pub const LayoutContext = routing.LayoutContext;
-pub const NotFoundContext = routing.NotFoundContext;
-pub const ErrorContext = routing.ErrorContext;
-pub const RouteContext = routing.RouteContext;
-pub const SocketContext = routing.SocketContext;
-pub const SocketOpenContext = routing.SocketOpenContext;
-pub const SocketCloseContext = routing.SocketCloseContext;
-pub const ComponentContext = ctxs.ComponentContext;
-pub const StateContext = event.StateContext;
+pub const StateReply = event.StateReply;
 pub const StateHandle = event.StateHandle;
+
+// --- Deprecated: old names, to be removed --- //
+pub const PageOptions = Page.Options;
+pub const LayoutOptions = Layout.Options;
+pub const NotFoundOptions = Page.Options;
+pub const ErrorOptions = @compileError("zx.ErrorOptions is gone: error pages take no options");
+pub const RouteOptions = Route.Options;
+pub const PageData = Page.Store;
+pub const PageContext = Page;
+pub const LayoutContext = Layout;
+pub const NotFoundContext = Page;
+pub const ErrorContext = @compileError("zx.ErrorContext is gone: use `pub fn Error(page: zx.Page, err: anyerror) zx.Component`");
+pub const RouteContext = Route;
+pub const ProxyContext = Proxy;
+pub const SocketContext = SocketMessage;
+pub const SocketOpenContext = SocketOpen;
+pub const SocketCloseContext = SocketClose;
+pub const StaticContext = Static;
+pub const StateContext = StateReply;
 
 pub const attr = @import("attributes.zig").builtin;
 pub const Platform = plfm.Platform;

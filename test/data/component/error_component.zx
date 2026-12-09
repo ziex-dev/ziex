@@ -15,10 +15,10 @@ pub fn Fallible(allocator: zx.Allocator, props: FallibleProps) !zx.Component {
     return (<div @allocator={allocator}>Success</div>);
 }
 
-/// Error union with ComponentContext signature
-pub fn FallibleCtx(ctx: *zx.ComponentContext(FallibleProps)) !zx.Component {
-    if (!ctx.props.success) return error.TestError;
-    return (<div @allocator={ctx.allocator}>Ctx Success</div>);
+/// Error union with Instance signature
+pub fn FallibleCtx(allocator: zx.Allocator, props: FallibleProps) !zx.Component {
+    if (!props.success) return error.TestError;
+    return (<div @allocator={allocator}>Ctx Success</div>);
 }
 
 const zx = @import("zx");

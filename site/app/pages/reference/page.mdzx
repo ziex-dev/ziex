@@ -23,60 +23,60 @@ comptime {
 
 const Reference = @This();
 
-ctx: zx.PageContext,
+ctx: zx.Page,
 
-pub fn init(ctx: zx.PageContext) Reference {
-    return .{ .ctx = ctx };
+pub fn init(page: zx.Page) Reference {
+    return .{ .ctx = page };
 }
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <fragment @allocator={ctx.arena}>
+        <fragment @allocator={page.arena}>
             <section class="section docs-page-header">
                 <p class="section-category">Reference</p>
                 <h1>API Reference</h1>
                 <p class="lead">Every Ziex API, grouped by where it runs: core language, client, server, and build.</p>
             </section>
-            <div class="section docs-prose">{init(ctx).render(ctx.arena)}</div>
+            <div class="section docs-prose">{init(page).render(page.arena)}</div>
         </fragment>
     );
 }
 
-fn snip(ctx: zx.PageContext, name: []const u8) []const u8 {
-    return util.extractSection(ctx.arena, examples_src, name);
+fn snip(page: zx.Page, name: []const u8) []const u8 {
+    return util.extractSection(page.arena, examples_src, name);
 }
 
-fn unwrapped(ctx: zx.PageContext, name: []const u8) []const u8 {
-    return util.extractUnwrapSection(ctx.arena, examples_src, name);
+fn unwrapped(page: zx.Page, name: []const u8) []const u8 {
+    return util.extractUnwrapSection(page.arena, examples_src, name);
 }
 
-fn signatures(ctx: zx.PageContext, name: []const u8) []const u8 {
-    return util.extractSignatures(ctx.arena, examples_src, name);
+fn signatures(page: zx.Page, name: []const u8) []const u8 {
+    return util.extractSignatures(page.arena, examples_src, name);
 }
 
-fn conventions(ctx: zx.PageContext, name: []const u8) []const u8 {
-    return util.extractSignatures(ctx.arena, conventions_src, name);
+fn conventions(page: zx.Page, name: []const u8) []const u8 {
+    return util.extractSignatures(page.arena, conventions_src, name);
 }
 
-fn html(ctx: zx.PageContext, component: zx.Component) []const u8 {
-    return util.renderComponentToHtml(ctx.arena, component);
+fn html(page: zx.Page, component: zx.Component) []const u8 {
+    return util.renderComponentToHtml(page.arena, component);
 }
 
-fn layoutHtml(ctx: zx.PageContext) []const u8 {
-    const layout_ctx = zx.LayoutContext.init(ctx.request, ctx.response, ctx.allocator, ctx.io);
-    return html(ctx, examples.Layout(layout_ctx, zx.Component{ .text = "Hello, World!" }));
+fn layoutHtml(page: zx.Page) []const u8 {
+    const layout_ctx = zx.Layout.init(page.request, page.response, page.allocator, page.io);
+    return html(page, examples.Layout(layout_ctx, zx.Component{ .text = "Hello, World!" }));
 }
 
-fn layoutFiles(ctx: zx.PageContext) []const File {
-    const files = ctx.arena.alloc(File, 2) catch unreachable;
-    files[0] = .{ .filename = "layout.zx", .code = snip(ctx, "File System Routing: layout") };
-    files[1] = .{ .filename = "page.zx", .code = snip(ctx, "File System Routing: page") };
+fn layoutFiles(page: zx.Page) []const File {
+    const files = page.arena.alloc(File, 2) catch unreachable;
+    files[0] = .{ .filename = "layout.zx", .code = snip(page, "File System Routing: layout") };
+    files[1] = .{ .filename = "page.zx", .code = snip(page, "File System Routing: page") };
     return files;
 }
 
-fn FeatureButtonDemo(allocator: zx.Allocator) zx.Component {
+fn FeatureButtonDemo() zx.Component {
     return (
-        <div @allocator={allocator}>
+        <div>
             <examples.Button label="Click Me" />
         </div>
     );
@@ -95,7 +95,7 @@ fn CLICommand(allocator: zx.Allocator, props: struct { command: cli_docs.DocComm
     }
 
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <h3 id={command.id}><SectionAnchor id={command.id}>{command.name}</SectionAnchor></h3>
             <p>{command.description}</p>
 
@@ -142,7 +142,7 @@ fn CLICommand(allocator: zx.Allocator, props: struct { command: cli_docs.DocComm
 
 Use curly braces `{expression}` to embed any Zig expression. Values are automatically formatted based on their type and HTML-escaped for safety.
 
-<ExampleBlock id="expressions-example" zx_code={snip(ctx, "Expressions")} html_code={html(ctx, examples.Expressions(ctx.arena))} filename="expressions.zx" />
+<ExampleBlock id="expressions-example" zx_code={snip(ctx, "Expressions")} html_code={html(ctx, comptime examples.Expressions())} filename="expressions.zx" />
 
 ### Strings {#expr-strings}
 
@@ -204,19 +204,19 @@ ZX supports conditional rendering and iteration using familiar Zig control flow 
 
 Use `if` expressions to conditionally render components based on boolean conditions. The `else` branch is optional and can render alternative content when the condition is false.
 
-<ExampleBlock id="if" zx_code={snip(ctx, "Control Flow: if")} html_code={html(ctx, examples.ControlIf(ctx.arena, .{ .is_admin = true }))} filename="conditional.zx" />
+<ExampleBlock id="if" zx_code={snip(ctx, "Control Flow: if")} html_code={html(ctx, comptime examples.ControlIf(.{ .is_admin = true }))} filename="conditional.zx" />
 
 ### Switch {#switch-statements}
 
 Use `switch` expressions to match against enum values or other types. Each case can return either a string literal or a component. Switch expressions are particularly useful for rendering different UI based on state or user roles.
 
-<ExampleBlock id="switch" zx_code={snip(ctx, "Control Flow: switch")} html_code={html(ctx, examples.ControlSwitch(ctx.arena, .{ .role = .member }))} filename="role_switch.zx" />
+<ExampleBlock id="switch" zx_code={snip(ctx, "Control Flow: switch")} html_code={html(ctx, comptime examples.ControlSwitch(.{ .role = .member }))} filename="role_switch.zx" />
 
 ### For {#for-loops}
 
 Use `for` loops to iterate over arrays, slices, or strings and render a component for each item. The loop variable can be used within the component body to display item-specific content. This is ideal for rendering lists, tables, or any repeating UI patterns.
 
-<ExampleBlock id="for" zx_code={snip(ctx, "Control Flow: for")} html_code={html(ctx, examples.ControlFor(ctx.arena, .{ .items = &.{ "Alice", "Bob", "Charlie" } }))} filename="user_list.zx" />
+<ExampleBlock id="for" zx_code={snip(ctx, "Control Flow: for")} html_code={html(ctx, comptime examples.ControlFor(.{ .items = &.{ "Alice", "Bob", "Charlie" } }))} filename="user_list.zx" />
 
 ### While {#while-loops}
 
@@ -246,31 +246,54 @@ Components are reusable functions that return `zx.Component`. They allow you to 
 
 ### Signatures {#component-signatures}
 
-A component takes an allocator (optionally followed by props), or a single context pointer. Any form can return `!zx.Component` to propagate errors:
+A component asks for what it needs as parameters, always in this order: `allocator`, `io`, `hooks`, `props`, `children`. Leave out what the component doesn't use. Each parameter is recognised by its type, so the names are up to you.
 
 <CodeBlock code={signatures(ctx, "Signature: component")} />
 
-### ComponentContext(void) {#component-context}
+| Parameter | Type | What it is |
+|---|---|---|
+| `allocator` | `zx.Allocator` | Allocator for this render. On the server it is the request arena, so it is freed after the response. Pass it to the root element with `@{allocator}`. |
+| `io` | `std.Io` | The request's `Io` on the server, the browser's in `@client` components. Use it for a `zx.http.Client` or any other I/O. |
+| `hooks` | `*zx.Hooks` | This instance's state, handlers and lifecycle: `hooks.state`, `hooks.bind`, `hooks.sbind`, `hooks.action`, `hooks.onUnmount`, `hooks.flush`. |
+| `props` | your struct | The attributes passed to the component, coerced to the struct. |
+| `children` | `zx.Component` | Content between the component's tags, or `.none`. |
 
-Use `zx.ComponentContext(void)` when your component needs access to children but has no custom props:
+Which parameters a component takes decides how it runs:
+
+- **Props or nothing**: built at compile time, so its props must be comptime-known. `fn Brand()`, `fn Pill(props: Props)`.
+- **Starts with `allocator`**: called on each render. It can add any of `io`, `hooks`, `props` and `children` after it.
+- **Props and children, or children only**: called on each render without an allocator. It can't build elements, so it passes `children` through or returns nothing, like `Show` above.
+
+Taking `io` or `hooks` without an allocator is a compile error, since nothing could be rendered. So is taking parameters out of order, or `zx.Hooks` by value instead of `*zx.Hooks`.
+
+#### Return types {#component-return-types}
+
+Every form can return any of these:
+
+| Return type | Meaning |
+|---|---|
+| `zx.Component` | Always renders something. |
+| `?zx.Component` | `null` renders nothing, like `Show` above. |
+| `!zx.Component` | An error goes to the nearest error page. In a comptime component it fails the build instead. |
+| `!?zx.Component` | Both: an error or `null`. |
+
+### Children {#component-context}
+
+Take `children: zx.Component` to wrap the content between the component's tags:
 
 <CodeBlock code={snip(ctx, "Reference Inline: component context")} />
 
-### ComponentContext(Props) {#component-ctx-props}
+### Props and children {#component-ctx-props}
 
-Use `zx.ComponentContext(Props)` when you need both custom props and children access:
+Props come before children:
 
 <CodeBlock code={snip(ctx, "Reference Inline: component ctx props")} />
 
-Fields of `zx.ComponentContext(Props)`:
-
-<ApiTable fields={api_docs.component_context} />
-
 ### Defining {#defining-components}
 
-To create a component, define a function that returns a `zx.Component`. The simplest form takes an allocator as its only parameter. If your component needs configuration, add a props struct as the second parameter:
+To create a component, define a function that returns a `zx.Component`. The simplest form takes no parameters. If your component needs configuration, add a props struct; with comptime-known props it is built at compile time. Add `allocator` first once it needs anything per render:
 
-<ExampleBlock id="components" zx_code={snip(ctx, "Component: basics")} html_code={html(ctx, FeatureButtonDemo(ctx.arena))} filename="button_demo.zx" />
+<ExampleBlock id="components" zx_code={snip(ctx, "Component: basics")} html_code={html(ctx, comptime FeatureButtonDemo())} filename="button_demo.zx" />
 
 ### Props Coercion {#props-coercion}
 
@@ -280,7 +303,7 @@ ZX automatically coerces the attributes you pass to a component into the expecte
 
 Fragments allow you to return multiple elements from a component without adding an extra wrapper element to the DOM. Use the empty tag syntax `<>...</>` to create a fragment:
 
-<ExampleBlock id="fragment" zx_code={snip(ctx, "Component: fragment")} html_code={html(ctx, examples.Fragment(ctx.arena))} filename="fragment_demo.zx" />
+<ExampleBlock id="fragment" zx_code={snip(ctx, "Component: fragment")} html_code={html(ctx, comptime examples.Fragment())} filename="fragment_demo.zx" />
 
 The fragment's children are rendered directly without any containing element.
 
@@ -288,7 +311,7 @@ The fragment's children are rendered directly without any containing element.
 
 Components can accept child elements through a `children` prop, enabling wrapper and container patterns. Any elements between the opening and closing tags are passed as the `children` prop:
 
-<ExampleBlock id="children" zx_code={snip(ctx, "Component: children")} html_code={html(ctx, examples.CardDemo(ctx.arena))} filename="card_demo.zx" />
+<ExampleBlock id="children" zx_code={snip(ctx, "Component: children")} html_code={html(ctx, comptime examples.CardDemo())} filename="card_demo.zx" />
 
 ## Attributes {#attribute-syntax}
 
@@ -324,7 +347,7 @@ ZX provides special builtin attributes that control component behavior and memor
 
 ### @allocator {#allocator}
 
-The `@allocator` attribute is required to be passed to the topmost component. All child components will inherit the allocator from the parent component. It is available to all child components and expressions within that component tree.
+Components that render per request set `@allocator` (or the shorthand `@{allocator}`) on their root element. Child elements inherit it. Components built at compile time (no `allocator` parameter) don't need it.
 
 **Why is @allocator needed?**
 
@@ -341,9 +364,9 @@ ZX components can allocate memory for various purposes:
 
 **Best Practices:**
 
-- Always use `ctx.arena` in page components (it's automatically freed after the request)
-- Pass the allocator parameter to custom components and use it in the `@allocator` attribute
-- Set `@allocator` on the root element of each component that needs memory allocation
+- Use `page.arena` in pages (it's automatically freed after the request)
+- Take `allocator: zx.Allocator` only in components that need it, and pass it with `@{allocator}` on the root element
+- Leave it out of components whose markup is fixed or whose props are comptime-known; they are built at compile time
 - Child components inherit the allocator from their parent component, so you don't need to pass it explicitly to every nested component
 
 ### @escaping {#escaping}
@@ -355,7 +378,7 @@ The `@escaping` attribute controls how text content is escaped within an element
 - `.html` - Standard HTML escaping (default behavior)
 - `.none` - No escaping; outputs raw HTML. Use with caution for trusted content only.
 
-<ExampleBlock id="escaping" zx_code={snip(ctx, "Builtin Attributes: escaping")} html_code={html(ctx, examples.RawHtml(ctx.arena))} filename="raw_html.zx" />
+<ExampleBlock id="escaping" zx_code={snip(ctx, "Builtin Attributes: escaping")} html_code={html(ctx, comptime examples.RawHtml())} filename="raw_html.zx" />
 
 **Warning:** Only use `@escaping={.none}` for content you trust completely. User-provided content should always use the default escaping.
 
@@ -389,7 +412,7 @@ Comments are stripped from the output and do not appear in the rendered HTML.
 
 ZX supports importing components and modules from various sources. You can import ZX components from other files, and standard Zig modules. You can't import a `.zx` file into a standard `.zig` file. If you need to, rename the `.zig` file to `.zx` (for example, `route.zx`) so you can import from a `.zx` file.
 
-<ExampleBlock id="importing" zx_code={snip(ctx, "Importing")} html_code={html(ctx, examples.ImportDemo(ctx.arena))} filename="import_demo.zx" />
+<ExampleBlock id="importing" zx_code={snip(ctx, "Importing")} html_code={html(ctx, comptime examples.ImportDemo())} filename="import_demo.zx" />
 
 ## Client Components {#client-components}
 
@@ -403,16 +426,16 @@ Write `<Counter @client />` to make a component interactive. The component is se
 
 ### State {#client-state}
 
-Client components that need reactive state must use `zx.ComponentContext(Props)` (or `zx.ComponentContext(void)` when there are no props). The context provides `ctx.state(T, initial)` to declare a piece of state:
+Client components that need reactive state take `hooks: *zx.Hooks`. `hooks.state(T, initial)` declares a piece of state:
 
-- `ctx.state(T, initial_value)` - declares a reactive value of type `T`. Returns a `State(T)` handle that persists across re-renders.
+- `hooks.state(T, initial_value)` - declares a reactive value of type `T`. Returns a `State(T)` handle that persists across re-renders.
 - `state.get()` - read the current value. Can be used directly in markup as `{count}`.
 - `state.set(new_value)` - update the value and trigger a re-render.
 - `state.update(fn(T) T)` - update via a transform function.
 
-State is stored per-component-instance and survives re-renders. On the server (SSR), `ctx.state()` always returns the initial value.
+State is stored per-component-instance and survives re-renders. On the server (SSR), `hooks.state()` always returns the initial value.
 
-Client navigation can remove a component from the page. `ctx.onUnmount(fn () void)` runs a function once when that happens: stop animation loops, timers and listeners the component started. Calling it on every render is fine; it registers once per instance and does nothing on the server.
+Client navigation can remove a component from the page. `hooks.onUnmount(fn () void)` runs a function once when that happens: stop animation loops, timers and listeners the component started. Calling it on every render is fine; it registers once per instance and does nothing on the server.
 
 ### Event Handlers {#client-events}
 
@@ -427,11 +450,11 @@ The handler receives a `zx.client.Event` value. Useful methods:
 - `event.value()` - returns `?[]const u8` with `event.target.value` (for inputs and selects).
 - `event.key()` - returns `?[]const u8` with the pressed key name (for keyboard events).
 
-**2. Stateful handler** via `ctx.bind()` - for reading or writing component state:
+**2. Stateful handler** via `hooks.bind()` - for reading or writing component state:
 
 <CodeBlock code={snip(ctx, "Reference Inline: csr stateful handler")} />
 
-The handler receives `*zx.client.Event.Stateful`. Call `e.state(T)` in the same order as `ctx.state()` in the component to access each piece of state.
+The handler receives `*zx.client.Event.Stateful`. Call `e.state(T)` in the same order as `hooks.state()` in the component to access each piece of state.
 
 **3. State transform** via `state.bind()` - the simplest option when the update is a pure function of the current value:
 
@@ -447,7 +470,7 @@ Form submissions use the `action` attribute with an Action handler. Unlike event
 
 <CodeBlock code={snip(ctx, "Learn: client action")} />
 
-Handler signatures. Use the `Stateful` form with `ctx.bind()` to read component state via `a.state(T)`:
+Handler signatures. Use the `Stateful` form with `hooks.bind()` to read component state via `a.state(T)`:
 
 <CodeBlock code={signatures(ctx, "Signature: client actions")} />
 
@@ -455,7 +478,7 @@ Handler signatures. Use the `Stateful` form with `ctx.bind()` to read component 
 
 <CodeBlock code={snip(ctx, "Learn: server action")} />
 
-Handler signatures. Use the `Stateful` form with `ctx.bind()` to update bound component state on the server:
+Handler signatures. Use the `Stateful` form with `hooks.bind()` to update bound component state on the server:
 
 <CodeBlock code={signatures(ctx, "Signature: server actions")} />
 
@@ -465,7 +488,7 @@ Supported `data(T)` field types include `[]const u8`, integers, floats, bools, o
 
 ### Server Events <Experimental /> {#server-events}
 
-Bind a DOM event to a handler that runs on the server with `ctx.bind()`. The handler receives the element's value via `e.value()`; the `Stateful` form can also read and update bound component state:
+Bind a DOM event to a handler that runs on the server with `hooks.bind()`. The handler receives the element's value via `e.value()`; the `Stateful` form can also read and update bound component state:
 
 <CodeBlock code={signatures(ctx, "Signature: server events")} />
 
@@ -477,7 +500,7 @@ Ziex provides a file-based routing system that maps URL paths to page components
 
 Pages are the main content components for each route. A page function must:
 
-- Accept a `zx.PageContext` as its only parameter
+- Accept a `zx.Page` as its only parameter
 - Return a `zx.Component` or `!zx.Component`
 - Be exported as `pub fn Page`
 
@@ -487,7 +510,7 @@ Pages are the main content components for each route. A page function must:
 
 Layouts wrap pages with common UI elements like headers, footers, or navigation. A layout function must:
 
-- Accept a `zx.LayoutContext` as the first parameter
+- Accept a `zx.Layout` as the first parameter
 - Accept a `zx.Component` (the page content) as the second parameter
 - Return a `zx.Component`
 - Be exported as `pub fn Layout`
@@ -496,7 +519,7 @@ Layouts wrap pages with common UI elements like headers, footers, or navigation.
 
 ### Context {#page-context}
 
-`zx.PageContext` and `zx.LayoutContext` have the same fields:
+`zx.Page` and `zx.Layout` have the same fields:
 
 <ApiTable fields={api_docs.page_context} />
 
@@ -557,19 +580,17 @@ Rendered with status 404 when no route matches. Ziex uses the closest `notfound.
 
 <CodeBlock code={conventions(ctx, "notfound.zx")} />
 
-<ApiTable fields={api_docs.notfound_options} defaults={true} />
+`NotFound` takes the same `zx.Page` as a page. Its `options` are `zx.Page.Options`, but only `caching` applies; setting any other field is a compile error.
 
 ### error.zx {#file-error}
 
-Rendered with status 500 when a page or route handler returns an error. `ctx.err` holds the error; the other fields match `PageContext`.
+Rendered with status 500 when a page or route handler returns an error. `Error` takes the same `zx.Page` as a page, and the error as its second argument.
 
 <CodeBlock code={conventions(ctx, "error.zx")} />
 
-<ApiTable fields={api_docs.error_context} />
-
 ### route.zig {#file-route}
 
-Handles raw HTTP requests. Export a function per method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, or any other all-uppercase name for a custom method), or `Route` as a catch-all. A `route.zig` next to a `page.zx` can't define a method the page handles (see `PageOptions.methods`). Handlers can return `void` or `!void`.
+Handles raw HTTP requests. Export a function per method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, or any other all-uppercase name for a custom method), or `Route` as a catch-all. A `route.zig` next to a `page.zx` can't define a method the page handles (see `zx.Page.Options.methods`). Handlers can return `void` or `!void`.
 
 <CodeBlock code={conventions(ctx, "route.zig")} />
 
@@ -597,9 +618,9 @@ To create an API route, define a `route.zig` file and export functions for the H
 
 <CodeBlock code={snip(ctx, "API Route")} filename="routes/api/route.zig" />
 
-### RouteContext {#route-context}
+### Route {#route-context}
 
-All API handlers receive a `zx.RouteContext`, which provides everything needed to handle the request:
+All API handlers receive a `zx.Route`, which provides everything needed to handle the request:
 
 <CodeBlock code={snip(ctx, "Reference Inline: route ctx")} />
 
@@ -618,9 +639,9 @@ Ziex has first-class support for WebSockets. You can upgrade an API request to a
 - `SocketClose`: Called when the connection is closed.
 - `SocketError`: Called when an error occurs on the connection.
 
-#### SocketContext(T) {#socket-context}
+#### SocketMessage(T) {#socket-context}
 
-Message handlers receive a `zx.SocketContext(T)`, where `T` is the upgrade data (`void` for none). `SocketOpen` and `SocketClose` take `zx.SocketOpenContext(T)` and `zx.SocketCloseContext(T)`:
+Message handlers receive a `zx.SocketMessage(T)`, where `T` is the upgrade data (`void` for none). `SocketOpen` and `SocketClose` take `zx.SocketOpen(T)` and `zx.SocketClose(T)`:
 
 <CodeBlock code={snip(ctx, "Reference Inline: socket ctx")} />
 
@@ -649,8 +670,8 @@ Caching is disabled by default. Enable it in `build.zig` by passing `features` t
 Caching can be applied at three levels:
 
 - **Component caching** - Cache individual components using the `@caching` attribute
-- **Page caching** - Cache entire pages using `PageOptions.caching`
-- **Layout caching** - Cache layouts using `LayoutOptions.caching`
+- **Page caching** - Cache entire pages using `zx.Page.Options.caching`
+- **Layout caching** - Cache layouts using `zx.Layout.Options.caching`
 
 ### Components {#caching-components}
 
@@ -687,7 +708,7 @@ Page caching stores the entire rendered response including headers. The server a
 
 ### Layouts {#caching-layouts}
 
-Layouts can also be cached using `LayoutOptions`:
+Layouts can also be cached using `zx.Layout.Options`:
 
 <CodeBlock code={snip(ctx, "Reference Inline: layout caching")} filename="layout.zx" />
 

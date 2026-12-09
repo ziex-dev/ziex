@@ -1,5 +1,5 @@
 /// Esbuild build config.
-const EsbuildBuildConfig = @This();
+const BuildConfig = @This();
 
 const std = @import("std");
 

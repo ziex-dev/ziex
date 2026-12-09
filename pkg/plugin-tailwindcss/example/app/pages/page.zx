@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena} class="mt-4">
+        <div @allocator={page.arena} class="mt-4">
             <link  rel="stylesheet" href="/assets/styles-out.css" />
         </div>
     );

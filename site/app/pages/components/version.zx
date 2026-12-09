@@ -75,9 +75,8 @@ fn releaseUrl(allocator: zx.Allocator, version: []const u8) []const u8 {
     return allocator.print("{s}/releases/tag/v{s}", .{ zx.info.repository, version }) catch zx.info.repository;
 }
 
-fn LiveVersionBadge(ctx: *zx.ComponentContext(void)) zx.Component {
-    const allocator = ctx.allocator;
-    const release = fetchLatestRelease(allocator, ctx.io);
+fn LiveVersionBadge(allocator: zx.Allocator, io: std.Io) zx.Component {
+    const release = fetchLatestRelease(allocator, io);
     const version_raw = if (release) |r| r.version else zx.info.version;
     const version = displayVersion(allocator, version_raw);
     const zig_version = displayVersion(allocator, zx.info.minimum_zig_version);
@@ -102,7 +101,7 @@ const GithubRelease = struct {
 };
 
 fn fetchLatestRelease(allocator: zx.Allocator, io: std.Io) ?GhRelease {
-    zx.log.debug("Fetching version from GH...", .{});
+    std.log.debug("Fetching version from GH...", .{});
     const slug = repoSlug() orelse return null;
 
     const url = allocator.print(
@@ -144,11 +143,11 @@ fn fetchOk(allocator: zx.Allocator, io: std.Io, options: zx.http.Client.FetchOpt
     var client: zx.http.Client = .{ .io = io, .allocator = allocator };
     defer client.deinit();
     const response = client.fetch(options) catch |err| {
-        zx.log.warn("version fetch failed: {s}", .{@errorName(err)});
+        std.log.warn("version fetch failed: {s}", .{@errorName(err)});
         return null;
     };
     if (response.status.class() != .success) {
-        zx.log.warn("version fetch http {d}", .{@backingInt(response.status)});
+        std.log.warn("version fetch http {d}", .{@backingInt(response.status)});
         response.deinit(allocator);
         return null;
     }

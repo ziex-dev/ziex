@@ -360,7 +360,7 @@ pub fn Backend(Db: type) type {
             return @ptrCast(@alignCast(database.userdata orelse return Db.Error.InvalidState));
         }
 
-        pub const FileControlValue = union(enum) {
+        pub const FileControlArg = union(enum) {
             none,
             integer: i64,
             bytes: []u8,
@@ -580,7 +580,7 @@ pub fn Backend(Db: type) type {
         }
 
         /// Invoke `sqlite3_file_control`. SQLite-only.
-        pub fn fileControl(self: *Sqlite, cmd: i32, value: FileControlValue) !void {
+        pub fn fileControl(self: *Sqlite, cmd: i32, value: FileControlArg) !void {
             var borrowed = try self.acquire(null);
             defer borrowed.deinit();
 

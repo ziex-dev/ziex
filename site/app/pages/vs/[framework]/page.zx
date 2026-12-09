@@ -76,14 +76,14 @@ fn frameworkBySlug(slug: []const u8) ?Framework {
     return null;
 }
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
-    const slug = ctx.request.params.get("framework") orelse "";
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
+    const slug = page.request.params.get("framework") orelse "";
     const maybe_framework = frameworkBySlug(slug);
 
     if (maybe_framework == null) {
         return (
-            <main @allocator={allocator} class="vs-framework-page">
+            <main @{allocator} class="vs-framework-page">
                 <style @escaping={.none}>
                     {@embedFile("../style.css")}
                 </style>
@@ -102,7 +102,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     const framework = maybe_framework.?;
 
     return (
-        <main @allocator={allocator} class="vs-main">
+        <main @{allocator} class="vs-main">
             <style @escaping={.none}>
                 {@embedFile("../style.css")}
             </style>
@@ -211,11 +211,11 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .static = staticParams,
 };
 
-fn staticParams(ctx: *zx.StaticContext) !void {
+fn staticParams(ctx: *zx.Static) !void {
     for (frameworks) |framework| {
         try ctx.params.add(.{ .framework = framework.slug });
     }

@@ -152,12 +152,12 @@ const conv = struct {
         } else null;
     }
 };
-// --- Backend context --- //
-pub const HttpzCtx = struct {
+// --- Request/response pair --- //
+pub const Exchange = struct {
     req: *httpz.Request,
     res: *httpz.Response,
 
-    pub fn http(self: *HttpzCtx) Transport {
+    pub fn http(self: *Exchange) Transport {
         return .{ .userdata = @ptrCast(self), .vtable = &vtable };
     }
 
@@ -195,7 +195,7 @@ pub const HttpzCtx = struct {
         .wsSetPublishToSelf = Transport.failing_vtable.wsSetPublishToSelf,
     };
 
-    fn ctx(userdata: ?*anyopaque) *HttpzCtx {
+    fn ctx(userdata: ?*anyopaque) *Exchange {
         return @ptrCast(@alignCast(userdata.?));
     }
 
@@ -343,7 +343,7 @@ fn requestSpan(req: *httpz.Request) ?*zx.Telemetry.Span {
     return @ptrCast(@alignCast(ptr));
 }
 
-pub fn createRequest(ctx: *HttpzCtx) Request {
+pub fn createRequest(ctx: *Exchange) Request {
     const inner = ctx.req;
     var request: Request = .init(.{
         .url = inner.url.raw,
@@ -362,7 +362,7 @@ pub fn createRequest(ctx: *HttpzCtx) Request {
 }
 
 /// Build an abstract `Response` backed by the given httpz request/response pair.
-pub fn createResponse(ctx: *HttpzCtx, arena: std.mem.Allocator) Response {
+pub fn createResponse(ctx: *Exchange, arena: std.mem.Allocator) Response {
     if (!ctx.res.headers.has("Server")) {
         ctx.res.header("Server", token);
     }
@@ -433,7 +433,7 @@ pub fn Backend(comptime H: type) type {
         /// User-facing port (`ZIEX_OUTER_PORT`), parsed from process Init.
         outer_port: ?u16 = null,
 
-        _is_listening: bool = false,
+        listening: bool = false,
 
         const HandlerType = Handler(Ctx);
 
@@ -445,7 +445,7 @@ pub fn Backend(comptime H: type) type {
             self.meta = server_app;
             self.app_ctx = app_ctx;
             self.io = io;
-            self._is_listening = false;
+            self.listening = false;
             self.inner_port = Pipeline.net.port(allocator, inita, .inner);
             self.outer_port = Pipeline.net.port(allocator, inita, .outer);
 
@@ -541,9 +541,9 @@ pub fn Backend(comptime H: type) type {
         pub fn deinit(self: *Self) void {
             const allocator = self.allocator;
 
-            if (self._is_listening) {
+            if (self.listening) {
                 self.inner.stop();
-                self._is_listening = false;
+                self.listening = false;
             }
             self.inner.deinit();
             self.handler.deinit();
@@ -551,15 +551,15 @@ pub fn Backend(comptime H: type) type {
         }
 
         pub fn stop(self: *Self) void {
-            if (self._is_listening) {
+            if (self.listening) {
                 self.inner.stop();
-                self._is_listening = false;
+                self.listening = false;
             }
         }
 
         pub fn start(self: *Self) !void {
-            if (self._is_listening) return;
-            self._is_listening = true;
+            if (self.listening) return;
+            self.listening = true;
 
             // When running under the dev proxy, bind to the inner port on
             // loopback only - the proxy owns the user-facing port.
@@ -568,7 +568,7 @@ pub fn Backend(comptime H: type) type {
             }
 
             self.inner.listen() catch |err| {
-                self._is_listening = false;
+                self.listening = false;
 
                 switch (err) {
                     error.AddressInUse => {
@@ -736,7 +736,7 @@ fn Handler(comptime Ctx: type) type {
 
             // Try cache first, execute action on miss
             // Note: Middlewares are handled by httpz before this dispatch is called
-            var hctx = HttpzCtx{ .req = req, .res = res };
+            var hctx = Exchange{ .req = req, .res = res };
             const abstract_req = createRequest(&hctx);
             const abstract_res = createResponse(&hctx, req.arena);
 
@@ -760,7 +760,7 @@ fn Handler(comptime Ctx: type) type {
         }
 
         pub fn notFound(self: *Self, req: *httpz.Request, res: *httpz.Response) !void {
-            var hctx = HttpzCtx{ .req = req, .res = res };
+            var hctx = Exchange{ .req = req, .res = res };
             const abstract_req = createRequest(&hctx);
             const abstract_res = createResponse(&hctx, req.arena);
             const http = hctx.http();
@@ -781,7 +781,7 @@ fn Handler(comptime Ctx: type) type {
                 route: ?*const ServerApp.Route,
                 component: ?Component = null,
 
-                fn call(ptr: *anyopaque, _: *zx.ProxyContext) void {
+                fn call(ptr: *anyopaque, _: *zx.Proxy) void {
                     const nf: *@This() = @ptrCast(@alignCast(ptr));
                     nf.component = core_handler.prepareNotFound(nf.http, nf.path, nf.req, nf.res, nf.arena, nf.io, nf.route);
                 }
@@ -799,7 +799,7 @@ fn Handler(comptime Ctx: type) type {
         }
 
         pub fn uncaughtError(self: *Self, req: *httpz.Request, res: *httpz.Response, err: anyerror) void {
-            var hctx = HttpzCtx{ .req = req, .res = res };
+            var hctx = Exchange{ .req = req, .res = res };
             const abstract_req = createRequest(&hctx);
             const abstract_res = createResponse(&hctx, req.arena);
             const http = hctx.http();
@@ -857,7 +857,7 @@ fn Handler(comptime Ctx: type) type {
                 }
             }
 
-            var hctx = HttpzCtx{ .req = req, .res = res };
+            var hctx = Exchange{ .req = req, .res = res };
             const abstract_req = createRequest(&hctx);
             const abstract_res = createResponse(&hctx, req.arena);
             const http = hctx.http();

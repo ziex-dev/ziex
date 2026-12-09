@@ -1,5 +1,5 @@
 /// TypeScript (tsc) build config.
-const TypescriptBuildConfig = @This();
+const BuildConfig = @This();
 
 const std = @import("std");
 

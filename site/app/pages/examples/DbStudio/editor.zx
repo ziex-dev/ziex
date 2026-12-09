@@ -64,11 +64,11 @@ pub fn Server(comptime Backend: type) type {
         pub const Studio = Editor(@This()).Studio;
         pub const input_id = Backend.input_id;
 
-        pub fn handlers(ctx: anytype, s: States) Handlers {
+        pub fn handlers(hooks: *zx.Hooks, s: States) Handlers {
             return .{
-                .check = ctx.sbind(onCheck, .{ .diagnostic = s.diagnostic }),
-                .run = ctx.sbind(onRun, .{ .query = s.query, .tables = s.tables, .results = s.results, .running = s.running }),
-                .refresh = ctx.sbind(onRefresh, .{ .tables = s.tables }),
+                .check = hooks.sbind(onCheck, .{ .diagnostic = s.diagnostic }),
+                .run = hooks.sbind(onRun, .{ .query = s.query, .tables = s.tables, .results = s.results, .running = s.running }),
+                .refresh = hooks.sbind(onRefresh, .{ .tables = s.tables }),
             };
         }
 
@@ -99,7 +99,7 @@ pub fn Server(comptime Backend: type) type {
             if (schema(ev.arena, ev.io)) |t| {
                 schema_state.set(t);
             } else |err| {
-                zx.log.err("{s} schema: {t}", .{ Backend.input_id, err });
+                std.log.err("{s} schema: {t}", .{ Backend.input_id, err });
             }
         }
 
@@ -112,7 +112,7 @@ pub fn Server(comptime Backend: type) type {
 
 // Impl contract:
 // - `input_id`: []const u8
-// - `handlers(ctx, States) Handlers`
+// - `handlers(hooks, States) Handlers`
 pub fn Editor(comptime Impl: type) type {
     return struct {
         const tokenizer = zx.worker(@import("worker.zig"));
@@ -139,26 +139,26 @@ pub fn Editor(comptime Impl: type) type {
             result_tab: *zx.State(?usize),
         };
 
-        pub fn Studio(ctx: *zx.ComponentContext(struct { tables: []const Table = &.{} })) zx.Component {
+        pub fn Studio(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { tables: []const Table = &.{} }) zx.Component {
             const u: Ui = .{
-                .tables = ctx.state([]const Table, ctx.props.tables),
-                .results = ctx.state([]const Result, &.{}),
-                .text = ctx.state([]const u8, ""),
-                .query = ctx.state([]const u8, ""),
-                .running = ctx.state(bool, false),
-                .diagnostic = ctx.state(?Diagnostic, null),
-                .tokens = ctx.state([]const DbStudio.Token, &.{}),
-                .caret = ctx.state(usize, 0),
-                .pick = ctx.state(?usize, null),
-                .hover = ctx.state(?Hover, null),
-                .filter = ctx.state([]const u8, ""),
-                .tabs = ctx.state([]const Tab, first_tab),
-                .active = ctx.state(usize, 0),
-                .result_tab = ctx.state(?usize, null),
+                .tables = hooks.state([]const Table, props.tables),
+                .results = hooks.state([]const Result, &.{}),
+                .text = hooks.state([]const u8, ""),
+                .query = hooks.state([]const u8, ""),
+                .running = hooks.state(bool, false),
+                .diagnostic = hooks.state(?Diagnostic, null),
+                .tokens = hooks.state([]const DbStudio.Token, &.{}),
+                .caret = hooks.state(usize, 0),
+                .pick = hooks.state(?usize, null),
+                .hover = hooks.state(?Hover, null),
+                .filter = hooks.state([]const u8, ""),
+                .tabs = hooks.state([]const Tab, first_tab),
+                .active = hooks.state(usize, 0),
+                .result_tab = hooks.state(?usize, null),
             };
             // Per instance, not a global: client navigation remounts the island.
-            const loaded = ctx.state(bool, false);
-            const handlers = Impl.handlers(ctx, .{ .tables = u.tables, .results = u.results, .text = u.text, .query = u.query, .running = u.running, .diagnostic = u.diagnostic });
+            const loaded = hooks.state(bool, false);
+            const handlers = Impl.handlers(hooks, .{ .tables = u.tables, .results = u.results, .text = u.text, .query = u.query, .running = u.running, .diagnostic = u.diagnostic });
             if (zx.platform.isClient()) {
                 ui = u;
                 on = handlers;
@@ -177,7 +177,7 @@ pub fn Editor(comptime Impl: type) type {
             const err = u.diagnostic.get();
 
             return (
-                <div @allocator={ctx.allocator} class="studio">
+                <div @{allocator} class="studio">
                     <aside class="studio-sidebar">
                         <input class="studio-search" type="search" placeholder="Search..." oninput={onFilter} />
                         <div class="studio-sidebar-bar">
@@ -239,12 +239,12 @@ pub fn Editor(comptime Impl: type) type {
             );
         }
 
-        fn TableRow(ctx: *zx.ComponentContext(struct { name: []const u8, filter: []const u8 })) zx.Component {
-            const name = ctx.props.name;
-            const hidden = ctx.props.filter.len > 0 and !DbStudio.containsIgnoreCase(name, ctx.props.filter);
+        fn TableRow(allocator: zx.Allocator, props: struct { name: []const u8, filter: []const u8 }) zx.Component {
+            const name = props.name;
+            const hidden = props.filter.len > 0 and !DbStudio.containsIgnoreCase(name, props.filter);
             const value = name;
             return (
-                <li @allocator={ctx.allocator} {hidden}>
+                <li @{allocator} {hidden}>
                     <button class="studio-table" type="button" {value} onclick={onOpenTable}>
                         <span class="studio-table-icon">▦</span>{name}
                     </button>
@@ -252,45 +252,45 @@ pub fn Editor(comptime Impl: type) type {
             );
         }
 
-        fn QueryTab(ctx: *zx.ComponentContext(struct { name: []const u8, index: usize, active: bool })) zx.Component {
-            const value = ctx.allocator.print("{d}", .{ctx.props.index}) catch "";
+        fn QueryTab(allocator: zx.Allocator, props: struct { name: []const u8, index: usize, active: bool }) zx.Component {
+            const value = allocator.print("{d}", .{props.index}) catch "";
             return (
-                <div @allocator={ctx.allocator} class={if (ctx.props.active) "studio-tab active" else "studio-tab"} role="tab">
-                    <button type="button" {value} onclick={onSelectTab}>{ctx.props.name}</button>
+                <div @{allocator} class={if (props.active) "studio-tab active" else "studio-tab"} role="tab">
+                    <button type="button" {value} onclick={onSelectTab}>{props.name}</button>
                     <button type="button" class="studio-tab-close" title="Close" aria-label="Close" {value} onclick={onCloseTab}>×</button>
                 </div>
             );
         }
 
-        fn Results(ctx: *zx.ComponentContext(struct { results: []const Result, selected: ?usize, src: []const u8 })) zx.Component {
-            const all = ctx.props.results;
-            if (all.len == 0) return (<div @allocator={ctx.allocator} class="studio-results studio-results-empty"></div>);
-            const shown = @min(ctx.props.selected orelse for (all, 0..) |r, i| {
+        fn Results(allocator: zx.Allocator, props: struct { results: []const Result, selected: ?usize, src: []const u8 }) zx.Component {
+            const all = props.results;
+            if (all.len == 0) return (<div @{allocator} class="studio-results studio-results-empty"></div>);
+            const shown = @min(props.selected orelse for (all, 0..) |r, i| {
                 if (r.err != null) break i;
             } else all.len - 1, all.len - 1);
             return (
-                <div @allocator={ctx.allocator} class="studio-results">
+                <div @{allocator} class="studio-results">
                     {if (all.len > 1) (
                         <div class="studio-tabs studio-result-tabs" role="tablist">
                             {for (all, 0..) |r, i| (
                                 <div class={resultTabClass(r, i == shown)} role="tab">
-                                    <button type="button" title={r.sql} value={ctx.allocator.print("{d}", .{i}) catch ""} onclick={onResultTab}>Result {i + 1}</button>
+                                    <button type="button" title={r.sql} value={allocator.print("{d}", .{i}) catch ""} onclick={onResultTab}>Result {i + 1}</button>
                                 </div>
                             )}
                         </div>
                     )}
-                    <ResultView result={all[shown]} src={ctx.props.src} />
+                    <ResultView result={all[shown]} src={props.src} />
                 </div>
             );
         }
 
-        fn Suggestions(ctx: *zx.ComponentContext(struct { items: []const DbStudio.Suggestion, active: usize, line: usize, col: usize })) zx.Component {
-            const p = ctx.props;
+        fn Suggestions(allocator: zx.Allocator, props: struct { items: []const DbStudio.Suggestion, active: usize, line: usize, col: usize }) zx.Component {
+            const p = props;
             return (
-                <ul @allocator={ctx.allocator} class="studio-suggest" style=`top: calc({p.line + 1} * 1.5em + .6rem); left: calc({p.col}ch + .5rem)`>
+                <ul @{allocator} class="studio-suggest" style=`top: calc({p.line + 1} * 1.5em + .6rem); left: calc({p.col}ch + .5rem)`>
                     {for (p.items, 0..) |s, i| (
                         <li>
-                            <button type="button" class={if (i == p.active) "active" else ""} value={ctx.allocator.print("{d}", .{i}) catch ""} onmousedown={onPick}>
+                            <button type="button" class={if (i == p.active) "active" else ""} value={allocator.print("{d}", .{i}) catch ""} onmousedown={onPick}>
                                 <span class={tokenClass(s.kind, false)}>{s.label}</span>
                                 <small>{s.detail}</small>
                             </button>
@@ -414,11 +414,11 @@ pub fn Editor(comptime Impl: type) type {
 
         fn tokenize() void {
             if (comptime !zx.platform.isClient()) return;
-            ui.tokens.set(tokenizer.tokenize(zx.allocator, ui.text.get()) catch |err| return zx.log.err("tokenize: {t}", .{err}));
+            ui.tokens.set(tokenizer.tokenize(zx.allocator, ui.text.get()) catch |err| return std.log.err("tokenize: {t}", .{err}));
         }
 
         fn save() void {
-            zx.kv.putAs(store_key, Saved{ .tabs = ui.tabs.get(), .active = ui.active.get() }, .{}) catch |err| zx.log.warn("save queries: {t}", .{err});
+            zx.kv.putAs(store_key, Saved{ .tabs = ui.tabs.get(), .active = ui.active.get() }, .{}) catch |err| std.log.warn("save queries: {t}", .{err});
         }
 
         fn load() void {
@@ -553,11 +553,11 @@ fn hoverLines(gpa: std.mem.Allocator, tables: []const Table, kind: DbStudio.Kind
     return lines.items;
 }
 
-fn HoverCard(ctx: *zx.ComponentContext(struct { hover: Hover, tables: []const Table })) zx.Component {
-    const h = ctx.props.hover;
-    const lines = hoverLines(ctx.allocator, ctx.props.tables, h.kind, h.name);
+fn HoverCard(allocator: zx.Allocator, props: struct { hover: Hover, tables: []const Table }) zx.Component {
+    const h = props.hover;
+    const lines = hoverLines(allocator, props.tables, h.kind, h.name);
     return (
-        <div @allocator={ctx.allocator} class="studio-hover" style=`left: {h.x + 12}px; top: {h.y + 18}px`>
+        <div @{allocator} class="studio-hover" style=`left: {h.x + 12}px; top: {h.y + 18}px`>
             <div class="studio-hover-title">
                 <span class="tok-keyword">{@tagName(h.kind)}</span> <span class={tokenClass(h.kind, false)}>{h.name}</span>
             </div>
@@ -574,24 +574,24 @@ fn HoverCard(ctx: *zx.ComponentContext(struct { hover: Hover, tables: []const Ta
 
 const Span = struct { text: []const u8, class: []const u8 = "" };
 
-fn Highlight(ctx: *zx.ComponentContext(struct { text: []const u8, tokens: []const DbStudio.Token, err: ?Diagnostic })) zx.Component {
-    const src = ctx.props.text;
-    const err = ctx.props.err;
+fn Highlight(allocator: zx.Allocator, props: struct { text: []const u8, tokens: []const DbStudio.Token, err: ?Diagnostic }) zx.Component {
+    const src = props.text;
+    const err = props.err;
     var spans: std.ArrayList(Span) = .empty;
     var pos: usize = 0;
     // Tokens may lag behind the text by a keystroke; clamp so they never misalign.
-    for (ctx.props.tokens) |t| {
+    for (props.tokens) |t| {
         const start = @min(t.start, src.len);
         const end = @min(t.end, src.len);
         if (start < pos or end <= start) continue;
         const bad = if (err) |d| start < d.end and d.start < end else false;
-        if (start > pos) spans.append(ctx.allocator, .{ .text = src[pos..start] }) catch break;
-        spans.append(ctx.allocator, .{ .text = src[start..end], .class = tokenClass(t.kind, bad) }) catch break;
+        if (start > pos) spans.append(allocator, .{ .text = src[pos..start] }) catch break;
+        spans.append(allocator, .{ .text = src[start..end], .class = tokenClass(t.kind, bad) }) catch break;
         pos = end;
     }
     // The trailing space gives a final empty line its height.
-    spans.appendSlice(ctx.allocator, &.{ .{ .text = src[pos..] }, .{ .text = " " } }) catch {};
-    return (<pre @allocator={ctx.allocator} class="studio-highlight" aria-hidden="true">{for (spans.items) |s| (<span class={s.class}>{s.text}</span>)}</pre>);
+    spans.appendSlice(allocator, &.{ .{ .text = src[pos..] }, .{ .text = " " } }) catch {};
+    return (<pre @{allocator} class="studio-highlight" aria-hidden="true">{for (spans.items) |s| (<span class={s.class}>{s.text}</span>)}</pre>);
 }
 
 fn tokenClass(kind: DbStudio.Kind, squiggle: bool) []const u8 {
@@ -605,14 +605,14 @@ fn elapsed(gpa: std.mem.Allocator, micros: u64) []const u8 {
     return (if (ms < 1) gpa.print("{d:.2} ms", .{ms}) else if (ms < 1000) gpa.print("{d:.0} ms", .{ms}) else gpa.print("{d:.2} s", .{ms / 1000})) catch "";
 }
 
-fn ResultView(ctx: *zx.ComponentContext(struct { result: Result, src: []const u8 })) zx.Component {
-    const r = ctx.props.result;
+fn ResultView(allocator: zx.Allocator, props: struct { result: Result, src: []const u8 }) zx.Component {
+    const r = props.result;
     if (r.err) |err| {
-        const before = ctx.props.src[0..@min(err.start, ctx.props.src.len)];
+        const before = props.src[0..@min(err.start, props.src.len)];
         const line = std.mem.count(u8, before, "\n") + 1;
         const col = before.len - (if (std.mem.findScalarLast(u8, before, '\n')) |i| i + 1 else 0) + 1;
         return (
-            <div @allocator={ctx.allocator} class="studio-results">
+            <div @{allocator} class="studio-results">
                 <div class="studio-result-error">
                     <strong>Error</strong> <small>Ln {line}, Col {col}</small>
                     <pre>{err.message}</pre>
@@ -621,12 +621,12 @@ fn ResultView(ctx: *zx.ComponentContext(struct { result: Result, src: []const u8
         );
     }
     if (r.columns.len == 0) return (
-        <div @allocator={ctx.allocator} class="studio-results">
-            <div class="studio-status"><span>Query OK, {r.changes} row(s) changed</span><span>{elapsed(ctx.allocator, r.micros)}</span></div>
+        <div @{allocator} class="studio-results">
+            <div class="studio-status"><span>Query OK, {r.changes} row(s) changed</span><span>{elapsed(allocator, r.micros)}</span></div>
         </div>
     );
     return (
-        <div @allocator={ctx.allocator} class="studio-results">
+        <div @{allocator} class="studio-results">
             <div class="studio-grid">
                 <table>
                     <thead>
@@ -639,7 +639,7 @@ fn ResultView(ctx: *zx.ComponentContext(struct { result: Result, src: []const u8
                     </tbody>
                 </table>
             </div>
-            <div class="studio-status"><span>{r.rows.len} row(s)</span><span>{elapsed(ctx.allocator, r.micros)}</span></div>
+            <div class="studio-status"><span>{r.rows.len} row(s)</span><span>{elapsed(allocator, r.micros)}</span></div>
         </div>
     );
 }

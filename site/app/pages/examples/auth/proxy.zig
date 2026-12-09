@@ -1,14 +1,14 @@
 /// Runs before every page and route in /examples/auth/*
-pub fn Proxy(ctx: *zx.ProxyContext) !void {
-    const session = ctx.request.cookies.get("session");
-    ctx.state(AuthState{
+pub fn Proxy(proxy: *zx.Proxy) !void {
+    const session = proxy.request.cookies.get("session");
+    proxy.state(AuthState{
         .username = session,
         .is_authenticated = session != null,
     });
 
-    if (isProtectedRoute(ctx.request.pathname) and session == null) {
-        ctx.response.redirect("/examples/auth?msg=You must be logged in to access /examples/auth/protected route", .found);
-        return ctx.abort();
+    if (isProtectedRoute(proxy.request.pathname) and session == null) {
+        proxy.response.redirect("/examples/auth?msg=You must be logged in to access /examples/auth/protected route", .found);
+        return proxy.abort();
     }
 }
 

@@ -118,7 +118,7 @@ pub fn writeMeta(
     config: AppConfig.ServerConfig,
     writer: *std.Io.Writer,
 ) !void {
-    const meta_data = try server_meta.SerilizableAppMeta.init(allocator, app, config);
+    const meta_data = try server_meta.AppMeta.init(allocator, app, config);
     try meta_data.serializeRoutes(writer);
 }
 
@@ -128,7 +128,7 @@ pub fn writeInfo(
     config: AppConfig.ServerConfig,
     writer: *std.Io.Writer,
 ) !void {
-    const meta_data = try server_meta.SerilizableAppMeta.init(allocator, app, config);
+    const meta_data = try server_meta.AppMeta.init(allocator, app, config);
     try meta_data.serializeInfo(writer);
 }
 

@@ -22,15 +22,15 @@ pub fn Rows(allocator: zx.Allocator) zx.Component {
 
 const Item = struct { id: u32, label: []const u8 };
 
-fn Row(ctx: *zx.ComponentContext(struct { item: Item })) zx.Component {
-    const id = ctx.props.item.id;
+fn Row(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { item: Item }) zx.Component {
+    const id = props.item.id;
     // The row's handlers read its id back from here.
-    _ = ctx.state(u32, id);
+    _ = hooks.state(u32, id);
     return (
-        <tr key={id} @allocator={ctx.allocator} class={if (selected == id) "danger" else ""}>
+        <tr key={id} @{allocator} class={if (selected == id) "danger" else ""}>
             <td class="id">{id}</td>
-            <td><a class="label" onclick={ctx.bind(select)}>{ctx.props.item.label}</a></td>
-            <td><a class="remove" onclick={ctx.bind(remove)}>x</a></td>
+            <td><a class="label" onclick={hooks.bind(select)}>{props.item.label}</a></td>
+            <td><a class="remove" onclick={hooks.bind(remove)}>x</a></td>
         </tr>
     );
 }

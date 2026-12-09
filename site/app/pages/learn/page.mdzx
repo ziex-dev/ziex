@@ -15,7 +15,7 @@ const ProjectTree = @import("../components/project_tree.zx").ProjectTree;
 const InstallCLI = @import("../components/install_guide.zx").InstallCLI;
 const InstallZig = @import("../components/install_guide.zx").InstallZig;
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .methods = &.{ .GET, .POST },
 };
 
@@ -39,55 +39,55 @@ const versions: Versions = @import("../versions.zon");
 
 const Learn = @This();
 
-ctx: zx.PageContext,
+ctx: zx.Page,
 
-pub fn init(ctx: zx.PageContext) !Learn {
-    if (ctx.request.method != .GET) return error.MethodNotAllowed;
-    return .{ .ctx = ctx };
+pub fn init(page: zx.Page) !Learn {
+    if (page.request.method != .GET) return error.MethodNotAllowed;
+    return .{ .ctx = page };
 }
 
-pub fn Page(ctx: zx.PageContext) !zx.Component {
-    const learn = try init(ctx);
+pub fn Page(page: zx.Page) !zx.Component {
+    const learn = try init(page);
     return (
-        <fragment @allocator={ctx.arena}>
+        <fragment @allocator={page.arena}>
             <section class="section learn-header docs-page-header">
                 <p class="section-category">Learn</p>
                 <h1>Quick Start</h1>
                 <p class="lead">An introduction to the core concepts you'll use daily when building with Ziex.</p>
             </section>
-            <div class="section docs-prose">{learn.render(ctx.arena)}</div>
+            <div class="section docs-prose">{learn.render(page.arena)}</div>
         </fragment>
     );
 }
 
-fn snip(ctx: zx.PageContext, name: []const u8) []const u8 {
-    return util.extractSection(ctx.arena, examples_src, name);
+fn snip(page: zx.Page, name: []const u8) []const u8 {
+    return util.extractSection(page.arena, examples_src, name);
 }
 
-fn unwrapped(ctx: zx.PageContext, name: []const u8) []const u8 {
-    return util.extractUnwrapSection(ctx.arena, examples_src, name);
+fn unwrapped(page: zx.Page, name: []const u8) []const u8 {
+    return util.extractUnwrapSection(page.arena, examples_src, name);
 }
 
-fn html(ctx: zx.PageContext, component: zx.Component) []const u8 {
-    return util.renderComponentToHtml(ctx.arena, component);
+fn html(page: zx.Page, component: zx.Component) []const u8 {
+    return util.renderComponentToHtml(page.arena, component);
 }
 
-fn layoutHtml(ctx: zx.PageContext) []const u8 {
-    const layout_ctx = zx.LayoutContext{
-        .request = ctx.request,
-        .response = ctx.response,
-        .allocator = ctx.arena,
-        .arena = ctx.arena,
-        .io = ctx.io,
-        .trace = ctx.trace,
+fn layoutHtml(page: zx.Page) []const u8 {
+    const layout_ctx = zx.Layout{
+        .request = page.request,
+        .response = page.response,
+        .allocator = page.arena,
+        .arena = page.arena,
+        .io = page.io,
+        .trace = page.trace,
     };
-    return html(ctx, examples.Learn__Layout(layout_ctx, examples.Learn__Page(ctx)));
+    return html(page, examples.Learn__Layout(layout_ctx, examples.Learn__Page(page)));
 }
 
-fn layoutFiles(ctx: zx.PageContext) []const File {
-    const files = ctx.arena.alloc(File, 2) catch unreachable;
-    files[0] = .{ .filename = "layout.zx", .code = snip(ctx, "Learn: layout") };
-    files[1] = .{ .filename = "page.zx", .code = snip(ctx, "Learn: page") };
+fn layoutFiles(page: zx.Page) []const File {
+    const files = page.arena.alloc(File, 2) catch unreachable;
+    files[0] = .{ .filename = "layout.zx", .code = snip(page, "Learn: layout") };
+    files[1] = .{ .filename = "page.zx", .code = snip(page, "Learn: page") };
     return files;
 }
 ---
@@ -353,10 +353,10 @@ Ziex apps are made out of *components*. A component is a function that returns a
 
 ZX components are Zig functions that return markup. Notice how `<Greeting />` starts with a capital letter - that's how ZX distinguishes between custom components and HTML elements:
 
-<ExampleBlock id="greeting" zx_code={snip(ctx, "Learn: greeting")} html_code={html(ctx, examples.Learn__HelloWorld(ctx.arena))} filename="hello_world.zx" />
+<ExampleBlock id="greeting" zx_code={snip(ctx, "Learn: greeting")} html_code={html(ctx, comptime examples.Learn__HelloWorld())} filename="hello_world.zx" />
 
 > [!NOTE]
-> **Note:** Every component needs an allocator for memory management. The `@allocator` attribute must be set on the root element of each component. Child components inherit the allocator from their parent. See the [@allocator documentation](/reference#allocator) for details.
+> **Note:** A component with no parameters, like this one, is built once at compile time and needs no allocator. Once a component does work per render (runtime props, state, loops over runtime data), it takes `allocator: zx.Allocator` and sets `@{allocator}` on its root element; child elements inherit it. See the [@allocator documentation](/reference#allocator) for details.
 
 ## Markup {#writing-markup}
 
@@ -364,7 +364,7 @@ The markup syntax is called *ZX* - it's similar to JSX but designed for Zig. ZX 
 
 ZX is stricter than HTML. You have to close all tags, including self-closing ones like `<br />`:
 
-<ExampleBlock id="markup" zx_code={snip(ctx, "Learn: markup")} html_code={html(ctx, examples.Learn__AboutSection(ctx.arena))} filename="about_section.zx" />
+<ExampleBlock id="markup" zx_code={snip(ctx, "Learn: markup")} html_code={html(ctx, comptime examples.Learn__AboutSection())} filename="about_section.zx" />
 
 CSS classes are specified with the `class` attribute, same as HTML. Write your CSS in separate files and include them in your layout.
 
@@ -374,7 +374,7 @@ Ziex escapes text content when it renders, for security. If you need to render r
 
 Sometimes you want to return multiple elements from a component without adding an extra wrapper. Use the empty tag syntax `<>...</>`:
 
-<ExampleBlock id="fragment" zx_code={snip(ctx, "Learn: fragment")} html_code={html(ctx, examples.Learn__FragmentDemo(ctx.arena))} filename="fragment_demo.zx" />
+<ExampleBlock id="fragment" zx_code={snip(ctx, "Learn: fragment")} html_code={html(ctx, comptime examples.Learn__FragmentDemo())} filename="fragment_demo.zx" />
 
 Fragments are useful when you need to group elements but don't want to add extra DOM nodes. The children are rendered directly without any wrapper element. Learn more in the [Fragments documentation](/reference#fragments).
 
@@ -388,11 +388,11 @@ ZX lets you embed dynamic content using curly braces `{expression}`. Expressions
 - **Enums** - displayed as the tag name
 - **Optionals** - unwrapped if present, otherwise renders nothing
 
-<ExampleBlock id="text-expr" zx_code={snip(ctx, "Learn: text expression")} html_code={html(ctx, examples.Learn__UserGreeting(ctx.arena))} filename="user_greeting.zx" />
+<ExampleBlock id="text-expr" zx_code={snip(ctx, "Learn: text expression")} html_code={html(ctx, comptime examples.Learn__UserGreeting())} filename="user_greeting.zx" />
 
 Different types are automatically handled:
 
-<ExampleBlock id="format-expr" zx_code={snip(ctx, "Learn: format expression")} html_code={html(ctx, examples.Learn__ProductInfo(ctx.arena))} filename="product_info.zx" />
+<ExampleBlock id="format-expr" zx_code={snip(ctx, "Learn: format expression")} html_code={html(ctx, comptime examples.Learn__ProductInfo())} filename="product_info.zx" />
 
 See the [Expressions documentation](/reference#expressions) for detailed information on all supported types including components and component arrays.
 
@@ -400,7 +400,7 @@ See the [Expressions documentation](/reference#expressions) for detailed informa
 
 Use curly braces to pass dynamic values to HTML attributes:
 
-<ExampleBlock id="dynamic-attr" zx_code={snip(ctx, "Learn: dynamic attributes")} html_code={html(ctx, examples.Learn__DynamicAttrs(ctx.arena))} filename="dynamic_attrs.zx" />
+<ExampleBlock id="dynamic-attr" zx_code={snip(ctx, "Learn: dynamic attributes")} html_code={html(ctx, comptime examples.Learn__DynamicAttrs())} filename="dynamic_attrs.zx" />
 
 You can use any expression, including conditionals, to compute attribute values dynamically.
 
@@ -420,25 +420,25 @@ See the [Attributes reference](/reference#attribute-syntax) for more details. ZX
 
 ## Props {#passing-props}
 
-Components can accept *props* (properties) to customize their behavior. Define a props struct as the second parameter:
+Components can accept *props* (properties) to customize their behavior. Take a props struct as a parameter:
 
-<ExampleBlock id="props" zx_code={snip(ctx, "Learn: props")} html_code={html(ctx, examples.Learn__ButtonDemo(ctx.arena))} filename="button_demo.zx" />
+<ExampleBlock id="props" zx_code={snip(ctx, "Learn: props")} html_code={html(ctx, comptime examples.Learn__ButtonDemo())} filename="button_demo.zx" />
 
 ZX automatically coerces attributes to the props struct. Fields with default values are optional. See the [Components documentation](/reference#components) for more on props coercion.
 
 ### Signatures {#component-signatures}
 
-A component takes an allocator (optionally followed by props), or a single context pointer. The context form is needed for state and `ctx.bind()`:
+A component asks for what it needs, in this order: `allocator`, `io`, `hooks`, `props`, `children`, leaving out what it doesn't use. One that takes only props (or nothing) is built at compile time. Anything that renders on each request starts with `allocator`; add `hooks: *zx.Hooks` for state and `hooks.bind()`, or `io: std.Io` for I/O:
 
 <CodeBlock code={util.extractSignatures(ctx.arena, examples_src, "Signature: component")} />
 
-See [Components](/reference#components) for the context fields.
+A component can also return `?zx.Component` (`null` renders nothing), `!zx.Component` (an error goes to the error page) or `!?zx.Component`. See [Signatures](/reference#component-signatures) for what each parameter is and the rules.
 
 ## Children {#children}
 
 Components can accept *children* - content passed between opening and closing tags. Add a `children: zx.Component` field to your props:
 
-<ExampleBlock id="children" zx_code={snip(ctx, "Learn: children")} html_code={html(ctx, examples.Learn__CardDemo(ctx.arena))} filename="card_demo.zx" />
+<ExampleBlock id="children" zx_code={snip(ctx, "Learn: children")} html_code={html(ctx, comptime examples.Learn__CardDemo())} filename="card_demo.zx" />
 
 This pattern is useful for creating wrapper components like cards, modals, or layout containers. See the [Children reference](/reference#children-props) for more details.
 
@@ -446,13 +446,13 @@ This pattern is useful for creating wrapper components like cards, modals, or la
 
 Use Zig's `if` expressions to conditionally render content:
 
-<ExampleBlock id="conditional" zx_code={snip(ctx, "Learn: conditional")} html_code={html(ctx, examples.Learn__UserStatus(ctx.arena))} filename="user_status.zx" />
+<ExampleBlock id="conditional" zx_code={snip(ctx, "Learn: conditional")} html_code={html(ctx, comptime examples.Learn__UserStatus())} filename="user_status.zx" />
 
 ### Switch
 
 Use `switch` expressions to match against enum values. Each case can return text or a component:
 
-<ExampleBlock id="switch-expr" zx_code={snip(ctx, "Learn: switch")} html_code={html(ctx, examples.Learn__RoleBadge(ctx.arena))} filename="role_badge.zx" />
+<ExampleBlock id="switch-expr" zx_code={snip(ctx, "Learn: switch")} html_code={html(ctx, comptime examples.Learn__RoleBadge())} filename="role_badge.zx" />
 
 ZX also supports `while` loops for conditional iteration. See the [Control Flow documentation](/reference#control-flow) for all patterns.
 
@@ -460,7 +460,7 @@ ZX also supports `while` loops for conditional iteration. See the [Control Flow 
 
 Use `for` loops to iterate over arrays and render a component for each item:
 
-<ExampleBlock id="list" zx_code={snip(ctx, "Learn: list")} html_code={html(ctx, examples.Learn__ProductList(ctx.arena))} filename="product_list.zx" />
+<ExampleBlock id="list" zx_code={snip(ctx, "Learn: list")} html_code={html(ctx, comptime examples.Learn__ProductList())} filename="product_list.zx" />
 
 The loop variable can be used within the component body to display item-specific content. See the [For Loops documentation](/reference#for-loops) for more examples.
 
@@ -478,11 +478,11 @@ Common event handlers include `onclick`, `onsubmit`, `onchange`, `onblur`, and m
 
 ### State {#binding-state}
 
-To update component state in response to events, use `ctx.bind(handler)` and access state through the event handler:
+To update component state in response to events, use `hooks.bind(handler)` and access state through the event handler:
 
 <ExampleBlock id="onclick-state" zx_code={snip(ctx, "Client-side Rendering")} html_code={html(ctx, examples.Client(ctx.arena))} filename="events.zig" preview_component={examples.Client(ctx.arena)} />
 
-When you use `ctx.bind()`, the handler receives a `zx.client.Event.Stateful` which provides access to component state through `event.state(T)`. Call `state(T)` in the same order as the `ctx.state()` calls in the component; the types must match.
+When you use `hooks.bind()`, the handler receives a `zx.client.Event.Stateful` which provides access to component state through `event.state(T)`. Call `state(T)` in the same order as the `hooks.state()` calls in the component; the types must match.
 
 > [!NOTE]
 > **Note:** For event handlers to run in the browser, `@client` must be set on the interactive component or a parent that wraps it. Without it, the component renders server-side only and event handlers are ignored.
@@ -493,7 +493,7 @@ For form submissions, prefer the `action` attribute with an Action handler. Acti
 
 #### Client Actions {#client-actions}
 
-Use `zx.client.Action` (or `*zx.client.Action.Stateful` with `ctx.bind()`) when the form should be handled in the browser:
+Use `zx.client.Action` (or `*zx.client.Action.Stateful` with `hooks.bind()`) when the form should be handled in the browser:
 
 <CodeBlock code={snip(ctx, "Learn: client action")} filename="contact_form.zx" />
 
@@ -501,11 +501,11 @@ Use `zx.client.Action` (or `*zx.client.Action.Stateful` with `ctx.bind()`) when 
 
 #### Server Actions <Experimental /> {#server-actions}
 
-Use `zx.server.Action` when the form should be handled on the server. Point `action` at the handler directly (no `ctx.bind()` needed for a plain server action):
+Use `zx.server.Action` when the form should be handled on the server. Point `action` at the handler directly (no `hooks.bind()` needed for a plain server action):
 
 <CodeBlock code={snip(ctx, "Learn: server action")} filename="login_form.zx" />
 
-Server actions also expose `request`, `response`, and `arena`. Use `*zx.server.Action.Stateful` with `ctx.bind()` when the handler needs component state. See the [Form Actions reference](/reference#form-actions) for details.
+Server actions also expose `request`, `response`, and `arena`. Use `*zx.server.Action.Stateful` with `hooks.bind()` when the handler needs component state. See the [Form Actions reference](/reference#form-actions) for details.
 
 Server handlers must be `pub` functions in a `.zx` file: they are registered at compile time and can be called from any route. To use one declared in a `.zig` file, re-export it from the `.zx` file with `pub const handleLogin = handlers.handleLogin;`.
 
@@ -536,7 +536,7 @@ Layouts wrap pages with common UI. Create a `layout.zx` file:
 
 ### Context {#page-context}
 
-`zx.PageContext` and `zx.LayoutContext` have the same fields:
+`zx.Page` and `zx.Layout` have the same fields:
 
 <ApiTable fields={api_docs.page_context} />
 
@@ -553,7 +553,7 @@ Create a `route.zig` file to handle API requests:
 
 <CodeBlock code={snip(ctx, "Learn: api route")} filename="routes/api/route.zig" />
 
-API routes have access to `zx.RouteContext`, which provides the request, response, and even WebSocket support. Learn more in the [API documentation](/reference#api-routes).
+API routes have access to `zx.Route`, which provides the request, response, and even WebSocket support. Learn more in the [API documentation](/reference#api-routes).
 
 ## Key-Value {#kv}
 
@@ -734,9 +734,9 @@ The template includes a `vercel.json` configured for Edge Functions (with an opt
 
 An edge build can also pre-render selected pages into `zig-out/static`, so the platform serves them as plain files from its CDN while every other route still runs your app. Mark the routes to pre-render:
 
-<CodeBlock code="pub const options = zx.PageOptions{ .rendering = .prerendered };" />
+<CodeBlock code="pub const options = zx.Page.Options{ .rendering = .prerendered };" />
 
-Set it in a layout's `LayoutOptions` to apply it to every page below that layout; a page's own setting wins. The other presets are `.request` (always render per request, never pre-render) and `.streamed` (render per request and stream async components as they resolve). Fields can also be set directly, for example `.{ .stream = true }`.
+Set it in a layout's `zx.Layout.Options` to apply it to every page below that layout; a page's own setting wins. The other presets are `.request` (always render per request, never pre-render) and `.streamed` (render per request and stream async components as they resolve). Fields can also be set directly, for example `.{ .stream = true }`.
 
 Then build with `--prerender`, for example for an edge runtime:
 

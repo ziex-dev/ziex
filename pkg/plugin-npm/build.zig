@@ -3,7 +3,7 @@ const plugin_system = @import("plugin_system");
 const util = @import("src/util.zig");
 const host_node = @import("src/host_node.zig");
 
-pub const InstallConfig = @import("src/NpmInstallConfig.zig");
+pub const InstallConfig = @import("src/InstallConfig.zig");
 
 pub const node_version = "26.13.1";
 

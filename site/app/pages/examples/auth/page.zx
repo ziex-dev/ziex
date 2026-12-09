@@ -1,10 +1,10 @@
-pub fn Page(ctx: zx.PageContext, _: void, state: AuthState) zx.Component {
-    const allocator = ctx.arena;
+pub fn Page(page: zx.Page, _: void, state: AuthState) zx.Component {
+    const allocator = page.arena;
     const auth = state;
-    const msg = ctx.request.query.get("msg");
+    const msg = page.request.query.get("msg");
 
     // Handle login/logout POST actions
-    handleAction(ctx);
+    handleAction(page);
 
     return (
         <main @{allocator} class="example-page">
@@ -34,32 +34,32 @@ pub fn Page(ctx: zx.PageContext, _: void, state: AuthState) zx.Component {
     );
 }
 
-fn handleAction(ctx: zx.PageContext) void {
-    if (ctx.request.method != .POST) return;
+fn handleAction(page: zx.Page) void {
+    if (page.request.method != .POST) return;
 
-    const fd = ctx.request.formData();
+    const fd = page.request.formData();
     const action = fd.get("action") orelse return;
 
     if (std.mem.eql(u8, action, "Login")) {
         const username = fd.get("username") orelse return;
         if (username.len > 0) {
-            ctx.response.cookies.set("session", username, .{
+            page.response.cookies.set("session", username, .{
                 .path = "/",
                 .max_age = .fromSeconds(60 * 60),
             });
         }
     } else if (std.mem.eql(u8, action, "Logout")) {
-        ctx.response.cookies.delete("session", .{ .path = "/" });
+        page.response.cookies.delete("session", .{ .path = "/" });
     }
 
     // Redirect back to GET to avoid form resubmission
-    ctx.response.headers.set("Location", "/examples/auth");
-    ctx.response.setStatus(.found);
+    page.response.headers.set("Location", "/examples/auth");
+    page.response.setStatus(.found);
 }
 
 const AuthState = @import("proxy.zig").AuthState;
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .methods = &.{ .GET, .POST },
 };
 

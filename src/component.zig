@@ -64,63 +64,90 @@ pub const Component = union(enum) {
         name: []const u8,
         key: ?[]const u8 = null,
 
-        pub fn init(comptime func: anytype, name: []const u8, allocator: Allocator, props: anytype) Fn {
-            const FuncInfo = @typeInfo(@TypeOf(func));
-            const param_count = FuncInfo.@"fn".param_types.len;
-            const fn_name = @typeName(@TypeOf(func));
+        /// What a component function asks for, in the fixed order
+        /// `allocator, io, hooks, props, children`; each is optional.
+        pub const Signature = struct {
+            pub const Kind = enum { allocator, io, hooks, props, children };
 
-            const fn_signature = std.fmt.comptimePrint("fn {s} {s}", .{ "", fn_name["fn ".len..] });
+            kinds: []const Kind,
+            Props: ?type = null,
 
-            // Validation of parameters
-            if (param_count != 1 and param_count != 2)
-                @compileError(std.fmt.comptimePrint("{s} must have 1 or 2 parameters found {d} parameters", .{ fn_name, param_count }));
-
-            const FirstPropType = FuncInfo.@"fn".param_types[0].?;
-            const first_is_allocator = FirstPropType == std.mem.Allocator;
-            const first_is_ctx_ptr = @typeInfo(FirstPropType) == .pointer and
-                @hasField(@typeInfo(FirstPropType).pointer.child, "allocator") and
-                @hasField(@typeInfo(FirstPropType).pointer.child, "children");
-
-            if (!first_is_allocator and !first_is_ctx_ptr)
-                @compileError("Component " ++ fn_signature ++ " must have allocator or *ComponentContext as the first parameter");
-
-            // If two parameters are passed with allocator first, the props type must be a struct
-            if (first_is_allocator and param_count == 2) {
-                const SecondPropType = FuncInfo.@"fn".param_types[1].?;
-                if (@typeInfo(SecondPropType) != .@"struct")
-                    @compileError("Component " ++ fn_name ++ " must have a struct as the second parameter, found " ++ @typeName(SecondPropType));
+            pub fn of(comptime func: anytype) Signature {
+                const F = @TypeOf(func);
+                if (@typeInfo(F) != .@"fn") @compileError("a component must be a function, found `" ++ @typeName(F) ++ "`");
+                const params = @typeInfo(F).@"fn".param_types;
+                var kinds: [params.len]Kind = undefined;
+                var Props: ?type = null;
+                for (params, 0..) |maybe_t, i| {
+                    const T = maybe_t orelse @compileError(bad(F, "parameters can't be `anytype`"));
+                    kinds[i] = if (T == Allocator)
+                        .allocator
+                    else if (T == std.Io)
+                        .io
+                    else if (T == *zx.Hooks)
+                        .hooks
+                    else if (T == zx.Hooks or T == *const zx.Hooks)
+                        @compileError(bad(F, "take hooks as `hooks: *zx.Hooks`"))
+                    else if (T == Component)
+                        .children
+                    else blk: {
+                        Props = T;
+                        break :blk .props;
+                    };
+                    if (i > 0 and @backingInt(kinds[i]) <= @backingInt(kinds[i - 1]))
+                        @compileError(bad(F, "parameters must be in the order `allocator, io, hooks, props, children` (each optional, at most once)"));
+                }
+                const final = kinds;
+                const sig: Signature = .{ .kinds = &final, .Props = Props };
+                // Without an allocator nothing can be rendered, so `io` and `hooks` would be dead weight.
+                if (!sig.has(.allocator)) for ([_]Kind{ .io, .hooks }) |k| if (sig.has(k))
+                    @compileError(bad(F, "takes `" ++ @tagName(k) ++ "` but no allocator: add `allocator: zx.Allocator` as the first parameter"));
+                return sig;
             }
 
-            // Context-based components should only have 1 parameter
-            if (first_is_ctx_ptr and param_count != 1)
-                @compileError("Component " ++ fn_signature ++ " with *ComponentContext must have exactly 1 parameter");
+            pub fn has(comptime self: Signature, comptime kind: Kind) bool {
+                for (self.kinds) |k| if (k == kind) return true;
+                return false;
+            }
 
-            // Allocate props on heap to persist
-            const data = if (first_is_allocator and param_count == 2) blk: {
-                const SecondPropType = FuncInfo.@"fn".param_types[1].?;
-                const coerced = prp.coerce(SecondPropType, props);
-                const p = allocator.create(SecondPropType) catch @panic("OOM");
-                p.* = coerced;
-                break :blk p;
-            } else if (first_is_ctx_ptr) blk: {
-                // Contexted components
-                const CtxType = @typeInfo(FirstPropType).pointer.child;
-                const ctx = allocator.create(CtxType) catch @panic("OOM");
-                // allocator.create() does NOT run field default initializers, so explicitly
-                // set all fields that ComponentContext defines with defaults.
-                ctx.allocator = allocator;
-                // The browser's only `Io`; on the server the render's `Io` replaces `failing`.
-                ctx.io = if (comptime zx.platform.role == .client) zx.io.Web.io() else std.Io.failing;
-                if (@hasField(CtxType, "instance")) ctx.instance = .{};
-                ctx.children = if (@hasField(@TypeOf(props), "children")) props.children else null;
-                if (@hasField(CtxType, "props")) {
-                    const PropsFieldType = @FieldType(CtxType, "props");
-                    if (PropsFieldType != void) {
-                        ctx.props = prp.coerce(PropsFieldType, props);
-                    }
-                }
-                break :blk ctx;
-            } else null;
+            /// Only props (or nothing): built at compile time.
+            pub fn isComptime(comptime self: Signature) bool {
+                for (self.kinds) |k| if (k != .props) return false;
+                return true;
+            }
+
+            fn bad(comptime F: type, comptime msg: []const u8) []const u8 {
+                return "component `" ++ @typeName(F) ++ "`: " ++ msg;
+            }
+        };
+
+        // What a component's `Fn` keeps between calls; fields it doesn't ask for are `void`.
+        pub fn Data(comptime sig: Signature) type {
+            return struct {
+                props: if (sig.Props) |P| P else void,
+                children: if (sig.has(.children)) Component else void,
+                hooks: if (sig.has(.hooks)) zx.Hooks else void,
+            };
+        }
+
+        fn childrenOf(props: anytype) Component {
+            if (!@hasField(@TypeOf(props), "children")) return .none;
+            const c = props.children;
+            return if (@typeInfo(@TypeOf(c)) == .optional) c orelse .none else c;
+        }
+
+        pub fn init(comptime func: anytype, name: []const u8, allocator: Allocator, props: anytype) Fn {
+            const sig = comptime Signature.of(func);
+            const D = Data(sig);
+            const data: ?*const anyopaque = if (@sizeOf(D) == 0) null else blk: {
+                const d = allocator.create(D) catch @panic("OOM");
+                d.* = .{
+                    .props = if (sig.Props) |P| prp.coerce(P, props) else {},
+                    .children = if (comptime sig.has(.children)) childrenOf(props) else {},
+                    .hooks = if (comptime sig.has(.hooks)) zx.Hooks{ .allocator = allocator } else {},
+                };
+                break :blk d;
+            };
 
             const W = Wrapper(func);
 
@@ -134,11 +161,13 @@ pub const Component = union(enum) {
             };
         }
 
-        // Like `init` for `fn (Allocator, Props)`, but with comptime-known props
-        // and key: both live in rodata, so nothing is allocated or freed for them.
+        // Like `init` for a component taking only props (and allocator/io), but with
+        // comptime-known props and key: both live in rodata, so nothing is allocated or freed for them.
         pub fn initStatic(comptime func: anytype, name: []const u8, allocator: Allocator, comptime props: anytype, comptime key: ?[]const u8) Fn {
+            const sig = comptime Signature.of(func);
+            comptime if (sig.has(.hooks) or sig.has(.children)) @compileError("initStatic: hooks and children are per instance");
             const Static = struct {
-                const value = props;
+                const value: Data(sig) = .{ .props = props, .children = {}, .hooks = {} };
             };
             const W = Wrapper(func);
             return .{
@@ -165,74 +194,49 @@ pub const Component = union(enum) {
         }
 
         fn Wrapper(comptime func: anytype) type {
-            const FuncInfo = @typeInfo(@TypeOf(func));
-            const param_count = FuncInfo.@"fn".param_types.len;
-            const FirstPropType = FuncInfo.@"fn".param_types[0].?;
-            const first_is_allocator = FirstPropType == std.mem.Allocator;
-            const first_is_ctx_ptr = !first_is_allocator;
+            const sig = comptime Signature.of(func);
+            const D = Data(sig);
 
             return struct {
+                fn dataOf(erased: ?*const anyopaque) *D {
+                    return @ptrCast(@alignCast(@constCast(erased orelse @panic("component data is null"))));
+                }
+
                 fn callImpl(erased: ?*const anyopaque, alloc: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component {
-                    if (first_is_ctx_ptr) {
-                        const CtxType = @typeInfo(FirstPropType).pointer.child;
-                        const ctx_ptr: *CtxType = @ptrCast(@alignCast(@constCast(erased orelse @panic("ctx is null"))));
-                        // Reset slot counters on every call so hooks run in stable order.
-                        if (@hasField(CtxType, "instance")) {
-                            ctx_ptr.instance.states = 0;
-                            if (@hasField(@FieldType(CtxType, "instance"), "actions")) ctx_ptr.instance.actions = 0;
-                            if (owner_id) |oid| {
-                                // Valid only during the call; `bind` copies it when needed.
-                                ctx_ptr.instance.id = oid;
-                                if (@hasField(@FieldType(CtxType, "instance"), "owned")) ctx_ptr.instance.owned = false;
-                            }
-                            if (@hasField(@FieldType(CtxType, "instance"), "section")) ctx_ptr.instance.section = section;
-                        }
-                        if (io) |i| ctx_ptr.io = i;
-                        return normalize(func(ctx_ptr));
+                    var args: std.meta.ArgsTuple(@TypeOf(func)) = undefined;
+                    inline for (sig.kinds, 0..) |kind, i| {
+                        args[i] = switch (kind) {
+                            .allocator => alloc,
+                            // The browser's only `Io`; on the server the render's `Io`, else `failing`.
+                            .io => io orelse if (comptime zx.platform.role == .client) zx.io.Web.io() else std.Io.failing,
+                            .hooks => blk: {
+                                const h = &dataOf(erased).hooks;
+                                // Reset slot counters on every call so hooks run in stable order.
+                                h.states = 0;
+                                h.actions = 0;
+                                if (owner_id) |oid| {
+                                    // Valid only during the call; `bind` copies it when needed.
+                                    h.id = oid;
+                                    h.owned = false;
+                                }
+                                h.section = section;
+                                break :blk h;
+                            },
+                            .props => dataOf(erased).props,
+                            .children => dataOf(erased).children,
+                        };
                     }
-                    if (first_is_allocator and param_count == 1) {
-                        return normalize(func(alloc));
-                    }
-                    if (first_is_allocator and param_count == 2) {
-                        const SecondPropType = FuncInfo.@"fn".param_types[1].?;
-                        const p = erased orelse @panic("props data is null for function with props");
-                        const typed_p: *const SecondPropType = @ptrCast(@alignCast(p));
-                        return normalize(func(alloc, typed_p.*));
-                    }
-                    unreachable;
+                    return normalize(@call(.auto, func, args));
                 }
 
                 fn destroyImpl(erased: ?*const anyopaque, alloc: Allocator) void {
-                    if (first_is_ctx_ptr) {
-                        const CtxType = @typeInfo(FirstPropType).pointer.child;
-                        const ctx_ptr: *CtxType = @ptrCast(@alignCast(@constCast(erased orelse return)));
-                        alloc.destroy(ctx_ptr);
-                        return;
-                    }
-                    if (first_is_allocator and param_count == 2) {
-                        const SecondPropType = FuncInfo.@"fn".param_types[1].?;
-                        const p = erased orelse @panic("props data is null for function with props");
-                        const typed_p: *const SecondPropType = @ptrCast(@alignCast(p));
-                        alloc.destroy(typed_p);
-                    }
+                    if (@sizeOf(D) == 0) return;
+                    alloc.destroy(dataOf(erased orelse return));
                 }
 
                 fn dumpPropsImpl(alloc: Allocator, erased: ?*const anyopaque) ?[]const u8 {
-                    const ptr = erased orelse return null;
-                    if (first_is_allocator and param_count == 2) {
-                        const SecondPropType = FuncInfo.@"fn".param_types[1].?;
-                        const typed_p: *const SecondPropType = @ptrCast(@alignCast(ptr));
-                        return prp.jsonDevtool(alloc, typed_p.*);
-                    }
-                    if (first_is_ctx_ptr) {
-                        const CtxType = @typeInfo(FirstPropType).pointer.child;
-                        const ctx_ptr: *const CtxType = @ptrCast(@alignCast(ptr));
-                        if (@hasField(CtxType, "props")) {
-                            const PropsT = @FieldType(CtxType, "props");
-                            if (PropsT != void) return prp.jsonDevtool(alloc, ctx_ptr.props);
-                        }
-                    }
-                    return null;
+                    if (sig.Props == null) return null;
+                    return prp.jsonDevtool(alloc, dataOf(erased orelse return null).props);
                 }
 
                 const vtable: VTable = .{
@@ -265,7 +269,7 @@ pub const Component = union(enum) {
             return self.vtable.call(self.data, self.allocator, owner_id, null, null);
         }
 
-        // Calls within an @async={.stream} section, which `ctx.flush` writes to,
+        // Calls within an @async={.stream} section, which `hooks.flush` writes to,
         // with the request `io` when rendering on the server.
         pub fn callIn(self: Fn, section: ?*Section, io: ?std.Io) anyerror!Component {
             return self.vtable.call(self.data, self.allocator, null, section, io);

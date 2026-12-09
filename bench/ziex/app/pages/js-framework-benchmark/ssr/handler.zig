@@ -32,19 +32,19 @@ fn createRows(count: usize, clear_first: bool) void {
     new_rows.deinit(arena.allocator());
 }
 
-fn redirect(ctx: zx.PageContext) void {
-    ctx.response.headers.set("Location", "/js-framework-benchmark/ssr");
-    ctx.response.setStatus(.found);
+fn redirect(page: zx.Page) void {
+    page.response.headers.set("Location", "/js-framework-benchmark/ssr");
+    page.response.setStatus(.found);
 }
 
-pub fn handleRequest(ctx: zx.PageContext) BenchState {
-    const io = ctx.io;
+pub fn handleRequest(page: zx.Page) BenchState {
+    const io = page.io;
     // Add CORS headers to allow requests from the benchmark server
-    ctx.response.headers.set("Access-Control-Allow-Origin", "*");
-    ctx.response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    ctx.response.headers.set("Access-Control-Allow-Headers", "Content-Type");
+    page.response.headers.set("Access-Control-Allow-Origin", "*");
+    page.response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    page.response.headers.set("Access-Control-Allow-Headers", "Content-Type");
 
-    const qs = ctx.request.query;
+    const qs = page.request.query;
 
     const action = qs.get("action");
     if (action) |a| {
@@ -57,7 +57,7 @@ pub fn handleRequest(ctx: zx.PageContext) BenchState {
     mutex.lock(io) catch {};
     defer mutex.unlock(io);
 
-    if (ctx.request.method == .OPTIONS) {
+    if (page.request.method == .OPTIONS) {
         return BenchState{
             .rows = .empty,
             .selected_id = null,
@@ -81,13 +81,13 @@ pub fn handleRequest(ctx: zx.PageContext) BenchState {
     }
 
     // Don't redirect if api=1 is set (for AJAX requests)
-    if (should_redirect and api_mode == null) redirect(ctx);
+    if (should_redirect and api_mode == null) redirect(page);
 
     // Copy current state for rendering
     var rows_copy = std.ArrayList(Row).empty;
     for (rows.items) |row| {
-        const label_copy = ctx.arena.dupe(u8, row.label) catch @panic("OOM");
-        rows_copy.append(ctx.arena, Row{ .id = row.id, .label = label_copy }) catch @panic("OOM");
+        const label_copy = page.arena.dupe(u8, row.label) catch @panic("OOM");
+        rows_copy.append(page.arena, Row{ .id = row.id, .label = label_copy }) catch @panic("OOM");
     }
 
     return BenchState{

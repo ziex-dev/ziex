@@ -1,9 +1,9 @@
-pub fn UserGreeting(allocator: zx.Allocator) zx.Component {
+pub fn UserGreeting() zx.Component {
     const user_name = "Alice";
     const greeting = "Welcome back";
 
     return (
-        <main @allocator={allocator}>
+        <main>
             <h1>{greeting}, {user_name}!</h1>
             <p>Your profile is ready.</p>
         </main>

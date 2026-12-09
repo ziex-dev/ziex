@@ -283,7 +283,7 @@ pub fn formatFloat(buf: []u8, value: f64) ![]const u8 {
 
 const t = std.testing;
 
-const TestValue = union(enum) {
+const Sample = union(enum) {
     null,
     integer: i64,
     float: f64,
@@ -296,14 +296,14 @@ fn mk(ty: u8, flags: u16, charset: u16, length: u32) protocol.Column {
     return .{ .name = "c", .charset = charset, .length = length, .type = ty, .flags = flags, .decimals = 0 };
 }
 
-fn binaryOne(c: protocol.Column, bytes: []const u8) !TestValue {
+fn binaryOne(c: protocol.Column, bytes: []const u8) !Sample {
     var cur: protocol.Cursor = .{ .data = bytes };
-    const v = try decodeBinary(TestValue, false, t.allocator, kindOf(c, true), &cur);
+    const v = try decodeBinary(Sample, false, t.allocator, kindOf(c, true), &cur);
     try t.expect(cur.atEnd());
     return v;
 }
 
-fn freeText(v: TestValue) void {
+fn freeText(v: Sample) void {
     switch (v) {
         .text => |s| t.allocator.free(s),
         else => {},
@@ -336,16 +336,16 @@ test "column types map to the shared tags" {
 }
 
 test "binary integers and floats" {
-    try t.expectEqual(TestValue{ .integer = -1 }, try binaryOne(mk(FieldType.tiny, 0, 63, 4), &.{0xff}));
-    try t.expectEqual(TestValue{ .integer = 255 }, try binaryOne(mk(FieldType.tiny, Flag.unsigned, 63, 3), &.{0xff}));
-    try t.expectEqual(TestValue{ .integer = -2 }, try binaryOne(mk(FieldType.short, 0, 63, 6), &.{ 0xfe, 0xff }));
-    try t.expectEqual(TestValue{ .integer = 2024 }, try binaryOne(mk(FieldType.year, Flag.unsigned, 63, 4), &.{ 0xe8, 0x07 }));
+    try t.expectEqual(Sample{ .integer = -1 }, try binaryOne(mk(FieldType.tiny, 0, 63, 4), &.{0xff}));
+    try t.expectEqual(Sample{ .integer = 255 }, try binaryOne(mk(FieldType.tiny, Flag.unsigned, 63, 3), &.{0xff}));
+    try t.expectEqual(Sample{ .integer = -2 }, try binaryOne(mk(FieldType.short, 0, 63, 6), &.{ 0xfe, 0xff }));
+    try t.expectEqual(Sample{ .integer = 2024 }, try binaryOne(mk(FieldType.year, Flag.unsigned, 63, 4), &.{ 0xe8, 0x07 }));
     // MEDIUMINT travels as 4 bytes
-    try t.expectEqual(TestValue{ .integer = -3 }, try binaryOne(mk(FieldType.int24, 0, 63, 9), &.{ 0xfd, 0xff, 0xff, 0xff }));
-    try t.expectEqual(TestValue{ .integer = 4294967295 }, try binaryOne(mk(FieldType.long, Flag.unsigned, 63, 10), &.{ 0xff, 0xff, 0xff, 0xff }));
-    try t.expectEqual(TestValue{ .integer = std.math.minInt(i64) }, try binaryOne(mk(FieldType.longlong, 0, 63, 20), &.{ 0, 0, 0, 0, 0, 0, 0, 0x80 }));
-    try t.expectEqual(TestValue{ .float = 1.5 }, try binaryOne(mk(FieldType.double, 0, 63, 22), &.{ 0, 0, 0, 0, 0, 0, 0xf8, 0x3f }));
-    try t.expectEqual(TestValue{ .float = -0.25 }, try binaryOne(mk(FieldType.float, 0, 63, 12), &.{ 0, 0, 0x80, 0xbe }));
+    try t.expectEqual(Sample{ .integer = -3 }, try binaryOne(mk(FieldType.int24, 0, 63, 9), &.{ 0xfd, 0xff, 0xff, 0xff }));
+    try t.expectEqual(Sample{ .integer = 4294967295 }, try binaryOne(mk(FieldType.long, Flag.unsigned, 63, 10), &.{ 0xff, 0xff, 0xff, 0xff }));
+    try t.expectEqual(Sample{ .integer = std.math.minInt(i64) }, try binaryOne(mk(FieldType.longlong, 0, 63, 20), &.{ 0, 0, 0, 0, 0, 0, 0, 0x80 }));
+    try t.expectEqual(Sample{ .float = 1.5 }, try binaryOne(mk(FieldType.double, 0, 63, 22), &.{ 0, 0, 0, 0, 0, 0, 0xf8, 0x3f }));
+    try t.expectEqual(Sample{ .float = -0.25 }, try binaryOne(mk(FieldType.float, 0, 63, 12), &.{ 0, 0, 0x80, 0xbe }));
     try t.expectError(error.ProtocolViolation, binaryOne(mk(FieldType.long, 0, 63, 10), &.{0}));
 }
 
@@ -353,9 +353,9 @@ test "unsigned bigint above i64 becomes exact text" {
     const big = try binaryOne(mk(FieldType.longlong, Flag.unsigned, 63, 20), &.{ 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff });
     defer freeText(big);
     try t.expectEqualStrings("18446744073709551615", big.text);
-    try t.expectEqual(TestValue{ .integer = 7 }, try binaryOne(mk(FieldType.longlong, Flag.unsigned, 63, 20), &.{ 7, 0, 0, 0, 0, 0, 0, 0 }));
+    try t.expectEqual(Sample{ .integer = 7 }, try binaryOne(mk(FieldType.longlong, Flag.unsigned, 63, 20), &.{ 7, 0, 0, 0, 0, 0, 0, 0 }));
 
-    const text = try decodeText(TestValue, true, t.allocator, .integer_text, "18446744073709551615");
+    const text = try decodeText(Sample, true, t.allocator, .integer_text, "18446744073709551615");
     defer freeText(text);
     try t.expectEqualStrings("18446744073709551615", text.text);
 }
@@ -363,8 +363,8 @@ test "unsigned bigint above i64 becomes exact text" {
 test "binary strings, blobs and bit" {
     try t.expectEqualStrings("héllo", (try binaryOne(mk(FieldType.var_string, 0, 255, 20), "\x06h\xc3\xa9llo")).text);
     try t.expectEqualSlices(u8, "\x00\x01", (try binaryOne(mk(FieldType.blob, 0x80, binary_charset, 10), "\x02\x00\x01")).blob);
-    try t.expectEqual(TestValue{ .boolean = true }, try binaryOne(mk(FieldType.bit, 0, 63, 1), "\x01\x01"));
-    try t.expectEqual(TestValue{ .integer = 0x0102 }, try binaryOne(mk(FieldType.bit, 0, 63, 16), "\x02\x01\x02"));
+    try t.expectEqual(Sample{ .boolean = true }, try binaryOne(mk(FieldType.bit, 0, 63, 1), "\x01\x01"));
+    try t.expectEqual(Sample{ .integer = 0x0102 }, try binaryOne(mk(FieldType.bit, 0, 63, 16), "\x02\x01\x02"));
 }
 
 test "binary date, datetime and time" {
@@ -401,19 +401,19 @@ test "binary date, datetime and time" {
     try t.expectEqualStrings("00:00:00", empty.text);
 
     var bad: protocol.Cursor = .{ .data = &.{ 5, 0, 0, 0, 0, 0 } };
-    try t.expectError(error.InvalidBinaryValue, decodeBinary(TestValue, false, t.allocator, .datetime, &bad));
+    try t.expectError(error.InvalidBinaryValue, decodeBinary(Sample, false, t.allocator, .datetime, &bad));
 }
 
 test "text protocol values" {
-    try t.expectEqual(TestValue{ .integer = -42 }, try decodeText(TestValue, false, t.allocator, .integer_text, "-42"));
-    try t.expectEqual(TestValue{ .float = 1.5 }, try decodeText(TestValue, false, t.allocator, .float_text, "1.5"));
-    try t.expectEqual(TestValue{ .boolean = true }, try decodeText(TestValue, false, t.allocator, .bit1, "\x01"));
-    try t.expectEqualStrings("12345678901234567890.5", (try decodeText(TestValue, false, t.allocator, .text, "12345678901234567890.5")).text);
-    try t.expectEqualSlices(u8, "\x00\xff", (try decodeText(TestValue, false, t.allocator, .blob, "\x00\xff")).blob);
-    try t.expectError(error.InvalidCharacter, decodeText(TestValue, false, t.allocator, .integer_text, "1_000"));
-    try t.expectError(error.ProtocolViolation, decodeText(TestValue, false, t.allocator, .datetime, "x"));
+    try t.expectEqual(Sample{ .integer = -42 }, try decodeText(Sample, false, t.allocator, .integer_text, "-42"));
+    try t.expectEqual(Sample{ .float = 1.5 }, try decodeText(Sample, false, t.allocator, .float_text, "1.5"));
+    try t.expectEqual(Sample{ .boolean = true }, try decodeText(Sample, false, t.allocator, .bit1, "\x01"));
+    try t.expectEqualStrings("12345678901234567890.5", (try decodeText(Sample, false, t.allocator, .text, "12345678901234567890.5")).text);
+    try t.expectEqualSlices(u8, "\x00\xff", (try decodeText(Sample, false, t.allocator, .blob, "\x00\xff")).blob);
+    try t.expectError(error.InvalidCharacter, decodeText(Sample, false, t.allocator, .integer_text, "1_000"));
+    try t.expectError(error.ProtocolViolation, decodeText(Sample, false, t.allocator, .datetime, "x"));
 
-    const copied = try decodeText(TestValue, true, t.allocator, .text, "abc");
+    const copied = try decodeText(Sample, true, t.allocator, .text, "abc");
     defer freeText(copied);
     try t.expectEqualStrings("abc", copied.text);
 }
@@ -426,9 +426,9 @@ test "row reader: text rows with NULL" {
     try w.lenencStr("hi");
     var r = try RowReader.init(w.bytes(), false, 3);
     const kinds = [_]Kind{ .integer_text, .text, .text };
-    try t.expectEqual(TestValue{ .integer = 7 }, try r.next(TestValue, false, t.allocator, kinds[0]));
-    try t.expectEqual(TestValue.null, try r.next(TestValue, false, t.allocator, kinds[1]));
-    try t.expectEqualStrings("hi", (try r.next(TestValue, false, t.allocator, kinds[2])).text);
+    try t.expectEqual(Sample{ .integer = 7 }, try r.next(Sample, false, t.allocator, kinds[0]));
+    try t.expectEqual(Sample.null, try r.next(Sample, false, t.allocator, kinds[1]));
+    try t.expectEqualStrings("hi", (try r.next(Sample, false, t.allocator, kinds[2])).text);
 }
 
 test "row reader: binary rows with NULL bitmap" {
@@ -440,9 +440,9 @@ test "row reader: binary rows with NULL bitmap" {
     try w.int4(@bitCast(@as(i32, -9)));
     try w.lenencStr("x");
     var r = try RowReader.init(w.bytes(), true, 3);
-    try t.expectEqual(TestValue{ .integer = -9 }, try r.next(TestValue, false, t.allocator, .long));
-    try t.expectEqual(TestValue.null, try r.next(TestValue, false, t.allocator, .text));
-    try t.expectEqualStrings("x", (try r.next(TestValue, false, t.allocator, .text)).text);
+    try t.expectEqual(Sample{ .integer = -9 }, try r.next(Sample, false, t.allocator, .long));
+    try t.expectEqual(Sample.null, try r.next(Sample, false, t.allocator, .text));
+    try t.expectEqualStrings("x", (try r.next(Sample, false, t.allocator, .text)).text);
 
     try t.expectError(error.ProtocolViolation, RowReader.init(&.{ 1, 0 }, true, 1));
 }

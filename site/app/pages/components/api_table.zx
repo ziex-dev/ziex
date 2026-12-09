@@ -5,7 +5,7 @@ pub const ApiTableProps = struct {
 
 pub fn ApiTable(allocator: zx.Allocator, props: ApiTableProps) zx.Component {
     return (
-        <table class="options-table api-table" @allocator={allocator}>
+        <table class="options-table api-table" @{allocator}>
             <thead>
                 <tr>
                     <th>Field</th>

@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <template shadowrootmode="open">
                 <ul>
                     <li> <slot name="item-1"> Loading... </slot> </li>
@@ -30,18 +30,18 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 }
 
 const AsyncScoreProps = struct { index: u64 = 0, label: []const u8 = "Item" };
-fn AsyncScore(ctx: *zx.ComponentContext(AsyncScoreProps)) zx.Component {
-    const ms: i64 = @intCast(100 * ctx.props.index);
-    ctx.io.sleep(.fromMilliseconds(ms), .awake) catch {};
+fn AsyncScore(allocator: zx.Allocator, io: std.Io, props: AsyncScoreProps) zx.Component {
+    const ms: i64 = @intCast(100 * props.index);
+    io.sleep(.fromMilliseconds(ms), .awake) catch {};
 
     return (
-        <span @allocator={ctx.allocator}>
-            {ctx.props.label} #{ctx.props.index} - {ms}ms
+        <span @{allocator}>
+            {props.label} #{props.index} - {ms}ms
         </span>
     );
 }
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .rendering = .streamed,
 };
 

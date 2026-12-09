@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Comptime">A component without an allocator parameter is built by the compiler. Rendering it allocates nothing.</Header>
 
             <section class="example-section">
@@ -28,7 +28,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
             <section class="example-section">
                 <h2>Inside runtime markup</h2>
-                <p>This page runs per request for <code>{ctx.request.pathname}</code>; the line below is still static.</p>
+                <p>This page runs per request for <code>{page.request.pathname}</code>; the line below is still static.</p>
                 <Hello />
             </section>
 

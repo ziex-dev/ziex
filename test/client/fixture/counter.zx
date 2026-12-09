@@ -1,8 +1,8 @@
-pub fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 0);
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
     return (
-        <div @allocator={ctx.allocator}>
-            <button type="button" onclick={ctx.bind(increment)}>Increment</button>
+        <div @{allocator}>
+            <button type="button" onclick={hooks.bind(increment)}>Increment</button>
             <output>{&count}</output>
         </div>
     );

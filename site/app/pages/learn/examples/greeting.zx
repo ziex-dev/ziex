@@ -1,14 +1,14 @@
-pub fn HelloWorld(allocator: zx.Allocator) zx.Component {
+pub fn HelloWorld() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <h1>Welcome to my app</h1>
             <Greeting />
         </main>
     );
 }
 
-fn Greeting(allocator: zx.Allocator) zx.Component {
-    return (<p @allocator={allocator}>Hello, World!</p>);
+fn Greeting() zx.Component {
+    return (<p>Hello, World!</p>);
 }
 
 const zx = @import("zx");

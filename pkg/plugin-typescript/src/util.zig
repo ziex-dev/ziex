@@ -1,5 +1,5 @@
 const plugin_system = @import("plugin_system");
-const BuildConfig = @import("TypescriptBuildConfig.zig");
+const BuildConfig = @import("BuildConfig.zig");
 
 pub const Options = plugin_system.ExcludeFields(BuildConfig, &.{ "project", "inputs" });
 

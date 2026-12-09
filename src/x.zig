@@ -41,6 +41,8 @@ pub const InitOptions = struct {
 };
 
 fn componentId(comptime options: InitOptions) Id {
+    // Formats the source location, which a direct `comptime Name()` call would run on the default quota.
+    @setEvalBranchQuota(100_000);
     return if (options.src) |src| Id.extendId(null, src, 0) else .undef;
 }
 
@@ -582,10 +584,6 @@ fn ContextType(comptime static: ?InitOptions) type {
 
         pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Component {
             if (@TypeOf(func) == type) return self.cmp(StructComponent(func).call, copts, options, props);
-            if (comptime ctxByValue(func)) |P| @compileError(std.fmt.comptimePrint(
-                "a component takes its context by pointer: `ctx: *zx.ComponentContext({s})`, not `zx.ComponentContext({s})`{s}",
-                .{ @typeName(@FieldType(P, "props")), @typeName(@FieldType(P, "props")), callSite(copts) },
-            ));
             if (comptime isComptimeComponent(func)) return cmpComptime(self, func, copts, options, props);
             if (@inComptime()) @compileError(std.fmt.comptimePrint(
                 "comptime components can only render elements and other comptime components, found runtime component `{s}`{s}",
@@ -597,28 +595,15 @@ fn ContextType(comptime static: ?InitOptions) type {
         fn cmpRuntime(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Component {
             const allocator = self.getAlloc();
 
-            const FuncInfo = @typeInfo(@TypeOf(func));
-            const param_count = FuncInfo.@"fn".param_types.len;
-            const FirstPropType = FuncInfo.@"fn".param_types[0].?;
-            const first_is_ctx_ptr = @typeInfo(FirstPropType) == .pointer and
-                @hasField(@typeInfo(FirstPropType).pointer.child, "allocator") and
-                @hasField(@typeInfo(FirstPropType).pointer.child, "children");
+            const sig = comptime Component.Fn.Signature.of(func);
 
             const name = options.name orelse "";
-            // Self-based component or function with props parameter
             // #230: comptime-known props (and key) live in rodata instead of the heap.
-            const static_props = !first_is_ctx_ptr and param_count == 2 and comptime prp.isComptime(@TypeOf(props));
+            const static_props = comptime sig.Props != null and !sig.has(.hooks) and !sig.has(.children) and prp.isComptime(@TypeOf(props));
             var comp_fn = if (static_props) blk: {
-                const PropsType = FuncInfo.@"fn".param_types[1].?;
-                const value = comptime prp.coerce(PropsType, prp.comptimeValue(@TypeOf(props)));
+                const value = comptime prp.coerce(sig.Props.?, prp.comptimeValue(@TypeOf(props)));
                 break :blk Component.Fn.initStatic(func, name, allocator, value, comptime prp.comptimeKey(value));
-            } else if (first_is_ctx_ptr or param_count == 2) blk: {
-                const PropsType = if (first_is_ctx_ptr) @TypeOf(props) else FuncInfo.@"fn".param_types[1].?;
-                const coerced_props = prp.coerce(PropsType, props);
-                break :blk Component.Fn.init(func, name, allocator, coerced_props);
-            } else blk: {
-                break :blk Component.Fn.init(func, name, allocator, props);
-            };
+            } else Component.Fn.init(func, name, allocator, props);
 
             // Apply builtin attributes from options
             comp_fn.caching = options.caching;
@@ -649,19 +634,8 @@ fn ContextType(comptime static: ?InitOptions) type {
 
                 // Serialize full props (with defaults) to ZXON for the hydration marker
                 const hydrate_props = blk: {
-                    if (first_is_ctx_ptr) {
-                        const CtxType = @typeInfo(FirstPropType).pointer.child;
-                        if (@hasField(CtxType, "props")) {
-                            const FullPropsType = @FieldType(CtxType, "props");
-                            if (@typeInfo(FullPropsType) == .@"struct") {
-                                break :blk prp.zxon(allocator, prp.coerce(FullPropsType, props));
-                            }
-                        }
-                    } else if (param_count == 2) {
-                        const FullPropsType = FuncInfo.@"fn".param_types[1].?;
-                        if (@typeInfo(FullPropsType) == .@"struct") {
-                            break :blk prp.zxon(allocator, prp.coerce(FullPropsType, props));
-                        }
+                    if (sig.Props) |P| {
+                        if (@typeInfo(P) == .@"struct") break :blk prp.zxon(allocator, prp.coerce(P, props));
                     }
                     break :blk prp.zxon(allocator, props);
                 };
@@ -696,7 +670,7 @@ const comptime_alloc_error =
     "`{while}` blocks and runtime components need a component with an allocator";
 
 const missing_alloc_error =
-    "this component needs an allocator but none was passed: add `@allocator={allocator}` " ++
+    "this component needs an allocator but none was passed: add `@{allocator}` (or `@allocator={...}`) " ++
     "to its root element, or render it as a comptime component (`<Name />` with comptime-known props)";
 
 // `(... at file:line:col)` is parsed by the dev diagnostics, which move the
@@ -716,8 +690,8 @@ fn comptimeSlots(comptime len: usize) []Component {
     return &buf;
 }
 
-// A component without an allocator or `*ComponentContext` parameter runs at
-// compile time: `fn ()`, `fn (Props)` or `fn (comptime Props)`.
+// A component taking only props runs at compile time:
+// `fn ()`, `fn (Props)` or `fn (comptime Props)`.
 /// A struct type with `render` (e.g. an MDZX file) is a component: attributes
 /// fill its fields. `render(self)` makes it a comptime component.
 fn StructComponent(comptime T: type) type {
@@ -736,26 +710,8 @@ fn StructComponent(comptime T: type) type {
     };
 }
 
-// `fn (ctx: zx.ComponentContext(P))`: a context struct, not a pointer to one.
-fn ctxByValue(comptime func: anytype) ?type {
-    const params = @typeInfo(@TypeOf(func)).@"fn".param_types;
-    if (params.len != 1) return null;
-    const First = params[0] orelse return null;
-    if (@typeInfo(First) != .@"struct") return null;
-    return if (@hasField(First, "allocator") and @hasField(First, "children") and @hasField(First, "props")) First else null;
-}
-
 fn isComptimeComponent(comptime func: anytype) bool {
-    const params = @typeInfo(@TypeOf(func)).@"fn".param_types;
-    if (params.len == 0) return true;
-    if (params.len != 1) return false;
-    const First = params[0] orelse return false;
-    if (First == std.mem.Allocator) return false;
-    if (@typeInfo(First) == .pointer) {
-        const Child = @typeInfo(First).pointer.child;
-        if (@typeInfo(Child) == .@"struct" and @hasField(Child, "allocator") and @hasField(Child, "children")) return false;
-    }
-    return true;
+    return Component.Fn.Signature.of(func).isComptime();
 }
 
 // #231: the tree is built at compile time; no box, no call at render time.

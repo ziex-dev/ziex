@@ -1,8 +1,8 @@
-pub fn ProductList(allocator: zx.Allocator) zx.Component {
+pub fn ProductList() zx.Component {
     const products = [_][]const u8{ "Apple", "Banana", "Orange" };
 
     return (
-        <main @allocator={allocator}>
+        <main>
             <h2>Products</h2>
             <ul>
                 {for (products) |product| (

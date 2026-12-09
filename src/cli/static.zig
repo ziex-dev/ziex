@@ -1,5 +1,5 @@
 const std = @import("std");
-const BuildConfig = @import("../build/init/BuildConfig.zig");
+const BuildConfig = @import("../build/init/Config.zig");
 const builtin = @import("builtin");
 
 const util = @import("shared/util.zig");
@@ -10,11 +10,11 @@ const DevServer = @import("dev/DevServer.zig");
 const tui = @import("../tui/main.zig");
 const ManifestApp = @import("../build/Manifest.zig").App;
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 const log = std.log.scoped(.cli);
 
 /// Builds the app for the host, runs it and crawls every route into `args.outdir`.
-pub fn buildStatic(ctx: CommandContext, args: anytype) !void {
+pub fn buildStatic(ctx: Invocation, args: anytype) !void {
     const app = ctx.app;
     const io = app.io;
     const outdir = args.outdir;
@@ -133,7 +133,7 @@ pub fn buildStatic(ctx: CommandContext, args: anytype) !void {
 
     process_block: while (true) {
         for (manifest.routes) |entry| {
-            const route = Server.SerilizableAppMeta.Route{
+            const route = Server.AppMeta.Route{
                 .path = entry.path,
                 .has_notfound = entry.notfound_import != null,
                 .is_dynamic = std.mem.find(u8, entry.path, ":") != null or std.mem.find(u8, entry.path, "*") != null,
@@ -161,7 +161,7 @@ pub fn buildStatic(ctx: CommandContext, args: anytype) !void {
                 if (static_params.items.len > 0) {
                     printer.filepathKind(route_display, .param_route);
                     for (static_params.items) |expanded_path| {
-                        const expanded_route = Server.SerilizableAppMeta.Route{
+                        const expanded_route = Server.AppMeta.Route{
                             .path = expanded_path,
                             .has_notfound = route.has_notfound,
                             .is_dynamic = false,
@@ -315,7 +315,7 @@ fn processRoute(
     allocator: std.mem.Allocator,
     host: []const u8,
     port: u16,
-    route: Server.SerilizableAppMeta.Route,
+    route: Server.AppMeta.Route,
     outdir: []const u8,
     printer: *tui.Printer,
     export_type: ExportType,

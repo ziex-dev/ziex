@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <div class="page-head">
                 <h1>Forms</h1>
                 <p>Stateful server forms with typed input and validation.</p>
@@ -15,11 +15,11 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 const AuthState = struct { msg: []const u8, id: i32 = 0, name: ?[]const u8 = null };
 const AuthInput = struct { name: []const u8, id: i32 };
 
-pub fn AuthForm(ctx: *zx.ComponentContext(void)) zx.Component {
-    const auth = ctx.state(AuthState, .{ .msg = "Please log in." }).get();
+pub fn AuthForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const auth = hooks.state(AuthState, .{ .msg = "Please log in." }).get();
 
     return (
-        <form @allocator={ctx.allocator} action={ctx.bind(handleSubmit)}>
+        <form @{allocator} action={hooks.bind(handleSubmit)}>
             {if (auth.id != 0) (
                 <p>Welcome back, {auth.name}!</p>
             )}
@@ -45,7 +45,7 @@ pub fn handleSubmit(ctx: *zx.server.Action.Stateful) void {
     });
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 

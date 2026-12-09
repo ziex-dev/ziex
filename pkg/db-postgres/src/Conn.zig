@@ -61,17 +61,17 @@ const PendingStmt = struct {
 };
 
 /// CA bundle shared by every connection of a pool, loaded on first verified connect.
-pub const TlsContext = struct {
+pub const CaBundle = struct {
     gpa: std.mem.Allocator,
     lock: Io.RwLock = .init,
     bundle: std.crypto.Certificate.Bundle = .empty,
     loaded: bool = false,
 
-    pub fn deinit(self: *TlsContext) void {
+    pub fn deinit(self: *CaBundle) void {
         self.bundle.deinit(self.gpa);
     }
 
-    fn ensureLoaded(self: *TlsContext, io: Io) !void {
+    fn ensureLoaded(self: *CaBundle, io: Io) !void {
         {
             try self.lock.lockShared(io);
             defer self.lock.unlockShared(io);
@@ -106,7 +106,7 @@ pub const Event = union(enum) {
 
 // --- Lifecycle --- //
 
-pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *TlsContext) !*Conn {
+pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *CaBundle) !*Conn {
     // send SNI by default; std ties SNI to host checks, so retry without it where checks aren't wanted
     return openAttempt(gpa, io, config, tls_ctx, true) catch |err| switch (err) {
         error.CertificateHostMismatch => if (config.sslmode != .verify_full)
@@ -117,7 +117,7 @@ pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: 
     };
 }
 
-fn openAttempt(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *TlsContext, sni: bool) !*Conn {
+fn openAttempt(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *CaBundle, sni: bool) !*Conn {
     const stream = try connectTcp(io, config.host, config.port);
     errdefer stream.close(io);
 
@@ -175,7 +175,7 @@ fn connectTcp(io: Io, host: []const u8, port: u16) !Io.net.Stream {
     }
 }
 
-fn negotiateTls(self: *Conn, config: *const uri.Config, tls_ctx: *TlsContext, sni: bool) !void {
+fn negotiateTls(self: *Conn, config: *const uri.Config, tls_ctx: *CaBundle, sni: bool) !void {
     const sr = &self.stream_reader.interface;
     const sw = &self.stream_writer.interface;
     sw.writeAll(&protocol.ssl_request) catch return self.writeFailed();

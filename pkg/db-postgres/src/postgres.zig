@@ -28,7 +28,7 @@ pub fn Backend(Db: type) type {
 
         const Shared = struct {
             config: uri.Config,
-            tls_ctx: Conn.TlsContext,
+            tls_ctx: Conn.CaBundle,
             mutex: Io.Mutex = .init,
             cond: Io.Condition = .init,
             idle: std.ArrayList(*Conn) = .empty,

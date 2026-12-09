@@ -14,7 +14,7 @@ pub const Options = struct {
     color: bool = false,
 };
 
-pub fn useColor(app: *const context.AppContext) bool {
+pub fn useColor(app: *const context.Process) bool {
     const env = app.environ_map;
     const mode = std.Io.Terminal.Mode.detect(
         app.io,

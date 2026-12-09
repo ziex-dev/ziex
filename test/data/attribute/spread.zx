@@ -18,13 +18,13 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 }
 
 const InputProps = struct { value: []const u8, name: []const u8, extra: []const u8 = "" };
-fn Input(ctx: *zx.ComponentContext(InputProps)) zx.Component {
+fn Input(allocator: zx.Allocator, props: InputProps) zx.Component {
     return (
-        <div @allocator={ctx.allocator}>
-            <label>{ctx.props.name}</label>
-            <input type="text" {..ctx.props} />
-            <input extra="override-by-spr" {..ctx.props} />
-            <input type="text" {..ctx.props} extra="override-by-attr" />
+        <div @allocator={allocator}>
+            <label>{props.name}</label>
+            <input type="text" {..props} />
+            <input extra="override-by-spr" {..props} />
+            <input type="text" {..props} extra="override-by-attr" />
         </div>
     );
 }

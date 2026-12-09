@@ -25,33 +25,33 @@ pub const Status = enum {
     disabled,
 };
 
-pub const CacheValue = struct {
+pub const Entry = struct {
     body: []const u8,
     etag: []const u8,
     content_type: ?[]const u8 = null,
     /// Unix seconds; 0 means no expiry. Set by `get`, ignored by `put`.
     expires: u64 = 0,
 
-    pub fn deinit(self: CacheValue, allocator: Allocator) void {
+    pub fn deinit(self: Entry, allocator: Allocator) void {
         allocator.free(self.body);
         allocator.free(self.etag);
         if (self.content_type) |ct| allocator.free(ct);
     }
 
-    pub fn removedFromCache(self: CacheValue, allocator: Allocator) void {
+    pub fn removedFromCache(self: Entry, allocator: Allocator) void {
         self.deinit(allocator);
     }
 };
 
 pub const VTable = struct {
-    get: *const fn (userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?CacheValue,
-    put: *const fn (userdata: ?*anyopaque, key: []const u8, value: CacheValue, ttl: u32) anyerror!void,
+    get: *const fn (userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?Entry,
+    put: *const fn (userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerror!void,
     del: *const fn (userdata: ?*anyopaque, key: []const u8) bool,
     delPrefix: *const fn (userdata: ?*anyopaque, prefix: []const u8) usize,
     deinit: *const fn (userdata: ?*anyopaque) void,
 };
 
-pub const StoreInfo = struct {
+pub const Stored = struct {
     status: u16,
     body: []const u8,
     content_type: ?[]const u8 = null,
@@ -59,11 +59,11 @@ pub const StoreInfo = struct {
 
 /// In-memory page cache backed by `cachez` (native server).
 pub fn initCachez(io: std.Io, allocator: Allocator, config: AppConfig.CacheConfig) !PageCache {
-    const state = try allocator.create(CachezState);
+    const state = try allocator.create(Cachez);
     errdefer allocator.destroy(state);
     state.* = .{
         .allocator = allocator,
-        .cache = try cachez.Cache(CacheValue).init(io, allocator, .{
+        .cache = try cachez.Cache(Entry).init(io, allocator, .{
             .max_size = config.max_size,
         }),
     };
@@ -78,7 +78,7 @@ pub fn initCachez(io: std.Io, allocator: Allocator, config: AppConfig.CacheConfi
 
 /// Persistent/edge page cache backed by `zx.Kv` (WASM / Workers KV, etc.).
 pub fn initKv(io: std.Io, allocator: Allocator, kv: zx.Kv, config: AppConfig.CacheConfig) !PageCache {
-    const state = try allocator.create(KvState);
+    const state = try allocator.create(Kv);
     errdefer allocator.destroy(state);
     state.* = .{
         .io = io,
@@ -122,7 +122,7 @@ pub fn tryServe(self: *PageCache, req: Request, res: Response) Status {
 }
 
 /// Cache a successful response.
-pub fn store(self: *PageCache, req: Request, res: Response, info: StoreInfo) void {
+pub fn store(self: *PageCache, req: Request, res: Response, info: Stored) void {
     const ttl = checkCacheable(self.config, req, .{
         .status = info.status,
         .body_len = info.body.len,
@@ -146,7 +146,7 @@ pub fn store(self: *PageCache, req: Request, res: Response, info: StoreInfo) voi
 
     const header_etag = req.arena.dupe(u8, etag) catch etag;
 
-    // `put` takes ownership of the CacheValue (frees on failure).
+    // `put` takes ownership of the Entry (frees on failure).
     self.vtable.put(self.userdata, req.pathname, .{
         .body = cached_body,
         .etag = etag,
@@ -269,9 +269,9 @@ pub fn delPath(self: *PageCache, path_prefix: []const u8) usize {
 
 // --- cachez backend --- //
 
-const CachezState = struct {
+const Cachez = struct {
     allocator: Allocator,
-    cache: cachez.Cache(CacheValue),
+    cache: cachez.Cache(Entry),
 };
 
 const cachez_vtable = VTable{
@@ -282,11 +282,11 @@ const cachez_vtable = VTable{
     .deinit = &cachezDeinit,
 };
 
-fn cachezState(userdata: ?*anyopaque) *CachezState {
+fn cachezState(userdata: ?*anyopaque) *Cachez {
     return @ptrCast(@alignCast(userdata.?));
 }
 
-fn cachezGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?CacheValue {
+fn cachezGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?Entry {
     const state = cachezState(userdata);
     const entry = state.cache.get(key) orelse return null;
     defer entry.release();
@@ -298,7 +298,7 @@ fn cachezGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyer
     };
 }
 
-fn cachezPut(userdata: ?*anyopaque, key: []const u8, value: CacheValue, ttl: u32) anyerror!void {
+fn cachezPut(userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerror!void {
     const state = cachezState(userdata);
     errdefer value.deinit(state.allocator);
     try state.cache.put(key, value, .{ .ttl = ttl });
@@ -329,7 +329,7 @@ const KvStored = struct {
     expires_at: u64 = 0,
 };
 
-const KvState = struct {
+const Kv = struct {
     io: std.Io,
     allocator: Allocator,
     kv: zx.Kv,
@@ -343,7 +343,7 @@ const kv_vtable = VTable{
     .deinit = &kvDeinit,
 };
 
-fn kvState(userdata: ?*anyopaque) *KvState {
+fn kvState(userdata: ?*anyopaque) *Kv {
     return @ptrCast(@alignCast(userdata.?));
 }
 
@@ -352,7 +352,7 @@ fn unixNow(io: std.Io) u64 {
     return @intCast(@divTrunc(ts.nanoseconds, std.time.ns_per_s));
 }
 
-fn kvGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?CacheValue {
+fn kvGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?Entry {
     const state = kvState(userdata);
     const stored = (try state.kv.as(allocator, key, KvStored)) orelse return null;
     if (stored.expires_at != 0 and stored.expires_at <= unixNow(state.io)) {
@@ -370,7 +370,7 @@ fn kvGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!
     };
 }
 
-fn kvPut(userdata: ?*anyopaque, key: []const u8, value: CacheValue, ttl: u32) anyerror!void {
+fn kvPut(userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerror!void {
     const state = kvState(userdata);
     defer value.deinit(state.allocator);
     const expires_at: u64 = if (ttl == 0) 0 else unixNow(state.io) + ttl;

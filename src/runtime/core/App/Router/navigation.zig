@@ -9,7 +9,7 @@ pub const speculative = @import("navigation/speculative.zig");
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
 
-pub const Mode = zx.PageOptions.Navigation;
+pub const Mode = zx.Page.Options.Navigation;
 
 pub fn mode(route: *const zx.server.App.Route) Mode {
     return if (static) .native else route.navigation;

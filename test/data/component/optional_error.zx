@@ -10,9 +10,9 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 
 /// Error union of optional - !?Component
 const MaybeProps = struct { show: bool };
-pub fn MaybeContent(ctx: *zx.ComponentContext(MaybeProps)) !?zx.Component {
-    if (!ctx.props.show) return null;
-    return (<div @allocator={ctx.allocator}>Shown Content</div>);
+pub fn MaybeContent(allocator: zx.Allocator, props: MaybeProps) !?zx.Component {
+    if (!props.show) return null;
+    return (<div @allocator={allocator}>Shown Content</div>);
 }
 
 const zx = @import("zx");

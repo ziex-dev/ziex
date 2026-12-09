@@ -176,7 +176,7 @@ pub fn wrap(comptime func: anytype) Self {
             },
             *zx.server.Event.Stateful => {
                 @compileError(
-                    "fn(*zx.server.Event.Stateful) void handlers require ctx.bind(). " ++
+                    "fn(*zx.server.Event.Stateful) void handlers require hooks.bind(). " ++
                         "Use fn(zx.server.Event) void for non-bind server event handlers.",
                 );
             },
@@ -295,7 +295,7 @@ pub fn client(comptime handler: anytype) Self {
 }
 
 /// Stateful client handler: fn(*zx.client.Event.Stateful) void.
-/// `component_id` points into the component's render arena (see `ComponentContext.bind`).
+/// `component_id` points into the component's render arena (see `zx.Hooks.bind`).
 pub fn clientS(comptime handler: anytype, component_id: *const []const u8) Self {
     const Wrap = struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
@@ -336,7 +336,7 @@ pub fn serverS(
     state_index: u32,
 ) Self {
     const wrap_fn = makeServerWrap(handler, struct {
-        fn call(ctx: *zx.server.Event, _: *zx.StateContext, h: anytype) void {
+        fn call(ctx: *zx.server.Event, _: *zx.StateReply, h: anytype) void {
             var sf = zx.server.Event.Stateful{ .inner = ctx };
             h(&sf);
         }
@@ -351,7 +351,7 @@ pub fn serverSS(
     bound_states: []const Bound,
 ) Self {
     const wrap_fn = makeServerWrap(handler, struct {
-        fn call(ctx: *zx.server.Event, _: *zx.StateContext, h: anytype) void {
+        fn call(ctx: *zx.server.Event, _: *zx.StateReply, h: anytype) void {
             var sf = zx.server.Event.Stateful{ .inner = ctx };
             h(&sf);
         }
@@ -404,7 +404,7 @@ pub fn actionStateful(
 ) Self {
     const ActionWrap = struct {
         fn wrap(ctx: *zx.server.Action) void {
-            const sc = zx.StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            const sc = zx.StateReply.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
             ctx.dispatch.states = sc;
             var sf = zx.server.Action.Stateful{ .inner = ctx };
             handler(&sf);
@@ -467,11 +467,11 @@ pub fn stampId(self: *Self, alloc: Allocator, id: zx.x.Id) void {
 
 fn makeServerWrap(
     comptime handler: anytype,
-    comptime call: fn (*zx.server.Event, *zx.StateContext, anytype) void,
+    comptime call: fn (*zx.server.Event, *zx.StateReply, anytype) void,
 ) fn (*zx.server.Event) void {
     return struct {
         fn wrap(ctx: *zx.server.Event) void {
-            const sc = zx.StateContext.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
+            const sc = zx.StateReply.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
             ctx.dispatch.states = sc;
             call(ctx, sc, handler);
         }

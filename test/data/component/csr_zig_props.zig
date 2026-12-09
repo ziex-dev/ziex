@@ -30,12 +30,12 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 }
 
 const CounterProps = struct { initial: i32 = 0, label: []const u8 = "Count" };
-pub fn Counter(ctx: *zx.ComponentContext(CounterProps)) zx.Component {
-    var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn Counter(allocator: zx.Allocator, props: CounterProps) zx.Component {
+    var _zx = @import("zx").x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(
         .div,
         .{
-            .allocator = ctx.allocator,
+            .allocator = allocator,
             .attributes = _zx.attrs(.{
                 _zx.attr(@src(), "class", "counter"),
             }),
@@ -47,7 +47,7 @@ pub fn Counter(ctx: *zx.ComponentContext(CounterProps)) zx.Component {
                             _zx.attr(@src(), "class", "label"),
                         }),
                         .children = _zx.chs(.{
-                            _zx.expr(ctx.props.label),
+                            _zx.expr(props.label),
                         }),
                     },
                 ),
@@ -58,7 +58,7 @@ pub fn Counter(ctx: *zx.ComponentContext(CounterProps)) zx.Component {
                             _zx.attr(@src(), "class", "value"),
                         }),
                         .children = _zx.chs(.{
-                            _zx.expr(ctx.props.initial),
+                            _zx.expr(props.initial),
                         }),
                     },
                 ),

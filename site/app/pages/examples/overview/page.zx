@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <header class="example-header">
                 <h1>Template rendering</h1>
                 <p>Raw output from conditionals, loops, components, and switch expressions.</p>

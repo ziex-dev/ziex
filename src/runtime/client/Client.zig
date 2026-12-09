@@ -37,83 +37,18 @@ pub const ComponentMeta = struct {
     import: *const fn (allocator: std.mem.Allocator, cmp_name: []const u8, data_zon: ?[]const u8) zx.Component,
 
     pub fn init(comptime func: anytype) *const fn (std.mem.Allocator, []const u8, ?[]const u8) zx.Component {
-        // TODO: Reuse from root.zig
-        const FuncInfo = @typeInfo(@TypeOf(func));
-
-        if (FuncInfo != .@"fn") {
-            @compileError("Client.ComponentMeta.init requires a function");
-        }
-
-        const param_count = FuncInfo.@"fn".param_types.len;
-        if (param_count < 1 or param_count > 2) {
-            @compileError("Component function must have 1 or 2 parameters");
-        }
-
-        const FirstParamType = FuncInfo.@"fn".param_types[0].?;
-        const first_is_allocator = FirstParamType == std.mem.Allocator;
-        const first_is_ctx_ptr = @typeInfo(FirstParamType) == .pointer and
-            @hasField(@typeInfo(FirstParamType).pointer.child, "allocator") and
-            @hasField(@typeInfo(FirstParamType).pointer.child, "children");
-
+        const sig = comptime zx.Component.Fn.Signature.of(func);
         return &struct {
-            fn normalizeResult(result: anytype) zx.Component {
-                const T = @TypeOf(result);
-                if (T == zx.Component) {
-                    return result;
-                }
-                if (@typeInfo(T) == .optional) {
-                    return result orelse .none;
-                }
-                if (@typeInfo(T) == .error_union) {
-                    const payload = result catch |err| {
-                        std.log.err("Component error: {}", .{err});
-                        return .none;
-                    };
-                    if (@typeInfo(@TypeOf(payload)) == .optional) {
-                        return payload orelse .none;
-                    }
-                    return payload;
-                }
-                return result;
-            }
-
-            fn wrapper(allocator: std.mem.Allocator, cmp_name: []const u8, props_json: ?[]const u8) zx.Component {
-                _ = cmp_name;
-                if (first_is_allocator and param_count == 1) {
-                    return normalizeResult(func(allocator));
-                }
-
-                if (first_is_allocator and param_count == 2) {
-                    const PropsType = FuncInfo.@"fn".param_types[1].?;
-                    const props = if (props_json) |pj| zx.util.zxon.parse(PropsType, allocator, pj, .{}) catch std.mem.zeroes(PropsType) else std.mem.zeroes(PropsType);
-                    return normalizeResult(func(allocator, props));
-                }
-
-                if (first_is_ctx_ptr) {
-                    const CtxType = @typeInfo(FirstParamType).pointer.child;
-                    const ctx = allocator.create(CtxType) catch @panic("OOM");
-                    ctx.allocator = allocator;
-                    ctx.children = null;
-
-                    // Reset hook slots for stable order across renders.
-                    if (@hasField(CtxType, "instance")) {
-                        ctx.instance = .{
-                            .id = current_render_id,
-                            .states = 0,
-                        };
-                    }
-
-                    if (@hasField(CtxType, "props")) {
-                        const PropsFieldType = @FieldType(CtxType, "props");
-                        if (PropsFieldType != void) {
-                            ctx.props = if (props_json) |pj| zx.util.zxon.parse(PropsFieldType, allocator, pj, .{}) catch std.mem.zeroes(PropsFieldType) else std.mem.zeroes(PropsFieldType);
-                        }
-                    }
-
-                    return normalizeResult(func(ctx));
-                }
-
-                @compileError("Unsupported component signature");
+            fn wrapper(allocator: std.mem.Allocator, cmp_name: []const u8, props_zon: ?[]const u8) zx.Component {
+                const props = if (sig.Props) |P|
+                    (if (props_zon) |pz| zx.util.zxon.parse(P, allocator, pz, .{}) catch std.mem.zeroes(P) else std.mem.zeroes(P))
+                else
+                    .{};
+                const f = zx.Component.Fn.init(func, cmp_name, allocator, props);
+                return f.callOwned(current_render_id) catch |err| {
+                    std.log.err("Component error: {}", .{err});
+                    return .none;
+                };
             }
         }.wrapper;
     }
@@ -141,7 +76,7 @@ components: []const ComponentMeta,
 vtrees: std.StringHashMap(VDOMTree),
 id_to_velement: std.HashMap(u64, *vtree_mod.VElement, IdContext, std.hash_map.default_max_load_percentage),
 /// Reused across renders to retain DomCmd capacity.
-dom_cmds: dom_cmd.DomCmdBuffer,
+dom_cmds: dom_cmd.Buffer,
 /// Diff patches and their payloads; reset after each render, capacity kept.
 scratch: RenderArena,
 /// Backs every vtree: vnodes, child lists, instance ids.
@@ -188,7 +123,7 @@ const Instance = struct {
     dirty: bool = false,
 };
 
-/// Active component during `render` (for ComponentContext / ifpl subscriptions).
+/// Active component during `render` (for `zx.Hooks` / ifpl subscriptions).
 var current_render_id: []const u8 = "";
 // Renders must not nest: a nested one flips the outer's arena and render globals.
 var rendering = false;
@@ -211,7 +146,7 @@ pub fn init(allocator: std.mem.Allocator, _: InitOptions) Client {
         .components = &app.components,
         .vtrees = std.StringHashMap(VDOMTree).init(allocator),
         .id_to_velement = .init(allocator),
-        .dom_cmds = dom_cmd.DomCmdBuffer.init(allocator),
+        .dom_cmds = dom_cmd.Buffer.init(allocator),
         .scratch = .init(allocator),
         .vnodes = .init(allocator),
         .instances = std.StringHashMap(*Instance).init(allocator),
@@ -426,7 +361,7 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
         }
         if (!any) return;
     }
-    zx.log.warn("zx: state still changing after {d} re-renders; stopped", .{max_dirty_passes});
+    std.log.warn("zx: state still changing after {d} re-renders; stopped", .{max_dirty_passes});
 }
 
 pub fn beginBatch() void {
@@ -452,7 +387,7 @@ fn watchLeaks() void {
     const bytes = App.liveBytes();
     leak_watch.streak = if (bytes > leak_watch.bytes) leak_watch.streak + 1 else 0;
     leak_watch.bytes = bytes;
-    if (leak_watch.streak == leak_streak) zx.log.warn(
+    if (leak_watch.streak == leak_streak) std.log.warn(
         "zx: live memory grew on {d} renders in a row (now {d} bytes), possibly a leak; `__zx$dev.leaks()` lists live allocations",
         .{ leak_streak, bytes },
     );
@@ -556,7 +491,7 @@ pub fn reloadStale() void {
     const reloaded_from = storage.callAlloc(?js.String, zx.allocator, "getItem", .{js.string(key)}) catch return;
     defer if (reloaded_from) |b| zx.allocator.free(b);
     if (reloaded_from != null and std.mem.eql(u8, reloaded_from.?, handlers.build_hex)) {
-        return zx.log.err("zx: the server runs another build, and reloading didn't load it", .{});
+        return std.log.err("zx: the server runs another build, and reloading didn't load it", .{});
     }
     storage.call(void, "setItem", .{ js.string(key), js.string(handlers.build_hex) }) catch return;
     const location = js.global.get(js.Object, "location") catch return;

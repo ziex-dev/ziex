@@ -3,7 +3,7 @@ const plugin_system = @import("plugin_system");
 const util = @import("src/util.zig");
 const host_esbuild = @import("src/host_esbuild.zig");
 
-pub const BuildConfig = @import("src/EsbuildBuildConfig.zig");
+pub const BuildConfig = @import("src/BuildConfig.zig");
 
 pub const Build = struct {
     name: ?[]const u8 = null,

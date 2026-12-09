@@ -11,13 +11,13 @@ const RequestInfo = struct {
     filtered_users: std.ArrayList(User),
 };
 
-pub fn handleRequest(ctx: zx.PageContext) RequestInfo {
+pub fn handleRequest(page: zx.Page) RequestInfo {
     var users = std.ArrayList(User).empty;
 
     // Load from KV synchronously
-    syncFromKv(ctx, &users);
+    syncFromKv(page, &users);
 
-    const qs = ctx.request.query;
+    const qs = page.request.query;
 
     const is_reset = qs.get("reset") != null;
     const is_delete = qs.get("delete") != null;
@@ -35,18 +35,18 @@ pub fn handleRequest(ctx: zx.PageContext) RequestInfo {
 
     if (is_add) {
         if (qs.get("name")) |name| {
-            handleAddUser(ctx.arena, &users, name);
+            handleAddUser(page.arena, &users, name);
         }
     }
 
     const search_opt = qs.get("search");
-    const filtered_users = filterUsers(ctx.arena, &users, search_opt);
+    const filtered_users = filterUsers(page.arena, &users, search_opt);
 
     if (is_delete or is_add or is_reset) {
         // Save back to KV before redirecting
-        syncToKv(ctx, &users);
-        ctx.response.headers.set("Location", "/examples/form");
-        ctx.response.setStatus(.found);
+        syncToKv(page, &users);
+        page.response.headers.set("Location", "/examples/form");
+        page.response.setStatus(.found);
     }
 
     return RequestInfo{
@@ -104,14 +104,14 @@ fn kv() zx.Kv {
     return zx.kv.scoped(.@"examples/form");
 }
 
-fn syncFromKv(ctx: zx.PageContext, users: *std.ArrayList(User)) void {
-    const v = kv().get(ctx.arena, "users") catch return;
-    const ul = zx.util.zxon.parse([]User, ctx.arena, v orelse return, .{}) catch return;
-    users.appendSlice(ctx.arena, ul) catch return;
+fn syncFromKv(page: zx.Page, users: *std.ArrayList(User)) void {
+    const v = kv().get(page.arena, "users") catch return;
+    const ul = zx.util.zxon.parse([]User, page.arena, v orelse return, .{}) catch return;
+    users.appendSlice(page.arena, ul) catch return;
 }
 
-fn syncToKv(ctx: zx.PageContext, users: *std.ArrayList(User)) void {
-    var aw: std.Io.Writer.Allocating = .init(ctx.arena);
+fn syncToKv(page: zx.Page, users: *std.ArrayList(User)) void {
+    var aw: std.Io.Writer.Allocating = .init(page.arena);
     zx.util.zxon.serialize(users.items, &aw.writer, .{}) catch return;
     kv().put("users", aw.written(), .{}) catch return;
 }

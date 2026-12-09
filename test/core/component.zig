@@ -19,8 +19,26 @@ fn WithProps(allocator: std.mem.Allocator, p: LabelProps) Component {
     return .{ .text = p.label };
 }
 
-fn WithCtx(ctx: *zx.ComponentContext(LabelProps)) Component {
-    return .{ .text = ctx.props.label };
+fn WithHooks(allocator: std.mem.Allocator, hooks: *zx.Hooks, props: LabelProps) Component {
+    _ = allocator;
+    _ = hooks;
+    return .{ .text = props.label };
+}
+
+fn AllocIoProps(allocator: std.mem.Allocator, io: std.Io, props: LabelProps) Component {
+    _ = allocator;
+    _ = io;
+    return .{ .text = props.label };
+}
+
+fn AllocIo(allocator: std.mem.Allocator, io: std.Io) Component {
+    _ = io;
+    return .{ .text = allocator.dupe(u8, "alloc-io") catch unreachable };
+}
+
+fn Wrap(props: LabelProps, children: Component) Component {
+    _ = props;
+    return children;
 }
 
 test "fn > allocator-only call" {
@@ -44,18 +62,48 @@ test "fn > props call uses coerced defaults" {
     try testing.expectEqualStrings("Count", out.text);
 }
 
-test "fn > contexted call" {
+test "fn > hooks call" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
 
-    const fn_comp = Component.Fn.init(WithCtx, "WithCtx", a, .{ .label = "ctx-label" });
+    const fn_comp = Component.Fn.init(WithHooks, "WithHooks", a, .{ .label = "hooks-label" });
     const out = try fn_comp.callOwned("owner-1");
-    try testing.expectEqualStrings("ctx-label", out.text);
+    try testing.expectEqualStrings("hooks-label", out.text);
 
-    // Owner id is stamped onto the ctx before invoke.
-    const ctx: *zx.ComponentContext(LabelProps) = @ptrCast(@alignCast(@constCast(fn_comp.data.?)));
-    try testing.expectEqualStrings("owner-1", ctx.instance.id);
+    // Owner id is stamped onto the hooks before invoke.
+    const D = Component.Fn.Data(comptime .of(WithHooks));
+    const data: *const D = @ptrCast(@alignCast(fn_comp.data.?));
+    try testing.expectEqualStrings("owner-1", data.hooks.id);
+}
+
+test "fn > signature takes parameters in order, each optional" {
+    const sig = comptime Component.Fn.Signature.of(WithHooks);
+    try testing.expectEqualSlices(Component.Fn.Signature.Kind, &.{ .allocator, .hooks, .props }, sig.kinds);
+    try testing.expect(sig.Props.? == LabelProps);
+    try testing.expect(comptime Component.Fn.Signature.of(WithProps).has(.allocator));
+    try testing.expect(comptime Component.Fn.Signature.of(Wrap).has(.children));
+    try testing.expect(comptime !Component.Fn.Signature.of(AllocIo).isComptime());
+}
+
+test "fn > allocator + io, allocator + io + props" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    try testing.expectEqualStrings("p", (try Component.Fn.init(AllocIoProps, "AllocIoProps", a, .{ .label = "p" }).call()).text);
+    try testing.expectEqualStrings("alloc-io", (try Component.Fn.init(AllocIo, "AllocIo", a, .{}).call()).text);
+}
+
+test "fn > children come from the children prop" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    const fn_comp = Component.Fn.init(Wrap, "Wrap", a, .{ .children = Component{ .text = "inner" } });
+    try testing.expectEqualStrings("inner", (try fn_comp.call()).text);
+    const empty = Component.Fn.init(Wrap, "Wrap", a, .{});
+    try testing.expect((try empty.call()) == .none);
 }
 
 test "island > cmp builds hydrate_id + zxon props, ssr runs at render" {
@@ -65,9 +113,9 @@ test "island > cmp builds hydrate_id + zxon props, ssr runs at render" {
 
     var zx_ctx = zx.x.allocInit(a, .{});
     const island = zx_ctx.cmp(
-        WithCtx,
+        WithHooks,
         .{},
-        .{ .name = "WithCtx", .client = .{ .name = "WithCtx", .id = "hid123" } },
+        .{ .name = "WithHooks", .client = .{ .name = "WithHooks", .id = "hid123" } },
         .{ .label = "Main Counter", .initial = 5 },
     );
 
@@ -75,7 +123,7 @@ test "island > cmp builds hydrate_id + zxon props, ssr runs at render" {
     const cf = island.component_fn;
     try testing.expect(cf.isIsland());
     try testing.expectEqualStrings("hid123", cf.island.?.id);
-    try testing.expectEqualStrings("WithCtx", cf.name);
+    try testing.expectEqualStrings("WithHooks", cf.name);
     try testing.expectEqualStrings("[\"Main Counter\",5]", cf.island.?.props.?);
 
     var aw = std.Io.Writer.Allocating.init(a);
@@ -139,16 +187,16 @@ test "devtool > serialize includes props via dump_props" {
 
     var zx_ctx = zx.x.allocInit(a, .{});
     const comp = zx_ctx.cmp(
-        WithCtx,
+        WithHooks,
         .{},
-        .{ .name = "WithCtx" },
+        .{ .name = "WithHooks" },
         .{ .label = "Hello", .initial = 42 },
     );
 
     var aw = std.Io.Writer.Allocating.init(a);
     try zx.util.devtool.formatWithOptions(comp, &aw.writer, .{});
     const out = aw.written();
-    try testing.expect(std.mem.find(u8, out, "WithCtx") != null);
+    try testing.expect(std.mem.find(u8, out, "WithHooks") != null);
     try testing.expect(std.mem.find(u8, out, "Hello") != null);
     try testing.expect(std.mem.find(u8, out, "42") != null);
     try testing.expect(std.mem.find(u8, out, "label") != null);
@@ -159,7 +207,7 @@ test "fn > dump_props returns json" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const fn_comp = Component.Fn.init(WithCtx, "WithCtx", a, .{ .label = "Hello", .initial = 42 });
+    const fn_comp = Component.Fn.init(WithHooks, "WithHooks", a, .{ .label = "Hello", .initial = 42 });
     const json = fn_comp.dev.dump_props(a, fn_comp.data).?;
     try testing.expect(std.mem.find(u8, json, "Hello") != null);
     try testing.expect(std.mem.find(u8, json, "42") != null);

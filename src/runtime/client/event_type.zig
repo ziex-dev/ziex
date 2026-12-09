@@ -115,8 +115,7 @@ pub const EventType = enum(u8) {
     /// Listener attached only while some element handles it.
     pub fn isHighFreq(self: EventType) bool {
         return switch (self) {
-            .mousemove, .pointermove, .pointerrawupdate, .touchmove, .wheel, .scroll, .drag, .dragover, .mouseover, .mouseout, .pointerover, .pointerout, .timeupdate
-            => true,
+            .mousemove, .pointermove, .pointerrawupdate, .touchmove, .wheel, .scroll, .drag, .dragover, .mouseover, .mouseout, .pointerover, .pointerout, .timeupdate => true,
             else => false,
         };
     }
@@ -124,16 +123,14 @@ pub const EventType = enum(u8) {
     /// Non-bubbling events use a capture listener and dispatch to the target only.
     pub fn bubbles(self: EventType) bool {
         return switch (self) {
-            .mouseenter, .mouseleave, .scroll, .pointerenter, .pointerleave, .abort, .beforetoggle, .canplay, .canplaythrough, .close, .command, .contextlost, .contextrestored, .cuechange, .durationchange, .emptied, .ended, .@"error", .invalid, .load, .loadeddata, .loadedmetadata, .loadstart, .pause, .play, .playing, .progress, .ratechange, .resize, .scrollend, .seeked, .seeking, .selectionchange, .stalled, .@"suspend", .timeupdate, .toggle, .volumechange, .waiting
-            => false,
+            .mouseenter, .mouseleave, .scroll, .pointerenter, .pointerleave, .abort, .beforetoggle, .canplay, .canplaythrough, .close, .command, .contextlost, .contextrestored, .cuechange, .durationchange, .emptied, .ended, .@"error", .invalid, .load, .loadeddata, .loadedmetadata, .loadstart, .pause, .play, .playing, .progress, .ratechange, .resize, .scrollend, .seeked, .seeking, .selectionchange, .stalled, .@"suspend", .timeupdate, .toggle, .volumechange, .waiting => false,
             else => true,
         };
     }
 
     pub fn isPassive(self: EventType) bool {
         return switch (self) {
-            .touchstart, .touchmove, .touchend, .touchcancel, .scroll, .scrollend
-            => true,
+            .touchstart, .touchmove, .touchend, .touchcancel, .scroll, .scrollend => true,
             else => false,
         };
     }

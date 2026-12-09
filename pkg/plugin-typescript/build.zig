@@ -3,7 +3,7 @@ const plugin_system = @import("plugin_system");
 const util = @import("src/util.zig");
 const host_tsc = @import("src/host_tsc.zig");
 
-pub const BuildConfig = @import("src/TypescriptBuildConfig.zig");
+pub const BuildConfig = @import("src/BuildConfig.zig");
 
 pub const Build = struct {
     name: ?[]const u8 = null,

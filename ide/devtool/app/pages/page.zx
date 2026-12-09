@@ -16,12 +16,12 @@ const Component = data.Component;
 const StateItem = data.StateItem;
 const is_browser_mode = options.platform == .development;
 
-pub fn ComponentSearchInput(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn ComponentSearchInput(allocator: zx.Allocator) zx.Component {
     return (
-        <div @allocator={ctx.allocator} class="search-input-wrapper">
-            {icons.Search(ctx.allocator)}
+        <div @{allocator} class="search-input-wrapper">
+            {icons.Search(allocator)}
             <input
-                @allocator={ctx.allocator}
+                @{allocator}
                 oninput={handleComponentSearchInput}
                 type="text"
                 placeholder="Search elements…"
@@ -32,17 +32,17 @@ pub fn ComponentSearchInput(ctx: *zx.ComponentContext(struct {})) zx.Component {
 }
 
 /// Route path selector for standalone browser DevTools (not Chrome/Firefox panels).
-pub fn RoutePathSelector(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn RoutePathSelector(allocator: zx.Allocator) ?zx.Component {
     if (comptime !is_browser_mode) return null;
     if (comptime zx.platform.isServer()) return null;
 
-    routes_store.ensureFetched(ctx.allocator);
+    routes_store.ensureFetched(allocator);
     _ = data.loadSettings();
     const current = data.current_path;
 
     return (
         <select
-            @allocator={ctx.allocator}
+            @{allocator}
             class="route-path-select"
             onchange={handleRoutePathChange}
             title="Inspect components for route"
@@ -69,24 +69,24 @@ pub fn handleRoutePathChange(ctx: zx.client.Event) void {
     }
 }
 
-pub fn ComponentTree(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn ComponentTree(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
-    store.ensureFetched(ctx.allocator);
+    store.ensureFetched(allocator);
     _ = data.loadSettings();
 
     if (connection.isUnavailable()) {
-        return ConnectionFallback.Fallback(ctx.allocator);
+        return ConnectionFallback.Fallback(allocator);
     }
 
     const sel = store.selected_component;
-    const display_components = tree.filterNativeElements(ctx.allocator, store.components);
+    const display_components = tree.filterNativeElements(allocator, store.components);
     return (
-        <div @allocator={ctx.allocator} class="component-tree">
+        <div @{allocator} class="component-tree">
             <div class="component-list">
                 {for (display_components) |comp| (
                     <ComponentItem
-                        allocator={ctx.allocator}
+                        allocator={allocator}
                         id={comp.id}
                         name={comp.name}
                         has_children={comp.has_children}
@@ -104,37 +104,37 @@ pub fn ComponentTree(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     );
 }
 
-pub fn ComponentState(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn ComponentState(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
-    store.ensureFetched(ctx.allocator);
+    store.ensureFetched(allocator);
     const maybe_component = tree.findComponentById(store.components, store.selected_component);
 
     if (maybe_component) |comp| {
         const open_btn = if (comp.source.len > 0) (
-            <button @allocator={ctx.allocator} class="prefs-chip" onclick={handleOpenInEditor}>Open</button>
+            <button @{allocator} class="prefs-chip" onclick={handleOpenInEditor}>Open</button>
         ) else (
-            <span @allocator={ctx.allocator}></span>
+            <span @{allocator}></span>
         );
-        const client_badge = BuiltinBadges(ctx.allocator, comp.badges);
+        const client_badge = BuiltinBadges(allocator, comp.badges);
         if (comp.meta) |metadata| {
             return (
-                <div @allocator={ctx.allocator} class="component-state-wrapper">
+                <div @{allocator} class="component-state-wrapper">
                     <div class="state-inspector-header">
                         <span class="state-title">{comp.name}</span>
                         {client_badge}
                         {open_btn}
                     </div>
-                    <div @allocator={ctx.allocator} class="state-content">
-                        <StateSection allocator={ctx.allocator} title="props" items={metadata.prop_items} />
-                        <StateSection allocator={ctx.allocator} title="states" items={metadata.signal_items} />
-                        <StateSection allocator={ctx.allocator} title="actions" items={metadata.action_items} />
+                    <div @{allocator} class="state-content">
+                        <StateSection allocator={allocator} title="props" items={metadata.prop_items} />
+                        <StateSection allocator={allocator} title="states" items={metadata.signal_items} />
+                        <StateSection allocator={allocator} title="actions" items={metadata.action_items} />
                     </div>
                 </div>
             );
         }
         return (
-            <div @allocator={ctx.allocator} class="component-state-wrapper">
+            <div @{allocator} class="component-state-wrapper">
                 <div class="state-inspector-header">
                     <span class="state-title">{comp.name}</span>
                     {client_badge}
@@ -146,7 +146,7 @@ pub fn ComponentState(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     }
 
     return (
-        <div @allocator={ctx.allocator} class="component-state-wrapper">
+        <div @{allocator} class="component-state-wrapper">
             <div class="state-content"></div>
         </div>
     );
@@ -162,11 +162,11 @@ pub fn handleStateFilterInput(ctx: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn ComponentStateFilter(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn ComponentStateFilter(allocator: zx.Allocator) zx.Component {
     return (
-        <div @allocator={ctx.allocator} class="filter-wrapper">
+        <div @{allocator} class="filter-wrapper">
             <input
-                @allocator={ctx.allocator}
+                @{allocator}
                 oninput={handleStateFilterInput}
                 type="text"
                 placeholder="Filter props…"
@@ -197,18 +197,18 @@ pub fn handleOpenInEditor(_: zx.client.Event) void {
     if (comp.source.len > 0) panel.openInEditor(comp.source, comp.line);
 }
 
-pub fn PickButton(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn PickButton(allocator: zx.Allocator) zx.Component {
     const active = panel.picking;
     return (
         <button
-            @allocator={ctx.allocator}
+            @{allocator}
             onclick={handlePick}
             class={if (active) "native-toggle-btn picker-btn picker-btn-active" else "native-toggle-btn picker-btn"}
             title="Select an element in the page to inspect"
             aria-label="Pick an element in the page"
             aria-pressed={if (active) "true" else "false"}
         >
-            {icons.Inspect(ctx.allocator)}
+            {icons.Inspect(allocator)}
         </button>
     );
 }
@@ -217,18 +217,18 @@ pub fn handlePick(_: zx.client.Event) void {
     panel.togglePick();
 }
 
-pub fn NativeToggle(ctx: *zx.ComponentContext(struct {})) zx.Component {
+pub fn NativeToggle(allocator: zx.Allocator) zx.Component {
     const collapsed = data.tree_collapsed;
     const btn_class = if (collapsed) "native-toggle-btn native-toggle-btn-off" else "native-toggle-btn native-toggle-btn-on";
     return (
         <button
-            @allocator={ctx.allocator}
+            @{allocator}
             onclick={handleToggleNative}
             class={btn_class}
             title={if (collapsed) "Expand all" else "Collapse all"}
             aria-pressed={if (collapsed) "false" else "true"}
         >
-            {icons.Code(ctx.allocator)}
+            {icons.Code(allocator)}
         </button>
     );
 }
@@ -238,9 +238,9 @@ pub fn handleToggleNative(_: zx.client.Event) void {
     zx.client.rerender();
 }
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena} class="devtools-container">
+        <div @allocator={page.arena} class="devtools-container">
             <div class="tree-pane">
                 <div class="search-box">
                     <div class="search-wrapper">
@@ -281,13 +281,13 @@ const ComponentItemProps = struct {
 fn BuiltinBadges(allocator: zx.Allocator, badges: []const []const u8) zx.Component {
     if (badges.len == 0) {
         return (
-            <span @allocator={allocator}></span>
+            <span @{allocator}></span>
         );
     }
     var zx_ctx = zx.x.allocInit(allocator, .{});
     const children = allocator.alloc(zx.Component, badges.len) catch {
         return (
-            <span @allocator={allocator}></span>
+            <span @{allocator}></span>
         );
     };
     for (badges, 0..) |b, i| {
@@ -322,7 +322,7 @@ fn ComponentItem(allocator: zx.Allocator, props: ComponentItemProps) zx.Componen
 
     if (!props.has_children) {
         return (
-            <div @allocator={allocator} class={group_class}>
+            <div @{allocator} class={group_class}>
                 <div class={item_class} style={style_str}>
                     <button id={node_id} value={props.id} onclick={handleComponentClick} onmouseenter={handleComponentHover} onmouseleave={handleComponentUnhover} class="component-select-btn-leaf">
                         <span class="tree-arrow-spacer"></span>
@@ -338,7 +338,7 @@ fn ComponentItem(allocator: zx.Allocator, props: ComponentItemProps) zx.Componen
 
     const toggle_checked = !data.tree_collapsed;
     return (
-        <div @allocator={allocator} class={group_class}>
+        <div @{allocator} class={group_class}>
             <input type="checkbox" id={dom_id} class="component-toggle" checked={toggle_checked} />
             <div class={item_class} style={style_str}>
                 <label for={dom_id} class="component-toggle-label">
@@ -376,7 +376,7 @@ fn StateSection(allocator: zx.Allocator, props: struct { title: []const u8, item
     if (props.items.len == 0) return null;
     const id = allocator.print("state-section-{s}", .{props.title}) catch "";
     return (
-        <div @allocator={allocator} class="state-section">
+        <div @{allocator} class="state-section">
             <input type="checkbox" id={id} class="state-toggle" checked />
             <label for={id} class="section-header">
                 <span class="section-arrow">{icons.ChevronRight(allocator)}</span>
@@ -406,7 +406,7 @@ fn StateItemRow(allocator: zx.Allocator, props: struct { item: StateItem, depth:
     const multiline = format.isMultilineStringValue(item.value);
     const display_value = if (multiline) format.decodeJsonString(allocator, item.value) else item.value;
     return (
-        <div @allocator={allocator} class={group_class} style={style_str}>
+        <div @{allocator} class={group_class} style={style_str}>
             {if (has_children) (
                 <>
                     <input type="checkbox" id={id} class="state-row-toggle" />

@@ -1,9 +1,9 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
-    const bench_state = handler.handleRequest(ctx);
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
+    const bench_state = handler.handleRequest(page);
 
     return (
-        <main @allocator={allocator}>
+        <main @{allocator}>
             <div id="main">
                 <div class="controls">
                     <div class="jumbotron">

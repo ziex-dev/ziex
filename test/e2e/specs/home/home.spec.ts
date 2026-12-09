@@ -24,6 +24,20 @@ async function canvasHash(page: Page, feature: string) {
 }
 
 test.describe('landing page', () => {
+  test('control flow tabs cover if, for and while', async ({ page }) => {
+    await page.goto('/');
+    const tabs = page.locator('#control-flow-tabs');
+    const cases: [string, string][] = [
+      ['If', 'if (props.is_admin)'],
+      ['For', 'for (props.items)'],
+      ['While', 'while ('],
+    ];
+    for (const [name, code] of cases) {
+      await tabs.getByRole('radio', { name, exact: true }).check({ force: true });
+      await expect(tabs.locator('.code-example-panel:visible')).toContainText(code);
+    }
+  });
+
   test.skip('feature canvases draw and animate', async ({ page }) => {
     await page.goto('/');
     await waitForIslands(page);

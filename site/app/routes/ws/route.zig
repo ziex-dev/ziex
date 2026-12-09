@@ -3,14 +3,14 @@ const SocketData = struct {
 };
 
 /// HTTP GET handler - upgrades the connection to WebSocket
-pub fn GET(ctx: zx.RouteContext) !void {
-    try ctx.socket.upgrade(SocketData{
+pub fn GET(route: zx.Route) !void {
+    try route.socket.upgrade(SocketData{
         .user_id = 123,
     });
 }
 
 /// Called for each message received from the client
-pub fn Socket(ctx: zx.SocketContext(SocketData)) !void {
+pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
     try ctx.socket.send(.{ .text = try ctx.fmt(
         "Echo: {s} (user_id: {d}, type: {s})",
         .{ ctx.message.bytes(), ctx.data.user_id, @tagName(ctx.message) },
@@ -18,7 +18,7 @@ pub fn Socket(ctx: zx.SocketContext(SocketData)) !void {
 }
 
 /// Optional: Called once when the WebSocket connection opens
-pub fn SocketOpen(ctx: zx.SocketOpenContext(SocketData)) !void {
+pub fn SocketOpen(ctx: zx.SocketOpen(SocketData)) !void {
     try ctx.socket.send(.{ .text = try ctx.fmt(
         "Welcome! user_id: {d}",
         .{ctx.data.user_id},
@@ -26,7 +26,7 @@ pub fn SocketOpen(ctx: zx.SocketOpenContext(SocketData)) !void {
 }
 
 /// Optional: Called once when the WebSocket connection closes
-pub fn SocketClose(ctx: zx.SocketCloseContext(SocketData)) void {
+pub fn SocketClose(ctx: zx.SocketClose(SocketData)) void {
     std.log.info("WebSocket closed for user_id: {d}", .{ctx.data.user_id});
 }
 

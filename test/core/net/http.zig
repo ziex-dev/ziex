@@ -399,7 +399,7 @@ test "ctx > fetch uses the request arena" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    const ctx = zx.RouteContext.init(
+    const ctx = zx.Route.init(
         zx.server.Request.init(.{ .arena = arena }),
         zx.server.Response.init(.{ .arena = arena }),
         gpa,
@@ -433,12 +433,6 @@ test "io > default is shared and usable" {
     var bytes: [32]u8 = @splat(0);
     io_a.random(&bytes);
     try std.testing.expect(!std.mem.allEqual(u8, &bytes, 0));
-}
-
-test "io > component context gets the default io" {
-    const Ctx = zx.ComponentContext(void);
-    try std.testing.expect(@FieldType(Ctx, "io") == std.Io);
-    try std.testing.expect(@hasDecl(Ctx, "fetch") and @hasDecl(Ctx, "fetchThen"));
 }
 
 // --- Streaming bodies --- //

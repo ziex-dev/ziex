@@ -11,7 +11,7 @@ const routing = @import("../core/App/Router/routing.zig");
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
 
-pub const SerilizableAppMeta = struct {
+pub const AppMeta = struct {
     pub const Opts = struct {
         rendering: ?[]const u8 = null,
         caching_ttl_s: ?i64 = null,
@@ -44,10 +44,10 @@ pub const SerilizableAppMeta = struct {
     };
 
     routes: []const Route,
-    config: SerilizableAppMeta.Config,
+    config: AppMeta.Config,
     version: []const u8,
 
-    pub fn init(allocator: std.mem.Allocator, meta: *ServerApp, config: AppConfig.ServerConfig) !SerilizableAppMeta {
+    pub fn init(allocator: std.mem.Allocator, meta: *ServerApp, config: AppConfig.ServerConfig) !AppMeta {
         var routes = try allocator.alloc(Route, meta.routes.len);
 
         for (meta.routes, 0..) |route, i| {
@@ -73,16 +73,16 @@ pub const SerilizableAppMeta = struct {
 
         const version = try allocator.dupe(u8, zx.info.version);
 
-        return SerilizableAppMeta{
+        return AppMeta{
             .routes = routes,
-            .config = SerilizableAppMeta.Config{
+            .config = AppMeta.Config{
                 .server = config,
             },
             .version = version,
         };
     }
 
-    pub fn deinit(self: *SerilizableAppMeta, allocator: std.mem.Allocator) void {
+    pub fn deinit(self: *AppMeta, allocator: std.mem.Allocator) void {
         for (self.routes) |route| {
             allocator.free(route.path);
             allocator.free(route.methods);
@@ -91,10 +91,10 @@ pub const SerilizableAppMeta = struct {
         allocator.free(self.version);
     }
 
-    pub fn serializeRoutes(self: SerilizableAppMeta, writer: anytype) !void {
+    pub fn serializeRoutes(self: AppMeta, writer: anytype) !void {
         try zx.util.zxon.serialize(self.routes, writer, .{});
     }
-    pub fn serializeInfo(self: SerilizableAppMeta, writer: anytype) !void {
+    pub fn serializeInfo(self: AppMeta, writer: anytype) !void {
         const Info = struct {
             version: []const u8,
             route_count: usize,
@@ -120,15 +120,15 @@ pub const SerilizableAppMeta = struct {
         return .{ ttl_s, key };
     }
 
-    /// Name of the matching `zx.PageOptions.Rendering` preset, or "custom".
-    fn renderingName(r: zx.PageOptions.Rendering) []const u8 {
+    /// Name of the matching `zx.Page.Options.Rendering` preset, or "custom".
+    fn renderingName(r: zx.Page.Options.Rendering) []const u8 {
         inline for (.{ "default", "prerendered", "request", "streamed" }) |name| {
-            if (std.meta.eql(r, @field(zx.PageOptions.Rendering, name))) return name;
+            if (std.meta.eql(r, @field(zx.Page.Options.Rendering, name))) return name;
         }
         return "custom";
     }
 
-    fn renderingOpts(o: *Opts, rendering: ?zx.PageOptions.Rendering) void {
+    fn renderingOpts(o: *Opts, rendering: ?zx.Page.Options.Rendering) void {
         const r = rendering orelse return;
         o.rendering = renderingName(r);
         o.prerender = r.prerender;
@@ -136,7 +136,7 @@ pub const SerilizableAppMeta = struct {
         o.stream = r.stream;
     }
 
-    fn serializePageOpts(allocator: std.mem.Allocator, opts: ?zx.PageOptions) !?Opts {
+    fn serializePageOpts(allocator: std.mem.Allocator, opts: ?zx.Page.Options) !?Opts {
         const o = opts orelse return null;
         const ttl_s, const key = try serializeCaching(allocator, o.caching);
         var out = Opts{ .caching_ttl_s = ttl_s, .caching_key = key, .has_static = o.static != null };
@@ -144,7 +144,7 @@ pub const SerilizableAppMeta = struct {
         return out;
     }
 
-    fn serializeRouteOpts(allocator: std.mem.Allocator, opts: ?zx.RouteOptions) !?Opts {
+    fn serializeRouteOpts(allocator: std.mem.Allocator, opts: ?zx.Route.Options) !?Opts {
         const o = opts orelse return null;
         const ttl_s, const key = try serializeCaching(allocator, o.caching);
         var out = Opts{ .caching_ttl_s = ttl_s, .caching_key = key, .has_static = o.static != null };
@@ -152,7 +152,7 @@ pub const SerilizableAppMeta = struct {
         return out;
     }
 
-    fn serializeLayoutOpts(allocator: std.mem.Allocator, opts: ?zx.LayoutOptions) !?Opts {
+    fn serializeLayoutOpts(allocator: std.mem.Allocator, opts: ?zx.Layout.Options) !?Opts {
         const o = opts orelse return null;
         const ttl_s, const key = try serializeCaching(allocator, o.caching);
         var out = Opts{ .caching_ttl_s = ttl_s, .caching_key = key };
@@ -200,6 +200,18 @@ fn getOptions(comptime T: type, comptime R: type) ?R {
     return if (@hasDecl(T, "options")) T.options else null;
 }
 
+// A not-found page takes `zx.Page.Options`, but only `caching` applies to it.
+fn notFoundOptions(comptime path: []const u8, comptime T: type) ?zx.Page.Options {
+    const o = getOptions(T, zx.Page.Options) orelse return null;
+    const defaults: zx.Page.Options = .{};
+    for (@typeInfo(zx.Page.Options).@"struct".field_names) |name| {
+        if (comptime std.mem.eql(u8, name, "caching")) continue;
+        if (!std.meta.eql(@field(o, name), @field(defaults, name)))
+            @compileError(path ++ "/notfound.zx: `options." ++ name ++ "` has no effect on a not-found page; only `caching` applies");
+    }
+    return o;
+}
+
 pub const ServerApp = struct {
     pub const StdInput = struct {
         const Header = struct {
@@ -213,7 +225,7 @@ pub const ServerApp = struct {
     };
 
     /// Route handler function type for API routes
-    pub const RouteHandler = *const fn (ctx: zx.RouteContext, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!void;
+    pub const RouteHandler = *const fn (ctx: zx.Route, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!void;
 
     /// Socket message handler function type for WebSocket connections
     /// Called for each message received from the client
@@ -292,7 +304,7 @@ pub const ServerApp = struct {
             const page_methods = if (@hasDecl(P, "options") and @hasField(@TypeOf(P.options), "methods"))
                 P.options.methods
             else
-                &[_]zx.PageOptions.Method{.GET};
+                &[_]zx.Page.Options.Method{.GET};
 
             // Check for specific method conflicts
             inline for (page_methods) |method| {
@@ -363,11 +375,11 @@ pub const ServerApp = struct {
     }
 
     /// Wrapper to allow socket message handlers to return void or !void
-    /// Supports `SocketContext(T)` for any upgrade data type (`void` for none)
+    /// Supports `SocketMessage(T)` for any upgrade data type (`void` for none)
     fn wrapSocket(comptime socketFn: anytype) SocketHandler {
-        const FnInfo = @typeInfo(@TypeOf(socketFn)).@"fn";
-        const R = FnInfo.return_type.?;
-        const CtxType = FnInfo.param_types[0].?;
+        const fn_info = @typeInfo(@TypeOf(socketFn)).@"fn";
+        const R = fn_info.return_type.?;
+        const CtxType = fn_info.param_types[0].?;
         const DataType = @TypeOf(@as(CtxType, undefined).data);
 
         return struct {
@@ -400,9 +412,9 @@ pub const ServerApp = struct {
 
     /// Wrapper for SocketOpen handlers
     fn wrapSocketOpen(comptime socketOpenFn: anytype) SocketOpenHandler {
-        const FnInfo = @typeInfo(@TypeOf(socketOpenFn)).@"fn";
-        const R = FnInfo.return_type.?;
-        const CtxType = FnInfo.param_types[0].?;
+        const fn_info = @typeInfo(@TypeOf(socketOpenFn)).@"fn";
+        const R = fn_info.return_type.?;
+        const CtxType = fn_info.param_types[0].?;
         const DataType = @TypeOf(@as(CtxType, undefined).data);
 
         return struct {
@@ -503,26 +515,26 @@ pub const ServerApp = struct {
     }
 
     /// Wrapper to allow routes to return void or !void.
-    /// Route function shape: `(ctx: zx.RouteContext, app?: App, state?: State)` - positional.
+    /// Route function shape: `(ctx: zx.Route, app?: App, state?: State)` - positional.
     fn wrapRoute(comptime routeFn: anytype) RouteHandler {
-        const FnInfo = @typeInfo(@TypeOf(routeFn)).@"fn";
-        const R = FnInfo.return_type.?;
-        const n_params = FnInfo.param_types.len;
+        const fn_info = @typeInfo(@TypeOf(routeFn)).@"fn";
+        const R = fn_info.return_type.?;
+        const n_params = fn_info.param_types.len;
 
         return struct {
-            fn wrapper(ctx: zx.RouteContext, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!void {
+            fn wrapper(ctx: zx.Route, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!void {
                 if (n_params == 1) {
                     if (R == void) routeFn(ctx) else try routeFn(ctx);
                     return;
                 }
                 if (n_params == 2) {
-                    const app_with_ctx = injectApp(FnInfo.params[1].type.?, app_ptr);
+                    const app_with_ctx = injectApp(fn_info.params[1].type.?, app_ptr);
                     if (R == void) routeFn(ctx, app_with_ctx) else try routeFn(ctx, app_with_ctx);
                     return;
                 }
                 if (n_params == 3) {
-                    const app_with_ctx = injectApp(FnInfo.param_types[1].?, app_ptr);
-                    const state = injectState(FnInfo.param_types[2].?, state_ptr);
+                    const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
+                    const state = injectState(fn_info.param_types[2].?, state_ptr);
                     if (R == void) routeFn(ctx, app_with_ctx, state) else try routeFn(ctx, app_with_ctx, state);
                     return;
                 }
@@ -532,13 +544,13 @@ pub const ServerApp = struct {
     }
 
     /// Proxy handler function type - called before page/route handlers
-    pub const ProxyHandler = zx.ProxyContext.Handler;
+    pub const ProxyHandler = zx.Proxy.Handler;
 
     /// Wrapper to allow proxy handlers to return void or !void
     fn wrapProxy(comptime proxyFn: anytype) ProxyHandler {
         const R = @typeInfo(@TypeOf(proxyFn)).@"fn".return_type.?;
         return struct {
-            fn wrapper(ctx: *zx.ProxyContext) anyerror!void {
+            fn wrapper(ctx: *zx.Proxy) anyerror!void {
                 if (R == void) {
                     proxyFn(ctx);
                 } else {
@@ -573,10 +585,10 @@ pub const ServerApp = struct {
     }
 
     /// Page handler function type
-    pub const PageHandler = *const fn (ctx: zx.PageContext, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component;
+    pub const PageHandler = *const fn (ctx: zx.Page, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component;
 
     /// Layout handler function type
-    pub const LayoutHandler = *const fn (ctx: zx.LayoutContext, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component;
+    pub const LayoutHandler = *const fn (ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component;
 
     /// Comptime function to wrap a page module's Page function.
     /// The app context and state are read from type-erased pointers in ctx and cast to the appropriate types.
@@ -589,7 +601,7 @@ pub const ServerApp = struct {
         const n_params = fn_info.param_types.len;
 
         return struct {
-            fn wrapper(ctx: zx.PageContext, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
+            fn wrapper(ctx: zx.Page, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
                 if (n_params <= 1) return routing.callPage(pageFn, ctx);
                 if (n_params == 2) {
                     const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
@@ -606,7 +618,7 @@ pub const ServerApp = struct {
     }
 
     /// Comptime function to wrap a layout module's Layout function.
-    /// Layout signature (positional): `(ctx: zx.LayoutContext, children: Component, app?, state?)`
+    /// Layout signature (positional): `(ctx: zx.Layout, children: Component, app?, state?)`
     pub fn layout(comptime T: type) LayoutHandler {
         const layoutFn = T.Layout;
         const FnType = @TypeOf(layoutFn);
@@ -614,7 +626,7 @@ pub const ServerApp = struct {
         const n_params = fn_info.param_types.len;
 
         return struct {
-            fn wrapper(ctx: zx.LayoutContext, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component {
+            fn wrapper(ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component {
                 if (n_params <= 2) return routing.callLayout(layoutFn, ctx, component);
                 if (n_params == 3) {
                     const app_with_ctx = injectApp(fn_info.param_types[2].?, app_ptr);
@@ -630,13 +642,13 @@ pub const ServerApp = struct {
         }.wrapper;
     }
 
-    pub fn notfound(comptime T: type) ?*const fn (ctx: zx.NotFoundContext) Component {
+    pub fn notfound(comptime T: type) ?*const fn (page: zx.Page) Component {
         if (@hasDecl(T, "NotFound")) {
             return T.NotFound;
         }
         return null;
     }
-    pub fn @"error"(comptime T: type) ?*const fn (ctx: zx.ErrorContext) Component {
+    pub fn @"error"(comptime T: type) ?*const fn (page: zx.Page, err: anyerror) Component {
         if (@hasDecl(T, "Error")) {
             return T.Error;
         }
@@ -647,14 +659,13 @@ pub const ServerApp = struct {
         path: []const u8,
         page: ?PageHandler = null,
         layout: ?LayoutHandler = null,
-        notfound: ?*const fn (ctx: zx.NotFoundContext) Component = null,
-        @"error": ?*const fn (ctx: zx.ErrorContext) Component = null,
-        page_opts: ?zx.PageOptions = null,
-        layout_opts: ?zx.LayoutOptions = null,
-        notfound_opts: ?zx.NotFoundOptions = null,
-        error_opts: ?zx.ErrorOptions = null,
+        notfound: ?*const fn (page: zx.Page) Component = null,
+        @"error": ?*const fn (page: zx.Page, err: anyerror) Component = null,
+        page_opts: ?zx.Page.Options = null,
+        layout_opts: ?zx.Layout.Options = null,
+        notfound_opts: ?zx.Page.Options = null,
         route: ?RouteHandlers = null,
-        route_opts: ?zx.RouteOptions = null,
+        route_opts: ?zx.Route.Options = null,
         proxy: ?ProxyHandler = null,
         page_proxy: ?ProxyHandler = null,
         route_proxy: ?ProxyHandler = null,
@@ -664,9 +675,9 @@ pub const ServerApp = struct {
         page_proxies: []const ProxyHandler = &.{},
         route_proxies: []const ProxyHandler = &.{},
         /// Effective rendering after layout inheritance (see `resolveRendering`).
-        rendering: zx.PageOptions.Rendering = .default,
+        rendering: zx.Page.Options.Rendering = .default,
         /// Effective navigation after layout inheritance (see `resolveNavigation`).
-        navigation: zx.PageOptions.Navigation = .native,
+        navigation: zx.Page.Options.Navigation = .native,
 
         /// Prefer `page_opts.static` over `route_opts.static` when both are set.
         pub fn staticFn(self: *const Route) ?zx.StaticFn {
@@ -694,7 +705,7 @@ pub const ServerApp = struct {
         /// Run the route's `static` fn and return ZON-ready param sets, or null if unset.
         pub fn resolveStaticParams(self: *const Route, allocator: Allocator, io: std.Io) !?[]const []const zx.StaticParam {
             const static_fn = self.staticFn() orelse return null;
-            var ctx = zx.StaticContext.init(allocator, io);
+            var ctx = zx.Static.init(allocator, io);
             try static_fn(&ctx);
             return try ctx.params.entries.toOwnedSlice(allocator);
         }
@@ -719,11 +730,10 @@ const server_routes = blk: {
             .@"error" = if (route.@"error") |err| ServerApp.@"error"(err) else null,
             .route = if (omit) null else if (route.route) |rt| ServerApp.route(rt, if (route.page) |page| page else null) else null,
 
-            .route_opts = if (route.route) |o| withoutStatic(getOptions(o, zx.RouteOptions), omit) else null,
-            .page_opts = if (route.page) |o| withoutStatic(getOptions(o, zx.PageOptions), omit) else null,
-            .layout_opts = if (route.layout) |o| getOptions(o, zx.LayoutOptions) else null,
-            .notfound_opts = if (route.notfound) |o| getOptions(o, zx.NotFoundOptions) else null,
-            .error_opts = if (route.@"error") |o| getOptions(o, zx.ErrorOptions) else null,
+            .route_opts = if (route.route) |o| withoutStatic(getOptions(o, zx.Route.Options), omit) else null,
+            .page_opts = if (route.page) |o| withoutStatic(getOptions(o, zx.Page.Options), omit) else null,
+            .layout_opts = if (route.layout) |o| getOptions(o, zx.Layout.Options) else null,
+            .notfound_opts = if (route.notfound) |o| notFoundOptions(route.path, o) else null,
 
             .proxy = if (route.proxy) |proxy| ServerApp.proxy(proxy) else null,
             .page_proxy = if (route.proxy) |proxy| ServerApp.pageProxy(proxy) else null,
@@ -740,16 +750,16 @@ const server_routes = blk: {
 };
 
 /// A page's own `navigation`, else the nearest layout's at or above its path, else `.native`.
-fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.PageOptions.Navigation {
+fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.Page.Options.Navigation {
     @setEvalBranchQuota(100_000);
     const page = route.page orelse return .native;
-    if (getOptions(page, zx.PageOptions)) |o| if (o.navigation) |n| return n;
+    if (getOptions(page, zx.Page.Options)) |o| if (o.navigation) |n| return n;
 
-    var best: ?zx.PageOptions.Navigation = null;
+    var best: ?zx.Page.Options.Navigation = null;
     var best_len: usize = 0;
     for (app.routes) |ancestor| {
         const layout = ancestor.layout orelse continue;
-        const lo = getOptions(layout, zx.LayoutOptions) orelse continue;
+        const lo = getOptions(layout, zx.Layout.Options) orelse continue;
         const n = lo.navigation orelse continue;
         if (!isPathAncestor(ancestor.path, path)) continue;
         if (best == null or ancestor.path.len > best_len) {
@@ -778,16 +788,16 @@ fn withoutStatic(opts: anytype, omit: bool) @TypeOf(opts) {
 
 /// A page's own `rendering`, else the nearest layout's at or above its path, else
 /// `.default`. API routes only use their own setting.
-fn resolveRendering(comptime path: []const u8, comptime route: anytype) zx.PageOptions.Rendering {
+fn resolveRendering(comptime path: []const u8, comptime route: anytype) zx.Page.Options.Rendering {
     @setEvalBranchQuota(100_000);
     if (route.page) |page| {
-        if (getOptions(page, zx.PageOptions)) |o| if (o.rendering) |r| return checkRendering(path, r, false);
+        if (getOptions(page, zx.Page.Options)) |o| if (o.rendering) |r| return checkRendering(path, r, false);
 
-        var best: ?zx.PageOptions.Rendering = null;
+        var best: ?zx.Page.Options.Rendering = null;
         var best_len: usize = 0;
         for (app.routes) |ancestor| {
             const layout = ancestor.layout orelse continue;
-            const lo = getOptions(layout, zx.LayoutOptions) orelse continue;
+            const lo = getOptions(layout, zx.Layout.Options) orelse continue;
             const r = lo.rendering orelse continue;
             if (!isPathAncestor(ancestor.path, path)) continue;
             if (best == null or ancestor.path.len > best_len) {
@@ -798,12 +808,12 @@ fn resolveRendering(comptime path: []const u8, comptime route: anytype) zx.PageO
         if (best) |r| return checkRendering(path, r, false);
     }
     if (route.route) |rt| {
-        if (getOptions(rt, zx.RouteOptions)) |o| if (o.rendering) |r| return checkRendering(path, r, true);
+        if (getOptions(rt, zx.Route.Options)) |o| if (o.rendering) |r| return checkRendering(path, r, true);
     }
     return .default;
 }
 
-fn checkRendering(comptime path: []const u8, comptime r: zx.PageOptions.Rendering, comptime is_api: bool) zx.PageOptions.Rendering {
+fn checkRendering(comptime path: []const u8, comptime r: zx.Page.Options.Rendering, comptime is_api: bool) zx.Page.Options.Rendering {
     if (r.prerender and r.dynamic) @compileError(path ++ ": rendering cannot set both `prerender` and `dynamic`");
     if (is_api and r.stream) @compileError(path ++ ": `stream` only applies to pages, not route.zig");
     return r;

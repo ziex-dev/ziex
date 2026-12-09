@@ -1,6 +1,6 @@
-pub fn AboutSection(allocator: zx.Allocator) zx.Component {
+pub fn AboutSection() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <h1>About</h1>
             <p>Hello there.<br />How are you?</p>
             <Card />
@@ -8,9 +8,9 @@ pub fn AboutSection(allocator: zx.Allocator) zx.Component {
     );
 }
 
-fn Card(allocator: zx.Allocator) zx.Component {
+fn Card() zx.Component {
     return (
-        <div @allocator={allocator} class="card">
+        <div class="card">
             <h2>User Profile</h2>
             <p>Welcome to the card component!</p>
         </div>

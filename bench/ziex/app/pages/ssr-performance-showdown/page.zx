@@ -1,7 +1,7 @@
 const zx = @import("zx");
 const std = @import("std");
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     const wrapper_width: f32 = 960.0;
     const wrapper_height: f32 = 720.0;
     const cell_size: f32 = 10.0;
@@ -19,14 +19,14 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
         const x = center_x + std.math.cos(angle) * radius;
         const y = center_y + std.math.sin(angle) * radius;
         if (x >= 0.0 and x <= wrapper_width - cell_size and y >= 0.0 and y <= wrapper_height - cell_size) {
-            tiles.append(ctx.arena, .{ .x = x, .y = y }) catch {};
+            tiles.append(page.arena, .{ .x = x, .y = y }) catch {};
         }
         angle += 0.2;
         radius += step * 0.015;
     }
 
     return (
-        <fragment @allocator={ctx.arena}>
+        <fragment @allocator={page.arena}>
             <style>
                 {
                 \\body {
@@ -54,7 +54,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
             <div id="root">
                 <div id="wrapper">
                     {for (tiles.items) |tile| (
-                        <div class="tile" style={ctx.fmt("left: {d:.2}px; top: {d:.2}px", .{tile.x, tile.y}) catch ""}></div>
+                        <div class="tile" style={page.fmt("left: {d:.2}px; top: {d:.2}px", .{tile.x, tile.y}) catch ""}></div>
                     )}
                 </div>
             </div>

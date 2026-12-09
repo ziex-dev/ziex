@@ -577,11 +577,11 @@ test "visibility > @client component must be pub" {
         \\pub fn Page(a: zx.Allocator) zx.Component {
         \\    return (<div @allocator={a}><Counter @client /><Label @client /></div>);
         \\}
-        \\fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
-        \\    return (<p @allocator={ctx.allocator}>0</p>);
+        \\fn Counter(allocator: zx.Allocator) zx.Component {
+        \\    return (<p @allocator={allocator}>0</p>);
         \\}
-        \\pub fn Label(ctx: *zx.ComponentContext(void)) zx.Component {
-        \\    return (<p @allocator={ctx.allocator}>x</p>);
+        \\pub fn Label(allocator: zx.Allocator) zx.Component {
+        \\    return (<p @allocator={allocator}>x</p>);
         \\}
         \\const zx = @import("zx");
     );
@@ -594,22 +594,22 @@ test "visibility > @client component must be pub" {
 test "visibility > bound server handlers must be pub" {
     const allocator = std.testing.allocator;
     var diags = try validateSource(allocator,
-        \\pub fn Page(ctx: *zx.ComponentContext(void)) zx.Component {
+        \\pub fn Page(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         \\    return (
-        \\        <div @allocator={ctx.allocator}>
-        \\            <button onclick={ctx.bind(onSave)}>a</button>
-        \\            <button onclick={ctx.bind(&onSave)}>b</button>
-        \\            <button onclick={ctx.sbind(onInc, .{})}>c</button>
-        \\            <form action={ctx.action(onSubmit, .{})}></form>
-        \\            <form action={ctx.bind(onTyped)}></form>
-        \\            <button onclick={ctx.bind(onPub)}>d</button>
+        \\        <div @allocator={allocator}>
+        \\            <button onclick={hooks.bind(onSave)}>a</button>
+        \\            <button onclick={hooks.bind(&onSave)}>b</button>
+        \\            <button onclick={hooks.sbind(onInc, .{})}>c</button>
+        \\            <form action={hooks.action(onSubmit, .{})}></form>
+        \\            <form action={hooks.bind(onTyped)}></form>
+        \\            <button onclick={hooks.bind(onPub)}>d</button>
         \\        </div>
         \\    );
         \\}
         \\fn onSave(_: *zx.server.Event) void {}
         \\fn onInc(_: *Event.Stateful) void {}
         \\fn onSubmit(_: *zx.server.Action.Stateful) void {}
-        \\fn onTyped(_: Input, _: *zx.StateContext) void {}
+        \\fn onTyped(_: Input, _: *zx.StateReply) void {}
         \\pub fn onPub(_: *zx.server.Event) void {}
         \\const Input = struct { name: []const u8 };
         \\const Event = zx.server.Event;
@@ -654,11 +654,11 @@ test "visibility > direct action attribute" {
 test "visibility > client handlers may stay private" {
     const allocator = std.testing.allocator;
     var diags = try validateSource(allocator,
-        \\pub fn Page(ctx: *zx.ComponentContext(void)) zx.Component {
+        \\pub fn Page(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         \\    return (
-        \\        <div @allocator={ctx.allocator}>
-        \\            <button onclick={ctx.bind(onClick)}>a</button>
-        \\            <form action={ctx.bind(onForm)}></form>
+        \\        <div @allocator={allocator}>
+        \\            <button onclick={hooks.bind(onClick)}>a</button>
+        \\            <form action={hooks.bind(onForm)}></form>
         \\            <input oninput={onInput} />
         \\        </div>
         \\    );

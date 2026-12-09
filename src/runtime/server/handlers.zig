@@ -14,7 +14,7 @@ const app = @import("app");
 
 const Action = zx.server.Action;
 const Event = zx.server.Event;
-const StateContext = zx.StateContext;
+const StateReply = zx.StateReply;
 const ClientAction = zx.client.Action;
 const ClientEvent = zx.client.Event;
 const File = @import("../core/http/File.zig");
@@ -96,7 +96,7 @@ fn kindOf(comptime F: type) ?Kind {
     const arg = params[0] orelse return null;
 
     if (params.len == 2) {
-        if (params[1] != *StateContext) return null;
+        if (params[1] != *StateReply) return null;
         return if (arg == Action or isFormData(arg)) .action else null;
     }
     if (arg == *Action or arg == Action or arg == *Action.Stateful) return .action;
@@ -184,7 +184,7 @@ pub fn actionFn(comptime handler: anytype) ActionFn {
 
     if (params.len == 2) return &struct {
         fn w(ctx: *Action) void {
-            const sc = StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            const sc = StateReply.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
             ctx.dispatch.states = sc;
             if (comptime arg == Action) h(ctx.*, sc) else h(ctx.data(arg), sc);
         }
@@ -197,7 +197,7 @@ pub fn actionFn(comptime handler: anytype) ActionFn {
     }.w;
     if (arg == *Action.Stateful) return &struct {
         fn w(ctx: *Action) void {
-            const sc = StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            const sc = StateReply.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
             ctx.dispatch.states = sc;
             var sf = Action.Stateful{ .inner = ctx };
             h(&sf);
@@ -223,7 +223,7 @@ pub fn eventFn(comptime handler: anytype) EventFn {
     }.w;
     return &struct {
         fn w(ctx: *Event) void {
-            const sc = StateContext.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
+            const sc = StateReply.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
             ctx.dispatch.states = sc;
             var sf = Event.Stateful{ .inner = ctx };
             h(&sf);

@@ -1,9 +1,9 @@
 // site/pages/user/[id]/page.zx
-pub fn UserProfile(ctx: zx.PageContext) zx.Component {
-    const user_id = ctx.request.params.get("id") orelse "unknown";
+pub fn UserProfile(page: zx.Page) zx.Component {
+    const user_id = page.request.params.get("id") orelse "unknown";
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h1>User Profile</h1>
             <p>User ID: {user_id}</p>
         </main>

@@ -4,17 +4,17 @@ const clients_to_wait_for: u32 = 32;
 
 var remaining_clients = std.atomic.Value(u32).init(clients_to_wait_for);
 
-pub fn GET(ctx: zx.RouteContext) !void {
+pub fn GET(route: zx.Route) !void {
     const current = remaining_clients.load(.monotonic);
-    const name = ctx.request.query.get("name") orelse
-        (ctx.arena.print("Client #{d}", .{clients_to_wait_for - current}) catch "Client");
+    const name = route.request.query.get("name") orelse
+        (route.arena.print("Client #{d}", .{clients_to_wait_for - current}) catch "Client");
 
-    try ctx.socket.upgrade(SocketData{
+    try route.socket.upgrade(SocketData{
         .name = name,
     });
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpenContext(SocketData)) !void {
+pub fn SocketOpen(ctx: zx.SocketOpen(SocketData)) !void {
     ctx.socket.configure(.{ .publish_to_self = true });
     ctx.socket.subscribe(room_topic);
 
@@ -30,7 +30,7 @@ pub fn SocketOpen(ctx: zx.SocketOpenContext(SocketData)) !void {
     }
 }
 
-pub fn Socket(ctx: zx.SocketContext(SocketData)) !void {
+pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
     var buf: [4096]u8 = undefined;
     const out = std.mem.print(&buf, "{s}: {s}", .{ ctx.data.name, ctx.message.bytes() }) catch {
         const allocated = try ctx.fmt("{s}: {s}", .{ ctx.data.name, ctx.message.bytes() });
@@ -40,7 +40,7 @@ pub fn Socket(ctx: zx.SocketContext(SocketData)) !void {
     _ = ctx.socket.publish(room_topic, out);
 }
 
-pub fn SocketClose(ctx: zx.SocketCloseContext(SocketData)) void {
+pub fn SocketClose(ctx: zx.SocketClose(SocketData)) void {
     _ = ctx;
     _ = remaining_clients.fetchAdd(1, .monotonic);
 }

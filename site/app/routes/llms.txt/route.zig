@@ -1,5 +1,5 @@
-pub fn GET(ctx: zx.RouteContext) !void {
-    var aw: std.Io.Writer.Allocating = .init(ctx.arena);
+pub fn GET(route: zx.Route) !void {
+    var aw: std.Io.Writer.Allocating = .init(route.arena);
     var w = &aw.writer;
 
     const home = zx.info.homepage;
@@ -15,7 +15,7 @@ pub fn GET(ctx: zx.RouteContext) !void {
         \\Important notes:
         \\
         \\- ZX is stricter than HTML: all tags must be closed (including self-closing tags like `<br />`)
-        \\- Components and pages receive an allocator (usually `ctx.arena` for request-scoped allocations)
+        \\- Components and pages receive an allocator (usually `route.arena` for request-scoped allocations)
         \\- File-system routing maps `pages/` and `routes/` to URLs; dynamic segments use `[param]` folders
         \\
         \\## Docs
@@ -43,9 +43,9 @@ pub fn GET(ctx: zx.RouteContext) !void {
         \\
     , .{ home, home });
 
-    ctx.response.setContentType(.@"text/plain");
-    ctx.response.headers.set("Content-Type", "text/plain; charset=utf-8");
-    ctx.response.text(aw.written());
+    route.response.setContentType(.@"text/plain");
+    route.response.headers.set("Content-Type", "text/plain; charset=utf-8");
+    route.response.text(aw.written());
 }
 
 fn writeParsedExamples(w: *std.Io.Writer, source: []const u8) !void {
@@ -133,7 +133,7 @@ fn sectionHeading(title: []const u8) []const u8 {
 
 const examples_source = @embedFile("../../pages/examples/feature_examples.zx");
 
-const options: zx.RouteOptions = .{};
+const options: zx.Route.Options = .{};
 
 const zx = @import("zx");
 const std = @import("std");

@@ -1,6 +1,6 @@
-pub fn ButtonDemo(allocator: zx.Allocator) zx.Component {
+pub fn ButtonDemo() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <Button title="Submit" class="primary" />
             <Button title="Cancel" />
             <Button />
@@ -13,9 +13,9 @@ const ButtonProps = struct {
     class: []const u8 = "btn",
 };
 
-fn Button(allocator: zx.Allocator, props: ButtonProps) zx.Component {
+fn Button(props: ButtonProps) zx.Component {
     return (
-        <button @allocator={allocator} class={props.class}>
+        <button class={props.class}>
             {props.title}
         </button>
     );

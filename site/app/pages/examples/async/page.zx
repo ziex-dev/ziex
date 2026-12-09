@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Timers & Fetch">Timers and fetch requests that update the page when they finish. For sleeping and blocking calls, see <a href="/examples/io">std.Io</a>.</Header>
             <AsyncDemo @client />
         </main>
@@ -14,12 +14,12 @@ var interval: ?Interval = null;
 // An interval keeps its callback registered until cleared.
 const Interval = struct { id: i32, callback: js.Callback };
 
-pub fn AsyncDemo(ctx: *zx.ComponentContext(void)) zx.Component {
-    interval_count = ctx.state(u32, 0);
-    status = ctx.state([]const u8, "Ready");
+pub fn AsyncDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    interval_count = hooks.state(u32, 0);
+    status = hooks.state([]const u8, "Ready");
 
     return (
-        <section @allocator={ctx.allocator}>
+        <section @{allocator}>
             <div class="example-actions">
                 <button onclick={startTimeout}>setTimeout (2s)</button>
                 <button onclick={toggleInterval}>

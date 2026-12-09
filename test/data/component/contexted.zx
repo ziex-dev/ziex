@@ -11,20 +11,20 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-/// Component using ComponentContext (void props, children only)
-pub fn Wrapper(ctx: *zx.ComponentContext(void)) zx.Component {
+/// Component using Instance (void props, children only)
+pub fn Wrapper(allocator: zx.Allocator, children: zx.Component) zx.Component {
     return (
-        <div @allocator={ctx.allocator} class="wrapper">
-            {ctx.children}
+        <div @allocator={allocator} class="wrapper">
+            {children}
         </div>
     );
 }
 
-/// Another component using ComponentContext(void)
-fn Card(ctx: *zx.ComponentContext(void)) zx.Component {
+/// Another component taking children
+fn Card(allocator: zx.Allocator, children: zx.Component) zx.Component {
     return (
-        <article @allocator={ctx.allocator} class="card">
-            {ctx.children}
+        <article @allocator={allocator} class="card">
+            {children}
         </article>
     );
 }

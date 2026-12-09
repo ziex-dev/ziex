@@ -288,7 +288,7 @@ pub const AnimationPlaybackEvent = struct {
     pub const new = impl_AnimationPlaybackEvent.new;
     pub const currentTime = impl_AnimationPlaybackEvent.currentTime;
     pub const timelineTime = impl_AnimationPlaybackEvent.timelineTime;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -895,7 +895,7 @@ pub const AudioProcessingEvent = struct {
     pub const playbackTime = impl_AudioProcessingEvent.playbackTime;
     pub const inputBuffer = impl_AudioProcessingEvent.inputBuffer;
     pub const outputBuffer = impl_AudioProcessingEvent.outputBuffer;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -981,7 +981,7 @@ pub const AudioSinkInfo = struct {
     pub fn object(this: AudioSinkInfo) js.Object {
         return .{ .value = this.h };
     }
-    pub const @"type" = impl_AudioSinkInfo.@"type";
+    pub const @"type" = impl_AudioSinkInfo.type;
 };
 
 /// https://html.spec.whatwg.org/multipage/media.html#audiotrack
@@ -1283,7 +1283,7 @@ pub const BeforeUnloadEvent = struct {
     pub const returnValue = impl_BeforeUnloadEvent.returnValue;
     pub const setReturnValue = impl_BeforeUnloadEvent.@"returnValue=";
     pub const new = impl_Event.new;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -1326,7 +1326,7 @@ pub const BiquadFilterNode = struct {
         return .{ .value = this.h };
     }
     pub const new = impl_BiquadFilterNode.new;
-    pub const @"type" = impl_BiquadFilterNode.@"type";
+    pub const @"type" = impl_BiquadFilterNode.type;
     pub const setType = impl_BiquadFilterNode.@"type=";
     pub const frequency = impl_BiquadFilterNode.frequency;
     pub const detune = impl_BiquadFilterNode.detune;
@@ -1375,7 +1375,7 @@ pub const Blob = struct {
     }
     pub const new = impl_Blob.new;
     pub const size = impl_Blob.size;
-    pub const @"type" = impl_Blob.@"type";
+    pub const @"type" = impl_Blob.type;
     pub const slice = impl_Blob.slice;
     pub const stream = impl_Blob.stream;
     pub const text = impl_Blob.text;
@@ -1404,7 +1404,7 @@ pub const BlobEvent = struct {
     pub const new = impl_BlobEvent.new;
     pub const data = impl_BlobEvent.data;
     pub const timecode = impl_BlobEvent.timecode;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -1483,7 +1483,7 @@ pub const BluetoothAdvertisingEvent = struct {
     pub const rssi = impl_BluetoothAdvertisingEvent.rssi;
     pub const manufacturerData = impl_BluetoothAdvertisingEvent.manufacturerData;
     pub const serviceData = impl_BluetoothAdvertisingEvent.serviceData;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -1814,7 +1814,7 @@ pub const BufferedChangeEvent = struct {
     pub const new = impl_BufferedChangeEvent.new;
     pub const addedRanges = impl_BufferedChangeEvent.addedRanges;
     pub const removedRanges = impl_BufferedChangeEvent.removedRanges;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -2095,7 +2095,7 @@ pub const CSSCustomMediaRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -2130,7 +2130,7 @@ pub const CSSGroupingRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -2248,7 +2248,7 @@ pub const CSSImportRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -2366,7 +2366,7 @@ pub const CSSMarginRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -2408,7 +2408,7 @@ pub const CSSMathClamp = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2442,7 +2442,7 @@ pub const CSSMathInvert = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2476,7 +2476,7 @@ pub const CSSMathMax = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2510,7 +2510,7 @@ pub const CSSMathMin = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2544,7 +2544,7 @@ pub const CSSMathNegate = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2578,7 +2578,7 @@ pub const CSSMathProduct = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2612,7 +2612,7 @@ pub const CSSMathSum = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2644,7 +2644,7 @@ pub const CSSMathValue = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2697,7 +2697,7 @@ pub const CSSNamespaceRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -2754,7 +2754,7 @@ pub const CSSNumericValue = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -2902,7 +2902,7 @@ pub const CSSPageRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -3021,7 +3021,7 @@ pub const CSSRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -3245,7 +3245,7 @@ pub const CSSStyleRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -3283,7 +3283,7 @@ pub const CSSStyleSheet = struct {
     pub const rules = impl_CSSStyleSheet.rules;
     pub const addRule = impl_CSSStyleSheet.addRule;
     pub const removeRule = impl_CSSStyleSheet.removeRule;
-    pub const @"type" = impl_StyleSheet.@"type";
+    pub const @"type" = impl_StyleSheet.type;
     pub const href = impl_StyleSheet.href;
     pub const ownerNode = impl_StyleSheet.ownerNode;
     pub const parentStyleSheet = impl_StyleSheet.parentStyleSheet;
@@ -3420,7 +3420,7 @@ pub const CSSUnitValue = struct {
     pub const equals = impl_CSSNumericValue.equals;
     pub const to = impl_CSSNumericValue.to;
     pub const toSum = impl_CSSNumericValue.toSum;
-    pub const @"type" = impl_CSSNumericValue.@"type";
+    pub const @"type" = impl_CSSNumericValue.type;
     pub const parse = impl_CSSNumericValue.parse;
     pub const parseAll = impl_CSSStyleValue.parseAll;
 };
@@ -3494,7 +3494,7 @@ pub const CSSViewTransitionRule = struct {
     pub const setCssText = impl_CSSRule.@"cssText=";
     pub const parentRule = impl_CSSRule.parentRule;
     pub const parentStyleSheet = impl_CSSRule.parentStyleSheet;
-    pub const @"type" = impl_CSSRule.@"type";
+    pub const @"type" = impl_CSSRule.type;
     pub const STYLE_RULE: u16 = 1;
     pub const CHARSET_RULE: u16 = 2;
     pub const IMPORT_RULE: u16 = 3;
@@ -3984,7 +3984,7 @@ pub const ClipboardChangeEvent = struct {
     pub const new = impl_ClipboardChangeEvent.new;
     pub const types = impl_ClipboardChangeEvent.types;
     pub const changeId = impl_ClipboardChangeEvent.changeId;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -4029,7 +4029,7 @@ pub const ClipboardEvent = struct {
     }
     pub const new = impl_ClipboardEvent.new;
     pub const clipboardData = impl_ClipboardEvent.clipboardData;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -4100,7 +4100,7 @@ pub const CloseEvent = struct {
     pub const wasClean = impl_CloseEvent.wasClean;
     pub const code = impl_CloseEvent.code;
     pub const reason = impl_CloseEvent.reason;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -4172,7 +4172,7 @@ pub const CommandEvent = struct {
     pub const new = impl_CommandEvent.new;
     pub const source = impl_CommandEvent.source;
     pub const command = impl_CommandEvent.command;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -4309,7 +4309,7 @@ pub const CompositionEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -4486,7 +4486,7 @@ pub const Credential = struct {
         return .{ .value = this.h };
     }
     pub const id = impl_Credential.id;
-    pub const @"type" = impl_Credential.@"type";
+    pub const @"type" = impl_Credential.type;
     pub const isConditionalMediationAvailable = impl_Credential.isConditionalMediationAvailable;
 };
 
@@ -4552,7 +4552,7 @@ pub const CryptoKey = struct {
     pub fn object(this: CryptoKey) js.Object {
         return .{ .value = this.h };
     }
-    pub const @"type" = impl_CryptoKey.@"type";
+    pub const @"type" = impl_CryptoKey.type;
     pub const extractable = impl_CryptoKey.extractable;
     pub const algorithm = impl_CryptoKey.algorithm;
     pub const usages = impl_CryptoKey.usages;
@@ -4604,7 +4604,7 @@ pub const CustomEvent = struct {
     pub const new = impl_CustomEvent.new;
     pub const detail = impl_CustomEvent.detail;
     pub const initCustomEvent = impl_CustomEvent.initCustomEvent;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -5223,7 +5223,7 @@ pub const DataTransferItem = struct {
         return .{ .value = this.h };
     }
     pub const kind = impl_DataTransferItem.kind;
-    pub const @"type" = impl_DataTransferItem.@"type";
+    pub const @"type" = impl_DataTransferItem.type;
     pub const getAsString = impl_DataTransferItem.getAsString;
     pub const getAsFile = impl_DataTransferItem.getAsFile;
     pub const webkitGetAsEntry = impl_DataTransferItem.webkitGetAsEntry;
@@ -5338,7 +5338,7 @@ pub const DeviceChangeEvent = struct {
     pub const new = impl_DeviceChangeEvent.new;
     pub const devices = impl_DeviceChangeEvent.devices;
     pub const userInsertedDevices = impl_DeviceChangeEvent.userInsertedDevices;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -5793,7 +5793,7 @@ pub const DragEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -6085,7 +6085,7 @@ pub const EncodedAudioChunk = struct {
         return .{ .value = this.h };
     }
     pub const new = impl_EncodedAudioChunk.new;
-    pub const @"type" = impl_EncodedAudioChunk.@"type";
+    pub const @"type" = impl_EncodedAudioChunk.type;
     pub const timestamp = impl_EncodedAudioChunk.timestamp;
     pub const duration = impl_EncodedAudioChunk.duration;
     pub const byteLength = impl_EncodedAudioChunk.byteLength;
@@ -6110,7 +6110,7 @@ pub const EncodedVideoChunk = struct {
         return .{ .value = this.h };
     }
     pub const new = impl_EncodedVideoChunk.new;
-    pub const @"type" = impl_EncodedVideoChunk.@"type";
+    pub const @"type" = impl_EncodedVideoChunk.type;
     pub const timestamp = impl_EncodedVideoChunk.timestamp;
     pub const duration = impl_EncodedVideoChunk.duration;
     pub const byteLength = impl_EncodedVideoChunk.byteLength;
@@ -6140,7 +6140,7 @@ pub const ErrorEvent = struct {
     pub const lineno = impl_ErrorEvent.lineno;
     pub const colno = impl_ErrorEvent.colno;
     pub const @"error" = impl_ErrorEvent.@"error";
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -6184,7 +6184,7 @@ pub const Event = struct {
         return .{ .value = this.h };
     }
     pub const new = impl_Event.new;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -6347,7 +6347,7 @@ pub const FederatedCredential = struct {
     pub const name = impl_CredentialUserData.name;
     pub const iconURL = impl_CredentialUserData.iconURL;
     pub const id = impl_Credential.id;
-    pub const @"type" = impl_Credential.@"type";
+    pub const @"type" = impl_Credential.type;
     pub const isConditionalMediationAvailable = impl_Credential.isConditionalMediationAvailable;
 };
 
@@ -6393,7 +6393,7 @@ pub const File = struct {
     pub const lastModified = impl_File.lastModified;
     pub const webkitRelativePath = impl_File.webkitRelativePath;
     pub const size = impl_Blob.size;
-    pub const @"type" = impl_Blob.@"type";
+    pub const @"type" = impl_Blob.type;
     pub const slice = impl_Blob.slice;
     pub const stream = impl_Blob.stream;
     pub const text = impl_Blob.text;
@@ -6706,7 +6706,7 @@ pub const FocusEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -6890,7 +6890,7 @@ pub const FontFaceSetLoadEvent = struct {
     }
     pub const new = impl_FontFaceSetLoadEvent.new;
     pub const fontfaces = impl_FontFaceSetLoadEvent.fontfaces;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -7006,7 +7006,7 @@ pub const FormDataEvent = struct {
     }
     pub const new = impl_FormDataEvent.new;
     pub const formData = impl_FormDataEvent.formData;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -7313,7 +7313,7 @@ pub const GPUCompilationMessage = struct {
         return .{ .value = this.h };
     }
     pub const message = impl_GPUCompilationMessage.message;
-    pub const @"type" = impl_GPUCompilationMessage.@"type";
+    pub const @"type" = impl_GPUCompilationMessage.type;
     pub const lineNum = impl_GPUCompilationMessage.lineNum;
     pub const linePos = impl_GPUCompilationMessage.linePos;
     pub const offset = impl_GPUCompilationMessage.offset;
@@ -7619,7 +7619,7 @@ pub const GPUQuerySet = struct {
         return .{ .value = this.h };
     }
     pub const destroy = impl_GPUQuerySet.destroy;
-    pub const @"type" = impl_GPUQuerySet.@"type";
+    pub const @"type" = impl_GPUQuerySet.type;
     pub const count = impl_GPUQuerySet.count;
     pub const label = impl_GPUObjectBase.label;
     pub const setLabel = impl_GPUObjectBase.@"label=";
@@ -7977,7 +7977,7 @@ pub const GPUUncapturedErrorEvent = struct {
     }
     pub const new = impl_GPUUncapturedErrorEvent.new;
     pub const @"error" = impl_GPUUncapturedErrorEvent.@"error";
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -8135,7 +8135,7 @@ pub const GamepadEvent = struct {
     }
     pub const new = impl_GamepadEvent.new;
     pub const gamepad = impl_GamepadEvent.gamepad;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -8348,7 +8348,7 @@ pub const HIDConnectionEvent = struct {
     }
     pub const new = impl_HIDConnectionEvent.new;
     pub const device = impl_HIDConnectionEvent.device;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -8429,7 +8429,7 @@ pub const HIDInputReportEvent = struct {
     pub const device = impl_HIDInputReportEvent.device;
     pub const reportId = impl_HIDInputReportEvent.reportId;
     pub const data = impl_HIDInputReportEvent.data;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -8536,7 +8536,7 @@ pub const HTMLAnchorElement = struct {
     pub const setHash = impl_HyperlinkElementUtils.@"hash=";
     pub const hreflang = impl_HyperlinkElementUtils.hreflang;
     pub const setHreflang = impl_HyperlinkElementUtils.@"hreflang=";
-    pub const @"type" = impl_HyperlinkElementUtils.@"type";
+    pub const @"type" = impl_HyperlinkElementUtils.type;
     pub const setType = impl_HyperlinkElementUtils.@"type=";
     pub const href = impl_HTMLHyperlinkElementUtils.href;
     pub const setHref = impl_HTMLHyperlinkElementUtils.@"href=";
@@ -8815,7 +8815,7 @@ pub const HTMLAreaElement = struct {
     pub const setHash = impl_HyperlinkElementUtils.@"hash=";
     pub const hreflang = impl_HyperlinkElementUtils.hreflang;
     pub const setHreflang = impl_HyperlinkElementUtils.@"hreflang=";
-    pub const @"type" = impl_HyperlinkElementUtils.@"type";
+    pub const @"type" = impl_HyperlinkElementUtils.type;
     pub const setType = impl_HyperlinkElementUtils.@"type=";
     pub const href = impl_HTMLHyperlinkElementUtils.href;
     pub const setHref = impl_HTMLHyperlinkElementUtils.@"href=";
@@ -10093,7 +10093,7 @@ pub const HTMLButtonElement = struct {
     pub const setFormTarget = impl_HTMLButtonElement.@"formTarget=";
     pub const name = impl_HTMLButtonElement.name;
     pub const setName = impl_HTMLButtonElement.@"name=";
-    pub const @"type" = impl_HTMLButtonElement.@"type";
+    pub const @"type" = impl_HTMLButtonElement.type;
     pub const setType = impl_HTMLButtonElement.@"type=";
     pub const value = impl_HTMLButtonElement.value;
     pub const setValue = impl_HTMLButtonElement.@"value=";
@@ -12513,7 +12513,7 @@ pub const HTMLEmbedElement = struct {
     }
     pub const src = impl_HTMLEmbedElement.src;
     pub const setSrc = impl_HTMLEmbedElement.@"src=";
-    pub const @"type" = impl_HTMLEmbedElement.@"type";
+    pub const @"type" = impl_HTMLEmbedElement.type;
     pub const setType = impl_HTMLEmbedElement.@"type=";
     pub const width = impl_HTMLEmbedElement.width;
     pub const setWidth = impl_HTMLEmbedElement.@"width=";
@@ -12764,7 +12764,7 @@ pub const HTMLFieldSetElement = struct {
     pub const form = impl_HTMLFieldSetElement.form;
     pub const name = impl_HTMLFieldSetElement.name;
     pub const setName = impl_HTMLFieldSetElement.@"name=";
-    pub const @"type" = impl_HTMLFieldSetElement.@"type";
+    pub const @"type" = impl_HTMLFieldSetElement.type;
     pub const elements = impl_HTMLFieldSetElement.elements;
     pub const willValidate = impl_HTMLFieldSetElement.willValidate;
     pub const validity = impl_HTMLFieldSetElement.validity;
@@ -15594,7 +15594,7 @@ pub const HTMLInputElement = struct {
     pub const setSrc = impl_HTMLInputElement.@"src=";
     pub const step = impl_HTMLInputElement.step;
     pub const setStep = impl_HTMLInputElement.@"step=";
-    pub const @"type" = impl_HTMLInputElement.@"type";
+    pub const @"type" = impl_HTMLInputElement.type;
     pub const setType = impl_HTMLInputElement.@"type=";
     pub const defaultValue = impl_HTMLInputElement.defaultValue;
     pub const setDefaultValue = impl_HTMLInputElement.@"defaultValue=";
@@ -15876,7 +15876,7 @@ pub const HTMLLIElement = struct {
     }
     pub const value = impl_HTMLLIElement.value;
     pub const setValue = impl_HTMLLIElement.@"value=";
-    pub const @"type" = impl_HTMLLIElement.@"type";
+    pub const @"type" = impl_HTMLLIElement.type;
     pub const setType = impl_HTMLLIElement.@"type=";
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
@@ -16605,7 +16605,7 @@ pub const HTMLLinkElement = struct {
     pub const setIntegrity = impl_HTMLLinkElement.@"integrity=";
     pub const hreflang = impl_HTMLLinkElement.hreflang;
     pub const setHreflang = impl_HTMLLinkElement.@"hreflang=";
-    pub const @"type" = impl_HTMLLinkElement.@"type";
+    pub const @"type" = impl_HTMLLinkElement.type;
     pub const setType = impl_HTMLLinkElement.@"type=";
     pub const sizes = impl_HTMLLinkElement.sizes;
     pub const imageSrcset = impl_HTMLLinkElement.imageSrcset;
@@ -18626,7 +18626,7 @@ pub const HTMLOListElement = struct {
     pub const setReversed = impl_HTMLOListElement.@"reversed=";
     pub const start = impl_HTMLOListElement.start;
     pub const setStart = impl_HTMLOListElement.@"start=";
-    pub const @"type" = impl_HTMLOListElement.@"type";
+    pub const @"type" = impl_HTMLOListElement.type;
     pub const setType = impl_HTMLOListElement.@"type=";
     pub const compact = impl_HTMLOListElement.compact;
     pub const setCompact = impl_HTMLOListElement.@"compact=";
@@ -18867,7 +18867,7 @@ pub const HTMLObjectElement = struct {
     }
     pub const data = impl_HTMLObjectElement.data;
     pub const setData = impl_HTMLObjectElement.@"data=";
-    pub const @"type" = impl_HTMLObjectElement.@"type";
+    pub const @"type" = impl_HTMLObjectElement.type;
     pub const setType = impl_HTMLObjectElement.@"type=";
     pub const name = impl_HTMLObjectElement.name;
     pub const setName = impl_HTMLObjectElement.@"name=";
@@ -19662,7 +19662,7 @@ pub const HTMLOutputElement = struct {
     pub const form = impl_HTMLOutputElement.form;
     pub const name = impl_HTMLOutputElement.name;
     pub const setName = impl_HTMLOutputElement.@"name=";
-    pub const @"type" = impl_HTMLOutputElement.@"type";
+    pub const @"type" = impl_HTMLOutputElement.type;
     pub const defaultValue = impl_HTMLOutputElement.defaultValue;
     pub const setDefaultValue = impl_HTMLOutputElement.@"defaultValue=";
     pub const value = impl_HTMLOutputElement.value;
@@ -20150,7 +20150,7 @@ pub const HTMLParamElement = struct {
     pub const setName = impl_HTMLParamElement.@"name=";
     pub const value = impl_HTMLParamElement.value;
     pub const setValue = impl_HTMLParamElement.@"value=";
-    pub const @"type" = impl_HTMLParamElement.@"type";
+    pub const @"type" = impl_HTMLParamElement.type;
     pub const setType = impl_HTMLParamElement.@"type=";
     pub const valueType = impl_HTMLParamElement.valueType;
     pub const setValueType = impl_HTMLParamElement.@"valueType=";
@@ -21339,7 +21339,7 @@ pub const HTMLScriptElement = struct {
     pub fn object(this: HTMLScriptElement) js.Object {
         return .{ .value = this.h };
     }
-    pub const @"type" = impl_HTMLScriptElement.@"type";
+    pub const @"type" = impl_HTMLScriptElement.type;
     pub const setType = impl_HTMLScriptElement.@"type=";
     pub const src = impl_HTMLScriptElement.src;
     pub const setSrc = impl_HTMLScriptElement.@"src=";
@@ -21615,7 +21615,7 @@ pub const HTMLSelectElement = struct {
     pub const setRequired = impl_HTMLSelectElement.@"required=";
     pub const size = impl_HTMLSelectElement.size;
     pub const setSize = impl_HTMLSelectElement.@"size=";
-    pub const @"type" = impl_HTMLSelectElement.@"type";
+    pub const @"type" = impl_HTMLSelectElement.type;
     pub const options = impl_HTMLSelectElement.options;
     pub const length = impl_HTMLSelectElement.length;
     pub const setLength = impl_HTMLSelectElement.@"length=";
@@ -22348,7 +22348,7 @@ pub const HTMLSourceElement = struct {
     }
     pub const src = impl_HTMLSourceElement.src;
     pub const setSrc = impl_HTMLSourceElement.@"src=";
-    pub const @"type" = impl_HTMLSourceElement.@"type";
+    pub const @"type" = impl_HTMLSourceElement.type;
     pub const setType = impl_HTMLSourceElement.@"type=";
     pub const srcset = impl_HTMLSourceElement.srcset;
     pub const setSrcset = impl_HTMLSourceElement.@"srcset=";
@@ -22835,7 +22835,7 @@ pub const HTMLStyleElement = struct {
     pub const media = impl_HTMLStyleElement.media;
     pub const setMedia = impl_HTMLStyleElement.@"media=";
     pub const blocking = impl_HTMLStyleElement.blocking;
-    pub const @"type" = impl_HTMLStyleElement.@"type";
+    pub const @"type" = impl_HTMLStyleElement.type;
     pub const setType = impl_HTMLStyleElement.@"type=";
     pub const sheet = impl_LinkStyle.sheet;
     pub const title = impl_HTMLElement.title;
@@ -24860,7 +24860,7 @@ pub const HTMLTextAreaElement = struct {
     pub const setRows = impl_HTMLTextAreaElement.@"rows=";
     pub const wrap = impl_HTMLTextAreaElement.wrap;
     pub const setWrap = impl_HTMLTextAreaElement.@"wrap=";
-    pub const @"type" = impl_HTMLTextAreaElement.@"type";
+    pub const @"type" = impl_HTMLTextAreaElement.type;
     pub const defaultValue = impl_HTMLTextAreaElement.defaultValue;
     pub const setDefaultValue = impl_HTMLTextAreaElement.@"defaultValue=";
     pub const value = impl_HTMLTextAreaElement.value;
@@ -25845,7 +25845,7 @@ pub const HTMLUListElement = struct {
     }
     pub const compact = impl_HTMLUListElement.compact;
     pub const setCompact = impl_HTMLUListElement.@"compact=";
-    pub const @"type" = impl_HTMLUListElement.@"type";
+    pub const @"type" = impl_HTMLUListElement.type;
     pub const setType = impl_HTMLUListElement.@"type=";
     pub const title = impl_HTMLElement.title;
     pub const setTitle = impl_HTMLElement.@"title=";
@@ -26625,7 +26625,7 @@ pub const HashChangeEvent = struct {
     pub const new = impl_HashChangeEvent.new;
     pub const oldURL = impl_HashChangeEvent.oldURL;
     pub const newURL = impl_HashChangeEvent.newURL;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -27047,7 +27047,7 @@ pub const IDBVersionChangeEvent = struct {
     pub const new = impl_IDBVersionChangeEvent.new;
     pub const oldVersion = impl_IDBVersionChangeEvent.oldVersion;
     pub const newVersion = impl_IDBVersionChangeEvent.newVersion;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -27248,7 +27248,7 @@ pub const ImageDecoder = struct {
         return .{ .value = this.h };
     }
     pub const new = impl_ImageDecoder.new;
-    pub const @"type" = impl_ImageDecoder.@"type";
+    pub const @"type" = impl_ImageDecoder.type;
     pub const complete = impl_ImageDecoder.complete;
     pub const completed = impl_ImageDecoder.completed;
     pub const tracks = impl_ImageDecoder.tracks;
@@ -27378,7 +27378,7 @@ pub const InputEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -27527,7 +27527,7 @@ pub const KeyboardEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -28005,7 +28005,7 @@ pub const MediaQueryListEvent = struct {
     pub const new = impl_MediaQueryListEvent.new;
     pub const media = impl_MediaQueryListEvent.media;
     pub const matches = impl_MediaQueryListEvent.matches;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -28361,7 +28361,7 @@ pub const MediaStreamTrackEvent = struct {
     }
     pub const new = impl_MediaStreamTrackEvent.new;
     pub const track = impl_MediaStreamTrackEvent.track;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -28433,7 +28433,7 @@ pub const MessageEvent = struct {
     pub const source = impl_MessageEvent.source;
     pub const ports = impl_MessageEvent.ports;
     pub const initMessageEvent = impl_MessageEvent.initMessageEvent;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -28503,7 +28503,7 @@ pub const MimeType = struct {
     pub fn object(this: MimeType) js.Object {
         return .{ .value = this.h };
     }
-    pub const @"type" = impl_MimeType.@"type";
+    pub const @"type" = impl_MimeType.type;
     pub const description = impl_MimeType.description;
     pub const suffixes = impl_MimeType.suffixes;
     pub const enabledPlugin = impl_MimeType.enabledPlugin;
@@ -28577,7 +28577,7 @@ pub const MouseEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -28643,7 +28643,7 @@ pub const MutationRecord = struct {
     pub fn object(this: MutationRecord) js.Object {
         return .{ .value = this.h };
     }
-    pub const @"type" = impl_MutationRecord.@"type";
+    pub const @"type" = impl_MutationRecord.type;
     pub const target = impl_MutationRecord.target;
     pub const addedNodes = impl_MutationRecord.addedNodes;
     pub const removedNodes = impl_MutationRecord.removedNodes;
@@ -28712,7 +28712,7 @@ pub const NavigateEvent = struct {
     pub const sourceElement = impl_NavigateEvent.sourceElement;
     pub const intercept = impl_NavigateEvent.intercept;
     pub const scroll = impl_NavigateEvent.scroll;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -28815,7 +28815,7 @@ pub const NavigationCurrentEntryChangeEvent = struct {
     pub const new = impl_NavigationCurrentEntryChangeEvent.new;
     pub const navigationType = impl_NavigationCurrentEntryChangeEvent.navigationType;
     pub const from = impl_NavigationCurrentEntryChangeEvent.from;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -29259,7 +29259,7 @@ pub const OfflineAudioCompletionEvent = struct {
     }
     pub const new = impl_OfflineAudioCompletionEvent.new;
     pub const renderedBuffer = impl_OfflineAudioCompletionEvent.renderedBuffer;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -29539,7 +29539,7 @@ pub const OscillatorNode = struct {
         return .{ .value = this.h };
     }
     pub const new = impl_OscillatorNode.new;
-    pub const @"type" = impl_OscillatorNode.@"type";
+    pub const @"type" = impl_OscillatorNode.type;
     pub const setType = impl_OscillatorNode.@"type=";
     pub const frequency = impl_OscillatorNode.frequency;
     pub const detune = impl_OscillatorNode.detune;
@@ -29637,7 +29637,7 @@ pub const PageRevealEvent = struct {
     }
     pub const new = impl_PageRevealEvent.new;
     pub const viewTransition = impl_PageRevealEvent.viewTransition;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -29683,7 +29683,7 @@ pub const PageSwapEvent = struct {
     pub const new = impl_PageSwapEvent.new;
     pub const activation = impl_PageSwapEvent.activation;
     pub const viewTransition = impl_PageSwapEvent.viewTransition;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -29728,7 +29728,7 @@ pub const PageTransitionEvent = struct {
     }
     pub const new = impl_PageTransitionEvent.new;
     pub const persisted = impl_PageTransitionEvent.persisted;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -29842,7 +29842,7 @@ pub const PasswordCredential = struct {
     pub const name = impl_CredentialUserData.name;
     pub const iconURL = impl_CredentialUserData.iconURL;
     pub const id = impl_Credential.id;
-    pub const @"type" = impl_Credential.@"type";
+    pub const @"type" = impl_Credential.type;
     pub const isConditionalMediationAvailable = impl_Credential.isConditionalMediationAvailable;
 };
 
@@ -29898,7 +29898,7 @@ pub const PaymentMethodChangeEvent = struct {
     pub const methodName = impl_PaymentMethodChangeEvent.methodName;
     pub const methodDetails = impl_PaymentMethodChangeEvent.methodDetails;
     pub const updateWith = impl_PaymentRequestUpdateEvent.updateWith;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -29973,7 +29973,7 @@ pub const PaymentRequestUpdateEvent = struct {
     }
     pub const new = impl_PaymentRequestUpdateEvent.new;
     pub const updateWith = impl_PaymentRequestUpdateEvent.updateWith;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -30237,7 +30237,7 @@ pub const PerformanceNavigation = struct {
     pub const TYPE_RELOAD: u16 = 1;
     pub const TYPE_BACK_FORWARD: u16 = 2;
     pub const TYPE_RESERVED: u16 = 255;
-    pub const @"type" = impl_PerformanceNavigation.@"type";
+    pub const @"type" = impl_PerformanceNavigation.type;
     pub const redirectCount = impl_PerformanceNavigation.redirectCount;
     pub const toJSON = impl_PerformanceNavigation.toJSON;
 };
@@ -30267,7 +30267,7 @@ pub const PerformanceNavigationTiming = struct {
     pub const domComplete = impl_PerformanceNavigationTiming.domComplete;
     pub const loadEventStart = impl_PerformanceNavigationTiming.loadEventStart;
     pub const loadEventEnd = impl_PerformanceNavigationTiming.loadEventEnd;
-    pub const @"type" = impl_PerformanceNavigationTiming.@"type";
+    pub const @"type" = impl_PerformanceNavigationTiming.type;
     pub const redirectCount = impl_PerformanceNavigationTiming.redirectCount;
     pub const criticalCHRestart = impl_PerformanceNavigationTiming.criticalCHRestart;
     pub const notRestoredReasons = impl_PerformanceNavigationTiming.notRestoredReasons;
@@ -30674,7 +30674,7 @@ pub const PointerEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -30720,7 +30720,7 @@ pub const PopStateEvent = struct {
     pub const new = impl_PopStateEvent.new;
     pub const state = impl_PopStateEvent.state;
     pub const hasUAVisualTransition = impl_PopStateEvent.hasUAVisualTransition;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -30907,7 +30907,7 @@ pub const ProgressEvent = struct {
     pub const lengthComputable = impl_ProgressEvent.lengthComputable;
     pub const loaded = impl_ProgressEvent.loaded;
     pub const total = impl_ProgressEvent.total;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -30953,7 +30953,7 @@ pub const PromiseRejectionEvent = struct {
     pub const new = impl_PromiseRejectionEvent.new;
     pub const promise = impl_PromiseRejectionEvent.promise;
     pub const reason = impl_PromiseRejectionEvent.reason;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -31010,7 +31010,7 @@ pub const PublicKeyCredential = struct {
     pub const signalAllAcceptedCredentials = impl_PublicKeyCredential.signalAllAcceptedCredentials;
     pub const signalCurrentUserDetails = impl_PublicKeyCredential.signalCurrentUserDetails;
     pub const id = impl_Credential.id;
-    pub const @"type" = impl_Credential.@"type";
+    pub const @"type" = impl_Credential.type;
 };
 
 /// https://w3c.github.io/push-api/#dom-pushmanager
@@ -31198,7 +31198,7 @@ pub const RTCDTMFToneChangeEvent = struct {
     }
     pub const new = impl_RTCDTMFToneChangeEvent.new;
     pub const tone = impl_RTCDTMFToneChangeEvent.tone;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -31284,7 +31284,7 @@ pub const RTCDataChannelEvent = struct {
     }
     pub const new = impl_RTCDataChannelEvent.new;
     pub const channel = impl_RTCDataChannelEvent.channel;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -31408,7 +31408,7 @@ pub const RTCErrorEvent = struct {
     }
     pub const new = impl_RTCErrorEvent.new;
     pub const @"error" = impl_RTCErrorEvent.@"error";
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -31461,7 +31461,7 @@ pub const RTCIceCandidate = struct {
     pub const address = impl_RTCIceCandidate.address;
     pub const protocol = impl_RTCIceCandidate.protocol;
     pub const port = impl_RTCIceCandidate.port;
-    pub const @"type" = impl_RTCIceCandidate.@"type";
+    pub const @"type" = impl_RTCIceCandidate.type;
     pub const tcpType = impl_RTCIceCandidate.tcpType;
     pub const relatedAddress = impl_RTCIceCandidate.relatedAddress;
     pub const relatedPort = impl_RTCIceCandidate.relatedPort;
@@ -31605,7 +31605,7 @@ pub const RTCPeerConnectionIceErrorEvent = struct {
     pub const url = impl_RTCPeerConnectionIceErrorEvent.url;
     pub const errorCode = impl_RTCPeerConnectionIceErrorEvent.errorCode;
     pub const errorText = impl_RTCPeerConnectionIceErrorEvent.errorText;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -31651,7 +31651,7 @@ pub const RTCPeerConnectionIceEvent = struct {
     pub const new = impl_RTCPeerConnectionIceEvent.new;
     pub const candidate = impl_RTCPeerConnectionIceEvent.candidate;
     pub const url = impl_RTCPeerConnectionIceEvent.url;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -31805,7 +31805,7 @@ pub const RTCSessionDescription = struct {
         return .{ .value = this.h };
     }
     pub const new = impl_RTCSessionDescription.new;
-    pub const @"type" = impl_RTCSessionDescription.@"type";
+    pub const @"type" = impl_RTCSessionDescription.type;
     pub const sdp = impl_RTCSessionDescription.sdp;
     pub const toJSON = impl_RTCSessionDescription.toJSON;
 };
@@ -31851,7 +31851,7 @@ pub const RTCTrackEvent = struct {
     pub const track = impl_RTCTrackEvent.track;
     pub const streams = impl_RTCTrackEvent.streams;
     pub const transceiver = impl_RTCTrackEvent.transceiver;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -32232,7 +32232,7 @@ pub const Response = struct {
     pub const @"error" = impl_Response.@"error";
     pub const redirect = impl_Response.redirect;
     pub const json = impl_Response.json;
-    pub const @"type" = impl_Response.@"type";
+    pub const @"type" = impl_Response.type;
     pub const url = impl_Response.url;
     pub const redirected = impl_Response.redirected;
     pub const status = impl_Response.status;
@@ -32347,7 +32347,7 @@ pub const ScreenOrientation = struct {
     }
     pub const lock = impl_ScreenOrientation.lock;
     pub const unlock = impl_ScreenOrientation.unlock;
-    pub const @"type" = impl_ScreenOrientation.@"type";
+    pub const @"type" = impl_ScreenOrientation.type;
     pub const angle = impl_ScreenOrientation.angle;
     pub const new = impl_EventTarget.new;
     pub const addEventListener = impl_EventTarget.addEventListener;
@@ -32445,7 +32445,7 @@ pub const Selection = struct {
     pub const focusOffset = impl_Selection.focusOffset;
     pub const isCollapsed = impl_Selection.isCollapsed;
     pub const rangeCount = impl_Selection.rangeCount;
-    pub const @"type" = impl_Selection.@"type";
+    pub const @"type" = impl_Selection.type;
     pub const direction = impl_Selection.direction;
     pub const getRangeAt = impl_Selection.getRangeAt;
     pub const addRange = impl_Selection.addRange;
@@ -32961,7 +32961,7 @@ pub const SpeechRecognitionErrorEvent = struct {
     pub const new = impl_SpeechRecognitionErrorEvent.new;
     pub const @"error" = impl_SpeechRecognitionErrorEvent.@"error";
     pub const message = impl_SpeechRecognitionErrorEvent.message;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -33007,7 +33007,7 @@ pub const SpeechRecognitionEvent = struct {
     pub const new = impl_SpeechRecognitionEvent.new;
     pub const resultIndex = impl_SpeechRecognitionEvent.resultIndex;
     pub const results = impl_SpeechRecognitionEvent.results;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -33153,7 +33153,7 @@ pub const SpeechSynthesisErrorEvent = struct {
     pub const charLength = impl_SpeechSynthesisEvent.charLength;
     pub const elapsedTime = impl_SpeechSynthesisEvent.elapsedTime;
     pub const name = impl_SpeechSynthesisEvent.name;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -33202,7 +33202,7 @@ pub const SpeechSynthesisEvent = struct {
     pub const charLength = impl_SpeechSynthesisEvent.charLength;
     pub const elapsedTime = impl_SpeechSynthesisEvent.elapsedTime;
     pub const name = impl_SpeechSynthesisEvent.name;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -33403,7 +33403,7 @@ pub const StorageEvent = struct {
     pub const url = impl_StorageEvent.url;
     pub const storageArea = impl_StorageEvent.storageArea;
     pub const initStorageEvent = impl_StorageEvent.initStorageEvent;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -33519,7 +33519,7 @@ pub const StyleSheet = struct {
     pub fn object(this: StyleSheet) js.Object {
         return .{ .value = this.h };
     }
-    pub const @"type" = impl_StyleSheet.@"type";
+    pub const @"type" = impl_StyleSheet.type;
     pub const href = impl_StyleSheet.href;
     pub const ownerNode = impl_StyleSheet.ownerNode;
     pub const parentStyleSheet = impl_StyleSheet.parentStyleSheet;
@@ -33569,7 +33569,7 @@ pub const SubmitEvent = struct {
     }
     pub const new = impl_SubmitEvent.new;
     pub const submitter = impl_SubmitEvent.submitter;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -33702,7 +33702,7 @@ pub const TaskPriorityChangeEvent = struct {
     }
     pub const new = impl_TaskPriorityChangeEvent.new;
     pub const previousPriority = impl_TaskPriorityChangeEvent.previousPriority;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -33971,7 +33971,7 @@ pub const TextEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -34184,7 +34184,7 @@ pub const ToggleEvent = struct {
     pub const oldState = impl_ToggleEvent.oldState;
     pub const newState = impl_ToggleEvent.newState;
     pub const source = impl_ToggleEvent.source;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -34276,7 +34276,7 @@ pub const TouchEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -34342,7 +34342,7 @@ pub const TrackEvent = struct {
     }
     pub const new = impl_TrackEvent.new;
     pub const track = impl_TrackEvent.track;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -34578,7 +34578,7 @@ pub const UIEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -34772,7 +34772,7 @@ pub const USBConnectionEvent = struct {
     }
     pub const new = impl_USBConnectionEvent.new;
     pub const device = impl_USBConnectionEvent.device;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -34869,7 +34869,7 @@ pub const USBEndpoint = struct {
     pub const new = impl_USBEndpoint.new;
     pub const endpointNumber = impl_USBEndpoint.endpointNumber;
     pub const direction = impl_USBEndpoint.direction;
-    pub const @"type" = impl_USBEndpoint.@"type";
+    pub const @"type" = impl_USBEndpoint.type;
     pub const packetSize = impl_USBEndpoint.packetSize;
 };
 
@@ -35125,7 +35125,7 @@ pub const ValueEvent = struct {
     }
     pub const new = impl_ValueEvent.new;
     pub const value = impl_ValueEvent.value;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -35518,7 +35518,7 @@ pub const WakeLockSentinel = struct {
         return .{ .value = this.h };
     }
     pub const released = impl_WakeLockSentinel.released;
-    pub const @"type" = impl_WakeLockSentinel.@"type";
+    pub const @"type" = impl_WakeLockSentinel.type;
     pub const release = impl_WakeLockSentinel.release;
     pub const new = impl_EventTarget.new;
     pub const addEventListener = impl_EventTarget.addEventListener;
@@ -36423,7 +36423,7 @@ pub const WebGLActiveInfo = struct {
         return .{ .value = this.h };
     }
     pub const size = impl_WebGLActiveInfo.size;
-    pub const @"type" = impl_WebGLActiveInfo.@"type";
+    pub const @"type" = impl_WebGLActiveInfo.type;
     pub const name = impl_WebGLActiveInfo.name;
 };
 
@@ -36467,7 +36467,7 @@ pub const WebGLContextEvent = struct {
     }
     pub const new = impl_WebGLContextEvent.new;
     pub const statusMessage = impl_WebGLContextEvent.statusMessage;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -37320,7 +37320,7 @@ pub const WheelEvent = struct {
     pub const sourceCapabilities = impl_UIEvent.sourceCapabilities;
     pub const initUIEvent = impl_UIEvent.initUIEvent;
     pub const which = impl_UIEvent.which;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -38100,7 +38100,7 @@ pub const XRInputSourceEvent = struct {
     pub const new = impl_XRInputSourceEvent.new;
     pub const frame = impl_XRInputSourceEvent.frame;
     pub const inputSource = impl_XRInputSourceEvent.inputSource;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -38147,7 +38147,7 @@ pub const XRInputSourcesChangeEvent = struct {
     pub const session = impl_XRInputSourcesChangeEvent.session;
     pub const added = impl_XRInputSourcesChangeEvent.added;
     pub const removed = impl_XRInputSourcesChangeEvent.removed;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -38290,7 +38290,7 @@ pub const XRReferenceSpaceEvent = struct {
     pub const new = impl_XRReferenceSpaceEvent.new;
     pub const referenceSpace = impl_XRReferenceSpaceEvent.referenceSpace;
     pub const transform = impl_XRReferenceSpaceEvent.transform;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -38420,7 +38420,7 @@ pub const XRSessionEvent = struct {
     }
     pub const new = impl_XRSessionEvent.new;
     pub const session = impl_XRSessionEvent.session;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -38589,7 +38589,7 @@ pub const XRVisibilityMaskChangeEvent = struct {
     pub const index = impl_XRVisibilityMaskChangeEvent.index;
     pub const vertices = impl_XRVisibilityMaskChangeEvent.vertices;
     pub const indices = impl_XRVisibilityMaskChangeEvent.indices;
-    pub const @"type" = impl_Event.@"type";
+    pub const @"type" = impl_Event.type;
     pub const target = impl_Event.target;
     pub const srcElement = impl_Event.srcElement;
     pub const currentTarget = impl_Event.currentTarget;
@@ -63826,10 +63826,10 @@ pub const AudioContextState = enum(u32) {
 };
 
 pub const AudioSampleFormat = enum(u32) {
-    @"u8",
+    u8,
     s16,
     s32,
-    @"f32",
+    f32,
     @"u8-planar",
     @"s16-planar",
     @"s32-planar",
@@ -63848,7 +63848,7 @@ pub const AudioSinkType = enum(u32) {
     none,
     _,
 
-    const strs = [_][]const u8{ "none" };
+    const strs = [_][]const u8{"none"};
 
     pub fn str(self: @This()) []const u8 {
         const i = @backingInt(self);
@@ -65417,7 +65417,7 @@ pub const RequestDuplex = enum(u32) {
     half,
     _,
 
-    const strs = [_][]const u8{ "half" };
+    const strs = [_][]const u8{"half"};
 
     pub fn str(self: @This()) []const u8 {
         const i = @backingInt(self);
@@ -65798,7 +65798,7 @@ pub const WakeLockType = enum(u32) {
     screen,
     _,
 
-    const strs = [_][]const u8{ "screen" };
+    const strs = [_][]const u8{"screen"};
 
     pub fn str(self: @This()) []const u8 {
         const i = @backingInt(self);

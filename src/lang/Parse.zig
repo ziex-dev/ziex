@@ -101,7 +101,7 @@ lang: Language,
 source: []const u8,
 allocator: std.mem.Allocator,
 
-pub const ParseLangOptions = struct {
+pub const Options = struct {
     lang: Language = .zx,
     /// Source path, for diagnostics.
     path: ?[]const u8 = null,
@@ -111,7 +111,7 @@ pub fn parse(allocator: std.mem.Allocator, source: []const u8, lang: Language) !
     return parseWithOptions(allocator, source, .{ .lang = lang });
 }
 
-pub fn parseWithOptions(allocator: std.mem.Allocator, source: []const u8, opts: ParseLangOptions) !Parse {
+pub fn parseWithOptions(allocator: std.mem.Allocator, source: []const u8, opts: Options) !Parse {
     const parser = ts.Parser.create();
     parser.setLanguage(ts.Language.fromRaw(@import("tree_sitter_zx").language())) catch return error.LoadingLang;
 
@@ -190,7 +190,7 @@ pub fn renderAlloc(
 fn mdzxTozx(
     allocator: std.mem.Allocator,
     source: []const u8,
-    opts: ParseLangOptions,
+    opts: Options,
 ) ![]const u8 {
     return Markdown.transpileWithOptions(allocator, source, .{
         .pure_md = opts.lang == .md,

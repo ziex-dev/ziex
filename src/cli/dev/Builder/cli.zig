@@ -30,7 +30,7 @@ const InitOptions = Builder.InitOptions;
 
 allocator: std.mem.Allocator,
 child_process: std.process.Child,
-state: BuildState,
+state: Progress,
 stderr_buf: [8192]u8 = undefined,
 stderr_reader: ?std.Io.File.Reader = null,
 line_writer: std.Io.Writer.Allocating,
@@ -53,7 +53,7 @@ pub fn init(self: *Cli, io: std.Io, options: InitOptions) !void {
     self.* = .{
         .allocator = options.allocator,
         .child_process = child_process,
-        .state = BuildState.init(options.allocator),
+        .state = Progress.init(options.allocator),
         .line_writer = .init(options.allocator),
     };
     self.stderr_reader = self.child_process.stderr.?.readerStreaming(io, &self.stderr_buf);
@@ -131,7 +131,7 @@ fn freeEvent(allocator: std.mem.Allocator, event: *Event) void {
     _ = allocator;
 }
 
-pub const BuildState = struct {
+pub const Progress = struct {
     allocator: std.mem.Allocator,
     os_tag: std.Target.Os.Tag,
     first_build_done: bool,
@@ -153,7 +153,7 @@ pub const BuildState = struct {
     /// Second event produced by a line that already returned one.
     pending_event: ?Event,
 
-    pub fn init(allocator: std.mem.Allocator) BuildState {
+    pub fn init(allocator: std.mem.Allocator) Progress {
         return .{
             .allocator = allocator,
             .os_tag = builtin.os.tag,
@@ -175,7 +175,7 @@ pub const BuildState = struct {
         };
     }
 
-    pub fn deinit(self: *BuildState) void {
+    pub fn deinit(self: *Progress) void {
         if (self.pending_event) |*event| freeEvent(self.allocator, event);
         freeDiagnostics(self.allocator, &self.diagnostics);
         self.diagnostics.deinit(self.allocator);
@@ -183,7 +183,7 @@ pub const BuildState = struct {
         self.pending_asset_paths.deinit(self.allocator);
     }
 
-    pub fn takePending(self: *BuildState) ?Event {
+    pub fn takePending(self: *Progress) ?Event {
         const event = self.pending_event;
         self.pending_event = null;
         return event;
@@ -191,7 +191,7 @@ pub const BuildState = struct {
 
     /// Process a single line of stderr output. Returns an event if one is
     /// triggered by this specific line.
-    pub fn processLine(self: *BuildState, line: []const u8) !?Event {
+    pub fn processLine(self: *Progress, line: []const u8) !?Event {
         if (std.mem.startsWith(u8, line, "error: the following command failed")) {
             const event = self.flushPendingErrors();
             self.skip_next_build_cmd = true;
@@ -257,7 +257,7 @@ pub const BuildState = struct {
         return null;
     }
 
-    fn handleCycleStart(self: *BuildState, line: []const u8) ?Event {
+    fn handleCycleStart(self: *Progress, line: []const u8) ?Event {
         const is_build_cmd = isBuildCommandForOs(self.os_tag, line);
         if (is_build_cmd and self.skip_next_build_cmd) {
             self.skip_next_build_cmd = false;
@@ -293,7 +293,7 @@ pub const BuildState = struct {
         return flushed orelse self.stepProgress(parseVerboseStepLabel(line));
     }
 
-    fn stepProgress(self: *const BuildState, step: ?[]const u8) Event {
+    fn stepProgress(self: *const Progress, step: ?[]const u8) Event {
         return .{ .step_progress = .{
             .step = step,
             .completed = self.verbose_steps_seen,
@@ -301,11 +301,11 @@ pub const BuildState = struct {
         } };
     }
 
-    pub fn flushPending(self: *BuildState) ?Event {
+    pub fn flushPending(self: *Progress) ?Event {
         return self.flushPendingErrors();
     }
 
-    fn finalizeCycle(self: *BuildState) ?Event {
+    fn finalizeCycle(self: *Progress) ?Event {
         self.first_cycle_done = true;
         self.in_summary_tree = false;
         self.cycle_announced = false;
@@ -360,7 +360,7 @@ pub const BuildState = struct {
         return .{ .build_complete_no_change = self.max_duration_ms };
     }
 
-    fn resetForNewCycle(self: *BuildState) ?Event {
+    fn resetForNewCycle(self: *Progress) ?Event {
         var event: ?Event = null;
         if (self.pending_has_errors and self.diagnostics.items.len > 0) {
             event = self.flushPendingErrors();
@@ -377,7 +377,7 @@ pub const BuildState = struct {
         return event;
     }
 
-    fn parseTreeLine(self: *BuildState, line: []const u8) void {
+    fn parseTreeLine(self: *Progress, line: []const u8) void {
         // Strip leading tree decoration (│├└─| +-) and any whitespace. Each
         // platform/zig version draws the tree slightly differently:
         //   0.16 macOS/Linux: "│  └─ install server ..."
@@ -435,7 +435,7 @@ pub const BuildState = struct {
         }
     }
 
-    fn flushPendingErrors(self: *BuildState) ?Event {
+    fn flushPendingErrors(self: *Progress) ?Event {
         if (self.diagnostics.items.len == 0) {
             self.pending_has_errors = false;
             return null;
@@ -453,7 +453,7 @@ pub const BuildState = struct {
         } };
     }
 
-    fn clearPendingAssets(self: *BuildState) void {
+    fn clearPendingAssets(self: *Progress) void {
         for (self.pending_asset_paths.items) |p| self.allocator.free(p);
         self.pending_asset_paths.clearRetainingCapacity();
     }

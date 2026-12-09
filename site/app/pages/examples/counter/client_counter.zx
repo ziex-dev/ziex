@@ -1,10 +1,10 @@
-pub fn Counter(ctx: *zx.ComponentContext(struct { initial: i32 })) ?zx.Component {
-    const state_count = ctx.state(i32, ctx.props.initial);
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { initial: i32 }) ?zx.Component {
+    const state_count = hooks.state(i32, props.initial);
 
     return (
-        <section @allocator={ctx.allocator} class="example-test" data-count={state_count}>
+        <section @{allocator} class="example-test" data-count={state_count}>
             <h2>Count: {state_count}</h2>
-            <p>Initial prop: {ctx.props.initial}</p>
+            <p>Initial prop: {props.initial}</p>
             <p>Doubled: {state_count.get() * 2}</p>
             <p>Sign: {if (state_count.get() < 0) "negative" else if (state_count.get() > 0) "positive" else "zero"}</p>
             <div class="example-actions">

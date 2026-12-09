@@ -58,10 +58,10 @@ pub const calls = struct {
     }
 };
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    var _zx = zx.x.allocInit(ctx.arena, .{ .src = @src() });
+pub fn Page(page: zx.Page) zx.Component {
+    var _zx = zx.x.allocInit(page.arena, .{ .src = @src() });
     return _zx.ele(.main, .{
-        .allocator = ctx.arena,
+        .allocator = page.arena,
         .children = _zx.chs(.{
             _zx.cmp(Ping, .{ .src = @src() }, .{ .name = "Ping" }, .{}),
             _zx.cmp(Counter, .{ .src = @src() }, .{ .name = "Counter" }, .{}),
@@ -70,50 +70,50 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     });
 }
 
-pub fn Ping(ctx: *zx.ComponentContext(void)) zx.Component {
-    var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn Ping(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    var _zx = zx.x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(.button, .{
-        .allocator = ctx.allocator,
+        .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(src.ping, "onclick", ctx.bind(onPing)),
+            _zx.attr(src.ping, "onclick", hooks.bind(onPing)),
         }),
         .children = _zx.chs(.{_zx.txt("Ping")}),
     });
 }
 
-pub fn Shared(ctx: *zx.ComponentContext(void)) zx.Component {
-    var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn Shared(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    var _zx = zx.x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(.button, .{
-        .allocator = ctx.allocator,
+        .allocator = allocator,
         .attributes = _zx.attrs(.{
-            _zx.attr(@src(), "onclick", ctx.bind(shared.onShared)),
+            _zx.attr(@src(), "onclick", hooks.bind(shared.onShared)),
         }),
         .children = _zx.chs(.{_zx.txt("Shared")}),
     });
 }
 
-pub fn Counter(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 0);
-    const text = ctx.state([]const u8, "initial");
-    var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    const text = hooks.state([]const u8, "initial");
+    var _zx = zx.x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(.div, .{
-        .allocator = ctx.allocator,
+        .allocator = allocator,
         .children = _zx.chs(.{
             _zx.ele(.button, .{
                 .attributes = _zx.attrs(.{
-                    _zx.attr(src.inc, "onclick", ctx.bind(onInc)),
+                    _zx.attr(src.inc, "onclick", hooks.bind(onInc)),
                 }),
                 .children = _zx.chs(.{ _zx.txt("+ "), _zx.expr(count) }),
             }),
             _zx.ele(.button, .{
                 .attributes = _zx.attrs(.{
-                    _zx.attr(src.dec, "onclick", ctx.bind(onDec)),
+                    _zx.attr(src.dec, "onclick", hooks.bind(onDec)),
                 }),
                 .children = _zx.chs(.{_zx.txt("-")}),
             }),
             _zx.ele(.input, .{
                 .attributes = _zx.attrs(.{
-                    _zx.attr(src.label, "oninput", ctx.bind(onLabel)),
+                    _zx.attr(src.label, "oninput", hooks.bind(onLabel)),
                 }),
             }),
             _zx.ele(.span, .{
@@ -148,6 +148,6 @@ pub fn onLabel(e: *zx.server.Event.Stateful) void {
     e.state([]const u8).set(e.value() orelse "");
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };

@@ -4,7 +4,7 @@ const build_zon = @import("build.zig.zon");
 const util = @import("src/build/util.zig");
 
 /// Options for initializing
-pub const InitOptions = initlib.InitOptions;
+pub const InitOptions = initlib.Options;
 
 /// Transpiled ZX module
 pub const TranslatedZx = @import("src/build/TranslatedZx.zig");

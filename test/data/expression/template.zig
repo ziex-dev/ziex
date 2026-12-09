@@ -41,21 +41,21 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-fn Component(ctx: *zx.ComponentContext(struct {
+fn Component(allocator: zx.Allocator, props: struct {
     text: []const u8,
     name: []const u8,
-})) zx.Component {
-    var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
+}) zx.Component {
+    var _zx = @import("zx").x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(
         .div,
         .{
-            .allocator = ctx.allocator,
+            .allocator = allocator,
             .children = _zx.chs(.{
                 _zx.ele(
                     .p,
                     .{
                         .children = _zx.chs(.{
-                            _zx.expr(ctx.props.text),
+                            _zx.expr(props.text),
                         }),
                     },
                 ),
@@ -63,7 +63,7 @@ fn Component(ctx: *zx.ComponentContext(struct {
                     .p,
                     .{
                         .children = _zx.chs(.{
-                            _zx.expr(ctx.props.name),
+                            _zx.expr(props.name),
                         }),
                     },
                 ),

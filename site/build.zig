@@ -200,7 +200,7 @@ pub fn build(b: *std.Build) !void {
     // Pure Zig: the same module serves the server, client and worker.
     zx.addImport("cli_args", ziex_dep.module("cli_args"));
     zx.addImport("initoptions", b.createModule(.{
-        .root_source_file = b.path("../src/build/init/InitOptions.zig"),
+        .root_source_file = b.path("../src/build/init/Options.zig"),
         .target = target,
         .optimize = optimize,
     }));

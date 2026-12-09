@@ -544,7 +544,7 @@ fn checkServerHandler(v: *Visibility, expr: []const u8, is_action_attr: bool) Al
 }
 
 /// Mirrors `zx.server.handlers.kind` from the signature text: a `void` fn taking
-/// a server Action/Event (or `*Stateful`), or `(T, *StateContext)`. A typed
+/// a server Action/Event (or `*Stateful`), or `(T, *StateReply)`. A typed
 /// `fn(T) void` passed straight to `action={}` is a server form action too.
 fn isServerHandler(v: *Visibility, fn_node: ts.Node, is_action_attr: bool) bool {
     const ret = fn_node.childByFieldName("type") orelse return false;
@@ -564,7 +564,7 @@ fn isServerHandler(v: *Visibility, fn_node: ts.Node, is_action_attr: bool) bool 
         n += 1;
     }
 
-    if (n == 2) return std.mem.endsWith(u8, types[1], "StateContext");
+    if (n == 2) return std.mem.endsWith(u8, types[1], "StateReply") or std.mem.endsWith(u8, types[1], "StateReply");
     if (n != 1) return false;
     const t = std.mem.trimStart(u8, types[0], "*");
     for ([_][]const u8{ "server.Action", "server.Action.Stateful", "server.Event", "server.Event.Stateful" }) |s| {

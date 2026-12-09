@@ -12,7 +12,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-pub fn Comments(_: zx.ComponentContext(void)) zx.Component {
+pub fn Comments() zx.Component {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .div,
@@ -29,7 +29,7 @@ pub fn Comments(_: zx.ComponentContext(void)) zx.Component {
     );
 }
 
-pub fn EmptyComments(_: zx.ComponentContext(void)) zx.Element {
+pub fn EmptyComments() zx.Element {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .div,
@@ -48,7 +48,7 @@ pub fn EmptyComments(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsWithSpecialChars(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsWithSpecialChars() zx.Element {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .div,
@@ -67,7 +67,7 @@ pub fn CommentsWithSpecialChars(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsWithExpressions(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsWithExpressions() zx.Element {
     const value = "test";
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
@@ -90,7 +90,7 @@ pub fn CommentsWithExpressions(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn NestedComments(_: zx.ComponentContext(void)) zx.Element {
+pub fn NestedComments() zx.Element {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .div,
@@ -123,7 +123,7 @@ pub fn NestedComments(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsWithAttributes(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsWithAttributes() zx.Element {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .div,
@@ -142,7 +142,7 @@ pub fn CommentsWithAttributes(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn MixedCommentsAndContent(_: zx.ComponentContext(void)) zx.Element {
+pub fn MixedCommentsAndContent() zx.Element {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .ul,
@@ -177,7 +177,7 @@ pub fn MixedCommentsAndContent(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsWithZigCode(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsWithZigCode() zx.Element {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .div,
@@ -196,7 +196,7 @@ pub fn CommentsWithZigCode(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsOnlyComponent(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsOnlyComponent() zx.Element {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .div,
@@ -206,7 +206,7 @@ pub fn CommentsOnlyComponent(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsBetweenSiblings(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsBetweenSiblings() zx.Element {
     var _zx = @import("zx").x.init(.{ .src = @src() });
     return _zx.ele(
         .div,

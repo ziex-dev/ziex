@@ -11,21 +11,21 @@ const Response = @import("../../http/Response.zig");
 const ServerEvent = @import("../../../server/Event.zig");
 const routing = @import("routing.zig");
 
-const StateContext = CoreEvent.StateContext;
+const StateReply = CoreEvent.StateReply;
 const Allocator = zx.Allocator;
 
 // Proxies run as an onion, root first:
 //
-//     pub fn Proxy(ctx: *zx.ProxyContext) !void {
+//     pub fn Proxy(proxy: *zx.Proxy) !void {
 //         // before: runs ahead of child proxies and the handler
-//         ctx.next(); // runs the rest of the chain, handler included
+//         proxy.next(); // runs the rest of the chain, handler included
 //         // after: the handler has run; status and headers can still change
 //     }
 //
 // Returning without `next()` continues the chain once the proxy returns;
 // `abort()` stops it and sends the response as it stands. Aborting after
 // `next()` discards a page that has not been rendered yet.
-pub const ProxyContext = struct {
+pub const Proxy = struct {
     request: Request,
     response: Response,
     allocator: Allocator,
@@ -37,7 +37,7 @@ pub const ProxyContext = struct {
     // Proxy chain control, managed by the router.
     chain: ChainState = .{},
 
-    pub const Handler = *const fn (ctx: *ProxyContext) anyerror!void;
+    pub const Handler = *const fn (ctx: *Proxy) anyerror!void;
 
     pub const ChainState = struct {
         aborted: bool = false,
@@ -45,28 +45,28 @@ pub const ProxyContext = struct {
         runner: ?*Chain = null,
     };
 
-    pub fn init(request: Request, response: Response, allocator: Allocator, arena: Allocator, io: std.Io) ProxyContext {
+    pub fn init(request: Request, response: Response, allocator: Allocator, arena: Allocator, io: std.Io) Proxy {
         return .{ .request = request, .response = response, .allocator = allocator, .arena = arena, .io = io, .trace = request.trace orelse zx.telemetry.trace(io) };
     }
 
-    pub fn state(self: *ProxyContext, value: anytype) void {
+    pub fn state(self: *Proxy, value: anytype) void {
         const T = @TypeOf(value);
         const ptr = self.arena.create(T) catch return;
         ptr.* = value;
         self.chain.state = @ptrCast(ptr);
     }
 
-    pub fn abort(self: *ProxyContext) void {
+    pub fn abort(self: *Proxy) void {
         self.chain.aborted = true;
     }
 
     // Runs the remaining proxies and the handler now; later calls do nothing.
-    pub fn next(self: *ProxyContext) void {
+    pub fn next(self: *Proxy) void {
         const chain = self.chain.runner orelse return;
         chain.run(self);
     }
 
-    pub fn isAborted(self: *const ProxyContext) bool {
+    pub fn isAborted(self: *const Proxy) bool {
         return self.chain.aborted;
     }
 
@@ -81,10 +81,10 @@ pub const ProxyContext = struct {
 
         pub const Terminal = struct {
             userdata: *anyopaque,
-            call: *const fn (userdata: *anyopaque, ctx: *ProxyContext) void,
+            call: *const fn (userdata: *anyopaque, ctx: *Proxy) void,
         };
 
-        pub fn run(self: *Chain, ctx: *ProxyContext) void {
+        pub fn run(self: *Chain, ctx: *Proxy) void {
             while (self.index < self.handlers.len) {
                 if (self.halted(ctx)) return;
                 const handler = self.handlers[self.index];
@@ -101,13 +101,13 @@ pub const ProxyContext = struct {
             self.terminal.call(self.terminal.userdata, ctx);
         }
 
-        fn halted(self: *const Chain, ctx: *const ProxyContext) bool {
+        fn halted(self: *const Chain, ctx: *const Proxy) bool {
             return ctx.chain.aborted or self.err != null;
         }
     };
 };
 
-//  ----- ComponentContext ----- //
+//  ----- Hooks ----- //
 const BindSignMsg =
     \\
     \\Handler must be one of:
@@ -120,165 +120,155 @@ const BindSignMsg =
     \\ - fn(*zx.server.Event) void
     \\ - fn(*zx.server.Action.Stateful) void
     \\ - fn(*zx.server.Action) void
-    \\ - fn(ActionContext, *StateContext) void
-    \\ - fn(struct, *StateContext) void
+    \\ - fn(ActionContext, *StateReply) void
+    \\ - fn(struct, *StateReply) void
     \\
     \\Got:
     \\ -
 ;
 
-pub fn ComponentContext(comptime PropsType: type) type {
-    return struct {
-        const Self = @This();
-        props: PropsType,
-        allocator: Allocator,
-        io: std.Io,
-        children: ?zx.Component = null,
+/// Per-instance hooks for a component that asks for `hooks: *zx.Hooks`:
+/// state, actions, event handlers and lifecycle. Each needs this instance's
+/// identity, which the renderer sets before every call.
+pub const Hooks = struct {
+    const Self = @This();
 
-        // This instance's identity and hook counters, managed by the renderer.
-        instance: Instance = .{},
+    allocator: Allocator,
+    id: []const u8 = "",
+    /// `id` is a copy in `allocator` (see `stableComponentId`).
+    owned: bool = false,
+    states: u32 = 0,
+    actions: u32 = 0,
+    section: ?*zx.server.render.Section = null,
 
-        pub const Instance = struct {
-            id: []const u8 = "",
-            /// `id` is a copy in `allocator` (see `stableComponentId`).
-            owned: bool = false,
-            states: u32 = 0,
-            actions: u32 = 0,
-            section: ?*zx.server.render.Section = null,
+    /// `component_id` copied into `allocator` once, so handlers built this
+    /// render can point at it instead of allocating their own.
+    fn stableComponentId(self: *Self) *const []const u8 {
+        if (!self.owned) {
+            self.id = self.allocator.dupe(u8, self.id) catch @panic("OOM");
+            self.owned = true;
+        }
+        return &self.id;
+    }
+
+    // Shows `component` in the enclosing @async={.stream} section until this
+    // component finishes; a no-op anywhere else.
+    pub fn flush(self: *Self, component: zx.Component) void {
+        const section = self.section orelse return;
+        section.flush(component);
+    }
+
+    pub fn state(self: *Self, comptime T: type, initial: T) reactivity.StateInstance(T) {
+        const slot = (1 << 20) + self.states;
+        self.states += 1;
+        return reactivity.State(T).getOrCreate(self.allocator, self.id, slot, initial) catch @panic("State(T).getOrCreate");
+    }
+
+    /// Runs `hook` when this component instance leaves the page (client only), e.g.
+    /// after client navigation. Stop loops, timers and listeners it started here.
+    pub fn onUnmount(self: *Self, comptime hook: fn () void) void {
+        if (zx.platform.role != .client) return;
+        reactivity.onUnmount(self.id, &hook);
+    }
+
+    /// Bind a server/client form action with a pending mirror and settle options.
+    ///
+    /// ```zig
+    /// const create = ctx.action(handleCreate, .{ .reset = .on_success });
+    /// <form action={create}>
+    ///   <input disabled={create.pending} name="title" />
+    /// </form>
+    /// ```
+    pub fn action(self: *Self, comptime handler: anytype, opts: anytype) zx.ActionHandle {
+        const options = zx.ActionHandle.normalizeOptions(opts);
+        const alloc = if (zx.platform.role == .client) zx.allocator else self.allocator;
+
+        const action_idx = self.actions;
+        self.actions += 1;
+        const pending_state = reactivity.actionPendingState(alloc, self.id, action_idx);
+
+        var eh = self.bind(handler);
+        if (comptime zx.platform.role == .client) {
+            eh.pending_state = @ptrCast(pending_state);
+            eh.on_settle = options.on_settle;
+            eh.reset_policy = options.reset;
+        }
+
+        return .{
+            .handler = eh,
+            .pending = pending_state.get(),
         };
+    }
 
-        /// `component_id` copied into `allocator` once, so handlers built this
-        /// render can point at it instead of allocating their own.
-        fn stableComponentId(self: *Self) *const []const u8 {
-            if (!self.instance.owned) {
-                self.instance.id = self.allocator.dupe(u8, self.instance.id) catch @panic("OOM");
-                self.instance.owned = true;
-            }
-            return &self.instance.id;
-        }
+    pub fn sbind(self: *Self, comptime handler: anytype, states: anytype) zx.EventHandler {
+        const HandlerFnType = switch (@typeInfo(@TypeOf(handler))) {
+            .@"fn" => @TypeOf(handler),
+            .pointer => |p| p.child,
+            else => @compileError("sbind: expected a function"),
+        };
+        const params = @typeInfo(HandlerFnType).@"fn".param_types;
 
-        // Shows `component` in the enclosing @async={.stream} section until this
-        // component finishes; a no-op anywhere else.
-        pub fn flush(self: *Self, component: zx.Component) void {
-            const section = self.instance.section orelse return;
-            section.flush(component);
-        }
+        comptime if (!(params.len == 1 and params[0].? == *ServerEvent.Stateful))
+            @compileError("sbind: handler must be fn(*zx.server.Event.Stateful) void");
 
-        pub const fetch = routing.Fetch(Self).fetch;
-        pub const fetchThen = routing.Fetch(Self).fetchThen;
+        const alloc = self.allocator;
+        const bound_states = zx.EventHandler.buildStates(alloc, states);
+        return zx.EventHandler.serverSS(handler, alloc, bound_states);
+    }
 
-        pub fn state(self: *Self, comptime T: type, initial: T) reactivity.StateInstance(T) {
-            const slot = (1 << 20) + self.instance.states;
-            self.instance.states += 1;
-            return reactivity.State(T).getOrCreate(self.allocator, self.instance.id, slot, initial) catch @panic("State(T).getOrCreate");
-        }
+    /// Handlers are rebuilt every render and dispatched from the vnode's current
+    /// attributes, so their contexts live in the render arena like the attributes.
+    pub fn bind(self: *Self, comptime handler: anytype) zx.EventHandler {
+        const alloc = self.allocator;
 
-        /// Runs `hook` when this component instance leaves the page (client only), e.g.
-        /// after client navigation. Stop loops, timers and listeners it started here.
-        pub fn onUnmount(self: *Self, comptime hook: fn () void) void {
-            if (zx.platform.role != .client) return;
-            reactivity.onUnmount(self.instance.id, &hook);
-        }
+        const HandlerType = @TypeOf(handler);
+        const FnType = switch (@typeInfo(HandlerType)) {
+            .@"fn" => HandlerType,
+            .pointer => |p| p.child,
+            else => @compileError(BindSignMsg ++ @typeName(HandlerType)),
+        };
+        const params = @typeInfo(FnType).@"fn".param_types;
 
-        /// Bind a server/client form action with a pending mirror and settle options.
-        ///
-        /// ```zig
-        /// const create = ctx.action(handleCreate, .{ .reset = .on_success });
-        /// <form action={create}>
-        ///   <input disabled={create.pending} name="title" />
-        /// </form>
-        /// ```
-        pub fn action(self: *Self, comptime handler: anytype, opts: anytype) zx.ActionHandle {
-            const options = zx.ActionHandle.normalizeOptions(opts);
-            const alloc = if (zx.platform.role == .client) zx.allocator else self.allocator;
+        return switch (zx.platform.role) {
+            .server => switch (FnType) {
+                // Server events
+                fn (*ServerEvent.Stateful) void => zx.EventHandler.serverS(handler, alloc, self.id, self.states),
+                fn (*ServerEvent) void => zx.EventHandler.server(handler, alloc),
 
-            const action_idx = self.instance.actions;
-            self.instance.actions += 1;
-            const pending_state = reactivity.actionPendingState(alloc, self.instance.id, action_idx);
+                // Server actions
+                fn (*ActionContext.Stateful) void => zx.EventHandler.actionStateful(handler, alloc, self.id, self.states),
+                fn (ActionContext, *StateReply) void => actionBind(handler, alloc, self),
+                fn (*ActionContext) void => actionBind(handler, alloc, self),
 
-            var eh = self.bind(handler);
-            if (comptime zx.platform.role == .client) {
-                eh.pending_state = @ptrCast(pending_state);
-                eh.on_settle = options.on_settle;
-                eh.reset_policy = options.reset;
-            }
+                // Client stubs
+                fn (*ClientEvent) void => zx.EventHandler.clientStub(),
+                fn (*ClientEvent.Stateful) void => zx.EventHandler.clientStub(),
+                fn (*ClientActionContext.Stateful) void => zx.EventHandler.clientStub(),
+                fn (*ClientActionContext) void => zx.EventHandler.clientStub(),
+                fn (ClientActionContext) void => zx.EventHandler.clientStub(),
+                else => bindServerFallback(handler, alloc, self, HandlerType, params),
+            },
+            .client => switch (FnType) {
+                // Client events
+                fn (*ClientEvent) void => zx.EventHandler.client(handler),
+                fn (*ClientEvent.Stateful) void => zx.EventHandler.clientS(handler, self.stableComponentId()),
 
-            return .{
-                .handler = eh,
-                .pending = pending_state.get(),
-            };
-        }
+                // Client actions
+                fn (*ClientActionContext.Stateful) void => zx.EventHandler.actionClientStateful(handler, self.stableComponentId()),
+                fn (*ClientActionContext) void => zx.EventHandler.actionClient(handler),
+                fn (ClientActionContext) void => zx.EventHandler.actionClient(handler),
 
-        pub fn sbind(self: *Self, comptime handler: anytype, states: anytype) zx.EventHandler {
-            const HandlerFnType = switch (@typeInfo(@TypeOf(handler))) {
-                .@"fn" => @TypeOf(handler),
-                .pointer => |p| p.child,
-                else => @compileError("sbind: expected a function"),
-            };
-            const params = @typeInfo(HandlerFnType).@"fn".param_types;
-
-            comptime if (!(params.len == 1 and params[0].? == *ServerEvent.Stateful))
-                @compileError("sbind: handler must be fn(*zx.server.Event.Stateful) void");
-
-            const alloc = self.allocator;
-            const bound_states = zx.EventHandler.buildStates(alloc, states);
-            return zx.EventHandler.serverSS(handler, alloc, bound_states);
-        }
-
-        /// Handlers are rebuilt every render and dispatched from the vnode's current
-        /// attributes, so their contexts live in the render arena like the attributes.
-        pub fn bind(self: *Self, comptime handler: anytype) zx.EventHandler {
-            const alloc = self.allocator;
-
-            const HandlerType = @TypeOf(handler);
-            const FnType = switch (@typeInfo(HandlerType)) {
-                .@"fn" => HandlerType,
-                .pointer => |p| p.child,
-                else => @compileError(BindSignMsg ++ @typeName(HandlerType)),
-            };
-            const params = @typeInfo(FnType).@"fn".param_types;
-
-            return switch (zx.platform.role) {
-                .server => switch (FnType) {
-                    // Server events
-                    fn (*ServerEvent.Stateful) void => zx.EventHandler.serverS(handler, alloc, self.instance.id, self.instance.states),
-                    fn (*ServerEvent) void => zx.EventHandler.server(handler, alloc),
-
-                    // Server actions
-                    fn (*ActionContext.Stateful) void => zx.EventHandler.actionStateful(handler, alloc, self.instance.id, self.instance.states),
-                    fn (ActionContext, *StateContext) void => actionBind(handler, alloc, self),
-                    fn (*ActionContext) void => actionBind(handler, alloc, self),
-
-                    // Client stubs
-                    fn (*ClientEvent) void => zx.EventHandler.clientStub(),
-                    fn (*ClientEvent.Stateful) void => zx.EventHandler.clientStub(),
-                    fn (*ClientActionContext.Stateful) void => zx.EventHandler.clientStub(),
-                    fn (*ClientActionContext) void => zx.EventHandler.clientStub(),
-                    fn (ClientActionContext) void => zx.EventHandler.clientStub(),
-                    else => bindServerFallback(handler, alloc, self, HandlerType, params),
-                },
-                .client => switch (FnType) {
-                    // Client events
-                    fn (*ClientEvent) void => zx.EventHandler.client(handler),
-                    fn (*ClientEvent.Stateful) void => zx.EventHandler.clientS(handler, self.stableComponentId()),
-
-                    // Client actions
-                    fn (*ClientActionContext.Stateful) void => zx.EventHandler.actionClientStateful(handler, self.stableComponentId()),
-                    fn (*ClientActionContext) void => zx.EventHandler.actionClient(handler),
-                    fn (ClientActionContext) void => zx.EventHandler.actionClient(handler),
-
-                    // Server action/event dispatchers
-                    fn (*ServerEvent.Stateful) void => zx.EventHandler.serverEventStub(handler, alloc, collectBoundStates(alloc, self)),
-                    fn (*ServerEvent) void => zx.EventHandler.serverEventStub(handler, alloc, &.{}),
-                    fn (*ActionContext.Stateful) void => zx.EventHandler.serverActionStub(handler, alloc, collectBoundStates(alloc, self)),
-                    fn (ActionContext, *StateContext) void => zx.EventHandler.serverActionStub(handler, alloc, collectBoundStates(alloc, self)),
-                    fn (*ActionContext) void => zx.EventHandler.serverActionStub(handler, alloc, &.{}),
-                    else => bindClientFallback(handler, alloc, self, HandlerType, params),
-                },
-            };
-        }
-    };
-}
+                // Server action/event dispatchers
+                fn (*ServerEvent.Stateful) void => zx.EventHandler.serverEventStub(handler, alloc, collectBoundStates(alloc, self)),
+                fn (*ServerEvent) void => zx.EventHandler.serverEventStub(handler, alloc, &.{}),
+                fn (*ActionContext.Stateful) void => zx.EventHandler.serverActionStub(handler, alloc, collectBoundStates(alloc, self)),
+                fn (ActionContext, *StateReply) void => zx.EventHandler.serverActionStub(handler, alloc, collectBoundStates(alloc, self)),
+                fn (*ActionContext) void => zx.EventHandler.serverActionStub(handler, alloc, &.{}),
+                else => bindClientFallback(handler, alloc, self, HandlerType, params),
+            },
+        };
+    }
+};
 
 fn bindServerFallback(comptime handler: anytype, alloc: Allocator, ctx: anytype, comptime HandlerType: type, comptime params: []const ?type) zx.EventHandler {
     if (comptime isClientOnlyHandler(params)) {
@@ -317,7 +307,7 @@ fn isStructuredServerActionHandler(comptime params: []const ?type) bool {
         params[0] != null and
         @typeInfo(params[0].?) == .@"struct" and
         params[0] != ActionContext and
-        params[1] == *StateContext;
+        params[1] == *StateReply;
 }
 
 fn isClientOnlyHandler(comptime params: []const ?type) bool {
@@ -331,7 +321,7 @@ fn isClientOnlyHandler(comptime params: []const ?type) bool {
 }
 
 fn collectBoundStates(alloc: Allocator, ctx: anytype) []const zx.EventHandler.Bound {
-    return reactivity.collectBound(alloc, ctx.instance.id, ctx.instance.states);
+    return reactivity.collectBound(alloc, ctx.id, ctx.states);
 }
 
 fn actionBind(comptime handler: anytype, alloc: Allocator, ctx: anytype) zx.EventHandler {
@@ -350,13 +340,13 @@ fn actionBind(comptime handler: anytype, alloc: Allocator, ctx: anytype) zx.Even
         };
     }
 
-    if (comptime params.len == 2 and params[1] == *StateContext and
+    if (comptime params.len == 2 and params[1] == *StateReply and
         (arg0 == ActionContext or @typeInfo(arg0) == .@"struct"))
     {
         const FormActionWrapper = struct {
             fn wrap(action_ctx_ptr: *ActionContext) void {
                 const inputs = action_ctx_ptr.dispatch.inputs orelse &.{};
-                const sc = StateContext.init(action_ctx_ptr.arena, inputs) orelse return;
+                const sc = StateReply.init(action_ctx_ptr.arena, inputs) orelse return;
                 action_ctx_ptr.dispatch.states = sc;
                 if (comptime arg0 == ActionContext) {
                     handler(action_ctx_ptr.*, sc);

@@ -9,7 +9,7 @@ pub fn CodeBlock(allocator: zx.Allocator, props: CodeBlockProps) zx.Component {
     const playground_url = if (props.filename) |f| share.url(allocator, &.{.{ .code = props.code, .filename = f }}) catch null else null;
 
     return if (props.filename) |filename| (
-        <div class="sandbox" style="box-shadow: none;" @allocator={allocator} translate="no">
+        <div class="sandbox" style="box-shadow: none;" @{allocator} translate="no">
             <div class="sandbox-editor-header">
                 <div class="sandbox-tab" style="cursor: default;">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
@@ -26,7 +26,7 @@ pub fn CodeBlock(allocator: zx.Allocator, props: CodeBlockProps) zx.Component {
             </div>
         </div>
     ) else (
-        <div class="sandbox" style="box-shadow: none; border-radius: 8px;" @allocator={allocator} translate="no">
+        <div class="sandbox" style="box-shadow: none; border-radius: 8px;" @{allocator} translate="no">
             <div class="sandbox-code">
                 <pre class="sandbox-code-pre"><code class="hljs sandbox-code-lines" @escaping={.none}>{highlighted}</code></pre>
             </div>
@@ -43,7 +43,7 @@ const share = @import("../home/share.zig");
 pub fn PlaygroundLink(allocator: zx.Allocator, props: struct { href: ?[]const u8 }) ?zx.Component {
     const href = props.href orelse return null;
     return (
-        <a @allocator={allocator} class="sandbox-open-playground-btn" href={href} target="_blank" rel="noopener noreferrer" title="Open in playground" data-tooltip="Open in playground" aria-label="Open in playground">
+        <a @{allocator} class="sandbox-open-playground-btn" href={href} target="_blank" rel="noopener noreferrer" title="Open in playground" data-tooltip="Open in playground" aria-label="Open in playground">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M14 3h7v7" />
                             <path d="M10 14L21 3" />

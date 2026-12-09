@@ -7,7 +7,7 @@ const Response = @import("../core/http/Response.zig");
 const CoreEvent = @import("../core/Event.zig");
 const File = @import("../core/http/File.zig");
 
-const StateContext = CoreEvent.StateContext;
+const StateReply = CoreEvent.StateReply;
 const Allocator = std.mem.Allocator;
 
 request: Request = undefined,
@@ -21,7 +21,7 @@ dispatch: Dispatch = .{},
 
 pub const Dispatch = struct {
     ref: u64 = 0,
-    states: ?*StateContext = null,
+    states: ?*StateReply = null,
     inputs: ?[]const zx.util.zxon.Raw = null,
 };
 

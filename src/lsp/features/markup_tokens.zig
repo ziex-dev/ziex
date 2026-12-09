@@ -165,7 +165,7 @@ pub fn merge(arena: std.mem.Allocator, source: []const u8, zls: []const u32, enc
         const a = text.offsetToPosition(source, t.start, encoding);
         const b = text.offsetToPosition(source, t.end, encoding);
         if (b.line != a.line or b.character <= a.character) continue;
-        const tok: Abs = .{ .line = a.line, .char = a.character, .len = b.character - a.character, .kind = @intFromEnum(t.kind), .mods = 0 };
+        const tok: Abs = .{ .line = a.line, .char = a.character, .len = b.character - a.character, .kind = @backingInt(t.kind), .mods = 0 };
         const overlaps = for (all.items[0..from_zls]) |z| {
             if (z.line == tok.line and z.char < tok.char + tok.len and tok.char < z.char + z.len) break true;
         } else false;

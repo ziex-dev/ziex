@@ -2,7 +2,7 @@ const zx = @import("../../root.zig");
 const core = @import("../core/Event.zig");
 
 const Allocator = zx.Allocator;
-const StateContext = core.StateContext;
+const StateReply = core.StateReply;
 
 const Event = @This();
 
@@ -16,7 +16,7 @@ dispatch: Dispatch = .{},
 pub const Dispatch = struct {
     ref: u64 = 0,
     payload: zx.EventHandler.Payload = .{},
-    states: ?*StateContext = null,
+    states: ?*StateReply = null,
 };
 
 pub fn init(action_ref: u64) Event {

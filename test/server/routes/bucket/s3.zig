@@ -16,65 +16,65 @@ var uploads: std.StringHashMapUnmanaged(std.ArrayList([]const u8)) = .empty;
 var next_upload: u32 = 0;
 var lock: std.atomic.Mutex = .unlocked;
 
-pub fn Route(ctx: zx.RouteContext) !void {
+pub fn Route(route: zx.Route) !void {
     while (!lock.tryLock()) std.atomic.spinLoopHint();
     defer lock.unlock();
 
-    const auth = ctx.request.headers.get("authorization") orelse "";
-    if (!std.mem.startsWith(u8, auth, "AWS4-HMAC-SHA256 Credential=test-key/") or ctx.request.headers.get("x-amz-date") == null) {
-        return fail(ctx, .forbidden, "AccessDenied", "Access Denied");
+    const auth = route.request.headers.get("authorization") orelse "";
+    if (!std.mem.startsWith(u8, auth, "AWS4-HMAC-SHA256 Credential=test-key/") or route.request.headers.get("x-amz-date") == null) {
+        return fail(route, .forbidden, "AccessDenied", "Access Denied");
     }
-    const body = ctx.request.text() orelse "";
-    const hash = ctx.request.headers.get("x-amz-content-sha256") orelse "";
+    const body = route.request.text() orelse "";
+    const hash = route.request.headers.get("x-amz-content-sha256") orelse "";
     if (!std.mem.eql(u8, hash, "UNSIGNED-PAYLOAD") and !std.mem.eql(u8, hash, &sha256Hex(body))) {
-        return fail(ctx, .bad_request, "XAmzContentSHA256Mismatch", "hash mismatch");
+        return fail(route, .bad_request, "XAmzContentSHA256Mismatch", "hash mismatch");
     }
 
     // `/s3/<bucket>[/<key>]`
-    const rest = ctx.request.pathname["/s3/".len..];
+    const rest = route.request.pathname["/s3/".len..];
     const slash = std.mem.findScalar(u8, rest, '/') orelse rest.len;
     const raw_key = if (slash < rest.len) rest[slash + 1 ..] else "";
-    const key = try percentDecode(ctx.arena, raw_key);
+    const key = try percentDecode(route.arena, raw_key);
     const id = try gpa.print("{s}/{s}", .{ rest[0..slash], key });
 
-    const q = &ctx.request.query;
-    switch (ctx.request.method) {
+    const q = &route.request.query;
+    switch (route.request.method) {
         .GET => {
-            if (key.len == 0) return list(ctx, rest[0..slash]);
-            const obj = objects.get(id) orelse return fail(ctx, .not_found, "NoSuchKey", "The specified key does not exist.");
-            setHeaders(ctx, obj);
-            if (ctx.request.headers.get("range")) |range| {
+            if (key.len == 0) return list(route, rest[0..slash]);
+            const obj = objects.get(id) orelse return fail(route, .not_found, "NoSuchKey", "The specified key does not exist.");
+            setHeaders(route, obj);
+            if (route.request.headers.get("range")) |range| {
                 const spec = range["bytes=".len..];
                 const dash = std.mem.findScalar(u8, spec, '-').?;
                 const start = try std.fmt.parseInt(usize, spec[0..dash], 10);
-                if (start >= obj.body.len) return fail(ctx, .range_not_satisfiable, "InvalidRange", "bad range");
+                if (start >= obj.body.len) return fail(route, .range_not_satisfiable, "InvalidRange", "bad range");
                 const end = if (dash + 1 < spec.len) @min(obj.body.len - 1, try std.fmt.parseInt(usize, spec[dash + 1 ..], 10)) else obj.body.len - 1;
-                ctx.response.setStatus(.partial_content);
-                ctx.response.headers.set("content-range", try ctx.arena.print("bytes {d}-{d}/{d}", .{ start, end, obj.body.len }));
-                return ctx.response.text(obj.body[start .. end + 1]);
+                route.response.setStatus(.partial_content);
+                route.response.headers.set("content-range", try route.arena.print("bytes {d}-{d}/{d}", .{ start, end, obj.body.len }));
+                return route.response.text(obj.body[start .. end + 1]);
             }
-            ctx.response.text(obj.body);
+            route.response.text(obj.body);
         },
         .HEAD => {
             const obj = objects.get(id) orelse {
-                ctx.response.setStatus(.not_found);
-                return ctx.response.text("");
+                route.response.setStatus(.not_found);
+                return route.response.text("");
             };
-            setHeaders(ctx, obj);
-            ctx.response.text("");
+            setHeaders(route, obj);
+            route.response.text("");
         },
         .PUT => {
             if (q.get("uploadId")) |upload_id| {
-                const parts = uploads.getPtr(upload_id) orelse return fail(ctx, .not_found, "NoSuchUpload", "no upload");
+                const parts = uploads.getPtr(upload_id) orelse return fail(route, .not_found, "NoSuchUpload", "no upload");
                 const n = try std.fmt.parseInt(usize, q.get("partNumber").?, 10);
-                if (n != parts.items.len + 1) return fail(ctx, .bad_request, "InvalidPartOrder", "out of order");
+                if (n != parts.items.len + 1) return fail(route, .bad_request, "InvalidPartOrder", "out of order");
                 try parts.append(gpa, try gpa.dupe(u8, body));
-                ctx.response.headers.set("etag", try ctx.arena.print("\"part-{d}\"", .{n}));
-                return ctx.response.text("");
+                route.response.headers.set("etag", try route.arena.print("\"part-{d}\"", .{n}));
+                return route.response.text("");
             }
-            try store(id, try gpa.dupe(u8, body), ctx);
-            ctx.response.headers.set("etag", "\"stored\"");
-            ctx.response.text("");
+            try store(id, try gpa.dupe(u8, body), route);
+            route.response.headers.set("etag", "\"stored\"");
+            route.response.text("");
         },
         .POST => {
             if (q.has("uploads")) {
@@ -82,17 +82,17 @@ pub fn Route(ctx: zx.RouteContext) !void {
                 const upload_id = try gpa.print("up+{d}/x", .{next_upload});
                 try uploads.put(gpa, upload_id, .empty);
                 // Kept for the complete call: it carries no content-type of its own.
-                try store(try gpa.print("pending:{s}", .{upload_id}), "", ctx);
-                return ctx.response.text(try ctx.arena.print("<?xml version=\"1.0\"?><InitiateMultipartUploadResult><Bucket>b</Bucket><Key>{s}</Key><UploadId>{s}</UploadId></InitiateMultipartUploadResult>", .{ key, upload_id }));
+                try store(try gpa.print("pending:{s}", .{upload_id}), "", route);
+                return route.response.text(try route.arena.print("<?xml version=\"1.0\"?><InitiateMultipartUploadResult><Bucket>b</Bucket><Key>{s}</Key><UploadId>{s}</UploadId></InitiateMultipartUploadResult>", .{ key, upload_id }));
             }
-            const upload_id = q.get("uploadId") orelse return fail(ctx, .bad_request, "InvalidRequest", "no upload");
-            const parts = uploads.get(upload_id) orelse return fail(ctx, .not_found, "NoSuchUpload", "no upload");
-            if (std.mem.count(u8, body, "<Part>") != parts.items.len) return fail(ctx, .bad_request, "InvalidPart", "part count");
+            const upload_id = q.get("uploadId") orelse return fail(route, .bad_request, "InvalidRequest", "no upload");
+            const parts = uploads.get(upload_id) orelse return fail(route, .not_found, "NoSuchUpload", "no upload");
+            if (std.mem.count(u8, body, "<Part>") != parts.items.len) return fail(route, .bad_request, "InvalidPart", "part count");
             const joined = try std.mem.concat(gpa, u8, parts.items);
             const pending = objects.get(try gpa.print("pending:{s}", .{upload_id})).?;
             try objects.put(gpa, id, .{ .body = joined, .content_type = pending.content_type, .owner = pending.owner });
             _ = uploads.remove(upload_id);
-            ctx.response.text("<?xml version=\"1.0\"?><CompleteMultipartUploadResult><ETag>\"done\"</ETag></CompleteMultipartUploadResult>");
+            route.response.text("<?xml version=\"1.0\"?><CompleteMultipartUploadResult><ETag>\"done\"</ETag></CompleteMultipartUploadResult>");
         },
         .DELETE => {
             if (q.get("uploadId")) |upload_id| {
@@ -100,14 +100,14 @@ pub fn Route(ctx: zx.RouteContext) !void {
             } else {
                 _ = objects.orderedRemove(id);
             }
-            ctx.response.setStatus(.no_content);
-            ctx.response.text("");
+            route.response.setStatus(.no_content);
+            route.response.text("");
         },
-        else => fail(ctx, .method_not_allowed, "MethodNotAllowed", "nope"),
+        else => fail(route, .method_not_allowed, "MethodNotAllowed", "nope"),
     }
 }
 
-fn store(id: []const u8, body: []const u8, ctx: zx.RouteContext) !void {
+fn store(id: []const u8, body: []const u8, ctx: zx.Route) !void {
     try objects.put(gpa, id, .{
         .body = body,
         .content_type = try gpa.dupe(u8, ctx.request.headers.get("content-type") orelse "binary/octet-stream"),
@@ -115,20 +115,20 @@ fn store(id: []const u8, body: []const u8, ctx: zx.RouteContext) !void {
     });
 }
 
-fn setHeaders(ctx: zx.RouteContext, obj: Object) void {
-    ctx.response.headers.set("etag", "\"stored\"");
-    ctx.response.headers.set("content-type", obj.content_type);
-    ctx.response.headers.set("last-modified", "Wed, 12 Oct 2009 17:50:00 GMT");
-    if (obj.owner.len > 0) ctx.response.headers.set("x-amz-meta-owner", obj.owner);
+fn setHeaders(route: zx.Route, obj: Object) void {
+    route.response.headers.set("etag", "\"stored\"");
+    route.response.headers.set("content-type", obj.content_type);
+    route.response.headers.set("last-modified", "Wed, 12 Oct 2009 17:50:00 GMT");
+    if (obj.owner.len > 0) route.response.headers.set("x-amz-meta-owner", obj.owner);
 }
 
 fn lessString(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.lessThan(u8, a, b);
 }
 
-fn list(ctx: zx.RouteContext, bucket: []const u8) !void {
-    const q = &ctx.request.query;
-    if (!std.mem.eql(u8, q.get("list-type") orelse "", "2")) return fail(ctx, .bad_request, "InvalidArgument", "list-type");
+fn list(route: zx.Route, bucket: []const u8) !void {
+    const q = &route.request.query;
+    if (!std.mem.eql(u8, q.get("list-type") orelse "", "2")) return fail(route, .bad_request, "InvalidArgument", "list-type");
     const prefix = q.get("prefix") orelse "";
     const delimiter = q.get("delimiter");
     const after = q.get("continuation-token");
@@ -140,11 +140,11 @@ fn list(ctx: zx.RouteContext, bucket: []const u8) !void {
         const key = id[bucket.len + 1 ..];
         if (!std.mem.startsWith(u8, key, prefix)) continue;
         if (after) |a| if (!std.mem.lessThan(u8, a, key)) continue;
-        try keys.append(ctx.arena, key);
+        try keys.append(route.arena, key);
     }
     std.mem.sort([]const u8, keys.items, {}, lessString);
 
-    var out: std.Io.Writer.Allocating = .init(ctx.arena);
+    var out: std.Io.Writer.Allocating = .init(route.arena);
     const w = &out.writer;
     try w.writeAll("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Name>b</Name><Prefix></Prefix>");
     var count: usize = 0;
@@ -160,7 +160,7 @@ fn list(ctx: zx.RouteContext, bucket: []const u8) !void {
             while (i < keys.items.len and std.mem.startsWith(u8, keys.items[i], rolled)) : (i += 1) last = keys.items[i];
             continue;
         };
-        const obj = objects.get(try ctx.arena.print("{s}/{s}", .{ bucket, key })).?;
+        const obj = objects.get(try route.arena.print("{s}/{s}", .{ bucket, key })).?;
         try w.writeAll("<Contents><Key>");
         try escape(w, key);
         try w.print("</Key><LastModified>2009-10-12T17:50:30.123Z</LastModified><ETag>&quot;e{d}&quot;</ETag><Size>{d}</Size><StorageClass>STANDARD</StorageClass></Contents>", .{ count, obj.body.len });
@@ -173,7 +173,7 @@ fn list(ctx: zx.RouteContext, bucket: []const u8) !void {
         try w.writeAll("</NextContinuationToken>");
     } else try w.writeAll("<IsTruncated>false</IsTruncated>");
     try w.writeAll("</ListBucketResult>");
-    ctx.response.text(out.written());
+    route.response.text(out.written());
 }
 
 fn escape(w: *std.Io.Writer, s: []const u8) !void {
@@ -185,9 +185,9 @@ fn escape(w: *std.Io.Writer, s: []const u8) !void {
     };
 }
 
-fn fail(ctx: zx.RouteContext, status: std.http.Status, code: []const u8, message: []const u8) void {
-    ctx.response.setStatus(status);
-    ctx.response.text(ctx.arena.print("<?xml version=\"1.0\"?><Error><Code>{s}</Code><Message>{s}</Message></Error>", .{ code, message }) catch "");
+fn fail(route: zx.Route, status: std.http.Status, code: []const u8, message: []const u8) void {
+    route.response.setStatus(status);
+    route.response.text(route.arena.print("<?xml version=\"1.0\"?><Error><Code>{s}</Code><Message>{s}</Message></Error>", .{ code, message }) catch "");
 }
 
 fn percentDecode(arena: std.mem.Allocator, s: []const u8) ![]const u8 {

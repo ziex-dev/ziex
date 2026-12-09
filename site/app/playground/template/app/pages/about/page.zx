@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h2>About</h2>
             <p>This is the about page.</p>
         </main>

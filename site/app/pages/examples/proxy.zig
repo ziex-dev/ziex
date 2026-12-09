@@ -1,9 +1,9 @@
-pub fn Proxy(ctx: *zx.ProxyContext) !void {
-    if (std.mem.eql(u8, ctx.request.pathname, "/old")) {
-        ctx.response.redirect("/new", null);
-        ctx.abort();
+pub fn Proxy(proxy: *zx.Proxy) !void {
+    if (std.mem.eql(u8, proxy.request.pathname, "/old")) {
+        proxy.response.redirect("/new", null);
+        proxy.abort();
     } else {
-        ctx.next();
+        proxy.next();
     }
 }
 

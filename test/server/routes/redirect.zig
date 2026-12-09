@@ -1,5 +1,5 @@
 const zx = @import("zx");
 
-pub fn GET(ctx: zx.RouteContext) !void {
-    ctx.response.redirect("/echo?q=moved", null);
+pub fn GET(route: zx.Route) !void {
+    route.response.redirect("/echo?q=moved", null);
 }

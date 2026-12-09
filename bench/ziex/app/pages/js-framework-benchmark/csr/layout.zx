@@ -1,6 +1,6 @@
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     return (
-        <fragment @allocator={ctx.arena}>
+        <fragment @allocator={layout.arena}>
             <link rel="stylesheet" href="/css/currentStyle.css" />
             {children}
         </fragment>

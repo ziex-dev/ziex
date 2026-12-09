@@ -10,6 +10,7 @@ const server_dispatch = @import("../../../server/dispatch.zig");
 const render = @import("../../../server/render.zig");
 const injections = @import("injections.zig");
 const navigation = @import("navigation.zig");
+const routing = @import("routing.zig");
 const tree = @import("../../tree.zig");
 
 pub const ServerApp = zx.server.App;
@@ -51,10 +52,10 @@ pub const ApiResult = union(enum) {
 };
 
 /// Run the cascading proxies of the closest route for a path no route matches.
-/// `terminal` runs once the chain gets through (see `zx.ProxyContext`).
+/// `terminal` runs once the chain gets through (see `zx.Proxy`).
 pub fn executeNotFoundProxy(
     pathname: []const u8,
-    terminal: zx.ProxyContext.Chain.Terminal,
+    terminal: zx.Proxy.Chain.Terminal,
     request: Request,
     response: Response,
     arena: Allocator,
@@ -66,14 +67,14 @@ pub fn executeNotFoundProxy(
 pub fn pageMethodAllowed(route: *const Route, method: Request.Method) bool {
     if (method == .GET) return true;
 
-    const methods = if (route.page_opts) |opts| opts.methods else &[_]zx.PageOptions.Method{.GET};
+    const methods = if (route.page_opts) |opts| opts.methods else &[_]zx.Page.Options.Method{.GET};
     for (methods) |m| {
         if (pageMethodEquals(m, method)) return true;
     }
     return false;
 }
 
-fn pageMethodEquals(page_method: zx.PageOptions.Method, method: Request.Method) bool {
+fn pageMethodEquals(page_method: zx.Page.Options.Method, method: Request.Method) bool {
     return switch (page_method) {
         .GET => method == .GET,
         .POST => method == .POST,
@@ -110,7 +111,7 @@ pub fn handlePage(
     proxy_state_ptr: ?*const anyopaque,
 ) !PageResult {
     const app_ptr: ?*const anyopaque = if (app_ctx) |p| @ptrCast(p) else null;
-    const pagectx = zx.PageContext.init(request, response, allocator, io);
+    const pagectx = zx.Page.init(request, response, allocator, io);
 
     const page_fn = route.page orelse return .not_found;
 
@@ -134,7 +135,7 @@ pub fn handlePage(
         page_component = zx.util.devtool.namedBoundary(arena, "Page", page_component);
     }
 
-    const layoutctx: zx.LayoutContext = pagectx;
+    const layoutctx = routing.cast(zx.Layout, pagectx);
     var used_layout = false;
     var outlets: Router.Outlets = .{};
     const mode = navigation.mode(route);
@@ -202,10 +203,10 @@ pub fn handleApi(
 
     const app_ptr: ?*const anyopaque = if (app_ctx) |p| @ptrCast(p) else null;
     if (handlers.socket != null) {
-        const routectx = zx.RouteContext.initWithSocket(request, response, socket, allocator, io);
+        const routectx = zx.Route.initWithSocket(request, response, socket, allocator, io);
         route_fn(routectx, app_ptr, proxy_state_ptr) catch |err| return .{ .handler_error = err };
     } else {
-        const routectx = zx.RouteContext.init(request, response, allocator, io);
+        const routectx = zx.Route.init(request, response, allocator, io);
         route_fn(routectx, app_ptr, proxy_state_ptr) catch |err| return .{ .handler_error = err };
     }
 

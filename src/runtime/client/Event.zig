@@ -12,7 +12,7 @@ const Allocator = zx.Allocator;
 pub const Kind = generated_events.Kind;
 const platform_role = zx.platform.role;
 
-/// The browser's `Io`, like `ComponentContext.io`.
+/// The browser's `Io`, like a component's `io: std.Io`.
 io: std.Io = if (platform_role == .client) zx.io.Web.io() else .failing,
 // The DOM event and component instance it came from, set by the runtime.
 source: Source = .{},

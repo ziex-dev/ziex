@@ -75,14 +75,14 @@ pub fn ping(client: *Client, arena: std.mem.Allocator) Error!void {
 }
 
 // All tools, following `nextCursor` pages.
-pub fn listTools(client: *Client, arena: std.mem.Allocator) Error![]const types.ToolInfo {
+pub fn listTools(client: *Client, arena: std.mem.Allocator) Error![]const types.ToolSummary {
     const Page = struct {
-        tools: []const types.ToolInfo = &.{},
+        tools: []const types.ToolSummary = &.{},
         next_cursor: ?[]const u8 = null,
 
         pub const jsonParseFromValue = camel_json.Camel(@This()).parseFromValue;
     };
-    var tools: std.ArrayList(types.ToolInfo) = .empty;
+    var tools: std.ArrayList(types.ToolSummary) = .empty;
     var cursor: ?[]const u8 = null;
     while (true) {
         const value = if (cursor) |c|

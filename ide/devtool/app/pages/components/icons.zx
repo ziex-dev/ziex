@@ -1,6 +1,6 @@
 pub fn GitHub(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
+        <svg @{allocator} width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
         </svg>
     );
@@ -8,7 +8,7 @@ pub fn GitHub(allocator: zx.Allocator) zx.Component {
 
 pub fn Lightning(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
         </svg>
     );
@@ -16,7 +16,7 @@ pub fn Lightning(allocator: zx.Allocator) zx.Component {
 
 pub fn Shield(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
         </svg>
     );
@@ -24,7 +24,7 @@ pub fn Shield(allocator: zx.Allocator) zx.Component {
 
 pub fn PaintBrush(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7 9 8l1.59-1.59a2 2 0 0 1 2.82 0L14 8l-4.37 4.37a2.12 2.12 0 0 0-.5 3 2.12 2.12 0 0 0 3-.5L18.37 5.63a2.12 2.12 0 0 0 .5-3 2.12 2.12 0 0 0-3 .5z"></path>
             <path d="M9 8c-5 3-5 7-5 7a18.45 18.45 0 0 0 5-2"></path>
             <path d="M14.5 17.5 4.5 15"></path>
@@ -34,7 +34,7 @@ pub fn PaintBrush(allocator: zx.Allocator) zx.Component {
 
 pub fn Rocket(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path>
             <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path>
             <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path>
@@ -45,7 +45,7 @@ pub fn Rocket(allocator: zx.Allocator) zx.Component {
 
 pub fn Folder(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
         </svg>
     );
@@ -53,7 +53,7 @@ pub fn Folder(allocator: zx.Allocator) zx.Component {
 
 pub fn Wrench(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
         </svg>
     );
@@ -62,7 +62,7 @@ pub fn Wrench(allocator: zx.Allocator) zx.Component {
 pub fn Star(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -81,7 +81,7 @@ pub fn Star(allocator: zx.Allocator) zx.Component {
 pub fn Bug(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -105,7 +105,7 @@ pub fn Bug(allocator: zx.Allocator) zx.Component {
 pub fn Document(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -127,7 +127,7 @@ pub fn Document(allocator: zx.Allocator) zx.Component {
 pub fn Info(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -148,7 +148,7 @@ pub fn Info(allocator: zx.Allocator) zx.Component {
 pub fn Hive(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -169,7 +169,7 @@ pub fn Hive(allocator: zx.Allocator) zx.Component {
 pub fn Network(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -191,7 +191,7 @@ pub fn Network(allocator: zx.Allocator) zx.Component {
 pub fn Settings(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -210,7 +210,7 @@ pub fn Settings(allocator: zx.Allocator) zx.Component {
 pub fn Workflow(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -237,7 +237,7 @@ pub fn Workflow(allocator: zx.Allocator) zx.Component {
 pub fn Pin(allocator: zx.Allocator) zx.Component {
     return (
         <svg
-            @allocator={allocator}
+            @{allocator}
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -266,7 +266,7 @@ pub fn Pin(allocator: zx.Allocator) zx.Component {
 
 pub fn AllRoutes(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 3v18h18"></path>
             <path d="M18 9l-5-5-5 5"></path>
             <path d="M13 4v10a2 2 0 0 0 2 2h3"></path>
@@ -276,7 +276,7 @@ pub fn AllRoutes(allocator: zx.Allocator) zx.Component {
 
 pub fn Search(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} class="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg @{allocator} class="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
@@ -285,7 +285,7 @@ pub fn Search(allocator: zx.Allocator) zx.Component {
 
 pub fn ChevronRight(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} class="arrow-icon" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} class="arrow-icon" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="2.5 1.5 5.5 4 2.5 6.5"></polyline>
         </svg>
     );
@@ -293,7 +293,7 @@ pub fn ChevronRight(allocator: zx.Allocator) zx.Component {
 
 pub fn CornerDownRight(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} class="arrow-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} class="arrow-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="15 10 20 15 15 20"></polyline>
             <path d="M4 4v7a4 4 0 0 0 4 4h12"></path>
         </svg>
@@ -302,7 +302,7 @@ pub fn CornerDownRight(allocator: zx.Allocator) zx.Component {
 
 pub fn StateEye(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg @{allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
             <circle cx="12" cy="12" r="3"></circle>
         </svg>
@@ -311,7 +311,7 @@ pub fn StateEye(allocator: zx.Allocator) zx.Component {
 
 pub fn StateArrows(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg @{allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="16 18 22 12 16 6"></polyline>
             <polyline points="8 6 2 12 8 18"></polyline>
         </svg>
@@ -320,7 +320,7 @@ pub fn StateArrows(allocator: zx.Allocator) zx.Component {
 
 pub fn StateList(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg @{allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="8" y1="6" x2="21" y2="6"></line>
             <line x1="8" y1="12" x2="21" y2="12"></line>
             <line x1="8" y1="18" x2="21" y2="18"></line>
@@ -333,26 +333,26 @@ pub fn StateList(allocator: zx.Allocator) zx.Component {
 
 pub fn StateExport(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line>
+        <svg @{allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line>
         </svg>
     );
 }
 
 pub fn Code(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+        <svg @{allocator} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
     );
 }
 
 pub fn Inspect(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"></path><path d="M5 3a2 2 0 0 0-2 2"></path><path d="M19 3a2 2 0 0 1 2 2"></path><path d="M5 21a2 2 0 0 1-2-2"></path><path d="M9 3h1"></path><path d="M9 21h2"></path><path d="M14 3h1"></path><path d="M3 9v1"></path><path d="M21 9v2"></path><path d="M3 14v1"></path></svg>
+        <svg @{allocator} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"></path><path d="M5 3a2 2 0 0 0-2 2"></path><path d="M19 3a2 2 0 0 1 2 2"></path><path d="M5 21a2 2 0 0 1-2-2"></path><path d="M9 3h1"></path><path d="M9 21h2"></path><path d="M14 3h1"></path><path d="M3 9v1"></path><path d="M21 9v2"></path><path d="M3 14v1"></path></svg>
     );
 }
 
 pub fn Moon(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
         </svg>
     );
@@ -360,7 +360,7 @@ pub fn Moon(allocator: zx.Allocator) zx.Component {
 
 pub fn Sun(allocator: zx.Allocator) zx.Component {
     return (
-        <svg @allocator={allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg @{allocator} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="5"></circle>
             <line x1="12" y1="1" x2="12" y2="3"></line>
             <line x1="12" y1="21" x2="12" y2="23"></line>

@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <fragment @allocator={ctx.arena}>
+        <fragment @allocator={page.arena}>
             <ExamplesHeader />
             <ExamplesDirectory />
         </fragment>
@@ -9,7 +9,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 fn ExamplesHeader(allocator: zx.Allocator) zx.Component {
     return (
-        <section class="section learn-header" @allocator={allocator}>
+        <section class="section learn-header" @{allocator}>
             <h1>Examples</h1>
             <p class="lead">Explore examples of Ziex features, with live previews and source code.</p>
         </section>
@@ -18,7 +18,7 @@ fn ExamplesHeader(allocator: zx.Allocator) zx.Component {
 
 fn ExamplesDirectory(allocator: zx.Allocator) zx.Component {
     return (
-        <section class="section examples-directory" @allocator={allocator}>
+        <section class="section examples-directory" @{allocator}>
             {for (catalog.categories) |category| (
                 <div class="examples-directory-group">
                     <h3>{category.title}</h3>

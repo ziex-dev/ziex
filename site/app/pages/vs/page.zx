@@ -1,6 +1,6 @@
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
     const fastest = bestByRequests();
     const quickest_boot = bestByColdStart();
     const leanest_memory = bestByMemory();
@@ -25,7 +25,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     };
 
     return (
-        <main @allocator={allocator} class="vs-main">
+        <main @{allocator} class="vs-main">
             <style @escaping={.none}>
                 {@embedFile("style.css")}
             </style>

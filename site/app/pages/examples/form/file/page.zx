@@ -1,15 +1,15 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
-    const formdata = ctx.request.multiFormData();
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
+    const formdata = page.request.multiFormData();
 
     const name = if (formdata.get("name")) |nd| nd.data else null;
     const picture = formdata.get("picture");
     const pic_file = if (picture) |pd| pd.filename else null;
     const pic_too_large = if (picture) |pd| pd.data.len > max_file_bytes else false;
-    const pic_src = if (pic_too_large) null else formatImageSrc(ctx);
+    const pic_src = if (pic_too_large) null else formatImageSrc(page);
 
     return (
-        <main @allocator={allocator} class="example-page">
+        <main @{allocator} class="example-page">
             <Header title="File Upload">Send a name and an image to the server and see them shown back. Images up to 1 MB.</Header>
             <p>{name}</p>
             <p>{pic_file}</p>
@@ -25,8 +25,8 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-fn formatImageSrc(ctx: zx.PageContext) ?[]const u8 {
-    const formdata = ctx.request.multiFormData();
+fn formatImageSrc(page: zx.Page) ?[]const u8 {
+    const formdata = page.request.multiFormData();
     const picture = formdata.get("picture");
     const pic_data = if (picture) |p| p.data else null;
     const pic_file = if (picture) |p| p.filename else null;
@@ -41,9 +41,9 @@ fn formatImageSrc(ctx: zx.PageContext) ?[]const u8 {
             break :m "image/png";
         } else "image/png";
 
-        const prefix = ctx.arena.print("data:{s};base64,", .{mime}) catch break :b null;
+        const prefix = page.arena.print("data:{s};base64,", .{mime}) catch break :b null;
         const encoded_len = std.base64.standard.Encoder.calcSize(pd.len);
-        const out = ctx.arena.alloc(u8, prefix.len + encoded_len) catch break :b null;
+        const out = page.arena.alloc(u8, prefix.len + encoded_len) catch break :b null;
         @memcpy(out[0..prefix.len], prefix);
         _ = std.base64.standard.Encoder.encode(out[prefix.len..], pd);
         break :b out;
@@ -52,7 +52,7 @@ fn formatImageSrc(ctx: zx.PageContext) ?[]const u8 {
     return pic_src;
 }
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .methods = &.{ .GET, .POST },
 };
 

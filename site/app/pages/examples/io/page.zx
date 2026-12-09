@@ -1,13 +1,13 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="std.Io">Read clocks, sleep, run tasks, fetch and read files in the browser with the standard <code>std.Io</code> API.</Header>
             <IoDemo @client />
         </main>
     );
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .caching = .tag("2m"),
 };
 
@@ -18,16 +18,16 @@ var task: *zx.State([]const u8) = undefined;
 var fetch: *zx.State([]const u8) = undefined;
 var files: *zx.State([]const u8) = undefined;
 
-pub fn IoDemo(ctx: *zx.ComponentContext(void)) zx.Component {
-    clock = ctx.state([]const u8, "-");
-    random = ctx.state([]const u8, "-");
-    sleep = ctx.state([]const u8, "-");
-    task = ctx.state([]const u8, "-");
-    fetch = ctx.state([]const u8, "-");
-    files = ctx.state([]const u8, "-");
+pub fn IoDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    clock = hooks.state([]const u8, "-");
+    random = hooks.state([]const u8, "-");
+    sleep = hooks.state([]const u8, "-");
+    task = hooks.state([]const u8, "-");
+    fetch = hooks.state([]const u8, "-");
+    files = hooks.state([]const u8, "-");
 
     return (
-        <section @allocator={ctx.allocator}>
+        <section @{allocator}>
             <h2>Clocks</h2>
             <div class="example-actions">
                 <button onclick={readClocks}>io.now</button>

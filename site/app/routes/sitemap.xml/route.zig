@@ -1,5 +1,5 @@
-pub fn GET(ctx: zx.RouteContext) !void {
-    var aw: std.Io.Writer.Allocating = .init(ctx.arena);
+pub fn GET(route: zx.Route) !void {
+    var aw: std.Io.Writer.Allocating = .init(route.arena);
     var w = &aw.writer;
     const host = "ziex.dev";
 
@@ -7,20 +7,20 @@ pub fn GET(ctx: zx.RouteContext) !void {
     _ = try w.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     _ = try w.write("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
 
-    inline for (app.routes) |route| {
-        if (std.mem.find(u8, route.path, ":") != null) {} else try writeSitemapUrl(w, ctx.arena, host, route.path);
+    inline for (app.routes) |r| {
+        if (std.mem.find(u8, r.path, ":") != null) {} else try writeSitemapUrl(w, route.arena, host, r.path);
     }
 
     for (custom_paths) |path| {
         if (path.len == 0) continue;
         if (path[0] != '/') continue;
         if (hasStaticRoute(path)) continue;
-        try writeSitemapUrl(w, ctx.arena, host, path);
+        try writeSitemapUrl(w, route.arena, host, path);
     }
 
     _ = try w.write("</urlset>\n");
 
-    ctx.response.text(aw.written());
+    route.response.text(aw.written());
 }
 
 fn hasStaticRoute(path: []const u8) bool {
@@ -47,7 +47,7 @@ const custom_paths = [_][]const u8{
     "/vs/jetzig",
 };
 
-const options: zx.RouteOptions = .{};
+const options: zx.Route.Options = .{};
 
 const zx = @import("zx");
 const std = @import("std");

@@ -28,7 +28,7 @@ test "add element > pathname matches" {
     try std.testing.expect(!both.matches("/docs"));
 }
 
-const BuildConfig = Build.BuildConfig;
+const BuildConfig = Build.Config;
 
 test "build config > default arg omits every field" {
     const arg = try (BuildConfig{}).arg(std.testing.allocator);

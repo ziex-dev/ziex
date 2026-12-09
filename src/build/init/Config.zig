@@ -1,7 +1,7 @@
 /// Ziex settings for a `zig build` run, passed by the zx CLI as one ZON value:
 /// `zig build -Dziex-config=.{ .command = .dev, .incremental = true }`.
 /// Unknown fields are ignored so a newer CLI can drive an older Ziex build.
-const BuildConfig = @This();
+const Config = @This();
 
 const std = @import("std");
 
@@ -21,7 +21,7 @@ port: ?u16 = null,
 address: ?[]const u8 = null,
 
 /// The `-Dziex-config=<zon>` argument for this config.
-pub fn arg(self: BuildConfig, allocator: std.mem.Allocator) ![]u8 {
+pub fn arg(self: Config, allocator: std.mem.Allocator) ![]u8 {
     var out = std.Io.Writer.Allocating.init(allocator);
     defer out.deinit();
     try out.writer.writeAll("-D" ++ option_name ++ "=");
@@ -29,9 +29,9 @@ pub fn arg(self: BuildConfig, allocator: std.mem.Allocator) ![]u8 {
     return out.toOwnedSlice();
 }
 
-pub fn parse(arena: std.mem.Allocator, source: []const u8, diagnostics: *std.zon.parse.Diagnostics) !BuildConfig {
+pub fn parse(arena: std.mem.Allocator, source: []const u8, diagnostics: *std.zon.parse.Diagnostics) !Config {
     const source_z = try arena.dupeSentinel(u8, source, 0);
-    return std.zon.parse.fromSlice(BuildConfig, .{
+    return std.zon.parse.fromSlice(Config, .{
         .gpa = arena,
         .arena = arena,
         .source = source_z,

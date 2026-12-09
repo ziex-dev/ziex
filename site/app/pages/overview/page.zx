@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext, app: Context) zx.Component {
+pub fn Page(page: zx.Page, app: Context) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <p>{app.port}</p>
             <QuickExample />
         </main>

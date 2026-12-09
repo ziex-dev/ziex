@@ -1,12 +1,12 @@
 var progress: u32 = 0;
 var prng = std.Random.DefaultPrng.init(0);
 
-pub fn POST(ctx: zx.RouteContext) !void {
-    const count = ctx.request.cookies.get("progress") orelse "0";
+pub fn POST(route: zx.Route) !void {
+    const count = route.request.cookies.get("progress") orelse "0";
     progress = std.fmt.parseInt(u32, count, 10) catch 0;
 
     const delay = prng.random().intRangeAtMost(u64, 200, 800);
-    ctx.io.sleep(.fromMilliseconds(@intCast(delay)), .awake) catch {};
+    route.io.sleep(.fromMilliseconds(@intCast(delay)), .awake) catch {};
 
     const increment = prng.random().intRangeAtMost(u32, 5, 25);
     progress += increment;
@@ -16,12 +16,12 @@ pub fn POST(ctx: zx.RouteContext) !void {
     }
 
     const completed = progress >= 100;
-    const value = ctx.fmt("{d}", .{progress}) catch "0";
-    ctx.response.cookies.set("progress", value, .{
+    const value = route.fmt("{d}", .{progress}) catch "0";
+    route.response.cookies.set("progress", value, .{
         .path = "/",
     });
 
-    try ctx.response.json(.{
+    try route.response.json(.{
         .progress = progress,
         .increment = increment,
         .completed = completed,

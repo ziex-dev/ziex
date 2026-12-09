@@ -5,12 +5,12 @@ const context = @import("shared/context.zig");
 const tui = @import("../tui/main.zig");
 const cli_args = @import("root.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 const colors = tui.Colors;
 const log = std.log.scoped(.cli);
 pub const command = cli_args.fmt;
 
-pub fn run(ctx: CommandContext, args: anytype) !void {
+pub fn run(ctx: Invocation, args: anytype) !void {
     const app = ctx.app;
     const io = app.io;
 

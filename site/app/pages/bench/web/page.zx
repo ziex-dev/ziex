@@ -2,21 +2,21 @@
 // `zx.client.js`. test/e2e/specs/bench/web-perf.spec.ts adds the plain JS
 // baseline and prints the table.
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h1>Web bindings benchmark</h1>
             <WebBench @client />
         </main>
     );
 }
 
-pub fn WebBench(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn WebBench(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <canvas id="bench-canvas" width="64" height="64"></canvas>
             <div id="bench-el"></div>
-            <button id="bench-run" onclick={ctx.bind(run)}>Run</button>
+            <button id="bench-run" onclick={hooks.bind(run)}>Run</button>
             <output id="bench-result"></output>
         </div>
     );

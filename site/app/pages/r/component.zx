@@ -1,15 +1,15 @@
-pub fn Redirect(ctx: *zx.ComponentContext(struct { link: []const u8 })) zx.Component {
+pub fn Redirect(allocator: zx.Allocator, props: struct { link: []const u8 }) zx.Component {
     return (
-        <html @allocator={ctx.allocator} lang="en-US">
+        <html @{allocator} lang="en-US">
             <head>
                 <meta charset="UTF-8" />
-                <meta http-equiv="refresh" content=`0; url={ctx.props.link}` />
+                <meta http-equiv="refresh" content=`0; url={props.link}` />
                 <GtmHead />
-                <title>Ziex - {ctx.props.link}</title>
+                <title>Ziex - {props.link}</title>
             </head>
             <body>
                 <GtmBody />
-                If you are not redirected automatically, follow this <a href={ctx.props.link}>link to the new page</a>.
+                If you are not redirected automatically, follow this <a href={props.link}>link to the new page</a>.
             </body>
         </html>
     );

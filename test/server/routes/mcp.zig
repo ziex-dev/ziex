@@ -11,24 +11,24 @@ const Ctx = struct {
 
 const Tools = mcp.Server(*Ctx);
 
-pub fn GET(ctx: zx.RouteContext) !void {
-    return POST(ctx);
+pub fn GET(route: zx.Route) !void {
+    return POST(route);
 }
 
-pub fn POST(ctx: zx.RouteContext) !void {
-    const headers = ctx.request.headers;
+pub fn POST(route: zx.Route) !void {
+    const headers = route.request.headers;
     const token = mcp.oauth.bearer(headers.get("authorization")) orelse "";
     if (!std.mem.eql(u8, token, "secret")) {
-        ctx.response.setStatus(.unauthorized);
-        ctx.response.headers.append("WWW-Authenticate", try mcp.oauth.wwwAuthenticate(ctx.arena, .{
+        route.response.setStatus(.unauthorized);
+        route.response.headers.append("WWW-Authenticate", try mcp.oauth.wwwAuthenticate(route.arena, .{
             .resource_metadata_url = "http://localhost/.well-known/oauth-protected-resource",
             .scope = "mcp",
         }));
-        ctx.response.setContentType(.@"application/json");
-        return ctx.response.text(try mcp.oauth.writeOAuthError(ctx.arena, "invalid_token", "Authentication required"));
+        route.response.setContentType(.@"application/json");
+        return route.response.text(try mcp.oauth.writeOAuthError(route.arena, "invalid_token", "Authentication required"));
     }
 
-    var server = Tools.init(ctx.arena, .{ .name = "test", .version = "1.0.0", .instructions = "hi" });
+    var server = Tools.init(route.arena, .{ .name = "test", .version = "1.0.0", .instructions = "hi" });
     defer server.deinit();
     try server.addTool(.{
         .name = "echo",
@@ -42,18 +42,18 @@ pub fn POST(ctx: zx.RouteContext) !void {
     try server.addTool(.{ .name = "fail" }, fail);
 
     var c: Ctx = .{
-        .arena = ctx.arena,
+        .arena = route.arena,
         .session_id = headers.get("mcp-session-id") orelse "",
         .protocol_version = headers.get("mcp-protocol-version") orelse "",
     };
-    ctx.response.headers.append(mcp.session_id_header, "s1");
+    route.response.headers.append(mcp.session_id_header, "s1");
 
-    if (ctx.request.query.get("sse") == null) return server.serve(ctx, &c);
+    if (route.request.query.get("sse") == null) return server.serve(route, &c);
 
-    const reply = try server.handleMessage(ctx.arena, &c, ctx.request.text() orelse "");
-    if (reply.len == 0) return ctx.response.setStatus(.accepted);
-    ctx.response.headers.append("Content-Type", "text/event-stream");
-    ctx.response.text(try ctx.arena.print(
+    const reply = try server.handleMessage(route.arena, &c, route.request.text() orelse "");
+    if (reply.len == 0) return route.response.setStatus(.accepted);
+    route.response.headers.append("Content-Type", "text/event-stream");
+    route.response.text(try route.arena.print(
         \\event: message
         \\data: {{"jsonrpc":"2.0","method":"notifications/message","params":{{"level":"info","data":"working"}}}}
         \\

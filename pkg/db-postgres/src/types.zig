@@ -169,7 +169,7 @@ pub fn formatFloat(buf: []u8, value: f64) ![]const u8 {
 
 const t = std.testing;
 
-const TestValue = union(enum) {
+const Sample = union(enum) {
     null,
     integer: i64,
     float: f64,
@@ -179,29 +179,29 @@ const TestValue = union(enum) {
 };
 
 test "decode text values" {
-    try t.expectEqual(TestValue.null, try decodeText(TestValue, t.allocator, Oid.int4, null));
-    try t.expectEqual(TestValue{ .integer = -42 }, try decodeText(TestValue, t.allocator, Oid.int8, "-42"));
-    try t.expectEqual(TestValue{ .boolean = true }, try decodeText(TestValue, t.allocator, Oid.boolean, "t"));
-    try t.expectEqual(TestValue{ .boolean = false }, try decodeText(TestValue, t.allocator, Oid.boolean, "f"));
-    try t.expectEqual(TestValue{ .float = 1.5 }, try decodeText(TestValue, t.allocator, Oid.float8, "1.5"));
-    try t.expect(std.math.isNan((try decodeText(TestValue, t.allocator, Oid.float8, "NaN")).float));
-    try t.expect(std.math.isNegativeInf((try decodeText(TestValue, t.allocator, Oid.float4, "-Infinity")).float));
+    try t.expectEqual(Sample.null, try decodeText(Sample, t.allocator, Oid.int4, null));
+    try t.expectEqual(Sample{ .integer = -42 }, try decodeText(Sample, t.allocator, Oid.int8, "-42"));
+    try t.expectEqual(Sample{ .boolean = true }, try decodeText(Sample, t.allocator, Oid.boolean, "t"));
+    try t.expectEqual(Sample{ .boolean = false }, try decodeText(Sample, t.allocator, Oid.boolean, "f"));
+    try t.expectEqual(Sample{ .float = 1.5 }, try decodeText(Sample, t.allocator, Oid.float8, "1.5"));
+    try t.expect(std.math.isNan((try decodeText(Sample, t.allocator, Oid.float8, "NaN")).float));
+    try t.expect(std.math.isNegativeInf((try decodeText(Sample, t.allocator, Oid.float4, "-Infinity")).float));
 
-    const numeric = try decodeText(TestValue, t.allocator, Oid.numeric, "12345678901234567890.5");
+    const numeric = try decodeText(Sample, t.allocator, Oid.numeric, "12345678901234567890.5");
     defer t.allocator.free(numeric.text);
     try t.expectEqualStrings("12345678901234567890.5", numeric.text);
 }
 
 test "decode binary values" {
-    try t.expectEqual(TestValue{ .integer = -2 }, try decode(TestValue, false, true, t.allocator, Oid.int4, "\xff\xff\xff\xfe"));
-    try t.expectEqual(TestValue{ .integer = 258 }, try decode(TestValue, false, true, t.allocator, Oid.int2, "\x01\x02"));
-    try t.expectEqual(TestValue{ .integer = std.math.minInt(i64) }, try decode(TestValue, false, true, t.allocator, Oid.int8, "\x80\x00\x00\x00\x00\x00\x00\x00"));
-    try t.expectEqual(TestValue{ .float = 1.5 }, try decode(TestValue, false, true, t.allocator, Oid.float8, "\x3f\xf8\x00\x00\x00\x00\x00\x00"));
-    try t.expectEqual(TestValue{ .float = -0.25 }, try decode(TestValue, false, true, t.allocator, Oid.float4, "\xbe\x80\x00\x00"));
-    try t.expectEqual(TestValue{ .boolean = true }, try decode(TestValue, false, true, t.allocator, Oid.boolean, "\x01"));
-    try t.expectError(error.InvalidBinaryValue, decode(TestValue, false, true, t.allocator, Oid.int4, "\x01"));
+    try t.expectEqual(Sample{ .integer = -2 }, try decode(Sample, false, true, t.allocator, Oid.int4, "\xff\xff\xff\xfe"));
+    try t.expectEqual(Sample{ .integer = 258 }, try decode(Sample, false, true, t.allocator, Oid.int2, "\x01\x02"));
+    try t.expectEqual(Sample{ .integer = std.math.minInt(i64) }, try decode(Sample, false, true, t.allocator, Oid.int8, "\x80\x00\x00\x00\x00\x00\x00\x00"));
+    try t.expectEqual(Sample{ .float = 1.5 }, try decode(Sample, false, true, t.allocator, Oid.float8, "\x3f\xf8\x00\x00\x00\x00\x00\x00"));
+    try t.expectEqual(Sample{ .float = -0.25 }, try decode(Sample, false, true, t.allocator, Oid.float4, "\xbe\x80\x00\x00"));
+    try t.expectEqual(Sample{ .boolean = true }, try decode(Sample, false, true, t.allocator, Oid.boolean, "\x01"));
+    try t.expectError(error.InvalidBinaryValue, decode(Sample, false, true, t.allocator, Oid.int4, "\x01"));
     // text-only types ignore the binary flag
-    try t.expectEqualStrings("x", (try decode(TestValue, false, true, t.allocator, Oid.text, "x")).text);
+    try t.expectEqualStrings("x", (try decode(Sample, false, true, t.allocator, Oid.text, "x")).text);
 }
 
 test "integer parsing edge cases" {
@@ -215,15 +215,15 @@ test "integer parsing edge cases" {
 }
 
 test "decode bytea hex and escape formats" {
-    const hex = try decodeText(TestValue, t.allocator, Oid.bytea, "\\x00ff10");
+    const hex = try decodeText(Sample, t.allocator, Oid.bytea, "\\x00ff10");
     defer t.allocator.free(hex.blob);
     try t.expectEqualSlices(u8, &.{ 0x00, 0xff, 0x10 }, hex.blob);
 
-    const esc = try decodeText(TestValue, t.allocator, Oid.bytea, "a\\\\b\\000");
+    const esc = try decodeText(Sample, t.allocator, Oid.bytea, "a\\\\b\\000");
     defer t.allocator.free(esc.blob);
     try t.expectEqualSlices(u8, "a\\b\x00", esc.blob);
 
-    try t.expectError(error.InvalidBytea, decodeText(TestValue, t.allocator, Oid.bytea, "\\x0"));
+    try t.expectError(error.InvalidBytea, decodeText(Sample, t.allocator, Oid.bytea, "\\x0"));
 }
 
 test "format floats round-trip" {

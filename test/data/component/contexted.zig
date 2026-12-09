@@ -40,35 +40,35 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-/// Component using ComponentContext (void props, children only)
-pub fn Wrapper(ctx: *zx.ComponentContext(void)) zx.Component {
-    var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
+/// Component using Instance (void props, children only)
+pub fn Wrapper(allocator: zx.Allocator, children: zx.Component) zx.Component {
+    var _zx = @import("zx").x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(
         .div,
         .{
-            .allocator = ctx.allocator,
+            .allocator = allocator,
             .attributes = _zx.attrs(.{
                 _zx.attr(@src(), "class", "wrapper"),
             }),
             .children = _zx.chs(.{
-                _zx.expr(ctx.children),
+                _zx.expr(children),
             }),
         },
     );
 }
 
-/// Another component using ComponentContext(void)
-fn Card(ctx: *zx.ComponentContext(void)) zx.Component {
-    var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
+/// Another component taking children
+fn Card(allocator: zx.Allocator, children: zx.Component) zx.Component {
+    var _zx = @import("zx").x.allocInit(allocator, .{ .src = @src() });
     return _zx.ele(
         .article,
         .{
-            .allocator = ctx.allocator,
+            .allocator = allocator,
             .attributes = _zx.attrs(.{
                 _zx.attr(@src(), "class", "card"),
             }),
             .children = _zx.chs(.{
-                _zx.expr(ctx.children),
+                _zx.expr(children),
             }),
         },
     );

@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Todo">Add, check off and remove items. The list lives in the browser with <code>zx.State</code>.</Header>
             <TodoApp @client />
         </main>
@@ -10,26 +10,26 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 const Todo = struct { id: u32, text: []const u8, completed: bool };
 const TodoList = std.ArrayList(Todo);
 
-pub fn TodoApp(ctx: *zx.ComponentContext(void)) !zx.Component {
-    const todos_state = ctx.state(TodoList, blk: {
+pub fn TodoApp(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
+    const todos_state = hooks.state(TodoList, blk: {
         var list = TodoList.empty;
-        try list.appendSlice(ctx.allocator, &initial_todos);
+        try list.appendSlice(allocator, &initial_todos);
         break :blk list;
     });
-    _ = ctx.state(u32, 4);
+    _ = hooks.state(u32, 4);
 
     const todos_list = todos_state.get();
 
     return (
-        <div @allocator={ctx.allocator} class="todo-app">
-            <form class="demo-row demo-row-mobile-stack todo-form" onsubmit={ctx.bind(&addTodo)}>
+        <div @{allocator} class="todo-app">
+            <form class="demo-row demo-row-mobile-stack todo-form" onsubmit={hooks.bind(&addTodo)}>
                 <input type="text" class="demo-input" id="todo-input" placeholder="Add a new todo" required />
                 <button class="demo-button demo-button-primary" type="submit">Add</button>
             </form>
 
             <div class="demo-row todo-stats">
                 <span>{todos_list.items.len} total · {countCompleted(todos_list)} done · {todos_list.items.len - countCompleted(todos_list)} left</span>
-                <button class="demo-button" onclick={ctx.bind(&clearTodos)}>Clear All</button>
+                <button class="demo-button" onclick={hooks.bind(&clearTodos)}>Clear All</button>
             </div>
 
             <ul class="todo-list" style="max-width: 100%;">
@@ -38,8 +38,8 @@ pub fn TodoApp(ctx: *zx.ComponentContext(void)) !zx.Component {
                         id={todo.id}
                         text={todo.text}
                         completed={todo.completed}
-                        onToggle={ctx.bind(&toggleTodo)}
-                        onDelete={ctx.bind(&deleteTodo)}
+                        onToggle={hooks.bind(&toggleTodo)}
+                        onDelete={hooks.bind(&deleteTodo)}
                     />
                 )}
             </ul>
@@ -47,18 +47,18 @@ pub fn TodoApp(ctx: *zx.ComponentContext(void)) !zx.Component {
     );
 }
 
-fn TodoItem(ctx: *zx.ComponentContext(struct { id: u32, text: []const u8, completed: bool, onToggle: zx.EventHandler, onDelete: zx.EventHandler })) zx.Component {
-    const class = if (ctx.props.completed) "todo-item todo-item-completed" else "todo-item";
-    const key = ctx.props.id;
-    const value = ctx.props.id;
+fn TodoItem(allocator: zx.Allocator, props: struct { id: u32, text: []const u8, completed: bool, onToggle: zx.EventHandler, onDelete: zx.EventHandler }) zx.Component {
+    const class = if (props.completed) "todo-item todo-item-completed" else "todo-item";
+    const key = props.id;
+    const value = props.id;
 
     return (
-        <li @allocator={ctx.allocator} {class} {key}>
-            <button class="todo-checkbox" aria-label="Toggle todo" {value} onclick={ctx.props.onToggle}>
-                {if (ctx.props.completed) "✓" else ""}
+        <li @{allocator} {class} {key}>
+            <button class="todo-checkbox" aria-label="Toggle todo" {value} onclick={props.onToggle}>
+                {if (props.completed) "✓" else ""}
             </button>
-            <span> {ctx.props.text} </span>
-            <button class="demo-icon-button todo-delete-btn" {value} onclick={ctx.props.onDelete}>×</button>
+            <span> {props.text} </span>
+            <button class="demo-icon-button todo-delete-btn" {value} onclick={props.onDelete}>×</button>
         </li>
     );
 }

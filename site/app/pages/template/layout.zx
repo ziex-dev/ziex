@@ -1,7 +1,7 @@
 /// The template's links are relative, so a <base> resolves them under /template.
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
-    return TemplateLayout(ctx, (
-        <fragment @allocator={ctx.arena}>
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    return TemplateLayout(layout, (
+        <fragment @allocator={layout.arena}>
             <base href="/template/" />
             {children}
         </fragment>

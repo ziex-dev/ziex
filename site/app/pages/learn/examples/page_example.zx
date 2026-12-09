@@ -1,9 +1,9 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h1>About Us</h1>
             <p>Welcome to our website!</p>
-            <p>Path: {ctx.request.pathname}</p>
+            <p>Path: {page.request.pathname}</p>
         </main>
     );
 }

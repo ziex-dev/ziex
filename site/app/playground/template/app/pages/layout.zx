@@ -1,6 +1,6 @@
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     return (
-        <html @allocator={ctx.arena} lang="en-US">
+        <html @allocator={layout.arena} lang="en-US">
             <head>
                 <meta charset="UTF-8" />
                 <title>Counter</title>

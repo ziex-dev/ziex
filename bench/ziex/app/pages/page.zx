@@ -1,9 +1,9 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     if (root.config.csr) {
-        return csr_page.Page(ctx);
+        return csr_page.Page(page);
     }
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <ol>
                 <li><a href="/js-framework-benchmark/csr">js-framework-benchmark | CSR</a></li>
                 <li><a href="/js-framework-benchmdark/ssr">js-framework-benchmark | SSR</a></li>

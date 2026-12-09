@@ -11,19 +11,19 @@ pub fn emoji(comptime emoji_str: []const u8) []const u8 {
 
 arena: std.heap.ArenaAllocator,
 printed_dirs: std.StringHashMap(void),
-options: PrinterOptions,
+options: Options,
 
 pub const DisplayMode = enum {
     tree,
     flat,
 };
 
-pub const PrinterOptions = struct {
+pub const Options = struct {
     file_path_mode: DisplayMode = .tree,
     file_tree_max_depth: ?usize = null,
 };
 
-pub fn init(allocator: std.mem.Allocator, options: PrinterOptions) Printer {
+pub fn init(allocator: std.mem.Allocator, options: Options) Printer {
     return Printer{
         .arena = std.heap.ArenaAllocator.init(allocator),
         .printed_dirs = std.StringHashMap(void).init(allocator),

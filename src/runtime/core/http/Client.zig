@@ -71,7 +71,7 @@ pub const Result = struct {
     headers: []const Header,
     body: []const u8,
     /// Backing memory for `headers` and `body`.
-    _bytes: []const u8 = &.{},
+    backing: []const u8 = &.{},
 
     /// Builds a result from a raw HTTP/1.1 response head followed by the body.
     /// Takes ownership of `bytes`, which must be allocated with `allocator`.
@@ -90,13 +90,13 @@ pub const Result = struct {
             .status = status,
             .headers = try headers.toOwnedSlice(allocator),
             .body = bytes[head_len..],
-            ._bytes = bytes,
+            .backing = bytes,
         };
     }
 
     pub fn deinit(self: Result, allocator: std.mem.Allocator) void {
         allocator.free(self.headers);
-        allocator.free(self._bytes);
+        allocator.free(self.backing);
     }
 
     /// First header with `name`, compared case-insensitively.

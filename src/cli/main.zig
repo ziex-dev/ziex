@@ -22,8 +22,8 @@ const upgrade = @import("upgrade.zig");
 const cli_args = @import("root.zig");
 const help = @import("shared/help.zig");
 
-pub const AppContext = context.AppContext;
-pub const CommandContext = context.CommandContext;
+pub const Process = context.Process;
+pub const Invocation = context.Invocation;
 pub const root_command = cli_args.root_command;
 pub const commands = cli_args.commands;
 
@@ -66,7 +66,7 @@ pub fn main(init_process: std.process.Init) !void {
     var stdin_reader = std.Io.File.stdin().readerStreaming(init_process.io, &stdin_buf);
     const stdin = &stdin_reader.interface;
 
-    var app_ctx: AppContext = .{
+    var app_ctx: Process = .{
         .io = init_process.io,
         .environ_map = init_process.environ_map,
     };
@@ -84,7 +84,7 @@ pub fn run(
     reader: *std.Io.Reader,
     allocator: std.mem.Allocator,
     args: []const [:0]const u8,
-    app: *AppContext,
+    app: *Process,
 ) !void {
     var arena_state = std.heap.ArenaAllocator.init(allocator);
     defer arena_state.deinit();
@@ -119,7 +119,7 @@ pub fn run(
         if (spinner.interactive) spinner.terminal = stdout;
     }
 
-    const ctx: CommandContext = .{
+    const ctx: Invocation = .{
         .allocator = allocator,
         .writer = writer,
         .reader = reader,

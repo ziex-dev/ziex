@@ -1,10 +1,10 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
-    const visits = (try zx.kv.as(ctx.arena, "visits", u64) orelse 0) + 1;
+pub fn Page(page: zx.Page) !zx.Component {
+    const visits = (try zx.kv.as(page.arena, "visits", u64) orelse 0) + 1;
     try zx.kv.putAs("visits", visits, .{});
-    const message = try zx.kv.get(ctx.arena, "message");
+    const message = try zx.kv.get(page.arena, "message");
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <div class="page-head">
                 <h1>Key-Value</h1>
                 <p>Built-in storage through zx.kv. Store strings or typed values, with optional expiry.</p>
@@ -33,7 +33,7 @@ pub fn saveMessage(data: MessageInput) void {
     zx.kv.put("message", data.message, .{ .ttl = .fromSeconds(60) }) catch {};
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 

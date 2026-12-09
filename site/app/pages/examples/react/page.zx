@@ -1,8 +1,8 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     visit_count += 1;
 
     return (
-        <fragment @allocator={ctx.arena}>
+        <fragment @allocator={page.arena}>
             <script src="/assets/jsx.js"></script>
 
             // <Counter visit_count={visit_count} name="Nurul" />

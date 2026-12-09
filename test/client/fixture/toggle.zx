@@ -1,9 +1,9 @@
 //! Mounts and unmounts children that own state, plain and pointer-typed.
-pub fn Toggle(ctx: *zx.ComponentContext(void)) zx.Component {
-    const shown = ctx.state(bool, false);
+pub fn Toggle(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const shown = hooks.state(bool, false);
     return (
-        <div @allocator={ctx.allocator}>
-            <button type="button" id="toggle" onclick={ctx.bind(flip)}>Toggle</button>
+        <div @{allocator}>
+            <button type="button" id="toggle" onclick={hooks.bind(flip)}>Toggle</button>
             {if (shown.get()) (
                 <div class="children">
                     <Plain />
@@ -19,15 +19,15 @@ fn flip(e: *zx.client.Event.Stateful) void {
     shown.set(!shown.get());
 }
 
-fn Plain(ctx: *zx.ComponentContext(void)) zx.Component {
-    const n = ctx.state(i32, 7);
-    return (<span class="plain" @allocator={ctx.allocator}>{n.get()}</span>);
+fn Plain(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const n = hooks.state(i32, 7);
+    return (<span class="plain" @{allocator}>{n.get()}</span>);
 }
 
 // State whose initial value points into the render.
-fn Labelled(ctx: *zx.ComponentContext(void)) zx.Component {
-    const label = ctx.state([]const u8, ctx.allocator.dupe(u8, "label") catch "");
-    return (<span class="labelled" @allocator={ctx.allocator}>{label.get()}</span>);
+fn Labelled(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const label = hooks.state([]const u8, allocator.dupe(u8, "label") catch "");
+    return (<span class="labelled" @{allocator}>{label.get()}</span>);
 }
 
 const zx = @import("zx");

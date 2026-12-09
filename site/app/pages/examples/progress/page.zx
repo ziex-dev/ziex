@@ -6,20 +6,20 @@ var interval: ?Interval = null;
 const Interval = struct { id: i32, callback: js.Callback };
 var action_id: u64 = 0;
 
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <ProgressDemo @client />
         </main>
     );
 }
 
-pub fn ProgressDemo(ctx: *zx.ComponentContext(void)) zx.Component {
-    progress = ctx.state(u32, 0);
-    running = ctx.state(bool, false);
+pub fn ProgressDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    progress = hooks.state(u32, 0);
+    running = hooks.state(bool, false);
 
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <header class="demo-header">
                 <h1>Progress Demo</h1>
                 <p>Fetch progress from the server via WebAssembly.</p>

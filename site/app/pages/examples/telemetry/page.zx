@@ -1,7 +1,7 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     // Spans below are children of this request's span.
-    var load = ctx.trace.start("dashboard.load", .internal);
-    const report = loadReport(ctx.arena, load.trace()) catch |err| blk: {
+    var load = page.trace.start("dashboard.load", .internal);
+    const report = loadReport(page.arena, load.trace()) catch |err| blk: {
         load.fail(err);
         break :blk Report{ .err = @errorName(err) };
     };
@@ -9,22 +9,22 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     load.end();
 
     // Two calls at once: overlapping spans in the trace.
-    var inventory = ctx.io.async(checkService, .{ ctx.io, ctx.trace, "inventory", 25 });
-    var shipping = ctx.io.async(checkService, .{ ctx.io, ctx.trace, "shipping", 15 });
-    inventory.await(ctx.io);
-    shipping.await(ctx.io);
+    var inventory = page.io.async(checkService, .{ page.io, page.trace, "inventory", 25 });
+    var shipping = page.io.async(checkService, .{ page.io, page.trace, "shipping", 15 });
+    inventory.await(page.io);
+    shipping.await(page.io);
 
-    var render = ctx.trace.start("dashboard.render", .internal);
+    var render = page.trace.start("dashboard.render", .internal);
     defer render.end();
 
-    ctx.io.sleep(.fromMilliseconds(5), .awake) catch {};
+    page.io.sleep(.fromMilliseconds(5), .awake) catch {};
 
-    const trace_id: []const u8 = if (ctx.trace.parent) |p| try ctx.fmt("{s}", .{&std.fmt.bytesToHex(p.trace_id, .lower)}) else "(not recorded)";
+    const trace_id: []const u8 = if (page.trace.parent) |p| try page.fmt("{s}", .{&std.fmt.bytesToHex(p.trace_id, .lower)}) else "(not recorded)";
 
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Telemetry">
-                Each request is a trace: your own spans with <code>ctx.trace.start</code>, queries under them with <code>zx.db.traced</code>, and work running concurrently.
+                Each request is a trace: your own spans with <code>page.trace.start</code>, queries under them with <code>zx.db.traced</code>, and work running concurrently.
             </Header>
 
             <section class="example-section">

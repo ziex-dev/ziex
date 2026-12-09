@@ -7,14 +7,14 @@ const build_options = @import("build_options");
 const lsp = @import("lsp");
 const Handler = @import("Handler.zig");
 const Message = @import("transport/Message.zig");
-const CommandContext = @import("../cli/shared/context.zig").CommandContext;
+const Invocation = @import("../cli/shared/context.zig").Invocation;
 
 pub const RunOptions = struct {
     messages: []const []const u8 = &.{},
     zx_module: ?[]const u8 = null,
 };
 
-pub fn run(ctx: CommandContext, options: RunOptions) !void {
+pub fn run(ctx: Invocation, options: RunOptions) !void {
     if (options.messages.len > 0) {
         try Message.runMessages(options.messages, ctx.writer, ctx.app.environ_map);
         return;
@@ -22,7 +22,7 @@ pub fn run(ctx: CommandContext, options: RunOptions) !void {
     try runStdio(ctx, options.zx_module);
 }
 
-fn runStdio(ctx: CommandContext, zx_module: ?[]const u8) !void {
+fn runStdio(ctx: Invocation, zx_module: ?[]const u8) !void {
     const gpa = ctx.allocator;
     const io = ctx.app.io;
     const environ_map = ctx.app.environ_map;

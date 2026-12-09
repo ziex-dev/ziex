@@ -47,30 +47,30 @@ pub const StaticParams = struct {
 /// should be pre-rendered to static HTML.
 ///
 /// ```zig
-/// pub const options = zx.PageOptions{
+/// pub const options = zx.Page.Options{
 ///     .static = staticParams,
 /// };
 ///
-/// fn staticParams(ctx: *zx.StaticContext) !void {
+/// fn staticParams(ctx: *zx.Static) !void {
 ///     try ctx.params.add(.{ .slug = "hello-world" });
 ///     try ctx.params.add(.{ .slug = "intro" });
 /// }
 /// ```
-pub const StaticContext = struct {
+pub const Static = struct {
     arena: std.mem.Allocator,
     io: std.Io,
     params: StaticParams,
 
-    pub fn init(arena: std.mem.Allocator, io: std.Io) StaticContext {
+    pub fn init(arena: std.mem.Allocator, io: std.Io) Static {
         return .{ .arena = arena, .io = io, .params = .{ .allocator = arena } };
     }
 };
 
-/// A `static` function: receives a `StaticContext` and declares the dynamic
+/// A `static` function: receives a `Static` and declares the dynamic
 /// parameter combinations to pre-render via `ctx.params.add(...)`.
-pub const StaticFn = *const fn (ctx: *StaticContext) anyerror!void;
+pub const StaticFn = *const fn (ctx: *Static) anyerror!void;
 
-pub const PageOptions = struct {
+pub const Page = struct {
     pub const Method = enum {
         GET,
         POST,
@@ -88,7 +88,7 @@ pub const PageOptions = struct {
     /// apply it to every page below that layout; the nearest setting wins.
     ///
     /// ```zig
-    /// pub const options = zx.PageOptions{ .rendering = .prerendered };
+    /// pub const options = zx.Page.Options{ .rendering = .prerendered };
     /// ```
     pub const Rendering = struct {
         /// Pre-render next to the server/edge app in `zx build --prerender` builds.
@@ -142,20 +142,16 @@ pub const PageOptions = struct {
     static: ?StaticFn = null,
 };
 
-pub const LayoutOptions = struct {
+pub const Layout = struct {
     /// Default for every page below this layout.
-    rendering: ?PageOptions.Rendering = null,
+    rendering: ?Page.Rendering = null,
     /// Default for every page below this layout.
-    navigation: ?PageOptions.Navigation = null,
+    navigation: ?Page.Navigation = null,
     caching: ?attr.Caching = null,
 };
-pub const NotFoundOptions = struct {
-    caching: ?attr.Caching = null,
-};
-pub const ErrorOptions = struct {};
-pub const RouteOptions = struct {
+pub const Route = struct {
     /// Only `prerender` and `dynamic` apply; not inherited from layouts.
-    rendering: ?PageOptions.Rendering = null,
+    rendering: ?Page.Rendering = null,
     caching: ?attr.Caching = null,
     static: ?StaticFn = null,
 };

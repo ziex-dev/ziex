@@ -3,14 +3,14 @@
 //
 // One catch-all route serves everything, e.g. `app/routes/mcp/[..]/route.zig`:
 //
-//   pub fn Route(ctx: zx.RouteContext) !void {
-//       var server = zx.mcp.Server(*Ctx).init(ctx.arena, .{ .name = "docs" });
+//   pub fn Route(route: zx.Route) !void {
+//       var server = zx.mcp.Server(*Ctx).init(route.arena, .{ .name = "docs" });
 //       try server.addTool(.{ .name = "search" }, search);
-//       const endpoint: zx.mcp.Endpoint = .{ .io = ctx.io, .store = store, .options = .{
+//       const endpoint: zx.mcp.Endpoint = .{ .io = route.io, .store = store, .options = .{
 //           .origin = "https://example.com",
 //           .consent_path = "/mcp-consent",
 //       } };
-//       try endpoint.handle(ctx, &server, &my_ctx);
+//       try endpoint.handle(route, &server, &my_ctx);
 //   }
 //
 // Leave `store` null for a public server with no OAuth.

@@ -1,15 +1,15 @@
 const std = @import("std");
-const BuildConfig = @import("../build/init/BuildConfig.zig");
+const BuildConfig = @import("../build/init/Config.zig");
 
 const util = @import("shared/util.zig");
 const context = @import("shared/context.zig");
 const cli_args = @import("root.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 const log = std.log.scoped(.cli);
 pub const command = cli_args.serve;
 
-pub fn run(ctx: CommandContext, args: anytype) !void {
+pub fn run(ctx: Invocation, args: anytype) !void {
     const app = ctx.app;
     const io = app.io;
     const port = args.port;

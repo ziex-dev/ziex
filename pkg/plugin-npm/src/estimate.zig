@@ -1,6 +1,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
-const Omit = @import("NpmInstallConfig.zig").Omit;
+const Omit = @import("InstallConfig.zig").Omit;
 
 const Value = std.json.Value;
 

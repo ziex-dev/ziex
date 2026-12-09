@@ -1,6 +1,6 @@
 // `/snippet/[light/|dark/]<template>.svg`: a playground template's page as a syntax-highlighted
-pub fn GET(ctx: zx.RouteContext) !void {
-    const pathname = ctx.request.pathname;
+pub fn GET(route: zx.Route) !void {
+    const pathname = route.request.pathname;
     const prefix = "/snippet/";
     const suffix = ".svg";
     if (!std.mem.startsWith(u8, pathname, prefix) or !std.mem.endsWith(u8, pathname, suffix))
@@ -12,13 +12,13 @@ pub fn GET(ctx: zx.RouteContext) !void {
         if (theme == .any) return error.NotFound;
         id = id[slash + 1 ..];
     }
-    const file = try templateFile(ctx.arena, id) orelse return error.NotFound;
+    const file = try templateFile(route.arena, id) orelse return error.NotFound;
 
-    var aw: std.Io.Writer.Allocating = .init(ctx.arena);
-    try Snippet(ctx.arena, try layout(ctx.arena, file, theme)).render(&aw.writer, .{});
-    ctx.response.text(aw.written());
-    ctx.response.setContentType(.@"image/svg+xml");
-    ctx.response.headers.append("Cache-Control", "public, max-age=86400");
+    var aw: std.Io.Writer.Allocating = .init(route.arena);
+    try Snippet(route.arena, try layout(route.arena, file, theme)).render(&aw.writer, .{});
+    route.response.text(aw.written());
+    route.response.setContentType(.@"image/svg+xml");
+    route.response.headers.append("Cache-Control", "public, max-age=86400");
 }
 
 const SnippetProps = struct {
@@ -139,12 +139,12 @@ fn class(kind: []const u8) []const u8 {
     return "plain";
 }
 
-fn staticParams(ctx: *zx.StaticContext) !void {
+fn staticParams(ctx: *zx.Static) !void {
     for (try tpl.all(ctx.arena)) |t| for ([_][]const u8{ "", "light/", "dark/" }) |dir|
         try ctx.params.add(.{ .@"*" = try std.mem.concat(ctx.arena, u8, &.{ dir, t.id, ".svg" }) });
 }
 
-pub const options = zx.RouteOptions{ .static = staticParams };
+pub const options = zx.Route.Options{ .static = staticParams };
 
 const tpl = @import("../../../pages/playground/templates.zig");
 const util = @import("../../../pages/reference/util.zig");

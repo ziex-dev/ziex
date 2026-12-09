@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Counter">A button that keeps its own count and updates as soon as you click it.</Header>
             <Counter @client initial={0} />
         </main>
@@ -9,7 +9,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 pub const Counter = @import("./client_counter.zx").Counter;
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .caching = .tag("2m"),
 };
 

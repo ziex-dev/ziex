@@ -1,7 +1,7 @@
 /// Tailwind CSS build configuration
 ///
 /// See [Tailwind CSS documentation](https://tailwindcss.com/docs/installation/using-postcss) for more information.
-const TailwindBuildConfig = @This();
+const BuildConfig = @This();
 
 const std = @import("std");
 

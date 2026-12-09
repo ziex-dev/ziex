@@ -1,11 +1,11 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     const meta: Meta = .{ .source = "server", .version = 1 };
 
-    const visits = (ctx.request.cookies.as("visits", i32) orelse 0) +| 1;
-    ctx.response.cookies.set("visits", try ctx.fmt("{d}", .{visits}), .{ .path = "/examples/hydration" });
+    const visits = (page.request.cookies.as("visits", i32) orelse 0) +| 1;
+    page.response.cookies.set("visits", try page.fmt("{d}", .{visits}), .{ .path = "/examples/hydration" });
 
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Hydration">A component rendered on the server becomes interactive in the browser and keeps the props it was given.</Header>
 
             <Counter
@@ -29,15 +29,15 @@ pub const CounterProps = struct {
     meta: Meta,
 };
 
-pub fn Counter(ctx: *zx.ComponentContext(CounterProps)) zx.Component {
-    const count = ctx.state(i32, ctx.props.initial);
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: CounterProps) zx.Component {
+    const count = hooks.state(i32, props.initial);
 
     return (
-        <section @allocator={ctx.allocator} class="example-test">
-            <p>Initial prop: {ctx.props.initial}</p>
-            <p>Enabled: {ctx.props.enabled}</p>
-            <p>Metadata: {ctx.props.meta.source} v{ctx.props.meta.version}</p>
-            <button disabled={!ctx.props.enabled} onclick={count.bind(increment)}>Count: {count}</button>
+        <section @{allocator} class="example-test">
+            <p>Initial prop: {props.initial}</p>
+            <p>Enabled: {props.enabled}</p>
+            <p>Metadata: {props.meta.source} v{props.meta.version}</p>
+            <button disabled={!props.enabled} onclick={count.bind(increment)}>Count: {count}</button>
         </section>
     );
 }

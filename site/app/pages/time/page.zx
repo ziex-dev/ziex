@@ -1,6 +1,6 @@
 var visit_count: usize = 0;
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const allocator = ctx.arena;
+pub fn Page(page: zx.Page) zx.Component {
+    const allocator = page.arena;
 
     if (visit_count == 3) {
         visit_count = 0;
@@ -10,24 +10,24 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     }
 
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <h1>Time: {visit_count}</h1> 
             <Time @caching="3s:time" />
         </div>
     );
 }
 
-fn Time(ctx: *zx.ComponentContext(void)) zx.Component {
-    const time: i64 = @intCast(@divFloor(std.Io.Timestamp.now(ctx.io, .real).nanoseconds, std.time.ns_per_s));
+fn Time(allocator: zx.Allocator, io: std.Io) zx.Component {
+    const time: i64 = @intCast(@divFloor(std.Io.Timestamp.now(io, .real).nanoseconds, std.time.ns_per_s));
 
     return (
-        <p @allocator={ctx.allocator}>
+        <p @{allocator}>
             {time}
         </p>
     );
 }
 
-pub const options = zx.PageOptions{
+pub const options = zx.Page.Options{
     .caching = .{ .ttl = .fromSeconds(1) },
 };
 

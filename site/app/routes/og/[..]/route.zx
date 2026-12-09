@@ -1,5 +1,5 @@
-pub fn GET(ctx: zx.RouteContext) !void {
-    const pathname = ctx.request.pathname;
+pub fn GET(route: zx.Route) !void {
+    const pathname = route.request.pathname;
     if (!std.mem.startsWith(u8, pathname, "/og/") or !std.mem.endsWith(u8, pathname, ".png")) {
         return error.NotFound;
     }
@@ -8,12 +8,12 @@ pub fn GET(ctx: zx.RouteContext) !void {
 
     // Client freestanding wasm cannot link LunaSVG; edge (wasi) and native can.
     if (builtin.os.tag == .freestanding)
-        return try ctx.response.json(og_data, .{});
+        return try route.response.json(og_data, .{});
 
     ensureOgFonts();
 
-    const og_template = OgTemplate(ctx.arena, og_data);
-    var aw = std.Io.Writer.Allocating.init(ctx.arena);
+    const og_template = OgTemplate(route.arena, og_data);
+    var aw = std.Io.Writer.Allocating.init(route.arena);
 
     try og_template.render(&aw.writer, .{});
     const svg_text = aw.written();
@@ -26,11 +26,11 @@ pub fn GET(ctx: zx.RouteContext) !void {
         .background_color = 0xff000000,
     });
     defer bitmap.deinit();
-    const png = try bitmap.writeToPngAlloc(ctx.arena);
+    const png = try bitmap.writeToPngAlloc(route.arena);
 
-    ctx.response.text(png);
-    ctx.response.setContentType(.@"image/png");
-    ctx.response.headers.append("Cache-Control", "public, max-age=86400");
+    route.response.text(png);
+    route.response.setContentType(.@"image/png");
+    route.response.headers.append("Cache-Control", "public, max-age=86400");
 }
 
 fn ensureOgFonts() void {
@@ -85,13 +85,13 @@ const og_images = [_]OgTemplateProps{
     },
 };
 
-fn staticParams(ctx: *zx.StaticContext) !void {
+fn staticParams(ctx: *zx.Static) !void {
     inline for (og_images) |og_image| {
         try ctx.params.add(.{ .@"*" = og_image.path ++ ".png" });
     }
 }
 
-pub const options = zx.RouteOptions{
+pub const options = zx.Route.Options{
     .static = staticParams,
 };
 

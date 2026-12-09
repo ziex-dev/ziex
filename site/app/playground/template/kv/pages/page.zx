@@ -1,11 +1,11 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     // Kept with the project, across requests and reloads.
-    const seen = (try zx.kv.get(ctx.arena, "visits")) orelse "0";
+    const seen = (try zx.kv.get(page.arena, "visits")) orelse "0";
     const visits = (std.fmt.parseInt(u32, seen, 10) catch 0) + 1;
-    try zx.kv.put("visits", try ctx.arena.print("{d}", .{visits}), .{});
+    try zx.kv.put("visits", try page.arena.print("{d}", .{visits}), .{});
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <p>This page was visited {visits} times.</p>
         </main>
     );

@@ -3,7 +3,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     const is_premium = false;
 
     return (
-        <main @allocator={allocator}>
+        <main @{allocator}>
             {if (is_logged_in) (
                 <div>
                     <h2>Welcome back!</h2>

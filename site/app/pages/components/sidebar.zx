@@ -38,7 +38,7 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
     };
 
     return (
-        <div @allocator={allocator}>
+        <div @{allocator}>
             <DocsEnhance @client />
             <header class="top-bar">
                 <div class="top-bar-content">
@@ -121,7 +121,7 @@ const SidebarCategoryProps = struct {
 
 fn SidebarCategory(allocator: zx.Allocator, props: SidebarCategoryProps) zx.Component {
     return (
-        <div class="sidebar-category" @allocator={allocator}>
+        <div class="sidebar-category" @{allocator}>
             <h3 class="sidebar-category-title">{props.category.title}</h3>
             <ul class="sidebar-sections">
                 {for (props.category.sections) |section| (
@@ -142,7 +142,7 @@ fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Compon
 
     if (has_items) {
         return (
-            <li class="sidebar-section" @allocator={allocator}>
+            <li class="sidebar-section" @{allocator}>
                 <details class="sidebar-details">
                     <summary class="sidebar-summary">
                         <SidebarSectionTitle allocator={allocator} section={props.section} />
@@ -160,7 +160,7 @@ fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Compon
 
     if (has_link) {
         return (
-            <li class="sidebar-section" @allocator={allocator}>
+            <li class="sidebar-section" @{allocator}>
                 <a href={props.section.href} class="sidebar-section-link">
                     <span>{props.section.title}</span>
                     <SidebarBadge tags={props.section.tags} />
@@ -170,7 +170,7 @@ fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Compon
     }
 
     return (
-        <li class="sidebar-section" @allocator={allocator}>
+        <li class="sidebar-section" @{allocator}>
             <span class="sidebar-section-title">
                 <span>{props.section.title}</span>
             </span>
@@ -183,7 +183,7 @@ fn SidebarSectionTitle(allocator: zx.Allocator, props: SidebarSectionProps) zx.C
 
     if (has_link) {
         return (
-            <a href={props.section.href} class="sidebar-section-link" @allocator={allocator}>
+            <a href={props.section.href} class="sidebar-section-link" @{allocator}>
                 <span>{props.section.title}</span>
                 <SidebarBadge tags={props.section.tags} />
             </a>
@@ -191,7 +191,7 @@ fn SidebarSectionTitle(allocator: zx.Allocator, props: SidebarSectionProps) zx.C
     }
 
     return (
-        <span class="sidebar-section-title" @allocator={allocator}>
+        <span class="sidebar-section-title" @{allocator}>
             <span>{props.section.title}</span>
             <SidebarBadge tags={props.section.tags} />
         </span>
@@ -206,7 +206,7 @@ const SidebarBadgeProps = struct {
 fn SidebarBadge(allocator: zx.Allocator, props: SidebarBadgeProps) ?zx.Component {
     for (props.tags) |tag| {
         if (std.mem.eql(u8, tag, experimental.label)) {
-            return (<span class="sidebar-badge" title="This API may change before it is stable" @allocator={allocator}>{experimental.label}</span>);
+            return (<span class="sidebar-badge" title="This API may change before it is stable" @{allocator}>{experimental.label}</span>);
         }
     }
     return null;

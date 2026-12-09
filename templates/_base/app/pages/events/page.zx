@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <div class="page-head">
                 <h1>Events</h1>
                 <p>Handle clicks on the client or round-trip to the server.</p>
@@ -21,10 +21,10 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn ClientEvent(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 1);
+pub fn ClientEvent(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 1);
     return (
-        <button @allocator={ctx.allocator} onclick={ctx.bind(onClient)}>
+        <button @{allocator} onclick={hooks.bind(onClient)}>
             Click Me {count}
         </button>
     );
@@ -33,13 +33,13 @@ pub fn ClientEvent(ctx: *zx.ComponentContext(void)) zx.Component {
 fn onClient(e: *zx.client.Event.Stateful) void {
     const c = e.state(i32);
     c.set(c.get() + 1);
-    zx.log.info("Client> {d}\n", .{c.get()});
+    std.log.info("Client> {d}\n", .{c.get()});
 }
 
-pub fn ServerEvent(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 1);
+pub fn ServerEvent(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 1);
     return (
-        <button @allocator={ctx.allocator} onclick={ctx.bind(onServer)}>
+        <button @{allocator} onclick={hooks.bind(onServer)}>
             Click Me {count}
         </button>
     );
@@ -48,11 +48,12 @@ pub fn ServerEvent(ctx: *zx.ComponentContext(void)) zx.Component {
 pub fn onServer(e: *zx.server.Event.Stateful) void {
     const c = e.state(i32);
     c.set(c.get() + 1);
-    zx.log.info("Server> {d}\n", .{c.get()});
+    std.log.info("Server> {d}\n", .{c.get()});
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 
 const zx = @import("zx");
+const std = @import("std");

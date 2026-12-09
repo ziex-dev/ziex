@@ -15,7 +15,7 @@
 /// };
 /// _ = try ziex.init(b, exe, ziex_options);
 /// ```
-const InitOptions = @This();
+const Options = @This();
 
 const std = @import("std");
 
@@ -246,7 +246,7 @@ pub const AppOptions = struct {
     /// Path to the Ziex app source directory.
     ///
     /// This directory should contain your `.zx` template files, layouts,
-    /// and other app assets. Defaults to "app" if not specified in InitOptions.
+    /// and other app assets. Defaults to "app" if not specified in Options.
     path: ?LazyPath = null,
 
     /// Base path for all routes in your app (e.g. if your app is served from "/blog", set this to "/blog").

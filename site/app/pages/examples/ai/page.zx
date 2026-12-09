@@ -1,9 +1,9 @@
 const chat = @import("../chat.zx");
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const has_server_key = hasServerAi(ctx.arena);
+pub fn Page(page: zx.Page) zx.Component {
+    const has_server_key = hasServerAi(page.arena);
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="AI Chat">Chat with an AI model or generate an image from your prompt. Replies stream in as they are written, and history stays in your browser.</Header>
             <AiChat server_ai={has_server_key} @client />
         </main>
@@ -15,15 +15,15 @@ fn hasServerAi(arena: zx.Allocator) bool {
     return if (key) |k| k.len > 0 else false;
 }
 
-pub fn AiChat(ctx: *zx.ComponentContext(struct { server_ai: bool })) zx.Component {
-    const messages = ctx.state([]const chat.Message, &.{});
-    const streaming = ctx.state(bool, false);
+pub fn AiChat(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { server_ai: bool }) zx.Component {
+    const messages = hooks.state([]const chat.Message, &.{});
+    const streaming = hooks.state(bool, false);
     messages_state = messages;
     streaming_state = streaming;
-    server_ai = ctx.props.server_ai;
+    server_ai = props.server_ai;
 
     if (zx.platform.role == .client) {
-        ctx.onUnmount(unmount);
+        hooks.onUnmount(unmount);
         if (!key_loaded) {
             key_loaded = true;
             loadClientKey();
@@ -35,9 +35,9 @@ pub fn AiChat(ctx: *zx.ComponentContext(struct { server_ai: bool })) zx.Componen
     }
 
     return (
-        <div @allocator={ctx.allocator} class="chat">
-            <chat.Bar allocator={ctx.allocator} title="Assistant" meta="gpt-4o-mini" />
-            {if (!ctx.props.server_ai) (
+        <div @{allocator} class="chat">
+            <chat.Bar allocator={allocator} title="Assistant" meta="gpt-4o-mini" />
+            {if (!props.server_ai) (
                 <div class="chat-key-bar">
                     <label for="ai-api-key">OpenAI API key</label>
                     <input
@@ -52,7 +52,7 @@ pub fn AiChat(ctx: *zx.ComponentContext(struct { server_ai: bool })) zx.Componen
                 </div>
             )}
             <chat.Thread
-                allocator={ctx.allocator}
+                allocator={allocator}
                 messages={messages.get()}
                 streaming={streaming.get()}
             />
@@ -410,7 +410,7 @@ fn tryWriteApiKey(w: *std.Io.Writer) !void {
     try std.json.Stringify.value(key, .{}, w);
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{.GET},
 };
 

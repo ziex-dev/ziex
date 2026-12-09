@@ -145,7 +145,7 @@ pub const Content = struct {
     text: ?[]const u8 = null,
 };
 
-pub const ToolInfo = struct {
+pub const ToolSummary = struct {
     name: []const u8,
     title: ?[]const u8 = null,
     description: ?[]const u8 = null,

@@ -1,9 +1,9 @@
-pub fn UserStatus(allocator: zx.Allocator) zx.Component {
+pub fn UserStatus() zx.Component {
     const is_logged_in = true;
     const is_admin = false;
 
     return (
-        <main @allocator={allocator}>
+        <main>
             {if (is_logged_in) (
                 <p>Welcome back!</p>
             ) else (

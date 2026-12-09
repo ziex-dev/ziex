@@ -44,16 +44,16 @@ pub const flag_more: u32 = 1;
 /// a whole 10k-row mount (and leaving its outgrown copies behind).
 const flush_bytes = 256 * 1024;
 
-threadlocal var active_buf: ?*DomCmdBuffer = null;
+threadlocal var active_buf: ?*Buffer = null;
 
 /// Activate `buf` as the current encoder; returns the previous buffer (if any).
-pub fn activate(buf: *DomCmdBuffer) ?*DomCmdBuffer {
+pub fn activate(buf: *Buffer) ?*Buffer {
     const prev = active_buf;
     active_buf = buf;
     return prev;
 }
 
-pub fn deactivate(prev: ?*DomCmdBuffer) void {
+pub fn deactivate(prev: ?*Buffer) void {
     active_buf = prev;
 }
 
@@ -64,7 +64,7 @@ pub fn stringAllocator() ?std.mem.Allocator {
     return buf.strings.allocator();
 }
 
-pub const DomCmdBuffer = struct {
+pub const Buffer = struct {
     allocator: std.mem.Allocator,
     /// Flush payload, applied in place: header + records.
     bytes: std.ArrayList(u8) = .empty,
@@ -72,24 +72,24 @@ pub const DomCmdBuffer = struct {
     strings: std.heap.ArenaAllocator,
     count: u32 = 0,
 
-    pub fn init(allocator: std.mem.Allocator) DomCmdBuffer {
+    pub fn init(allocator: std.mem.Allocator) Buffer {
         return .{ .allocator = allocator, .strings = .init(allocator) };
     }
 
-    pub fn deinit(self: *DomCmdBuffer) void {
+    pub fn deinit(self: *Buffer) void {
         self.bytes.deinit(self.allocator);
         self.strings.deinit();
         self.* = undefined;
     }
 
-    pub fn clear(self: *DomCmdBuffer) void {
+    pub fn clear(self: *Buffer) void {
         _ = self.strings.reset(.retain_capacity);
         self.bytes.clearRetainingCapacity();
         self.count = 0;
     }
 
     /// Apply everything encoded so far; `more` while the render keeps encoding.
-    fn send(self: *DomCmdBuffer, more: bool) void {
+    fn send(self: *Buffer, more: bool) void {
         if (is_wasm and self.count > 0) {
             std.mem.writeInt(u32, self.bytes.items[0..4], self.count, .little);
             std.mem.writeInt(u32, self.bytes.items[4..8], if (more) flag_more else 0, .little);
@@ -98,11 +98,11 @@ pub const DomCmdBuffer = struct {
         self.clear();
     }
 
-    pub fn flush(self: *DomCmdBuffer) void {
+    pub fn flush(self: *Buffer) void {
         self.send(false);
     }
 
-    fn appendRecord(self: *DomCmdBuffer, op: DomOp, p0: u32, p1: u32, p2: u32, p3: u32, p4: u32) !void {
+    fn appendRecord(self: *Buffer, op: DomOp, p0: u32, p1: u32, p2: u32, p3: u32, p4: u32) !void {
         if (self.bytes.items.len == 0) try self.bytes.appendNTimes(self.allocator, 0, header_size);
         const le = std.mem.nativeToLittle;
         const words = [6]u32{ le(u32, @backingInt(op)), le(u32, p0), le(u32, p1), le(u32, p2), le(u32, p3), le(u32, p4) };
@@ -123,89 +123,89 @@ pub const DomCmdBuffer = struct {
         return @intCast(s.len);
     }
 
-    pub fn createElement(self: *DomCmdBuffer, tag_id: usize, vnode_id: u64) !void {
+    pub fn createElement(self: *Buffer, tag_id: usize, vnode_id: u64) !void {
         try self.appendRecord(.create_element, @intCast(tag_id), id32(vnode_id), 0, 0, 0);
     }
 
     /// Create with an explicit tag name string (web components / `Tag.custom`).
-    pub fn createElementNamed(self: *DomCmdBuffer, tag_id: usize, name: []const u8, vnode_id: u64) !void {
+    pub fn createElementNamed(self: *Buffer, tag_id: usize, name: []const u8, vnode_id: u64) !void {
         try self.appendRecord(.create_element, @intCast(tag_id), id32(vnode_id), ptr32(name), len32(name), 0);
     }
 
-    pub fn createText(self: *DomCmdBuffer, text: []const u8, vnode_id: u64) !void {
+    pub fn createText(self: *Buffer, text: []const u8, vnode_id: u64) !void {
         try self.appendRecord(.create_text, ptr32(text), len32(text), id32(vnode_id), 0, 0);
     }
 
-    pub fn markerInsert(self: *DomCmdBuffer, vnode_id: u64, end_comment_ref: u32) !void {
+    pub fn markerInsert(self: *Buffer, vnode_id: u64, end_comment_ref: u32) !void {
         try self.appendRecord(.marker_insert, id32(vnode_id), end_comment_ref, 0, 0, 0);
     }
 
     /// `name` is the tag name for `Tag.custom`, else empty.
-    pub fn claimElement(self: *DomCmdBuffer, tag_id: usize, name: []const u8, vnode_id: u64) !void {
+    pub fn claimElement(self: *Buffer, tag_id: usize, name: []const u8, vnode_id: u64) !void {
         try self.appendRecord(.claim_element, @intCast(tag_id), id32(vnode_id), ptr32(name), len32(name), 0);
     }
 
-    pub fn claimText(self: *DomCmdBuffer, text: []const u8, vnode_id: u64) !void {
+    pub fn claimText(self: *Buffer, text: []const u8, vnode_id: u64) !void {
         try self.appendRecord(.claim_text, ptr32(text), len32(text), id32(vnode_id), 0, 0);
     }
 
-    pub fn hydrateEnter(self: *DomCmdBuffer, vnode_id: u64) !void {
+    pub fn hydrateEnter(self: *Buffer, vnode_id: u64) !void {
         try self.appendRecord(.hydrate_enter, id32(vnode_id), 0, 0, 0, 0);
     }
 
-    pub fn hydrateRange(self: *DomCmdBuffer, start_comment_ref: u32, end_comment_ref: u32) !void {
+    pub fn hydrateRange(self: *Buffer, start_comment_ref: u32, end_comment_ref: u32) !void {
         try self.appendRecord(.hydrate_range, start_comment_ref, end_comment_ref, 0, 0, 0);
     }
 
-    pub fn hydrateExit(self: *DomCmdBuffer) !void {
+    pub fn hydrateExit(self: *Buffer) !void {
         try self.appendRecord(.hydrate_exit, 0, 0, 0, 0, 0);
     }
 
-    pub fn setAttr(self: *DomCmdBuffer, vnode_id: u64, name: []const u8, val: []const u8) !void {
+    pub fn setAttr(self: *Buffer, vnode_id: u64, name: []const u8, val: []const u8) !void {
         try self.appendRecord(.set_attr, id32(vnode_id), ptr32(name), len32(name), ptr32(val), len32(val));
     }
 
-    pub fn setProp(self: *DomCmdBuffer, vnode_id: u64, name: []const u8, val: []const u8) !void {
+    pub fn setProp(self: *Buffer, vnode_id: u64, name: []const u8, val: []const u8) !void {
         try self.appendRecord(.set_prop, id32(vnode_id), ptr32(name), len32(name), ptr32(val), len32(val));
     }
 
-    pub fn removeAttr(self: *DomCmdBuffer, vnode_id: u64, name: []const u8) !void {
+    pub fn removeAttr(self: *Buffer, vnode_id: u64, name: []const u8) !void {
         try self.appendRecord(.remove_attr, id32(vnode_id), ptr32(name), len32(name), 0, 0);
     }
 
-    pub fn setNodeValue(self: *DomCmdBuffer, vnode_id: u64, text: []const u8) !void {
+    pub fn setNodeValue(self: *Buffer, vnode_id: u64, text: []const u8) !void {
         try self.appendRecord(.set_node_value, id32(vnode_id), ptr32(text), len32(text), 0, 0);
     }
 
-    pub fn setInnerHtml(self: *DomCmdBuffer, vnode_id: u64, html: []const u8) !void {
+    pub fn setInnerHtml(self: *Buffer, vnode_id: u64, html: []const u8) !void {
         try self.appendRecord(.set_inner_html, id32(vnode_id), ptr32(html), len32(html), 0, 0);
     }
 
-    pub fn appendChild(self: *DomCmdBuffer, parent_id: u64, child_id: u64) !void {
+    pub fn appendChild(self: *Buffer, parent_id: u64, child_id: u64) !void {
         try self.appendRecord(.append_child, id32(parent_id), id32(child_id), 0, 0, 0);
     }
 
-    pub fn insertBefore(self: *DomCmdBuffer, parent_id: u64, child_id: u64, ref_id: u64) !void {
+    pub fn insertBefore(self: *Buffer, parent_id: u64, child_id: u64, ref_id: u64) !void {
         try self.appendRecord(.insert_before, id32(parent_id), id32(child_id), id32(ref_id), 0, 0);
     }
 
-    pub fn removeChild(self: *DomCmdBuffer, parent_id: u64, child_id: u64) !void {
+    pub fn removeChild(self: *Buffer, parent_id: u64, child_id: u64) !void {
         try self.appendRecord(.remove_child, id32(parent_id), id32(child_id), 0, 0, 0);
     }
 
-    pub fn replaceChild(self: *DomCmdBuffer, parent_id: u64, new_id: u64, old_id: u64) !void {
+    pub fn replaceChild(self: *Buffer, parent_id: u64, new_id: u64, old_id: u64) !void {
         try self.appendRecord(.replace_child, id32(parent_id), id32(new_id), id32(old_id), 0, 0);
     }
 
-    pub fn clearChildren(self: *DomCmdBuffer, parent_id: u64) !void {
+    pub fn clearChildren(self: *Buffer, parent_id: u64) !void {
         try self.appendRecord(.clear_children, id32(parent_id), 0, 0, 0, 0);
     }
 
-    pub fn listen(self: *DomCmdBuffer, vnode_id: u64, event_type: u8) !void {
+    pub fn listen(self: *Buffer, vnode_id: u64, event_type: u8) !void {
         try self.appendRecord(.listen, id32(vnode_id), event_type, 0, 0, 0);
     }
 
-    pub fn unlisten(self: *DomCmdBuffer, vnode_id: u64) !void {
+    pub fn unlisten(self: *Buffer, vnode_id: u64) !void {
         try self.appendRecord(.unlisten, id32(vnode_id), 0, 0, 0, 0);
     }
 };
@@ -213,12 +213,12 @@ pub const DomCmdBuffer = struct {
 /// Encode into the active buffer, or apply a one-off buffer right away. A one-off
 /// owns copies of its strings: callers may free theirs before JS reads them.
 fn emit(comptime method: []const u8, args: anytype) void {
-    const encode = @field(DomCmdBuffer, method);
+    const encode = @field(Buffer, method);
     if (active_buf) |buf| {
         @call(.auto, encode, .{buf} ++ args) catch {};
         return;
     }
-    var tmp = DomCmdBuffer.init(std.heap.wasm_allocator);
+    var tmp = Buffer.init(std.heap.wasm_allocator);
     defer tmp.deinit();
     var owned = args;
     inline for (0..owned.len) |i| {

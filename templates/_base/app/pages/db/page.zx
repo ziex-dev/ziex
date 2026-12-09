@@ -1,15 +1,15 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     _ = try zx.db.run("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)", .empty);
     
     const notes = try zx.db.rows(
-        ctx.arena,
+        page.arena,
         Note,
         "SELECT id, text FROM notes ORDER BY id DESC LIMIT 10",
         .{},
     );
 
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <div class="page-head">
                 <h1>Database</h1>
                 <p>Built-in SQLite through zx.db. Typed rows, persisted across restarts.</p>
@@ -33,7 +33,7 @@ pub fn addNote(data: NoteInput) void {
     _ = zx.db.run("INSERT INTO notes (text) VALUES (?)", .{data.text}) catch {};
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 

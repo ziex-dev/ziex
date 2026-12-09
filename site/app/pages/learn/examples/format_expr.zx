@@ -1,10 +1,10 @@
-pub fn ProductInfo(allocator: zx.Allocator) zx.Component {
+pub fn ProductInfo() zx.Component {
     const price: f32 = 19.99;
     const quantity: u32 = 3;
     const is_available = true;
 
     return (
-        <main @allocator={allocator}>
+        <main>
             <p>Price: ${price}</p>
             <p>Quantity: {quantity}</p>
             <p>Available: {is_available}</p>

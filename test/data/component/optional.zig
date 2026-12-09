@@ -22,11 +22,11 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-pub fn None(_: *zx.ComponentContext(void)) ?zx.Component {
+pub fn None() ?zx.Component {
     if (true) return .none;
 }
 
-pub fn Null(_: *zx.ComponentContext(void)) ?zx.Component {
+pub fn Null() ?zx.Component {
     if (true) return null;
 }
 

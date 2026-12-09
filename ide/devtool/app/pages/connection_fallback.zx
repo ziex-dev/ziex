@@ -16,7 +16,7 @@ pub fn Fallback(allocator: zx.Allocator) zx.Component {
         connection.unreachable_app;
 
     return (
-        <div @allocator={allocator} class="state-empty">
+        <div @{allocator} class="state-empty">
             <h2>No app connected</h2>
             <p>{detail}</p>
             <p>

@@ -1,10 +1,10 @@
 var count: *zx.State(i128) = undefined;
 
-pub fn CounterComponent(ctx: *zx.ComponentContext(struct { count: i128 })) zx.Component {
-    count = ctx.state(i128, ctx.props.count);
+pub fn CounterComponent(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { count: i128 }) zx.Component {
+    count = hooks.state(i128, props.count);
 
     return (
-        <div class="counter" @allocator={ctx.allocator}>
+        <div class="counter" @{allocator}>
             <button onclick={reset}>Reset</button>
             <h5>{&count}</h5>
             <button onclick={decrement}>Decrement</button>

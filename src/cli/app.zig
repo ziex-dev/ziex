@@ -6,10 +6,10 @@ const context = @import("shared/context.zig");
 const cli_args = @import("root.zig");
 const help = @import("shared/help.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 pub const command = cli_args.app;
 
-pub fn run(ctx: CommandContext, parsed: anytype) !void {
+pub fn run(ctx: Invocation, parsed: anytype) !void {
     const sub = parsed.subcommand orelse {
         help.write(command, parsed, ctx.writer, .{ .prefix = "zx app", .color = help.useColor(ctx.app) }) catch {};
         return;

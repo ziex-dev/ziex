@@ -1,17 +1,17 @@
 const zx = @import("zx");
 
-pub fn GET(ctx: zx.RouteContext) !void {
+pub fn GET(route: zx.Route) !void {
     // Upgrade HTTP connection to WebSocket
-    try ctx.socket.upgrade({});
+    try route.socket.upgrade({});
 }
 
-pub fn Socket(ctx: zx.SocketContext(void)) !void {
+pub fn Socket(ctx: zx.SocketMessage(void)) !void {
     // Echo back the received message
     try ctx.socket.send(.{
         .text = try ctx.fmt("You said: {s}", .{ctx.message.bytes()}),
     });
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpenContext(void)) !void {
+pub fn SocketOpen(ctx: zx.SocketOpen(void)) !void {
     try ctx.socket.send(.{ .text = "Welcome to the WebSocket!" });
 }

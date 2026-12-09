@@ -1,9 +1,9 @@
-pub fn Error(ctx: zx.ErrorContext) zx.Component {
+pub fn Error(page: zx.Page, err: anyerror) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
+        <div @allocator={page.arena}>
             <h1>500 - Internal Server Error</h1>
             <p>An internal server error occurred.</p>
-            <p>{@errorName(ctx.err)}</p>
+            <p>{@errorName(err)}</p>
             <a href="/">Go back to the home page</a>
         </div>
     );

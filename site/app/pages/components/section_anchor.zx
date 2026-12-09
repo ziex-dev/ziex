@@ -5,7 +5,7 @@
 pub fn SectionAnchor(allocator: zx.Allocator, props: struct { id: []const u8, children: zx.Component }) zx.Component {
     const href = allocator.print("#{s}", .{props.id}) catch "#";
     return (
-        <a @allocator={allocator} href={href} class="heading-anchor">
+        <a @{allocator} href={href} class="heading-anchor">
             {props.children}
         </a>
     );

@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Server Actions">Buttons and forms that run Zig on the server and update the page with the result.</Header>
             <input type="text" name="name" value="Jodhn Doe" />
             <ProfileForm @client />
@@ -12,10 +12,10 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn ProfileForm(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(i32, 0);
-    const age = ctx.state(i32, 0);
-    const p = ctx.state(Person, Person{
+pub fn ProfileForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    const age = hooks.state(i32, 0);
+    const p = hooks.state(Person, Person{
         .first_name = "Ziex",
         .last_name = "Dev",
         .age = 25,
@@ -24,19 +24,19 @@ pub fn ProfileForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const person = p.get();
 
     return (
-        <div @allocator={ctx.allocator}>
+        <div @{allocator}>
             <span>Count: {count}</span>
-            <button onclick={ctx.bind(serverIncrement)} value="server">+ (Server)</button>
-            <button onclick={ctx.bind(clientIncrement)} value="server">+ (Client)</button>
-            <button onclick={ctx.sbind(serverSIncrementHandler, .{count})} value="server">+ (Server sbind)</button>
+            <button onclick={hooks.bind(serverIncrement)} value="server">+ (Server)</button>
+            <button onclick={hooks.bind(clientIncrement)} value="server">+ (Client)</button>
+            <button onclick={hooks.sbind(serverSIncrementHandler, .{count})} value="server">+ (Server sbind)</button>
             <br />
 
             <span>Age: {age}</span>
-            <button onclick={ctx.bind(serverAgeIncrement)} value="server">+ (Server)</button>
+            <button onclick={hooks.bind(serverAgeIncrement)} value="server">+ (Server)</button>
             <br />
 
             <span>{person.first_name} {person.last_name} - {person.age}</span>
-            <button onclick={ctx.bind(serverStateUpdateHandler)} value="server">Update (Server))</button>
+            <button onclick={hooks.bind(serverStateUpdateHandler)} value="server">Update (Server))</button>
             <br />
 
             <form action={handleSubmit}>
@@ -153,10 +153,11 @@ pub fn directtypedform(data: FormData) void {
     log.debug("server form handler name: {s}, id: {d}", .{ data.name, data.id });
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 
-const log = zx.log;
+const log = std.log;
 const zx = @import("zx");
+const std = @import("std");
 const Header = @import("../header.zx").Header;

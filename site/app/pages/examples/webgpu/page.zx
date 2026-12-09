@@ -2,22 +2,22 @@
 // compile time; the adapter, device, pipeline and per-frame render pass all go
 // through the generated `zx.client.web` bindings. No JavaScript is written.
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="WebGPU">A WebGPU shader drawn on every frame, set up and driven from Zig.</Header>
             <WebGpuDemo @client />
         </main>
     );
 }
 
-pub fn WebGpuDemo(ctx: *zx.ComponentContext(void)) zx.Component {
+pub fn WebGpuDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     if (zx.platform.role == .client) {
         start();
-        ctx.onUnmount(stop);
+        hooks.onUnmount(stop);
     }
     return (
-        <section @allocator={ctx.allocator} class="example-test">
+        <section @{allocator} class="example-test">
             <canvas id="webgpu-canvas" width="480" height="320" style="width: 100%; max-width: 480px; aspect-ratio: 3 / 2; border-radius: 8px; background: #0a0a0d;"></canvas>
             <p><output id="webgpu-status">Starting WebGPU…</output></p>
         </section>
@@ -169,7 +169,7 @@ fn frame(args: []const js.Value) void {
     _ = web.window().requestAnimationFrame(.fromFn(frame, .{ .once = true }));
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 

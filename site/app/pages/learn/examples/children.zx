@@ -1,6 +1,6 @@
-pub fn CardDemo(allocator: zx.Allocator) zx.Component {
+pub fn CardDemo() zx.Component {
     return (
-        <main @allocator={allocator}>
+        <main>
             <Card title="Welcome">
                 <p>This content is passed as children.</p>
                 <button>Click me</button>
@@ -10,9 +10,9 @@ pub fn CardDemo(allocator: zx.Allocator) zx.Component {
 }
 
 const CardProps = struct { title: []const u8, children: zx.Component };
-fn Card(allocator: zx.Allocator, props: CardProps) zx.Component {
+fn Card(props: CardProps) zx.Component {
     return (
-        <div @allocator={allocator} class="card">
+        <div class="card">
             <h2>{props.title}</h2>
             <div class="card-body">{props.children}</div>
         </div>

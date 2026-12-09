@@ -1,8 +1,8 @@
-pub fn RoleBadge(allocator: zx.Allocator) zx.Component {
+pub fn RoleBadge() zx.Component {
     const role: Role = .admin;
 
     return (
-        <main @allocator={allocator}>
+        <main>
             <span class="badge">
                 {switch (role) {
                     .admin => (<strong>Admin</strong>),

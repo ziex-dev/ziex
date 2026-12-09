@@ -1,7 +1,7 @@
 //! Type-checks a Ziex app (`zx build --check`, `zx lsp` on save): runs its build in
 //! check mode, which skips binaries, and maps compile errors onto `.zx`/`.zig` source.
 const std = @import("std");
-const BuildConfig = @import("../../build/init/BuildConfig.zig");
+const BuildConfig = @import("../../build/init/Config.zig");
 pub const Builder = @import("../dev/Builder.zig");
 const Diagnostics = @import("../dev/Diagnostics.zig");
 const util = @import("util.zig");

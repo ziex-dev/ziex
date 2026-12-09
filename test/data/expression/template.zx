@@ -10,14 +10,14 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-fn Component(ctx: *zx.ComponentContext(struct {
+fn Component(allocator: zx.Allocator, props: struct {
     text: []const u8,
     name: []const u8,
-})) zx.Component {
+}) zx.Component {
     return (
-        <div @allocator={ctx.allocator}>
-            <p>{ctx.props.text}</p>
-            <p>{ctx.props.name}</p>
+        <div @allocator={allocator}>
+            <p>{props.text}</p>
+            <p>{props.name}</p>
         </div>
     );
 }

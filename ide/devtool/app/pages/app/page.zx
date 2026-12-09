@@ -4,22 +4,22 @@ const stats = @import("stats.zig");
 const connection = @import("../connection.zig");
 const ConnectionFallback = @import("../connection_fallback.zx");
 
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <div @allocator={ctx.arena} class="app-page">
+        <div @allocator={page.arena} class="app-page">
             <AppStats @client />
         </div>
     );
 }
 
-pub fn AppStats(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
+pub fn AppStats(allocator: zx.Allocator) ?zx.Component {
     if (comptime zx.platform.isServer()) return null;
 
-    stats.ensureCountsFetch(ctx.allocator);
+    stats.ensureCountsFetch(allocator);
     _ = data.loadSettings();
 
     if (connection.isUnavailable()) {
-        return ConnectionFallback.Fallback(ctx.allocator);
+        return ConnectionFallback.Fallback(allocator);
     }
 
     const version = stats.displayOrDash(stats.app_version);
@@ -28,7 +28,7 @@ pub fn AppStats(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
     const injections = stats.displayOrDash(stats.injections_label);
 
     return (
-        <div @allocator={ctx.allocator} class="prefs-page">
+        <div @{allocator} class="prefs-page">
             <section class="prefs-group">
                 <h3 class="prefs-group-title">Overview</h3>
                 <div class="prefs-list">
@@ -38,11 +38,11 @@ pub fn AppStats(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
                     </div>
                     <div class="prefs-row">
                         <span class="prefs-label">Components</span>
-                        <span class="prefs-mono">{stats.componentCountLabel(ctx.allocator)}</span>
+                        <span class="prefs-mono">{stats.componentCountLabel(allocator)}</span>
                     </div>
                     <div class="prefs-row">
                         <span class="prefs-label">Routes</span>
-                        <span class="prefs-mono">{stats.routeCountLabel(ctx.allocator)}</span>
+                        <span class="prefs-mono">{stats.routeCountLabel(allocator)}</span>
                     </div>
                     <div class="prefs-row">
                         <span class="prefs-label">Host</span>
@@ -68,7 +68,7 @@ pub fn AppStats(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
                     </div>
                     <div class="prefs-row">
                         <span class="prefs-label">Injections</span>
-                        <span class="prefs-mono">{stats.injectionCountLabel(ctx.allocator)}</span>
+                        <span class="prefs-mono">{stats.injectionCountLabel(allocator)}</span>
                     </div>
                     <div class="prefs-row">
                         <span class="prefs-label">Injection ids</span>
@@ -82,11 +82,11 @@ pub fn AppStats(ctx: *zx.ComponentContext(struct {})) ?zx.Component {
                 <div class="prefs-list">
                     <div class="prefs-row">
                         <span class="prefs-label">Outer port</span>
-                        <span class="prefs-mono">{stats.portLabel(ctx.allocator, stats.outer_port)}</span>
+                        <span class="prefs-mono">{stats.portLabel(allocator, stats.outer_port)}</span>
                     </div>
                     <div class="prefs-row">
                         <span class="prefs-label">Inner port</span>
-                        <span class="prefs-mono">{stats.portLabel(ctx.allocator, stats.inner_port)}</span>
+                        <span class="prefs-mono">{stats.portLabel(allocator, stats.inner_port)}</span>
                     </div>
                 </div>
             </section>

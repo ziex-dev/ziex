@@ -3,15 +3,15 @@ const zx = @import("zx");
 
 const Fixture = @This();
 
-ctx: zx.PageContext,
+ctx: zx.Page,
 
 pub const meta = .{
     .title = "MDZX Fixture",
 };
 
-pub const options: zx.PageOptions = .{};
+pub const options: zx.Page.Options = .{};
 
-pub fn init(ctx: zx.PageContext) Fixture {
+pub fn init(ctx: zx.Page) Fixture {
     return .{ .ctx = ctx };
 }
 ---

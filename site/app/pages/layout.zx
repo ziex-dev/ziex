@@ -4,17 +4,17 @@ const title = "Ziex - Full-stack web framework for Zig";
 const site_url = zx.info.homepage;
 const keywords = "zig, zx, ziex, web framework, jsx, full-stack, ssr, ssg, wasm, components, server-side rendering, static site generation, zig web development, zig frameworks, zig tutorials, zig open source, zig web apps, zig SSR, zig SSG, zig WASM, zig cloud, zig hosting, zig deployment, zig frontend, zig backend, zig devtools, zig IDE, zig editor, zig playground, zig comparison, zig performance, zig reliability, zig security, zig async, zig concurrency, zig middleware, zig routing, zig template, zig spa, zig mpa, zig api, zig rest, zig graphql, zig docker, zig CI, zig CD, zig testing, zig lint, zig build, zig compile, zig package, zig module, zig dependency, zig version, zig release, zig changelog, zig community, zig forum, zig discord, zig github, zig git, zig code, zig software, zig examples, zig guide, zig docs, zig project, modern web, fast web, scalable web, open source web, developer tools, cloud hosting, web apps, frontend, backend";
 
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
-    const path = ctx.request.pathname;
-    const page_title = ctx.data.get("title") orelse title;
-    const page_description = ctx.data.get("description") orelse description;
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    const path = layout.request.pathname;
+    const page_title = layout.data.get("title") orelse title;
+    const page_description = layout.data.get("description") orelse description;
 
     if (std.mem.eql(u8, path, "/overview") or
         std.mem.eql(u8, path, "/time") or
         std.mem.eql(u8, path, "/bench"))
     {
         return (
-            <html lang="en" @allocator={ctx.arena}>
+            <html lang="en" @allocator={layout.arena}>
                 <head>
                     <title>{if (std.mem.eql(u8, path, "/bench")) "Ziex Client-Side keyed" else page_title}</title>
                     <meta name="description" content={page_description} />
@@ -28,13 +28,13 @@ pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
 
     // /template renders the _base template's own layout and styles as-is.
     if (std.mem.startsWith(u8, path, "/r/") or std.mem.startsWith(u8, path, "/template")) {
-        return (<fragment @allocator={ctx.arena}>{children}</fragment>);
+        return (<fragment @allocator={layout.arena}>{children}</fragment>);
     }
 
-    const og_image_url = getOgImageUrl(ctx);
+    const og_image_url = getOgImageUrl(layout);
 
     return (
-        <html lang="en" @allocator={ctx.arena}>
+        <html lang="en" @allocator={layout.arena}>
             <head>
                 <meta charset="UTF-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -67,7 +67,7 @@ pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
                 <meta name="twitter:creator" content="@aspect_dev" />
 
                 <script type="application/ld+json">
-                    {std.json.Stringify.valueAlloc(ctx.arena,.{
+                    {std.json.Stringify.valueAlloc(layout.arena,.{
                     .context = "https://schema.org",
                     .@"type" = "WebSite",
                     .name = "Ziex - Zig Web Framework",
@@ -79,7 +79,7 @@ pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
 
                 <tags.GtmHead />
 
-                {if (cssHref(ctx).len > 0) (<link rel="stylesheet" href={cssHref(ctx)} />)}
+                {if (cssHref(layout).len > 0) (<link rel="stylesheet" href={cssHref(layout)} />)}
             </head>
             <body>
                 {if (false) (
@@ -97,8 +97,8 @@ pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
     );
 }
 
-fn cssHref(ctx: zx.LayoutContext) []const u8 {
-    const req_path = ctx.request.pathname;
+fn cssHref(layout: zx.Layout) []const u8 {
+    const req_path = layout.request.pathname;
     return if (std.mem.eql(u8, req_path, "/") or std.mem.eql(u8, req_path, "/stats") or std.mem.eql(u8, req_path, "/presentation"))
         comptime versioned("home.css", @embedFile("../assets/home.css"))
     else if (std.mem.eql(u8, req_path, "/overview"))
@@ -119,14 +119,14 @@ fn versioned(comptime name: []const u8, comptime bytes: []const u8) []const u8 {
 
 const domain = zx.info.homepage;
 
-fn siteOrigin(ctx: zx.LayoutContext) []const u8 {
+fn siteOrigin(layout: zx.Layout) []const u8 {
     if (@import("builtin").optimize == .debug) {
-        if (ctx.request.headers.get("host")) |host| {
+        if (layout.request.headers.get("host")) |host| {
             if (host.len > 0) {
-                return ctx.fmt("http://{s}", .{host}) catch domain;
+                return layout.fmt("http://{s}", .{host}) catch domain;
             }
         }
-        if (originFromUrl(ctx.request.url)) |origin| return origin;
+        if (originFromUrl(layout.request.url)) |origin| return origin;
     }
     return domain;
 }
@@ -138,9 +138,9 @@ fn originFromUrl(url: []const u8) ?[]const u8 {
     return url[0 .. scheme_end + 3 + path_start];
 }
 
-fn getOgImageUrl(ctx: zx.LayoutContext) []const u8 {
-    const path = ctx.request.pathname;
-    const origin = siteOrigin(ctx);
+fn getOgImageUrl(layout: zx.Layout) []const u8 {
+    const path = layout.request.pathname;
+    const origin = siteOrigin(layout);
 
     const og_name: []const u8 = if (std.mem.eql(u8, path, "/") or path.len == 0)
         "home"
@@ -155,10 +155,10 @@ fn getOgImageUrl(ctx: zx.LayoutContext) []const u8 {
     else
         "home";
 
-    return ctx.fmt("{s}/og/{s}.png", .{ origin, og_name }) catch "https://ziex.dev/og/home.png";
+    return layout.fmt("{s}/og/{s}.png", .{ origin, og_name }) catch "https://ziex.dev/og/home.png";
 }
 
-pub const options = zx.LayoutOptions{ .navigation = .{ .speculative = .{} } };
+pub const options = zx.Layout.Options{ .navigation = .{ .speculative = .{} } };
 
 const tags = @import("components/tags.zx");
 

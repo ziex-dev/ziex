@@ -1,8 +1,8 @@
-pub fn GET(ctx: zx.RouteContext) !void {
-    const uname = ctx.request.cookies.get("username") orelse "";
+pub fn GET(route: zx.Route) !void {
+    const uname = route.request.cookies.get("username") orelse "";
     if (uname.len == 0) {
-        ctx.response.setStatus(.bad_request);
-        return ctx.response.text("Missing username cookie");
+        route.response.setStatus(.bad_request);
+        return route.response.text("Missing username cookie");
     }
 
     // Copy username into fixed-size buffer so it's embedded in the struct bytes
@@ -11,10 +11,10 @@ pub fn GET(ctx: zx.RouteContext) !void {
     @memcpy(data.buf[0..len], uname[0..len]);
     data.len = len;
 
-    try ctx.socket.upgrade(data);
+    try route.socket.upgrade(data);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpenContext(SocketData)) !void {
+pub fn SocketOpen(ctx: zx.SocketOpen(SocketData)) !void {
     ctx.socket.configure(.{ .publish_to_self = true });
     ctx.socket.subscribe(chat_topic);
 
@@ -24,7 +24,7 @@ pub fn SocketOpen(ctx: zx.SocketOpenContext(SocketData)) !void {
     ));
 }
 
-pub fn Socket(ctx: zx.SocketContext(SocketData)) !void {
+pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
     const raw = ctx.message.bytes();
 
     // Live typing drafts.
@@ -49,7 +49,7 @@ pub fn Socket(ctx: zx.SocketContext(SocketData)) !void {
     _ = ctx.socket.publish(chat_topic, formatted);
 }
 
-pub fn SocketClose(ctx: zx.SocketCloseContext(SocketData)) void {
+pub fn SocketClose(ctx: zx.SocketClose(SocketData)) void {
     const msg = ctx.fmt(
         "system: {s} left the chat",
         .{ctx.data.username()},

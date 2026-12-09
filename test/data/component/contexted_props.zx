@@ -10,34 +10,34 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-/// Component using ComponentContext with props (no children)
+/// Component using Instance with props (no children)
 const ButtonProps = struct { title: []const u8 };
-pub fn Button(ctx: *zx.ComponentContext(ButtonProps)) zx.Component {
+pub fn Button(allocator: zx.Allocator, props: ButtonProps) zx.Component {
     return (
-        <button @allocator={ctx.allocator} class="btn">
-            {ctx.props.title}
+        <button @allocator={allocator} class="btn">
+            {props.title}
         </button>
     );
 }
 
 /// Component with multiple props
 const AlertProps = struct { message: []const u8, level: []const u8 };
-fn Alert(ctx: *zx.ComponentContext(AlertProps)) zx.Component {
+fn Alert(allocator: zx.Allocator, props: AlertProps) zx.Component {
     return (
-        <div @allocator={ctx.allocator} class="alert" data-level={ctx.props.level}>
-            {ctx.props.message}
+        <div @allocator={allocator} class="alert" data-level={props.level}>
+            {props.message}
         </div>
     );
 }
 
 /// Component with props AND children
 const PanelProps = struct { title: []const u8 };
-fn Panel(ctx: *zx.ComponentContext(PanelProps)) zx.Component {
+fn Panel(allocator: zx.Allocator, props: PanelProps, children: zx.Component) zx.Component {
     return (
-        <section @allocator={ctx.allocator} class="panel">
-            <h2>{ctx.props.title}</h2>
+        <section @allocator={allocator} class="panel">
+            <h2>{props.title}</h2>
             <div class="panel-content">
-                {ctx.children}
+                {children}
             </div>
         </section>
     );

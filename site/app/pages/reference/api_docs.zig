@@ -23,38 +23,28 @@ const common = .{
     .static = "Function that lists the params of a dynamic route to pre-render with `--static` or `--prerender`.",
 };
 
-pub const page_context = fields(zx.PageContext, .{});
-pub const error_context = fields(zx.ErrorContext, .{
-    .err = "The error returned by the page or route handler.",
-});
-pub const route_context = fields(zx.RouteContext, .{});
-pub const proxy_context = fields(zx.ProxyContext, .{
+pub const page_context = fields(zx.Page, .{});
+pub const route_context = fields(zx.Route, .{});
+pub const proxy_context = fields(zx.Proxy, .{
     .chain = "Abort flag, shared state and chain runner. Managed by the router; use `next()`, `abort()` and `state()` instead.",
 });
-pub const socket_context = fields(zx.SocketContext(void), .{
+pub const socket_context = fields(zx.SocketMessage(void), .{
     .message = "The received message: `.text` or `.binary`.",
-    .data = "The value passed to `ctx.socket.upgrade(data)`. Use `zx.SocketContext(T)` to type it.",
+    .data = "The value passed to `ctx.socket.upgrade(data)`. Use `zx.SocketMessage(T)` to type it.",
     .arena = "Allocator freed after this message is handled.",
 });
-pub const component_context = fields(zx.ComponentContext(Props), .{
-    .props = "The component's props (`void` when there are none).",
-    .allocator = "Allocator for this render. On the server it is the request arena, so it is freed after the response.",
-    .children = "Content passed between the component's tags, or null.",
-    .instance = "This instance's id and hook counters. Managed by the renderer; don't write to it.",
-});
 
-pub const page_options = fields(zx.PageOptions, .{
+pub const page_options = fields(zx.Page.Options, .{
     .methods = "HTTP methods the page answers. Add `.POST` for pages that handle form actions.",
     .navigation = "How links into the page load: `.native` leaves them to the browser; `.{ .speculative = .{} }` loads full pages sped up with Speculation Rules (`.prefetch` and `.prerender` rules, each with an `eagerness`; null turns one off); `.segment` swaps only the content below the layouts both pages share. Inherits from the nearest layout, else `.native`.",
 });
-pub const layout_options = fields(zx.LayoutOptions, .{
+pub const layout_options = fields(zx.Layout.Options, .{
     .rendering = "Default rendering for every page below this layout. A page's own setting wins.",
     .navigation = "Default navigation for every page below this layout. A page's own setting wins.",
 });
-pub const route_options = fields(zx.RouteOptions, .{
+pub const route_options = fields(zx.Route.Options, .{
     .rendering = "Only `prerender` and `dynamic` apply. Not inherited from layouts.",
 });
-pub const notfound_options = fields(zx.NotFoundOptions, .{});
 
 pub fn fields(comptime T: type, comptime overrides: anytype) []const Field {
     comptime {
@@ -82,7 +72,7 @@ pub fn fields(comptime T: type, comptime overrides: anytype) []const Field {
     }
 }
 
-// The name users write for `T`, e.g. `?zx.PageOptions.Rendering` instead of the internal path.
+// The name users write for `T`, e.g. `?zx.Page.Options.Rendering` instead of the internal path.
 pub fn typeLabel(comptime T: type) []const u8 {
     comptime {
         for (known) |entry| {
@@ -100,7 +90,7 @@ pub fn typeLabel(comptime T: type) []const u8 {
     }
 }
 
-// Stands in for a user's props type in `zx.ComponentContext(Props)`.
+// Stands in for a user's props type.
 const Props = struct {};
 
 const known = .{
@@ -110,12 +100,12 @@ const known = .{
     .{ zx.Component, "zx.Component" },
     .{ zx.http.Request, "zx.http.Request" },
     .{ zx.http.Response, "zx.http.Response" },
-    .{ zx.PageData, "zx.PageData" },
+    .{ zx.Page.Store, "zx.Page.Store" },
     .{ zx.websocket.Socket, "zx.websocket.Socket" },
     .{ zx.websocket.Message, "zx.websocket.Message" },
     .{ zx.StaticFn, "zx.StaticFn" },
-    .{ zx.PageOptions.Rendering, "zx.PageOptions.Rendering" },
-    .{ zx.PageOptions.Method, "zx.PageOptions.Method" },
+    .{ zx.Page.Options.Rendering, "zx.Page.Options.Rendering" },
+    .{ zx.Page.Options.Method, "zx.Page.Options.Method" },
     .{ zx.attr.Caching, "zx.attr.Caching" },
 };
 

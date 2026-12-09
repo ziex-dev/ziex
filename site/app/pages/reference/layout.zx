@@ -1,7 +1,7 @@
-pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
-            <Sidebar allocator={ctx.arena} categories={&categories} toc={toc_links} tabs={&tabs} active_path="/learn" children={children} />
+        <div @allocator={layout.arena}>
+            <Sidebar allocator={layout.arena} categories={&categories} toc={toc_links} tabs={&tabs} active_path="/learn" children={children} />
         </div>
     );
 }
@@ -47,8 +47,8 @@ pub const categories = [_]SidebarProps.Category{
                 .href = "/reference#components",
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#component-signatures", .text = "Signatures" },
-                    .{ .href = "/reference#component-context", .text = "ComponentContext(void)" },
-                    .{ .href = "/reference#component-ctx-props", .text = "ComponentContext(Props)" },
+                    .{ .href = "/reference#component-context", .text = "Children" },
+                    .{ .href = "/reference#component-ctx-props", .text = "Props and children" },
                     .{ .href = "/reference#defining-components", .text = "Defining" },
                     .{ .href = "/reference#props-coercion", .text = "Props Coercion" },
                 },
@@ -132,7 +132,7 @@ pub const categories = [_]SidebarProps.Category{
                 .href = "/reference#api-and-websockets",
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#api-routes", .text = "Handlers" },
-                    .{ .href = "/reference#route-context", .text = "RouteContext" },
+                    .{ .href = "/reference#route-context", .text = "Route" },
                 },
             },
             .{
@@ -140,7 +140,7 @@ pub const categories = [_]SidebarProps.Category{
                 .href = "/reference#websockets",
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#websocket-lifecycle", .text = "Lifecycle" },
-                    .{ .href = "/reference#socket-context", .text = "SocketContext(T)" },
+                    .{ .href = "/reference#socket-context", .text = "SocketMessage(T)" },
                     .{ .href = "/reference#pub-sub", .text = "Pub/Sub" },
                 },
             },

@@ -1,16 +1,16 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena} class="example-page">
+        <main @allocator={page.arena} class="example-page">
             <Header title="Validation">The server checks your input and shows an error until the ID is between 1 and 100.</Header>
             <LoginForm @client />
         </main>
     );
 }
 
-pub fn LoginForm(ctx: *zx.ComponentContext(void)) zx.Component {
-    const msg = ctx.state([]const u8, "Please log in");
+pub fn LoginForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const msg = hooks.state([]const u8, "Please log in");
     return (
-        <form @allocator={ctx.allocator} action={ctx.bind(handleSubmit)}>
+        <form @{allocator} action={hooks.bind(handleSubmit)}>
             <p>{msg}</p>
             <input placeholder="Name" name="name" defaultValue="Ziex" required />
             <input placeholder="ID" name="id" required />
@@ -24,7 +24,7 @@ pub fn handleSubmit(ctx: *zx.server.Action.Stateful) void {
     const data = ctx.data(LoginInput);
     const msg = ctx.state([]const u8);
 
-    zx.log.info("\n\nName: {s}\nID: {d}\nMessage: {s}\n", .{ data.name, data.id, msg.get() });
+    std.log.info("\n\nName: {s}\nID: {d}\nMessage: {s}\n", .{ data.name, data.id, msg.get() });
 
     if (!(data.id > 0) or data.id > 100) {
         msg.set("ID must be between 1 and 100");
@@ -32,12 +32,13 @@ pub fn handleSubmit(ctx: *zx.server.Action.Stateful) void {
     }
 
     msg.set(ctx.fmt("Hello, {s}! ({d})", .{ data.name, data.id }) catch "Err");
-    zx.log.info("\n\nName: {s}\nID: {d}\n", .{ data.name, data.id });
+    std.log.info("\n\nName: {s}\nID: {d}\n", .{ data.name, data.id });
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 
 const zx = @import("zx");
+const std = @import("std");
 const Header = @import("../header.zx").Header;

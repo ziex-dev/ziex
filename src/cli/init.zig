@@ -6,13 +6,13 @@ const tui = @import("../tui/main.zig");
 const context = @import("shared/context.zig");
 const cli_args = @import("root.zig");
 
-const CommandContext = context.CommandContext;
+const Invocation = context.Invocation;
 const colors = tui.Colors;
 const TemplateFile = app_template.TemplateFile;
 const templates = app_template.files;
 pub const command = cli_args.init;
 
-pub fn run(ctx: CommandContext, args: anytype) !void {
+pub fn run(ctx: Invocation, args: anytype) !void {
     const app = ctx.app;
     const io = app.io;
     const t_val = args.template;

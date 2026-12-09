@@ -5,7 +5,7 @@ const zx = @import("../../root.zig");
 /// Returned by `e.state(T)` or `sc.state(T)` - call `.get()` to read, `.set(val)` to write back.
 pub fn StateHandle(comptime T: type) type {
     return struct {
-        ctx: *StateContext,
+        ctx: *StateReply,
         index: usize,
         value: T,
 
@@ -29,7 +29,7 @@ pub fn StateHandle(comptime T: type) type {
 ///
 /// Call `sc.state(T)` in the same order as `ctx.state(T)` in the render function
 /// to access each bound state - no index needed.
-pub const StateContext = struct {
+pub const StateReply = struct {
     arena: std.mem.Allocator,
     // Client-sent states and the changes to send back, managed by the dispatcher.
     payload: Payload = .{},
@@ -43,16 +43,16 @@ pub const StateContext = struct {
         cursor: usize = 0,
     };
 
-    pub fn init(arena: std.mem.Allocator, inputs: []const zx.util.zxon.Raw) ?*StateContext {
+    pub fn init(arena: std.mem.Allocator, inputs: []const zx.util.zxon.Raw) ?*StateReply {
         const changes = arena.alloc(?zx.util.zxon.Raw, inputs.len) catch return null;
         @memset(changes, null);
-        const sc = arena.create(StateContext) catch return null;
+        const sc = arena.create(StateReply) catch return null;
         sc.* = .{ .arena = arena, .payload = .{ .inputs = inputs, .changes = changes } };
         return sc;
     }
 
     /// The reply body: `[[index, value], ...]` for changed states, null if none changed.
-    pub fn reply(self: *const StateContext) !?[]u8 {
+    pub fn reply(self: *const StateReply) !?[]u8 {
         var list: std.ArrayList(zx.EventHandler.StateChange) = .empty;
         for (self.payload.changes, 0..) |change, i| {
             if (change) |value| try list.append(self.arena, .{ .index = @intCast(i), .value = value });
@@ -65,7 +65,7 @@ pub const StateContext = struct {
 
     /// Access the next bound state in call order, deserializing it to type `T`.
     /// Returns a StateHandle with `.get()` / `.set()` - same ergonomics as Event.Stateful.state().
-    pub fn state(self: *StateContext, comptime T: type) StateHandle(T) {
+    pub fn state(self: *StateReply, comptime T: type) StateHandle(T) {
         const i = self.payload.cursor;
         self.payload.cursor += 1;
         const val: T = if (i < self.payload.inputs.len)
@@ -75,7 +75,7 @@ pub const StateContext = struct {
         return .{ .ctx = self, .index = i, .value = val };
     }
 
-    pub fn fmt(self: StateContext, comptime format: []const u8, args: anytype) ![]u8 {
+    pub fn fmt(self: StateReply, comptime format: []const u8, args: anytype) ![]u8 {
         return self.arena.print(format, args);
     }
 };

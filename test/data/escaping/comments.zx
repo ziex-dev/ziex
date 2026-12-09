@@ -17,7 +17,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-pub fn Comments(_: zx.ComponentContext(void)) zx.Component {
+pub fn Comments() zx.Component {
     return (
         <div>
             // <p>Hello</p>
@@ -31,7 +31,7 @@ pub fn Comments(_: zx.ComponentContext(void)) zx.Component {
     );
 }
 
-pub fn EmptyComments(_: zx.ComponentContext(void)) zx.Element {
+pub fn EmptyComments() zx.Element {
     return (
         <div>
             //
@@ -41,7 +41,7 @@ pub fn EmptyComments(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsWithSpecialChars(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsWithSpecialChars() zx.Element {
     return (
         <div>
             // Special chars: <>&"'`~!@#$%^&*()_+-=[]{}|;:,.<>?
@@ -53,7 +53,7 @@ pub fn CommentsWithSpecialChars(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsWithExpressions(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsWithExpressions() zx.Element {
     const value = "test";
     return (
         <div>
@@ -66,7 +66,7 @@ pub fn CommentsWithExpressions(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn NestedComments(_: zx.ComponentContext(void)) zx.Element {
+pub fn NestedComments() zx.Element {
     return (
         <div>
             <section>
@@ -84,7 +84,7 @@ pub fn NestedComments(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsWithAttributes(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsWithAttributes() zx.Element {
     return (
         <div>
             // <div class="test" id="commented" data-attr="value">
@@ -97,7 +97,7 @@ pub fn CommentsWithAttributes(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn MixedCommentsAndContent(_: zx.ComponentContext(void)) zx.Element {
+pub fn MixedCommentsAndContent() zx.Element {
     return (
         <ul>
             // <li>Commented item 1</li>
@@ -111,7 +111,7 @@ pub fn MixedCommentsAndContent(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsWithZigCode(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsWithZigCode() zx.Element {
     return (
         <div>
             // const x: i32 = 42;
@@ -124,7 +124,7 @@ pub fn CommentsWithZigCode(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsOnlyComponent(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsOnlyComponent() zx.Element {
     return (
         <div>
             // This component only has comments
@@ -134,7 +134,7 @@ pub fn CommentsOnlyComponent(_: zx.ComponentContext(void)) zx.Element {
     );
 }
 
-pub fn CommentsBetweenSiblings(_: zx.ComponentContext(void)) zx.Element {
+pub fn CommentsBetweenSiblings() zx.Element {
     return (
         <div>
             <header>Header</header>

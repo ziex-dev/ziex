@@ -8,7 +8,7 @@ const sample_err_then_fix = @embedFile("ErrorThenFix.txt");
 const sample_first = @embedFile("FirstOutput.txt");
 const sample_change = @embedFile("ChangeOutput.txt");
 
-const BuildState = builder.BuildState;
+const Progress = builder.Progress;
 const Event = builder.Event;
 const StepStatus = builder.StepStatus;
 const parseStatusWord = builder.parseStatusWord;
@@ -21,7 +21,7 @@ const isBuildCommandForOs = builder.isBuildCommandForOs;
 const parseDurationMs = builder.parseDurationMs;
 const parseUserAssetInstall = builder.parseUserAssetInstall;
 
-fn feedLines(state: *BuildState, input: []const u8, events: *std.ArrayList(Event)) !void {
+fn feedLines(state: *Progress, input: []const u8, events: *std.ArrayList(Event)) !void {
     var lines = std.mem.splitScalar(u8, input, '\n');
     const prefix = "info(verbose): ";
 
@@ -80,7 +80,7 @@ test "strip tree prefix handles unicode and ascii trees" {
 
 test "first output > first cycle is success, second is cached" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     defer state.deinit();
 
     var events = std.ArrayList(Event).empty;
@@ -106,7 +106,7 @@ test "first output > second cycle is no-change (all cached)" {
     if (builtin.os.tag == .windows) return error.SkipZigTest;
 
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     defer state.deinit();
 
     var events = std.ArrayList(Event).empty;
@@ -131,7 +131,7 @@ test "first output > second cycle is no-change (all cached)" {
 
 test "change output > server+client success triggers should_restart" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.first_build_done = true;
     defer state.deinit();
 
@@ -157,7 +157,7 @@ test "change output > server+client success triggers should_restart" {
 
 test "synthetic > all-cached tree emits no_change, not restart" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.first_build_done = true;
     defer state.deinit();
 
@@ -191,7 +191,7 @@ test "synthetic > all-cached tree emits no_change, not restart" {
 
 test "synthetic > server success only (zx edit rebuilds server)" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.first_build_done = true;
     defer state.deinit();
 
@@ -218,7 +218,7 @@ test "synthetic > server success only (zx edit rebuilds server)" {
 
 test "synthetic > client success only (zx edit rebuilds wasm)" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.first_build_done = true;
     defer state.deinit();
 
@@ -249,7 +249,7 @@ test "synthetic > client success only (zx edit rebuilds wasm)" {
 
 test "synthetic > asset-only change emits assets_installed" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.first_build_done = true;
     defer state.deinit();
 
@@ -285,7 +285,7 @@ test "synthetic > asset-only change emits assets_installed" {
 
 test "error build cycle emits errors" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.first_build_done = true;
     defer state.deinit();
 
@@ -310,7 +310,7 @@ test "error build cycle emits errors" {
 test "error then fix: error event then later resolved" {
     if (builtin.os.tag == .windows) return error.SkipZigTest;
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.first_build_done = true;
     defer state.deinit();
 
@@ -332,7 +332,7 @@ test "error then fix: error event then later resolved" {
 
 test "windows watch output detects build start and restart" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.os_tag = .windows;
     state.first_build_done = true;
     defer state.deinit();
@@ -357,7 +357,7 @@ test "windows watch output detects build start and restart" {
 
 test "summary tree without blank line still emits change_detected" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.os_tag = .windows;
     state.first_build_done = true;
     defer state.deinit();
@@ -412,7 +412,7 @@ test "is build cmd handles windows zig path and rejects other tools" {
 
 test "verbose env-prefixed transpile announces rebuild" {
     const allocator = std.testing.allocator;
-    var state = BuildState.init(allocator);
+    var state = Progress.init(allocator);
     state.os_tag = .windows;
     state.first_build_done = true;
     defer state.deinit();

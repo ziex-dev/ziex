@@ -34,7 +34,7 @@ npm run deploy
 
 The worker entrypoint is `app/main.ts`. `wrangler.jsonc` declares `KV` and D1 (`DB`) bindings (auto-provisioned on deploy).
 
-Pre-rendering: pages that look the same for every visitor can be served from Cloudflare's CDN. Mark them with `pub const options = zx.PageOptions{ .rendering = .prerendered };` and set `build.command` in `wrangler.jsonc` to:
+Pre-rendering: pages that look the same for every visitor can be served from Cloudflare's CDN. Mark them with `pub const options = zx.Page.Options{ .rendering = .prerendered };` and set `build.command` in `wrangler.jsonc` to:
 
 ```bash
 zig build zx -- build --target=wasm32-wasi --release=small --prerender

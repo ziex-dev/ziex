@@ -28,13 +28,13 @@ fn wait(ms: i64) void {
 const TickerProps = struct { steps: u32, pause: i64 };
 
 // Flushes "0".."steps-1", pausing `pause` ms between each, then renders "done".
-fn Ticker(ctx: *zx.ComponentContext(TickerProps)) zx.Component {
-    var x = zx.x.allocInit(ctx.allocator, .{});
+fn Ticker(allocator: zx.Allocator, hooks: *zx.Hooks, props: TickerProps) zx.Component {
+    var x = zx.x.allocInit(allocator, .{});
     const digits = "0123456789";
-    for (0..ctx.props.steps) |i| {
-        ctx.flush(x.txt(digits[i .. i + 1]));
+    for (0..props.steps) |i| {
+        hooks.flush(x.txt(digits[i .. i + 1]));
         // sleep(0) still takes a ~15ms timer tick on Windows, enough to escape the throttle
-        if (ctx.props.pause > 0) wait(ctx.props.pause);
+        if (props.pause > 0) wait(props.pause);
     }
     return x.txt("done");
 }
@@ -110,12 +110,12 @@ test "flush outside a section is a no-op" {
 
 var seen_io: ?std.Io = null;
 
-fn IoProbe(ctx: *zx.ComponentContext(struct {})) zx.Component {
-    seen_io = ctx.io;
+fn IoProbe(_: zx.Allocator, render_io: std.Io) zx.Component {
+    seen_io = render_io;
     return .none;
 }
 
-test "render hands its io to component contexts" {
+test "render hands its io to components that take one" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var x = zx.x.allocInit(arena.allocator(), .{});

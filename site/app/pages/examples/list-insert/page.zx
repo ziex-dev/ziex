@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <IfBeforeFor @client />
             <ForBeforeEmptyIf @client />
             <KeyedForm @client />
@@ -10,14 +10,14 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 const labels = [_][]const u8{ "One", "Two", "Three", "Four" };
 
-pub fn IfBeforeFor(ctx: *zx.ComponentContext(void)) zx.Component {
-    const shown = ctx.state(bool, false);
+pub fn IfBeforeFor(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const shown = hooks.state(bool, false);
     return (
-        <section @allocator={ctx.allocator} id="if-before-for">
+        <section @{allocator} id="if-before-for">
             <h2>Title</h2>
             {if (shown.get()) (<p class="item">New</p>)}
             {for (labels[0..2]) |label| (<p class="item">{label}</p>)}
-            <button type="button" onclick={ctx.bind(show)}>Show</button>
+            <button type="button" onclick={hooks.bind(show)}>Show</button>
         </section>
     );
 }
@@ -26,13 +26,13 @@ fn show(e: *zx.client.Event.Stateful) void {
     e.state(bool).set(true);
 }
 
-pub fn ForBeforeEmptyIf(ctx: *zx.ComponentContext(void)) zx.Component {
-    const count = ctx.state(usize, 2);
+pub fn ForBeforeEmptyIf(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(usize, 2);
     return (
-        <section @allocator={ctx.allocator} id="for-before-empty-if">
+        <section @{allocator} id="for-before-empty-if">
             {for (labels[0..count.get()]) |label| (<p class="item">{label}</p>)}
             {if (count.get() > labels.len) (<p class="item">Never</p>)}
-            <button type="button" onclick={ctx.bind(add)}>Add</button>
+            <button type="button" onclick={hooks.bind(add)}>Add</button>
         </section>
     );
 }
@@ -44,11 +44,11 @@ fn add(e: *zx.client.Event.Stateful) void {
 
 const Saved = struct { key: u32 = 0, last: []const u8 = "" };
 
-pub fn KeyedForm(ctx: *zx.ComponentContext(void)) zx.Component {
-    const saved = ctx.state(Saved, .{});
+pub fn KeyedForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const saved = hooks.state(Saved, .{});
     return (
-        <section @allocator={ctx.allocator} id="keyed-form">
-            <form key={saved.get().key} action={ctx.bind(save)}>
+        <section @{allocator} id="keyed-form">
+            <form key={saved.get().key} action={hooks.bind(save)}>
                 <input type="text" name="text" />
                 <button type="submit">Save</button>
             </form>
@@ -66,7 +66,7 @@ fn save(a: *zx.client.Action.Stateful) void {
     saved.set(.{ .key = cur.key + 1, .last = zx.allocator.dupe(u8, text) catch "" });
 }
 
-pub const options: zx.PageOptions = .{
+pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };
 

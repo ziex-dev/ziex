@@ -1,4 +1,4 @@
-pub fn Page(ctx: zx.PageContext) !zx.Component {
+pub fn Page(page: zx.Page) !zx.Component {
     const VisitStats = struct {
         total_visits: i64,
         latest_visit: ?[]const u8,
@@ -16,7 +16,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
         \\INSERT INTO page_visits (page) VALUES ('/examples/db')
     , .empty);
 
-    const stats = (try zx.db.row(ctx.arena, VisitStats,
+    const stats = (try zx.db.row(page.arena, VisitStats,
         \\SELECT
         \\  COUNT(*) AS total_visits,
         \\  MAX(created_at) AS latest_visit
@@ -28,16 +28,16 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     try query.init(&database);
     try query.seed(&database);
 
-    const dashboard = try query.dashboard(&database, ctx.arena);
+    const dashboard = try query.dashboard(&database, page.arena);
     const revenue = @divTrunc(dashboard.total_revenue_cents, 100);
     const cents = @mod(dashboard.total_revenue_cents, 100);
     const revenue_text = if (cents < 10)
-        try ctx.fmt("${d}.0{d}", .{ revenue, cents })
+        try page.fmt("${d}.0{d}", .{ revenue, cents })
     else
-        try ctx.fmt("${d}.{d}", .{ revenue, cents });
+        try page.fmt("${d}.{d}", .{ revenue, cents });
 
     return (
-        <main @allocator={ctx.arena} class="example-page" lang="en">
+        <main @allocator={page.arena} class="example-page" lang="en">
             <header class="example-header">
                 <h1>Database Example</h1>
                 <p>One query API for native SQLite and Cloudflare D1 bindings today, with room for more database drivers in the future.</p>

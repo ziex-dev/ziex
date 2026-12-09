@@ -1,5 +1,5 @@
 const plugin_system = @import("plugin_system");
-const InstallConfig = @import("NpmInstallConfig.zig");
+const InstallConfig = @import("InstallConfig.zig");
 
 pub const Options = plugin_system.ExcludeFields(InstallConfig, &.{"cwd"});
 

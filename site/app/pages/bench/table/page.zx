@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h1>Table Benchmark</h1>
             <TableBench @client />
         </main>
@@ -9,12 +9,12 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 const row_count = 100_000;
 
-pub fn TableBench(ctx: *zx.ComponentContext(void)) zx.Component {
-    const input = ctx.state([]const u8, "");
+pub fn TableBench(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const input = hooks.state([]const u8, "");
     const text = input.get();
     return (
-        <div @allocator={ctx.allocator}>
-            <input oninput={ctx.bind(onInput)} placeholder="Type to re-render all rows" />
+        <div @{allocator}>
+            <input oninput={hooks.bind(onInput)} placeholder="Type to re-render all rows" />
             <table>
                 <tbody>
                     {for (0..row_count) |i| (

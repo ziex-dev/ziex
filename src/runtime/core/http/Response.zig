@@ -27,7 +27,7 @@ pub fn setStatus(self: *const Response, stat: http.Status) void {
 
 /// The HTTP status code set so far (200 unless changed).
 pub fn status(self: *const Response) http.Status {
-    return @enumFromInt(self.transport.resGetStatus());
+    return @fromBackingInt(@intCast(self.transport.resGetStatus()));
 }
 
 /// Sets the response body directly.
