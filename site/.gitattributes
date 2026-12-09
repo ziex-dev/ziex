@@ -1,3 +1,5 @@
 * text=auto eol=lf
 # Make .zx files be treated as .zig files on GitHub for syntax highlighting
 *.zx text eol=lf linguist-language=Zig
+# Make .mdzx files be treated as Markdown on GitHub
+*.mdzx text eol=lf linguist-language=Markdown

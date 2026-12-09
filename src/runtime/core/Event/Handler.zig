@@ -8,20 +8,11 @@ const handlers = @import("../../server/handlers.zig");
 const is_wasm = zx.platform.role == .client;
 const Allocator = std.mem.Allocator;
 const zxon = zx.util.zxon;
+const ActionHandle = @import("ActionHandle.zig");
 
 fn getGlobalAllocator() std.mem.Allocator {
     return zx.allocator;
 }
-
-pub const ActionOutcome = enum { ok, err };
-
-pub const ActionReset = enum {
-    none,
-    /// `HTMLFormElement.reset()` after a successful response.
-    on_success,
-    /// Reset after any settle (ok or err).
-    on_complete,
-};
 
 pub const Constants = struct {
     /// Header naming the server action or event a request runs.
@@ -97,9 +88,9 @@ id: zx.x.Id = .undef,
 /// Client-only: `*reactivity.State(bool)` for `ctx.action` pending mirror.
 pending_state: ?*anyopaque = null,
 /// Client settle hook from `ctx.action(..., .{ .on_settle })`.
-on_settle: ?*const fn (ActionOutcome) void = null,
+on_settle: ?*const fn (ActionHandle.Outcome) void = null,
 /// Client form reset policy from `ctx.action(..., .{ .reset })`.
-reset_policy: ActionReset = .none,
+reset_policy: ActionHandle.Reset = .none,
 
 const Self = @This();
 
@@ -304,13 +295,13 @@ pub fn client(comptime handler: anytype) Self {
 }
 
 /// Stateful client handler: fn(*zx.client.Event.Stateful) void.
-/// `component_id` points into the component's render arena (see `ComponentCtx.bind`).
+/// `component_id` points into the component's render arena (see `ComponentContext.bind`).
 pub fn clientS(comptime handler: anytype, component_id: *const []const u8) Self {
     const Wrap = struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
             var id_buf: [256]u8 = undefined;
             var e = event;
-            e._internal.component_id = copyId(&id_buf, ctx);
+            e.source.id = copyId(&id_buf, ctx);
             var sf = zx.client.Event.Stateful{ .inner = &e };
             handler(&sf);
         }
@@ -350,7 +341,7 @@ pub fn serverS(
             h(&sf);
         }
     }.call);
-    return finalizeServer(alloc, &wrap_fn, reactivity.collectStateBoundEntries(alloc, component_id, state_index), handlers.id(handler));
+    return finalizeServer(alloc, &wrap_fn, reactivity.collectBound(alloc, component_id, state_index), handlers.id(handler));
 }
 
 /// Stateful server handler with explicitly listed states (user-provided)
@@ -396,7 +387,7 @@ pub fn actionClientStateful(comptime handler: anytype, component_id: *const []co
             event.preventDefault();
             var id_buf: [256]u8 = undefined;
             var action_ctx = zx.client.Action.fromEvent(event, getGlobalAllocator());
-            action_ctx._internal.component_id = copyId(&id_buf, ctx);
+            action_ctx.source.id = copyId(&id_buf, ctx);
             var sf = zx.client.Action.Stateful{ .inner = &action_ctx };
             handler(&sf);
         }
@@ -413,13 +404,13 @@ pub fn actionStateful(
 ) Self {
     const ActionWrap = struct {
         fn wrap(ctx: *zx.server.Action) void {
-            const sc = zx.StateContext.init(ctx.arena, ctx._internal.inputs orelse &.{}) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = zx.StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            ctx.dispatch.states = sc;
             var sf = zx.server.Action.Stateful{ .inner = ctx };
             handler(&sf);
         }
     };
-    const bound = reactivity.collectStateBoundEntries(alloc, component_id, state_index);
+    const bound = reactivity.collectBound(alloc, component_id, state_index);
     const hid = handlers.id(handler);
     const ec = alloc.create(Context) catch @panic("OOM");
     ec.* = .{ .handler_id = hid, .bound_states = bound };
@@ -480,8 +471,8 @@ fn makeServerWrap(
 ) fn (*zx.server.Event) void {
     return struct {
         fn wrap(ctx: *zx.server.Event) void {
-            const sc = zx.StateContext.init(ctx.arena, ctx._internal.payload.states) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = zx.StateContext.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
+            ctx.dispatch.states = sc;
             call(ctx, sc, handler);
         }
     }.wrap;
@@ -570,7 +561,7 @@ fn sendToServer(kind: handlers.Kind, target: Context, event_value: ?[]const u8) 
 
 /// Client for requests back to the current page (`url = ""`), on the browser's `Io`.
 fn pageClient() zx.http.Client {
-    return .{ .io = zx.Io.Web.io(), .allocator = getGlobalAllocator() };
+    return .{ .io = zx.io.Web.io(), .allocator = getGlobalAllocator() };
 }
 
 fn reloadIfStale(_: void, result: zx.http.Client.Error!zx.http.Client.Result) void {

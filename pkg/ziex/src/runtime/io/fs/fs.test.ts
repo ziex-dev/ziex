@@ -214,7 +214,7 @@ function buildFixture(): Uint8Array | null {
     const repo = fileURLToPath(new URL("../../../../../../", import.meta.url));
     const dir = mkdtempSync(join(tmpdir(), "zx-fs-"));
     const rt = join(dir, "src/runtime");
-    for (const f of ["core/Io/Web.zig", "core/Io/Web/fs.zig", "wasm/imports.zig", "wasm/browser.zig"]) {
+    for (const f of ["core/io/Web.zig", "core/io/Web/fs.zig", "wasm/imports.zig", "wasm/browser.zig"]) {
         mkdirSync(join(rt, f, ".."), { recursive: true });
         cpSync(join(repo, "src/runtime", f), join(rt, f));
     }
@@ -239,7 +239,7 @@ function buildFixture(): Uint8Array | null {
 
 const wasm = buildFixture();
 
-describe("std.Io through zx.Io.Web (needs zig on PATH)", { skip: !wasm }, async () => {
+describe("std.Io through zx.io.Web (needs zig on PATH)", { skip: !wasm }, async () => {
     const { store, files } = memoryStore();
     const vfs = new MemoryFs(store);
     let memory: WebAssembly.Memory;

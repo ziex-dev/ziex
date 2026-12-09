@@ -1,8 +1,8 @@
 import { newHttpState, toResponse } from "./http";
 import { attachWebSocket, deliverToWasm, newWsState, waitForUpgrade, type WsState } from "./ws";
-import { defaultKV, instantiate, isProcExit, type ImportsFactory } from "./instance";
+import { defaultKV, instantiate, isProcExit, type ImportsFactory, type Instance } from "./instance";
 import { serveReused, supportsReuse } from "./reuse";
-import { hasJspi, promising } from "./jspi";
+import { hasJspi } from "./jspi";
 import type { WASI } from "./wasi";
 import type { KVNamespace } from "./kv";
 import type { Database } from "./db";
@@ -95,8 +95,8 @@ export async function run({
 
     const http = newHttpState();
     const ws = newWsState();
-    const { instance } = instantiate({ module, request, stdinData, env, kv, db, email, bucket, imports, wasi, http, ws });
-    const done = start(instance, ws);
+    const inst = instantiate({ module, request, stdinData, env, kv, db, email, bucket, imports, wasi, http, ws });
+    const done = start(inst, ws);
 
     // JSPI may suspend on KV/IO before `ws_upgrade`; wait for the upgrade signal.
     await waitForUpgrade(ws, done);
@@ -109,7 +109,7 @@ export async function run({
     return toResponse(http, done);
 }
 
-function start(instance: WebAssembly.Instance, ws: WsState): Promise<void> {
+function start({ instance, promising }: Instance, ws: WsState): Promise<void> {
     const entry = instance.exports._start as () => void;
     if (!hasJspi) {
         try {
@@ -120,7 +120,7 @@ function start(instance: WebAssembly.Instance, ws: WsState): Promise<void> {
         return Promise.resolve();
     }
 
-    return promising!(entry)()
+    return promising(entry)()
         .then(() => {}, (e: unknown) => {
             if (!isProcExit(e)) throw e;
         })

@@ -1,6 +1,6 @@
-// S3-compatible object storage behind one interface: a directory natively
-// (`Fs`), the edge host's bucket binding (`Wasm`, Cloudflare R2 as is), or any
-// S3 API from any target (`S3`).
+/// S3-compatible object storage behind one interface: a directory natively
+/// (`Fs`), the edge host's bucket binding (`Wasm`, Cloudflare R2 as is), or any
+/// S3 API from any target (`S3`).
 const Bucket = @This();
 
 const std = @import("std");

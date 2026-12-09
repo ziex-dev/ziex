@@ -14,7 +14,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
     );
 }
 
-pub fn ProgressDemo(ctx: *zx.ComponentContext) zx.Component {
+pub fn ProgressDemo(ctx: *zx.ComponentContext(void)) zx.Component {
     progress = ctx.state(u32, 0);
     running = ctx.state(bool, false);
 
@@ -84,7 +84,7 @@ fn reset(_: zx.client.Event) void {
 
 fn fetch() void {
     running.set(true);
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = zx.allocator };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = zx.allocator };
     const url = zx.allocator.print("/examples/progress?actionId={d}", .{action_id}) catch "/examples/progress";
     client.fetchThen(.{ .url = url, .method = .POST }, {}, onFetch);
 }

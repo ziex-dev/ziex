@@ -9,7 +9,7 @@ export { MemoryFs, type Store } from "./memory";
 export { OpfsFs, opfsStore, opfsWritable } from "./opfs";
 
 /**
- * Mounts `Io.Web`'s file system with the best backend this thread has:
+ * Mounts `io.Web`'s file system with the best backend this thread has:
  * - OPFS sync access handles (Workers with JSPI): durable, nothing held in memory
  * - memory, persisted to OPFS in the background (the page, or no JSPI)
  * - memory only, when OPFS is missing or read-only (e.g. Private Browsing)

@@ -460,11 +460,11 @@ test "keyed component_fn children preserve keys through resolve" {
     const allocator = testing.allocator;
 
     const Row = struct {
-        fn call(_: ?*const anyopaque, _: std.mem.Allocator, _: ?[]const u8, _: ?*zx.Component.ComponentFn.Section, _: ?std.Io) anyerror!zx.Component {
+        fn call(_: ?*const anyopaque, _: std.mem.Allocator, _: ?[]const u8, _: ?*zx.Component.Fn.Section, _: ?std.Io) anyerror!zx.Component {
             return .{ .element = .{ .tag = .tr, .children = &[_]zx.Component{.{ .text = "row" }} } };
         }
         fn destroy(_: ?*const anyopaque, _: std.mem.Allocator) void {}
-        const vtable: zx.Component.ComponentFn.VTable = .{ .call = call, .destroy = destroy };
+        const vtable: zx.Component.Fn.VTable = .{ .call = call, .destroy = destroy };
     };
 
     const row_a = zx.Component{ .component_fn = &.{
@@ -628,4 +628,28 @@ test "domNodeAfter: stops at the enclosing element" {
     const outer_for_vnode = tree.vtree.children.items[0];
     const trailing_vnode = tree.vtree.children.items[1];
     try testing.expectEqual(zx.util.vdom.After{ .before = trailing_vnode.id }, zx.util.vdom.domNodeAfter(tree.vtree, outer_for_vnode.id).?);
+}
+
+fn StaticList(comptime items: []const []const u8) zx.Component {
+    var _zx = zx.x.init(.{});
+    var rows: [items.len]zx.Component = undefined;
+    for (items, &rows) |item, *row| row.* = _zx.ele(.li, .{ .children = _zx.chs(.{_zx.txt(item)}) });
+    return _zx.ele(.ul, .{ .children = &rows });
+}
+
+test "static subtrees > the same tree diffs to nothing, a different one still patches" {
+    const allocator = testing.allocator;
+    const a = comptime StaticList(&.{ "a", "b" });
+    const b = comptime StaticList(&.{ "a", "c" });
+    try testing.expect(a.element.static);
+
+    var tree = VDOMTree.init(allocator, a);
+    defer tree.deinit(allocator);
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+
+    try testing.expectEqual(0, (try tree.diffWithComponent(allocator, scratch.allocator(), a)).len);
+    const patches = try tree.diffWithComponent(allocator, scratch.allocator(), b);
+    try testing.expectEqual(1, patches.len);
+    try testing.expectEqualStrings("c", patches[0].text.new_text);
 }

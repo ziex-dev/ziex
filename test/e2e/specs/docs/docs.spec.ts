@@ -19,12 +19,18 @@ test.describe('Docs pages', () => {
 
   test('section headings link to themselves', async ({ page }) => {
     await page.goto('/reference');
-    const anchors = page.locator('.section h2 .section-anchor, .section h3 .section-anchor');
+    const anchors = page.locator('.section h2 .heading-anchor, .section h3 .heading-anchor');
     expect(await anchors.count()).toBeGreaterThan(40);
-    const anchor = page.locator('h3#expr-strings .section-anchor');
+    const anchor = page.locator('h3#expr-strings .heading-anchor');
     await expect(anchor).toHaveAttribute('href', '#expr-strings');
-    await expect(anchor.locator('svg.section-anchor-icon')).toBeAttached();
-    await expect(page.locator('#expressions h2 .section-anchor')).toHaveAttribute('href', '#expressions');
+    await expect(page.locator('h2#expressions .heading-anchor')).toHaveAttribute('href', '#expressions');
+  });
+
+  test('markdown headings link to themselves', async ({ page }) => {
+    await page.goto('/learn');
+    await expect(page.getByRole('heading', { level: 1, name: 'Quick Start' })).toBeVisible();
+    await expect(page.locator('h2#creating-components .heading-anchor')).toHaveAttribute('href', '#creating-components');
+    await expect(page.locator('h4#server-actions .heading-anchor')).toHaveAttribute('href', '#server-actions');
   });
 
   test('clicking a heading anchor copies its link', async ({ page, context, browserName }) => {
@@ -32,7 +38,7 @@ test.describe('Docs pages', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/reference');
     await waitForIslands(page);
-    await page.locator('h3#expr-strings .section-anchor').click();
+    await page.locator('h3#expr-strings .heading-anchor').click();
     await expect(page).toHaveURL(/#expr-strings$/);
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/reference#expr-strings$/);
   });

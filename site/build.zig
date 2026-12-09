@@ -84,6 +84,7 @@ pub fn build(b: *std.Build) !void {
         const playground_assets = b.addNamedWriteFiles("playground_assets");
         _ = playground_assets.addCopyFile(zx_exe.getEmittedBin(), b.fmt("zx-{s}-{s}.wasm", .{ ziex.info.version, id }));
         _ = playground_assets.addCopyFile(pg_init_js, "init.js");
+        _ = playground_assets.addCopyFile(ziex_js_files.getDirectory().path(b, "runtime/sandbox.js"), b.fmt("sandbox-{s}-{s}.js", .{ ziex.info.version, id }));
 
         if (build_zig) {
             const zig_dep = b.dependency("zig", .{
@@ -188,7 +189,7 @@ pub fn build(b: *std.Build) !void {
             .features = app_features,
             .client = app_client,
             .server = .{
-                .backend = switch (server_backend) {
+                .transport = switch (server_backend) {
                     .std => .std,
                     .auto, .dusty => .auto,
                 },
@@ -342,7 +343,7 @@ pub fn build(b: *std.Build) !void {
         }
     }
 
-    // The playground's editor island (CodeMirror); the rest of the playground is Zig.
+    // The playground's editor island (CodeMirror) and the preview's request hook.
     if (true) {
         const editor = esbuild.addBuild(b, .{
             .name = "playground_editor",
@@ -362,6 +363,29 @@ pub fn build(b: *std.Build) !void {
         });
         install_editor.step.name = "install playground editor";
         b.default_step.dependOn(&install_editor.step);
+
+        // Routes the preview's own requests (fetch, links, forms) to the playground page.
+        const pg_preview = esbuild.addBuild(b, .{
+            .name = "playground_preview",
+            .config = .{
+                .entrypoints = &.{
+                    b.path("app/pages/playground/preview/preview.ts"),
+                    b.path("app/pages/playground/preview/bridge.ts"),
+                },
+                .format = .esm,
+                .splitting = false,
+                .platform = .browser,
+                .minify = optimize != .debug,
+            },
+        });
+        npm_install.dependOn(&pg_preview.run.step);
+        const install_preview = b.addInstallDirectory(.{
+            .source_dir = pg_preview.dir,
+            .install_dir = .prefix,
+            .install_subdir = "static/assets/playground",
+        });
+        install_preview.step.name = "install playground preview";
+        b.default_step.dependOn(&install_preview.step);
     }
 
     // React twins of the /bench benchmarks (CSR rows at /bench/react, table at /bench/table/reactjs).

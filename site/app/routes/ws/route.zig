@@ -10,7 +10,7 @@ pub fn GET(ctx: zx.RouteContext) !void {
 }
 
 /// Called for each message received from the client
-pub fn Socket(ctx: zx.SocketCtx(SocketData)) !void {
+pub fn Socket(ctx: zx.SocketContext(SocketData)) !void {
     try ctx.socket.send(.{ .text = try ctx.fmt(
         "Echo: {s} (user_id: {d}, type: {s})",
         .{ ctx.message.bytes(), ctx.data.user_id, @tagName(ctx.message) },
@@ -18,7 +18,7 @@ pub fn Socket(ctx: zx.SocketCtx(SocketData)) !void {
 }
 
 /// Optional: Called once when the WebSocket connection opens
-pub fn SocketOpen(ctx: zx.SocketOpenCtx(SocketData)) !void {
+pub fn SocketOpen(ctx: zx.SocketOpenContext(SocketData)) !void {
     try ctx.socket.send(.{ .text = try ctx.fmt(
         "Welcome! user_id: {d}",
         .{ctx.data.user_id},
@@ -26,7 +26,7 @@ pub fn SocketOpen(ctx: zx.SocketOpenCtx(SocketData)) !void {
 }
 
 /// Optional: Called once when the WebSocket connection closes
-pub fn SocketClose(ctx: zx.SocketCloseCtx(SocketData)) void {
+pub fn SocketClose(ctx: zx.SocketCloseContext(SocketData)) void {
     std.log.info("WebSocket closed for user_id: {d}", .{ctx.data.user_id});
 }
 

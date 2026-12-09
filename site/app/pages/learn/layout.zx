@@ -25,7 +25,7 @@ pub const categories = [_]SidebarProps.Category{
                 .title = "Developer Tools",
                 .href = "/learn#devtools",
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/learn#editor-setup", .text = "Editor Extensions" },
+                    .{ .href = "/learn#editor-setup", .text = "Editors" },
                     .{ .href = "/learn#language-server", .text = "Language Server" },
                     .{ .href = "/learn#browser-devtools", .text = "Browser DevTools" },
                 },
@@ -33,52 +33,60 @@ pub const categories = [_]SidebarProps.Category{
         },
     },
     .{
-        .title = "Learn Ziex",
+        .title = "Building UI",
+        .sections = &[_]SidebarProps.Section{
+            .{ .title = "Components", .href = "/learn#creating-components" },
+            .{ .title = "Markup", .href = "/learn#writing-markup" },
+            .{ .title = "Fragments", .href = "/learn#fragments" },
+            .{ .title = "Displaying Data", .href = "/learn#displaying-data" },
+            .{ .title = "Attributes", .href = "/learn#dynamic-attributes" },
+            .{ .title = "Props", .href = "/learn#passing-props" },
+            .{ .title = "Children", .href = "/learn#children" },
+            .{ .title = "Conditional Rendering", .href = "/learn#conditional-rendering" },
+            .{ .title = "Lists", .href = "/learn#rendering-lists" },
+        },
+    },
+    .{
+        .title = "Interactivity",
+        .sections = &[_]SidebarProps.Section{
+            .{ .title = "Event Handlers", .href = "/learn#event-handlers" },
+            .{ .title = "State", .href = "/learn#binding-state" },
+            .{ .title = "Form Actions", .href = "/learn#form-actions" },
+            .{ .title = "Server Actions", .href = "/learn#server-actions", .tags = &.{experimental.label} },
+        },
+    },
+    .{
+        .title = "Routing",
+        .sections = &[_]SidebarProps.Section{
+            .{ .title = "Pages", .href = "/learn#pages-layouts" },
+            .{ .title = "Dynamic Routes", .href = "/learn#dynamic-routes" },
+            .{ .title = "Layouts", .href = "/learn#layouts" },
+            .{ .title = "Context", .href = "/learn#page-context" },
+            .{ .title = "API Routes", .href = "/learn#api-routes" },
+        },
+    },
+    .{
+        .title = "Data",
         .sections = &[_]SidebarProps.Section{
             .{
-                .title = "Describing the UI",
+                .title = "Key-Value",
+                .href = "/learn#kv",
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/learn#creating-components", .text = "Creating Components" },
-                    .{ .href = "/learn#writing-markup", .text = "Writing Markup" },
-                    .{ .href = "/learn#fragments", .text = "Fragments" },
-                    .{ .href = "/learn#displaying-data", .text = "Displaying Data" },
-                    .{ .href = "/learn#dynamic-attributes", .text = "Dynamic Attributes" },
-                    .{ .href = "/learn#passing-props", .text = "Passing Props" },
-                    .{ .href = "/learn#children", .text = "Children Props" },
+                    .{ .href = "/learn#kv-setup", .text = "Setup" },
+                    .{ .href = "/learn#kv-typed", .text = "Typed Values" },
+                    .{ .href = "/learn#kv-scoped", .text = "Namespaces" },
                 },
             },
             .{
-                .title = "Control Flow",
+                .title = "Database",
+                .href = "/learn#database",
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/learn#conditional-rendering", .text = "Conditional Rendering" },
-                    .{ .href = "/learn#rendering-lists", .text = "Rendering Lists" },
-                },
-            },
-            .{
-                .title = "Interactivity",
-                .href = "/learn#interactivity",
-                .items = &[_]SidebarProps.Link{
-                    .{ .href = "/learn#event-handlers", .text = "Event Handlers" },
-                    .{ .href = "/learn#binding-state", .text = "Binding State" },
-                    .{ .href = "/learn#form-actions", .text = "Form Actions" },
-                    .{ .href = "/learn#server-actions", .text = "Server Actions", .tags = &.{experimental.label} },
-                },
-            },
-            .{
-                .title = "Routing",
-                .items = &[_]SidebarProps.Link{
-                    .{ .href = "/learn#pages-layouts", .text = "Pages" },
-                    .{ .href = "/learn#dynamic-routes", .text = "Dynamic Routes" },
-                    .{ .href = "/learn#layouts", .text = "Layouts" },
-                    .{ .href = "/learn#page-context", .text = "Page Context" },
-                    .{ .href = "/learn#api-routes", .text = "API Routes" },
-                },
-            },
-            .{
-                .title = "Data & Storage",
-                .items = &[_]SidebarProps.Link{
-                    .{ .href = "/learn#kv", .text = "Key-Value Storage" },
-                    .{ .href = "/learn#database", .text = "Database" },
+                    .{ .href = "/learn#db-setup", .text = "Setup" },
+                    .{ .href = "/learn#db-connect", .text = "Connecting" },
+                    .{ .href = "/learn#db-queries", .text = "Queries" },
+                    .{ .href = "/learn#db-typed-rows", .text = "Typed Rows" },
+                    .{ .href = "/learn#db-transactions", .text = "Transactions" },
+                    .{ .href = "/learn#db-notes", .text = "Good to Know" },
                 },
             },
         },

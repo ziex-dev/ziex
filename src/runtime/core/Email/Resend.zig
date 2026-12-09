@@ -12,17 +12,16 @@ base_url: []const u8 = default_base_url,
 pub const default_base_url = "https://api.resend.com";
 
 pub const Env = enum {
-    RESEND_API_KEY,
-    RESEND_BASE_URL,
+    api_key,
+    base_url,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .api_key => "RESEND_API_KEY",
+            .base_url => "RESEND_BASE_URL",
+        };
     }
-};
-
-pub const env = struct {
-    pub const api_key = Env.RESEND_API_KEY;
-    pub const base_url = Env.RESEND_BASE_URL;
 };
 
 pub fn email(r: *Resend) Email {

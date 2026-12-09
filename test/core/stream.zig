@@ -22,13 +22,13 @@ const Sink = struct {
 };
 
 fn wait(ms: i64) void {
-    std.Io.sleep(io, .fromMilliseconds(ms), .awake) catch {};
+    io.sleep(.fromMilliseconds(ms), .awake) catch {};
 }
 
 const TickerProps = struct { steps: u32, pause: i64 };
 
 // Flushes "0".."steps-1", pausing `pause` ms between each, then renders "done".
-fn Ticker(ctx: *zx.ComponentCtx(TickerProps)) zx.Component {
+fn Ticker(ctx: *zx.ComponentContext(TickerProps)) zx.Component {
     var x = zx.x.allocInit(ctx.allocator, .{});
     const digits = "0123456789";
     for (0..ctx.props.steps) |i| {
@@ -53,7 +53,7 @@ test "partial flushes precede the final script" {
     render.streamAsync(io, gpa, &.{section(arena.allocator(), 7, 2, 60)}, &sink, Sink.write);
 
     try std.testing.expectEqualStrings(
-        "<template for=\"s-7\"><?start name=\"s-7\">0<?end></template><!----><template for=\"s-7\"><?start name=\"s-7\">1<?end></template><!----><template for=\"s-7\">done</template><!---->",
+        "<template for=\"s7\"><?start name=\"s7\">0<?end></template><!----><template for=\"s7\"><?start name=\"s7\">1<?end></template><!----><template for=\"s7\">done</template><!---->",
         sink.out.items,
     );
 }
@@ -66,7 +66,7 @@ test "rapid flushes are throttled" {
 
     render.streamAsync(io, gpa, &.{section(arena.allocator(), 1, 5, 0)}, &sink, Sink.write);
 
-    try std.testing.expectEqualStrings("<template for=\"s-1\"><?start name=\"s-1\">0<?end></template><!----><template for=\"s-1\">done</template><!---->", sink.out.items);
+    try std.testing.expectEqualStrings("<template for=\"s1\"><?start name=\"s1\">0<?end></template><!----><template for=\"s1\">done</template><!---->", sink.out.items);
 }
 
 test "sections render in parallel" {
@@ -80,7 +80,7 @@ test "sections render in parallel" {
     render.streamAsync(io, gpa, &.{ section(a, 0, 1, 150), section(a, 1, 1, 150), section(a, 2, 1, 150) }, &sink, Sink.write);
     const elapsed = start.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds();
 
-    for ([_][]const u8{ "<template for=\"s-0\">done</template><!---->", "<template for=\"s-1\">done</template><!---->", "<template for=\"s-2\">done</template><!---->" }) |final| {
+    for ([_][]const u8{ "<template for=\"s0\">done</template><!---->", "<template for=\"s1\">done</template><!---->", "<template for=\"s2\">done</template><!---->" }) |final| {
         try std.testing.expect(std.mem.find(u8, sink.out.items, final) != null);
     }
     try std.testing.expect(elapsed < 400);
@@ -110,7 +110,7 @@ test "flush outside a section is a no-op" {
 
 var seen_io: ?std.Io = null;
 
-fn IoProbe(ctx: *zx.ComponentCtx(struct {})) zx.Component {
+fn IoProbe(ctx: *zx.ComponentContext(struct {})) zx.Component {
     seen_io = ctx.io;
     return .none;
 }

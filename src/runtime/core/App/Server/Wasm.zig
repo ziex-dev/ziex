@@ -16,7 +16,7 @@ const PageCache = @import("../../../server/PageCache.zig");
 const Router = zx.Router;
 const Conn = zx.http.Conn;
 const Capture = @import("Capture.zig");
-const Host = @import("Host.zig");
+pub const Host = @import("Host.zig");
 const HeaderEntry = zx.http.Conn.HeaderEntry;
 const Method = zx.server.Request.Method;
 
@@ -42,7 +42,7 @@ const vtable = Server.VTable{
 };
 
 fn start(_: ?*anyopaque) anyerror!void {
-    if (reuseRequested()) {
+    if (!Host.stdio and reuseRequested()) {
         // The host serves each request through `__zx_serve` on this initialized instance.
         ext.sys.park();
         return;
@@ -157,13 +157,14 @@ const Ctx = struct {
 };
 
 fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
+    const io = zx.io.of(process_init);
     var args = try RequestArgs.parse(allocator, try readArgs(allocator));
     defer args.deinit(allocator);
 
     var body: std.Io.Writer.Allocating = .init(allocator);
     defer body.deinit();
     var stdin_buf: [4096]u8 = undefined;
-    var stdin = std.Io.File.stdin().readerStreaming(process_init.io, &stdin_buf);
+    var stdin = std.Io.File.stdin().readerStreaming(io, &stdin_buf);
     _ = stdin.interface.streamRemaining(&body.writer) catch {};
 
     var conn = Conn.init(allocator);
@@ -180,14 +181,14 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
     host.init();
 
     var page_cache: MaybePageCache = if (feat_cache)
-        try PageCache.initKv(process_init.io, allocator, zx.kv.scoped(.@"page-cache"), AppConfig.CacheConfig{})
+        try PageCache.initKv(io, allocator, zx.kv.scoped(.@"page-cache"), AppConfig.CacheConfig{})
     else {};
     defer if (feat_cache) page_cache.deinit();
 
     const matched = if (conn.route_match) |m| m.route else null;
     var ctx: Ctx = .{
         .allocator = allocator,
-        .io = process_init.io,
+        .io = io,
         .conn = &conn,
         .http = conn.http(),
         .request = conn.request(args.method, args.pathname, args.url),
@@ -206,7 +207,7 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
 
     const handlers = if (matched) |r| r.route else null;
     const socket: zx.websocket.Socket = if (handlers != null and handlers.?.socket != null)
-        .{ ._internal = .{ .http = ctx.http, .attached = true } }
+        .{ .transport = ctx.http, .attached = true }
     else
         .{};
 
@@ -241,7 +242,11 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
                 try emitComponent(&ctx, &component);
             }
         },
-        .ws_upgraded => runWebSocket(&ctx, handlers.?, socket),
+        .ws_upgraded => if (Host.stdio) {
+            // A one-shot process has no connection to keep open.
+            conn.status = 501;
+            try sendBody(&ctx);
+        } else runWebSocket(&ctx, handlers.?, socket),
         .not_found => |nf| try sendComponentOrBody(&ctx, nf.component),
     }
 }
@@ -270,6 +275,7 @@ fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers,
 }
 
 fn emitComponent(ctx: *const Ctx, component: *zx.Component) !void {
+    if (ctx.shouldCapture()) return emitCacheable(ctx, component);
     try Host.commit(ctx.allocator, ctx.conn, false);
     defer Host.end();
 
@@ -286,6 +292,31 @@ fn emitComponent(ctx: *const Ctx, component: *zx.Component) !void {
     };
     try out.flush();
     if (capture) |*cap| ctx.storePageCache(cap.captured());
+}
+
+// A page cache miss renders in full before committing, so the response carries the
+// `Cache-Control`/`ETag` headers that storing it sets.
+fn emitCacheable(ctx: *const Ctx, component: *zx.Component) !void {
+    var body: std.Io.Writer.Allocating = .init(ctx.allocator);
+    defer body.deinit();
+    ctx.conn.out = &body.writer;
+    const rendered = core_handler.renderHtmlDocument(ctx.io, &body.writer, component, base_path);
+    ctx.conn.out = null;
+    rendered catch |err| {
+        const page = if (err == error.NotFound)
+            core_handler.prepareNotFound(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null)
+        else
+            core_handler.prepareError(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, err);
+        return sendComponentOrBody(ctx, page);
+    };
+    ctx.storePageCache(body.written());
+
+    try Host.commit(ctx.allocator, ctx.conn, false);
+    defer Host.end();
+    ctx.conn.out = ctx.out;
+    defer ctx.conn.out = null;
+    try ctx.out.writeAll(body.written());
+    try ctx.out.flush();
 }
 
 fn streamComponent(ctx: *const Ctx, component: zx.Component) !void {
@@ -381,6 +412,7 @@ pub fn logFn(
     comptime format: []const u8,
     args: anytype,
 ) void {
+    if (Host.stdio) return std.log.defaultLog(level, scope, format, args);
     const prefix = if (scope == .default) "" else "(" ++ @tagName(scope) ++ ") ";
     const msg = std.heap.wasm_allocator.print(prefix ++ format, args) catch return;
     defer std.heap.wasm_allocator.free(msg);

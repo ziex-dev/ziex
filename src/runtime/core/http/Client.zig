@@ -1,15 +1,15 @@
-//! HTTP client for both sides of a Ziex app.
-//!
-//! Native builds use `std.http.Client`. On wasm the request is handed to the
-//! host's `fetch()`, so the browser bundle carries no TLS or HTTP parsing code.
-//!
-//! ```zig
-//! var client: zx.http.Client = .{ .io = io, .allocator = gpa };
-//! defer client.deinit();
-//!
-//! const res = try client.fetch(.{ .url = "https://example.com/api" });
-//! defer res.deinit(gpa);
-//! ```
+/// HTTP client for both sides of a Ziex app.
+///
+/// Native builds use `std.http.Client`. On wasm the request is handed to the
+/// host's `fetch()`, so the browser bundle carries no TLS or HTTP parsing code.
+///
+/// ```zig
+/// var client: zx.http.Client = .{ .io = io, .allocator = gpa };
+/// defer client.deinit();
+///
+/// const res = try client.fetch(.{ .url = "https://example.com/api" });
+/// defer res.deinit(gpa);
+/// ```
 const Client = @This();
 
 const std = @import("std");
@@ -27,11 +27,8 @@ const is_browser = is_wasm and builtin.os.tag == .freestanding;
 
 io: std.Io,
 allocator: std.mem.Allocator,
-_internal: Internal = .{},
-
-pub const Internal = struct {
-    std_client: if (is_wasm) void else ?*std.http.Client = if (is_wasm) {} else null,
-};
+// Lazily created std client; unused in wasm.
+native: if (is_wasm) void else ?*std.http.Client = if (is_wasm) {} else null,
 
 pub const Error = error{
     InvalidUrl,
@@ -117,10 +114,10 @@ pub const Result = struct {
 
 pub fn deinit(client: *Client) void {
     if (comptime is_wasm) return;
-    if (client._internal.std_client) |sc| {
+    if (client.native) |sc| {
         sc.deinit();
         client.allocator.destroy(sc);
-        client._internal.std_client = null;
+        client.native = null;
     }
 }
 
@@ -304,10 +301,10 @@ fn send(req: *std.http.Client.Request, payload: ?[]const u8) Error!void {
 }
 
 fn stdClient(client: *Client) Error!*std.http.Client {
-    if (client._internal.std_client) |sc| return sc;
+    if (client.native) |sc| return sc;
     const sc = try client.allocator.create(std.http.Client);
     sc.* = .{ .allocator = client.allocator, .io = client.io };
-    client._internal.std_client = sc;
+    client.native = sc;
     return sc;
 }
 

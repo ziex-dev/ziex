@@ -22,7 +22,7 @@ pub fn build(b: *std.Build) !void {
     // --- Codegen (manual only; committed outputs live under src/wasm/generated/) --- //
     const tags_gen = addTagsCodegen(b);
     const events_gen = addEventsCodegen(b);
-    const tagsgen_step = b.step("tagsgen", "Regenerate src/wasm/generated/tags.ts from ElementTag");
+    const tagsgen_step = b.step("tagsgen", "Regenerate src/wasm/generated/tags.ts from Element.Tag");
     tagsgen_step.dependOn(&tags_gen.step);
     const eventsgen_step = b.step("delegatedeventsgen", "Regenerate src/wasm/generated/events.ts from EventType");
     eventsgen_step.dependOn(&events_gen.step);
@@ -118,6 +118,20 @@ fn buildFromSource(b: *std.Build, dist_files: *std.Build.Step.WriteFile, opts: F
         },
     });
 
+    // Serves a server wasm inside a browser Worker (the playground); a classic script for `importScripts`.
+    const sandbox = esbuild.addBuild(b, .{
+        .name = "sandbox",
+        .config = .{
+            .entrypoints = &.{b.path("src/runtime/sandbox.ts")},
+            .format = .iife,
+            .platform = .browser,
+            .minify = true,
+            .define = try mergeDefines(b, &.{
+                .{ .key = "__DEV__", .value = "false" },
+            }, featureDefines(b, false, true, false, false, false)),
+        },
+    });
+
     // Client router: its own file, installed by apps beside app.js.
     const navigation = esbuild.addBuild(b, .{
         .name = "navigation",
@@ -134,6 +148,7 @@ fn buildFromSource(b: *std.Build, dist_files: *std.Build.Step.WriteFile, opts: F
         _ = dist_files.addCopyFile(wasm_init.dir.path(b, "init.js"), "wasm/init.js");
         _ = dist_files.addCopyFile(wasm_init_dev.dir.path(b, "init.js"), "wasm/init.dev.js");
         _ = dist_files.addCopyFile(navigation.dir.path(b, "segment.js"), "navigation/segment.js");
+        _ = dist_files.addCopyFile(sandbox.dir.path(b, "sandbox.js"), "runtime/sandbox.js");
     }
 
     // --- Static package files --- //

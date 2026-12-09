@@ -2,8 +2,6 @@
 const std = @import("std");
 const util = @import("../reference/util.zig");
 
-pub const Mode = enum(u8) { playground, app };
-
 pub const File = struct {
     name: []const u8,
     content: []const u8,
@@ -16,87 +14,121 @@ pub const File = struct {
 pub const Template = struct {
     id: []const u8,
     label: []const u8,
-    mode: Mode,
     files: []const File,
 };
 
-/// Files every run gets that aren't shown as tabs.
-pub fn sharedMain(mode: Mode) File {
-    return switch (mode) {
-        .playground => .{ .name = "main.zig", .content = pg_main },
-        .app => .{ .name = "app/main.zig", .content = app_main },
-    };
+/// Identifies a project's contents, so a build is reused only for the same files.
+pub fn hash(items: []const File) u64 {
+    var h = std.hash.Wyhash.init(0);
+    for (items) |f| {
+        h.update(f.name);
+        h.update(&.{0});
+        h.update(f.content);
+        h.update(&.{0});
+    }
+    return h.final();
 }
 
+/// The app's `main`, which every build gets and no tab shows.
+pub const app_main: File = .{ .name = "app/main.zig", .content = @embedFile("../../playground/template/app/main.zig") };
+
 /// The template the page opens with (also rendered on the server).
+pub const default_id = "app";
 pub const default_files = [_]File{
-    .{ .name = "Playground.zx", .content = pg_hello },
-    .{ .name = "style.css", .content = pg_css },
+    .{ .name = "app/pages/layout.zx", .content = app_layout },
+    .{ .name = "app/pages/page.zx", .content = app_page },
+    .{ .name = "app/pages/about/page.zx", .content = app_about },
+    .{ .name = "app/routes/api/route.zig", .content = app_api },
 };
 
 pub fn all(a: std.mem.Allocator) ![]const Template {
     var list: std.ArrayList(Template) = .empty;
 
-    try list.append(a, .{ .id = "playground", .label = "Playground", .mode = .playground, .files = &default_files });
-    try list.append(a, .{ .id = "app", .label = "App", .mode = .app, .files = &.{
-        .{ .name = "app/pages/layout.zx", .content = app_layout },
-        .{ .name = "app/pages/page.zx", .content = app_page },
-        .{ .name = "app/pages/about/page.zx", .content = app_about },
-        .{ .name = "app/routes/api/route.zig", .content = app_api },
-    } });
-    try list.append(a, .{ .id = "app-events", .label = "App events", .mode = .app, .files = &.{
-        .{ .name = "app/pages/layout.zx", .content = events_layout },
-        .{ .name = "app/pages/page.zx", .content = events_page },
-    } });
+    try list.append(a, .{ .id = default_id, .label = "App", .files = &default_files });
+    try list.append(a, try example(a, "hello", "Hello", &.{
+        .{ .name = "page.zx", .content = @embedFile("../../playground/template/hello/pages/page.zx") },
+        .{ .name = "style.css", .content = @embedFile("../../playground/template/hello/pages/style.css") },
+    }));
+    try list.append(a, try example(a, "client-events", "Client events", &.{
+        .{ .name = "page.zx", .content = @embedFile("../../playground/template/client-events/pages/page.zx") },
+    }));
+    try list.append(a, try example(a, "server-event", "Server event", &.{
+        .{ .name = "page.zx", .content = @embedFile("../../playground/template/server-event/pages/page.zx") },
+    }));
+    try list.append(a, try example(a, "server-action", "Server action", &.{
+        .{ .name = "page.zx", .content = @embedFile("../../playground/template/server-action/pages/page.zx") },
+    }));
+    try list.append(a, try example(a, "kv", "KV", &.{
+        .{ .name = "page.zx", .content = @embedFile("../../playground/template/kv/pages/page.zx") },
+    }));
 
     // Feature examples without client rendering.
     const snippets = [_]struct { []const u8, []const u8, []const u8 }{
         .{ "Learn: greeting", "greeting", "Greeting" },
         .{ "Learn: markup", "markup", "Markup" },
-        .{ "Learn: text expression", "text-expr", "Text expression" },
-        .{ "Learn: format expression", "format-expr", "Format expression" },
+        .{ "Learn: text expression", "text", "Text" },
+        .{ "Learn: format expression", "format", "Format" },
         .{ "Learn: conditional", "conditional", "Conditional" },
         .{ "Learn: switch", "switch", "Switch" },
         .{ "Learn: list", "list", "List" },
         .{ "Learn: props", "props", "Props" },
         .{ "Learn: fragment", "fragment", "Fragment" },
         .{ "Learn: children", "children", "Children" },
-        .{ "Learn: dynamic attributes", "dyn-attrs", "Dynamic attributes" },
+        .{ "Learn: dynamic attributes", "attributes", "Attributes" },
         .{ "Expressions", "expressions", "Expressions" },
-        .{ "Component: fragment", "component-fragment", "Component fragment" },
-        .{ "Component: attr", "dyn-attr", "Dynamic attr" },
         .{ "Builtin Attributes: escaping", "escaping", "Escaping" },
     };
     for (snippets) |s| {
-        try list.append(a, .{ .id = s[1], .label = s[2], .mode = .playground, .files = try files(a, &.{
+        try list.append(a, .{ .id = s[1], .label = s[2], .files = try toApp(a, &.{
             .{ .name = "Playground.zx", .content = try section(a, s[0]) },
         }) });
     }
 
     // Feature examples as apps.
-    try list.append(a, .{ .id = "fs-routing", .label = "File system routing", .mode = .app, .files = try files(a, &.{
+    try list.append(a, .{ .id = "routing", .label = "Routing", .files = try files(a, &.{
         .{ .name = "app/pages/layout.zx", .content = try section(a, "File System Routing: layout") },
         .{ .name = "app/pages/page.zx", .content = try section(a, "File System Routing: page") },
     }) });
-    try list.append(a, .{ .id = "learn-page", .label = "Page + layout", .mode = .app, .files = try files(a, &.{
+    try list.append(a, .{ .id = "layout", .label = "Layout", .files = try files(a, &.{
         .{ .name = "app/pages/layout.zx", .content = try section(a, "Learn: layout") },
         .{ .name = "app/pages/page.zx", .content = try section(a, "Learn: page") },
     }) });
-    try list.append(a, try pageOnly(a, "csr", "Client-side rendering", "Client-side Rendering"));
-    try list.append(a, .{ .id = "api-route", .label = "API route", .mode = .app, .files = try files(a, &.{
+    try list.append(a, try pageOnly(a, "client", "Client rendering", "Client-side Rendering"));
+    try list.append(a, .{ .id = "api", .label = "API route", .files = try files(a, &.{
         .{ .name = "app/pages/layout.zx", .content = try section(a, "Learn: layout") },
         .{ .name = "app/pages/page.zx", .content = try section(a, "Learn: page") },
         .{ .name = "app/routes/api/route.zig", .content = try section(a, "Learn: api route") },
     }) });
-    try list.append(a, try pageOnly(a, "onclick", "Onclick", "Learn: onclick"));
-    try list.append(a, try pageOnly(a, "state", "State management", "Learn: state management"));
+    try list.append(a, try pageOnly(a, "click", "Click", "Learn: onclick"));
+    try list.append(a, try pageOnly(a, "state", "State", "Learn: state management"));
 
     return list.toOwnedSlice(a);
 }
 
+/// A project from before apps: top-level files, `Playground.zx` rendering its components.
+/// The files move under `app/pages/`, with a page that renders `Playground.zx`.
+pub fn toApp(a: std.mem.Allocator, items: []const File) ![]const File {
+    for (items) |f| if (std.mem.startsWith(u8, f.name, "app/")) return items;
+    var out: std.ArrayList(File) = .empty;
+    var has_page = false;
+    for (items) |f| {
+        if (std.mem.eql(u8, f.name, "main.zig")) continue;
+        has_page = has_page or std.mem.eql(u8, f.name, "page.zx");
+        try out.append(a, .{ .name = try std.mem.concat(a, u8, &.{ "app/pages/", f.name }), .content = f.content });
+    }
+    if (!has_page) try out.insert(a, 0, .{ .name = "app/pages/page.zx", .content = components_page });
+    return out.toOwnedSlice(a);
+}
+
+/// A one-page example: `items` under `app/pages/` (a layout is optional).
+fn example(a: std.mem.Allocator, id: []const u8, label: []const u8, items: []const File) !Template {
+    var out: std.ArrayList(File) = .empty;
+    for (items) |f| try out.append(a, .{ .name = try std.mem.concat(a, u8, &.{ "app/pages/", f.name }), .content = f.content });
+    return .{ .id = id, .label = label, .files = try out.toOwnedSlice(a) };
+}
+
 fn pageOnly(a: std.mem.Allocator, id: []const u8, label: []const u8, name: []const u8) !Template {
-    return .{ .id = id, .label = label, .mode = .app, .files = try files(a, &.{
-        .{ .name = "app/pages/layout.zx", .content = simple_layout },
+    return .{ .id = id, .label = label, .files = try files(a, &.{
         .{ .name = "app/pages/page.zx", .content = try section(a, name) },
     }) };
 }
@@ -116,18 +148,10 @@ fn section(a: std.mem.Allocator, name: []const u8) ![]const u8 {
 
 const examples_source = @embedFile("../examples/feature_examples.zx");
 
-const pg_hello = @embedFile("../../playground/template/Playground.zx");
-const pg_main = @embedFile("../../playground/template/main.zig");
-const pg_css = @embedFile("../../playground/template/style.css");
-
-const app_main = @embedFile("../../playground/template/app/main.zig");
 const app_layout = @embedFile("../../playground/template/app/pages/layout.zx");
 const app_page = @embedFile("../../playground/template/app/pages/page.zx");
 const app_about = @embedFile("../../playground/template/app/pages/about/page.zx");
 const app_api = @embedFile("../../playground/template/app/routes/api/route.zig");
-
-const events_layout = @embedFile("../../playground/template/app-events/pages/layout.zx");
-const events_page = @embedFile("../../playground/template/app-events/pages/page.zx");
 
 pub const stubs = [_]File{
     .{ .name = "stubs/zx_info.zig", .content = @embedFile("../../playground/template/stubs/zx_info.zig") },
@@ -136,21 +160,4 @@ pub const stubs = [_]File{
     .{ .name = "stubs/build_injections.zon", .content = @embedFile("../../playground/template/stubs/build_injections.zon") },
 };
 
-const simple_layout =
-    \\pub fn Layout(ctx: zx.LayoutContext, children: zx.Component) zx.Component {
-    \\    return (
-    \\        <html @allocator={ctx.arena} lang="en-US">
-    \\            <head>
-    \\                <meta charset="UTF-8" />
-    \\                <title>Playground</title>
-    \\            </head>
-    \\            <body>
-    \\                {children}
-    \\            </body>
-    \\        </html>
-    \\    );
-    \\}
-    \\
-    \\const zx = @import("zx");
-    \\
-;
+const components_page = @embedFile("../../playground/template/simple/page.zx");

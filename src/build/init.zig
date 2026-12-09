@@ -17,14 +17,14 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
     const ziex_lsp = b.option(bool, "ziex-lsp", "Enable `zig build zx -- lsp`, used by code editors whenz `zx` cli is not in PATH") orelse false;
     const zig_path = options.cli.zig_path orelse b.graph.zig_exe;
 
-    const server_backend = if (options.app) |app| app.server.backend else InitOptions.AppOptions.Server.Backend.auto;
+    const transport = if (options.app) |app| app.server.transport else .auto;
     const is_wasi = if (target) |t| t.result.os.tag == .wasi else false;
-    const enable_httpz = !is_wasi and switch (server_backend) {
-        // .auto => optimize != .debug,
-        .auto => true, // default to httpz for now
-        .httpz => true,
-        .std => false,
-    };
+    switch (transport) {
+        .std, .httpz => if (is_wasi) std.debug.panic("ziex: server transport .{t} needs a native target; use .bindings or .stdio for wasm32-wasi", .{transport}),
+        .bindings, .stdio => if (!is_wasi) std.debug.panic("ziex: server transport .{t} needs a wasm32-wasi target", .{transport}),
+        .auto => {},
+    }
+    const enable_httpz = !is_wasi and transport != .std;
 
     const zx_dep = b.dependencyFromBuildZig(build_zig, .{
         .optimize = optimize,
@@ -158,6 +158,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
         .enable_httpz = enable_httpz,
         .features = opts.features,
         .omit_prerendered = is_edge and config.prerender and config.command == null,
+        .server_wasi_stdio = transport == .stdio,
     });
     zx_module.addOptions("app_opts", app_opts);
 
@@ -373,8 +374,11 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: InitOptions) !
             // Export only what the edge host calls, not every symbol (as rdynamic would):
             // smaller binaries, and the linker can drop unreachable code. Names set on the
             // exe before `init` are kept; set `exe.rdynamic = true` to export everything.
+            // Zig's own wasm linker (`use_lld = false`) can't export `__stack_pointer`.
+            const lld = exe.use_lld != false and exe.use_llvm != false;
             exe.root_module.export_symbol_names = std.mem.concat(b.allocator, []const u8, &.{
                 &wasi_server_exports,
+                if (lld) &.{"__stack_pointer"} else &.{},
                 exe.root_module.export_symbol_names,
             }) catch @panic("OOM");
             exe.export_memory = true;
@@ -857,7 +861,8 @@ fn addWasmLibc(b: *std.Build, zx_dep: *std.Build.Dependency, target: std.Build.R
 }
 
 /// What the wasi edge host calls on a server wasm, besides `_start` and `memory`
-/// (see `pkg/ziex/src/runtime`).
+/// (see `pkg/ziex/src/runtime`). `__stack_pointer` is added under LLD: it lets the
+/// suspend gate give each suspended call its own shadow stack.
 const wasi_server_exports = [_][]const u8{ "__zx_serve", "__zx_cb", "__zx_alloc", "__zx_free" };
 
 /// Resolved init state passed to CLI/asset helpers.
@@ -885,6 +890,7 @@ const AppOptsParams = struct {
     enable_httpz: bool,
     features: InitOptions.AppOptions.FeatureOptions,
     omit_prerendered: bool = false,
+    server_wasi_stdio: bool = false,
 };
 
 /// Reads `-Dziex-config`, which the zx CLI sets; a plain `zig build` uses the defaults.
@@ -908,6 +914,7 @@ fn addAppOpts(b: *std.Build, params: AppOptsParams) *std.Build.Step.Options {
     app_opts.addOption([]const u8, "cli_command", params.cli_command);
     app_opts.addOption(bool, "enable_httpz", params.enable_httpz);
     app_opts.addOption(bool, "omit_prerendered", params.omit_prerendered);
+    app_opts.addOption(bool, "server_wasi_stdio", params.server_wasi_stdio);
     app_opts.addOption(bool, "feat_sqlite_server", if (params.features.sqlite) |s| s.server != null else false);
     app_opts.addOption(bool, "feat_sqlite_client", if (params.features.sqlite) |s| s.client != null else false);
     app_opts.addOption(bool, "feat_pg_server", if (params.features.postgres) |s| s.server != null else false);
@@ -988,8 +995,8 @@ fn addWorker(
         \\
         \\pub const zx_worker = true;
         \\pub const std_options = zx.std_options;
-        \\pub const std_options_cwd = zx.Io.Web.cwd;
-        \\pub const std_options_debug_io = zx.Io.web_debug;
+        \\pub const std_options_cwd = zx.io.Web.cwd;
+        \\pub const std_options_debug_io = zx.io.web_debug;
         \\
         \\comptime {{
         \\    zx.Worker.serve(app.workers.@"{s}");
@@ -1113,8 +1120,8 @@ const client_root_source =
     \\
     \\pub const std_options: std.Options = if (@hasDecl(app, "std_options")) app.std_options else .{};
     \\pub const panic = if (@hasDecl(app, "panic")) app.panic else std.debug.FullPanic(std.debug.defaultPanic);
-    \\pub const std_options_cwd = @import("zx").Io.Web.cwd;
-    \\pub const std_options_debug_io = @import("zx").Io.web_debug;
+    \\pub const std_options_cwd = @import("zx").io.Web.cwd;
+    \\pub const std_options_debug_io = @import("zx").io.web_debug;
     \\
 ;
 

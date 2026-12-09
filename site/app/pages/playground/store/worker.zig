@@ -1,4 +1,4 @@
-// The playground's saved state, in OPFS through `zx.Io.Web` (a Worker, so plain `std.Io.Dir`):
+// The playground's saved state, in OPFS through `zx.io.Web` (a Worker, so plain `std.Io.Dir`):
 //   playground/settings.zon
 //   playground/state.zon                    the open project
 //   playground/projects/<id>/...            its files, as-is
@@ -13,8 +13,22 @@ const tpl = @import("../templates.zig");
 const share = @import("../../home/share.zig");
 
 pub const File = tpl.File;
-pub const Mode = tpl.Mode;
-pub const Preview = @import("../worker.zig").Preview;
+
+/// What the preview shows: a page, or a response's text.
+pub const Preview = struct {
+    ok: bool,
+    /// Build steps, compiler errors and server logs.
+    log: []const u8,
+    kind: Kind = .none,
+    status: u16 = 0,
+    content_type: []const u8 = "",
+    /// `Name: value` lines.
+    headers: []const u8 = "",
+    /// An HTML document for the iframe (`kind == .html`) or a response body.
+    body: []const u8 = "",
+
+    pub const Kind = enum(u8) { none, html, text };
+};
 
 pub const Settings = struct {
     auto_save: bool = true,
@@ -22,10 +36,10 @@ pub const Settings = struct {
     format_on_save: bool = true,
     run_on_save: bool = false,
     persist: bool = true,
+    show_zig: bool = false,
 };
 
 pub const Session = struct {
-    mode: Mode = .playground,
     active: []const u8 = "",
     http: bool = false,
     method: []const u8 = "GET",
@@ -62,7 +76,7 @@ const projects_dir = "playground/projects";
 const max_size = 64 << 20;
 
 pub fn load(a: std.mem.Allocator) !Saved {
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     const state = readZon(State, a, io, state_path) orelse State{};
     return .{
         .settings = readZon(Settings, a, io, settings_path) orelse .{},
@@ -74,7 +88,7 @@ pub fn load(a: std.mem.Allocator) !Saved {
 
 pub fn loadProject(a: std.mem.Allocator, id: []const u8) !?Project {
     if (!validId(id)) return null;
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     var files: std.ArrayList(File) = .empty;
     const order = readZon([]const []const u8, a, io, try projectPath(a, id, ".files.zon")) orelse &.{};
     for (order) |name| {
@@ -85,7 +99,8 @@ pub fn loadProject(a: std.mem.Allocator, id: []const u8) !?Project {
     if (files.items.len == 0) return null;
     return .{
         .session = readZon(Session, a, io, try projectPath(a, id, ".session.zon")) orelse .{},
-        .files = files.items,
+        // Projects saved before apps were single files.
+        .files = try tpl.toApp(a, files.items),
     };
 }
 
@@ -94,7 +109,7 @@ pub fn openShare(a: std.mem.Allocator, data: []const u8) ![]const File {
     const files = try share.decode(a, data);
     const out = try a.alloc(File, files.count());
     for (out, files.keys(), files.values()) |*f, k, v| f.* = .{ .name = k, .content = v };
-    return out;
+    return tpl.toApp(a, out);
 }
 
 // The `#data=` payload for `files`.
@@ -109,20 +124,21 @@ pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
 }
 
 pub fn saveSettings(a: std.mem.Allocator, settings: Settings) !void {
-    try writeZon(a, zx.Io.Web.io(), settings_path, settings);
+    try writeZon(a, zx.io.Web.io(), settings_path, settings);
 }
 
 // Also makes `id` the project the page opens with.
 pub fn saveSession(a: std.mem.Allocator, id: []const u8, session: Session) !void {
     if (!validId(id)) return error.InvalidProject;
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     try writeZon(a, io, try projectPath(a, id, ".session.zon"), session);
     try writeZon(a, io, state_path, State{ .current = id });
 }
 
+/// Also makes `id` the project the page opens with.
 pub fn saveFiles(a: std.mem.Allocator, id: []const u8, files: []const File) !void {
     if (!validId(id)) return error.InvalidProject;
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     var names: std.ArrayList([]const u8) = .empty;
     for (files) |f| {
         if (f.readonly or !validName(f.name)) continue;
@@ -131,11 +147,13 @@ pub fn saveFiles(a: std.mem.Allocator, id: []const u8, files: []const File) !voi
     }
     try writeZon(a, io, try projectPath(a, id, ".files.zon"), names.items);
     try prune(a, io, try projectPath(a, id, ""), names.items);
+    // The open project: a reload opens it even before its session is saved.
+    try writeZon(a, io, state_path, State{ .current = id });
 }
 
 // Every project goes; settings stay.
 pub fn clear(a: std.mem.Allocator) void {
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     removeTree(a, io, projects_dir) catch {};
     std.Io.Dir.cwd().deleteFile(io, state_path) catch {};
 }

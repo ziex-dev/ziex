@@ -13,7 +13,7 @@ Zig does not need to be on your `PATH`. The extension uses the first of:
 
 ## Language server
 
-The server starts when you open a `.zx` file, from the nearest project whose
+The server starts when you open a `.zx` or `.mdzx` file, from the nearest project whose
 `build.zig` has a `zx` step. It runs `zx lsp`, or
 `zig build zx -Dziex-lsp=true -- lsp` when the `zx` CLI is not installed.
 

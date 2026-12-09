@@ -70,10 +70,10 @@ pub const Harness = struct {
     };
 
     pub const StartOptions = struct {
-        workers: zx.AppConfig.ServerConfig.Worker = .{ .count = 1, .min_conn = 1, .max_conn = 8 },
-        thread_pool: zx.AppConfig.ServerConfig.ThreadPool = .{ .count = 1 },
-        timeout: zx.AppConfig.ServerConfig.Timeout = .{ .keepalive = .fromSeconds(2) },
-        request: zx.AppConfig.ServerConfig.Request = .{},
+        workers: zx.App.Config.ServerConfig.Worker = .{ .count = 1, .min_conn = 1, .max_conn = 8 },
+        thread_pool: zx.App.Config.ServerConfig.ThreadPool = .{ .count = 1 },
+        timeout: zx.App.Config.ServerConfig.Timeout = .{ .keepalive = .fromSeconds(2) },
+        request: zx.App.Config.ServerConfig.Request = .{},
     };
 
     pub fn start(backend: Backend, io: std.Io, allocator: Allocator, opts: StartOptions) !Harness {
@@ -89,7 +89,7 @@ pub const Harness = struct {
         }
 
         const listen_port = next_harness_port.fetchAdd(1, .monotonic);
-        const config: zx.AppConfig = .{
+        const config: zx.App.Config = .{
             .server = .{
                 .port = listen_port,
                 .address = "127.0.0.1",

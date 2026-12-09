@@ -1,14 +1,14 @@
-// Spans for zx's own work (requests, db queries, ...) and yours, handed to an exporter when
-// they end. Modeled on OpenTelemetry: attribute keys follow its semantic conventions, so an
-// OTLP exporter is only serialization. Nothing is ambient: a `Trace` value says where new
-// spans go (exporter, io, parent), and is passed explicitly. Handlers get the request's as
-// `ctx.trace`:
-//
-//   var span = ctx.trace.start("checkout", .internal);
-//   defer span.end();
-//   span.set("cart.items", items.len);
-//
-//   const users = try zx.db.traced(span.trace()).rows(...); // children of `checkout`
+/// Spans for zx's own work (requests, db queries, ...) and yours, handed to an exporter when
+/// they end. Modeled on OpenTelemetry: attribute keys follow its semantic conventions, so an
+/// OTLP exporter is only serialization. Nothing is ambient: a `Trace` value says where new
+/// spans go (exporter, io, parent), and is passed explicitly. Handlers get the request's as
+/// `ctx.trace`:
+///
+///   var span = ctx.trace.start("checkout", .internal);
+///   defer span.end();
+///   span.set("cart.items", items.len);
+///
+///   const users = try zx.db.traced(span.trace()).rows(...); // children of `checkout`
 const Telemetry = @This();
 
 const std = @import("std");

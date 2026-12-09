@@ -142,7 +142,7 @@ fn waitUntilPortFree(io: std.Io, port: u16, timeout_ms: u64) bool {
         }
         const elapsed: u64 = @intCast(begin.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds());
         if (elapsed >= timeout_ms) return false;
-        std.Io.sleep(io, .fromMilliseconds(10), .awake) catch {};
+        io.sleep(.fromMilliseconds(10), .awake) catch {};
     }
 }
 
@@ -291,7 +291,7 @@ fn runNative(ctx: CommandContext, args: anytype) !void {
 
     try startStatus(status, use_spinner, "{s}{s}Building...{s}", .{ Colors.cyan, Colors.bold, Colors.reset });
 
-    const NO_CHANGE_DEBOUNCE_MS = 200;
+    const no_change_debounce_ms = 200;
 
     while (true) {
         const event = (try builder.next(io)) orelse break;
@@ -377,7 +377,7 @@ fn runNative(ctx: CommandContext, args: anytype) !void {
                 dev_server.notify(.{ .type = .clear });
             },
             .build_complete_no_change => {
-                std.Io.sleep(io, .fromMilliseconds(NO_CHANGE_DEBOUNCE_MS), .awake) catch {};
+                io.sleep(.fromMilliseconds(no_change_debounce_ms), .awake) catch {};
                 if (rebuilding_shown) status.clear();
                 log.debug("cached watch cycle completed without output changes", .{});
                 dev_server.notify(.{ .type = .clear });

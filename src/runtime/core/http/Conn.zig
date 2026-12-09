@@ -1,6 +1,6 @@
-//! Request-side HTTP connection state + write-through response VTable.
-//! When `out` is set, body writes go to the transport. When unset (API phase),
-//! writes accumulate in `deferred_aw` / `deferred_body` for a one-shot flush.
+/// Request-side HTTP connection state + write-through response VTable.
+/// When `out` is set, body writes go to the transport. When unset (API phase),
+/// writes accumulate in `deferred_aw` / `deferred_body` for a one-shot flush.
 const Conn = @This();
 
 const std = @import("std");
@@ -71,14 +71,14 @@ pub fn request(self: *Conn, method: Request.Method, pathname: []const u8, url: [
         .search = self.search,
         .arena = self.allocator,
         .cookie_header = self.cookie_header,
-        .http = self.http(),
+        .transport = self.http(),
     });
 }
 
 pub fn response(self: *Conn) Response {
     return .init(.{
         .arena = self.allocator,
-        .http = self.http(),
+        .transport = self.http(),
     });
 }
 

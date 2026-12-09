@@ -8,12 +8,12 @@ const studio: DbStudio = .{ .engine = .sqlite };
 var db: zx.Db = undefined;
 
 pub fn init() !void {
-    db = try zx.Db.open(zx.allocator, zx.Io.Web.io(), try .parse("sqlite:db/repl.db"), .{});
+    db = try zx.Db.open(zx.allocator, zx.io.Web.io(), try .parse("sqlite:db/repl.db"), .{});
     try studio.seed(&db);
 }
 
 pub fn run(gpa: std.mem.Allocator, src: []const u8) ![]const DbStudio.Result {
-    return DbStudio.execAll(&db, gpa, zx.Io.Web.io(), src);
+    return DbStudio.execAll(&db, gpa, zx.io.Web.io(), src);
 }
 
 pub fn schema(gpa: std.mem.Allocator) ![]const DbStudio.Table {

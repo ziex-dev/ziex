@@ -1,4 +1,4 @@
-// Sends each span to every exporter that wants it.
+/// Sends each span to every exporter that wants it.
 const Fanout = @This();
 
 const std = @import("std");

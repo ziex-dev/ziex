@@ -1,4 +1,4 @@
-//! Backend interface behind `Request`, `Response` and `Socket`. Server backends implement the vtable.
+/// Backend interface behind `Request`, `Response` and `Socket`. Server backends implement the vtable.
 const Transport = @This();
 
 const std = @import("std");
@@ -9,10 +9,6 @@ const WebSocketMessage = @import("../websocket.zig").Message;
 
 userdata: ?*anyopaque = null,
 vtable: *const VTable = &failing_vtable,
-
-pub const Facade = struct {
-    http: Transport = .{},
-};
 
 pub const VTable = struct {
     reqText: *const fn (userdata: ?*anyopaque) ?[]const u8,

@@ -15,7 +15,7 @@ fn hasServerAi(arena: zx.Allocator) bool {
     return if (key) |k| k.len > 0 else false;
 }
 
-pub fn AiChat(ctx: *zx.ComponentCtx(struct { server_ai: bool })) zx.Component {
+pub fn AiChat(ctx: *zx.ComponentContext(struct { server_ai: bool })) zx.Component {
     const messages = ctx.state([]const chat.Message, &.{});
     const streaming = ctx.state(bool, false);
     messages_state = messages;
@@ -101,9 +101,9 @@ var history_loaded = false;
 var server_ai = false;
 var expect_image_bin = false;
 
-const KEY_STORE = "openai_api_key";
-const HISTORY_KEY = "messages";
-const MAX_HISTORY = 50;
+const key_store = "openai_api_key";
+const history_key = "messages";
+const max_history = 50;
 
 fn aiKv() zx.Kv {
     return zx.kv.scoped(.@"examples/ai");
@@ -111,7 +111,7 @@ fn aiKv() zx.Kv {
 
 fn loadClientKey() void {
     if (zx.platform.role != .client) return;
-    const key = aiKv().as(zx.allocator, KEY_STORE, []const u8) catch null orelse return;
+    const key = aiKv().as(zx.allocator, key_store, []const u8) catch null orelse return;
     if (key.len == 0) return;
     client_api_key = key;
     // Nudge a re-render so the input reflects the saved key.
@@ -120,7 +120,7 @@ fn loadClientKey() void {
 
 fn loadHistory() void {
     const msgs = messages_state orelse return;
-    const saved = aiKv().as(zx.allocator, HISTORY_KEY, []chat.Message) catch null orelse return;
+    const saved = aiKv().as(zx.allocator, history_key, []chat.Message) catch null orelse return;
     msgs.set(saved);
 }
 
@@ -133,11 +133,11 @@ fn saveHistory() void {
         if (m.kind == .assistant and m.text.len == 0 and m.image_src == null) continue;
         kept.append(zx.allocator, m) catch return;
     }
-    const items = kept.items[kept.items.len -| MAX_HISTORY..];
-    aiKv().putAs(HISTORY_KEY, items, .{}) catch {
+    const items = kept.items[kept.items.len -| max_history..];
+    aiKv().putAs(history_key, items, .{}) catch {
         // Images can exceed browser storage quota; keep the text.
         for (items) |*m| m.image_src = null;
-        aiKv().putAs(HISTORY_KEY, items, .{}) catch {};
+        aiKv().putAs(history_key, items, .{}) catch {};
     };
 }
 
@@ -152,7 +152,7 @@ fn saveClientKey(_: zx.client.Event) void {
     if (key.len == 0) return;
 
     const owned = zx.allocator.dupe(u8, key) catch return;
-    aiKv().putAs(KEY_STORE, owned, .{}) catch {
+    aiKv().putAs(key_store, owned, .{}) catch {
         appendClient(messages_state orelse return, .{ .kind = .system, .text = "Could not save API key in browser storage" });
         return;
     };
@@ -189,18 +189,18 @@ fn onPromptKey(e: zx.client.Event) void {
 fn sendText(e: zx.client.Event) void {
     if (zx.platform.role != .client) return;
     e.preventDefault();
-    startRequest(.text);
+    startRequest(e.io, .text);
 }
 
 fn sendImage(e: zx.client.Event) void {
     if (zx.platform.role != .client) return;
     e.preventDefault();
-    startRequest(.image);
+    startRequest(e.io, .image);
 }
 
 const Mode = enum { text, image };
 
-fn startRequest(mode: Mode) void {
+fn startRequest(io: std.Io, mode: Mode) void {
     const msgs = messages_state orelse return;
     const streaming = streaming_state orelse return;
     if (streaming.get()) return;
@@ -238,7 +238,7 @@ fn startRequest(mode: Mode) void {
     }
     expect_image_bin = false;
 
-    stream_ws = .{ .io = zx.Io.default(), .allocator = zx.allocator };
+    stream_ws = .{ .io = io, .allocator = zx.allocator };
     if (stream_ws) |*w| {
         w.onopen = &onStreamOpen;
         w.onmessage = &onStreamMessage;
@@ -411,7 +411,7 @@ fn tryWriteApiKey(w: *std.Io.Writer) !void {
 }
 
 pub const options: zx.PageOptions = .{
-    .methods = &.{ .GET },
+    .methods = &.{.GET},
 };
 
 const zx = @import("zx");

@@ -355,7 +355,7 @@ pub fn createRequest(ctx: *HttpzCtx) Request {
         .version = conv.protocol(inner.protocol),
         .arena = inner.arena,
         .cookie_header = inner.headers.get("cookie") orelse "",
-        .http = ctx.http(),
+        .transport = ctx.http(),
     });
     if (requestSpan(inner)) |span| request.trace = span.trace();
     return request;
@@ -368,7 +368,7 @@ pub fn createResponse(ctx: *HttpzCtx, arena: std.mem.Allocator) Response {
     }
     return .init(.{
         .arena = arena,
-        .http = ctx.http(),
+        .transport = ctx.http(),
     });
 }
 
@@ -382,7 +382,7 @@ pub const UpgradeBackend = struct {
     upgrade_data: ?[]const u8 = null,
 
     pub fn socket(self: *UpgradeBackend) Socket {
-        return .{ ._internal = .{ .http = .{ .userdata = @ptrCast(self), .vtable = &vtable }, .attached = true } };
+        return .{ .transport = .{ .userdata = @ptrCast(self), .vtable = &vtable }, .attached = true };
     }
 
     const vtable = blk: {
@@ -787,7 +787,7 @@ fn Handler(comptime Ctx: type) type {
                 }
             };
             var nf: NotFound = .{ .http = http, .path = path, .req = abstract_req, .res = abstract_res, .arena = req.arena, .io = self.io, .route = matched_route };
-            const proxy_result = core_handler.executeNotFoundProxy(path, .{ .ptr = &nf, .call = &NotFound.call }, abstract_req, abstract_res, req.arena, self.io);
+            const proxy_result = core_handler.executeNotFoundProxy(path, .{ .userdata = &nf, .call = &NotFound.call }, abstract_req, abstract_res, req.arena, self.io);
             if (requestSpan(req)) |s| s.set("zx.proxy", Pipeline.proxyOf(proxy_result));
 
             if (proxy_result.err) |err| {
@@ -979,7 +979,7 @@ fn Handler(comptime Ctx: type) type {
                 },
                 .telemetry => {
                     const result = try Devtool.telemetry(req.arena, self.io, req.header(Devtool.header_trace), Devtool.since(req.header(Devtool.header_since)));
-                    res.header(Devtool.header_offset, try std.fmt.allocPrint(req.arena, "{d}", .{result.offset}));
+                    res.header(Devtool.header_offset, try req.arena.print("{d}", .{result.offset}));
                     res.content_type = .JSON;
                     try res.writer().writeAll(result.body);
                     return true;
@@ -1121,10 +1121,10 @@ fn Handler(comptime Ctx: type) type {
             /// Create a Socket interface for the current connection, backed by
             /// this handler via the unified `Transport` vtable (only `ws*` slots).
             fn createSocket(self: *WebsocketHandler) zx.websocket.Socket {
-                return .{ ._internal = .{
-                    .http = .{ .userdata = @ptrCast(self), .vtable = &socket_vtable },
+                return .{
+                    .transport = .{ .userdata = @ptrCast(self), .vtable = &socket_vtable },
                     .attached = true,
-                } };
+                };
             }
 
             const socket_vtable = blk: {

@@ -93,7 +93,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     });
 }
 
-pub fn ProfileForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn ProfileForm(ctx: *zx.ComponentContext(void)) zx.Component {
     var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(.form, .{
         .allocator = ctx.allocator,
@@ -107,7 +107,7 @@ pub fn ProfileForm(ctx: *zx.ComponentContext) zx.Component {
     });
 }
 
-pub fn GreetForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn GreetForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const greeting = ctx.state([]const u8, "Please log in");
     var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(.form, .{
@@ -122,7 +122,7 @@ pub fn GreetForm(ctx: *zx.ComponentContext) zx.Component {
     });
 }
 
-pub fn AddForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn AddForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const total = ctx.state(i32, 0);
     var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(.form, .{
@@ -137,7 +137,7 @@ pub fn AddForm(ctx: *zx.ComponentContext) zx.Component {
     });
 }
 
-pub fn DirectForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn DirectForm(ctx: *zx.ComponentContext(void)) zx.Component {
     var _zx = zx.x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(.form, .{
         .allocator = ctx.allocator,

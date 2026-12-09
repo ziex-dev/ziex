@@ -9,8 +9,8 @@ pub const Mapping = struct {
     source_column: i32,
 };
 
-pub const MAP_PREFIX = "//# ziex-map ";
-pub const MAP_DATA_PREFIX = "//# ziex-map-data ";
+pub const map_prefix = "//# ziex-map ";
+pub const map_data_prefix = "//# ziex-map-data ";
 
 /// Canonical position map: owned Mapping list + optional source path.
 pub const PositionMap = struct {
@@ -96,17 +96,17 @@ pub const PositionMap = struct {
         const data = try self.serializeData(allocator);
         defer allocator.free(data);
         return allocator.print("{s}{s}\n{s}{s}\n", .{
-            MAP_PREFIX,
+            map_prefix,
             self.source,
-            MAP_DATA_PREFIX,
+            map_data_prefix,
             data,
         });
     }
 
     /// Parse embed comments from generated Zig source. Returns null if absent.
     pub fn parseEmbed(allocator: std.mem.Allocator, zig_source: []const u8) !?PositionMap {
-        const data_pos = std.mem.findLast(u8, zig_source, MAP_DATA_PREFIX) orelse return null;
-        const data_start = data_pos + MAP_DATA_PREFIX.len;
+        const data_pos = std.mem.findLast(u8, zig_source, map_data_prefix) orelse return null;
+        const data_start = data_pos + map_data_prefix.len;
         const data_end = std.mem.findScalarPos(u8, zig_source, data_start, '\n') orelse zig_source.len;
         const b64 = std.mem.trim(u8, zig_source[data_start..data_end], " \t\r");
 
@@ -114,8 +114,8 @@ pub const PositionMap = struct {
         errdefer map.deinit();
 
         // Find source path from the preceding //# ziex-map line.
-        if (std.mem.findLast(u8, zig_source[0..data_pos], MAP_PREFIX)) |src_pos| {
-            const src_start = src_pos + MAP_PREFIX.len;
+        if (std.mem.findLast(u8, zig_source[0..data_pos], map_prefix)) |src_pos| {
+            const src_start = src_pos + map_prefix.len;
             const src_end = std.mem.findScalarPos(u8, zig_source, src_start, '\n') orelse data_pos;
             const src = std.mem.trim(u8, zig_source[src_start..src_end], " \t\r");
             if (src.len > 0) {

@@ -34,14 +34,15 @@ pub const ProxyContext = struct {
     // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
     trace: zx.Telemetry.Trace = .none,
 
-    _internal: Internal = .{},
+    // Proxy chain control, managed by the router.
+    chain: ChainState = .{},
 
     pub const Handler = *const fn (ctx: *ProxyContext) anyerror!void;
 
-    pub const Internal = struct {
+    pub const ChainState = struct {
         aborted: bool = false,
-        state_ptr: ?*const anyopaque = null,
-        chain: ?*Chain = null,
+        state: ?*const anyopaque = null,
+        runner: ?*Chain = null,
     };
 
     pub fn init(request: Request, response: Response, allocator: Allocator, arena: Allocator, io: std.Io) ProxyContext {
@@ -52,21 +53,21 @@ pub const ProxyContext = struct {
         const T = @TypeOf(value);
         const ptr = self.arena.create(T) catch return;
         ptr.* = value;
-        self._internal.state_ptr = @ptrCast(ptr);
+        self.chain.state = @ptrCast(ptr);
     }
 
     pub fn abort(self: *ProxyContext) void {
-        self._internal.aborted = true;
+        self.chain.aborted = true;
     }
 
     // Runs the remaining proxies and the handler now; later calls do nothing.
     pub fn next(self: *ProxyContext) void {
-        const chain = self._internal.chain orelse return;
+        const chain = self.chain.runner orelse return;
         chain.run(self);
     }
 
     pub fn isAborted(self: *const ProxyContext) bool {
-        return self._internal.aborted;
+        return self.chain.aborted;
     }
 
     pub const Chain = struct {
@@ -79,8 +80,8 @@ pub const ProxyContext = struct {
         err: ?anyerror = null,
 
         pub const Terminal = struct {
-            ptr: *anyopaque,
-            call: *const fn (ptr: *anyopaque, ctx: *ProxyContext) void,
+            userdata: *anyopaque,
+            call: *const fn (userdata: *anyopaque, ctx: *ProxyContext) void,
         };
 
         pub fn run(self: *Chain, ctx: *ProxyContext) void {
@@ -97,16 +98,16 @@ pub const ProxyContext = struct {
             }
             if (self.done or self.halted(ctx)) return;
             self.done = true;
-            self.terminal.call(self.terminal.ptr, ctx);
+            self.terminal.call(self.terminal.userdata, ctx);
         }
 
         fn halted(self: *const Chain, ctx: *const ProxyContext) bool {
-            return ctx._internal.aborted or self.err != null;
+            return ctx.chain.aborted or self.err != null;
         }
     };
 };
 
-//  ----- ComponentCtx ----- //
+//  ----- ComponentContext ----- //
 const BindSignMsg =
     \\
     \\Handler must be one of:
@@ -126,7 +127,7 @@ const BindSignMsg =
     \\ -
 ;
 
-pub fn ComponentCtx(comptime PropsType: type) type {
+pub fn ComponentContext(comptime PropsType: type) type {
     return struct {
         const Self = @This();
         props: PropsType,
@@ -134,31 +135,32 @@ pub fn ComponentCtx(comptime PropsType: type) type {
         io: std.Io,
         children: ?zx.Component = null,
 
-        _internal: Internal = .{},
+        // This instance's identity and hook counters, managed by the renderer.
+        instance: Instance = .{},
 
-        pub const Internal = struct {
-            component_id: []const u8 = "",
-            /// `component_id` is a copy in `allocator` (see `stableComponentId`).
-            id_owned: bool = false,
-            state_idx: u32 = 0,
-            action_idx: u32 = 0,
+        pub const Instance = struct {
+            id: []const u8 = "",
+            /// `id` is a copy in `allocator` (see `stableComponentId`).
+            owned: bool = false,
+            states: u32 = 0,
+            actions: u32 = 0,
             section: ?*zx.server.render.Section = null,
         };
 
         /// `component_id` copied into `allocator` once, so handlers built this
         /// render can point at it instead of allocating their own.
         fn stableComponentId(self: *Self) *const []const u8 {
-            if (!self._internal.id_owned) {
-                self._internal.component_id = self.allocator.dupe(u8, self._internal.component_id) catch @panic("OOM");
-                self._internal.id_owned = true;
+            if (!self.instance.owned) {
+                self.instance.id = self.allocator.dupe(u8, self.instance.id) catch @panic("OOM");
+                self.instance.owned = true;
             }
-            return &self._internal.component_id;
+            return &self.instance.id;
         }
 
         // Shows `component` in the enclosing @async={.stream} section until this
         // component finishes; a no-op anywhere else.
         pub fn flush(self: *Self, component: zx.Component) void {
-            const section = self._internal.section orelse return;
+            const section = self.instance.section orelse return;
             section.flush(component);
         }
 
@@ -166,16 +168,16 @@ pub fn ComponentCtx(comptime PropsType: type) type {
         pub const fetchThen = routing.Fetch(Self).fetchThen;
 
         pub fn state(self: *Self, comptime T: type, initial: T) reactivity.StateInstance(T) {
-            const slot = (1 << 20) + self._internal.state_idx;
-            self._internal.state_idx += 1;
-            return reactivity.State(T).getOrCreate(self.allocator, self._internal.component_id, slot, initial) catch @panic("State(T).getOrCreate");
+            const slot = (1 << 20) + self.instance.states;
+            self.instance.states += 1;
+            return reactivity.State(T).getOrCreate(self.allocator, self.instance.id, slot, initial) catch @panic("State(T).getOrCreate");
         }
 
         /// Runs `hook` when this component instance leaves the page (client only), e.g.
         /// after client navigation. Stop loops, timers and listeners it started here.
         pub fn onUnmount(self: *Self, comptime hook: fn () void) void {
             if (zx.platform.role != .client) return;
-            reactivity.onUnmount(self._internal.component_id, &hook);
+            reactivity.onUnmount(self.instance.id, &hook);
         }
 
         /// Bind a server/client form action with a pending mirror and settle options.
@@ -190,9 +192,9 @@ pub fn ComponentCtx(comptime PropsType: type) type {
             const options = zx.ActionHandle.normalizeOptions(opts);
             const alloc = if (zx.platform.role == .client) zx.allocator else self.allocator;
 
-            const action_idx = self._internal.action_idx;
-            self._internal.action_idx += 1;
-            const pending_state = reactivity.actionPendingState(alloc, self._internal.component_id, action_idx);
+            const action_idx = self.instance.actions;
+            self.instance.actions += 1;
+            const pending_state = reactivity.actionPendingState(alloc, self.instance.id, action_idx);
 
             var eh = self.bind(handler);
             if (comptime zx.platform.role == .client) {
@@ -239,11 +241,11 @@ pub fn ComponentCtx(comptime PropsType: type) type {
             return switch (zx.platform.role) {
                 .server => switch (FnType) {
                     // Server events
-                    fn (*ServerEvent.Stateful) void => zx.EventHandler.serverS(handler, alloc, self._internal.component_id, self._internal.state_idx),
+                    fn (*ServerEvent.Stateful) void => zx.EventHandler.serverS(handler, alloc, self.instance.id, self.instance.states),
                     fn (*ServerEvent) void => zx.EventHandler.server(handler, alloc),
 
                     // Server actions
-                    fn (*ActionContext.Stateful) void => zx.EventHandler.actionStateful(handler, alloc, self._internal.component_id, self._internal.state_idx),
+                    fn (*ActionContext.Stateful) void => zx.EventHandler.actionStateful(handler, alloc, self.instance.id, self.instance.states),
                     fn (ActionContext, *StateContext) void => actionBind(handler, alloc, self),
                     fn (*ActionContext) void => actionBind(handler, alloc, self),
 
@@ -329,7 +331,7 @@ fn isClientOnlyHandler(comptime params: []const ?type) bool {
 }
 
 fn collectBoundStates(alloc: Allocator, ctx: anytype) []const zx.EventHandler.Bound {
-    return reactivity.collectStateBoundEntries(alloc, ctx._internal.component_id, ctx._internal.state_idx);
+    return reactivity.collectBound(alloc, ctx.instance.id, ctx.instance.states);
 }
 
 fn actionBind(comptime handler: anytype, alloc: Allocator, ctx: anytype) zx.EventHandler {
@@ -353,9 +355,9 @@ fn actionBind(comptime handler: anytype, alloc: Allocator, ctx: anytype) zx.Even
     {
         const FormActionWrapper = struct {
             fn wrap(action_ctx_ptr: *ActionContext) void {
-                const inputs = action_ctx_ptr._internal.inputs orelse &.{};
+                const inputs = action_ctx_ptr.dispatch.inputs orelse &.{};
                 const sc = StateContext.init(action_ctx_ptr.arena, inputs) orelse return;
-                action_ctx_ptr._internal.state_ctx = sc;
+                action_ctx_ptr.dispatch.states = sc;
                 if (comptime arg0 == ActionContext) {
                     handler(action_ctx_ptr.*, sc);
                 } else {

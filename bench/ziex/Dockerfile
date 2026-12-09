@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim AS build
+FROM debian:trixie-slim AS build
 
 # Setup Zig
 ARG ZIG_VER=0.17.0
@@ -24,10 +24,10 @@ COPY ./bench/ziex/build.zig bench/ziex/build.zig.zon ./bench/ziex/
 RUN cd bench/ziex && zig build --fetch
 
 COPY ./bench/ziex/app ./bench/ziex/app
-RUN cd bench/ziex && zig build --release=fast -Dcpu=baseline -Dtarget=$(uname -m)-linux-musl
+RUN cd bench/ziex && zig build --release=fast -Dcpu=baseline -Dstrip -Dtarget=$(uname -m)-linux-musl
 
 # Run app
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 

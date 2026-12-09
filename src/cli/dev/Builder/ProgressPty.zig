@@ -1,8 +1,8 @@
-//! Reads the build runner's `std.Progress` tree through a pty on its stderr.
-//!
-//! BSP only reports step boundaries, and `zig build` does not forward
-//! `ZIG_PROGRESS` to the runner, so the terminal drawing is the only place
-//! that shows what a step is doing (`Semantic Analysis`, `Linking [n/m]`, ...).
+/// Reads the build runner's `std.Progress` tree through a pty on its stderr.
+///
+/// BSP only reports step boundaries, and `zig build` does not forward
+/// `ZIG_PROGRESS` to the runner, so the terminal drawing is the only place
+/// that shows what a step is doing (`Semantic Analysis`, `Linking [n/m]`, ...).
 const ProgressPty = @This();
 
 const std = @import("std");

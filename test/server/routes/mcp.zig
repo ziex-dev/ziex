@@ -36,7 +36,7 @@ pub fn POST(ctx: zx.RouteContext) !void {
         .input_schema_json =
         \\{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}
         ,
-        .annotations = .{ .readOnlyHint = true },
+        .annotations = .{ .read_only_hint = true },
     }, echo);
     try server.addTool(.{ .name = "whoami" }, whoami);
     try server.addTool(.{ .name = "fail" }, fail);

@@ -4,14 +4,16 @@
 /// 1. Parse blocks with `mdzx` (opaque `inline` leaves)
 /// 2. Re-parse each `inline` range with `mdzx_inline` via included ranges
 ///
-/// Always emits `pub fn render(...)`. Authors must not declare `render`.
-/// Pages may declare `Page` (or get a default). Components may declare `Props`
-/// (+ optional `var props`) for a `ComponentCtx` signature.
+/// A file is a struct: the frontmatter is its body and the markdown becomes
+/// its one generated method, `render`. The body sees the file's fields as
+/// constants. With fields, or with components in the body, it is
+/// `render(self, allocator)`; otherwise `render(self)`, built at comptime.
 const Markdown = @This();
 
 const std = @import("std");
 const ts = @import("tree_sitter");
 const mdzx = @import("tree_sitter_mdzx");
+const zx_grammar = @import("tree_sitter_zx");
 
 const Writer = std.ArrayList(u8);
 
@@ -33,8 +35,11 @@ pub const NodeKind = enum {
     list,
     list_item,
     link_reference_definition,
+    pipe_table,
+    pipe_table_header,
+    pipe_table_row,
+    pipe_table_delimiter_row,
     mdzx_component,
-    zx_expression_block,
     @"inline",
 
     // Heading markers
@@ -77,6 +82,8 @@ pub const NodeKind = enum {
     image,
     autolink,
     backslash_escape,
+    heading_id,
+    inline_zx_element,
     link_text,
     link_destination,
     uri,
@@ -105,8 +112,8 @@ pub const NodeKind = enum {
             .indented_code_block,
             .block_quote,
             .list,
+            .pipe_table,
             .mdzx_component,
-            .zx_expression_block,
             .link_reference_definition,
             => true,
             else => false,
@@ -114,7 +121,7 @@ pub const NodeKind = enum {
     }
 
     fn isZxEmbed(self: NodeKind) bool {
-        return self == .mdzx_component or self == .zx_expression_block;
+        return self == .mdzx_component;
     }
 
     fn isListMarker(self: NodeKind) bool {
@@ -147,10 +154,7 @@ pub const NodeKind = enum {
 };
 
 pub const TranspileOptions = struct {
-    /// Emit a default `Page` unless the author already declared one.
-    /// CLI sets this for `page.mdzx` / `page.md` only.
-    emit_default_page: bool = true,
-    /// Pure markdown (`.md`): ZX embeds are forbidden.
+    /// Pure markdown (`.md`): ZX embeds are forbidden and inline `{...}` / `<...>` stay text.
     pure_md: bool = false,
 };
 
@@ -162,19 +166,14 @@ pub const TranspileError = error{
     OutOfMemory,
 };
 
-const default_page =
-    \\pub fn Page(c: @import("zx").PageContext) @import("zx").Component {
-    \\    return @import("zx").mdzx.page(@This(), c);
-    \\}
-    \\
-;
-
 /// Combined MDZX parse: block tree + per-`inline` trees.
 const Parsed = struct {
     allocator: std.mem.Allocator,
     block: *ts.Tree,
     inline_trees: std.ArrayList(*ts.Tree),
     inline_by_id: std.AutoHashMap(usize, usize),
+    pure_md: bool = false,
+    recorder: ?*Recorder = null,
 
     fn deinit(self: *Parsed) void {
         for (self.inline_trees.items) |t| t.destroy();
@@ -277,6 +276,144 @@ pub fn transpileWithOptions(
     source: []const u8,
     options: TranspileOptions,
 ) anyerror![]const u8 {
+    return transpileImpl(allocator, source, options, null);
+}
+
+/// A run of source copied verbatim into the transpiled output.
+pub const Segment = struct {
+    src: u32,
+    out: u32,
+    len: u32,
+};
+
+/// Transpiled output with the source runs it copies verbatim (frontmatter and
+/// ZX), so editor positions can move between the two.
+pub const Mapped = struct {
+    source: []const u8,
+    segments: []const Segment,
+
+    pub fn deinit(self: *Mapped, allocator: std.mem.Allocator) void {
+        allocator.free(self.source);
+        allocator.free(self.segments);
+    }
+
+    /// Output offset of source offset `src`; an end offset maps too.
+    pub fn toOut(self: Mapped, src: usize) ?usize {
+        for (self.segments) |seg| {
+            if (src >= seg.src and src < seg.src + seg.len) return seg.out + (src - seg.src);
+        }
+        for (self.segments) |seg| {
+            if (src == seg.src + seg.len) return seg.out + seg.len;
+        }
+        return null;
+    }
+
+    /// Source offset of output offset `out`; an end offset maps too.
+    pub fn toSrc(self: Mapped, out: usize) ?usize {
+        for (self.segments) |seg| {
+            if (out >= seg.out and out < seg.out + seg.len) return seg.src + (out - seg.out);
+        }
+        for (self.segments) |seg| {
+            if (out == seg.out + seg.len) return seg.src + seg.len;
+        }
+        return null;
+    }
+};
+
+pub fn transpileMapped(allocator: std.mem.Allocator, source: []const u8, options: TranspileOptions) anyerror!Mapped {
+    var recorder: Recorder = .{};
+    defer recorder.chunks.deinit(allocator);
+    defer recorder.starts.deinit(allocator);
+    const out = try transpileImpl(allocator, source, options, &recorder);
+    errdefer allocator.free(out);
+
+    var segments = std.ArrayList(Segment).empty;
+    errdefer segments.deinit(allocator);
+    for (recorder.chunks.items) |c| {
+        const base: u32 = switch (c.place) {
+            .out => |o| o,
+            .block => |b| recorder.starts.items[b.index] + b.offset,
+        };
+        const insert = if (c.place == .block and c.place.block.index == 0) recorder.insert else null;
+        if (insert) |ins| {
+            const off = c.place.block.offset;
+            if (ins.at > off and ins.at < off + c.len) {
+                const head = ins.at - off;
+                try segments.append(allocator, .{ .src = c.src, .out = base, .len = head });
+                try segments.append(allocator, .{ .src = c.src + head, .out = base + head + ins.len, .len = c.len - head });
+                continue;
+            }
+            const shift: u32 = if (ins.at <= off) ins.len else 0;
+            try segments.append(allocator, .{ .src = c.src, .out = base + shift, .len = c.len });
+            continue;
+        }
+        try segments.append(allocator, .{ .src = c.src, .out = base, .len = c.len });
+    }
+    return .{ .source = out, .segments = try segments.toOwnedSlice(allocator) };
+}
+
+/// Byte span of a block-level parse error.
+pub const SyntaxError = struct {
+    start: u32,
+    end: u32,
+};
+
+/// Block-level parse errors (`ERROR` and missing nodes), outermost only.
+pub fn syntaxErrors(allocator: std.mem.Allocator, source: []const u8) ![]SyntaxError {
+    var parsed = try parseMdzx(allocator, source);
+    defer parsed.deinit();
+    var errors = std.ArrayList(SyntaxError).empty;
+    errdefer errors.deinit(allocator);
+    try collectErrors(allocator, parsed.block.rootNode(), &errors);
+    return errors.toOwnedSlice(allocator);
+}
+
+fn collectErrors(allocator: std.mem.Allocator, node: ts.Node, errors: *std.ArrayList(SyntaxError)) !void {
+    if (node.isError() or node.isMissing()) {
+        try errors.append(allocator, .{ .start = node.startByte(), .end = node.endByte() });
+        return;
+    }
+    if (!node.hasError()) return;
+    var i: u32 = 0;
+    while (i < node.childCount()) : (i += 1) {
+        if (node.child(i)) |child| try collectErrors(allocator, child, errors);
+    }
+}
+
+const Recorder = struct {
+    const Chunk = struct {
+        src: u32,
+        len: u32,
+        place: union(enum) {
+            out: u32,
+            block: struct { index: u32, offset: u32 },
+        },
+    };
+    chunks: std.ArrayList(Chunk) = .empty,
+    block: u32 = 0,
+    /// Output offset of each block, filled by `writeRenderFn`.
+    starts: std.ArrayList(u32) = .empty,
+    /// Where `appendWithAllocator` added its attribute in block 0.
+    insert: ?struct { at: u32, len: u32 } = null,
+};
+
+/// Notes that `text` (a slice of `source`) is about to be appended to `buf` as is.
+fn record(parsed: *const Parsed, source: []const u8, buf: *const Writer, text: []const u8) !void {
+    const rec = parsed.recorder orelse return;
+    if (text.len == 0) return;
+    try rec.chunks.append(parsed.allocator, .{
+        .src = @intCast(@intFromPtr(text.ptr) - @intFromPtr(source.ptr)),
+        .len = @intCast(text.len),
+        .place = .{ .block = .{ .index = rec.block, .offset = @intCast(buf.items.len) } },
+    });
+}
+
+fn transpileImpl(
+    allocator: std.mem.Allocator,
+    source: []const u8,
+    options: TranspileOptions,
+    recorder: ?*Recorder,
+) anyerror![]const u8 {
     const owned_source: ?[]u8 = if (source.len == 0 or source[source.len - 1] != '\n') blk: {
         const buf = try allocator.alloc(u8, source.len + 1);
         @memcpy(buf[0..source.len], source);
@@ -288,6 +425,8 @@ pub fn transpileWithOptions(
 
     var parsed = try parseMdzx(allocator, effective_source);
     defer parsed.deinit();
+    parsed.pure_md = options.pure_md;
+    parsed.recorder = recorder;
 
     const root = parsed.block.rootNode();
     var out: Writer = .empty;
@@ -299,9 +438,8 @@ pub fn transpileWithOptions(
         blocks.deinit(allocator);
     }
 
-    var has_author_page = false;
-    var has_props = false;
-    var has_props_var = false;
+    var fields: Fields = .empty;
+    defer fields.deinit(allocator);
 
     const child_count = root.childCount();
     var i: u32 = 0;
@@ -312,10 +450,15 @@ pub fn transpileWithOptions(
         switch (kind) {
             .frontmatter => {
                 const fm_text = frontmatterSource(effective_source, child);
-                if (frontmatterDeclaresRender(fm_text)) return error.UserDeclaredRender;
-                if (std.mem.find(u8, fm_text, "pub fn Page") != null) has_author_page = true;
-                has_props = frontmatterHasProps(fm_text);
-                has_props_var = frontmatterHasPropsVar(fm_text);
+                try readFrontmatter(allocator, fm_text, &fields);
+                if (recorder) |rec| {
+                    const trimmed = std.mem.trim(u8, fm_text, " \t\r\n");
+                    if (trimmed.len > 0) try rec.chunks.append(allocator, .{
+                        .src = @intCast(@intFromPtr(trimmed.ptr) - @intFromPtr(effective_source.ptr)),
+                        .len = @intCast(trimmed.len),
+                        .place = .{ .out = @intCast(out.items.len) },
+                    });
+                }
                 try writeFrontmatter(allocator, &out, fm_text);
             },
             else => {
@@ -323,6 +466,7 @@ pub fn transpileWithOptions(
                 if (options.pure_md and kind.isZxEmbed()) return error.PureMdEmbed;
                 var buf: Writer = .empty;
                 errdefer buf.deinit(allocator);
+                if (recorder) |rec| rec.block = @intCast(blocks.items.len);
                 try writeBlock(allocator, &buf, effective_source, child, &parsed);
                 if (buf.items.len > 0) {
                     try blocks.append(allocator, try buf.toOwnedSlice(allocator));
@@ -333,49 +477,205 @@ pub fn transpileWithOptions(
         }
     }
 
-    if (blocks.items.len > 0) {
-        try writeRenderFn(allocator, &out, blocks.items, has_props, has_props_var);
-    }
+    var usage: Usage = .{ .allocator = allocator, .fields = fields.items };
+    if (!options.pure_md) usage.scan(effective_source, root, &parsed);
 
-    const should_emit_page = options.emit_default_page and !has_author_page and !has_props;
-    if (should_emit_page) {
-        try out.appendSlice(allocator, default_page);
+    if (blocks.items.len > 0) {
+        try writeRenderFn(allocator, &out, blocks.items, fields.items, usage, recorder);
     }
 
     return try out.toOwnedSlice(allocator);
+}
+
+const Fields = std.ArrayList(Field);
+
+const Field = struct {
+    name: []const u8,
+    used: bool = false,
+};
+
+/// Collects the frontmatter's top-level fields; `render` is reserved.
+fn readFrontmatter(allocator: std.mem.Allocator, fm: []const u8, fields: *Fields) !void {
+    const parser = ts.Parser.create();
+    defer parser.destroy();
+    parser.setLanguage(ts.Language.fromRaw(zx_grammar.language())) catch return error.LoadingLang;
+    const tree = parser.parseString(fm, null) orelse return error.ParseError;
+    defer tree.destroy();
+
+    const root = tree.rootNode();
+    var i: u32 = 0;
+    while (i < root.childCount()) : (i += 1) {
+        const decl = root.child(i) orelse continue;
+        const kind = decl.kind();
+        if (std.mem.eql(u8, kind, "container_field")) {
+            const name_node = decl.childByFieldName("name") orelse continue;
+            try fields.append(allocator, .{ .name = textOf(fm, name_node) });
+        } else if (std.mem.eql(u8, kind, "function_declaration") or std.mem.eql(u8, kind, "variable_declaration")) {
+            if (declName(fm, decl)) |name| {
+                if (std.mem.eql(u8, name, "render")) return error.UserDeclaredRender;
+            }
+        }
+    }
+}
+
+fn declName(source: []const u8, decl: ts.Node) ?[]const u8 {
+    var i: u32 = 0;
+    while (i < decl.childCount()) : (i += 1) {
+        const child = decl.child(i) orelse continue;
+        if (std.mem.eql(u8, child.kind(), "identifier")) return textOf(source, child);
+    }
+    return null;
+}
+
+/// Which fields the body names, and whether it renders components.
+const Usage = struct {
+    allocator: std.mem.Allocator,
+    fields: []Field,
+    has_component: bool = false,
+
+    fn scan(self: *Usage, source: []const u8, root: ts.Node, parsed: *const Parsed) void {
+        self.walkBlocks(source, root);
+        for (parsed.inline_trees.items) |tree| self.walkInline(source, tree.rootNode());
+    }
+
+    fn walkBlocks(self: *Usage, source: []const u8, node: ts.Node) void {
+        const kind = node.kind();
+        if (std.mem.eql(u8, kind, "frontmatter") or std.mem.eql(u8, kind, "fenced_code_block") or
+            std.mem.eql(u8, kind, "indented_code_block")) return;
+        if (std.mem.eql(u8, kind, "identifier")) {
+            const start = node.startByte();
+            if (start == 0 or source[start - 1] != '.') self.mark(textOf(source, node));
+        } else if (std.mem.eql(u8, kind, "zx_tag_name")) {
+            if (isComponentTag(textOf(source, node))) self.has_component = true;
+        }
+        var i: u32 = 0;
+        while (i < node.childCount()) : (i += 1) {
+            if (node.child(i)) |child| self.walkBlocks(source, child);
+        }
+    }
+
+    fn walkInline(self: *Usage, source: []const u8, node: ts.Node) void {
+        switch (NodeKind.fromNode(node)) {
+            .inline_zx_element => {
+                const text = textOf(source, node);
+                if (text.len > 1 and isComponentTag(tagName(text[1..]))) self.has_component = true;
+                self.scanBraces(text);
+            },
+            .code_span => return,
+            else => {
+                var i: u32 = 0;
+                while (i < node.childCount()) : (i += 1) {
+                    if (node.child(i)) |child| self.walkInline(source, child);
+                }
+            },
+        }
+    }
+
+    /// Scans the `{...}` parts of markup text, skipping string literals.
+    fn scanBraces(self: *Usage, text: []const u8) void {
+        var i: usize = 0;
+        while (i < text.len) : (i += 1) {
+            if (text[i] != '{') continue;
+            var depth: usize = 0;
+            var j = i;
+            while (j < text.len) : (j += 1) {
+                switch (text[j]) {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth -= 1;
+                        if (depth == 0) break;
+                    },
+                    '"' => j = skipString(text, j),
+                    else => {},
+                }
+            }
+            self.scanCode(text[i..@min(j + 1, text.len)]);
+            i = j;
+        }
+    }
+
+    fn scanCode(self: *Usage, code: []const u8) void {
+        const buf = self.allocator.dupeSentinel(u8, code, 0) catch return;
+        defer self.allocator.free(buf);
+        var tokenizer: std.zig.Tokenizer = .init(buf);
+        var prev: std.zig.Token.Tag = .invalid;
+        while (true) {
+            const tok = tokenizer.next();
+            if (tok.tag == .eof) break;
+            if (tok.tag == .identifier and prev != .period) self.mark(buf[tok.loc.start..tok.loc.end]);
+            prev = tok.tag;
+        }
+    }
+
+    fn mark(self: *Usage, name: []const u8) void {
+        for (self.fields) |*f| {
+            if (std.mem.eql(u8, f.name, name)) f.used = true;
+        }
+    }
+};
+
+fn skipString(text: []const u8, start: usize) usize {
+    var j = start + 1;
+    while (j < text.len) : (j += 1) {
+        if (text[j] == '\\') {
+            j += 1;
+        } else if (text[j] == '"') {
+            return j;
+        }
+    }
+    return j;
+}
+
+fn tagName(text: []const u8) []const u8 {
+    var end: usize = 0;
+    while (end < text.len and (std.ascii.isAlphanumeric(text[end]) or text[end] == '_' or text[end] == '.')) end += 1;
+    return text[0..end];
+}
+
+/// `Card`, `ui.Card`: anything but a lowercase HTML tag.
+fn isComponentTag(name: []const u8) bool {
+    if (name.len == 0) return false;
+    return std.ascii.isUpper(name[0]) or std.mem.findScalar(u8, name, '.') != null;
 }
 
 fn writeRenderFn(
     allocator: std.mem.Allocator,
     out: *Writer,
     blocks: []const []const u8,
-    has_props: bool,
-    has_props_var: bool,
+    fields: []const Field,
+    usage: Usage,
+    recorder: ?*Recorder,
 ) !void {
-    if (has_props) {
-        try out.appendSlice(allocator,
-            \\pub fn render(ctx: *@import("zx").ComponentCtx(Props)) @import("zx").Component {
-            \\
-        );
-        if (has_props_var) {
-            try out.appendSlice(allocator, "    props = ctx.props;\n");
-        }
-        try out.appendSlice(allocator, "    const allocator = ctx.allocator;\n");
+    const runtime = fields.len > 0 or usage.has_component;
+    var any_used = false;
+    for (fields) |f| any_used = any_used or f.used;
+
+    const self_param = if (any_used) "self" else "_";
+    if (runtime) {
+        try out.print(allocator, "pub fn render({s}: @This(), " ++ allocator_param ++ ": @import(\"zx\").Allocator) @import(\"zx\").Component {{\n", .{self_param});
     } else {
-        try out.appendSlice(allocator,
-            \\pub fn render(allocator: @import("zx").Allocator) @import("zx").Component {
-            \\
-        );
+        try out.print(allocator, "pub fn render({s}: @This()) @import(\"zx\").Component {{\n", .{self_param});
+    }
+    for (fields) |f| {
+        if (f.used) try out.print(allocator, "    const {s} = self.{s};\n", .{ f.name, f.name });
     }
 
     if (blocks.len == 1) {
         try out.appendSlice(allocator, "    return (");
-        try appendWithAllocator(allocator, out, blocks[0]);
+        if (recorder) |rec| try rec.starts.append(allocator, @intCast(out.items.len));
+        if (runtime) {
+            const start = out.items.len;
+            const at = try appendWithAllocator(allocator, out, blocks[0]);
+            if (recorder) |rec| if (at) |a| {
+                rec.insert = .{ .at = @intCast(a), .len = @intCast(out.items.len - start - blocks[0].len) };
+            };
+        } else try out.appendSlice(allocator, blocks[0]);
         try out.appendSlice(allocator, ");\n");
     } else {
-        try out.appendSlice(allocator, "    return (<div @allocator={allocator}>\n");
+        try out.appendSlice(allocator, if (runtime) "    return (<div @allocator={" ++ allocator_param ++ "}>\n" else "    return (<div>\n");
         for (blocks) |block| {
             try out.appendSlice(allocator, "        ");
+            if (recorder) |rec| try rec.starts.append(allocator, @intCast(out.items.len));
             try out.appendSlice(allocator, block);
             try out.append(allocator, '\n');
         }
@@ -384,25 +684,8 @@ fn writeRenderFn(
     try out.appendSlice(allocator, "}\n");
 }
 
-pub fn shouldEmitDefaultPage(path: ?[]const u8) bool {
-    const p = path orelse return true;
-    const base = std.Io.Dir.path.basename(p);
-    return std.mem.eql(u8, base, "page.mdzx") or std.mem.eql(u8, base, "page.md");
-}
-
-fn frontmatterDeclaresRender(fm: []const u8) bool {
-    return std.mem.find(u8, fm, "fn render(") != null;
-}
-
-fn frontmatterHasProps(fm: []const u8) bool {
-    if (std.mem.find(u8, fm, "pub const Props") != null) return true;
-    if (std.mem.find(u8, fm, "const Props") != null) return true;
-    return false;
-}
-
-fn frontmatterHasPropsVar(fm: []const u8) bool {
-    return std.mem.find(u8, fm, "var props") != null;
-}
+/// Internal: the body reaches the allocator through its fields (e.g. `ctx.arena`).
+const allocator_param = "zx_allocator";
 
 fn frontmatterSource(source: []const u8, node: ts.Node) []const u8 {
     if (node.childByFieldName("content")) |content| {
@@ -428,8 +711,11 @@ fn writeBlock(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, no
         .indented_code_block => try writeIndentedCodeBlock(allocator, buf, source, node),
         .block_quote => try writeBlockQuote(allocator, buf, source, node, parsed),
         .list => try writeList(allocator, buf, source, node, parsed),
-        .mdzx_component, .zx_expression_block => {
-            try buf.appendSlice(allocator, std.mem.trim(u8, textOf(source, node), "\n \t"));
+        .pipe_table => try writeTable(allocator, buf, source, node, parsed),
+        .mdzx_component => {
+            const text = std.mem.trim(u8, textOf(source, node), "\n \t");
+            try record(parsed, source, buf, text);
+            try buf.appendSlice(allocator, text);
         },
         .link_reference_definition => {},
         else => {},
@@ -448,14 +734,48 @@ fn writeHeading(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, 
         else => "h1",
     };
 
-    try buf.append(allocator, '<');
-    try buf.appendSlice(allocator, tag);
-    try buf.append(allocator, '>');
+    const content = node.childByFieldName("heading_content");
+    const root = if (content) |c| parsed.inlineRoot(c) orelse c else null;
 
-    if (node.childByFieldName("heading_content")) |inline_node| {
-        try writeInline(allocator, buf, source, inline_node, parsed);
+    // A trailing `{#id}` sets the heading id and links the heading to itself.
+    var id: ?[]const u8 = null;
+    var end: u32 = if (root) |r| r.childCount() else 0;
+    if (root) |r| {
+        var last = end;
+        while (last > 0) : (last -= 1) {
+            const child = r.child(last - 1) orelse break;
+            const kind = NodeKind.fromNode(child);
+            if (kind == .whitespace or kind == .soft_line_break) continue;
+            if (kind == .heading_id) {
+                // After an inline element the token can include the preceding space.
+                const text = std.mem.trim(u8, textOf(source, child), " \t");
+                id = text[2 .. text.len - 1];
+                end = last - 1;
+            }
+            break;
+        }
     }
 
+    try buf.append(allocator, '<');
+    try buf.appendSlice(allocator, tag);
+    if (id) |i| {
+        try buf.appendSlice(allocator, " id=\"");
+        try buf.appendSlice(allocator, i);
+        try buf.appendSlice(allocator, "\"><a href=\"#");
+        try buf.appendSlice(allocator, i);
+        try buf.appendSlice(allocator, "\" class=\"heading-anchor\"");
+    }
+    try buf.append(allocator, '>');
+
+    if (content) |c| {
+        if (id != null) {
+            try writeInlineTrimmed(allocator, buf, source, root.?, 0, end, parsed);
+        } else {
+            try writeInline(allocator, buf, source, c, parsed);
+        }
+    }
+
+    if (id != null) try buf.appendSlice(allocator, "</a>");
     try buf.appendSlice(allocator, "</");
     try buf.appendSlice(allocator, tag);
     try buf.append(allocator, '>');
@@ -538,20 +858,118 @@ fn writeIndentedCodeBlock(allocator: std.mem.Allocator, buf: *Writer, source: []
     try buf.appendSlice(allocator, "</code></pre>");
 }
 
+const alerts = [_]struct { marker: []const u8, class: []const u8 }{
+    .{ .marker = "[!NOTE]", .class = "note" },
+    .{ .marker = "[!TIP]", .class = "tip" },
+    .{ .marker = "[!IMPORTANT]", .class = "important" },
+    .{ .marker = "[!WARNING]", .class = "warning" },
+    .{ .marker = "[!CAUTION]", .class = "caution" },
+};
+
+fn alertClass(text: []const u8) ?[]const u8 {
+    const trimmed = std.mem.trim(u8, text, " \t\r\n");
+    for (alerts) |a| {
+        if (std.ascii.eqlIgnoreCase(trimmed, a.marker)) return a.class;
+    }
+    return null;
+}
+
+/// `> [!NOTE]` (GitHub alert) renders as `<div class="callout note">` with its
+/// lines joined; any other quote is a `<blockquote>` with `<br />` between lines.
 fn writeBlockQuote(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, node: ts.Node, parsed: *const Parsed) !void {
-    try buf.appendSlice(allocator, "<blockquote>");
+    var alert: ?[]const u8 = null;
+    var opened = false;
     var first = true;
     const child_count = node.childCount();
     var i: u32 = 0;
     while (i < child_count) : (i += 1) {
         const child = node.child(i) orelse continue;
         if (NodeKind.fromNode(child) != .@"inline") continue;
-        if (std.mem.trim(u8, textOf(source, child), " \t\n").len == 0) continue;
-        if (!first) try buf.appendSlice(allocator, "<br />");
+        const text = textOf(source, child);
+        if (std.mem.trim(u8, text, " \t\n").len == 0) continue;
+        if (!opened) {
+            opened = true;
+            if (alertClass(text)) |class| {
+                alert = class;
+                try buf.appendSlice(allocator, "<div class=\"callout ");
+                try buf.appendSlice(allocator, class);
+                try buf.appendSlice(allocator, "\">");
+                continue;
+            }
+            try buf.appendSlice(allocator, "<blockquote>");
+        } else if (!first) {
+            try buf.appendSlice(allocator, if (alert != null) "{\" \"}" else "<br />");
+        }
         first = false;
         try writeInline(allocator, buf, source, child, parsed);
     }
-    try buf.appendSlice(allocator, "</blockquote>");
+    if (!opened) try buf.appendSlice(allocator, "<blockquote>");
+    try buf.appendSlice(allocator, if (alert != null) "</div>" else "</blockquote>");
+}
+
+fn writeTable(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, node: ts.Node, parsed: *const Parsed) !void {
+    try buf.appendSlice(allocator, "<table>");
+    var in_body = false;
+    const child_count = node.childCount();
+    var i: u32 = 0;
+    while (i < child_count) : (i += 1) {
+        const row = node.child(i) orelse continue;
+        const cell_tag = switch (NodeKind.fromNode(row)) {
+            .pipe_table_header => "th",
+            .pipe_table_row => "td",
+            else => continue,
+        };
+        if (cell_tag[1] == 'h') {
+            try buf.appendSlice(allocator, "<thead>");
+        } else if (!in_body) {
+            in_body = true;
+            try buf.appendSlice(allocator, "<tbody>");
+        }
+        try buf.appendSlice(allocator, "<tr>");
+        const cell_count = row.childCount();
+        var j: u32 = 0;
+        while (j < cell_count) : (j += 1) {
+            const cell = row.child(j) orelse continue;
+            if (NodeKind.fromNode(cell) != .@"inline") continue;
+            try buf.append(allocator, '<');
+            try buf.appendSlice(allocator, cell_tag);
+            try buf.append(allocator, '>');
+            const root = parsed.inlineRoot(cell) orelse cell;
+            try writeInlineTrimmed(allocator, buf, source, root, 0, root.childCount(), parsed);
+            try buf.appendSlice(allocator, "</");
+            try buf.appendSlice(allocator, cell_tag);
+            try buf.append(allocator, '>');
+        }
+        try buf.appendSlice(allocator, "</tr>");
+        if (cell_tag[1] == 'h') try buf.appendSlice(allocator, "</thead>");
+    }
+    if (in_body) try buf.appendSlice(allocator, "</tbody>");
+    try buf.appendSlice(allocator, "</table>");
+}
+
+fn isInlineSpace(node: ?ts.Node) bool {
+    const kind = NodeKind.fromNode(node);
+    return kind == .whitespace or kind == .soft_line_break;
+}
+
+/// Children `start..end` of `root` without surrounding whitespace.
+fn writeInlineTrimmed(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, root: ts.Node, start_: u32, end_: u32, parsed: *const Parsed) !void {
+    var start = start_;
+    var end = end_;
+    while (start < end and isInlineSpace(root.child(start))) start += 1;
+    while (end > start and isInlineSpace(root.child(end - 1))) end -= 1;
+    var i = start;
+    while (i < end) : (i += 1) {
+        const child = root.child(i) orelse continue;
+        if (NodeKind.fromNode(child) == .text and (i == start or i + 1 == end)) {
+            var text = textOf(source, child);
+            if (i == start) text = std.mem.trimStart(u8, text, " \t");
+            if (i + 1 == end) text = std.mem.trimEnd(u8, text, " \t");
+            if (text.len > 0) try appendText(allocator, buf, text);
+        } else {
+            try writeInlineElement(allocator, buf, source, child, parsed);
+        }
+    }
 }
 
 fn writeList(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, node: ts.Node, parsed: *const Parsed) !void {
@@ -620,11 +1038,11 @@ fn writeInline(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, b
     var i: u32 = 0;
     while (i < child_count) : (i += 1) {
         const child = node.child(i) orelse continue;
-        try writeInlineElement(allocator, buf, source, child);
+        try writeInlineElement(allocator, buf, source, child, parsed);
     }
 }
 
-fn writeInlineElement(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, node: ts.Node) !void {
+fn writeInlineElement(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, node: ts.Node, parsed: *const Parsed) !void {
     switch (NodeKind.fromNode(node)) {
         .code_span => try writeCodeSpan(allocator, buf, source, node),
         .emphasis => try writeTaggedContent(allocator, buf, source, node, .emphasis_content, "<em>", "</em>"),
@@ -635,6 +1053,12 @@ fn writeInlineElement(allocator: std.mem.Allocator, buf: *Writer, source: []cons
         .full_reference_link => try writeReferenceLink(allocator, buf, source, node),
         .image => try writeImage(allocator, buf, source, node),
         .autolink => try writeAutolink(allocator, buf, source, node),
+        .inline_zx_element => if (parsed.pure_md)
+            try appendText(allocator, buf, textOf(source, node))
+        else {
+            try record(parsed, source, buf, textOf(source, node));
+            try buf.appendSlice(allocator, textOf(source, node));
+        },
         .backslash_escape => {
             const text = textOf(source, node);
             try appendText(allocator, buf, if (text.len >= 2) text[1..2] else text);
@@ -693,13 +1117,25 @@ fn writeInlineLink(allocator: std.mem.Allocator, buf: *Writer, source: []const u
 
     try buf.appendSlice(allocator, "<a");
     if (href) |h| {
-        try buf.appendSlice(allocator, " href=\"");
-        try buf.appendSlice(allocator, h);
-        try buf.append(allocator, '"');
+        try writeAttr(allocator, buf, "href", h);
+        if (isExternalUrl(h)) try buf.appendSlice(allocator, " target=\"_blank\" rel=\"noopener noreferrer\"");
     }
     try buf.append(allocator, '>');
     if (link_text_node) |lt| try writeLinkText(allocator, buf, source, lt, .body);
     try buf.appendSlice(allocator, "</a>");
+}
+
+fn writeAttr(allocator: std.mem.Allocator, buf: *Writer, name: []const u8, value: []const u8) !void {
+    try buf.append(allocator, ' ');
+    try buf.appendSlice(allocator, name);
+    try buf.appendSlice(allocator, "=\"");
+    try buf.appendSlice(allocator, value);
+    try buf.append(allocator, '"');
+}
+
+/// Absolute URLs open in a new tab.
+fn isExternalUrl(url: []const u8) bool {
+    return std.mem.startsWith(u8, url, "http://") or std.mem.startsWith(u8, url, "https://");
 }
 
 fn writeReferenceLink(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, node: ts.Node) !void {
@@ -739,6 +1175,8 @@ fn writeLinkText(allocator: std.mem.Allocator, buf: *Writer, source: []const u8,
         } else if (NodeKind.fromNode(child) == .backslash_escape) {
             const text = textOf(source, child);
             try emitLinkText(allocator, buf, if (text.len >= 2) text[1..2] else text, mode);
+        } else if (NodeKind.fromNode(child) == .code_span and mode == .body) {
+            try writeCodeSpan(allocator, buf, source, child);
         } else {
             try emitLinkText(allocator, buf, textOf(source, child), mode);
         }
@@ -775,11 +1213,7 @@ fn writeImage(allocator: std.mem.Allocator, buf: *Writer, source: []const u8, no
     }
 
     try buf.appendSlice(allocator, "<img");
-    if (src) |s| {
-        try buf.appendSlice(allocator, " src=\"");
-        try buf.appendSlice(allocator, s);
-        try buf.append(allocator, '"');
-    }
+    if (src) |s| try writeAttr(allocator, buf, "src", s);
     if (alt_node) |alt| {
         try buf.appendSlice(allocator, " alt=\"");
         try writeLinkText(allocator, buf, source, alt, .attr);
@@ -805,22 +1239,18 @@ fn writeAutolink(allocator: std.mem.Allocator, buf: *Writer, source: []const u8,
     }
 }
 
-fn appendWithAllocator(allocator: std.mem.Allocator, out: *Writer, zx_str: []const u8) !void {
+/// Adds `@allocator` to the root element; returns where it went in `zx_str`.
+fn appendWithAllocator(allocator: std.mem.Allocator, out: *Writer, zx_str: []const u8) !?usize {
     for (zx_str, 0..) |c, idx| {
-        if (c == '/' and idx + 1 < zx_str.len and zx_str[idx + 1] == '>') {
+        if (c == '>' or (c == '/' and idx + 1 < zx_str.len and zx_str[idx + 1] == '>')) {
             try out.appendSlice(allocator, zx_str[0..idx]);
-            try out.appendSlice(allocator, " @allocator={allocator}");
+            try out.appendSlice(allocator, " @allocator={" ++ allocator_param ++ "}");
             try out.appendSlice(allocator, zx_str[idx..]);
-            return;
-        }
-        if (c == '>') {
-            try out.appendSlice(allocator, zx_str[0..idx]);
-            try out.appendSlice(allocator, " @allocator={allocator}");
-            try out.appendSlice(allocator, zx_str[idx..]);
-            return;
+            return idx;
         }
     }
     try out.appendSlice(allocator, zx_str);
+    return null;
 }
 
 fn textOf(source: []const u8, node: ts.Node) []const u8 {

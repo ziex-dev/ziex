@@ -888,7 +888,7 @@ fn expectLessThan(expected: f64, actual: f64) !void {
 
 test "flaky: performance > serialize" {
     const ITERATIONS = 500;
-    const MAX_MS = 100.0 * 10; // ~100ms on M1 Pro
+    const max_ms = 100.0 * 10; // ~100ms on M1 Pro
 
     const content_parsed = std.json.parseFromSlice([]SearchContent, testing.allocator, search_txt, .{}) catch unreachable;
     defer content_parsed.deinit();
@@ -910,12 +910,12 @@ test "flaky: performance > serialize" {
         "zxon > serialize {d:.2}ms | Avg: {d:.4}ms | {f} ({d} bytes)",
         .{ total_ms, avg_ms, rate, total_bytes },
     );
-    try expectLessThan(MAX_MS, total_ms);
+    try expectLessThan(max_ms, total_ms);
 }
 
 test "flaky: performance > parse" {
     const ITERATIONS = 500;
-    const MAX_MS = 20.0 * 10; // ~20ms on M1 Pro
+    const max_ms = 20.0 * 10; // ~20ms on M1 Pro
 
     const content_parsed = std.json.parseFromSlice([]SearchContent, testing.allocator, search_txt, .{}) catch unreachable;
     defer content_parsed.deinit();
@@ -945,7 +945,7 @@ test "flaky: performance > parse" {
         "zxon > parse {d:.2}ms | Avg: {d:.4}ms | {f} ({d} bytes)",
         .{ total_ms, avg_ms, rate, total_bytes },
     );
-    try expectLessThan(MAX_MS, total_ms);
+    try expectLessThan(max_ms, total_ms);
 }
 
 test "strings are JSON strings" {

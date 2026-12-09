@@ -7131,10 +7131,6 @@
         },
         {
           "type": "SYMBOL",
-          "name": "zx_expression_block"
-        },
-        {
-          "type": "SYMBOL",
           "name": "atx_heading"
         },
         {
@@ -7163,6 +7159,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "pipe_table"
+        },
+        {
+          "type": "SYMBOL",
           "name": "paragraph"
         }
       ]
@@ -7183,6 +7183,10 @@
               {
                 "type": "SYMBOL",
                 "name": "zx_self_closing_element"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "zx_fragment"
               }
             ]
           },
@@ -8160,6 +8164,167 @@
         "content": {
           "type": "PATTERN",
           "value": "\\[[ \\t]\\][ \\t]+"
+        }
+      }
+    },
+    "pipe_table": {
+      "type": "PREC_RIGHT",
+      "value": 2,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_pipe_table_row"
+            },
+            "named": true,
+            "value": "pipe_table_header"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "pipe_table_delimiter_row"
+          },
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_pipe_table_body"
+              },
+              {
+                "type": "BLANK"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "_pipe_table_body": {
+      "type": "PREC_RIGHT",
+      "value": 0,
+      "content": {
+        "type": "REPEAT1",
+        "content": {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_pipe_table_row"
+          },
+          "named": true,
+          "value": "pipe_table_row"
+        }
+      }
+    },
+    "_pipe_table_row": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_pipe_table_pipe"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "FIELD",
+                    "name": "cell",
+                    "content": {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_pipe_table_cell"
+                      },
+                      "named": true,
+                      "value": "inline"
+                    }
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_pipe_table_pipe"
+              }
+            ]
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "cell",
+              "content": {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_pipe_table_cell"
+                },
+                "named": true,
+                "value": "inline"
+              }
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_pipe_table_row_end"
+        }
+      ]
+    },
+    "pipe_table_delimiter_row": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 5,
+        "content": {
+          "type": "PATTERN",
+          "value": "\\|([ \\t]*:?-+:?[ \\t]*\\|)+[ \\t]*\\n"
+        }
+      }
+    },
+    "_pipe_table_pipe": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 4,
+        "content": {
+          "type": "STRING",
+          "value": "|"
+        }
+      }
+    },
+    "_pipe_table_row_end": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 5,
+        "content": {
+          "type": "PATTERN",
+          "value": "\\|[ \\t]*\\r?\\n"
+        }
+      }
+    },
+    "_pipe_table_cell": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 4,
+        "content": {
+          "type": "PATTERN",
+          "value": "[^|\\n]+"
         }
       }
     },

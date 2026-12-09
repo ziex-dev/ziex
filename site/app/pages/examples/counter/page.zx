@@ -9,5 +9,9 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 pub const Counter = @import("./client_counter.zx").Counter;
 
+pub const options: zx.PageOptions = .{
+    .caching = .tag("2m"),
+};
+
 const zx = @import("zx");
 const Header = @import("../header.zx").Header;

@@ -12,7 +12,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn ProfileForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn ProfileForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 0);
     const age = ctx.state(i32, 0);
     const p = ctx.state(Person, Person{

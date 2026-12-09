@@ -1,7 +1,7 @@
 import { newHttpState } from "../../runtime/http";
 import { acceptWebSocketPair, deliverToWasm, newWsState, waitForUpgrade, type WsState } from "../../runtime/ws";
 import { defaultKV, instantiate, isProcExit, type ImportsFactory } from "../../runtime/instance";
-import { hasJspi, promising } from "../../runtime/jspi";
+import { hasJspi } from "../../runtime/jspi";
 import type { KVNamespace } from "../../runtime/kv";
 import type { Database } from "../../runtime/db";
 import type { EmailBinding } from "../../runtime/email";
@@ -121,7 +121,7 @@ export function createStatefulFetch(
                 : undefined;
 
             const conn = newConnection(this.connections);
-            const { instance } = instantiate({
+            const { instance, promising } = instantiate({
                 module,
                 request,
                 stdinData,
@@ -136,7 +136,7 @@ export function createStatefulFetch(
             });
 
             // Runs until the first Suspending import (often KV/cache before upgrade).
-            const done = promising!(instance.exports._start as () => void)()
+            const done = promising(instance.exports._start as () => void)()
                 .then(() => {}, (e: unknown) => {
                     if (!isProcExit(e)) console.error("[StatefulFetch] WASM error:", e);
                 })

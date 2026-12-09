@@ -28,21 +28,24 @@ pub const error_context = fields(zx.ErrorContext, .{
     .err = "The error returned by the page or route handler.",
 });
 pub const route_context = fields(zx.RouteContext, .{});
-pub const proxy_context = fields(zx.ProxyContext, .{});
-pub const socket_context = fields(zx.SocketContext, .{
+pub const proxy_context = fields(zx.ProxyContext, .{
+    .chain = "Abort flag, shared state and chain runner. Managed by the router; use `next()`, `abort()` and `state()` instead.",
+});
+pub const socket_context = fields(zx.SocketContext(void), .{
     .message = "The received message: `.text` or `.binary`.",
-    .data = "The value passed to `ctx.socket.upgrade(data)`. Use `zx.SocketCtx(T)` to type it.",
+    .data = "The value passed to `ctx.socket.upgrade(data)`. Use `zx.SocketContext(T)` to type it.",
     .arena = "Allocator freed after this message is handled.",
 });
-pub const component_context = fields(zx.ComponentCtx(Props), .{
-    .props = "The component's props; `void` for `zx.ComponentContext`.",
+pub const component_context = fields(zx.ComponentContext(Props), .{
+    .props = "The component's props (`void` when there are none).",
     .allocator = "Allocator for this render. On the server it is the request arena, so it is freed after the response.",
     .children = "Content passed between the component's tags, or null.",
+    .instance = "This instance's id and hook counters. Managed by the renderer; don't write to it.",
 });
 
 pub const page_options = fields(zx.PageOptions, .{
     .methods = "HTTP methods the page answers. Add `.POST` for pages that handle form actions.",
-    .navigation = "How links into the page load: `.segment` swaps only the content below the layouts both pages share; `.document` loads the full page, prefetched with Speculation Rules. Inherits from the nearest layout, else `.segment`.",
+    .navigation = "How links into the page load: `.native` leaves them to the browser; `.{ .speculative = .{} }` loads full pages sped up with Speculation Rules (`.prefetch` and `.prerender` rules, each with an `eagerness`; null turns one off); `.segment` swaps only the content below the layouts both pages share. Inherits from the nearest layout, else `.native`.",
 });
 pub const layout_options = fields(zx.LayoutOptions, .{
     .rendering = "Default rendering for every page below this layout. A page's own setting wins.",
@@ -97,7 +100,7 @@ pub fn typeLabel(comptime T: type) []const u8 {
     }
 }
 
-// Stands in for a user's props type in `zx.ComponentCtx(Props)`.
+// Stands in for a user's props type in `zx.ComponentContext(Props)`.
 const Props = struct {};
 
 const known = .{
@@ -113,7 +116,7 @@ const known = .{
     .{ zx.StaticFn, "zx.StaticFn" },
     .{ zx.PageOptions.Rendering, "zx.PageOptions.Rendering" },
     .{ zx.PageOptions.Method, "zx.PageOptions.Method" },
-    .{ zx.BuiltinAttribute.Caching, "zx.BuiltinAttribute.Caching" },
+    .{ zx.attr.Caching, "zx.attr.Caching" },
 };
 
 fn defaultLabel(comptime T: type, comptime value: T) []const u8 {

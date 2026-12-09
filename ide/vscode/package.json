@@ -149,24 +149,24 @@
         "command": "ziex.toggleMultilineStringLiteral",
         "key": "alt+m",
         "mac": "alt+m",
-        "when": "editorTextFocus && editorLangId =~ /^(zx|zig)$/"
+        "when": "editorTextFocus && editorLangId =~ /^(zx|mdzx|zig)$/"
       },
       {
         "command": "ziex.multilineSmartBackspace",
         "key": "backspace",
-        "when": "editorTextFocus && !editorHasSelection && editorLangId =~ /^(zx|zig)$/"
+        "when": "editorTextFocus && !editorHasSelection && editorLangId =~ /^(zx|mdzx|zig)$/"
       },
       {
         "command": "ziex.copyFromMultilineString",
         "key": "ctrl+c",
         "mac": "cmd+c",
-        "when": "editorTextFocus && editorHasSelection && editorLangId =~ /^(zx|zig)$/"
+        "when": "editorTextFocus && editorHasSelection && editorLangId =~ /^(zx|mdzx|zig)$/"
       },
       {
         "command": "ziex.pasteInMultilineString",
         "key": "ctrl+v",
         "mac": "cmd+v",
-        "when": "editorTextFocus && editorLangId =~ /^(zx|zig)$/"
+        "when": "editorTextFocus && editorLangId =~ /^(zx|mdzx|zig)$/"
       }
     ],
     "languages": [
@@ -215,6 +215,7 @@
         "scopeName": "source.mdzx",
         "path": "./syntaxes/mdzx.tmLanguage.json",
         "embeddedLanguages": {
+          "meta.embedded.block.frontmatter.mdzx": "zx",
           "meta.tag.zx": "zx-tags",
           "meta.tag.attributes.zx": "zx",
           "meta.embedded.expression.zx": "zx"

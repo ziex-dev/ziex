@@ -15,17 +15,16 @@ model: ?[]const u8 = null,
 pub const default_base_url = "https://api.anthropic.com/v1";
 
 pub const Env = enum {
-    ANTHROPIC_API_KEY,
-    ANTHROPIC_BASE_URL,
+    api_key,
+    base_url,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .api_key => "ANTHROPIC_API_KEY",
+            .base_url => "ANTHROPIC_BASE_URL",
+        };
     }
-};
-
-pub const env = struct {
-    pub const api_key = Env.ANTHROPIC_API_KEY;
-    pub const base_url = Env.ANTHROPIC_BASE_URL;
 };
 
 const version = "2023-06-01";
@@ -139,7 +138,7 @@ fn parseEvent(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai.Erro
             if (event.usage) |u| s.usage.output_tokens = u.output_tokens;
         },
         .@"error" => {
-            log.err("stream error: {s}", .{data});
+            log.err("stream: {s}", .{data});
             return error.ApiError;
         },
     }

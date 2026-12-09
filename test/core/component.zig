@@ -19,7 +19,7 @@ fn WithProps(allocator: std.mem.Allocator, p: LabelProps) Component {
     return .{ .text = p.label };
 }
 
-fn WithCtx(ctx: *zx.ComponentCtx(LabelProps)) Component {
+fn WithCtx(ctx: *zx.ComponentContext(LabelProps)) Component {
     return .{ .text = ctx.props.label };
 }
 
@@ -28,7 +28,7 @@ test "fn > allocator-only call" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const fn_comp = Component.ComponentFn.init(Alone, "Alone", a, .{});
+    const fn_comp = Component.Fn.init(Alone, "Alone", a, .{});
     try testing.expect(!fn_comp.isIsland());
     const out = try fn_comp.call();
     try testing.expectEqualStrings("alone", out.text);
@@ -39,7 +39,7 @@ test "fn > props call uses coerced defaults" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const fn_comp = Component.ComponentFn.init(WithProps, "WithProps", a, .{ .initial = 9 });
+    const fn_comp = Component.Fn.init(WithProps, "WithProps", a, .{ .initial = 9 });
     const out = try fn_comp.call();
     try testing.expectEqualStrings("Count", out.text);
 }
@@ -49,13 +49,13 @@ test "fn > contexted call" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const fn_comp = Component.ComponentFn.init(WithCtx, "WithCtx", a, .{ .label = "ctx-label" });
+    const fn_comp = Component.Fn.init(WithCtx, "WithCtx", a, .{ .label = "ctx-label" });
     const out = try fn_comp.callOwned("owner-1");
     try testing.expectEqualStrings("ctx-label", out.text);
 
     // Owner id is stamped onto the ctx before invoke.
-    const ctx: *zx.ComponentCtx(LabelProps) = @ptrCast(@alignCast(@constCast(fn_comp.data.?)));
-    try testing.expectEqualStrings("owner-1", ctx._internal.component_id);
+    const ctx: *zx.ComponentContext(LabelProps) = @ptrCast(@alignCast(@constCast(fn_comp.data.?)));
+    try testing.expectEqualStrings("owner-1", ctx.instance.id);
 }
 
 test "island > cmp builds hydrate_id + zxon props, ssr runs at render" {
@@ -159,7 +159,7 @@ test "fn > dump_props returns json" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const fn_comp = Component.ComponentFn.init(WithCtx, "WithCtx", a, .{ .label = "Hello", .initial = 42 });
+    const fn_comp = Component.Fn.init(WithCtx, "WithCtx", a, .{ .label = "Hello", .initial = 42 });
     const json = fn_comp.dev.dump_props(a, fn_comp.data).?;
     try testing.expect(std.mem.find(u8, json, "Hello") != null);
     try testing.expect(std.mem.find(u8, json, "42") != null);

@@ -61,12 +61,12 @@ pub fn runProxies(
 ) ProxyResult {
     var ctx = zx.ProxyContext.init(req, res, arena, arena, io);
     var chain: zx.ProxyContext.Chain = .{ .handlers = proxies, .terminal = terminal };
-    ctx._internal.chain = &chain;
+    ctx.chain.runner = &chain;
     chain.run(&ctx);
     return .{
         .ran = proxies.len > 0,
         .aborted = ctx.isAborted(),
-        .state_ptr = ctx._internal.state_ptr,
+        .state_ptr = ctx.chain.state,
         .err = chain.err,
     };
 }
@@ -302,11 +302,6 @@ pub const Layers = struct {
     pub fn slice(self: *const Layers) []const Layer {
         return self.items[0..self.len];
     }
-
-    pub fn has(self: *const Layers, key: []const u8) bool {
-        for (self.slice()) |l| if (std.mem.eql(u8, l.key, key)) return true;
-        return false;
-    }
 };
 
 fn trimPath(path: []const u8) []const u8 {
@@ -352,11 +347,6 @@ pub fn pathLayouts(path_in: []const u8) Layers {
 pub const Outlets = struct {
     items: [16]struct { key: []const u8, children: Component } = undefined,
     len: usize = 0,
-
-    pub fn deepestIn(self: *const Outlets, layers: *const Layers) ?struct { key: []const u8, children: Component } {
-        for (self.items[0..self.len]) |o| if (layers.has(o.key)) return .{ .key = o.key, .children = o.children };
-        return null;
-    }
 };
 
 /// Wraps `page` in `layers`, deepest first. With `outlets`, each layout's children are
@@ -525,7 +515,7 @@ pub fn handle(comptime options: core_handler.Options, opts: HandleOptions) !Hand
 
         fn call(ptr: *anyopaque, ctx: *zx.ProxyContext) void {
             const self: *@This() = @ptrCast(@alignCast(ptr));
-            self.outcome = dispatch(options, self.opts.*, self.route, ctx._internal.state_ptr) catch |e| {
+            self.outcome = dispatch(options, self.opts.*, self.route, ctx.chain.state) catch |e| {
                 self.err = e;
                 return;
             };
@@ -534,7 +524,7 @@ pub fn handle(comptime options: core_handler.Options, opts: HandleOptions) !Hand
     var terminal: Terminal = .{ .opts = &opts, .route = matched_route };
     const proxy = runProxies(
         proxies,
-        .{ .ptr = &terminal, .call = &Terminal.call },
+        .{ .userdata = &terminal, .call = &Terminal.call },
         opts.request,
         opts.response,
         opts.arena,

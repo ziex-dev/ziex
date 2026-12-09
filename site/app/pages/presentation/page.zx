@@ -1,0 +1,288 @@
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    const allocator = ctx.arena;
+    ctx.data.set("title", "Ziex - Presentation");
+
+    const control_tabs = [_]home.CodeTab{
+        .{ .id = "control-tab-if", .label = "If", .section = "Control Flow: if", .code = "", .checked = true },
+        .{ .id = "control-tab-if-opt", .label = "If Optional", .section = "Control Flow: if optional capture", .code = "", .checked = false },
+        .{ .id = "control-tab-if-err", .label = "If Error", .section = "Control Flow: if error capture", .code = "", .checked = false },
+        .{ .id = "control-tab-while", .label = "While", .section = "Control Flow: while", .code = "", .checked = false },
+    };
+    const component_tabs = [_]home.CodeTab{
+        .{ .id = "component-tab-basics", .label = "Basics", .section = "Component: basics", .code = "", .checked = true },
+        .{ .id = "component-tab-props", .label = "Props", .section = "Component: props", .code = "", .checked = false },
+        .{ .id = "component-tab-attr", .label = "Attributes", .section = "Component: attr", .code = "", .checked = false },
+    };
+    const fs_tabs = [_]home.CodeTab{
+        .{ .id = "fs-tab-page", .label = "Page", .section = "File System Routing: page", .code = "", .checked = true },
+        .{ .id = "fs-tab-layout", .label = "Layout", .section = "File System Routing: layout", .code = "", .checked = false },
+    };
+    const caching_tabs = [_]home.CodeTab{
+        .{ .id = "caching-tab-component", .label = "Component", .section = "Caching: component", .code = "", .checked = true },
+        .{ .id = "caching-tab-page", .label = "Page", .section = "Caching: page", .code = "", .checked = false },
+    };
+
+    return (
+        <div @allocator={allocator} class="deck">
+            <style @escaping={.none}>{@embedFile("style.css")}</style>
+
+            <Slide n={1} class="slide--hero">
+                <home.Hero>
+                    <p class="deck-hint">Press <kbd>→</kbd> or <kbd>Space</kbd> to begin · <kbd>F</kbd> for fullscreen</p>
+                </home.Hero>
+            </Slide>
+
+            <Slide n={2}>
+                <Heading title="One language, which direction?" />
+                <p class="deck-lead">To use a single language across the stack, we moved JavaScript to the server. Why not move a statically typed, compiled language to the browser instead?</p>
+                <SceneCanvas id="why-stack" />
+            </Slide>
+
+            <Slide n={3}>
+                <Heading title="WebAssembly only gets better" />
+                <p class="deck-lead">WebAssembly runs in every major browser today, and each new proposal (GC, JS String Builtins, JSPI and more) cuts JS glue code and the cost of crossing between JS and Wasm.</p>
+                <SceneCanvas id="wasm-future" />
+            </Slide>
+
+            <Slide n={4}>
+                <Heading title="Components are just Zig" />
+                <div class="feature-examples deck-examples">
+                    <home.CodePreviewExample title="counter.zx" section="Client-side Rendering" source={examples_source} code="" preview={(<Examples.Client />)} />
+                </div>
+                <p class="deck-note">Rendered on the server, hydrated to WASM. Click the button, it's live.</p>
+            </Slide>
+
+            <Slide n={5}>
+                <Heading title="Nothing new to learn" />
+                <p class="deck-lead">Ziex avoids inventing new concepts. Valid HTML is valid ZX, apart from closing void tags. Everything outside the markup is plain Zig; the one addition is importing a <code>.zx</code> file.</p>
+                <SceneCanvas id="valid-html" />
+            </Slide>
+
+            <Slide n={6}>
+                <Heading title="Everything in the box" />
+                <div class="deck-grid">
+                    {for (home.features) |f| (
+                        <div class="deck-grid-cell">
+                            <span class="deck-grid-icon">{f.icon_fn(allocator)}</span>
+                            <h3>{f.title}</h3>
+                            <p>{f.description}</p>
+                        </div>
+                    )}
+                </div>
+            </Slide>
+
+            <FeatureSlide n={7} id="syntax" />
+            <FeatureSlide n={8} id="hybrid" />
+
+            <Slide n={9}>
+                <Heading title="Control flow and components" />
+                <div class="feature-examples deck-examples deck-examples--pair">
+                    <home.CodeWindowTabs id="control-flow-tabs" name="control-flow" title="" tabs={control_tabs[0..]} video_url="" source={examples_source} />
+                    <home.CodeWindowTabs id="components-tabs" name="components" title="" tabs={component_tabs[0..]} video_url="" source={examples_source} />
+                </div>
+            </Slide>
+
+            <FeatureSlide n={10} id="routing" />
+
+            <Slide n={11}>
+                <Heading title="Pages, APIs, sockets and caching" />
+                <div class="feature-examples deck-examples deck-examples--pair">
+                    <home.CodeWindowTabs id="fs-routing-tabs" name="fs-routing" title="" tabs={fs_tabs[0..]} video_url="" source={examples_source} />
+                    <home.CodeWindow title="routes/api/route.zig" section="API Route" source={examples_source} code="" />
+                    <home.CodeWindow title="routes/ws/route.zig" section="WebSocket" source={examples_source} code="" />
+                    <home.CodeWindowTabs id="caching-tabs" name="caching" title="" tabs={caching_tabs[0..]} video_url="" source={examples_source} />
+                </div>
+            </Slide>
+
+            <Slide n={12}>
+                <Heading title="Batteries included" />
+                <div class="deck-grid deck-grid--compact">
+                    {for (builtins) |b| (
+                        <div class="deck-grid-cell">
+                            <span class="deck-grid-icon">{b.icon_fn(allocator)}</span>
+                            <h3><code>{b.name}</code></h3>
+                            <p>{b.description}</p>
+                        </div>
+                    )}
+                </div>
+            </Slide>
+
+            <Slide n={13} class="slide--flush">
+                <home.BenchmarksSection eyebrow="" title="Fast where it counts" subtitle=`Each framework runs in Docker, limited to 2 CPU cores and 2 GB RAM. <a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>Methodology →</a>` tabs={home.benchmark_tabs[0..]} run_url={bench.run.url} run_date={bench.run.date} />
+            </Slide>
+
+            <FeatureSlide n={14} id="deploy" />
+
+            <Slide n={15} class="slide--demo">
+                <Heading title="Try it in the Playground" />
+                <div class="deck-demo-tabs">
+                    {for (demos) |d| (
+                        <a class="deck-demo-tab" href=`/playground?t={d.id}#template={d.id}` target="deck-demo">{d.label}</a>
+                    )}
+                </div>
+                <iframe class="deck-demo-frame" name="deck-demo" src="/playground?t=app#template=app" title="Ziex Playground" loading="lazy"></iframe>
+            </Slide>
+
+            <FeatureSlide n={16} id="tooling" />
+
+            <Slide n={17}>
+                <Heading title="Where Ziex is going" />
+                <ol class="deck-roadmap">
+                    {for (chronological(allocator)) |r| (
+                        <li class=`is-{releaseStatus(r)}`>
+                            <span class="deck-roadmap-zig">Zig {r.minimum_zig_version}</span>
+                            <a href=`{zx.info.repository}/releases/tag/v{r.version}` target="_blank" rel="noopener noreferrer">v{r.version}</a>
+                            <span class="deck-roadmap-tag">{releaseStatus(r)}</span>
+                        </li>
+                    )}
+                    <li class="is-next">
+                        <span class="deck-roadmap-zig">Next</span>
+                        <a href=`{zx.info.repository}/milestones` target="_blank" rel="noopener noreferrer">v0.2.0</a>
+                        <span>Batteries included</span>
+                    </li>
+                    <li class="deck-roadmap-gap" aria-hidden="true"></li>
+                    <li class="is-next">
+                        <span class="deck-roadmap-zig">Stable</span>
+                        <a href=`{zx.info.repository}/milestone/6` target="_blank" rel="noopener noreferrer">v1.0.0</a>
+                        <span>Long-term support</span>
+                    </li>
+                </ol>
+            </Slide>
+
+            <Slide n={18}>
+                <Heading title="Thank you! Questions?" />
+                <div class="deck-start">
+                    <div class="hero-install">
+                        <VersionMeta />
+                        <InstallCLI show_init={true} />
+                    </div>
+                    <ul class="deck-links">
+                        {for (links, 0..) |l, i| (
+                            <li class="deck-link">
+                                <a href={l.href} class={if (i == 0) "btn btn-primary" else "btn btn-secondary"} target={if (l.href[0] == '/') "_self" else "_blank"} rel="noopener noreferrer">{if (l.icon_fn) |icon_fn| (<span class="deck-link-icon">{icon_fn(allocator)}</span>)}{l.label}</a>
+                                <span class="deck-link-path">{displayUrl(allocator, l.href)}</span>
+                            </li>
+                        )}
+                    </ul>
+                </div>
+            </Slide>
+
+            <div class="deck-hud" translate="no">
+                <button type="button" class="deck-hud-btn" data-deck="prev" aria-label="Previous slide">←</button>
+                <span class="deck-count">1 / 18</span>
+                <button type="button" class="deck-hud-btn" data-deck="next" aria-label="Next slide">→</button>
+                <button type="button" class="deck-hud-btn" data-deck="fullscreen" aria-label="Toggle fullscreen">⛶</button>
+            </div>
+            <div class="deck-progress"><span></span></div>
+
+            <DeckScripts @client />
+        </div>
+    );
+}
+
+const SlideProps = struct { n: u8, class: []const u8 = "", children: zx.Component };
+fn Slide(allocator: zx.Allocator, props: SlideProps) zx.Component {
+    return (
+        <section @allocator={allocator} class=`slide {props.class}` id={allocator.print("{d}", .{props.n}) catch unreachable}>
+            <div class="slide-inner">{props.children}</div>
+        </section>
+    );
+}
+
+fn Heading(allocator: zx.Allocator, props: struct { title: []const u8 }) zx.Component {
+    return (
+        <header @allocator={allocator} class="deck-heading">
+            <h2 class="section-title">{props.title}</h2>
+        </header>
+    );
+}
+
+// Drawn by the home canvas driver; scenes live in scenes.zig.
+fn SceneCanvas(allocator: zx.Allocator, props: struct { id: []const u8 }) zx.Component {
+    return (
+        <div @allocator={allocator} class="deck-scene" aria-hidden="true">
+            <canvas class="feature-canvas" data-feature={props.id}></canvas>
+        </div>
+    );
+}
+
+// One of the home page's feature panels, with its animated canvas or code.
+fn FeatureSlide(allocator: zx.Allocator, props: struct { n: u8, id: []const u8 }) zx.Component {
+    for (home.features) |f| {
+        if (!std.mem.eql(u8, f.id, props.id)) continue;
+        return (
+            <Slide @allocator={allocator} n={props.n}>
+                <home.FeaturePanel id={f.id} label={f.label} title={f.title} description={f.description} links={f.links} index={0} show_code={std.mem.eql(u8, f.id, "syntax")} code_source={examples_source} code_section="Control Flow: if" />
+            </Slide>
+        );
+    }
+    unreachable;
+}
+
+const Builtin = struct { name: []const u8, description: []const u8, icon_fn: *const fn (zx.Allocator) zx.Component };
+const builtins = [_]Builtin{
+    .{ .name = "zx.Db", .description = "SQLite, Postgres, MySQL and D1.", .icon_fn = icons.Database },
+    .{ .name = "zx.Kv", .description = "Key-value storage.", .icon_fn = icons.Layers },
+    .{ .name = "zx.Cache", .description = "Cache pages and components.", .icon_fn = icons.Lightning },
+    .{ .name = "zx.Bucket", .description = "File storage, S3 compatible.", .icon_fn = icons.Package },
+    .{ .name = "zx.Auth", .description = "OAuth and passkeys.", .icon_fn = icons.Shield },
+    .{ .name = "zx.Email", .description = "Send email.", .icon_fn = icons.Globe },
+    .{ .name = "zx.Ai", .description = "OpenAI and Anthropic.", .icon_fn = icons.Terminal },
+    .{ .name = "zx.Flag", .description = "Feature flags.", .icon_fn = icons.Flow },
+    .{ .name = "zx.Secrets", .description = "Environment and secrets.", .icon_fn = icons.PlugIcon },
+    .{ .name = "zx.Telemetry", .description = "Tracing and spans.", .icon_fn = icons.ChartIcon },
+};
+
+const Link = struct { label: []const u8, href: []const u8, icon_fn: ?*const fn (zx.Allocator) zx.Component = null };
+const links = [_]Link{
+    .{ .label = "Docs", .href = "/learn" },
+    .{ .label = "Playground", .href = "/playground" },
+    .{ .label = "Discord", .href = "/r/discord", .icon_fn = icons.Discord },
+    .{ .label = "GitHub", .href = zx.info.repository, .icon_fn = icons.GitHub },
+};
+
+// Readable on a recording: "ziex.dev/learn", "github.com/...".
+fn displayUrl(allocator: zx.Allocator, href: []const u8) []const u8 {
+    const full = if (href.len > 0 and href[0] == '/') allocator.print("{s}{s}", .{ zx.info.homepage, href }) catch href else href;
+    const scheme = std.mem.indexOf(u8, full, "://") orelse return full;
+    return std.mem.trimEnd(u8, full[scheme + 3 ..], "/");
+}
+
+const Release = @import("../components/version.zx").Versions.Release;
+
+// versions.zon lists newest first; the roadmap reads oldest to newest.
+fn chronological(allocator: zx.Allocator) []const Release {
+    const out = allocator.dupe(Release, versions.releases) catch return versions.releases;
+    std.mem.reverse(Release, out);
+    return out;
+}
+
+fn releaseStatus(r: Release) []const u8 {
+    if (std.mem.indexOf(u8, r.version, "-dev") != null) return "development";
+    return @tagName(r.status);
+}
+
+const Demo = struct { id: []const u8, label: []const u8 };
+const demos = [_]Demo{
+    .{ .id = "app", .label = "App" },
+    .{ .id = "client-events", .label = "Client events" },
+    .{ .id = "server-event", .label = "Server event" },
+    .{ .id = "server-action", .label = "Server action" },
+    .{ .id = "routing", .label = "Routing" },
+    .{ .id = "api", .label = "API route" },
+    .{ .id = "kv", .label = "KV" },
+};
+
+const examples_source = @embedFile("../examples/feature_examples.zx");
+
+const home = @import("../page.zx");
+const Examples = @import("../examples/feature_examples.zx");
+const InstallCLI = @import("../components/install_guide.zx").InstallCLI;
+const VersionMeta = @import("../components/version.zx").VersionMeta;
+pub const DeckScripts = @import("scripts.zx").DeckScripts;
+const icons = @import("../components/icons.zx");
+const bench = @import("../bench.zon");
+const versions = @import("../components/version.zx").versions;
+
+const std = @import("std");
+const zx = @import("zx");

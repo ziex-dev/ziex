@@ -11,17 +11,16 @@ base_url: []const u8,
 api_key: ?[]const u8 = null,
 
 pub const Env = enum {
-    OFREP_URL,
-    OFREP_API_KEY,
+    url,
+    api_key,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .url => "OFREP_URL",
+            .api_key => "OFREP_API_KEY",
+        };
     }
-};
-
-pub const env = struct {
-    pub const url = Env.OFREP_URL;
-    pub const api_key = Env.OFREP_API_KEY;
 };
 
 pub fn flag(o: *Ofrep) Flag {
@@ -46,7 +45,7 @@ fn resolve(userdata: ?*anyopaque, arena: std.mem.Allocator, key: []const u8, _: 
     return switch (res.status) {
         .ok => (try wire.parse(wire.Reply, arena, res.body)).resolution(),
         .not_found => error.FlagNotFound,
-        .bad_request => wire.errorCode((wire.parse(wire.Reply, arena, res.body) catch wire.Reply{}).errorCode orelse ""),
+        .bad_request => wire.errorCode((wire.parse(wire.Reply, arena, res.body) catch wire.Reply{}).error_code orelse ""),
         else => error.General,
     };
 }

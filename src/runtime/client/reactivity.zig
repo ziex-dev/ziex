@@ -254,7 +254,7 @@ pub fn StateInstance(comptime T: type) type {
 /// Collect a BoundStateEntry for every state belonging to `component_id`, in slot order.
 /// Used by ctx.bind(serverFn) to auto-bind all component states for server event round-trips.
 /// Returns an empty slice on SSR (state_store is not populated server-side).
-pub fn collectStateBoundEntries(
+pub fn collectBound(
     alloc: std.mem.Allocator,
     component_id: []const u8,
     state_count: u32,

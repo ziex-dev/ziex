@@ -8,7 +8,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn LoginForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn LoginForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const msg = ctx.state([]const u8, "Please log in");
     return (
         <form @allocator={ctx.allocator} action={ctx.bind(handleSubmit)}>
@@ -33,7 +33,7 @@ pub fn handleSubmit(data: LoginInput, sc: *zx.StateContext) void {
     zx.log.info("\n\nName: {s}\nID: {d}\nFile: {s}\n", .{ data.name, data.id, data.file });
 }
 
-pub fn EventForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn EventForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 1);
     return (
         <button @allocator={ctx.allocator} onclick={ctx.bind(onclick)}>

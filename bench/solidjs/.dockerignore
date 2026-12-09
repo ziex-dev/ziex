@@ -1,5 +1,4 @@
 Dockerfile
 .dockerignore
 node_modules
-.vinxi
 .output

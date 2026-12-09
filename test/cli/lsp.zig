@@ -645,3 +645,86 @@ test "markup tokens cover the Zig inside .zx markup" {
     const joined = try std.mem.join(arena, " ", seen.items);
     try testing.expectEqualStrings("allocator:variable for:keyword items:variable t:parameter t:variable t:variable", joined);
 }
+
+const mdzx_lsp = html.mdzx;
+const lsp_types = html.types;
+
+fn mdzxDoc(src: []const u8) !mdzx_lsp.Doc {
+    return .{ .source = src, .mapped = try lang.Markdown.transpileMapped(testing.allocator, src, .{}), .encoding = .@"utf-16" };
+}
+
+const mdzx_src =
+    \\---
+    \\name: []const u8,
+    \\---
+    \\
+    \\# Hi <b>{name}</b>
+    \\
+    \\<Card title={name} />
+    \\
+;
+
+test "mdzx > positions move between the source and its view" {
+    var doc = try mdzxDoc(mdzx_src);
+    defer doc.mapped.deinit(testing.allocator);
+    const src_pos = html.text.offsetToPosition(mdzx_src, std.mem.find(u8, mdzx_src, "title=").?, .@"utf-16");
+    const view_pos = doc.toViewPosition(src_pos).?;
+    const view_off = html.text.positionToOffset(doc.view(), view_pos, .@"utf-16");
+    try testing.expect(std.mem.startsWith(u8, doc.view()[view_off..], "title="));
+    try testing.expectEqual(src_pos, doc.toSourcePosition(view_pos).?);
+    // Prose has no view position.
+    try testing.expect(doc.toViewPosition(.{ .line = 4, .character = 2 }) == null);
+}
+
+test "mdzx > a field use in the body leads back to the field" {
+    var doc = try mdzxDoc(mdzx_src);
+    defer doc.mapped.deinit(testing.allocator);
+    const binding = std.mem.find(u8, doc.view(), "const name = self.name;").?;
+    const name_off = binding + "const ".len;
+    const r: lsp_types.Range = .{
+        .start = html.text.offsetToPosition(doc.view(), name_off, .@"utf-16"),
+        .end = html.text.offsetToPosition(doc.view(), name_off + 4, .@"utf-16"),
+    };
+    const field = mdzx_lsp.bindingField(&doc, r).?;
+    const field_off = html.text.positionToOffset(doc.view(), field, .@"utf-16");
+    try testing.expect(std.mem.startsWith(u8, doc.view()[field_off..], "name;"));
+}
+
+test "mdzx > ranges in generated code are dropped from results" {
+    var doc = try mdzxDoc(mdzx_src);
+    defer doc.mapped.deinit(testing.allocator);
+    const uri = "file:///p.mdzx";
+    const fm = std.mem.find(u8, doc.view(), "name: []").?;
+    const gen = std.mem.find(u8, doc.view(), "pub fn render").?;
+    const loc = struct {
+        fn at(d: *const mdzx_lsp.Doc, u: []const u8, off: usize) lsp_types.Location {
+            const p = html.text.offsetToPosition(d.view(), off, .@"utf-16");
+            return .{ .uri = u, .range = .{ .start = p, .end = p } };
+        }
+    };
+    const items = [_]lsp_types.Location{ loc.at(&doc, uri, fm), loc.at(&doc, uri, gen), loc.at(&doc, "file:///other.zig", gen) };
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const kept = try mdzx_lsp.keepMapped(arena_state.allocator(), &doc, uri, lsp_types.Location, &items, true);
+    try testing.expectEqual(@as(usize, 2), kept.len);
+    try testing.expectEqual(@as(u32, 1), kept[0].range.start.line);
+    try testing.expectEqualStrings("file:///other.zig", kept[1].uri);
+}
+
+test "mdzx > semantic tokens move to source lines" {
+    var doc = try mdzxDoc(mdzx_src);
+    defer doc.mapped.deinit(testing.allocator);
+    // One token on `title` in the view.
+    const off = std.mem.find(u8, doc.view(), "title=").?;
+    const p = html.text.offsetToPosition(doc.view(), off, .@"utf-16");
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const out = try mdzx_lsp.remapTokens(arena_state.allocator(), &doc, &.{ p.line, p.character, 5, 1, 0 });
+    try testing.expectEqualSlices(u32, &.{ 6, 6, 5, 1, 0 }, out);
+}
+
+test "mdzx > frontmatter content range" {
+    const fm = mdzx_lsp.frontmatterContent(mdzx_src).?;
+    try testing.expectEqualStrings("name: []const u8,\n", mdzx_src[fm.start..fm.end]);
+    try testing.expect(mdzx_lsp.frontmatterContent("# no frontmatter\n") == null);
+}

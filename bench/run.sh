@@ -283,8 +283,13 @@ for fw in "${FRAMEWORKS[@]}"; do
   CPU_PEAK_PID=$!
 
   # Run benchmark for this single framework
-  docker exec -t "$BENCH_CONTAINER" /bench/oha.sh --container --quiet "$fw" 2>&1 | \
-    awk 'NR>=4 && NR<=8 {print; fflush()}'
+  if ! docker exec -t "$BENCH_CONTAINER" /bench/oha.sh --container --quiet "$fw" 2>&1 | \
+    awk 'NR>=4 {print; fflush()}'; then
+    kill "$CPU_PEAK_PID" 2>/dev/null || true
+    docker compose stop "${FRAMEWORKS[@]}" > /dev/null 2>&1
+    echo "error: $fw failed response verification, aborting" >&2
+    exit 1
+  fi
   echo ""
 
   # Record CPU usage after benchmark
@@ -341,7 +346,8 @@ EOF
       --security-opt seccomp=unconfined ziex_bench-strace sh -c \
       'exec strace -c -f $(for p in /proc/[0-9]*; do p=${p#/proc/}; [ "$p" != $$ ] && echo -p $p; done)' > /dev/null
     sleep 1
-    docker exec "$BENCH_CONTAINER" oha --no-tui -n "$REQUESTS" -c "$CONCURRENCY" "http://$fw:3000/$ENDPOINT" > /dev/null 2>&1
+    # Same counter URLs the benchmark pass wrote (oha.sh)
+    docker exec "$BENCH_CONTAINER" oha --disable-compression --no-tui -n "$REQUESTS" -c "$CONCURRENCY" --urls-from-file "/tmp/${fw}_urls.txt" > /dev/null 2>&1
     docker kill --signal INT "$tracer" > /dev/null
     docker wait "$tracer" > /dev/null
     table=$(docker logs "$tracer" 2>&1 | grep -v '^strace: ')

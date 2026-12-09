@@ -6,6 +6,9 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
         </main>
     );
 }
+pub const options: zx.PageOptions = .{
+    .caching = .tag("2m"),
+};
 
 pub const Studio = studio_ui.Editor(Local).Studio;
 

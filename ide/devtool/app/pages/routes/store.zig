@@ -35,7 +35,7 @@ pub fn ensureFetched(_: std.mem.Allocator) void {
     const url = api.routesMetaUrl(allocator) orelse return;
     fetched = true;
     connection.markLoading();
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = allocator };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = allocator };
     client.fetchThen(.{ .url = url }, {}, onFetchText);
 }
 

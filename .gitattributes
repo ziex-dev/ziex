@@ -5,6 +5,7 @@
 # to native line endings on checkout
 *.zig text eol=lf
 *.zx text eol=lf linguist-language=Zig
+*.mdzx text eol=lf linguist-language=Markdown
 *.md text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf

@@ -11,7 +11,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn WebDemo(ctx: *zx.ComponentContext) zx.Component {
+pub fn WebDemo(ctx: *zx.ComponentContext(void)) zx.Component {
     return (
         <div @allocator={ctx.allocator} class="example-test">
             <section>

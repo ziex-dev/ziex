@@ -41,7 +41,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     );
 }
 
-fn Component(ctx: *zx.ComponentCtx(struct {
+fn Component(ctx: *zx.ComponentContext(struct {
     text: []const u8,
     name: []const u8,
 })) zx.Component {

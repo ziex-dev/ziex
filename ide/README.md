@@ -40,3 +40,6 @@ Notes:
 - `modules` and `import_extensions` come from your `build.zig`. Do not set them.
 - Diagnostics in `.zx` files come from `zx lsp` (ZX syntax plus Zig
   `ast-check`), so ZLS diagnostic options such as `warn_style` have no effect.
+- In `.mdzx` files, Zig features work in the frontmatter and in ZX elements;
+  markdown prose has none. Formatting formats the frontmatter only. Renaming a
+  field that the markdown body uses is not supported.

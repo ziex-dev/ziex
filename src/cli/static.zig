@@ -212,7 +212,7 @@ pub fn buildStatic(ctx: CommandContext, args: anytype) !void {
     };
 }
 
-const MAX_CONNECTION_RETRIES: u32 = 3_000;
+const max_connection_retries: u32 = 3_000;
 
 fn waitForServerRetry(
     io: std.Io,
@@ -232,14 +232,14 @@ fn waitForServerRetry(
         log.debug("Connection refused for {s} ({s}), retry {d}", .{ route_path, kind, n });
     }
 
-    if (n >= MAX_CONNECTION_RETRIES) {
+    if (n >= max_connection_retries) {
         log.err(
             "Export server never became reachable for {s} ({s}) after {d} retries",
             .{ route_path, kind, n },
         );
         return error.ExportServerUnavailable;
     }
-    std.Io.sleep(io, .fromMilliseconds(10), .awake) catch {};
+    io.sleep(.fromMilliseconds(10), .awake) catch {};
 }
 
 fn tryReapChild(child: *std.process.Child) ?std.process.Child.Term {

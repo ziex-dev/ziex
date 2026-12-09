@@ -34,7 +34,7 @@ pub const IdString = [17]u8;
 /// Formats an `id`. It carries its build, so this needs no `app` module.
 pub fn idString(handler_id: u64) IdString {
     var out: IdString = undefined;
-    _ = std.fmt.bufPrint(&out, "{x:0>8}-{x:0>8}", .{ handler_id >> 32, @as(u32, @truncate(handler_id)) }) catch unreachable;
+    _ = std.mem.print(&out, "{x:0>8}-{x:0>8}", .{ handler_id >> 32, @as(u32, @truncate(handler_id)) }) catch unreachable;
     return out;
 }
 
@@ -184,8 +184,8 @@ pub fn actionFn(comptime handler: anytype) ActionFn {
 
     if (params.len == 2) return &struct {
         fn w(ctx: *Action) void {
-            const sc = StateContext.init(ctx.arena, ctx._internal.inputs orelse &.{}) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            ctx.dispatch.states = sc;
             if (comptime arg == Action) h(ctx.*, sc) else h(ctx.data(arg), sc);
         }
     }.w;
@@ -197,8 +197,8 @@ pub fn actionFn(comptime handler: anytype) ActionFn {
     }.w;
     if (arg == *Action.Stateful) return &struct {
         fn w(ctx: *Action) void {
-            const sc = StateContext.init(ctx.arena, ctx._internal.inputs orelse &.{}) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = StateContext.init(ctx.arena, ctx.dispatch.inputs orelse &.{}) orelse return;
+            ctx.dispatch.states = sc;
             var sf = Action.Stateful{ .inner = ctx };
             h(&sf);
         }
@@ -223,8 +223,8 @@ pub fn eventFn(comptime handler: anytype) EventFn {
     }.w;
     return &struct {
         fn w(ctx: *Event) void {
-            const sc = StateContext.init(ctx.arena, ctx._internal.payload.states) orelse return;
-            ctx._internal.state_ctx = sc;
+            const sc = StateContext.init(ctx.arena, ctx.dispatch.payload.states) orelse return;
+            ctx.dispatch.states = sc;
             var sf = Event.Stateful{ .inner = ctx };
             h(&sf);
         }

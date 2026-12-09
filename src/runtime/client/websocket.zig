@@ -27,34 +27,34 @@ pub fn connect(client: *Client) Client.Error!void {
     } else return error.OutOfMemory;
 
     // JS splits this back into a list for `new WebSocket(url, protocols)`.
-    const protocols = try std.mem.join(client.allocator, ",", client._internal.protocols);
+    const protocols = try std.mem.join(client.allocator, ",", client.protocols);
     defer client.allocator.free(protocols);
 
     const id = next_id;
     next_id +%= 1;
     slot.* = .{ .id = id, .client = client };
-    client._internal.backend.id = id;
+    client.backend.id = id;
 
     ext.wsConnect(id, client.url.ptr, client.url.len, protocols.ptr, protocols.len);
 }
 
 pub fn send(client: *Client, message: Client.Message) Client.Error!void {
-    const id = client._internal.backend.id orelse return error.NotConnected;
+    const id = client.backend.id orelse return error.NotConnected;
     const data = message.bytes();
     ext.wsSend(id, data.ptr, data.len, message == .binary);
 }
 
 pub fn close(client: *Client, options: Client.CloseOptions) void {
-    const id = client._internal.backend.id orelse return;
+    const id = client.backend.id orelse return;
     const reason = options.reason orelse "";
     ext.wsClose(id, options.code orelse 1000, reason.ptr, reason.len);
 }
 
 /// Events JS still sends for this socket are dropped.
 pub fn deinit(client: *Client) void {
-    const id = client._internal.backend.id orelse return;
+    const id = client.backend.id orelse return;
     release(id);
-    client._internal.backend = .{};
+    client.backend = .{};
 }
 
 // Called from `__zx_cb`. Byte arguments were allocated by JS with the wasm allocator.
@@ -83,7 +83,7 @@ pub fn onClose(id: u64, code: u16, reason: []const u8, was_clean: bool) void {
     const client = find(id) orelse return;
     // Released first so `onclose` may reconnect.
     release(id);
-    client._internal.backend = .{};
+    client.backend = .{};
     client.emitClose(.{ .code = code, .reason = reason, .was_clean = was_clean });
 }
 

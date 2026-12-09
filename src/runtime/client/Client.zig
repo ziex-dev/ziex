@@ -96,10 +96,10 @@ pub const ComponentMeta = struct {
                     ctx.children = null;
 
                     // Reset hook slots for stable order across renders.
-                    if (@hasField(CtxType, "_internal")) {
-                        ctx._internal = .{
-                            .component_id = current_render_id,
-                            .state_idx = 0,
+                    if (@hasField(CtxType, "instance")) {
+                        ctx.instance = .{
+                            .id = current_render_id,
+                            .states = 0,
                         };
                     }
 
@@ -188,7 +188,7 @@ const Instance = struct {
     dirty: bool = false,
 };
 
-/// Active component during `render` (for ComponentCtx / ifpl subscriptions).
+/// Active component during `render` (for ComponentContext / ifpl subscriptions).
 var current_render_id: []const u8 = "";
 // Renders must not nest: a nested one flips the outer's arena and render globals.
 var rendering = false;
@@ -242,7 +242,7 @@ pub fn main() callconv(.c) void {
         zx.kv = kv_wasm.kv();
     }
     if (comptime app_opts.feat_sqlite_client) {
-        zx.db = zx.Db.Sqlite.open(zx.allocator, zx.Io.Web.io(), std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
+        zx.db = zx.Db.Sqlite.open(zx.allocator, zx.io.Web.io(), std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
             std.log.err("zx.db: {t}", .{err});
             break :blk zx.db;
         };
@@ -329,7 +329,7 @@ fn mountNew(self: *Client) void {
         const cmp = self.components[f.component];
         marker.claim();
         sync_mounts += 1;
-        const key = std.fmt.allocPrint(self.allocator, "{s}~{d}", .{ cmp.id, sync_mounts }) catch {
+        const key = self.allocator.print("{s}~{d}", .{ cmp.id, sync_mounts }) catch {
             marker.deinit(self.allocator);
             continue;
         };

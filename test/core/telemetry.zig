@@ -142,7 +142,7 @@ test "otlp > posts batches to <endpoint>/v1/traces" {
         }
     }.run, .{ &server, &got });
 
-    const endpoint = try std.fmt.allocPrint(t.allocator, "http://127.0.0.1:{d}/", .{server.socket.address.getPort()});
+    const endpoint = try t.allocator.print("http://127.0.0.1:{d}/", .{server.socket.address.getPort()});
     defer t.allocator.free(endpoint);
     // A long interval: deinit sends the batch.
     const otlp = try Telemetry.Otlp.init(t.allocator, t.io, .{

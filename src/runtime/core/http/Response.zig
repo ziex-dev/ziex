@@ -17,22 +17,22 @@ cookies: CookieJar = .{},
 /// Arena allocator for response-scoped allocations.
 arena: std.mem.Allocator,
 
-/// Internal backend transport carrier. All response writes delegate here.
-_internal: Transport.Facade = .{},
+/// Backend transport. All response writes delegate here.
+transport: Transport = .{},
 
 /// Sets the HTTP status code.
 pub fn setStatus(self: *const Response, stat: http.Status) void {
-    self._internal.http.resSetStatus(@backingInt(stat));
+    self.transport.resSetStatus(@backingInt(stat));
 }
 
 /// The HTTP status code set so far (200 unless changed).
-pub fn status(self: *const Response) u16 {
-    return self._internal.http.resGetStatus();
+pub fn status(self: *const Response) http.Status {
+    return @enumFromInt(self.transport.resGetStatus());
 }
 
 /// Sets the response body directly.
 pub fn text(self: *const Response, content: []const u8) void {
-    self._internal.http.resSetBody(content);
+    self.transport.resSetBody(content);
 }
 
 /// Sets the response body to a JSON string.
@@ -72,30 +72,30 @@ pub fn redirect(self: *const Response, location: []const u8, redirect_status: ?h
 
 /// Gets the response writer for streaming content.
 pub fn writer(self: *const Response) ?*std.Io.Writer {
-    return self._internal.http.resWriter();
+    return self.transport.resWriter();
 }
 
 /// Writes a chunk for chunked transfer encoding.
 pub fn write(self: *const Response, data: []const u8) !void {
-    try self._internal.http.resWrite(data);
+    try self.transport.resWrite(data);
 }
 
 /// Clears the response writer/buffer.
 pub fn clearWriter(self: *const Response) void {
-    self._internal.http.resClearWriter();
+    self.transport.resClearWriter();
 }
 
 /// The Headers interface of the Fetch API allows you to perform various actions on HTTP request and response headers.
 ///
 /// MDN: [Headers](https://developer.mozilla.org/en-US/docs/Web/API/Headers)
 pub const Headers = struct {
-    _internal: Transport.Facade = .{},
+    transport: Transport = .{},
 
     /// Returns the values of a header with the given name.
     ///
     /// MDN: [Headers.get](https://developer.mozilla.org/en-US/docs/Web/API/Headers/get)
     pub fn get(self: *const Headers, name: []const u8) ?[]const u8 {
-        return self._internal.http.resHeaderGet(name);
+        return self.transport.resHeaderGet(name);
     }
 
     /// Sets a new value for an existing header inside a Headers object,
@@ -103,7 +103,7 @@ pub const Headers = struct {
     ///
     /// MDN: [Headers.set](https://developer.mozilla.org/en-US/docs/Web/API/Headers/set)
     pub fn set(self: *const Headers, name: []const u8, value: []const u8) void {
-        self._internal.http.resHeaderSet(name, value);
+        self.transport.resHeaderSet(name, value);
     }
 
     /// Appends a new value onto an existing header inside a Headers object,
@@ -111,20 +111,20 @@ pub const Headers = struct {
     ///
     /// MDN: [Headers.append](https://developer.mozilla.org/en-US/docs/Web/API/Headers/append)
     pub fn append(self: *const Headers, name: []const u8, value: []const u8) void {
-        self._internal.http.resHeaderAppend(name, value);
+        self.transport.resHeaderAppend(name, value);
     }
 };
 
 /// Sets and deletes cookies on the response.
 pub const CookieJar = struct {
-    _internal: Transport.Facade = .{},
+    transport: Transport = .{},
 
     /// Sets a cookie on the response.
     ///
     /// MDN: [Cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies)
     pub fn set(self: *const CookieJar, name: []const u8, value: []const u8, options: ?CookieOptions) void {
         const opts = options orelse CookieOptions{};
-        self._internal.http.resSetCookie(name, value, opts) catch {};
+        self.transport.resSetCookie(name, value, opts) catch {};
     }
 
     /// Deletes a cookie by setting it with an expired max-age.
@@ -137,15 +137,15 @@ pub const CookieJar = struct {
 
 pub const Init = struct {
     arena: std.mem.Allocator,
-    http: Transport = .{},
+    transport: Transport = .{},
 };
 
 pub fn init(opts: Init) Response {
     return .{
         .arena = opts.arena,
-        ._internal = .{ .http = opts.http },
-        .headers = .{ ._internal = .{ .http = opts.http } },
-        .cookies = .{ ._internal = .{ .http = opts.http } },
+        .transport = opts.transport,
+        .headers = .{ .transport = opts.transport },
+        .cookies = .{ .transport = opts.transport },
     };
 }
 

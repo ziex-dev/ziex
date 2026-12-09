@@ -9,11 +9,12 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
             </style>
             <Ide @client />
             <script type="module" src={"/assets/playground/editor.js?v=" ++ assets.zx_version}></script>
+            <script type="module" src={"/assets/playground/preview.js?v=" ++ assets.zx_version}></script>
         </div>
     );
 }
 
-pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
+pub fn Ide(ctx: *zx.ComponentContext(void)) zx.Component {
     if (zx.platform.role == .client) startOnce();
     // Until the client knows which files to show (persisted, shared or default), render
     // only what every visit has, so the page doesn't flash the default template.
@@ -133,6 +134,13 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                                     </span>
                                     <input type="checkbox" checked={model.settings.run_on_save} onchange={ctx.bind(onRunOnSave)} />
                                 </label>
+                                <label class="pg-settings-row">
+                                    <span class="pg-settings-label">
+                                        Show transpiled Zig
+                                        <small>Add a Zig button to the preview for the open .zx file</small>
+                                    </span>
+                                    <input type="checkbox" checked={model.settings.show_zig} onchange={ctx.bind(onShowZig)} />
+                                </label>
                                 <div class="pg-settings-actions">
                                     <button type="button" class="pg-settings-action" onclick={ctx.bind(onResetTemplate)}>Reset template</button>
                                     <button type="button" class="pg-settings-action pg-settings-action--danger" onclick={ctx.bind(onClearCache)}>Clear compiler cache</button>
@@ -155,8 +163,19 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                                         onclick={ctx.bind(onTemplateMenu)}
                                     >{templateLabel()}</button>
                                     {if (model.menu == .templates) (
-                                        <div class="pg-template-list" role="listbox" aria-label="Templates">
-                                            {for (templatesFor(model.mode)) |t| (
+                                        <div class="pg-template-list" role="listbox" aria-label="Projects and templates">
+                                            <button type="button" class="pg-template-option pg-template-new" onclick={ctx.bind(onNewProject)}>New project…</button>
+                                            {for (userProjects()) |id| (
+                                                <button
+                                                    type="button"
+                                                    role="option"
+                                                    class="pg-template-option"
+                                                    aria-selected={if (std.mem.eql(u8, id, model.template)) "true" else "false"}
+                                                    value={id}
+                                                    onclick={ctx.bind(onTemplate)}
+                                                >{id}</button>
+                                            )}
+                                            {for (templateList()) |t| (
                                                 <button
                                                     type="button"
                                                     role="option"
@@ -183,14 +202,6 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                             <span class="pg-editor-status-msg" role="status">{model.message}</span>
                         </div>
                         <div class="pg-editor-status-right">
-                            <button
-                                type="button"
-                                class="pg-app-toggle"
-                                aria-pressed={if (model.mode == .app) "true" else "false"}
-                                title="App mode: a full app with server rendering and client hydration"
-                                aria-label="App mode"
-                                onclick={ctx.bind(onToggleApp)}
-                            >App</button>
                             <button
                                 type="button"
                                 class="pg-editor-status-btn"
@@ -221,45 +232,51 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
 
                 <div class="pg-preview" id="pg-preview">
                     <div class="pg-browser">
-                        {if (model.mode == .app) (
-                            <div class="pg-browser-toolbar">
-                                {if (model.http) (
-                                    <select class="pg-http-method" aria-label="Method" onchange={ctx.bind(onMethod)}>
-                                        {for (methods) |m| (<option value={m} selected={std.mem.eql(u8, m, model.method)}>{m}</option>)}
-                                    </select>
-                                ) else (
-                                    <div class="pg-browser-nav">
-                                        <button class="pg-browser-nav-btn" type="button" aria-label="Back" disabled={model.history_at == 0 or model.running} onclick={ctx.bind(onBack)}>◀</button>
-                                        <button class="pg-browser-nav-btn" type="button" aria-label="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={ctx.bind(onForward)}>▶</button>
-                                    </div>
-                                )}
-                                <form class="pg-browser-url" onsubmit={ctx.bind(onUrlSubmit)}>
-                                    <span class="pg-browser-url-lock" aria-hidden="true"></span>
-                                    <input
-                                        class="pg-browser-url-text"
-                                        type="text"
-                                        id="pg-url"
-                                        value={currentPath()}
-                                        spellcheck="false"
-                                        autocomplete="off"
-                                        aria-label="Preview URL"
-                                    />
-                                </form>
-                                {if (model.http) (
-                                    <button class="pg-http-send" type="button" disabled={!model.ready or model.running} onclick={ctx.bind(onRun)}>Send</button>
-                                ) else (
-                                    <button class="pg-browser-refresh-btn" type="button" aria-label="Refresh" disabled={!model.ready or model.running} onclick={ctx.bind(onRefresh)}>⟳</button>
-                                )}
+                        <div class="pg-browser-toolbar">
+                            {if (model.http) (
+                                <select class="pg-http-method" aria-label="Method" onchange={ctx.bind(onMethod)}>
+                                    {for (methods) |m| (<option value={m} selected={std.mem.eql(u8, m, model.method)}>{m}</option>)}
+                                </select>
+                            ) else (
+                                <div class="pg-browser-nav">
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Back" title="Back" disabled={model.history_at == 0 or model.running} onclick={ctx.bind(onBack)}><BackIcon /></button>
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Forward" title="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={ctx.bind(onForward)}><ForwardIcon /></button>
+                                    <button class="pg-browser-nav-btn" type="button" aria-label="Reload" title="Reload" disabled={!model.ready or model.running} onclick={ctx.bind(onRefresh)}><ReloadIcon /></button>
+                                </div>
+                            )}
+                            <form class="pg-browser-url" onsubmit={ctx.bind(onUrlSubmit)}>
+                                <span class="pg-browser-url-lock" aria-hidden="true"></span>
+                                <input
+                                    class="pg-browser-url-text"
+                                    type="text"
+                                    id="pg-url"
+                                    value={currentPath()}
+                                    spellcheck="false"
+                                    autocomplete="off"
+                                    aria-label="Preview URL"
+                                />
+                            </form>
+                            {if (model.http) (
+                                <button class="pg-http-send" type="button" disabled={!model.ready or model.running} onclick={ctx.bind(onRun)}>Send</button>
+                            )}
+                            <button
+                                class="pg-http-toggle"
+                                type="button"
+                                aria-pressed={if (model.http) "true" else "false"}
+                                title="HTTP mode: send any method, headers and body, and see the raw response"
+                                onclick={ctx.bind(onToggleHttp)}
+                            >HTTP</button>
+                            {if (model.settings.show_zig) (
                                 <button
                                     class="pg-http-toggle"
                                     type="button"
-                                    aria-pressed={if (model.http) "true" else "false"}
-                                    title="HTTP mode: send any method, headers and body, and see the raw response"
-                                    onclick={ctx.bind(onToggleHttp)}
-                                >HTTP</button>
-                            </div>
-                        )}
-                        {if (model.mode == .app and model.http) (
+                                    aria-pressed={if (model.zig_view) "true" else "false"}
+                                    title="Show the Zig the open .zx file transpiles to"
+                                    onclick={ctx.bind(onToggleZigView)}
+                                >Zig</button>
+                            )}
+                        </div>
+                        {if (model.http) (
                             <div class="pg-http-request">
                                 <textarea class="pg-http-field" placeholder="Headers, one per line: Name: value" spellcheck="false" oninput={ctx.bind(onRequestHeaders)}>{model.request_headers}</textarea>
                                 <textarea class="pg-http-field" placeholder="Body" spellcheck="false" oninput={ctx.bind(onRequestBody)}>{model.request_body}</textarea>
@@ -267,7 +284,7 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                         )}
                         <div class="pg-browser-viewport">
                             {switch (model.preview.kind) {
-                                .html => (<iframe key={model.run_id} class="pg-frame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms" srcdoc={model.preview.body} onload={ctx.bind(onFrameLoad)}></iframe>),
+                                .html => (<iframe key={model.run_id} class="pg-frame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms" srcdoc={model.preview.body}></iframe>),
                                 .text => (
                                     <div class="pg-browser-response">
                                         <div class="pg-browser-response-head">{responseHead(ctx.allocator)}</div>
@@ -281,6 +298,12 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                                     </div>
                                 ),
                             }}
+                            // Over the preview, so the app keeps its state meanwhile.
+                            {if (zigVisible() and model.zig_state == .code) (
+                                <div class="pg-browser-zig" id="pg-zig" aria-label="Transpiled Zig"></div>
+                            ) else if (zigVisible()) (
+                                <pre class={if (model.zig_state == .failed) "pg-browser-zig pg-browser-zig-message is-error" else "pg-browser-zig pg-browser-zig-message"}>{if (model.zig.len > 0) model.zig else "Transpiling…"}</pre>
+                            )}
                         </div>
                     </div>
 
@@ -288,10 +311,10 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                         <div class="pg-hsplitter" aria-hidden="true" onpointerdown={ctx.bind(onPanelResizeStart)} onpointermove={ctx.bind(onPanelResize)} onpointerup={ctx.bind(onPanelResizeEnd)}></div>
                     )}
                     <div class={if (model.panel_open) "pg-terminal" else "pg-terminal collapsed"} id="pg-terminal" style={panelStyle(ctx.allocator)}>
-                        <div class="pg-terminal-header" title="Show/Hide output" onclick={ctx.bind(onTogglePanel)}>
-                            <div class="pg-terminal-title" role="tablist" aria-label="Panel">
+                        <div class="pg-terminal-header" title="Show/Hide terminal" onclick={ctx.bind(onTogglePanel)}>
+                            <div class="pg-terminal-title">
                                 <span class={if (model.failed) "pg-terminal-title-dot is-error" else "pg-terminal-title-dot"}></span>
-                                <span class="pg-panel-tab pg-panel-tab--active" role="tab" aria-selected="true">Output</span>
+                                <span class="pg-panel-tab pg-panel-tab--active">Terminal</span>
                             </div>
                             <div class="pg-terminal-actions">
                                 <button type="button" class="pg-terminal-action-btn" aria-label="Toggle panel" title="Show/Hide">{if (model.panel_open) "▼" else "▲"}</button>
@@ -299,7 +322,7 @@ pub fn Ide(ctx: *zx.ComponentContext) zx.Component {
                             </div>
                         </div>
                         {if (model.panel_open) (
-                            <pre role="log" aria-label="Output" class={if (model.failed) "pg-terminal-body is-error" else "pg-terminal-body"}>{if (model.log.len > 0) model.log else "Build progress and program output appear here."}</pre>
+                            <pre role="log" aria-label="Terminal" class="pg-terminal-body pg-terminal-text">{for (terminalSpans(ctx.allocator)) |span| (<span class={span.class}>{span.text}</span>)}</pre>
                         )}
                     </div>
                 </div>
@@ -313,6 +336,30 @@ fn FormatIcon(allocator: zx.Allocator) zx.Component {
         <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
             <path d="M3 4.75A.75.75 0 0 1 3.75 4h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 4.75ZM3 9.75A.75.75 0 0 1 3.75 9h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 3 9.75ZM3 14.75a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1-.75-.75Z"/>
             <path d="M15.28 9.22a.75.75 0 0 1 1.06 0l2.22 2.22a.75.75 0 1 1-1.06 1.06l-.94-.94V16.5a.75.75 0 0 1-1.5 0v-4.94l-.94.94a.75.75 0 1 1-1.06-1.06l2.22-2.22Z"/>
+        </svg>
+    );
+}
+
+fn BackIcon(allocator: zx.Allocator) zx.Component {
+    return (
+        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5" /><path d="m12 19-7-7 7-7" />
+        </svg>
+    );
+}
+
+fn ForwardIcon(allocator: zx.Allocator) zx.Component {
+    return (
+        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+        </svg>
+    );
+}
+
+fn ReloadIcon(allocator: zx.Allocator) zx.Component {
+    return (
+        <svg @allocator={allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
         </svg>
     );
 }
@@ -351,9 +398,8 @@ const tools = zx.worker(Tools);
 const store = zx.worker(Store);
 const tpl = @import("templates.zig");
 const File = tpl.File;
-const Mode = tpl.Mode;
 const Template = tpl.Template;
-const Preview = @import("worker.zig").Preview;
+const Preview = Store.Preview;
 
 const gpa = zx.allocator;
 
@@ -361,8 +407,7 @@ const gpa = zx.allocator;
 const Model = struct {
     files: std.ArrayList(File) = .empty,
     active: usize = 0,
-    mode: Mode = .playground,
-    template: []const u8 = "playground",
+    template: []const u8 = tpl.default_id,
     templates: []const Template = &.{},
     ready: bool = false,
     running: bool = false,
@@ -373,10 +418,19 @@ const Model = struct {
     panel_open: bool = false,
     menu: enum { none, templates } = .none,
     panel_height: u32 = 200,
+    /// The preview shows the open file's transpiled Zig (with `settings.show_zig`).
+    zig_view: bool = false,
+    /// Transpiled Zig of the active file (or why there's none), owned by `gpa`.
+    zig: []const u8 = "",
+    zig_state: enum { message, code, failed } = .message,
+    /// The `.zx` file `zig` came from.
+    zig_source: []const u8 = "",
     settings: Store.Settings = .{},
     settings_open: bool = false,
     // A project opened from a share link is saved; it's listed with the templates.
     has_shared: bool = false,
+    /// Ids of saved projects: templates opened before, `shared`, and ones the user named.
+    projects: std.ArrayList([]const u8) = .empty,
     preview_owned: bool = false,
     editor_mounted: bool = false,
     /// Set once the files to show are known (persisted, shared or the default).
@@ -399,40 +453,32 @@ const Model = struct {
 
 var model: Model = .{};
 
+
 /// Until the worker sends the list, the select shows the default template.
-const fallback_templates = [_]Template{.{ .id = "playground", .label = "Playground", .mode = .playground, .files = &tpl.default_files }};
+const fallback_templates = [_]Template{.{ .id = tpl.default_id, .label = "App", .files = &tpl.default_files }};
 
-var mode_templates: [64]Template = undefined;
-
-fn templatesFor(mode: Mode) []const Template {
-    if (model.templates.len == 0) return &fallback_templates;
-    var n: usize = 0;
-    for (model.templates) |t| if (t.mode == mode and n < mode_templates.len) {
-        mode_templates[n] = t;
-        n += 1;
-    };
-    return mode_templates[0..n];
+fn templateList() []const Template {
+    return if (model.templates.len == 0) &fallback_templates else model.templates;
 }
 
 fn refresh() void {
     zx.client.rerender();
 }
 
-fn setFiles(files: []const File, mode: Mode, template: []const u8) void {
+fn setFiles(files: []const File, template: []const u8) void {
     for (model.files.items) |f| {
         gpa.free(f.name);
         gpa.free(f.content);
     }
     model.files.clearRetainingCapacity();
     for (files) |f| {
-        if (std.mem.eql(u8, f.name, tpl.sharedMain(mode).name)) continue;
+        if (std.mem.eql(u8, f.name, tpl.app_main.name)) continue;
         model.files.append(gpa, .{
             .name = gpa.dupe(u8, f.name) catch continue,
             .content = gpa.dupe(u8, f.content) catch continue,
         }) catch {};
     }
     if (model.files.items.len == 0) model.files.append(gpa, .{ .name = gpa.dupe(u8, "Playground.zx") catch "", .content = gpa.dupe(u8, "") catch "" }) catch {};
-    model.mode = mode;
     model.template = template;
     model.active = firstEditable(model.files.items);
     // A fresh session; `restore` puts a saved one back.
@@ -451,20 +497,22 @@ fn setFiles(files: []const File, mode: Mode, template: []const u8) void {
 
 /// The first `.zx` page, so the editor opens on something worth editing.
 fn firstEditable(files: []const File) usize {
+    // A project from before apps: its own code, not the page that renders it.
+    for (files, 0..) |f, i| if (std.mem.endsWith(u8, f.name, "/Playground.zx")) return i;
     for (files, 0..) |f, i| if (std.mem.endsWith(u8, f.name, "page.zx")) return i;
     for (files, 0..) |f, i| if (std.mem.endsWith(u8, f.name, ".zx")) return i;
     return 0;
 }
 
 fn ensureFiles() void {
-    if (model.files.items.len == 0) setFiles(&tpl.default_files, .playground, "playground");
+    if (model.files.items.len == 0) setFiles(&tpl.default_files, tpl.default_id);
 }
 
 // Status messages clear themselves after a few seconds.
 var message_timer: ?std.Io.Future(void) = null;
 
 fn setMessage(msg: []const u8) void {
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&message_timer, io);
     model.message = msg;
     if (msg.len > 0) message_timer = io.concurrent(clearMessageLater, .{io}) catch null;
@@ -497,7 +545,7 @@ fn startOnce() void {
 }
 
 fn start(_: []const js.Value) void {
-    const io = zx.Io.default();
+    const io = zx.io.default();
     // Compilers download while the saved state and templates load.
     var warming: ?std.Io.Future(void) = io.concurrent(warm, .{}) catch null;
     var templates = io.async(fetchTemplates, .{});
@@ -509,17 +557,21 @@ fn start(_: []const js.Value) void {
     };
     if (saved) |s| {
         model.settings = s.settings;
-        for (s.projects) |id| if (std.mem.eql(u8, id, shared_id)) {
-            model.has_shared = true;
-        };
+        for (s.projects) |id| {
+            if (std.mem.eql(u8, id, shared_id)) model.has_shared = true;
+            model.projects.append(gpa, id) catch {};
+        }
     }
 
     var rerun = false;
-    if (sharedFromHash()) |data| {
+    const linked = hashValue("#template=");
+    if (linked != null) {
+        clearHash();
+    } else if (sharedFromHash()) |data| {
         clearHash();
         // A project of its own, so the one open before stays as it was.
         if (store.openShare(gpa, data)) |files| {
-            setFiles(files, modeOf(files), shared_id);
+            setFiles(files, shared_id);
             model.has_shared = true;
             saveStructure();
             rerun = true;
@@ -530,9 +582,17 @@ fn start(_: []const js.Value) void {
     showFiles();
 
     model.templates = templates.await(io) catch &.{};
+    // Opened like a share, so the saved project of the same template stays as it was.
+    if (linked) |id| if (findTemplate(id)) |t| {
+        setFiles(t.files, shared_id);
+        model.has_shared = true;
+        saveStructure();
+        rerun = true;
+    } else setMessage("Couldn't find that template");
     model.ready = true;
     refresh();
     mountEditor();
+    transpileSoon(0);
     showResponse();
     const doc = web.document();
     defer doc.deinit();
@@ -542,6 +602,7 @@ fn start(_: []const js.Value) void {
     defer win.deinit();
     win.addEventListener("pagehide", .fromFn(onHide, .{}), null);
     win.addEventListener("beforeunload", .fromFn(onBeforeUnload, .{}), null);
+    connectPreview();
 
     if (warming) |*w| w.await(io) else warm();
     if (rerun) run(currentPath());
@@ -561,7 +622,7 @@ fn workerFailed(err: anyerror) void {
 }
 
 fn fetchTemplates() ![]const Template {
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = gpa };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = gpa };
     const res = try client.fetch(.{ .url = "/templates.json?v=" ++ assets.zx_version });
     if (@backingInt(res.status) != 200) return error.TemplatesUnavailable;
     // Templates live as long as the page, so `res` is never freed.
@@ -575,16 +636,15 @@ fn showFiles() void {
     showActive();
 }
 
-fn modeOf(files: []const File) Mode {
-    for (files) |f| if (std.mem.startsWith(u8, f.name, "app/")) return .app;
-    return .playground;
+fn sharedFromHash() ?[]const u8 {
+    return hashValue("#data=");
 }
 
-fn sharedFromHash() ?[]const u8 {
+// The value after `prefix` (`#data=`, `#template=`) in the URL hash.
+fn hashValue(comptime prefix: []const u8) ?[]const u8 {
     const loc = web.window().location();
     defer loc.deinit();
     const hash = loc.hash(gpa) catch return null;
-    const prefix = "#data=";
     if (!std.mem.startsWith(u8, hash, prefix) or hash.len == prefix.len) return null;
     return hash[prefix.len..];
 }
@@ -602,7 +662,7 @@ const shared_id = "shared";
 // Returns whether the preview has to be built again.
 fn restore(id: []const u8, project: Store.Project) bool {
     const s = project.session;
-    setFiles(project.files, s.mode, id);
+    setFiles(project.files, id);
     for (model.files.items, 0..) |f, i| if (std.mem.eql(u8, f.name, s.active)) {
         model.active = i;
     };
@@ -621,7 +681,7 @@ fn restore(id: []const u8, project: Store.Project) bool {
     }
     // App previews load their client wasm from a blob URL that died with the last page;
     // the saved build in `zig-out` makes running again quick.
-    if (s.mode == .app and s.preview.kind == .html) return true;
+    if (s.preview.kind == .html) return true;
     model.preview = s.preview;
     model.preview_owned = true;
     model.run_id +%= 1;
@@ -643,7 +703,7 @@ fn openProject(id: []const u8) void {
         }
     }
     const t = findTemplate(id) orelse return setMessage("That project isn't saved anymore");
-    setFiles(t.files, t.mode, t.id);
+    setFiles(t.files, t.id);
     saveStructure();
 }
 
@@ -687,7 +747,7 @@ fn saveStructure() void {
 
 fn saveFilesSoon(delay_ms: u32) void {
     if (!persisting()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&files_timer, io);
     files_pending = true;
     files_timer = io.concurrent(saveFilesLater, .{ io, delay_ms }) catch {
@@ -717,7 +777,7 @@ fn saveFilesNow() void {
 
 fn saveSessionSoon() void {
     if (!persisting()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&session_timer, io);
     session_pending = true;
     session_timer = io.concurrent(saveSessionLater, .{io}) catch {
@@ -739,7 +799,6 @@ fn saveSessionNow() void {
     var preview = model.preview;
     preview.log = "";
     store.saveSession(gpa, model.template, .{
-        .mode = model.mode,
         .active = if (model.active < files.len) files[model.active].name else "",
         .http = model.http,
         .method = model.method,
@@ -768,7 +827,7 @@ fn saveFailed(err: anyerror) void {
 // Writes what's waiting (a timer, or edits with auto save off) before the project changes.
 fn flushNow() void {
     if (!persisting()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&files_timer, io);
     stop(&session_timer, io);
     if (files_pending or anyDirty()) saveFilesNow();
@@ -779,7 +838,7 @@ fn flushNow() void {
 // page is gone by then.
 fn onHide(_: []const js.Value) void {
     if (!persisting()) return;
-    const io = zx.Io.default();
+    const io = zx.io.default();
     stop(&files_timer, io);
     stop(&session_timer, io);
     var files: ?std.Io.Future(void) = null;
@@ -804,18 +863,19 @@ fn onSettings(_: *zx.client.Event.Stateful) void {
     refresh();
 }
 
-fn onPersist(_: *zx.client.Event.Stateful) void {
+fn onPersist(ev: *zx.client.Event.Stateful) void {
     model.settings.persist = !model.settings.persist;
     refresh();
     saveSettings();
     if (model.settings.persist) return saveStructure();
-    const io = zx.Io.default();
+    const io = ev.io();
     stop(&files_timer, io);
     stop(&session_timer, io);
     files_pending = false;
     session_pending = false;
     for (model.files.items) |*f| f.dirty = false;
     model.has_shared = std.mem.eql(u8, model.template, shared_id);
+    model.projects.clearRetainingCapacity();
     store.clear(gpa) catch {};
     refresh();
 }
@@ -846,6 +906,15 @@ fn onRunOnSave(_: *zx.client.Event.Stateful) void {
     saveSettings();
 }
 
+fn onShowZig(_: *zx.client.Event.Stateful) void {
+    model.settings.show_zig = !model.settings.show_zig;
+    model.zig_view = model.settings.show_zig;
+    refresh();
+    showZig();
+    saveSettings();
+    transpileSoon(0);
+}
+
 fn onEditorSave(_: []const js.Value) void {
     save();
 }
@@ -854,7 +923,7 @@ fn save() void {
     if (!model.ready) return;
     const formatted = !model.settings.format_on_save or format(.on_save);
     if (persisting()) {
-        stop(&files_timer, zx.Io.default());
+        stop(&files_timer, zx.io.default());
         saveFilesNow();
         if (!anyDirty()) setMessage(if (formatted) "Saved" else "Saved without formatting");
     } else if (!model.settings.run_on_save) setMessage("Persistent mode is off");
@@ -911,6 +980,7 @@ fn showActive() void {
     const f = model.list()[model.active];
     api.call(void, "open", .{ f.name, f.content, f.readonly }) catch {};
     revealActiveTab();
+    transpileSoon(0);
 }
 
 /// A vertical wheel scrolls the tab bar sideways.
@@ -974,6 +1044,7 @@ fn onEditorChange(args: []const js.Value) void {
         gpa.free(f.content);
         f.content = text;
         markDirty(f);
+        transpileSoon(400);
         return;
     };
     gpa.free(text);
@@ -1047,7 +1118,7 @@ fn onTab(e: *zx.client.Event.Stateful) void {
 }
 
 fn onAddFile(_: *zx.client.Event.Stateful) void {
-    const name_raw = (web.window().prompt(gpa, "New file name", if (model.mode == .app) "app/pages/about/page.zx" else "Component.zx") catch null) orelse return;
+    const name_raw = (web.window().prompt(gpa, "New file name", "app/pages/about/page.zx") catch null) orelse return;
     const name = std.mem.trim(u8, name_raw, &std.ascii.whitespace);
     if (!validName(name)) return;
     for (model.files.items, 0..) |f, i| if (std.mem.eql(u8, f.name, name)) {
@@ -1179,8 +1250,63 @@ fn onTemplateMenu(_: *zx.client.Event.Stateful) void {
 
 fn templateLabel() []const u8 {
     if (std.mem.eql(u8, model.template, shared_id)) return "Shared link";
-    for (templatesFor(model.mode)) |t| if (std.mem.eql(u8, t.id, model.template)) return t.label;
-    return if (model.mode == .app) "Custom app" else "Custom";
+    for (templateList()) |t| if (std.mem.eql(u8, t.id, model.template)) return t.label;
+    // A project the user named is labeled with its name.
+    return model.template;
+}
+
+var user_projects: std.ArrayList([]const u8) = .empty;
+
+// Saved projects that aren't a template's or the shared link's: the ones the user named.
+fn userProjects() []const []const u8 {
+    user_projects.clearRetainingCapacity();
+    for (model.projects.items) |id| {
+        if (std.mem.eql(u8, id, shared_id) or findTemplate(id) != null) continue;
+        user_projects.append(gpa, id) catch break;
+    }
+    return user_projects.items;
+}
+
+// A named project, started from the default template.
+fn onNewProject(_: *zx.client.Event.Stateful) void {
+    model.menu = .none;
+    refresh();
+    const raw = (web.window().prompt(gpa, "Project name", "my-app") catch null) orelse return;
+    defer gpa.free(raw);
+    const id = projectSlug(raw) orelse return setMessage("Use letters, digits, - or _ in the name");
+    if (std.mem.eql(u8, id, shared_id) or findTemplate(id) != null) {
+        gpa.free(id);
+        return setMessage("That name is taken by a template");
+    }
+    for (model.projects.items) |p| if (std.mem.eql(u8, p, id)) {
+        gpa.free(id);
+        return openProject(p);
+    };
+    flushNow();
+    model.projects.append(gpa, id) catch {};
+    const t = findTemplate(tpl.default_id) orelse return;
+    setFiles(t.files, id);
+    saveStructure();
+}
+
+// `My App` -> `my-app`; null when nothing usable is left.
+fn projectSlug(raw: []const u8) ?[]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (std.mem.trim(u8, raw, &std.ascii.whitespace)) |c| {
+        const ch = std.ascii.toLower(c);
+        if (std.ascii.isAlphanumeric(ch) or ch == '-' or ch == '_') {
+            out.append(gpa, ch) catch return null;
+        } else if (ch == ' ' and out.items.len > 0 and out.items[out.items.len - 1] != '-') {
+            out.append(gpa, '-') catch return null;
+        }
+    }
+    const trimmed_len = std.mem.trimEnd(u8, out.items, "-").len;
+    if (trimmed_len == 0) {
+        out.deinit(gpa);
+        return null;
+    }
+    out.shrinkRetainingCapacity(trimmed_len);
+    return out.toOwnedSlice(gpa) catch null;
 }
 
 fn onDocumentClick(args: []const js.Value) void {
@@ -1200,19 +1326,11 @@ fn onDocumentClick(args: []const js.Value) void {
     refresh();
 }
 
-fn onToggleApp(_: *zx.client.Event.Stateful) void {
-    if (!model.ready) return;
-    const next: Mode = if (model.mode == .app) .playground else .app;
-    for (model.templates) |t| if (t.mode == next) {
-        openProject(t.id);
-        return;
-    };
-}
-
-// Back to the template's files, with a fresh session.
+// Back to the template's files; a named project goes back to the default template's.
 fn onResetTemplate(_: *zx.client.Event.Stateful) void {
-    const t = findTemplate(model.template) orelse return setMessage("A shared link has no template to reset to");
-    setFiles(t.files, t.mode, t.id);
+    if (std.mem.eql(u8, model.template, shared_id)) return setMessage("A shared link has no template to reset to");
+    const t = findTemplate(model.template) orelse findTemplate(tpl.default_id) orelse return;
+    setFiles(t.files, model.template);
     saveStructure();
 }
 
@@ -1233,54 +1351,370 @@ fn onRefresh(_: *zx.client.Event.Stateful) void {
 }
 
 fn run(path: ?[]const u8) void {
-    if (!model.ready or model.running) return;
-    const target = gpa.dupe(u8, path orelse urlBarPath()) catch return;
-    defer gpa.free(target);
-    model.running = true;
-    model.failed = false;
-    setMessage("");
-    model.log = "Building…";
-    refresh();
-    defer refresh();
-    defer saveSessionSoon();
-    // Only this handler waits: the editor and its language server keep answering.
-    const result = engine.run(gpa, model.mode, projectFiles(), .{
-        .path = target,
+    go(.{
+        .path = path orelse urlBarPath(),
         .method = if (model.http) model.method else "GET",
         .headers = if (model.http) model.request_headers else "",
         .body = if (model.http) model.request_body else "",
-        .raw = model.http,
-        .project = if (persisting()) model.template else "",
     });
-    model.running = false;
-    const p = result catch |err| {
-        model.log = gpa.print("The playground worker stopped ({t}).", .{err}) catch "";
-        model.failed = true;
-        model.panel_open = true;
-        return;
+}
+
+/// A request for the preview: from the URL bar, HTTP mode, or a link or form in the app.
+const Target = struct {
+    path: []const u8,
+    method: []const u8 = "GET",
+    headers: []const u8 = "",
+    body: []const u8 = "",
+};
+
+// Builds when the files changed, then shows the app's answer to `target`.
+fn go(target: Target) void {
+    if (!model.ready or model.running) return;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var req = copyTarget(arena, target) catch return;
+    model.running = true;
+    model.failed = false;
+    setMessage("");
+    const previous = model.log;
+    model.log = std.mem.concat(gpa, u8, &.{ previous, prompt, "\x1b[2mbuilding…\x1b[0m\n" }) catch previous;
+    refresh();
+    defer refresh();
+    defer saveSessionSoon();
+    defer runQueued();
+
+    // The Terminal reads like `zx dev`: a session starts with each build, then requests follow.
+    var steps: std.Io.Writer.Allocating = .init(arena);
+    const built = build(arena, &steps.writer);
+    var log: std.Io.Writer.Allocating = .init(arena);
+    if (steps.written().len > 0 or previous.len == 0) {
+        log.writer.print("{s}{s}", .{ prompt, steps.written() }) catch {};
+    } else log.writer.writeAll(previous) catch {};
+    if (!built) return showFailure(log.written());
+
+    // Redirects are followed, as a browser would, unless HTTP mode asks for the raw response.
+    var hops: u8 = 0;
+    const res = while (true) : (hops += 1) {
+        const t0 = nowMs();
+        const res = engine.serve(arena, projectId(), .{ .path = req.path, .method = req.method, .headers = req.headers, .body = req.body }) catch |err| {
+            log.writer.print("The playground worker stopped ({t}).\n", .{err}) catch {};
+            return showFailure(log.written());
+        };
+        log.writer.writeAll(res.log) catch {};
+        if (!res.ok) return showFailure(log.written());
+        writeAccess(&log.writer, req.method, req.path, res.status, nowMs() - t0);
+        const location = if (model.http or hops >= 5 or res.status < 300 or res.status >= 400) null else headerValue(res.headers, "location");
+        req = .{ .path = location orelse break res };
     };
-    model.log = p.log;
-    model.failed = !p.ok;
-    if (!p.ok) {
-        model.panel_open = true;
-        return;
-    }
+    model.running = false;
+    model.log = gpa.dupe(u8, log.written()) catch "";
+    const content_type = headerValue(res.headers, "content-type") orelse "";
+    const page = !model.http and (content_type.len == 0 or std.ascii.findIgnoreCase(content_type, "html") != null);
     freePreview();
-    model.preview = p;
+    model.preview = .{
+        .ok = true,
+        .log = "",
+        .kind = if (page) .html else .text,
+        .status = res.status,
+        .content_type = gpa.dupe(u8, content_type) catch "",
+        .headers = gpa.dupe(u8, res.headers) catch "",
+        .body = if (page) previewDocument(req.path, res.body) catch "" else gpa.dupe(u8, res.body) catch "",
+    };
     model.preview_owned = true;
     model.run_id +%= 1;
-    if (model.mode == .app) visit(target);
+    if (page) setPreviewPath(req.path);
+    visit(gpa.dupe(u8, req.path) catch return);
     refresh();
     showResponse();
+}
+
+const prompt = "\x1b[32m$\x1b[0m zx dev\n";
+
+/// One request, as the native access log prints it.
+fn writeAccess(w: *std.Io.Writer, method: []const u8, path: []const u8, status: u16, ms: f64) void {
+    const status_color = if (status < 300) "\x1b[92m" else if (status < 400) "\x1b[93m" else "\x1b[91m";
+    const time_color = if (ms < 10) "\x1b[92m" else if (ms < 100) "\x1b[93m" else "\x1b[91m";
+    w.print("\x1b[1;34m{s}\x1b[0m \x1b[36m{s}\x1b[0m {s}{d}\x1b[0m {s}{d:.3}ms\x1b[0m\n", .{ method, path, status_color, status, time_color, ms }) catch {};
+}
+
+fn nowMs() f64 {
+    const perf = js.global.get(js.Object, "performance") catch return 0;
+    defer perf.deinit();
+    return perf.call(f64, "now", .{}) catch 0;
+}
+
+fn copyTarget(a: std.mem.Allocator, t: Target) !Target {
+    return .{ .path = try a.dupe(u8, t.path), .method = try a.dupe(u8, t.method), .headers = try a.dupe(u8, t.headers), .body = try a.dupe(u8, t.body) };
+}
+
+fn showFailure(log: []const u8) void {
+    model.running = false;
+    model.log = gpa.dupe(u8, log) catch "";
+    model.failed = true;
+    model.panel_open = true;
+}
+
+// --- Builds: compiled in the workers; the engine worker serves the server side ---
+
+/// What the preview runs: the client wasm (a blob URL) and its glue. The server wasm is in the engine worker.
+const Loaded = struct { key: u64, client_url: []u8, glue: []u8 };
+var loaded: ?Loaded = null;
+
+/// Builds the server and the client, unless the files are built already.
+/// Returns whether there's a build to serve; `w` gets the log.
+fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
+    // A copy: edits while the workers build free the model's file contents.
+    const files = snapshot(arena) catch return false;
+    const key = tpl.hash(files);
+    if (loaded) |l| if (l.key == key) {
+        // Up to date: the session goes on, as `zx dev` does between edits.
+        return true;
+    };
+    const project = projectId();
+    if (engine.loadSaved(gpa, files, project) catch null) |client| {
+        defer gpa.free(client);
+        if (install(client, key)) |_| {
+            w.writeAll("\x1b[2mbuild     \x1b[0msaved   \x1b[32mreused\x1b[0m\n") catch {};
+            return true;
+        } else |_| {}
+    }
+
+    const built = engine.build(gpa, files, project) catch |err| return workerError(w, err);
+    defer if (built.client.len > 0) gpa.free(built.client);
+    w.writeAll(built.log) catch {};
+    if (!built.ok) return false;
+    install(built.client, key) catch |err| {
+        w.print("Couldn't load the build ({t})\n", .{err}) catch {};
+        return false;
+    };
+    return true;
+}
+
+// Keeps the client wasm for the preview; the server's is in the engine worker.
+fn install(client: []const u8, key: u64) !void {
+    const glue = try zx.Build.webglue.generate(gpa, client);
+    errdefer gpa.free(glue);
+    const client_url = try blobUrl(client);
+    if (loaded) |l| {
+        revokeUrl(l.client_url);
+        gpa.free(l.client_url);
+        gpa.free(l.glue);
+    }
+    loaded = .{ .key = key, .client_url = client_url, .glue = glue };
+}
+
+/// The OPFS id builds and app data are kept under; empty when nothing persists.
+fn projectId() []const u8 {
+    return if (persisting()) model.template else "";
+}
+
+fn workerError(w: *std.Io.Writer, err: anyerror) bool {
+    w.print("The playground worker stopped ({t}).\n", .{err}) catch {};
+    return false;
+}
+
+fn snapshot(a: std.mem.Allocator) ![]const File {
+    const files = projectFiles();
+    const out = try a.alloc(File, files.len);
+    for (files, out) |f, *o| o.* = .{ .name = try a.dupe(u8, f.name), .content = try a.dupe(u8, f.content) };
+    return out;
+}
+
+// --- The preview's own requests (preview/preview.ts) ---
+
+/// `PlaygroundHooks`, which preview.ts calls: `serve` answers a `fetch`, `navigate` opens a link or form.
+fn connectPreview() void {
+    const Object = js.global.get(js.Object, "Object") catch return;
+    defer Object.deinit();
+    const hooks = Object.new(.{}) catch return;
+    defer hooks.deinit();
+    hooks.set("serve", js.Callback.fromFn(onPreviewServe, .{})) catch return;
+    hooks.set("navigate", js.Callback.fromFn(onPreviewNavigate, .{})) catch return;
+    hooks.set("log", js.Callback.fromFn(onPreviewLog, .{})) catch return;
+    js.global.set("PlaygroundHooks", hooks) catch {};
+}
+
+fn setPreviewPath(path: []const u8) void {
+    const preview = (js.global.get(?js.Object, "PlaygroundPreview") catch null) orelse return;
+    defer preview.deinit();
+    preview.call(void, "setPath", .{path}) catch {};
+}
+
+// A `Target` from preview.ts; strings in `a`.
+fn targetOf(a: std.mem.Allocator, v: js.Value) ?Target {
+    const t: js.Object = .{ .value = v };
+    // Null for requests without one (links, GET forms).
+    const body = t.get(?js.Value, "body") catch null;
+    defer if (body) |b| b.deinit();
+    return .{
+        .path = (t.getAlloc(?js.String, a, "path") catch null) orelse "/",
+        .method = (t.getAlloc(?js.String, a, "method") catch null) orelse "GET",
+        .headers = (t.getAlloc(?js.String, a, "headers") catch null) orelse "",
+        .body = if (body) |b| b.bytesAlloc(a) catch "" else "",
+    };
+}
+
+// The app's `fetch` to itself, answered through the `reply` function preview.ts passes.
+fn onPreviewServe(args: []const js.Value) void {
+    if (args.len < 2) return;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const t = targetOf(arena, args[0]) orelse return;
+    const t0 = nowMs();
+    const res: Engine.Served = engine.serve(arena, projectId(), .{ .path = t.path, .method = t.method, .headers = t.headers, .body = t.body }) catch |err| .{
+        .ok = false,
+        .log = arena.print("The playground worker stopped ({t}).\n", .{err}) catch "",
+    };
+    // Into the Terminal, after the run's: server logs, then the access line.
+    var log: std.Io.Writer.Allocating = .init(arena);
+    log.writer.print("{s}{s}", .{ model.log, res.log }) catch {};
+    if (res.ok) writeAccess(&log.writer, t.method, t.path, res.status, nowMs() - t0) else {
+        model.failed = true;
+        model.panel_open = true;
+    }
+    model.log = gpa.dupe(u8, log.written()) catch model.log;
+    refresh();
+    const reply: js.Object = .{ .value = args[1] };
+    reply.call(void, "call", .{ null, .{
+        .status = if (res.ok) res.status else 500,
+        .headers = res.headers,
+        .body = js.bytes(res.body),
+    } }) catch {};
+}
+
+// Runtime notices that say nothing about the user's app.
+const ignored_client_logs = [_][]const u8{
+    "zx: wasm doesn't export __stack_pointer; concurrent suspends are unsafe",
+};
+
+// A line the app logged in the browser: in the Terminal, tagged as the client's.
+fn onPreviewLog(args: []const js.Value) void {
+    if (args.len < 2) return;
+    const level = args[0].string(gpa) catch return;
+    defer gpa.free(level);
+    const text = args[1].string(gpa) catch return;
+    defer gpa.free(text);
+    for (ignored_client_logs) |noise| if (std.mem.eql(u8, text, noise)) return;
+    const color = if (std.mem.eql(u8, level, "error")) "\x1b[31m" else if (std.mem.eql(u8, level, "warning")) "\x1b[33m" else "\x1b[0m";
+    const line = gpa.print("\x1b[35m[client]\x1b[0m {s}{s}: {s}\x1b[0m\n", .{ color, level, text }) catch return;
+    defer gpa.free(line);
+    model.log = std.mem.concat(gpa, u8, &.{ model.log, line }) catch return;
+    refresh();
+}
+
+// A link or form in the preview opens like in a browser.
+fn onPreviewNavigate(args: []const js.Value) void {
+    if (args.len == 0) return;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const target = targetOf(arena_state.allocator(), args[0]) orelse return;
+    // Mid-build or mid-request: the latest one runs when that's done.
+    if (model.running) {
+        if (queued) |*q| q.deinit();
+        queued = OwnedTarget.init(target) catch null;
+        return;
+    }
+    go(target);
+}
+
+/// A navigation that came in while the preview was busy.
+var queued: ?OwnedTarget = null;
+
+const OwnedTarget = struct {
+    arena: std.heap.ArenaAllocator,
+    target: Target,
+
+    fn init(t: Target) !OwnedTarget {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena.deinit();
+        return .{ .target = try copyTarget(arena.allocator(), t), .arena = arena };
+    }
+
+    fn deinit(self: *OwnedTarget) void {
+        self.arena.deinit();
+    }
+};
+
+fn runQueued() void {
+    var q = queued orelse return;
+    queued = null;
+    defer q.deinit();
+    go(q.target);
+}
+
+/// The SSR html, made to hydrate inside a `srcdoc` iframe: site-relative URLs, the
+/// client wasm from its blob URL, and the hook (`bridge.js`, see preview/preview.ts) that
+/// sends the app's own requests here, before the deferred `init.js`.
+fn previewDocument(path: []const u8, html: []const u8) ![]const u8 {
+    _ = path;
+    const l = loaded orelse return error.NotBuilt;
+    const loc = web.window().location();
+    defer loc.deinit();
+    const origin = try loc.origin(gpa);
+    defer gpa.free(origin);
+    const wasm_href = try gpa.print("href=\"{s}\"", .{l.client_url});
+    defer gpa.free(wasm_href);
+    const with_wasm = try std.mem.replaceOwned(u8, gpa, html, "href=\"" ++ client_wasm_path ++ "\"", wasm_href);
+    defer gpa.free(with_wasm);
+    // The server adds the client runtime (`init.js`, the wasm preload) to `<head>`; a page
+    // without a layout has none, so it goes here instead.
+    const runtime = if (std.mem.find(u8, html, "__$wasmlink") != null) "" else try gpa.print("<script defer src=\"/assets/playground/init.js\"></script><link id=\"__$wasmlink\" rel=\"preload\" as=\"fetch\" href=\"{s}\" crossorigin>", .{l.client_url});
+    defer if (runtime.len > 0) gpa.free(runtime);
+    const head_extra = try gpa.print("<base href=\"{s}/\"><script>{s}</script><script src=\"/assets/playground/bridge.js?v={s}\"></script>{s}", .{ origin, l.glue, assets.zx_version, runtime });
+    defer gpa.free(head_extra);
+    // Into `<head>`; a page without a layout has none, so right after the doctype.
+    const at = if (std.ascii.findIgnoreCase(with_wasm, "<head")) |i|
+        if (std.mem.findScalarPos(u8, with_wasm, i, '>')) |end| end + 1 else 0
+    else if (std.ascii.startsWithIgnoreCase(with_wasm, "<!doctype"))
+        if (std.mem.findScalar(u8, with_wasm, '>')) |end| end + 1 else 0
+    else
+        0;
+    return std.mem.concat(gpa, u8, &.{ with_wasm[0..at], head_extra, with_wasm[at..] });
+}
+
+// The wasm preload href in the stub manifest (`template/stubs`), swapped for the blob URL.
+const client_wasm_path = "/assets/_/app.pg.wasm";
+
+fn blobUrl(bytes: []const u8) ![]u8 {
+    const parts = [_]js.Bytes{js.bytes(bytes)};
+    const Blob = try js.global.get(js.Object, "Blob");
+    defer Blob.deinit();
+    const blob = try Blob.new(.{ parts, .{ .type = "application/wasm" } });
+    defer blob.deinit();
+    const Url = try js.global.get(js.Object, "URL");
+    defer Url.deinit();
+    return Url.callAlloc(js.String, gpa, "createObjectURL", .{blob});
+}
+
+fn revokeUrl(url: []const u8) void {
+    const Url = js.global.get(js.Object, "URL") catch return;
+    defer Url.deinit();
+    Url.call(void, "revokeObjectURL", .{url}) catch {};
+}
+
+// The value of header `name` in `Name: value` lines.
+fn headerValue(headers: []const u8, name: []const u8) ?[]const u8 {
+    var lines = std.mem.splitScalar(u8, headers, '\n');
+    while (lines.next()) |line| {
+        const colon = std.mem.findScalar(u8, line, ':') orelse continue;
+        if (std.ascii.eqlIgnoreCase(std.mem.trim(u8, line[0..colon], " "), name)) return std.mem.trim(u8, line[colon + 1 ..], " \r");
+    }
+    return null;
 }
 
 /// Previews come from the worker reply; each field is its own allocation.
 fn freePreview() void {
     if (!model.preview_owned) return;
-    gpa.free(model.preview.content_type);
-    gpa.free(model.preview.headers);
-    gpa.free(model.preview.body);
+    freeResponse(model.preview);
     model.preview_owned = false;
+}
+
+fn freeResponse(p: Preview) void {
+    gpa.free(p.content_type);
+    gpa.free(p.headers);
+    gpa.free(p.body);
 }
 
 fn onFormat(_: *zx.client.Event.Stateful) void {
@@ -1334,7 +1768,7 @@ fn formattable(name: []const u8) bool {
 
 var copied_timer: ?std.Io.Future(void) = null;
 
-fn onShare(_: *zx.client.Event.Stateful) void {
+fn onShare(ev: *zx.client.Event.Stateful) void {
     model.sharing = true;
     refresh();
     defer refresh();
@@ -1354,7 +1788,7 @@ fn onShare(_: *zx.client.Event.Stateful) void {
     defer clipboard.deinit();
     const copied = clipboard.writeText(url);
     copied.deinit();
-    const io = zx.Io.default();
+    const io = ev.io();
     stop(&copied_timer, io);
     model.copied = true;
     copied_timer = io.concurrent(clearCopiedLater, .{io}) catch null;
@@ -1366,12 +1800,91 @@ fn clearCopiedLater(io: std.Io) void {
     refresh();
 }
 
-// --- Output panel ---
+// --- Terminal ---
 
 fn onTogglePanel(_: *zx.client.Event.Stateful) void {
     model.panel_open = !model.panel_open;
     refresh();
     saveSessionSoon();
+}
+
+fn onToggleZigView(_: *zx.client.Event.Stateful) void {
+    model.zig_view = !model.zig_view;
+    refresh();
+    showZig();
+    transpileSoon(0);
+}
+
+fn terminalSpans(a: std.mem.Allocator) []const ansi.Span {
+    if (model.log.len == 0) return &.{.{ .text = "Build steps, requests and server logs appear here.", .class = "ansi-dim" }};
+    return ansi.spans(a, model.log);
+}
+
+fn zigVisible() bool {
+    return model.settings.show_zig and model.zig_view;
+}
+
+// --- Transpiled Zig ---
+
+var zig_timer: ?std.Io.Future(void) = null;
+// Bumped per request, so a slow reply never replaces a newer one.
+var zig_generation: u32 = 0;
+
+fn transpileSoon(delay_ms: u32) void {
+    if (!model.ready or !zigVisible()) return;
+    const io = zx.io.default();
+    stop(&zig_timer, io);
+    zig_timer = io.concurrent(transpileLater, .{ io, delay_ms }) catch {
+        zig_timer = null;
+        return transpileActive();
+    };
+}
+
+fn transpileLater(io: std.Io, delay_ms: u32) void {
+    io.sleep(.fromMilliseconds(delay_ms), .awake) catch return;
+    transpileActive();
+}
+
+fn transpileActive() void {
+    zig_generation +%= 1;
+    const generation = zig_generation;
+    const files = model.list();
+    const f = files[@min(model.active, files.len - 1)];
+    if (!std.mem.endsWith(u8, f.name, ".zx")) {
+        return setZig(gpa.print("{s} is not a .zx file. Open one to see the Zig it becomes.", .{f.name}) catch return, .message, "");
+    }
+    const source = gpa.dupe(u8, f.name) catch return;
+    const result = tools.transpile(gpa, f.name, f.content);
+    if (generation != zig_generation) {
+        if (result) |r| gpa.free(r.text) else |_| {}
+        gpa.free(source);
+        return;
+    }
+    const out = result catch |err| {
+        gpa.free(source);
+        return setZig(gpa.print("Transpile unavailable ({t})", .{err}) catch return, .failed, "");
+    };
+    setZig(out.text, if (out.ok) .code else .failed, source);
+}
+
+fn setZig(text: []const u8, state: @FieldType(Model, "zig_state"), source: []const u8) void {
+    if (model.zig.len > 0) gpa.free(model.zig);
+    if (model.zig_source.len > 0) gpa.free(model.zig_source);
+    model.zig = text;
+    model.zig_state = state;
+    model.zig_source = source;
+    refresh();
+    showZig();
+}
+
+/// Fills `#pg-zig` with a read-only editor (highlighting and LSP), or drops it when hidden.
+fn showZig() void {
+    const api = editor_api orelse return;
+    const doc = web.document();
+    defer doc.deinit();
+    const el = doc.getElementById("pg-zig") orelse return api.call(void, "hideZig", .{}) catch {};
+    defer el.deinit();
+    api.call(void, "showZig", .{ el, model.zig_source, model.zig }) catch el.setTextContent(model.zig);
 }
 
 fn onClearLog(e: *zx.client.Event.Stateful) void {
@@ -1457,7 +1970,6 @@ fn currentPath() []const u8 {
 }
 
 fn urlBarPath() []const u8 {
-    if (model.mode != .app) return "/";
     const doc = web.document();
     defer doc.deinit();
     const el = doc.getElementById("pg-url") orelse return currentPath();
@@ -1509,31 +2021,6 @@ fn onForward(_: *zx.client.Event.Stateful) void {
     if (model.history_at + 1 >= model.history.items.len) return;
     model.history_at += 1;
     run(currentPath());
-}
-
-/// Links inside the preview go to the playground's router, not the real site.
-fn onFrameLoad(e: *zx.client.Event.Stateful) void {
-    if (model.mode != .app) return;
-    const ev = e.native(web.Event);
-    const target = ev.target() orelse return;
-    defer target.deinit();
-    const doc = target.as(web.HTMLIFrameElement).contentDocument() orelse return;
-    defer doc.deinit();
-    doc.addEventListener("click", .fromFn(onFrameClick, .{}), .{ .capture = true });
-}
-
-fn onFrameClick(args: []const js.Value) void {
-    if (args.len == 0 or model.running) return;
-    const ev: web.MouseEvent = .{ .h = args[0] };
-    if (ev.ctrlKey() or ev.metaKey() or ev.shiftKey() or ev.altKey()) return;
-    const target = ev.target() orelse return;
-    defer target.deinit();
-    const link = target.as(web.Element).closest("a[href]") orelse return;
-    defer link.deinit();
-    const href = (link.getAttribute(gpa, "href") catch null) orelse return;
-    if (href.len == 0 or href[0] != '/' or std.mem.startsWith(u8, href, "//")) return;
-    ev.preventDefault();
-    run(href);
 }
 
 // --- Splitter ---
@@ -1639,5 +2126,6 @@ const zx = @import("zx");
 const web = zx.client.web;
 const js = zx.client.js;
 const icons = @import("../components/icons.zx");
+const ansi = @import("ansi.zig");
 
 const assets = @import("playground_assets");

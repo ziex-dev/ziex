@@ -97,7 +97,7 @@ pub fn connect(client: *Client) Client.Error!void {
     var key: [24]u8 = undefined;
     _ = std.base64.standard.Encoder.encode(&key, &nonce);
 
-    const protocols = try std.mem.join(gpa, ", ", client._internal.protocols);
+    const protocols = try std.mem.join(gpa, ", ", client.protocols);
     defer gpa.free(protocols);
     const headers = [_]std.http.Header{
         .{ .name = "upgrade", .value = "websocket" },
@@ -131,15 +131,15 @@ pub fn connect(client: *Client) Client.Error!void {
     if (!accepted) return error.ConnectionFailed;
     if (protocol.len > 0) client.protocol = try gpa.dupe(u8, protocol);
 
-    client._internal.backend.conn = conn;
-    errdefer client._internal.backend = .{};
+    client.backend.conn = conn;
+    errdefer client.backend = .{};
     client.emitOpen();
 
     conn.reader = io.concurrent(readLoop, .{conn}) catch return error.ConcurrencyUnavailable;
 }
 
 pub fn send(client: *Client, message: Client.Message) Client.Error!void {
-    const conn = client._internal.backend.conn orelse return error.NotConnected;
+    const conn = client.backend.conn orelse return error.NotConnected;
     const opcode: Opcode = switch (message) {
         .text => .text,
         .binary => .binary,
@@ -149,14 +149,14 @@ pub fn send(client: *Client, message: Client.Message) Client.Error!void {
 
 /// Sends a close frame; `onclose` fires when the server echoes it.
 pub fn close(client: *Client, options: Client.CloseOptions) void {
-    const conn = client._internal.backend.conn orelse return;
+    const conn = client.backend.conn orelse return;
     writeClose(conn, options.code orelse 1000, options.reason orelse "") catch {};
 }
 
 pub fn deinit(client: *Client) void {
-    const conn = client._internal.backend.conn orelse return;
+    const conn = client.backend.conn orelse return;
     conn.destroy();
-    client._internal.backend = .{};
+    client.backend = .{};
 }
 
 fn readLoop(conn: *Connection) void {

@@ -19,12 +19,12 @@ pub fn GtmBody(allocator: zx.Allocator) ?zx.Component {
 
     return (
         <noscript @allocator={allocator}>
-            <iframe src=`https://www.googletagmanager.com/ns.html?id={GTM_ID}` height="0" width="0" style="display:none;visibility:hidden"> </iframe>
+            <iframe src=`https://www.googletagmanager.com/ns.html?id={gtm_id}` height="0" width="0" style="display:none;visibility:hidden"> </iframe>
         </noscript>
     );
 }
 
-const GTM_ID = "GTM-573KPW43";
+const gtm_id = "GTM-573KPW43";
 
 const zx = @import("zx");
 const std = @import("std");

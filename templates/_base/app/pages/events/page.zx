@@ -21,7 +21,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn ClientEvent(ctx: *zx.ComponentContext) zx.Component {
+pub fn ClientEvent(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 1);
     return (
         <button @allocator={ctx.allocator} onclick={ctx.bind(onClient)}>
@@ -36,7 +36,7 @@ fn onClient(e: *zx.client.Event.Stateful) void {
     zx.log.info("Client> {d}\n", .{c.get()});
 }
 
-pub fn ServerEvent(ctx: *zx.ComponentContext) zx.Component {
+pub fn ServerEvent(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 1);
     return (
         <button @allocator={ctx.allocator} onclick={ctx.bind(onServer)}>

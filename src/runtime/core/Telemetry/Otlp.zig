@@ -1,17 +1,18 @@
-// OTLP JSON exporter. Batches spans, from a background task on `io` (inline once a batch fills
-// when the io has no concurrency), and sends each batch as an OTLP `ExportTraceServiceRequest`:
-//   .http: POST to `<endpoint>/v1/traces`; Jaeger, Grafana Tempo, Honeycomb, a Collector, ...
-//   .file: one JSON line per batch, the OpenTelemetry Collector file exporter's format.
-//
-//   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
-//   OTEL_SERVICE_NAME=my-app
-//   OTEL_EXPORTER_OTLP_HEADERS=x-honeycomb-team=KEY
+/// OTLP JSON exporter. Batches spans, from a background task on `io` (inline once a batch fills
+/// when the io has no concurrency), and sends each batch as an OTLP `ExportTraceServiceRequest`:
+///   .http: POST to `<endpoint>/v1/traces`; Jaeger, Grafana Tempo, Honeycomb, a Collector, ...
+///   .file: one JSON line per batch, the OpenTelemetry Collector file exporter's format.
+///
+///   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+///   OTEL_SERVICE_NAME=my-app
+///   OTEL_EXPORTER_OTLP_HEADERS=x-honeycomb-team=KEY
 const Otlp = @This();
 
 const std = @import("std");
 const Telemetry = @import("../Telemetry.zig");
 const HttpClient = @import("../http/Client.zig");
 const json = @import("json.zig");
+const is_edge = @import("builtin").os.tag == .wasi;
 
 const log = std.log.scoped(.telemetry);
 
@@ -63,7 +64,8 @@ pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !*Otlp {
             self.file = try std.Io.Dir.cwd().createFile(io, path, .{ .truncate = true });
         },
     }
-    self.flusher = io.concurrent(flushLoop, .{self}) catch null;
+    // An edge request can't keep a task alive past its response; `deinit` flushes.
+    self.flusher = if (comptime is_edge) null else io.concurrent(flushLoop, .{self}) catch null;
     return self;
 }
 

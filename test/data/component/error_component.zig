@@ -39,8 +39,8 @@ pub fn Fallible(allocator: zx.Allocator, props: FallibleProps) !zx.Component {
     );
 }
 
-/// Error union with ComponentCtx signature
-pub fn FallibleCtx(ctx: *zx.ComponentCtx(FallibleProps)) !zx.Component {
+/// Error union with ComponentContext signature
+pub fn FallibleCtx(ctx: *zx.ComponentContext(FallibleProps)) !zx.Component {
     if (!ctx.props.success) return error.TestError;
     var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(

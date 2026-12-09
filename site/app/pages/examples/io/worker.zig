@@ -1,4 +1,4 @@
-// Runs in a Web Worker, where `zx.Io.Web` has a file system (OPFS behind sync access
+// Runs in a Web Worker, where `zx.io.Web` has a file system (OPFS behind sync access
 // handles), so plain `std.Io.Dir` works.
 const std = @import("std");
 const zx = @import("zx");
@@ -7,7 +7,7 @@ const path = "io-example/notes.txt";
 
 /// Appends `line` to the notes file and returns the whole file.
 pub fn append(gpa: std.mem.Allocator, line: []const u8) ![]const u8 {
-    const io = zx.Io.Web.io();
+    const io = zx.io.Web.io();
     const old = read(gpa, io) catch |err| switch (err) {
         error.FileNotFound => "",
         else => return err,
@@ -22,7 +22,7 @@ pub fn append(gpa: std.mem.Allocator, line: []const u8) ![]const u8 {
 }
 
 pub fn clear() !void {
-    std.Io.Dir.cwd().deleteFile(zx.Io.Web.io(), path) catch |err| switch (err) {
+    std.Io.Dir.cwd().deleteFile(zx.io.Web.io(), path) catch |err| switch (err) {
         error.FileNotFound => {},
         else => return err,
     };

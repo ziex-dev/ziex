@@ -1,0 +1,734 @@
+---
+const std = @import("std");
+const zx = @import("zx");
+const util = @import("util.zig");
+const api_docs = @import("api_docs.zig");
+const cli_docs = @import("cli_docs.zig");
+const examples = @import("../examples/feature_examples.zx");
+const examples_src = @embedFile("../examples/feature_examples.zx");
+const conventions_src = @embedFile("file_conventions.zx");
+
+const ExampleBlock = @import("../components/example_block.zx").ExampleBlock;
+const File = @import("../components/example_block.zx").File;
+const CodeBlock = @import("../components/code_block.zx").CodeBlock;
+const ApiTable = @import("../components/api_table.zx").ApiTable;
+const Experimental = @import("../components/experimental.zx").Experimental;
+const SectionAnchor = @import("../components/section_anchor.zx").SectionAnchor;
+const InstallCLI = @import("../components/install_guide.zx").InstallCLI;
+
+comptime {
+    // Passes the file conventions through the router so a rejected signature fails the build.
+    _ = @import("file_conventions.zx");
+}
+
+const Reference = @This();
+
+ctx: zx.PageContext,
+
+pub fn init(ctx: zx.PageContext) Reference {
+    return .{ .ctx = ctx };
+}
+
+pub fn Page(ctx: zx.PageContext) zx.Component {
+    return (
+        <fragment @allocator={ctx.arena}>
+            <section class="section docs-page-header">
+                <p class="section-category">Reference</p>
+                <h1>API Reference</h1>
+                <p class="lead">Every Ziex API, grouped by where it runs: core language, client, server, and build.</p>
+            </section>
+            <div class="section docs-prose">{init(ctx).render(ctx.arena)}</div>
+        </fragment>
+    );
+}
+
+fn snip(ctx: zx.PageContext, name: []const u8) []const u8 {
+    return util.extractSection(ctx.arena, examples_src, name);
+}
+
+fn unwrapped(ctx: zx.PageContext, name: []const u8) []const u8 {
+    return util.extractUnwrapSection(ctx.arena, examples_src, name);
+}
+
+fn signatures(ctx: zx.PageContext, name: []const u8) []const u8 {
+    return util.extractSignatures(ctx.arena, examples_src, name);
+}
+
+fn conventions(ctx: zx.PageContext, name: []const u8) []const u8 {
+    return util.extractSignatures(ctx.arena, conventions_src, name);
+}
+
+fn html(ctx: zx.PageContext, component: zx.Component) []const u8 {
+    return util.renderComponentToHtml(ctx.arena, component);
+}
+
+fn layoutHtml(ctx: zx.PageContext) []const u8 {
+    const layout_ctx = zx.LayoutContext.init(ctx.request, ctx.response, ctx.allocator, ctx.io);
+    return html(ctx, examples.Layout(layout_ctx, zx.Component{ .text = "Hello, World!" }));
+}
+
+fn layoutFiles(ctx: zx.PageContext) []const File {
+    const files = ctx.arena.alloc(File, 2) catch unreachable;
+    files[0] = .{ .filename = "layout.zx", .code = snip(ctx, "File System Routing: layout") };
+    files[1] = .{ .filename = "page.zx", .code = snip(ctx, "File System Routing: page") };
+    return files;
+}
+
+fn FeatureButtonDemo(allocator: zx.Allocator) zx.Component {
+    return (
+        <div @allocator={allocator}>
+            <examples.Button label="Click Me" />
+        </div>
+    );
+}
+
+fn CLICommand(allocator: zx.Allocator, props: struct { command: cli_docs.DocCommand }) zx.Component {
+    const command = props.command;
+    // Splits the usage string into highlighted parts.
+    var parts = std.ArrayList(struct { text: []const u8, class: []const u8 }).empty;
+    var iter = std.mem.tokenizeScalar(u8, command.usage, ' ');
+    var first = true;
+    while (iter.next()) |token| {
+        const class_name = if (first) "function" else if (std.mem.startsWith(u8, token, "[") or std.mem.startsWith(u8, token, "<")) "variable" else "operator";
+        parts.append(allocator, .{ .text = token, .class = class_name }) catch unreachable;
+        first = false;
+    }
+
+    return (
+        <div @allocator={allocator}>
+            <h3 id={command.id}><SectionAnchor id={command.id}>{command.name}</SectionAnchor></h3>
+            <p>{command.description}</p>
+
+            <div class="install-box install-box-simple">
+                <div class="install-box-content">
+                    <div class="install-code" translate="no">
+                        <span class="install-prompt">$ </span>
+                        {for (parts.items) |part| (
+                            <span>
+                                <span class={part.class}>{part.text} {" "}</span>
+                            </span>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {if (command.arguments.len > 0) (
+                <div>
+                    <h4>Arguments</h4>
+                    <ul>
+                        {for (command.arguments) |arg| (
+                            <li><code>{arg.name}</code> - {arg.description}</li>
+                        )}
+                    </ul>
+                </div>
+            )}
+
+            {if (command.flags.len > 0) (
+                <div>
+                    <h4>Flags</h4>
+                    <ul>
+                        {for (command.flags) |flag| (
+                            <li><code>{flag.name}</code> - {flag.description}</li>
+                        )}
+                    </ul>
+                </div>
+            )}
+        </div>
+    );
+}
+---
+
+## Expressions {#expressions}
+
+Use curly braces `{expression}` to embed any Zig expression. Values are automatically formatted based on their type and HTML-escaped for safety.
+
+<ExampleBlock id="expressions-example" zx_code={snip(ctx, "Expressions")} html_code={html(ctx, examples.Expressions(ctx.arena))} filename="expressions.zx" />
+
+### Strings {#expr-strings}
+
+String values (`[]const u8`) are displayed as text and automatically HTML-escaped to prevent XSS attacks. This is the safe default for displaying user input or any dynamic text content.
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: expr string")} />
+
+### Integers {#expr-integers}
+
+Integer types (`i32`, `u64`, `comptime_int`, etc.) are formatted as decimal numbers. The special case `u8` is printed as a character if it's a printable ASCII character.
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: expr int")} />
+
+### Floats {#expr-floats}
+
+Floating-point types (`f32`, `f64`, `comptime_float`) are formatted as decimal numbers.
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: expr float")} />
+
+### Booleans {#expr-booleans}
+
+Boolean values are displayed as the literal strings "true" or "false".
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: expr bool")} />
+
+### Enums {#expr-enums}
+
+Enum values are displayed as their tag name. This is useful for displaying status values, categories, or any enumerated type.
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: expr enum")} />
+
+### Optionals {#expr-optionals}
+
+Optional values (`?T`) are automatically unwrapped and rendered if present. If the value is `null`, nothing is rendered. This makes it easy to conditionally display content.
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: expr optional")} />
+
+### Null {#expr-null}
+
+The `null` value renders nothing, producing no output in the final HTML.
+
+### Components {#expr-components}
+
+A `zx.Component` value is rendered directly. This allows you to embed components returned from functions or stored in variables.
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: expr component")} />
+
+### Component Arrays {#expr-component-arrays}
+
+Arrays or slices of components (`[]zx.Component`) are rendered as a fragment containing all the components in sequence.
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: expr component array")} />
+
+## Control Flow {#control-flow}
+
+ZX supports conditional rendering and iteration using familiar Zig control flow constructs. These expressions allow you to conditionally render components or iterate over collections to build dynamic UIs.
+
+### If {#if-statements}
+
+Use `if` expressions to conditionally render components based on boolean conditions. The `else` branch is optional and can render alternative content when the condition is false.
+
+<ExampleBlock id="if" zx_code={snip(ctx, "Control Flow: if")} html_code={html(ctx, examples.ControlIf(ctx.arena, .{ .is_admin = true }))} filename="conditional.zx" />
+
+### Switch {#switch-statements}
+
+Use `switch` expressions to match against enum values or other types. Each case can return either a string literal or a component. Switch expressions are particularly useful for rendering different UI based on state or user roles.
+
+<ExampleBlock id="switch" zx_code={snip(ctx, "Control Flow: switch")} html_code={html(ctx, examples.ControlSwitch(ctx.arena, .{ .role = .member }))} filename="role_switch.zx" />
+
+### For {#for-loops}
+
+Use `for` loops to iterate over arrays, slices, or strings and render a component for each item. The loop variable can be used within the component body to display item-specific content. This is ideal for rendering lists, tables, or any repeating UI patterns.
+
+<ExampleBlock id="for" zx_code={snip(ctx, "Control Flow: for")} html_code={html(ctx, examples.ControlFor(ctx.arena, .{ .items = &.{ "Alice", "Bob", "Charlie" } }))} filename="user_list.zx" />
+
+### While {#while-loops}
+
+Use `while` loops for conditional iteration with a continuation expression. The syntax follows Zig's while loop pattern: `while (condition) : (continue_expr) (body)`. This is useful for generating numbered sequences or iterating until a condition is met.
+
+<ExampleBlock id="while" zx_code={snip(ctx, "Control Flow: while")} html_code={html(ctx, examples.ControlWhile(ctx.arena))} filename="counter.zx" />
+
+### Optional Capture {#optional-capture}
+
+Use payload capture syntax to unwrap optional values in `if` and `while` expressions:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: optional capture")} />
+
+If the optional is `null`, the body is skipped (or the `else` branch runs if provided).
+
+### Error Capture {#error-capture}
+
+Capture errors from error unions using `else |err|` syntax:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: error capture")} />
+
+This works with both `if` and `while` expressions for handling fallible operations.
+
+## Components {#components}
+
+Components are reusable functions that return `zx.Component`. They allow you to encapsulate UI logic and create modular, maintainable code. Components can accept props (properties) to customize their behavior and appearance.
+
+### Signatures {#component-signatures}
+
+A component takes an allocator (optionally followed by props), or a single context pointer. Any form can return `!zx.Component` to propagate errors:
+
+<CodeBlock code={signatures(ctx, "Signature: component")} />
+
+### ComponentContext(void) {#component-context}
+
+Use `zx.ComponentContext(void)` when your component needs access to children but has no custom props:
+
+<CodeBlock code={snip(ctx, "Reference Inline: component context")} />
+
+### ComponentContext(Props) {#component-ctx-props}
+
+Use `zx.ComponentContext(Props)` when you need both custom props and children access:
+
+<CodeBlock code={snip(ctx, "Reference Inline: component ctx props")} />
+
+Fields of `zx.ComponentContext(Props)`:
+
+<ApiTable fields={api_docs.component_context} />
+
+### Defining {#defining-components}
+
+To create a component, define a function that returns a `zx.Component`. The simplest form takes an allocator as its only parameter. If your component needs configuration, add a props struct as the second parameter:
+
+<ExampleBlock id="components" zx_code={snip(ctx, "Component: basics")} html_code={html(ctx, FeatureButtonDemo(ctx.arena))} filename="button_demo.zx" />
+
+### Props Coercion {#props-coercion}
+
+ZX automatically coerces the attributes you pass to a component into the expected props struct. Missing required fields will result in a compile-time error, while fields with default values are optional. This provides type safety while keeping component usage flexible.
+
+## Fragments {#fragments}
+
+Fragments allow you to return multiple elements from a component without adding an extra wrapper element to the DOM. Use the empty tag syntax `<>...</>` to create a fragment:
+
+<ExampleBlock id="fragment" zx_code={snip(ctx, "Component: fragment")} html_code={html(ctx, examples.Fragment(ctx.arena))} filename="fragment_demo.zx" />
+
+The fragment's children are rendered directly without any containing element.
+
+## Children {#children-props}
+
+Components can accept child elements through a `children` prop, enabling wrapper and container patterns. Any elements between the opening and closing tags are passed as the `children` prop:
+
+<ExampleBlock id="children" zx_code={snip(ctx, "Component: children")} html_code={html(ctx, examples.CardDemo(ctx.arena))} filename="card_demo.zx" />
+
+## Attributes {#attribute-syntax}
+
+ZX provides convenient syntax for working with attributes beyond simple static values.
+
+### Spread {#spread-attributes}
+
+Use `{..struct}` to spread all fields of a struct as attributes on an element. This is useful for passing groups of attributes or forwarding props:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: spread attrs")} />
+
+Spread attributes can be combined with explicit attributes. Explicit attributes take precedence when there are conflicts.
+
+### Shorthand {#shorthand-attributes}
+
+When the attribute name matches the variable name, use the shorthand syntax `{variable}`:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: shorthand attrs")} />
+
+This is equivalent to writing `class={class}` but more concise.
+
+### Template Strings {#template-attributes}
+
+Use backticks (<code>{"`"}</code>) for string interpolation in attribute values. Embed expressions with `{expr}` inside the template:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: template attrs")} />
+
+Template attributes are useful for building dynamic URLs, class names, or data attributes that combine static text with dynamic values.
+
+## Built-in Attributes {#builtin-attributes}
+
+ZX provides special builtin attributes that control component behavior and memory management. These attributes are prefixed with `@` to distinguish them from regular HTML attributes.
+
+### @allocator {#allocator}
+
+The `@allocator` attribute is required to be passed to the topmost component. All child components will inherit the allocator from the parent component. It is available to all child components and expressions within that component tree.
+
+**Why is @allocator needed?**
+
+ZX components can allocate memory for various purposes:
+
+- Storing text content (which is HTML-escaped and allocated)
+- Copying child component arrays
+- Copying attribute arrays
+- Formatting expressions that allocate formatted strings
+
+**Usage:**
+
+<ExampleBlock id="allocator" zx_code={snip(ctx, "Builtin Attributes: allocator")} html_code={html(ctx, examples.AllocatorDemo(ctx))} filename="allocator_demo.zx" />
+
+**Best Practices:**
+
+- Always use `ctx.arena` in page components (it's automatically freed after the request)
+- Pass the allocator parameter to custom components and use it in the `@allocator` attribute
+- Set `@allocator` on the root element of each component that needs memory allocation
+- Child components inherit the allocator from their parent component, so you don't need to pass it explicitly to every nested component
+
+### @escaping {#escaping}
+
+The `@escaping` attribute controls how text content is escaped within an element. By default, all text is HTML-escaped to prevent XSS attacks.
+
+**Values:**
+
+- `.html` - Standard HTML escaping (default behavior)
+- `.none` - No escaping; outputs raw HTML. Use with caution for trusted content only.
+
+<ExampleBlock id="escaping" zx_code={snip(ctx, "Builtin Attributes: escaping")} html_code={html(ctx, examples.RawHtml(ctx.arena))} filename="raw_html.zx" />
+
+**Warning:** Only use `@escaping={.none}` for content you trust completely. User-provided content should always use the default escaping.
+
+### @client {#client}
+
+The `@client` attribute enables client-side rendering for interactive components, compiling the component to WebAssembly. It takes no value. Without it, all components render server-side only and event handlers are not active in the browser.
+
+See [Client Components](#client-components) for state, events and actions.
+
+## Syntax {#syntax}
+
+ZX supports additional Zig syntax features within templates.
+
+### Multiline Strings {#multiline-strings}
+
+Use Zig's multiline string syntax (`\\`) to embed formatted text blocks:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: multiline strings")} />
+
+Each line prefixed with `\\` is concatenated. This is useful for code snippets, preformatted text, or ASCII art.
+
+### Comments {#comments}
+
+Single-line comments are supported within ZX templates:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: comments")} />
+
+Comments are stripped from the output and do not appear in the rendered HTML.
+
+## Imports {#importing}
+
+ZX supports importing components and modules from various sources. You can import ZX components from other files, and standard Zig modules. You can't import a `.zx` file into a standard `.zig` file. If you need to, rename the `.zig` file to `.zx` (for example, `route.zx`) so you can import from a `.zx` file.
+
+<ExampleBlock id="importing" zx_code={snip(ctx, "Importing")} html_code={html(ctx, examples.ImportDemo(ctx.arena))} filename="import_demo.zx" />
+
+## Client Components {#client-components}
+
+Components marked `@client` run in the browser as WebAssembly. They render on the server first, then take over.
+
+### Rendering {#client-rendering}
+
+Write `<Counter @client />` to make a component interactive. The component is server-rendered for the initial HTML, then hydrated and re-rendered client-side on state changes. Only the marked component is managed client-side; the rest of the page stays server-rendered.
+
+<ExampleBlock id="csr" zx_code={snip(ctx, "Client-side Rendering")} html_code={html(ctx, examples.Client(ctx.arena))} filename="counter.zx" preview_component={examples.Client(ctx.arena)} />
+
+### State {#client-state}
+
+Client components that need reactive state must use `zx.ComponentContext(Props)` (or `zx.ComponentContext(void)` when there are no props). The context provides `ctx.state(T, initial)` to declare a piece of state:
+
+- `ctx.state(T, initial_value)` - declares a reactive value of type `T`. Returns a `State(T)` handle that persists across re-renders.
+- `state.get()` - read the current value. Can be used directly in markup as `{count}`.
+- `state.set(new_value)` - update the value and trigger a re-render.
+- `state.update(fn(T) T)` - update via a transform function.
+
+State is stored per-component-instance and survives re-renders. On the server (SSR), `ctx.state()` always returns the initial value.
+
+Client navigation can remove a component from the page. `ctx.onUnmount(fn () void)` runs a function once when that happens: stop animation loops, timers and listeners the component started. Calling it on every render is fine; it registers once per instance and does nothing on the server.
+
+### Event Handlers {#client-events}
+
+Ziex provides three ways to attach event handlers to client components:
+
+**1. Simple handler** - for reading the event without touching state:
+
+<CodeBlock code={snip(ctx, "Reference Inline: csr simple handler")} />
+
+The handler receives a `zx.client.Event` value. Useful methods:
+
+- `event.value()` - returns `?[]const u8` with `event.target.value` (for inputs and selects).
+- `event.key()` - returns `?[]const u8` with the pressed key name (for keyboard events).
+
+**2. Stateful handler** via `ctx.bind()` - for reading or writing component state:
+
+<CodeBlock code={snip(ctx, "Reference Inline: csr stateful handler")} />
+
+The handler receives `*zx.client.Event.Stateful`. Call `e.state(T)` in the same order as `ctx.state()` in the component to access each piece of state.
+
+**3. State transform** via `state.bind()` - the simplest option when the update is a pure function of the current value:
+
+<CodeBlock code={snip(ctx, "Reference Inline: csr state bind")} />
+
+The transform function takes the current value and returns the new value. No event object is needed.
+
+### Form Actions {#form-actions}
+
+Form submissions use the `action` attribute with an Action handler. Unlike event handlers, actions parse posted fields into a typed struct with `data(T)`.
+
+**Client actions** run in the browser via `zx.client.Action`:
+
+<CodeBlock code={snip(ctx, "Learn: client action")} />
+
+Handler signatures. Use the `Stateful` form with `ctx.bind()` to read component state via `a.state(T)`:
+
+<CodeBlock code={signatures(ctx, "Signature: client actions")} />
+
+**Server actions** <Experimental /> run on the server via `zx.server.Action`. They also expose `request`, `response`, and `arena`:
+
+<CodeBlock code={snip(ctx, "Learn: server action")} />
+
+Handler signatures. Use the `Stateful` form with `ctx.bind()` to update bound component state on the server:
+
+<CodeBlock code={signatures(ctx, "Signature: server actions")} />
+
+Server action and event handlers must be `pub` functions in a `.zx` file; they are registered at compile time and reachable from any route. Re-export handlers declared in `.zig` files: `pub const save = handlers.save;`. A handler bound inside a `@client` component must be declared or re-exported in that component's own `.zx` file.
+
+Supported `data(T)` field types include `[]const u8`, integers, floats, bools, optionals, `[]const []const u8` for multi-value fields, and on the server `zx.http.File` / `?zx.http.File` for multipart uploads.
+
+### Server Events <Experimental /> {#server-events}
+
+Bind a DOM event to a handler that runs on the server with `ctx.bind()`. The handler receives the element's value via `e.value()`; the `Stateful` form can also read and update bound component state:
+
+<CodeBlock code={signatures(ctx, "Signature: server events")} />
+
+## Routing {#routing}
+
+Ziex provides a file-based routing system that maps URL paths to page components. Routes can be nested, and layouts can be applied hierarchically to wrap pages with common UI elements.
+
+### Pages {#pages}
+
+Pages are the main content components for each route. A page function must:
+
+- Accept a `zx.PageContext` as its only parameter
+- Return a `zx.Component` or `!zx.Component`
+- Be exported as `pub fn Page`
+
+<ExampleBlock id="routing" zx_code={snip(ctx, "File System Routing: page")} html_code={html(ctx, examples.Routing__Page(ctx))} filename="home_page.zx" />
+
+### Layouts {#layouts}
+
+Layouts wrap pages with common UI elements like headers, footers, or navigation. A layout function must:
+
+- Accept a `zx.LayoutContext` as the first parameter
+- Accept a `zx.Component` (the page content) as the second parameter
+- Return a `zx.Component`
+- Be exported as `pub fn Layout`
+
+<ExampleBlock id="layout" files={layoutFiles(ctx)} html_code={layoutHtml(ctx)} />
+
+### Context {#page-context}
+
+`zx.PageContext` and `zx.LayoutContext` have the same fields:
+
+<ApiTable fields={api_docs.page_context} />
+
+## Dynamic Routes {#dynamic-routes}
+
+Ziex supports dynamic route segments using bracket notation in folder names.
+
+### Segments {#dynamic-route-segments}
+
+Create a folder with brackets around the parameter name:
+
+- `app/pages/user/[id]/page.zx` → `/user/:id`
+- `app/pages/blog/[slug]/page.zx` → `/blog/:slug`
+- `app/pages/[category]/[item]/page.zx` → `/:category/:item`
+
+### Route and Query Params {#route-params}
+
+Use `ctx.request.params.get("name")` to access dynamic route parameters and `ctx.request.query("name")` for query strings:
+
+<ExampleBlock id="dynamic-route" zx_code={snip(ctx, "Dynamic Path")} html_code={html(ctx, examples.Page(ctx))} filename="pages/[id]/page.zx" />
+
+Both methods return `?[]const u8`, so use `orelse` to provide a default value.
+
+## File Conventions {#file-conventions}
+
+Routing is driven by file names inside `app/pages/` (and `app/routes/`). Each directory is a URL segment; these files give it behavior:
+
+| File | Exports | Applies to |
+| --- | --- | --- |
+| [`page.zx`](#file-page) | `Page`, `options` | This path |
+| [`layout.zx`](#file-layout) | `Layout`, `options` | This path and everything below it |
+| [`notfound.zx`](#file-notfound) | `NotFound`, `options` | Unmatched paths at or below this directory |
+| [`error.zx`](#file-error) | `Error` | Errors from pages and routes below this directory |
+| [`route.zig`](#file-route) | `GET`, `POST`, ..., `Route`, `Socket*`, `options` | This path |
+| [`proxy.zig`](#file-proxy) | `Proxy`, `PageProxy`, `RouteProxy` | `Proxy`: this path and below; the others: this path only |
+
+Every file in a directory is optional. Files that contain ZX markup use `.zx`; a plain-Zig file can use `.zig` instead (for example `page.zig`).
+
+### page.zx {#file-page}
+
+Renders the page for the directory's path. Return `!zx.Component` to propagate errors to `error.zx`.
+
+<CodeBlock code={conventions(ctx, "page.zx")} />
+
+<ApiTable fields={api_docs.page_options} defaults={true} />
+
+### layout.zx {#file-layout}
+
+Wraps every page at or below its directory. Layouts nest: the root layout wraps the nested one, which wraps the page.
+
+<CodeBlock code={conventions(ctx, "layout.zx")} />
+
+<ApiTable fields={api_docs.layout_options} defaults={true} />
+
+### notfound.zx {#file-notfound}
+
+Rendered with status 404 when no route matches. Ziex uses the closest `notfound.zx` above the requested path and wraps it in that path's layouts. Without one, the response is a plain-text `404 Not Found`.
+
+<CodeBlock code={conventions(ctx, "notfound.zx")} />
+
+<ApiTable fields={api_docs.notfound_options} defaults={true} />
+
+### error.zx {#file-error}
+
+Rendered with status 500 when a page or route handler returns an error. `ctx.err` holds the error; the other fields match `PageContext`.
+
+<CodeBlock code={conventions(ctx, "error.zx")} />
+
+<ApiTable fields={api_docs.error_context} />
+
+### route.zig {#file-route}
+
+Handles raw HTTP requests. Export a function per method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, or any other all-uppercase name for a custom method), or `Route` as a catch-all. A `route.zig` next to a `page.zx` can't define a method the page handles (see `PageOptions.methods`). Handlers can return `void` or `!void`.
+
+<CodeBlock code={conventions(ctx, "route.zig")} />
+
+WebSocket handlers live in the same file. See [WebSockets](#websockets).
+
+<CodeBlock code={conventions(ctx, "route.zig sockets")} />
+
+<ApiTable fields={api_docs.route_options} defaults={true} />
+
+### proxy.zig {#file-proxy}
+
+Runs before handlers, like middleware. `Proxy` runs for this path and every path below it; `PageProxy` runs only before this directory's page and `RouteProxy` only before its `route.zig`. Proxies nest like an onion, root first: `ctx.next()` runs the rest of the chain and the handler, so code after it runs once the handler is done and can still change the status and headers. Call `ctx.abort()` to stop the chain and send the response as it is; a proxy that returns without either lets the request continue. A proxy that returns an error stops the chain and answers with the closest error page.
+
+<CodeBlock code={conventions(ctx, "proxy.zig")} />
+
+<ApiTable fields={api_docs.proxy_context} />
+
+## API Routes and WebSockets {#api-and-websockets}
+
+Ziex allows you to create server-side APIs and WebSocket handlers by adding a `route.zig` file to any route directory. This is similar to `page.zx` but for handling raw HTTP requests and real-time communication.
+
+### Handlers {#api-routes}
+
+To create an API route, define a `route.zig` file and export functions for the HTTP methods you want to handle (`GET`, `POST`, `PUT`, `DELETE`, etc.).
+
+<CodeBlock code={snip(ctx, "API Route")} filename="routes/api/route.zig" />
+
+### RouteContext {#route-context}
+
+All API handlers receive a `zx.RouteContext`, which provides everything needed to handle the request:
+
+<CodeBlock code={snip(ctx, "Reference Inline: route ctx")} />
+
+<ApiTable fields={api_docs.route_context} />
+
+### WebSockets {#websockets}
+
+Ziex has first-class support for WebSockets. You can upgrade an API request to a WebSocket connection and handle real-time messages with simple lifecycle hooks.
+
+<CodeBlock code={snip(ctx, "WebSocket")} filename="routes/ws/route.zig" />
+
+#### Lifecycle {#websocket-lifecycle}
+
+- `Socket`: Called when a message is received. This is the main handler for WebSocket logic.
+- `SocketOpen`: Called when the connection is established.
+- `SocketClose`: Called when the connection is closed.
+- `SocketError`: Called when an error occurs on the connection.
+
+#### SocketContext(T) {#socket-context}
+
+Message handlers receive a `zx.SocketContext(T)`, where `T` is the upgrade data (`void` for none). `SocketOpen` and `SocketClose` take `zx.SocketOpenContext(T)` and `zx.SocketCloseContext(T)`:
+
+<CodeBlock code={snip(ctx, "Reference Inline: socket ctx")} />
+
+<ApiTable fields={api_docs.socket_context} />
+
+#### Pub/Sub {#pub-sub}
+
+The `ctx.socket` interface provides a powerful pub/sub system for broadcasting messages to multiple clients:
+
+- `subscribe(topic)`: Join a topic.
+- `unsubscribe(topic)`: Leave a topic.
+- `publish(topic, message)`: Send a message to all subscribers of a topic.
+
+## Caching <Experimental /> {#caching}
+
+Ziex provides built-in caching for components, pages, and layouts to improve performance. Cached content is persisted on disk and served directly without re-rendering.
+
+### Setup {#caching-enabling}
+
+Caching is disabled by default. Enable it in `build.zig` by passing `features` to your `ziex.init` call:
+
+<CodeBlock code={unwrapped(ctx, "Learn: enable cache")} filename="build.zig" translate="no" />
+
+### Overview {#caching-overview}
+
+Caching can be applied at three levels:
+
+- **Component caching** - Cache individual components using the `@caching` attribute
+- **Page caching** - Cache entire pages using `PageOptions.caching`
+- **Layout caching** - Cache layouts using `LayoutOptions.caching`
+
+### Components {#caching-components}
+
+Use the `@caching` attribute on any component to cache its rendered HTML output. The syntax is `<duration>` or `<duration>:key`.
+
+#### Time Units
+
+| Unit | Description | Example |
+| --- | --- | --- |
+| `s` | Seconds | `"10s"` = 10 seconds |
+| `m` | Minutes | `"5m"` = 300 seconds |
+| `h` | Hours | `"2h"` = 7200 seconds |
+| `d` | Days | `"1d"` = 86400 seconds |
+
+#### Basic Usage
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: component caching basic")} />
+
+#### Custom Cache Keys
+
+Add a custom key after the duration with a colon (`:`) separator. Keys are useful for manual cache invalidation:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: component caching key")} />
+
+The cache key is prefixed with `cmp:` internally, so `"10m:user-profile"` creates a key `cmp:user-profile`.
+
+### Pages {#caching-pages}
+
+Enable page-level caching by exporting a `options` constant with caching settings:
+
+<CodeBlock code={snip(ctx, "Reference Inline: page caching")} filename="page.zx" />
+
+Page caching stores the entire rendered response including headers. The server adds `ETag` and `Cache-Control` headers automatically.
+
+### Layouts {#caching-layouts}
+
+Layouts can also be cached using `LayoutOptions`:
+
+<CodeBlock code={snip(ctx, "Reference Inline: layout caching")} filename="layout.zx" />
+
+> [!NOTE]
+> **Note:** Layout caching caches the entire layout including children. Use with caution as it may cache dynamic page content unintentionally.
+
+### Invalidation {#cache-invalidation}
+
+Manually invalidate cache entries using `zx.cache` functions:
+
+<CodeBlock code={unwrapped(ctx, "Reference Inline: cache invalidation")} />
+
+**Available functions:**
+
+- `zx.cache.delete(key)` - Delete a specific cache entry by exact key. Returns `!bool`, `true` if the entry existed.
+- `zx.cache.deletePrefix(prefix)` - Delete all entries matching a prefix. Returns `!usize`, the count of deleted entries.
+- `zx.cache.get(allocator, key)` - Get cached HTML by key. Returns `!?[]u8`, owned by `allocator`.
+
+### Best Practices {#caching-best-practices}
+
+- **Cache static content aggressively** - Headers, footers, navigation, and other rarely-changing content benefit most from caching.
+- **Use custom keys for related content** - Group related cache entries with a common prefix for easy bulk invalidation.
+- **Be careful with user-specific content** - Don't cache components that display user-specific data without including user identity in the cache key.
+- **Start with short TTLs** - Begin with shorter cache durations and increase as you verify correctness.
+- **Invalidate on data changes** - Call `zx.cache.delete()` or `zx.cache.deletePrefix()` when underlying data changes.
+
+> [!TIP]
+> **Performance tip:** Component caching is most effective for expensive-to-render components with stable output.
+
+## CLI {#cli}
+
+Ziex comes with a built-in CLI tool to help you create, develop, and deploy your projects.
+
+### Installation {#cli-installation}
+
+Install the Ziex CLI using one of the following methods:
+
+<InstallCLI />
+
+<>
+    {for (cli_docs.docs) |cmd| (
+        <CLICommand allocator={ctx.arena} command={cmd} />
+    )}
+</>

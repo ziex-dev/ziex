@@ -4,7 +4,7 @@
 
 pub const Entry = struct { title: []const u8, group: []const u8, href: []const u8 };
 
-pub fn DocsSearch(ctx: *zx.ComponentCtx(struct { index: []const Entry })) zx.Component {
+pub fn DocsSearch(ctx: *zx.ComponentContext(struct { index: []const Entry })) zx.Component {
     index = ctx.props.index;
     const query = ctx.state([]const u8, "");
     const selected = ctx.state(u32, 0);

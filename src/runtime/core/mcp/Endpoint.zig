@@ -1,18 +1,18 @@
-// An MCP server plus the OAuth around it, mounted under one catch-all route
-// (`app/routes/mcp/[..]/route.zig`):
-//
-//   <path>                                          JSON-RPC, bearer-protected when a store is set
-//   <path>/.well-known/oauth-protected-resource     RFC 9728 resource metadata
-//   <path>/.well-known/oauth-authorization-server   RFC 8414 (also at openid-configuration)
-//   <path>/oauth/register                           RFC 7591 dynamic client registration
-//   <path>/oauth/authorize                          validates, then sends the browser to `consent_path`
-//   <path>/oauth/token                              authorization_code with PKCE S256
-//
-// The issuer and resource are `<origin><path>`. RFC 8414 and RFC 9728 put their
-// metadata at the site root with the path appended, e.g.
-// `/.well-known/oauth-authorization-server/mcp`, and many clients (MCP Inspector
-// among them) only look there. `handle` answers those too, so also mount it at
-// `app/routes/.well-known/[..]/route.zig`.
+/// An MCP server plus the OAuth around it, mounted under one catch-all route
+/// (`app/routes/mcp/[..]/route.zig`):
+///
+///   <path>                                          JSON-RPC, bearer-protected when a store is set
+///   <path>/.well-known/oauth-protected-resource     RFC 9728 resource metadata
+///   <path>/.well-known/oauth-authorization-server   RFC 8414 (also at openid-configuration)
+///   <path>/oauth/register                           RFC 7591 dynamic client registration
+///   <path>/oauth/authorize                          validates, then sends the browser to `consent_path`
+///   <path>/oauth/token                              authorization_code with PKCE S256
+///
+/// The issuer and resource are `<origin><path>`. RFC 8414 and RFC 9728 put their
+/// metadata at the site root with the path appended, e.g.
+/// `/.well-known/oauth-authorization-server/mcp`, and many clients (MCP Inspector
+/// among them) only look there. `handle` answers those too, so also mount it at
+/// `app/routes/.well-known/[..]/route.zig`.
 const Endpoint = @This();
 
 const std = @import("std");

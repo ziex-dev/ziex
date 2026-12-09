@@ -1,19 +1,19 @@
-// Sign-in with OAuth providers or passkeys, both ending in a session behind an
-// opaque cookie. The app owns storage and policy through `store`; `http` carries
-// cookies and outgoing requests, and `init` wires it to the current request.
-//
-//     const auth: zx.Auth = try .init(ctx, store, .{
-//         .origin = "https://example.com",
-//         .site_name = "Example",
-//         .providers = &.{zx.Auth.Oauth.providers.github},
-//     });
-//
-// `handle` serves every sign-in endpoint from one catch-all route:
-//
-//     // app/routes/auth/[..]/route.zig
-//     pub fn Route(ctx: zx.RouteContext) !void {
-//         return (try app.auth(ctx)).handle(ctx);
-//     }
+/// Sign-in with OAuth providers or passkeys, both ending in a session behind an
+/// opaque cookie. The app owns storage and policy through `store`; `http` carries
+/// cookies and outgoing requests, and `init` wires it to the current request.
+///
+///     const auth: zx.Auth = try .init(ctx, store, .{
+///         .origin = "https://example.com",
+///         .site_name = "Example",
+///         .providers = &.{zx.Auth.Oauth.providers.github},
+///     });
+///
+/// `handle` serves every sign-in endpoint from one catch-all route:
+///
+///     // app/routes/auth/[..]/route.zig
+///     pub fn Route(ctx: zx.RouteContext) !void {
+///         return (try app.auth(ctx)).handle(ctx);
+///     }
 const Auth = @This();
 
 const std = @import("std");

@@ -1,4 +1,5 @@
 const std = @import("std");
+const camel_json = @import("../../../util/camel_json.zig");
 
 pub const Cbor = @import("WebAuthn/Cbor.zig");
 
@@ -88,11 +89,18 @@ pub const Credential = struct {
 pub fn verifyRegistration(arena: std.mem.Allocator, rp: RelyingParty, challenge: Challenge, body: []const u8) !Credential {
     const msg = std.json.parseFromSliceLeaky(struct {
         id: []const u8,
-        response: struct { clientDataJSON: []const u8, attestationObject: []const u8 },
+        response: struct {
+            client_data_json: []const u8,
+            attestation_object: []const u8,
+
+            const camel = camel_json.CamelWith(@This(), .{ .client_data_json = "clientDataJSON" });
+            pub const jsonParse = camel.parse;
+            pub const jsonParseFromValue = camel.parseFromValue;
+        },
     }, arena, body, .{ .ignore_unknown_fields = true }) catch return error.InvalidResponse;
 
-    try checkClientData(arena, rp, challenge, "webauthn.create", try decode(arena, msg.response.clientDataJSON));
-    const data = try authenticatorData(rp, try attestedAuthData(try decode(arena, msg.response.attestationObject)));
+    try checkClientData(arena, rp, challenge, "webauthn.create", try decode(arena, msg.response.client_data_json));
+    const data = try authenticatorData(rp, try attestedAuthData(try decode(arena, msg.response.attestation_object)));
     if (data.flags & flag_attested == 0) return error.InvalidResponse;
 
     // aaguid(16) | id length(2) | id | COSE key
@@ -119,17 +127,21 @@ pub fn parseAssertion(arena: std.mem.Allocator, body: []const u8) !Assertion {
     const msg = std.json.parseFromSliceLeaky(struct {
         id: []const u8,
         response: struct {
-            clientDataJSON: []const u8,
-            authenticatorData: []const u8,
+            client_data_json: []const u8,
+            authenticator_data: []const u8,
             signature: []const u8,
-            userHandle: ?[]const u8 = null,
+            user_handle: ?[]const u8 = null,
+
+            const camel = camel_json.CamelWith(@This(), .{ .client_data_json = "clientDataJSON" });
+            pub const jsonParse = camel.parse;
+            pub const jsonParseFromValue = camel.parseFromValue;
         },
     }, arena, body, .{ .ignore_unknown_fields = true }) catch return error.InvalidResponse;
-    const handle = msg.response.userHandle orelse "";
+    const handle = msg.response.user_handle orelse "";
     return .{
         .credential_id = msg.id,
-        .client_data = try decode(arena, msg.response.clientDataJSON),
-        .authenticator_data = try decode(arena, msg.response.authenticatorData),
+        .client_data = try decode(arena, msg.response.client_data_json),
+        .authenticator_data = try decode(arena, msg.response.authenticator_data),
         .signature = try decode(arena, msg.response.signature),
         .user_handle = if (handle.len == 0) null else try decode(arena, handle),
     };
@@ -154,12 +166,16 @@ fn checkClientData(arena: std.mem.Allocator, rp: RelyingParty, challenge: Challe
         type: []const u8,
         challenge: []const u8,
         origin: []const u8,
-        crossOrigin: bool = false,
+        cross_origin: bool = false,
+
+        const camel = camel_json.Camel(@This());
+        pub const jsonParse = camel.parse;
+        pub const jsonParseFromValue = camel.parseFromValue;
     }, arena, raw, .{ .ignore_unknown_fields = true }) catch return error.InvalidResponse;
     if (!std.mem.eql(u8, client.type, kind)) return error.InvalidResponse;
     if (client.challenge.len != challenge.len or !std.crypto.timing_safe.eql(Challenge, client.challenge[0..challenge.len].*, challenge))
         return error.ChallengeMismatch;
-    if (!std.mem.eql(u8, client.origin, rp.origin) or client.crossOrigin) return error.OriginMismatch;
+    if (!std.mem.eql(u8, client.origin, rp.origin) or client.cross_origin) return error.OriginMismatch;
 }
 
 const flag_user_present = 0x01;

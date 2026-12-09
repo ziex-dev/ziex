@@ -36,7 +36,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 }
 
 const InputProps = struct { value: []const u8, name: []const u8, extra: []const u8 = "" };
-fn Input(ctx: *zx.ComponentCtx(InputProps)) zx.Component {
+fn Input(ctx: *zx.ComponentContext(InputProps)) zx.Component {
     var _zx = @import("zx").x.allocInit(ctx.allocator, .{ .src = @src() });
     return _zx.ele(
         .div,

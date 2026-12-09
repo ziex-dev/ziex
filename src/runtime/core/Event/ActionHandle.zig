@@ -1,24 +1,30 @@
-//! Bound form/event action with in-flight UX (`pending`) and settle hooks.
-//!
-//! ```zig
-//! const create = ctx.action(handleCreate, .{ .reset = .on_success });
-//! <form action={create}>
-//!   <input name="title" disabled={create.pending} />
-//!   <button disabled={create.pending}>{if (create.pending) "Adding…" else "Add"}</button>
-//! </form>
-//! ```
+/// Bound form/event action with in-flight UX (`pending`) and settle hooks.
+///
+/// ```zig
+/// const create = ctx.action(handleCreate, .{ .reset = .on_success });
+/// <form action={create}>
+///   <input name="title" disabled={create.pending} />
+///   <button disabled={create.pending}>{if (create.pending) "Adding…" else "Add"}</button>
+/// </form>
+/// ```
+const ActionHandle = @This();
 
 const EventHandler = @import("Handler.zig");
-
-const ActionHandle = @This();
 
 /// Put on `action={…}` (and similar). Framework stamps id via `handler`.
 handler: EventHandler,
 /// Snapshot at construction - true while a submission for this handle is in flight.
 pending: bool,
 
-pub const Outcome = EventHandler.ActionOutcome;
-pub const Reset = EventHandler.ActionReset;
+pub const Outcome = enum { ok, err };
+
+pub const Reset = enum {
+    none,
+    /// `HTMLFormElement.reset()` after a successful response.
+    on_success,
+    /// Reset after any settle (ok or err).
+    on_complete,
+};
 
 pub const Options = struct {
     on_settle: ?*const fn (Outcome) void = null,

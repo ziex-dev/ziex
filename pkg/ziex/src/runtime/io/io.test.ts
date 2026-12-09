@@ -56,3 +56,21 @@ test("waiters on other addresses stay asleep", { skip }, async () => {
 test("futex_wait without JSPI is unsupported", { skip: hasJspi }, () => {
     assert.equal(io.futex_wait!(8, 0, 0, 0, 0, 0, 0), -38);
 });
+
+test("task_spawn starts a task before a timer would", { skip }, async () => {
+    const order: string[] = [];
+    const tasks = createIoHandlers(() => memory, (id) => order.push(`task ${id}`));
+    setTimeout(() => order.push("timer"), 0);
+    tasks.task_spawn!(1, 0, 0, 0, 0, 0, 0);
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(order, ["task 1", "timer"]);
+});
+
+test("maxTasks caps unfinished tasks", { skip }, () => {
+    const tasks = createIoHandlers(() => memory, () => {}, { maxTasks: 2 });
+    assert.equal(tasks.task_spawn!(1, 0, 0, 0, 0, 0, 0), 0);
+    assert.equal(tasks.task_spawn!(2, 0, 0, 0, 0, 0, 0), 0);
+    assert.equal(tasks.task_spawn!(3, 0, 0, 0, 0, 0, 0), -1);
+    tasks.task_done!(1, 0, 0, 0, 0, 0, 0);
+    assert.equal(tasks.task_spawn!(3, 0, 0, 0, 0, 0, 0), 0);
+});

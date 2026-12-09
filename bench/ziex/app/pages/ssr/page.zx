@@ -1,13 +1,23 @@
-pub fn Page(ctx: zx.PageContext) zx.Component {
-    const arr: [50]u32 = @splat(1);
+pub fn Page(ctx: zx.PageContext) !zx.Component {
+    const n = try std.fmt.parseInt(u32, ctx.request.query.get("n") orelse "0", 10);
+    const arr: [50]u32 = @splat(n);
 
     return (
         <main @allocator={ctx.arena}>
             {for (arr, 0..) |v, i| (
-                <div>SSR {v}-{i}</div>
+                <Item v={v} i={i} />
             )}
         </main>
     );
 }
 
+const ItemProps = struct { v: u32, i: usize };
+
+fn Item(allocator: zx.Allocator, props: ItemProps) zx.Component {
+    return (
+        <div @{allocator}>SSR {props.v}-{props.i}</div>
+    );
+}
+
+const std = @import("std");
 const zx = @import("zx");

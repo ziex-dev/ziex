@@ -1,4 +1,4 @@
-pub fn Counter(ctx: *zx.ComponentCtx(struct { initial: i32 })) ?zx.Component {
+pub fn Counter(ctx: *zx.ComponentContext(struct { initial: i32 })) ?zx.Component {
     const state_count = ctx.state(i32, ctx.props.initial);
 
     return (

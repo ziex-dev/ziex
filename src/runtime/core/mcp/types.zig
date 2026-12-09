@@ -1,4 +1,5 @@
 const std = @import("std");
+const camel_json = @import("../../../util/camel_json.zig");
 
 pub const stringify_opts: std.json.Stringify.Options = .{ .emit_null_optional_fields = false };
 
@@ -24,17 +25,39 @@ pub const Implementation = struct {
 };
 
 pub const ServerCapabilities = struct {
-    tools: ?struct { listChanged: bool = false } = null,
-    resources: ?struct { subscribe: bool = false, listChanged: bool = false } = null,
-    prompts: ?struct { listChanged: bool = false } = null,
+    tools: ?ListChanged = null,
+    resources: ?struct {
+        subscribe: bool = false,
+        list_changed: bool = false,
+
+        const camel = camel_json.Camel(@This());
+        pub const jsonStringify = camel.stringify;
+        pub const jsonParse = camel.parse;
+        pub const jsonParseFromValue = camel.parseFromValue;
+    } = null,
+    prompts: ?ListChanged = null,
+
+    pub const ListChanged = struct {
+        list_changed: bool = false,
+
+        const camel = camel_json.Camel(@This());
+        pub const jsonStringify = camel.stringify;
+        pub const jsonParse = camel.parse;
+        pub const jsonParseFromValue = camel.parseFromValue;
+    };
 };
 
 pub const ToolAnnotations = struct {
     title: ?[]const u8 = null,
-    readOnlyHint: ?bool = null,
-    destructiveHint: ?bool = null,
-    idempotentHint: ?bool = null,
-    openWorldHint: ?bool = null,
+    read_only_hint: ?bool = null,
+    destructive_hint: ?bool = null,
+    idempotent_hint: ?bool = null,
+    open_world_hint: ?bool = null,
+
+    const camel = camel_json.Camel(@This());
+    pub const jsonStringify = camel.stringify;
+    pub const jsonParse = camel.parse;
+    pub const jsonParseFromValue = camel.parseFromValue;
 };
 
 pub const empty_object_schema =
@@ -55,8 +78,10 @@ pub const TextContent = struct {
 
 pub const ToolResult = struct {
     content: []const TextContent,
-    isError: bool = false,
-    structuredContent: ?RawJson = null,
+    is_error: bool = false,
+    structured_content: ?RawJson = null,
+
+    pub const jsonStringify = camel_json.Camel(@This()).stringify;
 
     pub fn text(allocator: std.mem.Allocator, message: []const u8) !ToolResult {
         const owned = try allocator.dupe(u8, message);
@@ -67,23 +92,28 @@ pub const ToolResult = struct {
 
     pub fn err(allocator: std.mem.Allocator, message: []const u8) !ToolResult {
         var r = try text(allocator, message);
-        r.isError = true;
+        r.is_error = true;
         return r;
     }
 
     pub fn fromValue(allocator: std.mem.Allocator, value: anytype) !ToolResult {
         const bytes = try stringify(allocator, value);
         var r = try text(allocator, bytes);
-        r.structuredContent = .{ .bytes = bytes };
+        r.structured_content = .{ .bytes = bytes };
         return r;
     }
 };
 
 pub const InitializeResult = struct {
-    protocolVersion: []const u8,
+    protocol_version: []const u8,
     capabilities: ServerCapabilities,
-    serverInfo: Implementation,
+    server_info: Implementation,
     instructions: ?[]const u8 = null,
+
+    const camel = camel_json.Camel(@This());
+    pub const jsonStringify = camel.stringify;
+    pub const jsonParse = camel.parse;
+    pub const jsonParseFromValue = camel.parseFromValue;
 };
 
 pub const ToolsListResult = struct {
@@ -93,14 +123,18 @@ pub const ToolsListResult = struct {
 pub const ToolDescriptor = struct {
     name: []const u8,
     description: ?[]const u8 = null,
-    inputSchema: RawJson,
+    input_schema: RawJson,
     annotations: ?ToolAnnotations = null,
+
+    pub const jsonStringify = camel_json.Camel(@This()).stringify;
 };
 
 pub const CallToolResult = struct {
     content: []const TextContent,
-    isError: bool = false,
-    structuredContent: ?RawJson = null,
+    is_error: bool = false,
+    structured_content: ?RawJson = null,
+
+    pub const jsonStringify = camel_json.Camel(@This()).stringify;
 };
 
 // Client-side shapes; unknown fields are ignored when parsing.
@@ -115,14 +149,24 @@ pub const ToolInfo = struct {
     name: []const u8,
     title: ?[]const u8 = null,
     description: ?[]const u8 = null,
-    inputSchema: std.json.Value = .null,
+    input_schema: std.json.Value = .null,
     annotations: ?ToolAnnotations = null,
+
+    const camel = camel_json.Camel(@This());
+    pub const jsonStringify = camel.stringify;
+    pub const jsonParse = camel.parse;
+    pub const jsonParseFromValue = camel.parseFromValue;
 };
 
 pub const CallResult = struct {
     content: []const Content = &.{},
-    isError: bool = false,
-    structuredContent: ?std.json.Value = null,
+    is_error: bool = false,
+    structured_content: ?std.json.Value = null,
+
+    const camel = camel_json.Camel(@This());
+    pub const jsonStringify = camel.stringify;
+    pub const jsonParse = camel.parse;
+    pub const jsonParseFromValue = camel.parseFromValue;
 
     // Text blocks joined by newlines.
     pub fn text(self: CallResult, allocator: std.mem.Allocator) ![]u8 {

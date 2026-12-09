@@ -20,23 +20,22 @@ pub const default_base_url = "https://api.cloudflare.com/client/v4";
 pub const default_binding = "FLAGS";
 
 pub const Env = enum {
-    CLOUDFLARE_ACCOUNT_ID,
-    FLAGSHIP_APP_ID,
-    CLOUDFLARE_API_TOKEN,
-    FLAGSHIP_BASE_URL,
-    FLAGSHIP_BINDING,
+    account_id,
+    app_id,
+    api_token,
+    base_url,
+    binding,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .account_id => "CLOUDFLARE_ACCOUNT_ID",
+            .app_id => "FLAGSHIP_APP_ID",
+            .api_token => "CLOUDFLARE_API_TOKEN",
+            .base_url => "FLAGSHIP_BASE_URL",
+            .binding => "FLAGSHIP_BINDING",
+        };
     }
-};
-
-pub const env = struct {
-    pub const account_id = Env.CLOUDFLARE_ACCOUNT_ID;
-    pub const app_id = Env.FLAGSHIP_APP_ID;
-    pub const api_token = Env.CLOUDFLARE_API_TOKEN;
-    pub const base_url = Env.FLAGSHIP_BASE_URL;
-    pub const binding = Env.FLAGSHIP_BINDING;
 };
 
 pub fn flag(f: *Flagship) Flag {

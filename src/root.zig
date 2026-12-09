@@ -5,7 +5,6 @@ const zx = @This();
 const std = @import("std");
 const builtin = @import("builtin");
 
-const element = @import("element.zig");
 const plfm = @import("platform.zig");
 
 const routing = @import("runtime/core/App/Router/routing.zig");
@@ -22,9 +21,8 @@ pub const Build = @import("Build.zig");
 pub const testing = @import("testing.zig");
 
 // -- Core -- //
-pub const ElementTag = element.Tag;
-pub const Component = @import("Component.zig").Component;
-pub const Element = @import("Component.zig").Element;
+pub const Component = @import("component.zig").Component;
+pub const Element = @import("component.zig").Element;
 
 // Internal - Used by the .zx to .zig transpiler
 pub const x = @import("x.zig");
@@ -39,13 +37,11 @@ pub const Init = switch (builtin.os.tag) {
 };
 
 pub const App = app_mod;
-pub const AppConfig = app_mod.Config;
 
 // --- Namespaces --- //
 pub const client = @import("runtime/client.zig");
 pub const server = @import("runtime/server.zig");
 pub const util = @import("util.zig");
-pub const mdzx = @import("runtime/mdzx.zig");
 
 // --- Reactivity --- //
 pub const EventHandler = @import("runtime/core/Event/Handler.zig");
@@ -72,17 +68,13 @@ pub const NotFoundContext = routing.NotFoundContext;
 pub const ErrorContext = routing.ErrorContext;
 pub const RouteContext = routing.RouteContext;
 pub const SocketContext = routing.SocketContext;
-pub const SocketCtx = routing.SocketCtx;
 pub const SocketOpenContext = routing.SocketOpenContext;
-pub const SocketOpenCtx = routing.SocketOpenCtx;
 pub const SocketCloseContext = routing.SocketCloseContext;
-pub const SocketCloseCtx = routing.SocketCloseCtx;
-pub const ComponentCtx = ctxs.ComponentCtx;
-pub const ComponentContext = ComponentCtx(void);
+pub const ComponentContext = ctxs.ComponentContext;
 pub const StateContext = event.StateContext;
 pub const StateHandle = event.StateHandle;
 
-pub const BuiltinAttribute = @import("attributes.zig").builtin;
+pub const attr = @import("attributes.zig").builtin;
 pub const Platform = plfm.Platform;
 
 // --- Routing --- //
@@ -134,7 +126,7 @@ pub const mcp = @import("runtime/core/mcp.zig");
 
 // --- Values --- //
 pub const allocator = app_mod.allocator;
-pub const Io = @import("runtime/core/Io.zig");
+pub const io = @import("runtime/core/io.zig");
 pub const platform: Platform = plfm.platform;
 pub const std_options = opts.std_options;
 

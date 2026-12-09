@@ -126,6 +126,7 @@ let scrollPx = 0;
 
 function startLoop(setTick: React.Dispatch<React.SetStateAction<number>>) {
     let id = 0;
+    scrollPx = 0;
     meter.start = performance.now();
     const onFrame = () => {
         const t0 = performance.now();
@@ -160,4 +161,10 @@ const meter = {
     },
 };
 
-createRoot(document.getElementById("vg-root")!).render(<VirtualGrid />);
+const container = document.getElementById("vg-root")!;
+const root = createRoot(container);
+root.render(<VirtualGrid />);
+
+// Segment navigation removes the page without unloading this module: unmount with it.
+const watch = () => (container.isConnected ? requestAnimationFrame(watch) : root.unmount());
+requestAnimationFrame(watch);

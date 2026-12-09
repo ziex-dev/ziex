@@ -131,7 +131,7 @@ pub fn saveThemeIsDark(dark: bool) void {
 
 pub const SelectorCounters = std.StringHashMap(usize);
 
-fn buildSelector(allocator: std.mem.Allocator, tag: zx.ElementTag, attributes: anytype) []const u8 {
+fn buildSelector(allocator: std.mem.Allocator, tag: zx.Element.Tag, attributes: anytype) []const u8 {
     const tag_name = @tagName(tag);
     if (attributes) |attrs| {
         for (attrs) |a| {

@@ -1,3 +1,5 @@
+const std = @import("std");
+
 // Canned ACLs, from Bun's `src/s3_signing/acl.zig`.
 pub const Acl = enum {
     // Owner gets FULL_CONTROL; no one else has access (default).
@@ -32,19 +34,31 @@ pub const Acl = enum {
 
 // From Bun's `src/s3_signing/storage_class.zig`.
 pub const StorageClass = enum {
-    STANDARD,
-    STANDARD_IA,
-    INTELLIGENT_TIERING,
-    EXPRESS_ONEZONE,
-    ONEZONE_IA,
-    GLACIER,
-    GLACIER_IR,
-    REDUCED_REDUNDANCY,
-    OUTPOSTS,
-    DEEP_ARCHIVE,
-    SNOW,
+    standard,
+    standard_ia,
+    intelligent_tiering,
+    express_onezone,
+    onezone_ia,
+    glacier,
+    glacier_ir,
+    reduced_redundancy,
+    outposts,
+    deep_archive,
+    snow,
 
+    // The `x-amz-storage-class` value: the tag name uppercased.
     pub fn toString(class: StorageClass) []const u8 {
-        return @tagName(class);
+        return switch (class) {
+            inline else => |c| comptime upper(@tagName(c)),
+        };
+    }
+
+    fn upper(comptime name: []const u8) []const u8 {
+        comptime {
+            var out: [name.len]u8 = undefined;
+            _ = std.ascii.upperString(&out, name);
+            const final = out;
+            return &final;
+        }
     }
 };

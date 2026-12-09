@@ -14,6 +14,7 @@ const log = std.log.scoped(.page_cache);
 
 userdata: ?*anyopaque = null,
 vtable: *const VTable,
+io: std.Io,
 config: AppConfig.CacheConfig,
 allocator: Allocator,
 
@@ -28,6 +29,8 @@ pub const CacheValue = struct {
     body: []const u8,
     etag: []const u8,
     content_type: ?[]const u8 = null,
+    /// Unix seconds; 0 means no expiry. Set by `get`, ignored by `put`.
+    expires: u64 = 0,
 
     pub fn deinit(self: CacheValue, allocator: Allocator) void {
         allocator.free(self.body);
@@ -67,6 +70,7 @@ pub fn initCachez(io: std.Io, allocator: Allocator, config: AppConfig.CacheConfi
     return .{
         .userdata = state,
         .vtable = &cachez_vtable,
+        .io = io,
         .config = config,
         .allocator = allocator,
     };
@@ -84,6 +88,7 @@ pub fn initKv(io: std.Io, allocator: Allocator, kv: zx.Kv, config: AppConfig.Cac
     return .{
         .userdata = state,
         .vtable = &kv_vtable,
+        .io = io,
         .config = config,
         .allocator = allocator,
     };
@@ -98,27 +103,22 @@ pub fn deinit(self: *PageCache) void {
 pub fn tryServe(self: *PageCache, req: Request, res: Response) Status {
     const ttl = checkCacheable(self.config, req, null) catch |err| return statusFromError(err);
 
-    const path = req.pathname;
+    // Arena-owned; no explicit free.
+    const entry = (self.vtable.get(self.userdata, req.arena, req.pathname) catch null) orelse return .miss;
+    const left: u32 = if (entry.expires == 0) ttl else @intCast(@min(ttl, entry.expires -| unixNow(self.io)));
 
     if (req.headers.get("if-none-match")) |client_etag| {
-        if (self.vtable.get(self.userdata, req.arena, path) catch null) |entry| {
-            // Arena-owned; no explicit free.
-            if (std.mem.eql(u8, client_etag, entry.etag)) {
-                res.setStatus(.not_modified);
-                setCacheHeaders(res, entry.etag, req.arena, ttl, .hit);
-                return .hit;
-            }
+        if (std.mem.eql(u8, client_etag, entry.etag)) {
+            res.setStatus(.not_modified);
+            setCacheHeaders(res, entry.etag, req.arena, ttl, .{ .hit = left });
+            return .hit;
         }
     }
 
-    if (self.vtable.get(self.userdata, req.arena, path) catch null) |entry| {
-        if (entry.content_type) |ct| res.headers.set("Content-Type", ct);
-        setCacheHeaders(res, entry.etag, req.arena, ttl, .hit);
-        res.text(entry.body);
-        return .hit;
-    }
-
-    return .miss;
+    if (entry.content_type) |ct| res.headers.set("Content-Type", ct);
+    setCacheHeaders(res, entry.etag, req.arena, ttl, .{ .hit = left });
+    res.text(entry.body);
+    return .hit;
 }
 
 /// Cache a successful response.
@@ -156,13 +156,22 @@ pub fn store(self: *PageCache, req: Request, res: Response, info: StoreInfo) voi
         return;
     };
 
-    setCacheHeaders(res, header_etag, req.arena, ttl, .miss);
+    setCacheHeaders(res, header_etag, req.arena, ttl, .stored);
 }
 
-fn setCacheHeaders(res: Response, etag: []const u8, arena: Allocator, ttl: u32, result: enum { hit, miss }) void {
+const Served = union(enum) { hit: u32, stored };
+
+// `Cache-Status` is RFC 9211
+fn setCacheHeaders(res: Response, etag: []const u8, arena: Allocator, ttl: u32, served: Served) void {
     res.headers.set("ETag", etag);
     res.headers.set("Cache-Control", arena.print("public, max-age={d}", .{ttl}) catch "public, max-age=300");
-    res.headers.set("X-Cache", if (result == .hit) "HIT" else "MISS");
+    switch (served) {
+        .hit => |left| {
+            res.headers.set("Age", arena.print("{d}", .{ttl - left}) catch "0");
+            res.headers.set("Cache-Status", arena.print("ziex; hit; ttl={d}", .{left}) catch "ziex; hit");
+        },
+        .stored => res.headers.set("Cache-Status", "ziex; fwd=uri-miss; stored"),
+    }
 }
 
 pub const CacheError = error{
@@ -200,6 +209,20 @@ fn statusFromError(err: CacheError) Status {
     };
 }
 
+/// The route's `caching` TTL in seconds.
+pub fn routeTtl(route: *const ServerApp.Route) error{ NotConfigured, ZeroTtl }!u32 {
+    const caching: ?zx.attr.Caching = blk: {
+        if (route.page_opts) |o| break :blk o.caching;
+        if (route.layout_opts) |o| break :blk o.caching;
+        if (route.notfound_opts) |o| break :blk o.caching;
+        if (route.route_opts) |o| break :blk o.caching;
+        break :blk null;
+    };
+    const c = caching orelse return error.NotConfigured;
+    if (c.ttl.nanoseconds == 0) return error.ZeroTtl;
+    return @intCast(c.ttl.toSeconds());
+}
+
 /// Validate whether a request/response may be cached. Returns the route TTL when a request is provided.
 fn checkCacheable(
     config: ?AppConfig.CacheConfig,
@@ -213,27 +236,14 @@ fn checkCacheable(
     if (req) |r| {
         if (r.method != .GET) return error.UnsupportedMethod;
         if (std.mem.startsWith(u8, r.pathname, "/.well-known/_zx/")) return error.UnsupportedPath;
-        // Partial replies depend on the Referer page; full ones are cached for documents.
+        // Partial replies depend on the client's outlets; full ones are cached for documents.
         if (navigation.segment.requested(r)) return error.UnsupportedPath;
     }
 
     const ttl = ttl_blk: {
         if (req) |r| {
             const match = zx.Router.matchRoute(r.pathname, .{ .match = .exact }) orelse return error.MissingRouteData;
-            const route: *const ServerApp.Route = match.route;
-
-            const caching: ?zx.BuiltinAttribute.Caching = cache_blk: {
-                if (route.page_opts) |o| if (o.caching) |c| break :cache_blk c else break :cache_blk null;
-                if (route.layout_opts) |o| if (o.caching) |c| break :cache_blk c else break :cache_blk null;
-                if (route.notfound_opts) |o| if (o.caching) |c| break :cache_blk c else break :cache_blk null;
-                if (route.route_opts) |o| if (o.caching) |c| break :cache_blk c else break :cache_blk null;
-                break :cache_blk null;
-            };
-
-            const c = caching orelse return error.NotConfigured;
-            if (c.ttl.nanoseconds == 0) return error.ZeroTtl;
-            const ttl_s: u32 = @intCast(c.ttl.toSeconds());
-            break :ttl_blk ttl_s;
+            break :ttl_blk try routeTtl(match.route);
         } else break :ttl_blk 0;
     };
 
@@ -284,6 +294,7 @@ fn cachezGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyer
         .body = try allocator.dupe(u8, entry.value.body),
         .etag = try allocator.dupe(u8, entry.value.etag),
         .content_type = if (entry.value.content_type) |ct| try allocator.dupe(u8, ct) else null,
+        .expires = entry.expires,
     };
 }
 
@@ -355,6 +366,7 @@ fn kvGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!
         .body = stored.body,
         .etag = stored.etag,
         .content_type = stored.content_type,
+        .expires = stored.expires_at,
     };
 }
 

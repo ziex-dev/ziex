@@ -44,6 +44,20 @@ pub fn format(a: std.mem.Allocator, name: []const u8, content: []const u8) !Form
     return .{ .ok = true, .text = try a.dupe(u8, p.stdout()) };
 }
 
+/// The Zig `zx transpile` makes of one `.zx` file.
+pub fn transpile(a: std.mem.Allocator, name: []const u8, content: []const u8) !Formatted {
+    try assets.loadTools();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const cwd = try Node.newDir(arena.allocator());
+    try cwd.writePath(name, content);
+    var p = try wasi.Process.init(&.{ "zx", "transpile", name }, &.{.{ .name = ".", .dir = cwd }});
+    defer p.deinit();
+    const ran = try wasi.run(&p, assets.zx_module, .{});
+    if (!ran or p.exit_code != 0) return .{ .ok = false, .text = try a.dupe(u8, orDefault(p.stderr(), "zx transpile failed")) };
+    return .{ .ok = true, .text = try a.dupe(u8, p.stdout()) };
+}
+
 /// Sends one JSON-RPC message to the zx language server (tree-sitter + ZLS, inside
 /// `zx.wasm`) and returns what it answers: responses, diagnostics, logs.
 pub fn lsp(a: std.mem.Allocator, message: []const u8) ![]const []const u8 {

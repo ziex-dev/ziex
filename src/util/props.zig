@@ -4,7 +4,7 @@ const pltfm = @import("../platform.zig");
 const zxon_mod = @import("zxon.zig");
 
 const platform = pltfm.platform;
-const Slot = @import("../Component.zig").Component.Slot;
+const Slot = @import("../component.zig").Component.Slot;
 
 /// Fill in defaults / required fields for a component props struct.
 pub fn coerce(comptime T: type, props: anytype) T {

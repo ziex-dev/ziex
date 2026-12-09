@@ -6,6 +6,7 @@ const zx = @import("../../root.zig");
 const constants = @import("../core/constants.zig");
 const AppConfig = @import("../core/App/Config.zig");
 const validate = @import("validate.zig");
+const routing = @import("../core/App/Router/routing.zig");
 
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
@@ -112,7 +113,7 @@ pub const SerilizableAppMeta = struct {
         }, writer, .{});
     }
 
-    fn serializeCaching(allocator: std.mem.Allocator, caching: ?zx.BuiltinAttribute.Caching) !struct { ?i64, ?[]const u8 } {
+    fn serializeCaching(allocator: std.mem.Allocator, caching: ?zx.attr.Caching) !struct { ?i64, ?[]const u8 } {
         const c = caching orelse return .{ null, null };
         const ttl_s: i64 = @intCast(c.ttl.toSeconds());
         const key = if (c.key) |k| try allocator.dupe(u8, k) else null;
@@ -362,7 +363,7 @@ pub const ServerApp = struct {
     }
 
     /// Wrapper to allow socket message handlers to return void or !void
-    /// Supports both SocketContext (simple) and SocketCtx(T) (with custom data)
+    /// Supports `SocketContext(T)` for any upgrade data type (`void` for none)
     fn wrapSocket(comptime socketFn: anytype) SocketHandler {
         const FnInfo = @typeInfo(@TypeOf(socketFn)).@"fn";
         const R = FnInfo.return_type.?;
@@ -580,7 +581,7 @@ pub const ServerApp = struct {
     /// Comptime function to wrap a page module's Page function.
     /// The app context and state are read from type-erased pointers in ctx and cast to the appropriate types.
     pub fn page(comptime T: type) PageHandler {
-        const pageFn = T.Page;
+        const pageFn = routing.pageFn(T);
 
         const FnType = @TypeOf(pageFn);
         const fn_info = @typeInfo(FnType).@"fn";
@@ -589,10 +590,7 @@ pub const ServerApp = struct {
 
         return struct {
             fn wrapper(ctx: zx.PageContext, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
-                if (n_params == 0) return comptime zx.x.callComptime(pageFn, .{});
-                if (n_params == 1) {
-                    if (R == Component) return pageFn(ctx) else return try pageFn(ctx);
-                }
+                if (n_params <= 1) return routing.callPage(pageFn, ctx);
                 if (n_params == 2) {
                     const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
                     if (R == Component) return pageFn(ctx, app_with_ctx) else return try pageFn(ctx, app_with_ctx);
@@ -617,11 +615,7 @@ pub const ServerApp = struct {
 
         return struct {
             fn wrapper(ctx: zx.LayoutContext, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component {
-                // `Layout(children)`: built at compile time; only the path to `children` is copied.
-                if (n_params == 1) return zx.x.fillSlot(ctx.arena, comptime zx.x.slotted(layoutFn), component);
-                if (n_params == 2) {
-                    return layoutFn(ctx, component);
-                }
+                if (n_params <= 2) return routing.callLayout(layoutFn, ctx, component);
                 if (n_params == 3) {
                     const app_with_ctx = injectApp(fn_info.param_types[2].?, app_ptr);
                     return layoutFn(ctx, component, app_with_ctx);
@@ -672,7 +666,7 @@ pub const ServerApp = struct {
         /// Effective rendering after layout inheritance (see `resolveRendering`).
         rendering: zx.PageOptions.Rendering = .default,
         /// Effective navigation after layout inheritance (see `resolveNavigation`).
-        navigation: zx.PageOptions.Navigation = .segment,
+        navigation: zx.PageOptions.Navigation = .native,
 
         /// Prefer `page_opts.static` over `route_opts.static` when both are set.
         pub fn staticFn(self: *const Route) ?zx.StaticFn {
@@ -745,10 +739,10 @@ const server_routes = blk: {
     break :blk routes;
 };
 
-/// A page's own `navigation`, else the nearest layout's at or above its path, else `.segment`.
+/// A page's own `navigation`, else the nearest layout's at or above its path, else `.native`.
 fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.PageOptions.Navigation {
     @setEvalBranchQuota(100_000);
-    const page = route.page orelse return .segment;
+    const page = route.page orelse return .native;
     if (getOptions(page, zx.PageOptions)) |o| if (o.navigation) |n| return n;
 
     var best: ?zx.PageOptions.Navigation = null;
@@ -763,7 +757,7 @@ fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.Page
             best_len = ancestor.path.len;
         }
     }
-    return best orelse .segment;
+    return best orelse .native;
 }
 
 // Signature checks with route-specific messages (see `validate.zig`).

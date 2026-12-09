@@ -2,7 +2,7 @@
 // feature canvases, feature nav, snippet buttons, copy buttons, mascots.
 // Renders nothing; its first client render wires up the page.
 
-pub fn HomeScripts(ctx: *zx.ComponentContext) zx.Component {
+pub fn HomeScripts(ctx: *zx.ComponentContext(void)) zx.Component {
     if (zx.platform.role == .client and !ready) {
         ready = true;
         canvas.setup();

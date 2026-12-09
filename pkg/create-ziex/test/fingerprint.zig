@@ -34,7 +34,7 @@ pub fn main(init: std.process.Init) !void {
 
     var buf: [20]u8 = undefined;
     const out = if (std.mem.eql(u8, cmd, "generate"))
-        try std.fmt.bufPrint(&buf, "0x{x:0>16}\n", .{Fingerprint.generate(io, name).int()})
+        try std.mem.print(&buf, "0x{x:0>16}\n", .{Fingerprint.generate(io, name).int()})
     else if (std.mem.eql(u8, cmd, "validate")) blk: {
         if (args.len < 4) return error.Usage;
         const hex = args[3];

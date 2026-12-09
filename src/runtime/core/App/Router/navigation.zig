@@ -1,10 +1,10 @@
-// `.segment` and `.document` navigation. Static exports have no server for them: plain documents.
+// `.speculative` and `.segment` navigation. Static exports have no server for them: `.native`.
 const std = @import("std");
 const zx = @import("../../../../root.zig");
 const App = @import("../../App.zig");
 
 pub const segment = @import("navigation/segment.zig");
-pub const document = @import("navigation/document.zig");
+pub const speculative = @import("navigation/speculative.zig");
 
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
@@ -12,7 +12,7 @@ const Component = zx.Component;
 pub const Mode = zx.PageOptions.Navigation;
 
 pub fn mode(route: *const zx.server.App.Route) Mode {
-    return if (static) .document else route.navigation;
+    return if (static) .native else route.navigation;
 }
 
 // Pre-rendered HTML written verbatim.

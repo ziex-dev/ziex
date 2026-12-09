@@ -12,21 +12,24 @@ const Allocator = zx.Allocator;
 pub const Kind = generated_events.Kind;
 const platform_role = zx.platform.role;
 
-_internal: Internal = .{},
+/// The browser's `Io`, like `ComponentContext.io`.
+io: std.Io = if (platform_role == .client) zx.io.Web.io() else .failing,
+// The DOM event and component instance it came from, set by the runtime.
+source: Source = .{},
 
-pub const Internal = struct {
-    event_ref: u32 = 0,
-    component_id: []const u8 = "",
-    state_idx: u32 = 0,
+pub const Source = struct {
+    ref: u32 = 0,
+    id: []const u8 = "",
+    states: u32 = 0,
 };
 
 pub fn init(event_ref: u32) Event {
-    return .{ ._internal = .{ .event_ref = event_ref } };
+    return .{ .source = .{ .ref = event_ref } };
 }
 
 // JS owns the handle and releases it after dispatch.
 fn object(self: Event) js.Object {
-    return .{ .value = @fromBackingInt(self._internal.event_ref) };
+    return .{ .value = @fromBackingInt(self.source.ref) };
 }
 
 pub fn preventDefault(self: Event) void {
@@ -44,7 +47,7 @@ pub fn stopImmediatePropagation(self: Event) void {
 /// The live DOM event as a `zx.client.web` interface, e.g. `ctx.native(web.DragEvent)`.
 /// Valid during the handler; `.h.dup()` to keep it longer.
 pub fn native(self: Event, comptime T: type) T {
-    return .{ .h = @fromBackingInt(self._internal.event_ref) };
+    return .{ .h = @fromBackingInt(self.source.ref) };
 }
 
 /// Get the input/button value for the element that owns the handler.
@@ -166,12 +169,16 @@ fn readField(comptime F: type, allocator: Allocator, obj: js.Object, comptime na
 pub const Stateful = struct {
     inner: *Event,
 
+    pub fn io(self: Stateful) std.Io {
+        return self.inner.io;
+    }
+
     /// Access the component's state.
     /// Must be called in the same order as `ctx.state()` in the render function.
     pub fn state(self: *Stateful, comptime T: type) *reactivity.State(T) {
-        const slot = (1 << 20) + self.inner._internal.state_idx;
-        self.inner._internal.state_idx += 1;
-        return reactivity.State(T).getExisting(self.inner._internal.component_id, slot);
+        const slot = (1 << 20) + self.inner.source.states;
+        self.inner.source.states += 1;
+        return reactivity.State(T).getExisting(self.inner.source.id, slot);
     }
 
     pub fn preventDefault(self: Stateful) void {

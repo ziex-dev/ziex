@@ -75,8 +75,9 @@ fn releaseUrl(allocator: zx.Allocator, version: []const u8) []const u8 {
     return allocator.print("{s}/releases/tag/v{s}", .{ zx.info.repository, version }) catch zx.info.repository;
 }
 
-fn LiveVersionBadge(allocator: zx.Allocator) zx.Component {
-    const release = fetchLatestRelease(allocator);
+fn LiveVersionBadge(ctx: *zx.ComponentContext(void)) zx.Component {
+    const allocator = ctx.allocator;
+    const release = fetchLatestRelease(allocator, ctx.io);
     const version_raw = if (release) |r| r.version else zx.info.version;
     const version = displayVersion(allocator, version_raw);
     const zig_version = displayVersion(allocator, zx.info.minimum_zig_version);
@@ -100,7 +101,7 @@ const GithubRelease = struct {
     html_url: []const u8 = "",
 };
 
-fn fetchLatestRelease(allocator: zx.Allocator) ?GhRelease {
+fn fetchLatestRelease(allocator: zx.Allocator, io: std.Io) ?GhRelease {
     zx.log.debug("Fetching version from GH...", .{});
     const slug = repoSlug() orelse return null;
 
@@ -118,7 +119,7 @@ fn fetchLatestRelease(allocator: zx.Allocator) ?GhRelease {
         .timeout = .{ .duration = .{ .raw = .fromSeconds(3), .clock = .awake } },
     };
 
-    const response = fetchOk(allocator, options) orelse return null;
+    const response = fetchOk(allocator, io, options) orelse return null;
     defer response.deinit(allocator);
 
     const parsed = response.json(GithubRelease, allocator) catch return null;
@@ -139,8 +140,8 @@ fn fetchLatestRelease(allocator: zx.Allocator) ?GhRelease {
     };
 }
 
-fn fetchOk(allocator: zx.Allocator, options: zx.http.Client.FetchOptions) ?zx.http.Client.Result {
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = allocator };
+fn fetchOk(allocator: zx.Allocator, io: std.Io, options: zx.http.Client.FetchOptions) ?zx.http.Client.Result {
+    var client: zx.http.Client = .{ .io = io, .allocator = allocator };
     defer client.deinit();
     const response = client.fetch(options) catch |err| {
         zx.log.warn("version fetch failed: {s}", .{@errorName(err)});
@@ -166,7 +167,7 @@ fn releasesUrl(allocator: zx.Allocator) ?[]const u8 {
 }
 
 // TODO: dedupe the struct for versions.zon
-const Versions = struct {
+pub const Versions = struct {
     pub const Release = struct {
         version: []const u8,
         minimum_zig_version: []const u8,
@@ -184,6 +185,6 @@ const Versions = struct {
     releases: []const Release,
 };
 
-const versions: Versions = @import("../versions.zon");
+pub const versions: Versions = @import("../versions.zon");
 const std = @import("std");
 const zx = @import("zx");

@@ -9,12 +9,15 @@ const Allocator = std.mem.Allocator;
 const is_wasm = zx.platform.role == .client;
 
 allocator: Allocator = undefined,
+/// The browser's `Io`, like `ComponentContext.io`.
+io: std.Io = if (is_wasm) zx.io.Web.io() else .failing,
 
-_internal: Internal = .{},
+// The component instance that fired this action, set by the runtime.
+source: Source = .{},
 
-pub const Internal = struct {
-    component_id: []const u8 = "",
-    state_idx: u32 = 0,
+pub const Source = struct {
+    id: []const u8 = "",
+    states: u32 = 0,
     /// form entries from: `[k1, v1, k2, v2, ...]`.
     entries: []const []const u8 = &.{},
 };
@@ -25,7 +28,7 @@ pub fn fromEvent(event: zx.client.Event, alloc: Allocator) Action {
 
     return .{
         .allocator = alloc,
-        ._internal = .{ .entries = readFormEntries(alloc, event._internal.event_ref) },
+        .source = .{ .entries = readFormEntries(alloc, event.source.ref) },
     };
 }
 
@@ -47,7 +50,7 @@ pub fn data(self: Action, comptime T: type) T {
         @field(result, field_name) = parseFormField(
             field_type,
             self.allocator,
-            self._internal.entries,
+            self.source.entries,
             field_name,
         );
     }
@@ -85,12 +88,16 @@ fn getAll(allocator: Allocator, entries: []const []const u8, name: []const u8) [
 pub const Stateful = struct {
     inner: *Action,
 
+    pub fn io(self: Stateful) std.Io {
+        return self.inner.io;
+    }
+
     /// Access the component's state.
     /// Must be called in the same order as `ctx.state()` in the render function.
     pub fn state(self: *Stateful, comptime T: type) *reactivity.State(T) {
-        const slot = (1 << 20) + self.inner._internal.state_idx;
-        self.inner._internal.state_idx += 1;
-        return reactivity.State(T).getExisting(self.inner._internal.component_id, slot);
+        const slot = (1 << 20) + self.inner.source.states;
+        self.inner.source.states += 1;
+        return reactivity.State(T).getExisting(self.inner.source.id, slot);
     }
 
     pub fn data(self: *Stateful, comptime T: type) T {

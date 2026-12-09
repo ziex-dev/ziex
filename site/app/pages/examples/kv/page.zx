@@ -13,7 +13,7 @@ pub fn Page(ctx: zx.PageContext) !zx.Component {
 }
 
 var initialized: bool = false;
-pub fn ClientCounter(ctx: *zx.ComponentContext) !zx.Component {
+pub fn ClientCounter(ctx: *zx.ComponentContext(void)) !zx.Component {
     const count = ctx.state(u64, 0);
     init(count) catch {};
 

@@ -416,11 +416,11 @@ test "ctx > fetch uses the request arena" {
     try std.testing.expectEqualStrings("ctx", captured.body[0..captured.body_len]);
 }
 
-// --- zx.Io --- //
+// --- zx.io --- //
 
 test "io > default is shared and usable" {
-    const io_a = zx.Io.default();
-    const io_b = zx.Io.default();
+    const io_a = zx.io.default();
+    const io_b = zx.io.default();
     try std.testing.expectEqual(io_a.userdata, io_b.userdata);
 
     // Windows sleeps on the system timer tick (~15.6 ms) and may wake up to a tick
@@ -436,7 +436,7 @@ test "io > default is shared and usable" {
 }
 
 test "io > component context gets the default io" {
-    const Ctx = zx.ComponentCtx(void);
+    const Ctx = zx.ComponentContext(void);
     try std.testing.expect(@FieldType(Ctx, "io") == std.Io);
     try std.testing.expect(@hasDecl(Ctx, "fetch") and @hasDecl(Ctx, "fetchThen"));
 }

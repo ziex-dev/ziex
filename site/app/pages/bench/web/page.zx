@@ -11,7 +11,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn WebBench(ctx: *zx.ComponentContext) zx.Component {
+pub fn WebBench(ctx: *zx.ComponentContext(void)) zx.Component {
     return (
         <div @allocator={ctx.allocator}>
             <canvas id="bench-canvas" width="64" height="64"></canvas>

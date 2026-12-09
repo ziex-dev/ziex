@@ -1,14 +1,15 @@
-// Wire format: each layout's children sit in a `<?start name="o-…">…<?end>` range,
-// the head in `<?start name="h">`. A fetch with `Prefer: return=minimal` gets back
-// `<template for="h">` and `<template for="o-…">` for the deepest layout shared with
-// the `Referer` page, then streamed `<template for="s-N">` sections. Templates repeat
-// their range's markers, since applying one consumes them. A full document is always
+// Wire format: each layout's children sit in a `<?start name="o…">…<?end>` range,
+// the head in `<?start name="h">`. A fetch with `Prefer: return=minimal; outlets="o… o…"`,
+// listing the client's outlets, gets back `<template for="h">` and `<template for="o…">`
+// for the deepest of them this page has, then streamed `<template for="sN">` sections.
+// Templates repeat their range's markers, since applying one consumes them. A full document is always
 // a valid answer too: the client cuts the same ranges out. The client router is
 // `pkg/ziex/src/navigation/segment.js`, which the build installs and injects.
 const std = @import("std");
 const zx = @import("../../../../../root.zig");
 const tree = @import("../../../tree.zig");
 const handlers = @import("../../../../server/handlers.zig");
+const PageCache = @import("../../../../server/PageCache.zig");
 const Router = @import("../../Router.zig");
 const navigation = @import("../navigation.zig");
 
@@ -44,14 +45,13 @@ pub fn requested(req: Request) bool {
     return !std.mem.eql(u8, dest, "document");
 }
 
-// Null when the page shares no layout with the `Referer` page.
+// Null when the page shares no outlet with the client.
 pub fn partial(arena: Allocator, io: std.Io, req: Request, page: *Component, outlets: *const Router.Outlets) ?Component {
-    const from = refererPath(req) orelse return null;
-    const from_layers = if (Router.findRoute(from, .{ .match = .exact })) |r|
-        Router.routeLayouts(r, from)
-    else
-        Router.pathLayouts(from);
-    const shared = outlets.deepestIn(&from_layers) orelse return null;
+    const have = clientOutlets(req) orelse return null;
+    const shared = for (outlets.items[0..outlets.len]) |o| {
+        var buf: [10]u8 = undefined;
+        if (hasToken(have, outletName(&buf, o.key))) break o;
+    } else return null;
 
     const head = tree.getElementByName(page, arena, io, .head) orelse return null;
     const head_children = head.element.children orelse &.{};
@@ -72,11 +72,14 @@ pub fn partial(arena: Allocator, io: std.Io, req: Request, page: *Component, out
     return .{ .element = .{ .tag = .fragment, .children = parts } };
 }
 
-// A partial reply depends on both request headers and is never shared.
-pub fn setHeaders(res: Response) void {
+// A partial reply depends on `Prefer`, so it stays out of shared caches; the browser
+// keeps it for the route's `caching` TTL.
+pub fn setHeaders(arena: Allocator, res: Response, route: *const zx.server.App.Route) void {
     res.headers.set("Preference-Applied", "return=minimal");
-    res.headers.set("Vary", "Prefer, Referer");
-    res.headers.set("Cache-Control", "private, no-cache");
+    res.headers.set("Vary", "Prefer");
+    const ttl = PageCache.routeTtl(route) catch 0;
+    const cc = if (ttl == 0) "private, no-cache" else arena.print("private, max-age={d}", .{ttl}) catch "private, no-cache";
+    res.headers.set("Cache-Control", cc);
 }
 
 // Carries the build, so a page from another build shares no range and loads in full.
@@ -84,16 +87,22 @@ fn outletName(buf: *[10]u8, key: []const u8) []const u8 {
     var h = std.hash.Fnv1a_32.init();
     h.update(handlers.build_hex);
     h.update(key);
-    return std.fmt.bufPrint(buf, "o-{x:0>8}", .{h.final()}) catch unreachable;
+    return std.mem.print(buf, "o{x:0>8}", .{h.final()}) catch unreachable;
 }
 
-fn refererPath(req: Request) ?[]const u8 {
-    const referer = req.headers.get("referer") orelse return null;
-    const scheme = std.mem.find(u8, referer, "://") orelse return null;
-    const rest = referer[scheme + 3 ..];
-    const slash = std.mem.findScalar(u8, rest, '/') orelse return "/";
-    const p = rest[slash..];
-    return p[0 .. std.mem.findAny(u8, p, "?#") orelse p.len];
+// The space-separated value of `Prefer`'s `outlets` parameter.
+fn clientOutlets(req: Request) ?[]const u8 {
+    const prefer = req.headers.get("prefer") orelse return null;
+    const param = "outlets=\"";
+    const start = (std.mem.find(u8, prefer, param) orelse return null) + param.len;
+    const len = std.mem.findScalar(u8, prefer[start..], '"') orelse return null;
+    return prefer[start..][0..len];
+}
+
+fn hasToken(list: []const u8, token: []const u8) bool {
+    var it = std.mem.tokenizeScalar(u8, list, ' ');
+    while (it.next()) |t| if (std.mem.eql(u8, t, token)) return true;
+    return false;
 }
 
 fn template(arena: Allocator, name: []const u8, children: []const Component) ?Component {

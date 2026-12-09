@@ -1,5 +1,5 @@
-//! An island's SSR boundary: `<!--$id-->`, `<!--$id {"prop":"value"}-->` or
-//! `<!--$id [val1, val2]-->` up to `<!--/$id-->`.
+/// An island's SSR boundary: `<!--$id-->`, `<!--$id {"prop":"value"}-->` or
+/// `<!--$id [val1, val2]-->` up to `<!--/$id-->`.
 const Marker = @This();
 
 const std = @import("std");

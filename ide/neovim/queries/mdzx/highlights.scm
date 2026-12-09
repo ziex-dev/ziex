@@ -172,3 +172,7 @@
 (link_label) @markup.link
 (link_destination) @markup.link.url
 (link_title) @markup.link.title
+
+; Pipe tables
+(pipe_table_header (inline) @markup.heading)
+(pipe_table_delimiter_row) @punctuation.special

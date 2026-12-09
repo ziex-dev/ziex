@@ -90,7 +90,7 @@ fn fetchComponentsCount(allocator: std.mem.Allocator) void {
     const url = api.componentsUrl(allocator, .{ .include_native = false }) orelse return;
     components_fetch_started = true;
     connection.markLoading();
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = allocator };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = allocator };
     client.fetchThen(.{ .url = url }, {}, onFetchComponentsCount);
 }
 
@@ -99,7 +99,7 @@ fn fetchAppInfo(allocator: std.mem.Allocator) void {
     if (app_info_fetch_started) return;
     const url = api.appInfoUrl(allocator) orelse return;
     app_info_fetch_started = true;
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = allocator };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = allocator };
     client.fetchThen(.{ .url = url }, {}, onFetchAppInfo);
 }
 
@@ -108,7 +108,7 @@ fn fetchRuntimeInfo(allocator: std.mem.Allocator) void {
     if (runtime_info_fetch_started) return;
     const url = api.runtimeInfoUrl(allocator) orelse return;
     runtime_info_fetch_started = true;
-    var client: zx.http.Client = .{ .io = zx.Io.default(), .allocator = allocator };
+    var client: zx.http.Client = .{ .io = zx.io.default(), .allocator = allocator };
     client.fetchThen(.{ .url = url }, {}, onFetchRuntimeInfo);
 }
 

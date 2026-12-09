@@ -1,13 +1,13 @@
-// Several statements sent together: one round trip where the backend can (D1, Postgres), and
-// always all-or-nothing. Build one with typed handles, run it, then read each result:
-//
-//   var b: zx.Db.Batch = .init(arena);
-//   const users = try b.rows(User, "SELECT id, name FROM users", .{});
-//   const total = try b.row(Count, "SELECT count(*) AS n FROM posts WHERE author = ?", .{id});
-//   try b.exec(zx.db);
-//   for (try b.get(users)) |u| ...
-//
-// `Db.batch` is the same with a struct of `Db.Query`s and a struct of results.
+/// Several statements sent together: one round trip where the backend can (D1, Postgres), and
+/// always all-or-nothing. Build one with typed handles, run it, then read each result:
+///
+///   var b: zx.Db.Batch = .init(arena);
+///   const users = try b.rows(User, "SELECT id, name FROM users", .{});
+///   const total = try b.row(Count, "SELECT count(*) AS n FROM posts WHERE author = ?", .{id});
+///   try b.exec(zx.db);
+///   for (try b.get(users)) |u| ...
+///
+/// `Db.batch` is the same with a struct of `Db.Query`s and a struct of results.
 const Batch = @This();
 
 const std = @import("std");

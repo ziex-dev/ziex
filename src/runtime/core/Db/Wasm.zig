@@ -51,7 +51,7 @@ pub fn bindingName(allocator: std.mem.Allocator, location: std.Uri) ![]u8 {
     if (!location.path.isEmpty() or location.query != null or location.fragment != null or
         location.user != null or location.password != null or location.port != null) return Db.Error.InvalidUrl;
 
-    const name = try std.fmt.allocPrint(allocator, "{f}", .{std.fmt.alt(host_part, .formatRaw)});
+    const name = try allocator.print("{f}", .{std.fmt.alt(host_part, .formatRaw)});
     errdefer allocator.free(name);
     if (name.len == 0) return Db.Error.InvalidUrl;
     return name;

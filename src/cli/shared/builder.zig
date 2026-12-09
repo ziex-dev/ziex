@@ -3,7 +3,7 @@ const tui = @import("../../tui/main.zig");
 const Colors = tui.Colors;
 const log = std.log.scoped(.cli);
 
-const RESTART_COOLDOWN_NS = std.time.ns_per_ms * 10;
+const restart_cooldown_ns = std.time.ns_per_ms * 10;
 
 pub const BuildStats = struct {
     max_duration_ms: u64,
@@ -249,7 +249,7 @@ pub fn watchBuildOutput(watcher: *BuildWatcher) !void {
                 if (binary_changed and !watcher.restart_pending) {
                     // Binary changed - successful build, trigger restart
                     const time_since_last_restart = now - watcher.last_restart_time_ns;
-                    if (time_since_last_restart >= RESTART_COOLDOWN_NS) {
+                    if (time_since_last_restart >= restart_cooldown_ns) {
                         watcher.should_restart = true;
                         watcher.restart_pending = true;
                         watcher.last_binary_mtime = stat.mtime;

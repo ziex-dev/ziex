@@ -30,13 +30,13 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 }
 
 const AsyncScoreProps = struct { index: u64 = 0, label: []const u8 = "Item" };
-fn AsyncScore(allocator: zx.Allocator, props: AsyncScoreProps) zx.Component {
-    const ms: i64 = @intCast(100 * props.index);
-    std.Io.sleep(zx.Io.default(), .fromMilliseconds(ms), .awake) catch {};
+fn AsyncScore(ctx: *zx.ComponentContext(AsyncScoreProps)) zx.Component {
+    const ms: i64 = @intCast(100 * ctx.props.index);
+    ctx.io.sleep(.fromMilliseconds(ms), .awake) catch {};
 
     return (
-        <span @allocator={allocator}>
-            {props.label} #{props.index} - {ms}ms
+        <span @allocator={ctx.allocator}>
+            {ctx.props.label} #{ctx.props.index} - {ms}ms
         </span>
     );
 }

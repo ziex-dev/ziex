@@ -423,7 +423,7 @@ const Ui = struct {
         arg: ?[]const u8 = null,
     };
 
-    fn el(ui: Ui, tag: zx.ElementTag, props: Props, children: anytype) Component {
+    fn el(ui: Ui, tag: zx.Element.Tag, props: Props, children: anytype) Component {
         var attrs: std.ArrayList(zx.Element.Attribute) = .empty;
         const action = if (props.action) |act| @tagName(act) else null;
         inline for (.{ .{ "class", props.class }, .{ "title", props.title }, .{ "style", props.style }, .{ "data-zx", action }, .{ "data-arg", props.arg } }) |pair| {

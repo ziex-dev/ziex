@@ -12,7 +12,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 }
 
 /// Component using ComponentContext (void props, children only)
-pub fn Wrapper(ctx: *zx.ComponentContext) zx.Component {
+pub fn Wrapper(ctx: *zx.ComponentContext(void)) zx.Component {
     return (
         <div @allocator={ctx.allocator} class="wrapper">
             {ctx.children}
@@ -20,8 +20,8 @@ pub fn Wrapper(ctx: *zx.ComponentContext) zx.Component {
     );
 }
 
-/// Another component using ComponentContext
-fn Card(ctx: *zx.ComponentContext) zx.Component {
+/// Another component using ComponentContext(void)
+fn Card(ctx: *zx.ComponentContext(void)) zx.Component {
     return (
         <article @allocator={ctx.allocator} class="card">
             {ctx.children}

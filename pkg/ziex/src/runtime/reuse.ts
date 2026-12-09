@@ -1,7 +1,6 @@
 import { newHttpState, toResponse, type HttpState } from "./http";
 import { newWsState } from "./ws";
 import { instantiate, isProcExit, type Bindings } from "./instance";
-import { promising } from "./jspi";
 
 const MAX_IDLE_INSTANCES = 4;
 const MAX_REQUESTS_PER_INSTANCE = 1000;
@@ -73,7 +72,7 @@ async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
 
     let onPark!: () => void;
     const parked = new Promise<void>((resolve) => { onPark = resolve; });
-    const { instance, setRequest, memory } = instantiate({
+    const { instance, setRequest, memory, promising } = instantiate({
         ...opts,
         ...bindings,
         http,
@@ -83,13 +82,13 @@ async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
         getEnv: () => bindings.env,
     });
 
-    const exited = promising!(instance.exports._start as () => void)().then(() => {
+    const exited = promising(instance.exports._start as () => void)().then(() => {
         throw new Error("ziex: wasm exited before parking for reuse");
     });
     await Promise.race([parked, exited]);
 
     return {
-        serve: promising!(instance.exports.__zx_serve as () => void),
+        serve: promising(instance.exports.__zx_serve as () => void),
         setRequest,
         memory,
         http,

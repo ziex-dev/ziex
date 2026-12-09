@@ -16,17 +16,16 @@ image_model: ?[]const u8 = null,
 pub const default_base_url = "https://api.openai.com/v1";
 
 pub const Env = enum {
-    OPENAI_API_KEY,
-    OPENAI_BASE_URL,
+    api_key,
+    base_url,
 
+    // The environment variable name.
     pub fn key(self: Env) []const u8 {
-        return @tagName(self);
+        return switch (self) {
+            .api_key => "OPENAI_API_KEY",
+            .base_url => "OPENAI_BASE_URL",
+        };
     }
-};
-
-pub const env = struct {
-    pub const api_key = Env.OPENAI_API_KEY;
-    pub const base_url = Env.OPENAI_BASE_URL;
 };
 
 pub fn ai(p: *OpenAi) Ai {
@@ -116,7 +115,7 @@ fn parseChunk(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai.Erro
     };
     const chunk = try api.parse(Chunk, arena, data);
     if (chunk.@"error" != null) {
-        log.err("stream error: {s}", .{data});
+        log.err("stream: {s}", .{data});
         return error.ApiError;
     }
     if (chunk.usage != null) s.usage = usage(chunk.usage);
@@ -211,7 +210,7 @@ fn parseImageEvent(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai
     }, event.type) orelse return null;
 
     if (kind == .@"error") {
-        log.err("stream error: {s}", .{data});
+        log.err("stream: {s}", .{data});
         return error.ApiError;
     }
     const done = kind == .@"image_generation.completed";

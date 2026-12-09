@@ -6,6 +6,7 @@ const Socket = websocket.Socket;
 const Client = @import("../../http/Client.zig");
 const zx = @import("../../../../root.zig");
 const Telemetry = @import("../../Telemetry.zig");
+const bake = @import("../../bake.zig");
 
 // The request's trace, or a new one on `zx.telemetry` outside a server request.
 fn traceOf(request: Request, io: std.Io) Telemetry.Trace {
@@ -55,7 +56,7 @@ pub const BaseContext = struct {
     allocator: std.mem.Allocator,
     /// Arena allocator cleared automatically after the request is processed.
     arena: std.mem.Allocator,
-    /// Io passed from App.init()
+    /// The app's Io: `Config.io`, else `zx.io.of(init)`.
     io: std.Io,
     // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
     trace: Telemetry.Trace = .none,
@@ -84,6 +85,57 @@ pub const BaseContext = struct {
 
 pub const PageContext = BaseContext;
 pub const LayoutContext = BaseContext;
+
+/// A page module's entry: its `Page`, or, for a file struct with `render`
+/// (e.g. MDZX), one built from `init(ctx)` or `.{}` and rendered.
+pub fn pageFn(comptime T: type) @TypeOf(if (@hasDecl(T, "Page")) T.Page else StructPage(T).Page) {
+    return if (@hasDecl(T, "Page")) T.Page else StructPage(T).Page;
+}
+
+fn StructPage(comptime T: type) type {
+    const comptime_render = @typeInfo(@TypeOf(T.render)).@"fn".param_types.len == 1;
+    return struct {
+        pub const Page = if (@hasDecl(T, "init"))
+            (if (comptime_render) initThenBuilt else initThenRender)
+        else if (comptime_render) built else perRequest;
+
+        fn built() zx.Component {
+            return (T{}).render();
+        }
+
+        fn perRequest(ctx: PageContext) zx.Component {
+            return (T{}).render(ctx.arena);
+        }
+
+        fn initThenRender(ctx: PageContext) anyerror!zx.Component {
+            return (try init(ctx)).render(ctx.arena);
+        }
+
+        // No fields: `init` only gates the request; the tree is built at comptime.
+        fn initThenBuilt(ctx: PageContext) anyerror!zx.Component {
+            _ = try init(ctx);
+            return comptime bake.apply(zx.x.callComptime(built, .{}));
+        }
+
+        fn init(ctx: PageContext) anyerror!T {
+            const R = @typeInfo(@TypeOf(T.init)).@"fn".return_type.?;
+            return if (@typeInfo(R) == .error_union) try T.init(ctx) else T.init(ctx);
+        }
+    };
+}
+
+// `Page()` (built at compile time) or `Page(ctx)`; app/state forms are the server's.
+pub fn callPage(comptime func: anytype, ctx: PageContext) anyerror!zx.Component {
+    const info = @typeInfo(@TypeOf(func)).@"fn";
+    if (info.param_types.len == 0) return comptime bake.apply(zx.x.callComptime(func, .{}));
+    return if (info.return_type.? == zx.Component) func(ctx) else try func(ctx);
+}
+
+// `Layout(children)` (built at compile time, `children` filled per render) or `Layout(ctx, children)`.
+pub fn callLayout(comptime func: anytype, ctx: LayoutContext, children: zx.Component) zx.Component {
+    if (@typeInfo(@TypeOf(func)).@"fn".param_types.len == 1) return zx.x.fillSlot(ctx.arena, comptime zx.x.slotted(func), children);
+    return func(ctx, children);
+}
 pub const NotFoundContext = BaseContext;
 
 pub const ErrorContext = struct {
@@ -95,7 +147,7 @@ pub const ErrorContext = struct {
     allocator: std.mem.Allocator,
     /// Arena allocator for request-scoped allocations
     arena: std.mem.Allocator,
-    /// Io passed from App.init()
+    /// The app's Io: `Config.io`, else `zx.io.of(init)`.
     io: std.Io,
     // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
     trace: Telemetry.Trace = .none,
@@ -165,11 +217,8 @@ pub const RouteContext = struct {
     pub const fetchThen = Fetch(Self).fetchThen;
 };
 
-/// Context for WebSocket message handlers
-pub const SocketContext = SocketCtx(void);
-
-/// Context for WebSocket handlers with custom data passed during upgrade
-pub fn SocketCtx(comptime DataType: type) type {
+/// Context for WebSocket message handlers; `DataType` is the data passed during upgrade (`void` for none).
+pub fn SocketContext(comptime DataType: type) type {
     return struct {
         /// The WebSocket connection for sending messages
         socket: Socket,
@@ -181,7 +230,7 @@ pub fn SocketCtx(comptime DataType: type) type {
         allocator: std.mem.Allocator,
         /// Arena allocator for request-scoped allocations
         arena: std.mem.Allocator,
-        /// Io passed from App.init()
+        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
         io: std.Io,
 
         const Self = @This();
@@ -192,10 +241,8 @@ pub fn SocketCtx(comptime DataType: type) type {
     };
 }
 
-/// Context for SocketOpen handlers
-pub const SocketOpenContext = SocketOpenCtx(void);
-
-pub fn SocketOpenCtx(comptime DataType: type) type {
+/// Context for SocketOpen handlers; `DataType` is the data passed during upgrade (`void` for none).
+pub fn SocketOpenContext(comptime DataType: type) type {
     return struct {
         /// The WebSocket connection for sending messages
         socket: Socket,
@@ -205,7 +252,7 @@ pub fn SocketOpenCtx(comptime DataType: type) type {
         allocator: std.mem.Allocator,
         /// Arena allocator for request-scoped allocations
         arena: std.mem.Allocator,
-        /// Io passed from App.init()
+        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
         io: std.Io,
 
         const Self = @This();
@@ -216,11 +263,8 @@ pub fn SocketOpenCtx(comptime DataType: type) type {
     };
 }
 
-/// Context for SocketClose handlers
-pub const SocketCloseContext = SocketCloseCtx(void);
-
-/// Context for SocketClose handlers with custom data passed during upgrade.
-pub fn SocketCloseCtx(comptime DataType: type) type {
+/// Context for SocketClose handlers; `DataType` is the data passed during upgrade (`void` for none).
+pub fn SocketCloseContext(comptime DataType: type) type {
     return struct {
         /// The WebSocket connection
         socket: Socket,
@@ -230,7 +274,7 @@ pub fn SocketCloseCtx(comptime DataType: type) type {
         allocator: std.mem.Allocator,
         /// Arena allocator for request-scoped allocations
         arena: std.mem.Allocator,
-        /// Io passed from App.init()
+        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
         io: std.Io,
 
         const Self = @This();

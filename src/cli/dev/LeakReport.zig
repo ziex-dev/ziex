@@ -1,6 +1,5 @@
-// Collects SafeAllocator leak reports from an app's stderr, line by line.
-// Colour codes are ignored: `zig build` sets `CLICOLOR_FORCE` for the app.
-
+/// Collects SafeAllocator leak reports from an app's stderr, line by line.
+/// Colour codes are ignored: `zig build` sets `CLICOLOR_FORCE` for the app.
 const LeakReport = @This();
 
 const std = @import("std");

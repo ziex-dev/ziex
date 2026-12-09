@@ -49,7 +49,7 @@ test "inline code" {
 test "inline link" {
     const out = try transpile("Go [home](https://example.com).\n");
     defer testing.allocator.free(out);
-    try testing.expect(std.mem.find(u8, out, "<a href=\"https://example.com\">") != null);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">") != null);
     try testing.expect(std.mem.find(u8, out, "home") != null);
 }
 
@@ -83,35 +83,99 @@ test "fenced code block" {
     try testing.expect(std.mem.find(u8, out, "1;\n```") == null);
 }
 
-test "emits render and default page" {
+test "markdown without fields renders at comptime" {
     const out = try transpile("# Hi\n");
     defer testing.allocator.free(out);
-    try testing.expect(std.mem.find(u8, out, "pub fn render(allocator:") != null);
-    try testing.expect(std.mem.find(u8, out, "mdzx.page(@This()") != null);
-    try testing.expect(std.mem.find(u8, out, "pub fn Page(") != null);
+    try testing.expect(std.mem.find(u8, out, "pub fn render(_: @This()) @import(\"zx\").Component {") != null);
+    try testing.expect(std.mem.find(u8, out, "@allocator") == null);
+    try testing.expect(std.mem.find(u8, out, "pub fn Page(") == null);
 }
 
-test "author page suppresses default page" {
+test "fields bind as constants and render takes an allocator" {
     const out = try transpile(
         \\---
-        \\const zx = @import("zx");
-        \\pub fn Page(c: zx.PageContext) zx.Component {
-        \\    return zx.mdzx.page(@This(), c);
-        \\}
+        \\title: []const u8,
+        \\unused: u8 = 0,
         \\---
         \\
         \\# Hi
         \\
+        \\<>{title}</>
+        \\
     );
     defer testing.allocator.free(out);
-    var count: usize = 0;
-    var rest: []const u8 = out;
-    while (std.mem.find(u8, rest, "pub fn Page(")) |idx| {
-        count += 1;
-        rest = rest[idx + 1 ..];
+    try testing.expect(std.mem.find(u8, out, "pub fn render(self: @This(), zx_allocator: @import(\"zx\").Allocator) @import(\"zx\").Component {") != null);
+    try testing.expect(std.mem.find(u8, out, "    const title = self.title;\n") != null);
+    try testing.expect(std.mem.find(u8, out, "const unused") == null);
+    try testing.expect(std.mem.find(u8, out, "<div @allocator={zx_allocator}>") != null);
+}
+
+test "fields the body never names leave self unnamed" {
+    const out = try transpile("---\nctx: u8,\n---\n\nPlain `ctx` and <b>ctx</b> text.\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "pub fn render(_: @This(), zx_allocator:") != null);
+    try testing.expect(std.mem.find(u8, out, "const ctx") == null);
+}
+
+test "member access and field initializers are not bindings" {
+    const out = try transpile("---\nname: u8,\n---\n\n<Card title={other.name} v={.{ .name = 1 }} />\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "const name") == null);
+}
+
+test "fields used in inline elements and attributes bind" {
+    const out = try transpile(
+        \\---
+        \\a: u8,
+        \\b: u8,
+        \\c: u8,
+        \\d: u8,
+        \\---
+        \\
+        \\Inline <>{a}</>, <code>{b}</code>, <a href={c}>link</a> and
+        \\
+        \\<ul>
+        \\    {for (d) |item| (<li>{item}</li>)}
+        \\</ul>
+        \\
+    );
+    defer testing.allocator.free(out);
+    for ([_][]const u8{ "a", "b", "c", "d" }) |name| {
+        const line = try testing.allocator.print("const {s} = self.{s};", .{ name, name });
+        defer testing.allocator.free(line);
+        try testing.expect(std.mem.find(u8, out, line) != null);
     }
-    try testing.expectEqual(@as(usize, 1), count);
-    try testing.expect(std.mem.find(u8, out, "pub fn render(allocator:") != null);
+}
+
+test "components make render take an allocator" {
+    const out = try transpile("<Button label=\"Go\" />\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "pub fn render(_: @This(), zx_allocator:") != null);
+    try testing.expect(std.mem.find(u8, out, "@allocator={zx_allocator}") != null);
+}
+
+test "inline components make render take an allocator" {
+    const out = try transpile("## Title <Badge /> {#title}\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "zx_allocator") != null);
+}
+
+test "author Page is kept and calls render" {
+    const out = try transpile(
+        \\---
+        \\const zx = @import("zx");
+        \\ctx: zx.PageContext,
+        \\pub fn Page(ctx: zx.PageContext) zx.Component {
+        \\    return (@This(){ .ctx = ctx }).render(ctx.arena);
+        \\}
+        \\---
+        \\
+        \\<>{ctx.request.pathname}</>
+        \\
+    );
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "pub fn Page(ctx: zx.PageContext)") != null);
+    try testing.expect(std.mem.find(u8, out, "const ctx = self.ctx;") != null);
 }
 
 test "user-declared render is an error" {
@@ -129,51 +193,22 @@ test "user-declared render is an error" {
     try testing.expectError(error.UserDeclaredRender, result);
 }
 
-test "props emits component ctx render and skips default page" {
-    const out = try transpile(
-        \\---
-        \\pub const Props = struct { name: []const u8 };
-        \\var props: Props = undefined;
-        \\---
-        \\
-        \\# Hi
-        \\
-        \\{props.name}
-        \\
-    );
-    defer testing.allocator.free(out);
-    try testing.expect(std.mem.find(u8, out, "pub fn render(ctx: *@import(\"zx\").ComponentCtx(Props))") != null);
-    try testing.expect(std.mem.find(u8, out, "props = ctx.props;") != null);
-    try testing.expect(std.mem.find(u8, out, "pub fn Page(") == null);
-}
-
 test "pure md rejects zx embeds" {
     const result = Markdown.transpileWithOptions(testing.allocator,
         \\# Hi
         \\
         \\<Button />
         \\
-    , .{ .pure_md = true, .emit_default_page = true });
+    , .{ .pure_md = true });
     try testing.expectError(error.PureMdEmbed, result);
 }
 
-test "pure md allows markdown-only" {
-    const out = try Markdown.transpileWithOptions(testing.allocator, "# Pure\n", .{
-        .pure_md = true,
-        .emit_default_page = true,
-    });
+test "pure md keeps inline braces and tags as text" {
+    const out = try Markdown.transpileWithOptions(testing.allocator, "Use {expressions} or <b>tags</b>.\n", .{ .pure_md = true });
     defer testing.allocator.free(out);
-    try testing.expect(std.mem.find(u8, out, "pub fn render(allocator:") != null);
-    try testing.expect(std.mem.find(u8, out, "pub fn Page(") != null);
-}
-
-test "non-page path skips default page" {
-    const out = try Markdown.transpileWithOptions(testing.allocator, "# Hi\n", .{
-        .emit_default_page = false,
-    });
-    defer testing.allocator.free(out);
-    try testing.expect(std.mem.find(u8, out, "pub fn render(allocator:") != null);
-    try testing.expect(std.mem.find(u8, out, "pub fn Page(") == null);
+    try testing.expect(std.mem.find(u8, out, "{\"{\"}{\"expressions} or \"}") != null);
+    try testing.expect(std.mem.find(u8, out, "{\"<b>tags</b>\"}") != null);
+    try testing.expect(std.mem.find(u8, out, "pub fn render(_: @This())") != null);
 }
 
 test "unordered list" {
@@ -424,4 +459,118 @@ test "multiple fenced blocks" {
 // Ensure lang module exports Markdown
 comptime {
     _ = lang;
+}
+
+test "heading id adds anchor link" {
+    const out = try transpile("## Components {#creating-components}\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<h2 id=\"creating-components\"") != null);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"#creating-components\" class=\"heading-anchor\">{\"Components\"}</a></h2>") != null);
+}
+
+test "heading id keeps inline elements" {
+    const out = try transpile("#### Server Actions <Experimental /> {#server-actions}\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<Experimental />") != null);
+    try testing.expect(std.mem.find(u8, out, "{#") == null);
+    try testing.expect(std.mem.find(u8, out, "<h4 id=\"server-actions\"") != null);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"#server-actions\"") != null);
+}
+
+test "inline elements and fragments pass through" {
+    const out = try transpile("Ziex <code>{zx.info.version}</code> needs <>{ctx.name}</>, not `{x}`.\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<code>{zx.info.version}</code>") != null);
+    try testing.expect(std.mem.find(u8, out, "<>{ctx.name}</>") != null);
+    try testing.expect(std.mem.find(u8, out, "<code>{\"{x}\"}</code>") != null);
+}
+
+test "braces in prose are plain text" {
+    const out = try transpile("---\nname: u8,\n---\n\nUse {name} or {#not-an-id} here.\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "const name") == null);
+    try testing.expect(std.mem.find(u8, out, "{\"name}") != null);
+    try testing.expect(std.mem.find(u8, out, "{\"{#not-an-id}\"}") != null);
+}
+
+test "block fragment is zx" {
+    const out = try transpile("---\nname: u8,\n---\n\n<>{name}</>\n\n{name}\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "const name = self.name;") != null);
+    try testing.expect(std.mem.find(u8, out, "<>{name}</>") != null);
+    try testing.expect(std.mem.find(u8, out, "<p>") != null);
+}
+
+test "link text keeps code spans" {
+    const out = try transpile("[`page.zx`](#file-page)\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"#file-page\"><code>{\"page.zx\"}</code></a>") != null);
+}
+
+test "lone bang before a link stays text" {
+    const out = try transpile("Done! See [home](/).\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<img") == null);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"/\">") != null);
+}
+
+test "external links open in a new tab, braces in urls are literal" {
+    const out = try transpile("---\nbase: u8,\n---\n\n[a](https://x.dev) [b](/users/{base}) [c](/local)\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"https://x.dev\" target=\"_blank\" rel=\"noopener noreferrer\">") != null);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"/users/{base}\">") != null);
+    try testing.expect(std.mem.find(u8, out, "const base") == null);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"/local\">") != null);
+}
+
+test "pipe table" {
+    const out = try transpile("| A | B |\n| --- | :-: |\n| `x` | y z |\n| 1 | 2 |\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<thead><tr><th>{\"A\"}</th><th>{\"B\"}</th></tr></thead><tbody>") != null);
+    try testing.expect(std.mem.find(u8, out, "<td><code>{\"x\"}</code></td><td>{\"y z\"}</td>") != null);
+    try testing.expect(std.mem.find(u8, out, "<td>{\"2\"}</td></tr></tbody></table>") != null);
+}
+
+test "alert becomes callout" {
+    const out = try transpile("> [!NOTE]\n> **Note:** one\n> two\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<div class=\"callout note\"") != null);
+    try testing.expect(std.mem.find(u8, out, "<strong>{\"Note:\"}</strong>{\" \"}{\"one\"}{\" \"}{\"two\"}</div>") != null);
+    try testing.expect(std.mem.find(u8, out, "<blockquote>") == null);
+    try testing.expect(std.mem.find(u8, out, "<br />") == null);
+}
+
+fn expectMapped(m: Markdown.Mapped, src: []const u8, needle: []const u8) !void {
+    const s = std.mem.find(u8, src, needle).?;
+    const o = m.toOut(s) orelse return error.Unmapped;
+    try testing.expectEqualStrings(needle, m.source[o..][0..needle.len]);
+    try testing.expectEqual(s, m.toSrc(o).?);
+}
+
+test "mapped transpile tracks frontmatter, blocks and inline elements" {
+    const src =
+        \\---
+        \\name: []const u8,
+        \\---
+        \\
+        \\# Hi <b>{name}</b>
+        \\
+        \\<Card title={name} />
+        \\
+    ;
+    var m = try Markdown.transpileMapped(testing.allocator, src, .{});
+    defer m.deinit(testing.allocator);
+    try expectMapped(m, src, "name: []const u8");
+    try expectMapped(m, src, "<b>{name}</b>");
+    try expectMapped(m, src, "<Card title={name}");
+    try testing.expect(m.toOut(std.mem.find(u8, src, "# Hi").?) == null);
+}
+
+test "mapped transpile splits around the injected allocator" {
+    const src = "<Card title=\"x\" />\n";
+    var m = try Markdown.transpileMapped(testing.allocator, src, .{});
+    defer m.deinit(testing.allocator);
+    try expectMapped(m, src, "<Card title=\"x\" ");
+    try expectMapped(m, src, "/>");
+    try testing.expect(std.mem.find(u8, m.source, "@allocator={zx_allocator}") != null);
 }

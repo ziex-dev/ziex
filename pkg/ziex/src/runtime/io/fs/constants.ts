@@ -1,4 +1,4 @@
-// Negative results; mapped back in `Io/Web/fs.zig`.
+// Negative results; mapped back in `io/Web/fs.zig`.
 export const ENOENT = -2;
 export const EBADF = -9;
 export const EBUSY = -16;
@@ -9,7 +9,7 @@ export const EINVAL = -22;
 export const ENOSPC = -28;
 export const ENOTEMPTY = -39;
 
-// Mirrored in `Io/Web/fs.zig`.
+// Mirrored in `io/Web/fs.zig`.
 export const O_READ = 1;
 export const O_WRITE = 2;
 export const O_CREATE = 4;

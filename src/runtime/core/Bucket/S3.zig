@@ -1,12 +1,12 @@
-// Any S3-compatible API (AWS, R2, MinIO, Tigris, B2, …) over `zx.http.Client`, so
-// it runs natively and on edge runtimes alike. Ported from Bun's Zig S3 client
-// (bun-v1.3.14, `src/runtime/webcore/s3/`). Uploads send one part at a time.
-//
-// ```zig
-// var s3: zx.Bucket.S3 = .{ .io = io, .access_key_id = id, .secret_access_key = secret, .bucket_name = "media" };
-// const bucket = s3.bucket();
-// try bucket.put("hello.txt", "hi", .{ .content_type = "text/plain" });
-// ```
+/// Any S3-compatible API (AWS, R2, MinIO, Tigris, B2, …) over `zx.http.Client`, so
+/// it runs natively and on edge runtimes alike. Ported from Bun's Zig S3 client
+/// (bun-v1.3.14, `src/runtime/webcore/s3/`). Uploads send one part at a time.
+///
+/// ```zig
+/// var s3: zx.Bucket.S3 = .{ .io = io, .access_key_id = id, .secret_access_key = secret, .bucket_name = "media" };
+/// const bucket = s3.bucket();
+/// try bucket.put("hello.txt", "hi", .{ .content_type = "text/plain" });
+/// ```
 const S3 = @This();
 
 const std = @import("std");

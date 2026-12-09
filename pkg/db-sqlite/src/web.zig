@@ -1,4 +1,4 @@
-// SQLite in the browser: a VFS over the `Io` the database is opened with (zx's `Io.Web`, OPFS).
+// SQLite in the browser: a VFS over the `Io` the database is opened with (zx's `io.Web`, OPFS).
 // sqlite3.c is built with SQLITE_OS_OTHER (build.zig), so it calls `sqlite3_os_init` to register this VFS.
 const std = @import("std");
 const c = @import("c");

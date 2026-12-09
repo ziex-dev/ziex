@@ -40,6 +40,9 @@ type Editor = {
     setText(name: string, text: string): void;
     close(name: string): void;
     focus(): void;
+    /** Shows `text`, the Zig transpiled from `name`, read-only in `parent`, with the same LSP. */
+    showZig(parent: HTMLElement, name: string, text: string): void;
+    hideZig(): void;
 };
 
 function mount(parent: HTMLElement, hooks: Hooks): Editor {
@@ -65,6 +68,7 @@ function mount(parent: HTMLElement, hooks: Hooks): Editor {
     };
 
     const view = new EditorView({ parent, state: EditorState.create({ doc: "" }) });
+    let zig: { uri: string; view: EditorView } | null = null;
     followTooltipLinks(hooks);
     // Page-wide, so Ctrl/Cmd+S never opens the browser's save dialog.
     window.addEventListener("keydown", (event) => {
@@ -107,23 +111,40 @@ function mount(parent: HTMLElement, hooks: Hooks): Editor {
         focus() {
             view.focus();
         },
+        showZig(host, name, text) {
+            // Next to its source, so relative imports resolve; a name no project file uses.
+            const uri = `file:///${name.replace(/\.zx$/, "")}.transpiled.zig`;
+            if (zig && (zig.uri !== uri || zig.view.dom.parentNode !== host)) {
+                zig.view.destroy();
+                zig = null;
+            }
+            if (!zig) {
+                const extensions: Extension[] = [
+                    basicSetup,
+                    editorTheme,
+                    editorHighlightStyle,
+                    EditorState.readOnly.of(true),
+                    ...navigation(hooks),
+                    client.plugin(uri, "zig"),
+                    semanticTokens,
+                ];
+                zig = { uri, view: new EditorView({ parent: host, state: EditorState.create({ doc: text, extensions }) }) };
+                return;
+            }
+            const doc = zig.view.state.doc;
+            if (doc.toString() !== text) zig.view.dispatch({ changes: { from: 0, to: doc.length, insert: text } });
+        },
+        hideZig() {
+            zig?.view.destroy();
+            zig = null;
+        },
     };
 }
 
-function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: () => string): Extension[] {
-    const extensions: Extension[] = [
-        basicSetup,
-        editorTheme,
-        editorHighlightStyle,
-        indentUnit.of("    "),
-        Prec.highest(keymap.of([
-            { key: "F12", run: (view) => (void goToDefinition(view, hooks), true) },
-            { key: "Mod-Enter", run: () => (hooks.run(), true) },
-            { key: "F5", run: () => (hooks.run(), true) },
-            { key: "Shift-Alt-f", run: () => (hooks.format(), true) },
-        ])),
-        keymap.of([indentWithTab]),
-        // Cmd/Ctrl+click jumps to the definition, like F12.
+/** F12 and Cmd/Ctrl+click jump to the definition. */
+function navigation(hooks: Hooks): Extension[] {
+    return [
+        Prec.highest(keymap.of([{ key: "F12", run: (view) => (void goToDefinition(view, hooks), true) }])),
         EditorView.domEventHandlers({
             mousedown(event, view) {
                 if (!(event.metaKey || event.ctrlKey) || event.button !== 0) return false;
@@ -135,6 +156,22 @@ function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: ()
                 return true;
             },
         }),
+    ];
+}
+
+function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: () => string): Extension[] {
+    const extensions: Extension[] = [
+        basicSetup,
+        editorTheme,
+        editorHighlightStyle,
+        indentUnit.of("    "),
+        ...navigation(hooks),
+        Prec.highest(keymap.of([
+            { key: "Mod-Enter", run: () => (hooks.run(), true) },
+            { key: "F5", run: () => (hooks.run(), true) },
+            { key: "Shift-Alt-f", run: () => (hooks.format(), true) },
+        ])),
+        keymap.of([indentWithTab]),
         EditorView.updateListener.of((update) => {
             if (active() !== name) return;
             if (update.docChanged) hooks.change(name, update.state.doc.toString());
@@ -393,6 +430,14 @@ function formatHtml(src: string): string {
     // script/style/pre/textarea are kept whole, as written.
     const tokens = src.match(/<(script|style|pre|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->|<[^>]+>|[^<]+/gi) ?? [];
     const tagName = (t: string) => /^<\/?\s*([\w-]+)/.exec(t)?.[1]?.toLowerCase() ?? "";
+    // `<?start …>…<?end>` ranges nest like elements.
+    const kind = (t: string): "open" | "close" | "leaf" => {
+        if (t.startsWith("</") || /^<\?end\b/.test(t)) return "close";
+        if (/^<\?start\b/.test(t)) return "open";
+        if (t.startsWith("<!") || t.startsWith("<?") || t.endsWith("/>") || voidTags.has(tagName(t))) return "leaf";
+        return /<\/[\w-]+\s*>$/.test(t) ? "leaf" : "open";
+    };
+    const pairs = (open: string, close: string) => (open.startsWith("<?") ? /^<\?end\b/.test(close) : close.startsWith("</") && tagName(close) === tagName(open));
     const out: string[] = [];
     let depth = 0;
     const line = (s: string) => out.push("  ".repeat(depth) + s);
@@ -402,22 +447,21 @@ function formatHtml(src: string): string {
             if (t.trim()) line(t.trim());
             continue;
         }
-        if (t.startsWith("</")) {
+        const k = kind(t);
+        if (k === "close") {
             depth = Math.max(0, depth - 1);
             line(t);
             continue;
         }
-        const name = tagName(t);
-        const opens = !t.startsWith("<!") && !t.endsWith("/>") && !voidTags.has(name) && !/<\/[\w-]+\s*>$/.test(t);
         const text = tokens[i + 1];
         const close = tokens[i + 2];
-        if (opens && text && !text.startsWith("<") && close?.startsWith("</") && tagName(close) === name) {
+        if (k === "open" && text && !text.startsWith("<") && close && pairs(t, close)) {
             line(t + text.trim() + close);
             i += 2;
             continue;
         }
         line(t);
-        if (opens) depth++;
+        if (k === "open") depth++;
     }
     return out.join("\n");
 }

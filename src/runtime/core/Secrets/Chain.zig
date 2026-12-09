@@ -1,4 +1,4 @@
-// Tries each store in order and returns the first hit.
+/// Tries each store in order and returns the first hit.
 const Chain = @This();
 
 const std = @import("std");

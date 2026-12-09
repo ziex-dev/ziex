@@ -1,6 +1,19 @@
 const std = @import("std");
 
-pub const Algorithm = enum { HS256, ES256, EdDSA };
+pub const Algorithm = enum {
+    hs256,
+    es256,
+    eddsa,
+
+    // The JOSE `alg` header value.
+    pub fn header(alg: Algorithm) []const u8 {
+        return switch (alg) {
+            .hs256 => "HS256",
+            .es256 => "ES256",
+            .eddsa => "EdDSA",
+        };
+    }
+};
 
 // HS256 secrets shorter than the hash are refused (RFC 7518 §3.2).
 pub const min_secret_len = HmacSha256.mac_length;
@@ -9,23 +22,23 @@ pub const min_secret_len = HmacSha256.mac_length;
 pub const max_len = 16 * 1024;
 
 pub const SigningKey = union(Algorithm) {
-    HS256: []const u8,
-    ES256: Es256.KeyPair,
-    EdDSA: Ed25519.KeyPair,
+    hs256: []const u8,
+    es256: Es256.KeyPair,
+    eddsa: Ed25519.KeyPair,
 
     pub fn verifyingKey(key: SigningKey) VerifyingKey {
         return switch (key) {
-            .HS256 => |secret| .{ .HS256 = secret },
-            .ES256 => |pair| .{ .ES256 = pair.public_key },
-            .EdDSA => |pair| .{ .EdDSA = pair.public_key },
+            .hs256 => |secret| .{ .hs256 = secret },
+            .es256 => |pair| .{ .es256 = pair.public_key },
+            .eddsa => |pair| .{ .eddsa = pair.public_key },
         };
     }
 };
 
 pub const VerifyingKey = union(Algorithm) {
-    HS256: []const u8,
-    ES256: Es256.PublicKey,
-    EdDSA: Ed25519.PublicKey,
+    hs256: []const u8,
+    es256: Es256.PublicKey,
+    eddsa: Ed25519.PublicKey,
 };
 
 pub const Error = error{
@@ -57,7 +70,7 @@ pub const Validation = struct {
 // Serializes `claims` (null optional fields left out) and signs it.
 pub fn encode(arena: std.mem.Allocator, claims: anytype, key: SigningKey) Error![]const u8 {
     const header = switch (key) {
-        inline else => |_, alg| "{\"alg\":\"" ++ @tagName(alg) ++ "\",\"typ\":\"JWT\"}",
+        inline else => |_, alg| "{\"alg\":\"" ++ comptime alg.header() ++ "\",\"typ\":\"JWT\"}",
     };
     const payload = std.json.Stringify.valueAlloc(arena, claims, .{ .emit_null_optional_fields = false }) catch return error.OutOfMemory;
 
@@ -87,7 +100,7 @@ pub fn decode(arena: std.mem.Allocator, comptime Claims: type, token: []const u8
     }, arena, try decodeBase64(arena, token[0..first]), .{ .ignore_unknown_fields = true }) catch return error.Malformed;
     // No extensions are understood, so any critical one fails the token (RFC 7515 §4.1.11).
     if (header.crit != null) return error.Malformed;
-    if (!std.mem.eql(u8, header.alg, @tagName(key))) return error.AlgorithmMismatch;
+    if (!std.mem.eql(u8, header.alg, std.meta.activeTag(key).header())) return error.AlgorithmMismatch;
 
     try verify(key, token[0..second], try decodeBase64(arena, token[second + 1 ..]));
 
@@ -129,16 +142,16 @@ fn hasAudience(aud: std.json.Value, want: []const u8) bool {
 
 fn sign(key: SigningKey, input: []const u8, buf: *[64]u8) Error![]const u8 {
     switch (key) {
-        .HS256 => |secret| {
+        .hs256 => |secret| {
             if (secret.len < min_secret_len) return error.WeakKey;
             HmacSha256.create(buf[0..HmacSha256.mac_length], input, secret);
             return buf[0..HmacSha256.mac_length];
         },
-        .ES256 => |pair| {
+        .es256 => |pair| {
             buf.* = (pair.sign(input, null) catch return error.WeakKey).toBytes();
             return buf;
         },
-        .EdDSA => |pair| {
+        .eddsa => |pair| {
             buf.* = (pair.sign(input, null) catch return error.WeakKey).toBytes();
             return buf;
         },
@@ -147,7 +160,7 @@ fn sign(key: SigningKey, input: []const u8, buf: *[64]u8) Error![]const u8 {
 
 fn verify(key: VerifyingKey, input: []const u8, signature: []const u8) Error!void {
     switch (key) {
-        .HS256 => |secret| {
+        .hs256 => |secret| {
             if (secret.len < min_secret_len) return error.WeakKey;
             if (signature.len != HmacSha256.mac_length) return error.BadSignature;
             var expected: [HmacSha256.mac_length]u8 = undefined;
@@ -155,12 +168,12 @@ fn verify(key: VerifyingKey, input: []const u8, signature: []const u8) Error!voi
             if (!std.crypto.timing_safe.eql([HmacSha256.mac_length]u8, expected, signature[0..HmacSha256.mac_length].*)) return error.BadSignature;
         },
         // JWS carries ECDSA signatures as raw r || s, not DER (RFC 7518 §3.4).
-        .ES256 => |pk| {
+        .es256 => |pk| {
             if (signature.len != Es256.Signature.encoded_length) return error.BadSignature;
             const sig = Es256.Signature.fromBytes(signature[0..Es256.Signature.encoded_length].*);
             sig.verify(input, pk) catch return error.BadSignature;
         },
-        .EdDSA => |pk| {
+        .eddsa => |pk| {
             if (signature.len != Ed25519.Signature.encoded_length) return error.BadSignature;
             const sig = Ed25519.Signature.fromBytes(signature[0..Ed25519.Signature.encoded_length].*);
             sig.verify(input, pk) catch return error.BadSignature;

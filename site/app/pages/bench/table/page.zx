@@ -9,7 +9,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
 
 const row_count = 100_000;
 
-pub fn TableBench(ctx: *zx.ComponentContext) zx.Component {
+pub fn TableBench(ctx: *zx.ComponentContext(void)) zx.Component {
     const input = ctx.state([]const u8, "");
     const text = input.get();
     return (

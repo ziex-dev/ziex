@@ -7,6 +7,10 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
+pub const options: zx.PageOptions = .{
+    .caching = .tag("2m"),
+};
+
 var clock: *zx.State([]const u8) = undefined;
 var random: *zx.State([]const u8) = undefined;
 var sleep: *zx.State([]const u8) = undefined;
@@ -14,7 +18,7 @@ var task: *zx.State([]const u8) = undefined;
 var fetch: *zx.State([]const u8) = undefined;
 var files: *zx.State([]const u8) = undefined;
 
-pub fn IoDemo(ctx: *zx.ComponentContext) zx.Component {
+pub fn IoDemo(ctx: *zx.ComponentContext(void)) zx.Component {
     clock = ctx.state([]const u8, "-");
     random = ctx.state([]const u8, "-");
     sleep = ctx.state([]const u8, "-");
@@ -85,16 +89,16 @@ fn elapsed(io: std.Io, start: std.Io.Timestamp) i64 {
 
 // --- Clocks and randomness ---
 
-fn readClocks(_: zx.client.Event) void {
-    const io = zx.Io.default();
+fn readClocks(ev: zx.client.Event) void {
+    const io = ev.io;
     show(clock, "real: {d} ms since 1970, awake: {d} ms since page load", .{
         std.Io.Clock.real.now(io).toMilliseconds(),
         std.Io.Clock.awake.now(io).toMilliseconds(),
     });
 }
 
-fn readRandom(_: zx.client.Event) void {
-    const io = zx.Io.default();
+fn readRandom(ev: zx.client.Event) void {
+    const io = ev.io;
     var bytes: [8]u8 = undefined;
     io.random(&bytes);
     var secure: [8]u8 = undefined;
@@ -104,8 +108,8 @@ fn readRandom(_: zx.client.Event) void {
 
 // --- Waiting ---
 
-fn sleepTwoSeconds(_: zx.client.Event) void {
-    const io = zx.Io.default();
+fn sleepTwoSeconds(ev: zx.client.Event) void {
+    const io = ev.io;
     const start = std.Io.Clock.awake.now(io);
     show(sleep, "sleeping...", .{});
     io.sleep(.fromSeconds(2), .awake) catch return;
@@ -115,8 +119,8 @@ fn sleepTwoSeconds(_: zx.client.Event) void {
 var ticker: ?std.Io.Future(void) = null;
 var ticks: u32 = 0;
 
-fn toggleTicker(_: zx.client.Event) void {
-    const io = zx.Io.default();
+fn toggleTicker(ev: zx.client.Event) void {
+    const io = ev.io;
     if (ticker) |*future| {
         future.cancel(io);
         ticker = null;
@@ -144,8 +148,8 @@ fn url(comptime name: []const u8) []const u8 {
     return "/examples/io/api?delay=600&name=" ++ name;
 }
 
-fn fetchOne(_: zx.client.Event) void {
-    const io = zx.Io.default();
+fn fetchOne(ev: zx.client.Event) void {
+    const io = ev.io;
     var client: Client = .{ .io = io, .allocator = zx.allocator };
     const start = std.Io.Clock.awake.now(io);
     show(fetch, "fetching...", .{});
@@ -154,8 +158,8 @@ fn fetchOne(_: zx.client.Event) void {
     show(fetch, "{s} in {d} ms", .{ res.body, elapsed(io, start) });
 }
 
-fn fetchSequential(_: zx.client.Event) void {
-    const io = zx.Io.default();
+fn fetchSequential(ev: zx.client.Event) void {
+    const io = ev.io;
     var client: Client = .{ .io = io, .allocator = zx.allocator };
     const start = std.Io.Clock.awake.now(io);
     show(fetch, "fetching one, then the other...", .{});
@@ -167,8 +171,8 @@ fn fetchSequential(_: zx.client.Event) void {
 }
 
 // Both requests are in flight at once; each `await` waits for its own.
-fn fetchParallel(_: zx.client.Event) void {
-    const io = zx.Io.default();
+fn fetchParallel(ev: zx.client.Event) void {
+    const io = ev.io;
     var client: Client = .{ .io = io, .allocator = zx.allocator };
     const start = std.Io.Clock.awake.now(io);
     show(fetch, "fetching both...", .{});
@@ -191,8 +195,8 @@ fn fetchParallel(_: zx.client.Event) void {
 
 const notes = zx.worker(@import("worker.zig"));
 
-fn appendLine(_: zx.client.Event) void {
-    const io = zx.Io.default();
+fn appendLine(ev: zx.client.Event) void {
+    const io = ev.io;
     var line: [64]u8 = undefined;
     const text = std.fmt.bufPrint(&line, "written at {d}", .{std.Io.Clock.real.now(io).toMilliseconds()}) catch unreachable;
     // The caller's allocator owns what the worker returns.

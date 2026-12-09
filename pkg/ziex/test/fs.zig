@@ -1,7 +1,7 @@
-// Fixture for fs.test.ts: drives `zx.Io.Web`'s file system through plain std APIs.
+// Fixture for fs.test.ts: drives `zx.io.Web`'s file system through plain std APIs.
 // Built from a temp copy of src/runtime (see the test), so it imports by that layout.
 const std = @import("std");
-const Web = @import("core/Io/Web.zig");
+const Web = @import("core/io/Web.zig");
 
 pub const std_options_cwd = Web.cwd;
 

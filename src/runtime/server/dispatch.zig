@@ -39,10 +39,10 @@ pub fn dispatch(
             .allocator = allocator,
             .arena = arena,
             .io = pagectx.io,
-            ._internal = .{ .inputs = actionStates(request, arena) },
+            .dispatch = .{ .inputs = actionStates(request, arena) },
         };
         af(&ctx);
-        const body = if (ctx._internal.state_ctx) |sc| try sc.reply() else null;
+        const body = if (ctx.dispatch.states) |sc| try sc.reply() else null;
         return if (is_progressive) .{ .ok = .{ .body = body } } else .ok_native;
     }
 
@@ -53,10 +53,10 @@ pub fn dispatch(
         .allocator = allocator,
         .arena = arena,
         .io = pagectx.io,
-        ._internal = .{ .payload = payload },
+        .dispatch = .{ .payload = payload },
     };
     ef(&ctx);
-    const body = if (ctx._internal.state_ctx) |sc| try sc.reply() else null;
+    const body = if (ctx.dispatch.states) |sc| try sc.reply() else null;
     return .{ .ok = .{ .body = body } };
 }
 

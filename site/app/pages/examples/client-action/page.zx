@@ -7,7 +7,7 @@ pub fn Page(ctx: zx.PageContext) zx.Component {
     );
 }
 
-pub fn EventForm(ctx: *zx.ComponentContext) zx.Component {
+pub fn EventForm(ctx: *zx.ComponentContext(void)) zx.Component {
     const count = ctx.state(i32, 1);
     return (
         <div @allocator={ctx.allocator}>

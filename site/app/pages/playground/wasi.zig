@@ -296,6 +296,98 @@ fn stripStart(bytes: []const u8) ![]const u8 {
     return bytes;
 }
 
+/// Exports the shadow stack pointer as `__stack_pointer`, for ziex's suspend gate.
+/// Zig's own wasm linker (all `zig.wasm` has) can't export it, but makes it the first
+/// global, as LLD does. Returns `bytes` when there's nothing to do; else a `gpa` copy.
+pub fn exportStackPointer(bytes: []const u8) ![]const u8 {
+    if (bytes.len < 8 or !std.mem.eql(u8, bytes[0..4], "\x00asm")) return error.InvalidWasm;
+    var exports: ?struct { start: usize, end: usize, body: []const u8 } = null;
+    var stack_global = false;
+    var pos: usize = 8;
+    while (pos < bytes.len) {
+        const start = pos;
+        const id = bytes[pos];
+        var r: std.Io.Reader = .fixed(bytes[pos + 1 ..]);
+        const size = r.takeLeb128(u32) catch return error.InvalidWasm;
+        const body_start = pos + 1 + r.seek;
+        const end = body_start + size;
+        if (end > bytes.len) return error.InvalidWasm;
+        const body = bytes[body_start..end];
+        switch (id) {
+            // An imported global would come first.
+            2 => if (importsGlobal(body) catch return error.InvalidWasm) return bytes,
+            6 => stack_global = firstGlobalIsMutI32(body),
+            7 => exports = .{ .start = start, .end = end, .body = body },
+            else => {},
+        }
+        pos = end;
+    }
+    const ex = exports orelse return bytes;
+    if (!stack_global) return bytes;
+
+    var r: std.Io.Reader = .fixed(ex.body);
+    const count = r.takeLeb128(u32) catch return error.InvalidWasm;
+    const entries = ex.body[r.seek..];
+    for (0..count) |_| {
+        const len = r.takeLeb128(u32) catch return error.InvalidWasm;
+        const name = r.take(len) catch return error.InvalidWasm;
+        if (std.mem.eql(u8, name, "__stack_pointer")) return bytes;
+        _ = r.takeByte() catch return error.InvalidWasm;
+        _ = r.takeLeb128(u32) catch return error.InvalidWasm;
+    }
+
+    var body: std.Io.Writer.Allocating = .init(gpa);
+    defer body.deinit();
+    try body.writer.writeUleb128(count + 1);
+    try body.writer.writeAll(entries);
+    try body.writer.writeUleb128(@as(u32, "__stack_pointer".len));
+    try body.writer.writeAll("__stack_pointer\x03\x00"); // global 0
+    var out: std.Io.Writer.Allocating = .init(gpa);
+    errdefer out.deinit();
+    try out.writer.writeAll(bytes[0..ex.start]);
+    try out.writer.writeByte(7);
+    try out.writer.writeUleb128(@as(u32, @intCast(body.written().len)));
+    try out.writer.writeAll(body.written());
+    try out.writer.writeAll(bytes[ex.end..]);
+    return out.toOwnedSlice();
+}
+
+fn firstGlobalIsMutI32(body: []const u8) bool {
+    var r: std.Io.Reader = .fixed(body);
+    const count = r.takeLeb128(u32) catch return false;
+    const ty = r.takeArray(2) catch return false;
+    return count > 0 and ty[0] == 0x7f and ty[1] == 1;
+}
+
+fn importsGlobal(body: []const u8) !bool {
+    var r: std.Io.Reader = .fixed(body);
+    const count = try r.takeLeb128(u32);
+    for (0..count) |_| {
+        for (0..2) |_| _ = try r.take(try r.takeLeb128(u32));
+        switch (try r.takeByte()) {
+            0 => _ = try r.takeLeb128(u32),
+            1 => {
+                _ = try r.takeByte();
+                try skipLimits(&r);
+            },
+            2 => try skipLimits(&r),
+            3 => return true,
+            4 => {
+                _ = try r.takeByte();
+                _ = try r.takeLeb128(u32);
+            },
+            else => return error.InvalidWasm,
+        }
+    }
+    return false;
+}
+
+fn skipLimits(r: *std.Io.Reader) !void {
+    const flags = try r.takeLeb128(u32);
+    _ = try r.takeLeb128(u64);
+    if (flags & 1 != 0) _ = try r.takeLeb128(u64);
+}
+
 fn buildImports(module: js.Value, extra: Extra) !js.Object {
     const Object = try js.global.get(js.Object, "Object");
     defer Object.deinit();
@@ -422,6 +514,52 @@ fn now() u64 {
     defer date.deinit();
     const ms = date.call(f64, "now", .{}) catch return 0;
     return @intFromFloat(ms * std.time.ns_per_ms);
+}
+
+/// When a clock subscription at `sub` is due, on the monotonic clock.
+fn clockDue(p: *Process, sub: u32) u64 {
+    const ns = readInt(p, u64, sub + 24);
+    const t = monotonic();
+    // Bit 0: `timeout` is an absolute time on clock `id`.
+    if (readInt(p, u16, sub + 40) & 1 == 0) return t +| ns;
+    const clock_now = if (readInt(p, u32, sub + 16) == 0) now() else t;
+    return t +| (ns -| clock_now);
+}
+
+fn readByte(p: *Process, addr: u32) u8 {
+    var b: [1]u8 = undefined;
+    readMem(p, addr, &b);
+    return b[0];
+}
+
+// The worker may block: `Atomics.wait` when the page is cross-origin isolated, else a spin.
+fn sleepUntil(due: u64) void {
+    while (true) {
+        const t = monotonic();
+        if (t >= due) return;
+        if (!atomicsWait(due - t)) break;
+    }
+    while (monotonic() < due) {}
+}
+
+var wait_cell: ?js.Object = null;
+
+fn atomicsWait(ns: u64) bool {
+    const cell = wait_cell orelse blk: {
+        const Sab = (js.global.get(?js.Object, "SharedArrayBuffer") catch return false) orelse return false;
+        defer Sab.deinit();
+        const buffer = Sab.new(.{@as(u32, 4)}) catch return false;
+        defer buffer.deinit();
+        const I32 = js.global.get(js.Object, "Int32Array") catch return false;
+        defer I32.deinit();
+        wait_cell = I32.new(.{buffer}) catch return false;
+        break :blk wait_cell.?;
+    };
+    const atomics = js.global.get(js.Object, "Atomics") catch return false;
+    defer atomics.deinit();
+    const ms: f64 = @as(f64, @floatFromInt(ns)) / std.time.ns_per_ms;
+    atomics.call(void, "wait", .{ cell, @as(u32, 0), @as(u32, 0), ms }) catch return false;
+    return true;
 }
 
 fn monotonic() u64 {
@@ -884,18 +1022,35 @@ const host = struct {
         return remove(fd, path, len, .file);
     }
     pub fn poll_oneoff(in: u32, out: u32, n: u32, out_n: u32) callconv(.c) u32 {
-        // Single-threaded and nothing blocks: every subscription is ready now.
+        // Nothing else blocks, so only clocks wait: until the earliest one is due, unless
+        // an fd subscription (always ready) is there too.
         const p = proc();
+        var earliest: ?u64 = null;
+        var only_clocks = true;
         for (0..n) |i| {
             const sub = in + @as(u32, @intCast(i)) * 48;
+            if (readByte(p, sub + 8) != 0) {
+                only_clocks = false;
+                continue;
+            }
+            const due = clockDue(p, sub);
+            earliest = if (earliest) |e| @min(e, due) else due;
+        }
+        if (only_clocks) if (earliest) |due| sleepUntil(due);
+
+        const t = monotonic();
+        var count: u32 = 0;
+        for (0..n) |i| {
+            const sub = in + @as(u32, @intCast(i)) * 48;
+            const tag = readByte(p, sub + 8);
+            if (tag == 0 and only_clocks and clockDue(p, sub) > t) continue;
             var ev: [32]u8 = @splat(0);
             readMem(p, sub, ev[0..8]);
-            var tag: [1]u8 = undefined;
-            readMem(p, sub + 8, &tag);
-            ev[10] = tag[0];
-            writeMem(p, out + @as(u32, @intCast(i)) * 32, &ev);
+            ev[10] = tag;
+            writeMem(p, out + count * 32, &ev);
+            count += 1;
         }
-        writeInt(p, u32, out_n, n);
+        writeInt(p, u32, out_n, count);
         return 0;
     }
     pub fn proc_exit(code: u32) callconv(.c) void {

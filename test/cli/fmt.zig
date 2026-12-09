@@ -329,23 +329,23 @@ test "zx_comments" {
 
 test "flaky: performance > fmt" {
     if (!shouldRunSlowTest()) return;
-    const MAX_TIME_MS = 50.0 * 10; // 50ms is on M1 Pro
-    const MAX_TIME_PER_FILE_MS = 8.0 * 12; // 5ms is on M1 Pro
+    const max_time_ms = 50.0 * 10; // 50ms is on M1 Pro
+    const max_time_per_file_ms = 8.0 * 12; // 5ms is on M1 Pro
 
     var total_time_ns: f64 = 0.0;
     inline for (TestFileCache.test_files) |comptime_path| {
         const duration: f64 = @floatFromInt(try test_util.bestNs(test_fmt_inner, .{ comptime_path, false, true }));
         total_time_ns += duration;
         const duration_ms = duration / std.time.ns_per_ms;
-        try expectLessThan(MAX_TIME_PER_FILE_MS, duration_ms);
+        try expectLessThan(max_time_per_file_ms, duration_ms);
     }
 
     const total_time_ms = total_time_ns / std.time.ns_per_ms;
     const average_time_ms = total_time_ms / TestFileCache.test_files.len;
     test_util.perf("fmt > {d:.2}ms | Avg: {d:.2}ms", .{ total_time_ms, average_time_ms });
 
-    try expectLessThan(MAX_TIME_MS, total_time_ms);
-    try expectLessThan(MAX_TIME_PER_FILE_MS, average_time_ms);
+    try expectLessThan(max_time_ms, total_time_ms);
+    try expectLessThan(max_time_per_file_ms, average_time_ms);
 }
 
 fn test_fmt(comptime file_path: []const u8) !void {

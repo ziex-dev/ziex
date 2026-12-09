@@ -103,7 +103,7 @@ allocator: std.mem.Allocator,
 
 pub const ParseLangOptions = struct {
     lang: Language = .zx,
-    /// Source path used to decide default `Page` emission for MDZX/MD.
+    /// Source path, for diagnostics.
     path: ?[]const u8 = null,
 };
 
@@ -193,11 +193,10 @@ fn mdzxTozx(
     opts: ParseLangOptions,
 ) ![]const u8 {
     return Markdown.transpileWithOptions(allocator, source, .{
-        .emit_default_page = Markdown.shouldEmitDefaultPage(opts.path),
         .pure_md = opts.lang == .md,
     }) catch |err| switch (err) {
         error.UserDeclaredRender => {
-            std.log.err("MDZX/MD modules must not declare `render`; it is generated automatically", .{});
+            std.log.err("MDZX/MD files must not declare `render`; the markdown body becomes `render`", .{});
             return error.UserDeclaredRender;
         },
         error.PureMdEmbed => {
