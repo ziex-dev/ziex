@@ -29,7 +29,7 @@ pub const Env = enum {
 };
 
 pub fn ai(p: *OpenAi) Ai {
-    return .{ .gen = .{ .userdata = p, .vtable = &.{
+    return .{ .gen = .{ .userdata = p, .provider = .openai, .vtable = &.{
         .text = &text,
         .stream = &stream,
         .image = &image,
@@ -115,7 +115,7 @@ fn parseChunk(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai.Erro
     };
     const chunk = try api.parse(Chunk, arena, data);
     if (chunk.@"error" != null) {
-        log.err("stream error: {s}", .{data});
+        log.err("stream: {s}", .{data});
         return error.ApiError;
     }
     if (chunk.usage != null) s.usage = usage(chunk.usage);
@@ -210,7 +210,7 @@ fn parseImageEvent(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai
     }, event.type) orelse return null;
 
     if (kind == .@"error") {
-        log.err("stream error: {s}", .{data});
+        log.err("stream: {s}", .{data});
         return error.ApiError;
     }
     const done = kind == .@"image_generation.completed";

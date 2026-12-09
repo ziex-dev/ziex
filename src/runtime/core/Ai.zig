@@ -2,6 +2,8 @@ const Ai = @This();
 
 const std = @import("std");
 const http = @import("http.zig");
+const Spans = @import("Ai/Spans.zig");
+const Telemetry = @import("Telemetry.zig");
 
 gen: Gen,
 
@@ -41,22 +43,37 @@ pub const VTable = struct {
 pub const Gen = struct {
     userdata: ?*anyopaque = null,
     vtable: *const VTable,
+    // Set by the built-in providers, whose config spans read through `userdata`.
+    provider: ?Provider = null,
+    trace: ?Telemetry.Trace = null,
 
     pub fn text(g: Gen, gpa: std.mem.Allocator, options: Text.Options) Error!Text {
-        return g.vtable.text(g.userdata, gpa, options);
+        var span = Spans.chat(g, options, false);
+        const result = g.vtable.text(g.userdata, gpa, options) catch |err| return Spans.fail(&span, err);
+        Spans.finish(&span, .{ .reason = result.finish, .usage = result.usage });
+        return result;
     }
 
     pub fn stream(g: Gen, gpa: std.mem.Allocator, options: Text.Options) Error!*Stream {
-        return g.vtable.stream(g.userdata, gpa, options);
+        var span = Spans.chat(g, options, true);
+        const result = g.vtable.stream(g.userdata, gpa, options) catch |err| return Spans.fail(&span, err);
+        result.attachSpan(span);
+        return result;
     }
 
     pub fn image(g: Gen, gpa: std.mem.Allocator, options: Image.Options) Error!Image {
-        return g.vtable.image(g.userdata, gpa, options);
+        var span = Spans.image(g, options, false);
+        const result = g.vtable.image(g.userdata, gpa, options) catch |err| return Spans.fail(&span, err);
+        Spans.finish(&span, .{});
+        return result;
     }
 
     // Yields `.image` events from `Stream.next`: partial previews, then the final image.
     pub fn streamImage(g: Gen, gpa: std.mem.Allocator, options: Image.Options) Error!*Stream {
-        return g.vtable.streamImage(g.userdata, gpa, options);
+        var span = Spans.image(g, options, true);
+        const result = g.vtable.streamImage(g.userdata, gpa, options) catch |err| return Spans.fail(&span, err);
+        result.attachSpan(span);
+        return result;
     }
 
     pub const failing: Gen = .{ .vtable = &.{
@@ -68,6 +85,14 @@ pub const Gen = struct {
 };
 
 pub const failing: Ai = .{ .gen = .failing };
+
+// The same provider, with its calls recorded as `ai` spans in `trace`:
+//   const reply = try zx.ai.traced(ctx.trace).gen.text(arena, .{ .prompt = "hi" });
+pub fn traced(self: Ai, trace: Telemetry.Trace) Ai {
+    var copy = self;
+    copy.gen.trace = trace;
+    return copy;
+}
 
 pub const Message = struct {
     role: Role,

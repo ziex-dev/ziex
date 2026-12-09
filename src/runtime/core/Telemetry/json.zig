@@ -8,7 +8,7 @@ pub fn string(w: *Writer, s: []const u8) Writer.Error!void {
     try std.json.Stringify.encodeJsonString(s, .{}, w);
 }
 
-// `GET /users`, `db all`, else the span's name: what trace UIs list spans by.
+// `GET /users`, `db all`, `ai chat gpt-4o`, else the span's name: what trace UIs list spans by.
 pub fn name(w: *Writer, span: *const Telemetry.Span) Writer.Error!void {
     const S = std.json.Stringify;
     try w.writeByte('"');
@@ -19,6 +19,13 @@ pub fn name(w: *Writer, span: *const Telemetry.Span) Writer.Error!void {
     } else if (std.mem.eql(u8, span.name, "db")) {
         try w.writeAll("db ");
         try S.encodeJsonStringChars(str(span, "db.operation.name") orelse "", .{}, w);
+    } else if (std.mem.eql(u8, span.name, "ai")) {
+        try w.writeAll("ai ");
+        try S.encodeJsonStringChars(str(span, "gen_ai.operation.name") orelse "", .{}, w);
+        if (str(span, "gen_ai.request.model")) |model| {
+            try w.writeByte(' ');
+            try S.encodeJsonStringChars(model, .{}, w);
+        }
     } else {
         try S.encodeJsonStringChars(span.name, .{}, w);
     }
