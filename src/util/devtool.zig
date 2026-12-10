@@ -306,7 +306,7 @@ pub const ComponentSerializable = struct {
     }
 
     /// Collect event handlers on this component's root element tree only.
-    /// Nested `component_fn` children are skipped so child components keep their own actions.
+    /// Nested `@"fn"` children are skipped so child components keep their own actions.
     fn collectDirectHandlersImpl(allocator: Allocator, component: zx.Component, list: *std.ArrayList(StateItem)) anyerror!void {
         switch (component) {
             .element => |element| {
@@ -431,7 +431,7 @@ pub const ComponentSerializable = struct {
                     .children = children_serializable,
                 };
             },
-            .component_fn => |comp_fn| blk: {
+            .@"fn" => |comp_fn| blk: {
                 const props_items = if (options.include_props) try serializeProps(allocator, comp_fn) else null;
                 const builtins = try serializeComponentBuiltins(allocator, comp_fn);
                 const source: ?[]const u8, const line: u32 = if (comptime builtin.optimize == .debug)
@@ -501,7 +501,7 @@ pub const ComponentSerializable = struct {
                         try list.appendSlice(allocator, sub);
                     }
                 },
-                .component_fn => {
+                .@"fn" => {
                     try list.append(allocator, try ComponentSerializable.init(allocator, child, options));
                 },
                 else => {}, // Skip text, none, etc.

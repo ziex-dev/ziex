@@ -154,7 +154,7 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: Options) !voi
                 try html_util.escapeText(writer, text);
             }
         },
-        .component_fn => |func| {
+        .@"fn" => |func| {
             // Client island: emit hydration markers + SSR children
             if (func.island) |island| {
                 try writer.writeAll("<!--$");

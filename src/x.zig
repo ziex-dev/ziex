@@ -622,7 +622,7 @@ fn ContextType(comptime static: ?InitOptions) type {
             // If client option is set, return a client component (for @client)
             // Render the component on the server for SSR, then hydrate on client.
             // On Browser (already on the client), skip the island wrapper - just render
-            // the component directly as a component_fn.
+            // the component directly as a function component.
             if (options.client != null and zx.platform.role == .client) {
                 return comp_fn.toComponent();
             }
@@ -878,7 +878,7 @@ fn fixed(comptime e: Element) bool {
         .none => {},
         .text => |t| if (std.mem.startsWith(u8, t, hole)) return false,
         .element => |child| if (!child.static) return false,
-        .component_fn => return false,
+        .@"fn" => return false,
     };
     return true;
 }

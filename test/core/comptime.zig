@@ -22,8 +22,8 @@ test "comptime props > only the box is allocated" {
     const c = ctx.cmp(Labeled, .{}, .{}, .{ .label = "static", .key = 1 });
     defer c.deinit(a);
     try testing.expectEqual(1, fa.allocations);
-    try testing.expect(c.component_fn.vtable.static);
-    try testing.expectEqualStrings("static", (try c.component_fn.call()).text);
+    try testing.expect(c.@"fn".vtable.static);
+    try testing.expectEqualStrings("static", (try c.@"fn".call()).text);
 }
 
 test "comptime props > runtime props still allocate props and key" {
@@ -36,8 +36,8 @@ test "comptime props > runtime props still allocate props and key" {
     const c = ctx.cmp(Labeled, .{}, .{}, .{ .label = label, .key = 1 });
     defer c.deinit(a);
     try testing.expectEqual(3, fa.allocations);
-    try testing.expect(!c.component_fn.vtable.static);
-    try testing.expectEqualStrings("runtime", (try c.component_fn.call()).text);
+    try testing.expect(!c.@"fn".vtable.static);
+    try testing.expectEqualStrings("runtime", (try c.@"fn".call()).text);
 }
 
 test "comptime props > key matches the runtime key" {
@@ -49,7 +49,7 @@ test "comptime props > key matches the runtime key" {
     _ = &label;
     const static = ctx.cmp(Labeled, .{}, .{}, .{ .label = "a", .key = 42 });
     const runtime = ctx.cmp(Labeled, .{}, .{}, .{ .label = label, .key = 42 });
-    try testing.expectEqualStrings(runtime.component_fn.key.?, static.component_fn.key.?);
+    try testing.expectEqualStrings(runtime.@"fn".key.?, static.@"fn".key.?);
 }
 
 test "comptime props > same props share one static value" {
@@ -60,8 +60,8 @@ test "comptime props > same props share one static value" {
     const first = ctx.cmp(Labeled, .{}, .{}, .{ .label = "same" });
     const second = ctx.cmp(Labeled, .{}, .{}, .{ .label = "same" });
     const other = ctx.cmp(Labeled, .{}, .{}, .{ .label = "other" });
-    try testing.expectEqual(first.component_fn.data, second.component_fn.data);
-    try testing.expect(first.component_fn.data != other.component_fn.data);
+    try testing.expectEqual(first.@"fn".data, second.@"fn".data);
+    try testing.expect(first.@"fn".data != other.@"fn".data);
 }
 
 // #231: comptime components
@@ -188,7 +188,7 @@ test "tree > a hit in a static tree copies only the path" {
     try testing.expectEqual(static_children.ptr, ctx.cmp(Card, .{}, .{}, .{ .title = "t" }).element.children.?.ptr);
 }
 
-test "tree > resolves a component_fn on the path, keeps static siblings shared" {
+test "tree > resolves a function component on the path, keeps static siblings shared" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -203,7 +203,7 @@ test "tree > resolves a component_fn on the path, keeps static siblings shared" 
     try testing.expect(head == &root.element.children.?[0]);
     // The changed level is a copy; the original slice and static sibling are untouched.
     try testing.expect(original.ptr != root.element.children.?.ptr);
-    try testing.expect(original[0] == .component_fn);
+    try testing.expect(original[0] == .@"fn");
     try testing.expectEqual(body.element.children.?.ptr, root.element.children.?[1].element.children.?.ptr);
 }
 
@@ -376,7 +376,7 @@ test "slot > works on allocator components too" {
     var ctx = x.allocInit(arena.allocator(), .{});
 
     const c = ctx.cmp(Box, .{}, .{}, .{ .children = runtimeText("boxed") });
-    try testing.expectEqualStrings("<div>boxed</div>", try render(arena.allocator(), try c.component_fn.call()));
+    try testing.expectEqualStrings("<div>boxed</div>", try render(arena.allocator(), try c.@"fn".call()));
 }
 
 test "slot > coerce wraps a Component" {

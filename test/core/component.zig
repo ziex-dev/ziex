@@ -119,8 +119,8 @@ test "island > cmp builds hydrate_id + zxon props, ssr runs at render" {
         .{ .label = "Main Counter", .initial = 5 },
     );
 
-    try testing.expect(island == .component_fn);
-    const cf = island.component_fn;
+    try testing.expect(island == .@"fn");
+    const cf = island.@"fn";
     try testing.expect(cf.isIsland());
     try testing.expectEqualStrings("hid123", cf.island.?.id);
     try testing.expectEqualStrings("WithHooks", cf.name);
@@ -162,7 +162,7 @@ test "island > empty props omits zxon payload in marker" {
         .{},
     );
 
-    try testing.expect(island.component_fn.island.?.props == null);
+    try testing.expect(island.@"fn".island.?.props == null);
 
     var aw = std.Io.Writer.Allocating.init(a);
     try Component.render(island, &aw.writer, .{});
@@ -176,8 +176,8 @@ test "plain > not an island" {
 
     var zx_ctx = zx.x.allocInit(a, .{});
     const comp = zx_ctx.cmp(Alone, .{}, .{ .name = "Alone" }, .{});
-    try testing.expect(comp == .component_fn);
-    try testing.expect(!comp.component_fn.isIsland());
+    try testing.expect(comp == .@"fn");
+    try testing.expect(!comp.@"fn".isIsland());
 }
 
 test "devtool > serialize includes props via dump_props" {

@@ -24,7 +24,7 @@ const is_dev = App.mode == .dev;
 const VDOMTree = vtree_mod.VDOMTree;
 const areComponentsSameType = vtree_mod.areComponentsSameType;
 
-pub const EventType = @import("event_type.zig").EventType;
+pub const delegation = @import("delegation.zig");
 
 pub const ComponentMeta = struct {
     pub const Type = enum { client };
@@ -466,7 +466,7 @@ pub fn getVElementById(self: *Client, id: u64) ?*vtree_mod.VElement {
 
 /// Runs the handler `velement_id`'s current render gave it for `event_type`, if any.
 /// `event_ref` is a JS handle to the event object.
-pub fn dispatchEvent(velement_id: u64, event_type: EventType, event_ref: u32) void {
+pub fn dispatchEvent(velement_id: u64, event_type: delegation.Event, event_ref: u32) void {
     const self = global_client orelse return;
     const vnode = self.getVElementById(velement_id) orelse return;
     if (vnode.component != .element) return;

@@ -2,6 +2,7 @@
 //! (`pkg/ziex/src/wasm/dom_cmd.ts`), one wasm→JS call per batch.
 const std = @import("std");
 const ext = @import("../wasm/browser.zig");
+const delegation = @import("delegation.zig");
 
 const is_wasm = @import("../../platform.zig").platform.role == .client;
 
@@ -21,7 +22,7 @@ pub const DomOp = enum(u8) {
     remove_child = 11,
     replace_child = 12,
     clear_children = 13,
-    /// Delegate an event type to this node (`EventType` backing int).
+    /// Delegate an event to this node: id, DOM name and flags (`delegation.zig`).
     listen = 14,
     /// Drop every delegated event type of this node.
     unlisten = 15,
@@ -201,8 +202,10 @@ pub const Buffer = struct {
         try self.appendRecord(.clear_children, id32(parent_id), 0, 0, 0, 0);
     }
 
-    pub fn listen(self: *Buffer, vnode_id: u64, event_type: u8) !void {
-        try self.appendRecord(.listen, id32(vnode_id), event_type, 0, 0, 0);
+    pub fn listen(self: *Buffer, vnode_id: u64, event: delegation.Event) !void {
+        const name = delegation.domName(event);
+        const flags: u8 = @bitCast(delegation.flags(event));
+        try self.appendRecord(.listen, id32(vnode_id), @backingInt(event), ptr32(name), len32(name), flags);
     }
 
     pub fn unlisten(self: *Buffer, vnode_id: u64) !void {
@@ -305,8 +308,8 @@ pub fn clearChildren(parent_id: u64) void {
     emit("clearChildren", .{parent_id});
 }
 
-pub fn listen(vnode_id: u64, event_type: u8) void {
-    emit("listen", .{ vnode_id, event_type });
+pub fn listen(vnode_id: u64, event: delegation.Event) void {
+    emit("listen", .{ vnode_id, event });
 }
 
 pub fn unlisten(vnode_id: u64) void {

@@ -24,12 +24,10 @@ pub fn build(b: *std.Build) void {
     _ = addGenerator(b, "html", "html_docs.zig", "HTML element/attribute docs for the LSP (network)", .debug, root, all);
 
     {
-        const step = b.step("tags", "pkg/ziex TAG_NAMES + DELEGATED_EVENTS");
-        inline for (.{ "tagsgen", "delegatedeventsgen" }) |name| {
-            const cmd = b.addSystemCommand(&.{ b.graph.zig_exe, "build", name });
-            cmd.setCwd(root.path(b, "pkg/ziex"));
-            step.dependOn(&cmd.step);
-        }
+        const step = b.step("tags", "pkg/ziex TAG_NAMES");
+        const cmd = b.addSystemCommand(&.{ b.graph.zig_exe, "build", "tagsgen" });
+        cmd.setCwd(root.path(b, "pkg/ziex"));
+        step.dependOn(&cmd.step);
         all.dependOn(step);
     }
 

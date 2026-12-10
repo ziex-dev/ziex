@@ -3,7 +3,7 @@ const zx = @import("../../root.zig");
 const Component = zx.Component;
 
 /// Recursively search for an element by tag name.
-/// Resolves component_fn lazily during search.
+/// Resolves function components lazily during search.
 pub fn getElementByName(self: *Component, allocator: std.mem.Allocator, io: std.Io, tag: zx.Element.Tag) ?*Component {
     return find(self, allocator, io, tag).found;
 }
@@ -11,7 +11,7 @@ pub fn getElementByName(self: *Component, allocator: std.mem.Allocator, io: std.
 const Found = struct { found: ?*Component = null, changed: bool = false };
 
 // Children slices may be immutable, so a level is copied only when the walk
-// changes it (a resolved component_fn below, or the path to the match).
+// changes it (a resolved function component below, or the path to the match).
 fn find(self: *Component, allocator: std.mem.Allocator, io: std.Io, tag: zx.Element.Tag) Found {
     switch (self.*) {
         .element => |*elem| {
@@ -40,7 +40,7 @@ fn find(self: *Component, allocator: std.mem.Allocator, io: std.Io, tag: zx.Elem
             }
             return .{ .changed = copy != null };
         },
-        .component_fn => |func| {
+        .@"fn" => |func| {
             if (func.isIsland()) return .{};
             self.* = func.callIn(null, io) catch return .{};
             return .{ .found = find(self, allocator, io, tag).found, .changed = true };

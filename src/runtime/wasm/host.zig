@@ -10,7 +10,7 @@ const Web = @import("../core/io/Web.zig");
 
 // Must match CallbackType_* in `pkg/ziex/src/wasm/constants.ts`.
 pub const Message = enum(u8) {
-    /// id: vnode, a: `EventType`, b: JS event handle.
+    /// id: vnode, a: `delegation.Event`, b: JS event handle.
     event = 0,
     fetch_success = 1,
     fetch_error = 2,

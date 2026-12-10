@@ -25,12 +25,12 @@ pub const VNode = struct {
     fn extractKey(component: zx.Component) ?[]const u8 {
         return switch (component) {
             .element => |element| findAttrValue(element.attributes orelse &.{}, "key"),
-            .component_fn => |comp_fn| comp_fn.key,
+            .@"fn" => |comp_fn| comp_fn.key,
             else => null,
         };
     }
 
-    /// Key for list identity: prefer unresolved `component_fn.key` (or host
+    /// Key for list identity: prefer unresolved `@"fn".key` (or host
     /// `key` attr) over the resolved host, which usually has no key.
     fn listKey(unresolved: zx.Component, resolved: zx.Component) ?[]const u8 {
         return extractKey(unresolved) orelse extractKey(resolved);
@@ -67,7 +67,7 @@ pub const VNode = struct {
                 }
             },
             .text => {},
-            .component_fn => |comp_fn| {
+            .@"fn" => |comp_fn| {
                 // Client islands stay as leaves (SSR/hydration boundary).
                 if (comp_fn.isIsland()) {
                     self.key = comp_fn.key;
@@ -240,8 +240,8 @@ const Diff = struct {
     }
 
     fn node(d: *Diff, old_vnode: *VNode, new_component: zx.Component, parent: ?*VNode) anyerror!void {
-        if (old_vnode.component == .component_fn and new_component == .component_fn) {
-            if (old_vnode.component.component_fn.data == new_component.component_fn.data) {
+        if (old_vnode.component == .@"fn" and new_component == .@"fn") {
+            if (old_vnode.component.@"fn".data == new_component.@"fn".data) {
                 old_vnode.component = new_component;
                 return;
             }
@@ -288,7 +288,7 @@ const Diff = struct {
                 }
                 old_vnode.component = resolved;
             },
-            .component_fn => old_vnode.component = resolved,
+            .@"fn" => old_vnode.component = resolved,
             .none => {},
         }
     }
@@ -466,7 +466,7 @@ pub fn areComponentsSameType(old: zx.Component, new: zx.Component) bool {
     return switch (old) {
         .none => new == .none,
         .text => new == .text,
-        .component_fn => new == .component_fn,
+        .@"fn" => new == .@"fn",
         .element => |old_elem| switch (new) {
             .element => |new_elem| old_elem.tag == new_elem.tag and
                 (old_elem.tag != .custom or std.mem.eql(u8, old_elem.tagName(), new_elem.tagName())),
@@ -478,8 +478,8 @@ pub fn areComponentsSameType(old: zx.Component, new: zx.Component) bool {
 /// Call through component functions down to a host component (or a client island).
 pub fn resolveComponent(allocator: zx.Allocator, component: zx.Component, owner_component_id: []const u8, sibling_index: usize) !zx.Component {
     var curr = component;
-    while (curr == .component_fn) {
-        const comp_fn = curr.component_fn;
+    while (curr == .@"fn") {
+        const comp_fn = curr.@"fn";
         // Client islands are hydration boundaries, do not call through.
         if (comp_fn.isIsland()) return curr;
         // The id only has to outlive the call: anything keeping it copies it.

@@ -7,7 +7,7 @@ const dom_cmd = @import("dom_cmd.zig");
 const ext = @import("../wasm/browser.zig");
 const reactivity = @import("reactivity.zig");
 const Client = @import("Client.zig");
-const EventType = @import("event_type.zig").EventType;
+const delegation = @import("delegation.zig");
 
 const app_opts = @import("app_opts");
 const is_wasm = zx.platform.role == .client;
@@ -174,11 +174,11 @@ pub const Handler = union(enum) {
 
 /// The handler `element` has for `event_type`: an `on*` attribute first, then for
 /// forms the `action={...}` handler on submit.
-pub fn handlerFor(element: zx.Element, event_type: EventType) ?Handler {
+pub fn handlerFor(element: zx.Element, event_type: delegation.Event) ?Handler {
     const attrs = element.attributes orelse return null;
     for (attrs) |attr| {
         const handler = attr.handler orelse continue;
-        if (EventType.fromAttributeName(attr.name) == event_type) return .{ .handler = handler.* };
+        if (delegation.fromAttributeName(attr.name) == event_type) return .{ .handler = handler.* };
     }
     if (event_type != .submit or element.tag != .form) return null;
     for (attrs) |attr| {
@@ -192,14 +192,14 @@ pub fn handlerFor(element: zx.Element, event_type: EventType) ?Handler {
 /// Tell JS which events `element` handles, so delegation dispatches them here.
 fn listenHandlers(vnode_id: u64, element: zx.Element) void {
     const attrs = element.attributes orelse return;
-    var listened: std.EnumSet(EventType) = .empty;
+    var listened: std.EnumSet(delegation.Event) = .empty;
     for (attrs) |attr| {
         const handler = attr.handler orelse continue;
-        if (EventType.fromAttributeName(attr.name)) |event_type| listened.insert(event_type);
+        if (delegation.fromAttributeName(attr.name)) |event_type| listened.insert(event_type);
         if (element.tag == .form and (handler.action_fn != null or std.mem.eql(u8, attr.name, "action"))) listened.insert(.submit);
     }
     var it = listened.iterator();
-    while (it.next()) |event_type| dom_cmd.listen(vnode_id, @backingInt(event_type));
+    while (it.next()) |event_type| dom_cmd.listen(vnode_id, event_type);
 }
 
 /// Callback context for form action responses (state round-trip and/or settle).
@@ -310,7 +310,7 @@ pub fn createPlatformNodes(allocator: zx.Allocator, vnode: *VNode, client: anyty
     switch (vnode.component) {
         .none => newText("", vnode.id, options.hydrate),
         .text => |text| newText(text, vnode.id, options.hydrate),
-        .component_fn => |comp_fn| {
+        .@"fn" => |comp_fn| {
             // Client islands: plain <div id="..." data-name="..."> placeholder.
             const island = comp_fn.island orelse unreachable;
             newElement(.div, "", vnode.id, options.hydrate);

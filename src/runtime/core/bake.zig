@@ -87,7 +87,7 @@ const Sink = struct {
             .none => {},
             .text => |text| s.put(if (elem.escaping == .none) text else html.escaped(text, false)),
             .element => |e| s.element(e),
-            .component_fn => unreachable,
+            .@"fn" => unreachable,
         };
         if (elem.tag != .fragment and !elem.tag.isSelf() and !elem.tag.isVoid()) s.put("</" ++ elem.tagName() ++ ">");
     }

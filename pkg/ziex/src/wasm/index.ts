@@ -50,8 +50,6 @@ import { createFsHandlers, mountFs, type FileSystem, type Store } from "../runti
 import { createWorkerHandlers } from "../runtime/worker";
 
 export { runWorker } from "../runtime/worker";
-import { DELEGATED_EVENTS } from "./generated/events";
-import { EVENT_FLAGS } from "./generated/event_bits";
 
 /**
  * Browser Ziex Bridge - extends ZxBridgeCore with DOM, WebSocket, and form-action support.
@@ -241,7 +239,10 @@ export class ZxBridge extends ZxBridgeCore {
                     flushDomCmds(ptr, len, {
                         domNodes,
                         cleanupDomNodes,
-                        listen: (id, eventTypeId) => bridgeRef[0]?.registerEventHandler(id, eventTypeId),
+                        listen: (id, eventTypeId, namePtr, nameLen, flags) => {
+                            if (eventNames[eventTypeId] === undefined) defineEvent(eventTypeId, readString(namePtr, nameLen), flags);
+                            bridgeRef[0]?.registerEventHandler(id, eventTypeId);
+                        },
                         unlisten: (id) => bridgeRef[0]?.clearEventHandlers(id),
                     });
                 },
@@ -281,11 +282,17 @@ export class ZxBridge extends ZxBridgeCore {
 /** JS-side DOM node registry: vnode_id → Node. Number keys avoid BigInt allocs. */
 const domNodes = new Map<number, Node>();
 
+// Delegated events, by `u8` id: wasm sends each one's DOM name and flags (`delegation.zig`) with its listens.
 const F_HIGH_FREQ = 1, F_CAPTURE = 2, F_PASSIVE = 4;
-const EVENT_WORDS = Math.ceil(DELEGATED_EVENTS.length / 32);
+const EVENT_WORDS = 256 / 32;
+const eventNames: string[] = [];
+const eventFlags = new Uint8Array(256);
 const HIGH_FREQ_WORDS = new Uint32Array(EVENT_WORDS);
-for (let id = 0; id < EVENT_FLAGS.length; id++) {
-    if (EVENT_FLAGS[id]! & F_HIGH_FREQ) HIGH_FREQ_WORDS[id >>> 5]! |= 1 << (id & 31);
+
+function defineEvent(id: number, name: string, flags: number): void {
+    eventNames[id] = name;
+    eventFlags[id] = flags;
+    if (flags & F_HIGH_FREQ) HIGH_FREQ_WORDS[id >>> 5]! |= 1 << (id & 31);
 }
 
 function hasBit(set: Uint32Array | undefined, id: number): boolean {
@@ -295,7 +302,7 @@ function hasBit(set: Uint32Array | undefined, id: number): boolean {
 /** Bitset per vnode: which event types have a handler. */
 const eventHandlersPresent = new Map<number, Uint32Array>();
 /** Vnodes with a handler, per event type. */
-const handlerCounts = new Uint32Array(DELEGATED_EVENTS.length);
+const handlerCounts = new Uint32Array(256);
 
 /** Uncount the handlers in `set`; detach high-freq listeners no vnode needs any more. */
 function releaseHandlers(set: Uint32Array): void {
@@ -373,9 +380,9 @@ function makeDelegatedListener(bridge: ZxBridge, eventTypeId: number, targetOnly
 function ensureDelegatedListener(eventTypeId: number): void {
     const state = delegationState;
     if (!state || state.attached.has(eventTypeId)) return;
-    const domType = DELEGATED_EVENTS[eventTypeId];
+    const domType = eventNames[eventTypeId];
     if (!domType) return;
-    const flags = EVENT_FLAGS[eventTypeId] ?? 0;
+    const flags = eventFlags[eventTypeId]!;
     const capture = (flags & F_CAPTURE) !== 0;
     const options: AddEventListenerOptions = { passive: (flags & F_PASSIVE) !== 0, capture };
     const listener = makeDelegatedListener(state.bridge, eventTypeId, capture);
@@ -386,7 +393,7 @@ function ensureDelegatedListener(eventTypeId: number): void {
 function detachListener(eventTypeId: number): void {
     const entry = delegationState?.attached.get(eventTypeId);
     if (!entry) return;
-    delegationState!.root.removeEventListener(DELEGATED_EVENTS[eventTypeId]!, entry.listener, entry.options);
+    delegationState!.root.removeEventListener(eventNames[eventTypeId]!, entry.listener, entry.options);
     delegationState!.attached.delete(eventTypeId);
 }
 
@@ -401,7 +408,7 @@ export function initEventDelegation(bridge: ZxBridge, rootSelector: string = 'bo
     return () => {
         if (!delegationState) return;
         for (const [eventTypeId, entry] of delegationState.attached) {
-            const domType = DELEGATED_EVENTS[eventTypeId]!;
+            const domType = eventNames[eventTypeId]!;
             delegationState.root.removeEventListener(domType, entry.listener, entry.options);
         }
         delegationState.attached.clear();

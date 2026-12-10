@@ -16,7 +16,7 @@ pub const Component = union(enum) {
     element: Element,
     /// Boxed: a `Fn` is ~3× an `Element`, and every child slot and
     /// vnode would otherwise pay for it.
-    component_fn: *const Fn,
+    @"fn": *const Fn,
 
     // Markup prop of a comptime component, e.g. `children: zx.Component.Slot`.
     // The component is built at compile time with a hole here, filled with the
@@ -26,13 +26,11 @@ pub const Component = union(enum) {
     };
 
     pub const Fn = struct {
-        pub const Caller = *const fn (data: ?*const anyopaque, allocator: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component;
         pub const Section = ssr.Section;
-        pub const Destroyer = *const fn (data: ?*const anyopaque, allocator: Allocator) void;
 
         pub const VTable = struct {
-            call: Caller,
-            destroy: Destroyer,
+            call: *const fn (data: ?*const anyopaque, allocator: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component,
+            destroy: *const fn (data: ?*const anyopaque, allocator: Allocator) void,
             // Props and key are comptime data, never freed.
             static: bool = false,
         };
@@ -255,7 +253,7 @@ pub const Component = union(enum) {
         pub fn toComponent(self: Fn) Component {
             const boxed = self.allocator.create(Fn) catch @panic("OOM");
             boxed.* = self;
-            return .{ .component_fn = boxed };
+            return .{ .@"fn" = boxed };
         }
 
         pub fn call(self: Fn) anyerror!Component {
@@ -301,7 +299,7 @@ pub const Component = union(enum) {
                     allocator.free(attributes);
                 }
             },
-            .component_fn => |func| {
+            .@"fn" => |func| {
                 func.deinit();
                 func.allocator.destroy(func);
             },

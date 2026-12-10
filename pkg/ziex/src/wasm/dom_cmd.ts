@@ -32,8 +32,8 @@ import {
 export type DomFlushContext = {
     domNodes: Map<number, Node>;
     cleanupDomNodes: (node: Node) => void;
-    /** Delegate an event type to a node / drop all of a node's. */
-    listen: (id: number, eventTypeId: number) => void;
+    /** Delegate an event to a node (its DOM name and flags ride along) / drop all of a node's. */
+    listen: (id: number, eventTypeId: number, namePtr: number, nameLen: number, flags: number) => void;
     unlisten: (id: number) => void;
 };
 
@@ -256,7 +256,7 @@ export function flushDomCmds(ptr: number, len: number, ctx: DomFlushContext): vo
                 break;
             }
             case DomOp_Listen:
-                listen(p0, p1);
+                listen(p0, p1, p2, p3, p4);
                 break;
             case DomOp_Unlisten:
                 unlisten(p0);

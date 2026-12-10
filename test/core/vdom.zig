@@ -456,7 +456,7 @@ test "keyed list prepend places new item without index-shifting reuse" {
     try testing.expectEqual(b_id, tree.vtree.children.items[1].id);
 }
 
-test "keyed component_fn children preserve keys through resolve" {
+test "keyed function component children preserve keys through resolve" {
     const allocator = testing.allocator;
 
     const Row = struct {
@@ -467,7 +467,7 @@ test "keyed component_fn children preserve keys through resolve" {
         const vtable: zx.Component.Fn.VTable = .{ .call = call, .destroy = destroy };
     };
 
-    const row_a = zx.Component{ .component_fn = &.{
+    const row_a = zx.Component{ .@"fn" = &.{
         .vtable = &Row.vtable,
         .data = null,
         .allocator = allocator,
@@ -475,7 +475,7 @@ test "keyed component_fn children preserve keys through resolve" {
         .key = "a",
         .id = .undef,
     } };
-    const row_b = zx.Component{ .component_fn = &.{
+    const row_b = zx.Component{ .@"fn" = &.{
         .vtable = &Row.vtable,
         .data = null,
         .allocator = allocator,
@@ -483,7 +483,7 @@ test "keyed component_fn children preserve keys through resolve" {
         .key = "b",
         .id = .undef,
     } };
-    const row_d = zx.Component{ .component_fn = &.{
+    const row_d = zx.Component{ .@"fn" = &.{
         .vtable = &Row.vtable,
         .data = null,
         .allocator = allocator,

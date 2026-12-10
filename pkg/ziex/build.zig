@@ -21,11 +21,8 @@ pub fn build(b: *std.Build) !void {
 
     // --- Codegen (manual only; committed outputs live under src/wasm/generated/) --- //
     const tags_gen = addTagsCodegen(b);
-    const events_gen = addEventsCodegen(b);
     const tagsgen_step = b.step("tagsgen", "Regenerate src/wasm/generated/tags.ts from Element.Tag");
     tagsgen_step.dependOn(&tags_gen.step);
-    const eventsgen_step = b.step("delegatedeventsgen", "Regenerate src/wasm/generated/events.ts from EventType");
-    eventsgen_step.dependOn(&events_gen.step);
 
     const dist_files = b.addNamedWriteFiles("ziex_js");
 
@@ -213,29 +210,6 @@ fn addTagsCodegen(b: *std.Build) *std.Build.Step.Run {
     run.setCwd(b.path("."));
     run.addArg("src/wasm/generated/tags.ts");
     run.addArg("src/wasm/generated/tag_indices.ts");
-    return run;
-}
-
-/// Regenerate `src/wasm/generated/events.ts` from `EventType`.
-fn addEventsCodegen(b: *std.Build) *std.Build.Step.Run {
-    const host = b.graph.host;
-    const gen_exe = b.addExecutable(.{
-        .name = "gen_delegated_events",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("tools/gen_delegated_events.zig"),
-            .target = host,
-            .imports = &.{
-                .{ .name = "event_type", .module = b.createModule(.{
-                    .root_source_file = b.path("../../src/runtime/client/event_type.zig"),
-                    .target = host,
-                }) },
-            },
-        }),
-    });
-    const run = b.addRunArtifact(gen_exe);
-    run.setCwd(b.path("."));
-    run.addArg("src/wasm/generated/events.ts");
-    run.addArg("src/wasm/generated/event_bits.ts");
     return run;
 }
 

@@ -170,6 +170,9 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     ).init(a);
     var raw_inheritance = std.StringHashMap([]const u8).init(a);
 
+    // Events elements take as an `on<name>` attribute.
+    var handlers = std.StringHashMap(void).init(a);
+
     var spec_dir = try webref.openDir(io, "ed/idlparsed", .{ .iterate = true });
     defer spec_dir.close(io);
     var it = spec_dir.iterate();
@@ -181,6 +184,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
         const idl_names = (idlp.object.get("idlNames") orelse continue).object;
 
         for (idl_names.keys(), idl_names.values()) |name, def| {
+            if (isHandlerMixin(name)) try collectHandlers(a, def, &handlers);
             const def_type = (def.object.get("type") orelse continue).string;
             if (!eql(def_type, "interface")) continue;
             if (!std.mem.endsWith(u8, name, "Event")) continue;
@@ -208,6 +212,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
         // Also handle idlExtendedNames (partials)
         const idl_ext = (idlp.object.get("idlExtendedNames") orelse continue).object;
         for (idl_ext.keys(), idl_ext.values()) |name, partials| {
+            if (isHandlerMixin(name)) for (partials.array.items) |partial| try collectHandlers(a, partial, &handlers);
             if (!std.mem.endsWith(u8, name, "Event")) continue;
             if (std.mem.find(u8, name, "Init") != null) continue;
             for (partials.array.items) |partial| {
@@ -246,8 +251,18 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
 
     // Deduplicate: one canonical event name -> interface name
     var event_map = std.StringHashMap([]const u8).init(a);
+    // Bubbling when fired at an element; an event can do both on different elements.
+    var bubbling = std.StringHashMap(void).init(a);
+    var non_bubbling = std.StringHashMap(void).init(a);
     for (events_array.items) |ev| {
         const ev_type = (ev.object.get("type") orelse continue).string;
+        if (ev.object.get("targets")) |targets| for (targets.array.items) |t| {
+            const target = (t.object.get("target") orelse continue).string;
+            if (!std.mem.endsWith(u8, target, "Element") and !eql(target, "Node") and !eql(target, "Document")) continue;
+            const b = t.object.get("bubbles") orelse continue;
+            if (b != .bool) continue;
+            try (if (b.bool) &bubbling else &non_bubbling).put(ev_type, {});
+        };
         const iface = (ev.object.get("interface") orelse continue).string;
         if (!event_map.contains(ev_type)) {
             try event_map.put(ev_type, iface);
@@ -379,11 +394,37 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     for (pairs.items) |p| try w.print("        {f},\n", .{ident(p.ev)});
     try w.writeAll(
         \\        custom,
+        \\
+        \\        /// Elements take it as an `on<name>` attribute, so templates can delegate it.
+        \\        pub fn delegable(tag: Tag) bool {
+        \\            return switch (tag) {
+        \\
+    );
+    try writeCases(w, pairs.items, &handlers, "true", "false");
+    try w.writeAll(
+        \\
+        \\        /// Bubbles when fired at an element.
+        \\        pub fn bubbles(tag: Tag) bool {
+        \\            return switch (tag) {
+        \\
+    );
+    var nb = std.StringHashMap(void).init(a);
+    for (pairs.items) |p| {
+        // Only the document's scrolls bubble.
+        const element_only = eql(p.ev, "scroll") or eql(p.ev, "scrollend");
+        if (element_only or (non_bubbling.contains(p.ev) and !bubbling.contains(p.ev))) try nb.put(p.ev, {});
+    }
+    try writeCases(w, pairs.items, &nb, "false", "true");
+    try w.writeAll(
         \\    };
         \\
         \\    /// The `Kind` named `event_name`: a DOM event, else `custom` borrowing `event_name`.
         \\    pub fn parse(event_name: []const u8) Kind {
-        \\        return by_name.get(event_name) orelse .{ .custom = event_name };
+        \\        const tag = std.meta.stringToEnum(Tag, event_name) orelse return .{ .custom = event_name };
+        \\        return switch (tag) {
+        \\            .custom => .{ .custom = event_name },
+        \\            inline else => |t| @unionInit(Kind, @tagName(t), {}),
+        \\        };
         \\    }
         \\
         \\    /// The event name, as the DOM's `event.type` has it.
@@ -403,11 +444,8 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
         \\    }
         \\};
         \\
-        \\const by_name = std.StaticStringMap(Kind).initComptime(.{
         \\
     );
-    for (pairs.items) |p| try w.print("    .{{ \"{s}\", .{f} }},\n", .{ p.ev, ident(p.ev) });
-    try w.writeAll("});\n\n");
 
     // `Interface(.click)` keeps the event -> struct mapping in one generated place.
     try w.writeAll("/// The DOM interface an event has, e.g. `Interface(.keydown) == Keyboard`; `Base` for custom events.\n");
@@ -455,6 +493,60 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     try file.addRaw(aliases.written());
 
     return try file.finish();
+}
+
+// `.a, .b => yes, else => no`, over the tags in `pick`.
+fn writeCases(w: *std.Io.Writer, pairs: anytype, pick: *const std.StringHashMap(void), yes: []const u8, no: []const u8) !void {
+    try w.writeAll("                ");
+    var first = true;
+    for (pairs) |p| {
+        if (!pick.contains(p.ev)) continue;
+        if (!first) try w.writeAll(", ");
+        try w.print(".{f}", .{ident(p.ev)});
+        first = false;
+    }
+    try w.print(" => {s},\n                else => {s},\n            }};\n        }}\n", .{ yes, no });
+}
+
+fn isHandlerMixin(name: []const u8) bool {
+    return eql(name, "GlobalEventHandlers") or eql(name, "DocumentAndElementEventHandlers");
+}
+
+// `on<name>` EventHandler attributes exposed on Window.
+fn collectHandlers(a: std.mem.Allocator, def: std.json.Value, out: *std.StringHashMap(void)) !void {
+    const members = (def.object.get("members") orelse return).array;
+    for (members.items) |m| {
+        const name = (m.object.get("name") orelse continue);
+        if (name != .string or !std.mem.startsWith(u8, name.string, "on")) continue;
+        const t = m.object.get("idlType") orelse continue;
+        const inner = t.object.get("idlType") orelse continue;
+        if (inner != .string or !std.mem.endsWith(u8, inner.string, "EventHandler")) continue;
+        if (!exposedOnWindow(m)) continue;
+        try out.put(try a.dupe(u8, name.string[2..]), {});
+    }
+}
+
+fn exposedOnWindow(m: std.json.Value) bool {
+    const attrs = m.object.get("extAttrs") orelse return true;
+    for (attrs.array.items) |x| {
+        const n = x.object.get("name") orelse continue;
+        if (n != .string or !eql(n.string, "Exposed")) continue;
+        const rhs = x.object.get("rhs") orelse return true;
+        if (rhs != .object) return true;
+        const t = rhs.object.get("type") orelse return true;
+        if (t == .string and eql(t.string, "*")) return true;
+        const v = rhs.object.get("value") orelse return true;
+        if (v == .string) return eql(v.string, "Window");
+        if (v == .array) {
+            for (v.array.items) |item| {
+                const iv = item.object.get("value") orelse continue;
+                if (iv == .string and eql(iv.string, "Window")) return true;
+            }
+            return false;
+        }
+        return true;
+    }
+    return true;
 }
 
 fn isValidIdent(name: []const u8) bool {
