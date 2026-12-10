@@ -1,33 +1,70 @@
 # Contributing to Ziex
-Thank you for taking the time to contribute! We welcome bug reports, feature suggestions, documentation improvements, and code pull requests.
 
-__This guide is a work in progress.__
+Thanks for taking the time to contribute! We welcome bug reports, feature ideas, documentation fixes, and pull requests.
 
-## Reporting bugs
+> **Note:** This guide is a work in progress.
 
+## Reporting Bugs
 
-## Suggesting enhancements
+Open an issue on [GitHub Issues](https://github.com/ziex-dev/ziex/issues). Include a minimal reproduction or a share link from the [Playground](https://ziex.dev/playground) if you can.
 
+There is no required format. Write it however you like; getting the report out matters more than formatting it.
 
-## Development setup
-0. Requirement: Zig ([version](../build.zig.zon#L8)) installed
+Not sure if it's a bug? Ask on [Discord](https://ziex.dev/r/discord) first.
+
+## Suggesting Enhancements
+
+Feature requests, documentation ideas, and general feedback are all welcome. Start a conversation on [Discord](https://ziex.dev/r/discord), or open a [GitHub Issue](https://github.com/ziex-dev/ziex/issues) if you feel strongly about it.
+
+## Development Setup
+
+**Requirements:** Zig ([required version](../build.zig.zon#L8)). Node.js 24+ is optional and only needed for the JS package tests.
+
 1. Clone the repository:
    ```bash
    git clone https://github.com/ziex-dev/ziex
    cd ziex
    ```
-2. Building the Ziex CLI:
+2. Build the Ziex CLI:
    ```bash
    zig build
    ```
-3. Running tests:
+3. Run the tests:
    ```bash
    zig build test
    ```
-   This also runs the `pkg/ziex` and `pkg/create-ziex` tests when `node` (24+) is on PATH, and skips them otherwise.
+   If `node` (24+) is on your `PATH`, this also runs the `pkg/ziex` and `pkg/create-ziex` tests. Otherwise they are skipped.
 
-## Pull request process
+## Project Structure
 
+Ziex is a monorepo. Most of the core code lives in [src](../src).
 
-## Getting help
-If you get stuck or have questions, open a discussion in [GitHub Discussions] or reach out in our Discord.
+| Folder | Contents |
+| --- | --- |
+| [src](../src) | Core Zig source: language (parser, transpiler), runtime, CLI, LSP, and build system |
+| [pkg](../pkg) | npm packages, `create-ziex`, plugins, database drivers, and tree-sitter grammars |
+| [site](../site) | Website and docs ([ziex.dev](https://ziex.dev)), built with Ziex |
+| [test](../test) | Unit, snapshot, fuzz, and end-to-end tests |
+| [ide](../ide) | Editor support (VS Code, Zed, Neovim, Helix, Emacs) and browser devtools |
+| [tools](../tools) | Scripts for releases, changelogs, docs generation, and syncing |
+| [templates](../templates) | Starter and deployment templates (Vercel, Cloudflare, Node, and more) |
+
+### Architecture
+
+Ziex has two main parts:
+
+- **Language:** the parser and transpiler.
+- **Runtime:** the code that runs Ziex apps.
+
+## Code Contribution Policy
+
+- All contributions are licensed under the [MIT License](../LICENSE).
+- Use any tools you like. Contributions are judged by the quality of the code, not how it was made.
+- Keep pull requests focused. One change per PR is easier to review.
+- Run `zig build test` before opening a PR.
+- Use [Conventional Commits](https://www.conventionalcommits.org) for commit messages (e.g. `fix(lsp): ...`, `feat: ...`).
+- For large changes, discuss the idea on [Discord](https://ziex.dev/r/discord) or in an issue first.
+
+## Getting Help
+
+Stuck or have a question? Ask on [Discord](https://ziex.dev/r/discord) or open a [GitHub Issue](https://github.com/ziex-dev/ziex/issues).
