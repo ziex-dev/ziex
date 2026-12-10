@@ -26,3 +26,12 @@ pub fn init(action_ref: u64) Event {
 pub fn value(self: Event) ?[]const u8 {
     return self.dispatch.payload.value;
 }
+
+// `Event{ ref: 3, value: "hi", states: [1, "a"] }`.
+pub fn format(self: Event, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    try w.print("Event{{ ref: {d}", .{self.dispatch.ref});
+    if (self.value()) |v| try w.print(", value: \"{s}\"", .{v});
+    try w.writeAll(", states: [");
+    for (self.dispatch.payload.states, 0..) |s, i| try w.print("{s}{f}", .{ if (i > 0) ", " else "", s });
+    try w.writeAll("] }");
+}

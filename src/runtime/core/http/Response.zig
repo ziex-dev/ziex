@@ -30,6 +30,13 @@ pub fn status(self: *const Response) http.Status {
     return @fromBackingInt(@intCast(self.transport.resGetStatus()));
 }
 
+// `200 OK`, the status so far.
+pub fn format(self: Response, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    const s = self.status();
+    try w.print("{d}", .{@backingInt(s)});
+    if (s.phrase()) |p| try w.print(" {s}", .{p});
+}
+
 /// Sets the response body directly.
 pub fn text(self: *const Response, content: []const u8) void {
     self.transport.resSetBody(content);

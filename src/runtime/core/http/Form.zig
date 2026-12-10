@@ -91,6 +91,20 @@ pub fn part(self: Form, name: []const u8) ?Part {
     };
 }
 
+// `Form{ name: "a" }`; a request body can't be listed, so only its encoding.
+pub fn format(self: Form, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    const entries = switch (self.source) {
+        .entries => |e| e,
+        else => return w.print("Form{{ {t} }}", .{self.source}),
+    };
+    try w.writeAll("Form{");
+    var i: usize = 0;
+    while (i + 1 < entries.len) : (i += 2) {
+        try w.print("{s} {s}: \"{s}\"", .{ if (i > 0) "," else "", entries[i], entries[i + 1] });
+    }
+    try w.writeAll(if (i > 0) " }" else "}");
+}
+
 /// `name` as `T`; see `zx.http.parseValue`.
 pub fn as(self: Form, name: []const u8, comptime T: type) ?T {
     return http.parseValue(T, self.get(name) orelse return null);

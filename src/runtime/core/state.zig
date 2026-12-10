@@ -22,6 +22,12 @@ pub fn State(comptime T: type) type {
             return .{ .value = value, .component_id = component_id };
         }
 
+        // `State(i32){ 3 }`.
+        pub fn format(self: Self, w: *std.Io.Writer) std.Io.Writer.Error!void {
+            if (T == []const u8) return w.print("State({s}){{ \"{s}\" }}", .{ @typeName(T), self.value });
+            try w.print("State({s}){{ {any} }}", .{ @typeName(T), self.value });
+        }
+
         /// Get the current value.
         pub inline fn get(self: *const Self) T {
             return self.value;

@@ -28,6 +28,17 @@ pub fn init(action_ref: u64) Action {
     return .{ .dispatch = .{ .ref = action_ref } };
 }
 
+// `Action{ ref: 3, POST /todos, inputs: [1, "a"] }`.
+pub fn format(self: Action, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    try w.print("Action{{ ref: {d}, {f}", .{ self.dispatch.ref, self.request });
+    if (self.dispatch.inputs) |inputs| {
+        try w.writeAll(", inputs: [");
+        for (inputs, 0..) |s, i| try w.print("{s}{f}", .{ if (i > 0) ", " else "", s });
+        try w.writeAll("]");
+    }
+    try w.writeAll(" }");
+}
+
 /// The submitted form as `T`; see `zx.http.Form.parse`.
 pub fn form(self: Action, comptime T: type) T {
     return self.request.form().parse(T);

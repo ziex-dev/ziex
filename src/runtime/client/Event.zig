@@ -76,6 +76,25 @@ pub fn key(self: Event) ?[]const u8 {
     return self.object().getAlloc(js.String, zx.allocator, "key") catch null;
 }
 
+// `Event{ type: "input", value: "hi", key: "a" }`; `{f}` in a handler for debugging.
+pub fn format(self: Event, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    if (platform_role != .client) return w.writeAll("Event{}");
+    const fields = [_]?[]const u8{
+        self.object().getAlloc(js.String, zx.allocator, "type") catch null,
+        self.value(),
+        self.key(),
+    };
+    defer for (fields) |f| if (f) |s| zx.allocator.free(s);
+    try w.writeAll("Event{");
+    var sep: []const u8 = " ";
+    for (fields, [_][]const u8{ "type", "value", "key" }) |f, name| {
+        const s = f orelse continue;
+        try w.print("{s}{s}: \"{s}\"", .{ sep, name, s });
+        sep = ", ";
+    }
+    try w.writeAll(" }");
+}
+
 /// Get the event data by providing zx.client.events.<Type>.
 pub fn as(self: Event, comptime T: type, allocator: Allocator) T {
     _ = allocator;

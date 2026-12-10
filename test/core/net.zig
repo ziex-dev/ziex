@@ -408,3 +408,53 @@ test "form > parse" {
     try std.testing.expectEqualStrings("", v.missing);
     try std.testing.expectEqual(null, v.avatar);
 }
+
+// --- format --- //
+
+fn expectFmt(expected: []const u8, value: anytype) !void {
+    var buf: [256]u8 = undefined;
+    try std.testing.expectEqualStrings(expected, try std.fmt.bufPrint(&buf, "{f}", .{value}));
+}
+
+test "format > request, cookies, form and file" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const req = Request.init(.{ .arena = arena.allocator(), .method_name = "POST", .pathname = "/todos", .search = "?q=1", .cookie_header = "a=1" });
+    try expectFmt("POST /todos?q=1", req);
+    try expectFmt("a=1", req.cookies);
+
+    const entries = [_][]const u8{ "name", "Ada", "age", "36" };
+    const form: Form = .{ .arena = arena.allocator(), .source = .{ .entries = &entries } };
+    try expectFmt("Form{ name: \"Ada\", age: \"36\" }", form);
+    try expectFmt("Form{}", Form{ .arena = arena.allocator(), .source = .{ .entries = &.{} } });
+    try expectFmt("File{ name: \"a.png\", content_type: \"image/png\", size: 3 }", zx.http.File.fromBytes("abc", "a.png", "image/png"));
+}
+
+test "format > server and client event, action" {
+    var ev = zx.server.Event.init(3);
+    const states = [_]zx.util.zxon.Raw{ .{ .bytes = "1" }, .{ .bytes = "\"a\"" } };
+    ev.dispatch.payload = .{ .value = "hi", .states = &states };
+    try expectFmt("Event{ ref: 3, value: \"hi\", states: [1, \"a\"] }", ev);
+
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var action = zx.server.Action.init(7);
+    action.request = Request.init(.{ .arena = arena.allocator(), .method_name = "POST", .pathname = "/a" });
+    try expectFmt("Action{ ref: 7, POST /a }", action);
+
+    const entries = [_][]const u8{ "email", "a@b.c" };
+    try expectFmt("Action{ Form{ email: \"a@b.c\" } }", zx.client.Action{ .source = .{ .entries = &entries } });
+    try expectFmt("Event{}", zx.client.Event.init(1));
+    _ = Response.format;
+}
+
+test "format > state, websocket message and trace" {
+    try expectFmt("State(i32){ 3 }", zx.State(i32).init(3, ""));
+    try expectFmt("State([]const u8){ \"hi\" }", zx.State([]const u8).init("hi", ""));
+    try expectFmt("text: \"hi\"", zx.websocket.Message{ .text = "hi" });
+    try expectFmt("binary: 3 bytes", zx.websocket.Message{ .binary = "abc" });
+    try expectFmt("Trace{ root }", zx.Telemetry.Trace.none);
+    var t = zx.Telemetry.Trace.none;
+    t.parent = .{ .trace_id = @splat(0xab), .span_id = @splat(0x01) };
+    try expectFmt("Trace{ abababababababababababababababab-0101010101010101 }", t);
+}

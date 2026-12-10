@@ -16,6 +16,11 @@ size: usize = 0,
 /// The file content; read through `&file.reader`.
 reader: std.Io.Reader = .fixed(""),
 
+// `File{ name: "a.png", content_type: "image/png", size: 1024 }`.
+pub fn format(self: File, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    try w.print("File{{ name: \"{s}\", content_type: \"{s}\", size: {d} }}", .{ self.name, self.content_type, self.size });
+}
+
 /// Build a File backed by an in-memory byte slice.
 pub fn fromBytes(bytes: []const u8, name: []const u8, content_type: []const u8) File {
     return .{ .name = name, .content_type = content_type, .size = bytes.len, .reader = .fixed(bytes) };

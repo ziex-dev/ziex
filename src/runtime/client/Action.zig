@@ -39,6 +39,12 @@ fn readFormEntries(alloc: Allocator, event_ref: u32) []const []const u8 {
     return zx.util.zxon.parse([]const []const u8, alloc, ptr[0..len], .{}) catch &.{};
 }
 
+// `Action{ Form{ email: "a@b.c" } }`.
+pub fn format(self: Action, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    const fields: zx.http.Form = .{ .arena = self.allocator, .source = .{ .entries = self.source.entries } };
+    try w.print("Action{{ {f} }}", .{fields});
+}
+
 /// The submitted form as `T`; see `zx.http.Form.parse`.
 pub fn form(self: Action, comptime T: type) T {
     const fields: zx.http.Form = .{ .arena = self.allocator, .source = .{ .entries = self.source.entries } };

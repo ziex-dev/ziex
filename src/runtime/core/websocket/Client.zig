@@ -82,6 +82,14 @@ pub const Message = union(enum) {
             inline else => |data| data,
         };
     }
+
+    // `text: "hi"` or `binary: 5 bytes`.
+    pub fn format(self: Message, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        switch (self) {
+            .text => |s| try w.print("text: \"{s}\"", .{s}),
+            .binary => |b| try w.print("binary: {d} bytes", .{b.len}),
+        }
+    }
 };
 
 pub const MessageEvent = struct {

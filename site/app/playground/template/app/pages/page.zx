@@ -7,7 +7,8 @@ pub fn Page(page: zx.Page) !zx.Component {
     );
 }
 
-pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { initial: i32 }) ?zx.Component {
+const CounterProps = struct { initial: i32 };
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: CounterProps) ?zx.Component {
     const count = hooks.state(i32, props.initial);
     return (
         <div @{allocator}>
@@ -18,12 +19,15 @@ pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { initia
     );
 }
 
-pub fn increment(count: *zx.State(i32)) void {
-    count.set(count.get() + 1);
+pub fn increment(e: zx.client.Event, c: *zx.State(i32)) void {
+    std.log.info("{f}", .{e});
+    c.set(c.get() + 1);
 }
 
-pub fn decrement(_: *zx.server.Event, count: *zx.State(i32)) void {
-    count.set(count.get() - 1);
+pub fn decrement(e: zx.server.Event, c: *zx.State(i32)) void {
+    std.log.info("{f}", .{e});
+    c.set(c.get() - 1);
 }
 
 const zx = @import("zx");
+const std = @import("std");

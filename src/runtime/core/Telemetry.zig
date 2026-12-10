@@ -35,6 +35,11 @@ pub const Kind = enum { internal, server, client };
 pub const SpanContext = struct {
     trace_id: [16]u8 = @splat(0),
     span_id: [8]u8 = @splat(0),
+
+    // `<trace_id>-<span_id>` in hex.
+    pub fn format(self: SpanContext, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        try w.print("{x}-{x}", .{ &self.trace_id, &self.span_id });
+    }
 };
 
 pub const Status = union(enum) {
@@ -158,6 +163,12 @@ pub const Trace = struct {
 
     // Records nothing; `io` is never used.
     pub const none: Trace = .{ .telemetry = .none, .io = undefined };
+
+    // `Trace{ <trace_id>-<span_id> }` under a parent, else `Trace{ root }`.
+    pub fn format(self: Trace, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        if (self.parent) |p| return w.print("Trace{{ {f} }}", .{p});
+        try w.writeAll("Trace{ root }");
+    }
 
     pub fn start(self: Trace, name: []const u8, kind: Kind) Span {
         const t = self.telemetry;

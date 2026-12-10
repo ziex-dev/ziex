@@ -96,6 +96,16 @@ pub fn form(self: *const Request) Form {
     };
 }
 
+// `GET /path?q=1`.
+pub fn format(self: Request, w: *std.Io.Writer) std.Io.Writer.Error!void {
+    const method = if (self.method_name.len > 0) self.method_name else @tagName(self.method);
+    try w.print("{s} {s}", .{ method, self.pathname });
+    if (self.search.len > 0) {
+        if (self.search[0] != '?') try w.writeByte('?');
+        try w.writeAll(self.search);
+    }
+}
+
 /// The URLSearchParams interface defines utility methods to work with the query string of a URL.
 ///
 /// MDN: [URLSearchParams](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams)
@@ -210,5 +220,10 @@ pub const Cookies = struct {
     /// The cookie as `T`; see `zx.http.parseValue`.
     pub fn as(self: Cookies, name: []const u8, comptime T: type) ?T {
         return http.parseValue(T, self.get(name) orelse return null);
+    }
+
+    // The raw `Cookie` header.
+    pub fn format(self: Cookies, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        try w.writeAll(self.header_value);
     }
 };

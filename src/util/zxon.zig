@@ -16,6 +16,10 @@ pub const Options = struct {};
 /// Parsed bytes borrow from the input.
 pub const Raw = struct {
     bytes: []const u8,
+
+    pub fn format(self: Raw, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        try w.writeAll(self.bytes);
+    }
 };
 
 /// Serialize `value` into ZXON positional format.
