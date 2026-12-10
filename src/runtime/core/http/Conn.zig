@@ -66,7 +66,7 @@ pub fn request(self: *Conn, method: Request.Method, pathname: []const u8, url: [
     return .init(.{
         .url = url,
         .method = method,
-        .method_str = @tagName(method),
+        .method_name = @tagName(method),
         .pathname = pathname,
         .search = self.search,
         .arena = self.allocator,
@@ -105,11 +105,11 @@ const vtable = Transport.VTable{
     .reqParam = &reqParam,
     .reqQueryGet = &reqQueryGet,
     .reqQueryHas = &reqQueryHas,
-    .reqFormGet = &reqFormGet,
-    .reqFormHas = &reqFormHas,
-    .reqMultiGet = &reqMultiGet,
-    .reqMultiHas = &reqMultiHas,
-    .reqMultiGetAll = &reqMultiGetAll,
+    .reqFieldGet = &reqFieldGet,
+    .reqFieldHas = &reqFieldHas,
+    .reqPartGet = &reqPartGet,
+    .reqPartHas = &reqPartHas,
+    .reqPartGetAll = &reqPartGetAll,
     .resSetStatus = &resSetStatus,
     .resGetStatus = &resGetStatus,
     .resSetBody = &resSetBody,
@@ -118,7 +118,6 @@ const vtable = Transport.VTable{
     .resHeaderAppend = &resHeaderAppend,
     .resWriter = &resWriter,
     .resWrite = &resWrite,
-    .resClearWriter = &resClearWriter,
     .resSetCookie = &resSetCookie,
     .wsUpgrade = &wsUpgrade,
     .wsSend = &wsSend,
@@ -170,7 +169,7 @@ fn reqQueryHas(userdata: ?*anyopaque, name: []const u8) bool {
     return reqQueryGet(userdata, name) != null;
 }
 
-fn reqFormGet(userdata: ?*anyopaque, name: []const u8) ?[]const u8 {
+fn reqFieldGet(userdata: ?*anyopaque, name: []const u8) ?[]const u8 {
     const self = self_(userdata);
     self.form.parse(self);
     for (self.form.keys[0..self.form.count], 0..) |key, i| {
@@ -179,11 +178,11 @@ fn reqFormGet(userdata: ?*anyopaque, name: []const u8) ?[]const u8 {
     return null;
 }
 
-fn reqFormHas(userdata: ?*anyopaque, name: []const u8) bool {
-    return reqFormGet(userdata, name) != null;
+fn reqFieldHas(userdata: ?*anyopaque, name: []const u8) bool {
+    return reqFieldGet(userdata, name) != null;
 }
 
-fn reqMultiGet(userdata: ?*anyopaque, name: []const u8) ?Form.Part {
+fn reqPartGet(userdata: ?*anyopaque, name: []const u8) ?Form.Part {
     const self = self_(userdata);
     self.multi.parse(self);
     for (self.multi.keys[0..self.multi.count], 0..) |key, i| {
@@ -192,11 +191,11 @@ fn reqMultiGet(userdata: ?*anyopaque, name: []const u8) ?Form.Part {
     return null;
 }
 
-fn reqMultiHas(userdata: ?*anyopaque, name: []const u8) bool {
-    return reqMultiGet(userdata, name) != null;
+fn reqPartHas(userdata: ?*anyopaque, name: []const u8) bool {
+    return reqPartGet(userdata, name) != null;
 }
 
-fn reqMultiGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part {
+fn reqPartGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part {
     const self = self_(userdata);
     self.multi.parse(self);
     var cnt: usize = 0;
@@ -265,12 +264,6 @@ fn resWrite(userdata: ?*anyopaque, data: []const u8) anyerror!void {
         self.deferred_body = null;
         try self.deferred_aw.writer.writeAll(data);
     }
-}
-
-fn resClearWriter(userdata: ?*anyopaque) void {
-    const self = self_(userdata);
-    self.deferred_body = null;
-    self.deferred_aw.clearRetainingCapacity();
 }
 
 fn resSetCookie(userdata: ?*anyopaque, name: []const u8, value: []const u8, opts: CookieOptions) anyerror!void {

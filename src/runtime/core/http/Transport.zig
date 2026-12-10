@@ -21,12 +21,12 @@ pub const VTable = struct {
     reqQueryGet: *const fn (userdata: ?*anyopaque, name: []const u8) ?[]const u8,
     reqQueryHas: *const fn (userdata: ?*anyopaque, name: []const u8) bool,
 
-    reqFormGet: *const fn (userdata: ?*anyopaque, name: []const u8) ?[]const u8,
-    reqFormHas: *const fn (userdata: ?*anyopaque, name: []const u8) bool,
+    reqFieldGet: *const fn (userdata: ?*anyopaque, name: []const u8) ?[]const u8,
+    reqFieldHas: *const fn (userdata: ?*anyopaque, name: []const u8) bool,
 
-    reqMultiGet: *const fn (userdata: ?*anyopaque, name: []const u8) ?Form.Part,
-    reqMultiHas: *const fn (userdata: ?*anyopaque, name: []const u8) bool,
-    reqMultiGetAll: *const fn (userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part,
+    reqPartGet: *const fn (userdata: ?*anyopaque, name: []const u8) ?Form.Part,
+    reqPartHas: *const fn (userdata: ?*anyopaque, name: []const u8) bool,
+    reqPartGetAll: *const fn (userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part,
 
     resSetStatus: *const fn (userdata: ?*anyopaque, code: u16) void,
     resGetStatus: *const fn (userdata: ?*anyopaque) u16,
@@ -38,7 +38,6 @@ pub const VTable = struct {
 
     resWriter: *const fn (userdata: ?*anyopaque) ?*std.Io.Writer,
     resWrite: *const fn (userdata: ?*anyopaque, data: []const u8) anyerror!void,
-    resClearWriter: *const fn (userdata: ?*anyopaque) void,
 
     resSetCookie: *const fn (userdata: ?*anyopaque, name: []const u8, value: []const u8, opts: CookieOptions) anyerror!void,
 
@@ -71,20 +70,20 @@ pub fn reqQueryGet(self: Transport, name: []const u8) ?[]const u8 {
 pub fn reqQueryHas(self: Transport, name: []const u8) bool {
     return self.vtable.reqQueryHas(self.userdata, name);
 }
-pub fn reqFormGet(self: Transport, name: []const u8) ?[]const u8 {
-    return self.vtable.reqFormGet(self.userdata, name);
+pub fn reqFieldGet(self: Transport, name: []const u8) ?[]const u8 {
+    return self.vtable.reqFieldGet(self.userdata, name);
 }
-pub fn reqFormHas(self: Transport, name: []const u8) bool {
-    return self.vtable.reqFormHas(self.userdata, name);
+pub fn reqFieldHas(self: Transport, name: []const u8) bool {
+    return self.vtable.reqFieldHas(self.userdata, name);
 }
-pub fn reqMultiGet(self: Transport, name: []const u8) ?Form.Part {
-    return self.vtable.reqMultiGet(self.userdata, name);
+pub fn reqPartGet(self: Transport, name: []const u8) ?Form.Part {
+    return self.vtable.reqPartGet(self.userdata, name);
 }
-pub fn reqMultiHas(self: Transport, name: []const u8) bool {
-    return self.vtable.reqMultiHas(self.userdata, name);
+pub fn reqPartHas(self: Transport, name: []const u8) bool {
+    return self.vtable.reqPartHas(self.userdata, name);
 }
-pub fn reqMultiGetAll(self: Transport, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part {
-    return self.vtable.reqMultiGetAll(self.userdata, name, allocator);
+pub fn reqPartGetAll(self: Transport, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part {
+    return self.vtable.reqPartGetAll(self.userdata, name, allocator);
 }
 
 pub fn resSetStatus(self: Transport, code: u16) void {
@@ -110,9 +109,6 @@ pub fn resWriter(self: Transport) ?*std.Io.Writer {
 }
 pub fn resWrite(self: Transport, data: []const u8) anyerror!void {
     return self.vtable.resWrite(self.userdata, data);
-}
-pub fn resClearWriter(self: Transport) void {
-    self.vtable.resClearWriter(self.userdata);
 }
 pub fn resSetCookie(self: Transport, name: []const u8, value: []const u8, opts: CookieOptions) anyerror!void {
     return self.vtable.resSetCookie(self.userdata, name, value, opts);
@@ -155,10 +151,10 @@ fn failNamedStr(_: ?*anyopaque, _: []const u8) ?[]const u8 {
 fn failNamedBool(_: ?*anyopaque, _: []const u8) bool {
     return false;
 }
-fn failMultiGet(_: ?*anyopaque, _: []const u8) ?Form.Part {
+fn failPartGet(_: ?*anyopaque, _: []const u8) ?Form.Part {
     return null;
 }
-fn failMultiGetAll(_: ?*anyopaque, _: []const u8, _: std.mem.Allocator) ?[]const Form.Part {
+fn failPartGetAll(_: ?*anyopaque, _: []const u8, _: std.mem.Allocator) ?[]const Form.Part {
     return null;
 }
 fn failSetStatus(_: ?*anyopaque, _: u16) void {}
@@ -171,7 +167,6 @@ fn failWriter(_: ?*anyopaque) ?*std.Io.Writer {
     return null;
 }
 fn failWrite(_: ?*anyopaque, _: []const u8) anyerror!void {}
-fn failClearWriter(_: ?*anyopaque) void {}
 fn failSetCookie(_: ?*anyopaque, _: []const u8, _: []const u8, _: CookieOptions) anyerror!void {}
 fn failWsUpgrade(_: ?*anyopaque, _: ?[]const u8) anyerror!void {
     return error.WebSocketNotConnected;
@@ -199,11 +194,11 @@ pub const failing_vtable = VTable{
     .reqParam = &failNamedStr,
     .reqQueryGet = &failNamedStr,
     .reqQueryHas = &failNamedBool,
-    .reqFormGet = &failNamedStr,
-    .reqFormHas = &failNamedBool,
-    .reqMultiGet = &failMultiGet,
-    .reqMultiHas = &failNamedBool,
-    .reqMultiGetAll = &failMultiGetAll,
+    .reqFieldGet = &failNamedStr,
+    .reqFieldHas = &failNamedBool,
+    .reqPartGet = &failPartGet,
+    .reqPartHas = &failNamedBool,
+    .reqPartGetAll = &failPartGetAll,
     .resSetStatus = &failSetStatus,
     .resGetStatus = &failGetStatus,
     .resSetBody = &failSetBody,
@@ -212,7 +207,6 @@ pub const failing_vtable = VTable{
     .resHeaderAppend = &failHeaderSet,
     .resWriter = &failWriter,
     .resWrite = &failWrite,
-    .resClearWriter = &failClearWriter,
     .resSetCookie = &failSetCookie,
     .wsUpgrade = &failWsUpgrade,
     .wsSend = &failWsSend,

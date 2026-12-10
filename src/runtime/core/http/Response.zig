@@ -12,7 +12,7 @@ pub const CookieOptions = http.CookieOptions;
 headers: Headers = .{},
 
 /// Cookie accessor for setting/deleting cookies.
-cookies: CookieJar = .{},
+cookies: Cookies = .{},
 
 /// Arena allocator for response-scoped allocations.
 arena: std.mem.Allocator,
@@ -55,7 +55,7 @@ pub fn json(self: *const Response, value: anytype, options: std.json.Stringify.O
 
 /// Sets the Content-Type header.
 pub fn setContentType(self: *const Response, content_type: ContentType) void {
-    self.headers.set("Content-Type", content_type.toString());
+    self.headers.set("Content-Type", @tagName(content_type));
 }
 
 /// Creates a redirect response by setting the Location header and status code.
@@ -78,11 +78,6 @@ pub fn writer(self: *const Response) ?*std.Io.Writer {
 /// Writes a chunk for chunked transfer encoding.
 pub fn write(self: *const Response, data: []const u8) !void {
     try self.transport.resWrite(data);
-}
-
-/// Clears the response writer/buffer.
-pub fn clearWriter(self: *const Response) void {
-    self.transport.resClearWriter();
 }
 
 /// The Headers interface of the Fetch API allows you to perform various actions on HTTP request and response headers.
@@ -116,19 +111,19 @@ pub const Headers = struct {
 };
 
 /// Sets and deletes cookies on the response.
-pub const CookieJar = struct {
+pub const Cookies = struct {
     transport: Transport = .{},
 
     /// Sets a cookie on the response.
     ///
     /// MDN: [Cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies)
-    pub fn set(self: *const CookieJar, name: []const u8, value: []const u8, options: ?CookieOptions) void {
+    pub fn set(self: *const Cookies, name: []const u8, value: []const u8, options: ?CookieOptions) void {
         const opts = options orelse CookieOptions{};
         self.transport.resSetCookie(name, value, opts) catch {};
     }
 
     /// Deletes a cookie by setting it with an expired max-age.
-    pub fn delete(self: *const CookieJar, name: []const u8, options: ?CookieOptions) void {
+    pub fn delete(self: *const Cookies, name: []const u8, options: ?CookieOptions) void {
         var opts = options orelse CookieOptions{};
         opts.max_age = .zero;
         self.set(name, "", opts);
@@ -205,9 +200,4 @@ pub const ContentType = enum {
     @"video/ogg",
     @"video/webm",
     @"video/x-msvideo",
-
-    /// Returns the MIME type string.
-    pub fn toString(self: ContentType) []const u8 {
-        return @tagName(self);
-    }
 };

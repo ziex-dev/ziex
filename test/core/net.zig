@@ -80,7 +80,7 @@ test "req > headers.has no backend" {
     try std.testing.expect(!req.headers.has("Content-Type"));
 }
 
-// --- UrlSearchParams --- //
+// --- Query --- //
 
 test "req > query.get no backend" {
     var buffer: [1024]u8 = undefined;
@@ -149,7 +149,7 @@ test "res > status" {
 
 test "res > content type" {
     // Verify it exists and has expected variants
-    try std.testing.expectEqualStrings("text/html", Response.ContentType.@"text/html".toString());
+    try std.testing.expectEqualStrings("text/html", @tagName(Response.ContentType.@"text/html"));
 }
 
 test "res > cookie options" {
@@ -307,10 +307,10 @@ test "cookie opts > same site" {
 // --- ContentType (accessed via Response) --- //
 
 test "content type > to string" {
-    try std.testing.expectEqualStrings("text/html", Response.ContentType.@"text/html".toString());
-    try std.testing.expectEqualStrings("application/json", Response.ContentType.@"application/json".toString());
-    try std.testing.expectEqualStrings("application/wasm", Response.ContentType.@"application/wasm".toString());
-    try std.testing.expectEqualStrings("image/png", Response.ContentType.@"image/png".toString());
+    try std.testing.expectEqualStrings("text/html", @tagName(Response.ContentType.@"text/html"));
+    try std.testing.expectEqualStrings("application/json", @tagName(Response.ContentType.@"application/json"));
+    try std.testing.expectEqualStrings("application/wasm", @tagName(Response.ContentType.@"application/wasm"));
+    try std.testing.expectEqualStrings("image/png", @tagName(Response.ContentType.@"image/png"));
 }
 
 // --- Form --- //
@@ -348,6 +348,39 @@ test "form > as" {
     try std.testing.expectEqualStrings("Ada", form.as("name", []const u8).?);
     try std.testing.expectEqual(null, form.as("ratio", f32));
     try std.testing.expectEqual(null, form.as("missing", u32));
+}
+
+test "form > enums and defaults" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const entries = [_][]const u8{ "role", "admin", "bad_role", "root", "count", "x", "off", "off" };
+    const form: Form = .{ .arena = arena.allocator(), .source = .{ .entries = &entries } };
+    const Role = enum { user, admin };
+    try std.testing.expectEqual(.admin, form.as("role", Role).?);
+    try std.testing.expectEqual(false, form.as("off", bool).?);
+    const v = form.parse(struct {
+        role: Role = .user,
+        bad_role: Role = .user,
+        missing_role: ?Role,
+        count: u32 = 7,
+        limit: u32 = 10,
+    });
+    try std.testing.expectEqual(.admin, v.role);
+    try std.testing.expectEqual(.user, v.bad_role);
+    try std.testing.expectEqual(null, v.missing_role);
+    try std.testing.expectEqual(7, v.count);
+    try std.testing.expectEqual(10, v.limit);
+}
+
+test "parse value" {
+    const parseValue = zx.http.parseValue;
+    try std.testing.expectEqual(42, parseValue(u8, "42").?);
+    try std.testing.expectEqual(null, parseValue(u8, "300"));
+    try std.testing.expectEqual(1.5, parseValue(f32, "1.5").?);
+    try std.testing.expectEqual(true, parseValue(bool, "on").?);
+    try std.testing.expectEqual(false, parseValue(bool, "0").?);
+    try std.testing.expectEqual(null, parseValue(bool, "yes"));
+    try std.testing.expectEqualStrings("hi", parseValue([]const u8, "hi").?);
 }
 
 test "form > parse" {

@@ -13,10 +13,10 @@ content_type: []const u8 = "",
 /// For future streaming readers this may be 0 if the size is not yet known.
 size: usize = 0,
 
-/// The file content; read through `&file.data`.
-data: std.Io.Reader = .fixed(""),
+/// The file content; read through `&file.reader`.
+reader: std.Io.Reader = .fixed(""),
 
 /// Build a File backed by an in-memory byte slice.
 pub fn fromBytes(bytes: []const u8, name: []const u8, content_type: []const u8) File {
-    return .{ .name = name, .content_type = content_type, .size = bytes.len, .data = .fixed(bytes) };
+    return .{ .name = name, .content_type = content_type, .size = bytes.len, .reader = .fixed(bytes) };
 }

@@ -199,7 +199,7 @@ pub fn handleApi(
     const handlers = route.route orelse return .not_found;
 
     // Resolve handler for HTTP method
-    const route_fn = Router.resolveCustomHandler(handlers, request.method, request.method_str) orelse return .not_found;
+    const route_fn = Router.resolveCustomHandler(handlers, request.method, request.method_name) orelse return .not_found;
 
     const app_ptr: ?*const anyopaque = if (app_ctx) |p| @ptrCast(p) else null;
     if (handlers.socket != null) {

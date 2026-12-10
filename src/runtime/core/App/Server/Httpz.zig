@@ -167,11 +167,11 @@ pub const Exchange = struct {
         .reqParam = &reqParam,
         .reqQueryGet = &reqQueryGet,
         .reqQueryHas = &reqQueryHas,
-        .reqFormGet = &reqFormGet,
-        .reqFormHas = &reqFormHas,
-        .reqMultiGet = &reqMultiGet,
-        .reqMultiHas = &reqMultiHas,
-        .reqMultiGetAll = &reqMultiGetAll,
+        .reqFieldGet = &reqFieldGet,
+        .reqFieldHas = &reqFieldHas,
+        .reqPartGet = &reqPartGet,
+        .reqPartHas = &reqPartHas,
+        .reqPartGetAll = &reqPartGetAll,
         .resSetStatus = &resSetStatus,
         .resGetStatus = &resGetStatus,
         .resSetBody = &resSetBody,
@@ -180,7 +180,6 @@ pub const Exchange = struct {
         .resHeaderAppend = &resHeaderAppend,
         .resWriter = &resWriter,
         .resWrite = &resWrite,
-        .resClearWriter = &resClearWriter,
         .resSetCookie = &resSetCookie,
         // WebSocket ops are not available on the plain request/response backend.
         .wsUpgrade = Transport.failing_vtable.wsUpgrade,
@@ -226,21 +225,21 @@ pub const Exchange = struct {
         return query.has(name);
     }
 
-    fn reqFormGet(userdata: ?*anyopaque, name: []const u8) ?[]const u8 {
+    fn reqFieldGet(userdata: ?*anyopaque, name: []const u8) ?[]const u8 {
         if (ctx(userdata).req.formData()) |fd| {
             return fd.get(name);
         } else |_| {}
         return null;
     }
 
-    fn reqFormHas(userdata: ?*anyopaque, name: []const u8) bool {
+    fn reqFieldHas(userdata: ?*anyopaque, name: []const u8) bool {
         if (ctx(userdata).req.formData()) |fd| {
             return fd.has(name);
         } else |_| {}
         return false;
     }
 
-    fn reqMultiGet(userdata: ?*anyopaque, name: []const u8) ?zx.http.Form.Part {
+    fn reqPartGet(userdata: ?*anyopaque, name: []const u8) ?zx.http.Form.Part {
         if (ctx(userdata).req.multiFormData()) |mfd| {
             if (mfd.get(name)) |entry| {
                 return .{ .data = entry.value, .filename = entry.filename };
@@ -249,14 +248,14 @@ pub const Exchange = struct {
         return null;
     }
 
-    fn reqMultiHas(userdata: ?*anyopaque, name: []const u8) bool {
+    fn reqPartHas(userdata: ?*anyopaque, name: []const u8) bool {
         if (ctx(userdata).req.multiFormData()) |mfd| {
             return mfd.has(name);
         } else |_| {}
         return false;
     }
 
-    fn reqMultiGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const zx.http.Form.Part {
+    fn reqPartGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const zx.http.Form.Part {
         const mfd = ctx(userdata).req.multiFormData() catch return null;
         if (mfd.get(name)) |entry| {
             const result = allocator.alloc(zx.http.Form.Part, 1) catch return null;
@@ -308,9 +307,6 @@ pub const Exchange = struct {
         try ctx(userdata).res.chunk(data);
     }
 
-    fn resClearWriter(userdata: ?*anyopaque) void {
-        ctx(userdata).res.clearWriter();
-    }
 
     fn resSetCookie(userdata: ?*anyopaque, name: []const u8, value: []const u8, opts: CookieOptions) anyerror!void {
         const res = ctx(userdata).res;
@@ -347,7 +343,7 @@ pub fn createRequest(ctx: *Exchange) Request {
     var request: Request = .init(.{
         .url = inner.url.raw,
         .method = conv.method(inner.method),
-        .method_str = inner.method_string,
+        .method_name = inner.method_string,
         .pathname = inner.url.path,
         .referrer = inner.headers.get("referer") orelse "",
         .search = inner.url.query,

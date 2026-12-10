@@ -8,6 +8,25 @@ pub const Form = @import("http/Form.zig");
 pub const File = @import("http/File.zig");
 pub const Conn = @import("http/Conn.zig");
 
+/// `raw` as `T`: `[]const u8`, an int, a float, a bool (`true`/`1`/`on` or
+/// `false`/`0`/`off`) or an enum tag name. Null when it doesn't parse. Behind
+/// every `as(name, T)` on `Query`, `Params`, `Cookies` and `Form`.
+pub fn parseValue(comptime T: type, raw: []const u8) ?T {
+    if (T == []const u8) return raw;
+    return switch (@typeInfo(T)) {
+        .int => std.fmt.parseInt(T, raw, 10) catch null,
+        .float => std.fmt.parseFloat(T, raw) catch null,
+        .bool => if (oneOf(raw, &.{ "true", "1", "on" })) true else if (oneOf(raw, &.{ "false", "0", "off" })) false else null,
+        .@"enum" => std.meta.stringToEnum(T, raw),
+        else => @compileError("parseValue: unsupported type " ++ @typeName(T)),
+    };
+}
+
+fn oneOf(raw: []const u8, comptime options: []const []const u8) bool {
+    inline for (options) |o| if (std.mem.eql(u8, raw, o)) return true;
+    return false;
+}
+
 /// HTTP request methods - re-exported from std.http.Method for convenience.
 ///
 /// https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods

@@ -17,13 +17,13 @@ url: []const u8,
 
 /// Contains the request's method (GET, POST, etc.).
 ///
-/// In this implementation, it is represented as a `Method` enum. The original string is available via `method_str`.
+/// In this implementation, it is represented as a `Method` enum. The original string is available via `method_name`.
 ///
 /// MDN: [Request.method](https://developer.mozilla.org/en-US/docs/Web/API/Request/method)
 method: Method,
 
 /// Contains the request's method as a string.
-method_str: []const u8 = "",
+method_name: []const u8 = "",
 
 /// Contains the pathname portion of the URL.
 ///
@@ -53,7 +53,7 @@ cookies: Cookies = .{ .header_value = "" },
 /// URL search parameters accessor.
 ///
 /// MDN: [URLSearchParams](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams)
-query: UrlSearchParams = .{},
+query: Query = .{},
 
 /// URL parameters accessor from route matching.
 params: Params = .{},
@@ -99,20 +99,25 @@ pub fn form(self: *const Request) Form {
 /// The URLSearchParams interface defines utility methods to work with the query string of a URL.
 ///
 /// MDN: [URLSearchParams](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams)
-pub const UrlSearchParams = struct {
+pub const Query = struct {
     transport: Transport = .{},
 
     /// Returns the first value associated with the given search parameter.
     /// MDN: [URLSearchParams.get](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams/get)
-    pub fn get(self: *const UrlSearchParams, name: []const u8) ?[]const u8 {
+    pub fn get(self: *const Query, name: []const u8) ?[]const u8 {
         return self.transport.reqQueryGet(name);
     }
 
     /// Returns a boolean indicating if the given parameter exists.
     ///
     /// MDN: [URLSearchParams.has](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams/has)
-    pub fn has(self: *const UrlSearchParams, name: []const u8) bool {
+    pub fn has(self: *const Query, name: []const u8) bool {
         return self.transport.reqQueryHas(name);
+    }
+
+    /// The parameter as `T`; see `zx.http.parseValue`.
+    pub fn as(self: *const Query, name: []const u8, comptime T: type) ?T {
+        return http.parseValue(T, self.get(name) orelse return null);
     }
 };
 
@@ -126,21 +131,9 @@ pub const Params = struct {
         return self.transport.reqParam(name);
     }
 
-    /// Returns a typed value of a URL parameter by name.
+    /// The parameter as `T`; see `zx.http.parseValue`.
     pub fn as(self: *const Params, name: []const u8, comptime T: type) ?T {
-        const str = self.get(name) orelse return null;
-
-        return switch (@typeInfo(T)) {
-            .pointer => |p| switch (p.size) {
-                .Slice => if (p.child == u8 and p.is_const) str else @compileError("Params.as: only []const u8 is supported, got " ++ @typeName(T)),
-                else => @compileError("Params.as: only []const u8 is supported, got " ++ @typeName(T)),
-            },
-            .int => std.fmt.parseInt(T, str, 10) catch return null,
-            .float => std.fmt.parseFloat(T, str) catch return null,
-            .bool => if (std.mem.eql(u8, str, "true") or std.mem.eql(u8, str, "1")) true else if (std.mem.eql(u8, str, "false") or std.mem.eql(u8, str, "0")) false else return null,
-            .@"enum" => std.meta.stringToEnum(T, str) orelse return null,
-            else => @compileError("Params.as: unsupported type " ++ @typeName(T)),
-        };
+        return http.parseValue(T, self.get(name) orelse return null);
     }
 };
 
@@ -168,7 +161,7 @@ pub const Headers = struct {
 pub const Init = struct {
     url: []const u8 = "",
     method: Method = .GET,
-    method_str: []const u8 = "GET",
+    method_name: []const u8 = "GET",
     pathname: []const u8 = "/",
     referrer: []const u8 = "",
     search: []const u8 = "",
@@ -182,7 +175,7 @@ pub fn init(opts: Init) Request {
     return .{
         .url = opts.url,
         .method = opts.method,
-        .method_str = opts.method_str,
+        .method_name = opts.method_name,
         .pathname = opts.pathname,
         .referrer = opts.referrer,
         .search = opts.search,
@@ -214,28 +207,8 @@ pub const Cookies = struct {
         return null;
     }
 
+    /// The cookie as `T`; see `zx.http.parseValue`.
     pub fn as(self: Cookies, name: []const u8, comptime T: type) ?T {
-        var it = std.mem.splitScalar(u8, self.header_value, ';');
-        while (it.next()) |kv| {
-            const trimmed = std.mem.trimStart(u8, kv, " ");
-            if (name.len >= trimmed.len) continue;
-            if (!std.mem.startsWith(u8, trimmed, name)) continue;
-            if (trimmed[name.len] != '=') continue;
-            const str = trimmed[name.len + 1 ..];
-
-            return switch (@typeInfo(T)) {
-                .pointer => |p| switch (p.size) {
-                    .Slice => if (p.child == u8 and p.is_const) str else @compileError("Cookies.getAs: only []const u8 is supported, got " ++ @typeName(T)),
-                    else => @compileError("Cookies.getAs: only []const u8 is supported, got " ++ @typeName(T)),
-                },
-                .int => std.fmt.parseInt(T, str, 10) catch return null,
-                .float => std.fmt.parseFloat(T, str) catch return null,
-                .bool => if (std.mem.eql(u8, str, "true") or std.mem.eql(u8, str, "1")) true else if (std.mem.eql(u8, str, "false") or std.mem.eql(u8, str, "0")) false else return null,
-                .@"enum" => std.meta.stringToEnum(T, str) orelse return null,
-                .@"struct", .@"union" => @compileError("Cookies.getAs: use getJson for struct/union types"),
-                else => @compileError("Cookies.getAs: unsupported type " ++ @typeName(T)),
-            };
-        }
-        return null;
+        return http.parseValue(T, self.get(name) orelse return null);
     }
 };

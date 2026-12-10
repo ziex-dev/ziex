@@ -6,6 +6,7 @@ const Form = @This();
 const std = @import("std");
 
 const File = @import("File.zig");
+const http = @import("../http.zig");
 const Transport = @import("Transport.zig");
 
 const Allocator = std.mem.Allocator;
@@ -30,8 +31,8 @@ pub const Part = struct {
 /// The first value of `name`. For an upload, the file's bytes.
 pub fn get(self: Form, name: []const u8) ?[]const u8 {
     return switch (self.source) {
-        .urlencoded => |t| t.reqFormGet(name),
-        .multipart => |t| if (t.reqMultiGet(name)) |p| p.data else null,
+        .urlencoded => |t| t.reqFieldGet(name),
+        .multipart => |t| if (t.reqPartGet(name)) |p| p.data else null,
         .entries => |entries| {
             var i: usize = 0;
             while (i + 1 < entries.len) : (i += 2) {
@@ -44,8 +45,8 @@ pub fn get(self: Form, name: []const u8) ?[]const u8 {
 
 pub fn has(self: Form, name: []const u8) bool {
     return switch (self.source) {
-        .urlencoded => |t| t.reqFormHas(name),
-        .multipart => |t| t.reqMultiHas(name),
+        .urlencoded => |t| t.reqFieldHas(name),
+        .multipart => |t| t.reqPartHas(name),
         .entries => self.get(name) != null,
     };
 }
@@ -59,7 +60,7 @@ pub fn getAll(self: Form, name: []const u8) []const []const u8 {
             return self.arena.dupe([]const u8, &.{v}) catch &.{};
         },
         .multipart => |t| {
-            const parts = t.reqMultiGetAll(name, self.arena) orelse return &.{};
+            const parts = t.reqPartGetAll(name, self.arena) orelse return &.{};
             const out = self.arena.alloc([]const u8, parts.len) catch return &.{};
             for (parts, out) |p, *v| v.* = p.data;
             return out;
@@ -85,30 +86,25 @@ pub fn file(self: Form, name: []const u8) ?File {
 /// outside a multipart body.
 pub fn part(self: Form, name: []const u8) ?Part {
     return switch (self.source) {
-        .multipart => |t| t.reqMultiGet(name),
+        .multipart => |t| t.reqPartGet(name),
         else => null,
     };
 }
 
-/// `name` as `T` (a string, bool, int or float); null when missing or invalid.
+/// `name` as `T`; see `zx.http.parseValue`.
 pub fn as(self: Form, name: []const u8, comptime T: type) ?T {
-    const raw = self.get(name) orelse return null;
-    return switch (@typeInfo(T)) {
-        .bool => isTrue(raw),
-        .int => std.fmt.parseInt(T, raw, 10) catch null,
-        .float => std.fmt.parseFloat(T, raw) catch null,
-        else => if (T == []const u8) raw else @compileError("Form.as: unsupported type " ++ @typeName(T)),
-    };
+    return http.parseValue(T, self.get(name) orelse return null);
 }
 
-/// Each field of `T` from the form field of the same name: strings, bools,
-/// ints, floats, optionals, `[]const []const u8` for repeated fields and
-/// `zx.http.File` / `?zx.http.File` for uploads. Missing or invalid values
-/// take the zero value (`""`, `false`, `0`, `null`, an empty `File`).
+/// Each field of `T` from the form field of the same name, decoded with
+/// `zx.http.parseValue`; also optionals, `[]const []const u8` for repeated
+/// fields and `zx.http.File` / `?zx.http.File` for uploads. A missing or
+/// invalid value takes the field's default, else `null`, `""`, `false` or `0`.
 pub fn parse(self: Form, comptime T: type) T {
     if (@typeInfo(T) != .@"struct") @compileError("Form.parse needs a struct, got " ++ @typeName(T));
+    const info = @typeInfo(T).@"struct";
     var result: T = undefined;
-    inline for (@typeInfo(T).@"struct".field_names, @typeInfo(T).@"struct".field_types) |name, F| {
+    inline for (info.field_names, info.field_types, info.field_attrs) |name, F, attrs| {
         @field(result, name) = if (F == File)
             self.file(name) orelse File{}
         else if (F == ?File)
@@ -116,21 +112,25 @@ pub fn parse(self: Form, comptime T: type) T {
         else if (F == []const []const u8)
             self.getAll(name)
         else
-            scalar(F, self.get(name));
+            self.field(F, name) orelse comptime attrs.defaultValue(F) orelse zero(F, name);
     }
     return result;
 }
 
-fn scalar(comptime T: type, raw: ?[]const u8) T {
-    return switch (@typeInfo(T)) {
-        .optional => |o| scalar(o.child, raw orelse return null),
-        .bool => if (raw) |v| isTrue(v) else false,
-        .int => std.fmt.parseInt(T, raw orelse return 0, 10) catch 0,
-        .float => std.fmt.parseFloat(T, raw orelse return 0) catch 0,
-        else => if (T == []const u8) raw orelse "" else @compileError("Form.parse: unsupported field type " ++ @typeName(T)),
+fn field(self: Form, comptime F: type, name: []const u8) ?F {
+    const raw = self.get(name) orelse return null;
+    return switch (@typeInfo(F)) {
+        .optional => |o| if (http.parseValue(o.child, raw)) |v| v else null,
+        else => http.parseValue(F, raw),
     };
 }
 
-fn isTrue(v: []const u8) bool {
-    return std.mem.eql(u8, v, "true") or std.mem.eql(u8, v, "1") or std.mem.eql(u8, v, "on");
+fn zero(comptime F: type, comptime name: []const u8) F {
+    if (F == []const u8) return "";
+    return switch (@typeInfo(F)) {
+        .optional => null,
+        .bool => false,
+        .int, .float => 0,
+        else => @compileError("Form.parse: give `" ++ name ++ "` a default or make it optional"),
+    };
 }
