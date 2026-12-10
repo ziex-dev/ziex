@@ -44,7 +44,7 @@ Read [Getting Started →](https://ziex.dev/learn) for more details.
 
 ## At a Glance
 
-<a href="https://ziex.dev/playground#template=app"><img src="https://ziex.dev/snippet/app.svg?v=1" alt="A Ziex page with a counter component: the + button updates on the client, the - button through a server event"></a>
+<a href="https://ziex.dev/playground#template=app"><img src="https://ziex.dev/snippet/app.svg?v=2" alt="A Ziex page with a counter component: the + button updates on the client, the - button through a server event"></a>
 
 Try this in [Playground →](https://ziex.dev/playground#template=app)
 
