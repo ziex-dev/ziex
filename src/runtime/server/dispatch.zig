@@ -40,23 +40,16 @@ pub fn dispatch(
             .allocator = allocator,
             .arena = arena,
             .io = pagectx.io,
-            .dispatch = .{ .inputs = actionStates(request, arena) },
         };
-        af(&ctx);
-        return if (is_progressive) .{ .ok = .{ .body = ctx.dispatch.reply } } else .ok_native;
+        const reply = af(&ctx, actionStates(request, arena) orelse &.{});
+        return if (is_progressive) .{ .ok = .{ .body = reply } } else .ok_native;
     }
 
     // Events only come from the client runtime, never as a native post.
     const ef = (if (is_progressive) handlers.event(key) else null) orelse return .not_found;
-    const payload = zx.util.zxon.parse(zx.EventHandler.Payload, arena, request.text() orelse return .not_found, .{}) catch return .not_found;
-    var ctx = zx.server.Event{
-        .allocator = allocator,
-        .arena = arena,
-        .io = pagectx.io,
-        .dispatch = .{ .payload = payload },
-    };
-    ef(&ctx);
-    return .{ .ok = .{ .body = ctx.dispatch.reply } };
+    const env: handlers.Env = .{ .allocator = allocator, .arena = arena, .io = pagectx.io };
+    const reply = ef(env, request.text() orelse return .not_found) catch return .not_found;
+    return .{ .ok = .{ .body = reply } };
 }
 
 // The header wins: the client runtime knows the form's current handler, while the

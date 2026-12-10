@@ -566,8 +566,11 @@ fn isServerHandler(v: *Visibility, fn_node: ts.Node, is_action_attr: bool) bool 
     if (n == 0) return false;
 
     const t = std.mem.trimStart(u8, types[0], "*");
-    for ([_][]const u8{ "server.Action", "server.Event" }) |s| {
-        if (std.mem.endsWith(u8, t, s)) return true;
+    if (std.mem.endsWith(u8, t, "server.Action")) return true;
+    // `server.Event`, `server.Event.Keyboard` or `server.Event.Of(T)`.
+    if (std.mem.find(u8, t, "server.Event")) |at| {
+        const after = t[at + "server.Event".len ..];
+        if (after.len == 0 or after[0] == '.') return true;
     }
     if (std.mem.find(u8, t, "client.") != null or std.mem.endsWith(u8, t, "Event") or std.mem.endsWith(u8, t, "Action")) return false;
     if (n == 1) return is_action_attr;

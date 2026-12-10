@@ -359,7 +359,7 @@ pub fn Editor(comptime Impl: type) type {
         }
 
         fn onKeyDown(e: zx.client.Event) void {
-            const k = e.as(zx.client.events.KeyboardEvent, zx.allocator);
+            const k = e.as(zx.event.Keyboard, zx.allocator);
             const key = k.key;
             if (std.mem.eql(u8, key, "Enter") and (k.ctrl_key or k.meta_key)) {
                 e.preventDefault();
@@ -398,7 +398,7 @@ pub fn Editor(comptime Impl: type) type {
         }
 
         fn onHover(e: zx.client.Event) void {
-            const m = e.as(zx.client.events.MouseEvent, zx.allocator);
+            const m = e.as(zx.event.Mouse, zx.allocator);
             const next = hoverAt(m.client_x, m.client_y);
             const same = if (ui.hover.get()) |h| next != null and h.kind == next.?.kind and std.mem.eql(u8, h.name, next.?.name) else next == null;
             if (!same) ui.hover.set(next);

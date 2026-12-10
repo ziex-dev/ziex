@@ -471,7 +471,10 @@ pub fn dispatchEvent(velement_id: u64, event_type: EventType, event_ref: u32) vo
     const vnode = self.getVElementById(velement_id) orelse return;
     if (vnode.component != .element) return;
     const found = vtree_mod.handlerFor(vnode.component.element, event_type) orelse return;
-    if (dispatch_depth == 0) reactivity.freeRetired();
+    if (dispatch_depth == 0) {
+        reactivity.freeRetired();
+        zx.client.Event.resetScratch();
+    }
     dispatch_depth += 1;
     defer dispatch_depth -= 1;
     const event = zx.client.Event.init(event_ref);

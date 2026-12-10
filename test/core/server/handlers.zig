@@ -45,6 +45,26 @@ test "event > null value" {
     }.run);
 }
 
+test "event > typed data" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const key: zx.event.Keyboard = .{ .key = "Enter" };
+            const res = try postJson(h, arena, "/events", idStr(arena, events.onKey), try domBody(arena, .keydown, key, &.{}));
+            try expectEqual(@as(u16, 204), res.status);
+            try expectEqualStrings("Enter", events.calls.lastValue().?);
+            try expect(events.calls.last_kind.? == .keydown);
+
+            // Any other event name arrives as `custom`.
+            _ = try postJson(h, arena, "/events", idStr(arena, events.onKey), try domBody(arena, .{ .custom = "my-key" }, key, &.{}));
+            try expect(events.calls.last_kind.? == .custom);
+
+            const moved = try postJson(h, arena, "/events", idStr(arena, events.onMove), try domBody(arena, .pointermove, struct { x: i32, y: i32 }{ .x = 2, .y = 3 }, &.{"0"}));
+            try expectEqual(@as(u16, 200), moved.status);
+            try expectChanges(arena, moved.body, &.{.{ 0, "5" }});
+        }
+    }.run);
+}
+
 test "event > stateful round-trip" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
@@ -209,6 +229,8 @@ test "registry > kind by signature" {
     try expectEqual(handlers.Kind.event, handlers.kind(fn (*zx.server.Event) void).?);
     try expectEqual(handlers.Kind.event, handlers.kind(fn (*zx.server.Event, *zx.State(i32)) void).?);
     try expectEqual(handlers.Kind.event, handlers.kind(fn (zx.server.Event, u32) void).?);
+    try expectEqual(handlers.Kind.event, handlers.kind(fn (zx.server.Event.Keyboard) void).?);
+    try expectEqual(handlers.Kind.event, handlers.kind(fn (*zx.server.Event.Of(struct { x: i32 }), *zx.State(i32)) void).?);
     try expectEqual(handlers.Kind.action, handlers.kind(fn (*zx.server.Action) void).?);
     try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload) void).?);
     try expectEqual(handlers.Kind.action, handlers.kind(fn (Upload, *zx.State(i32)) void).?);
@@ -216,6 +238,7 @@ test "registry > kind by signature" {
 
     // Client handlers, components and non-form structs are not endpoints.
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (*zx.client.Event) void));
+    try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (zx.client.Event.Keyboard) void));
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (*zx.server.Action) zx.Component));
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (zx.Page) void));
     try expectEqual(@as(?handlers.Kind, null), handlers.kind(fn (Ctx) void));
@@ -488,8 +511,13 @@ fn raws(arena: Allocator, states: []const []const u8) ![]const zxon.Raw {
 }
 
 fn eventBody(arena: Allocator, value: ?[]const u8, states: []const []const u8) ![]const u8 {
+    return domBody(arena, .click, zx.server.Event.Dom{ .value = value }, states);
+}
+
+// `dom` as the browser encodes an event's properties: positionally, so any same-shaped struct works.
+fn domBody(arena: Allocator, kind: zx.event.Kind, dom: anytype, states: []const []const u8) ![]const u8 {
     var aw: std.Io.Writer.Allocating = .init(arena);
-    try zxon.serialize(zx.EventHandler.Payload{ .value = value, .states = try raws(arena, states) }, &aw.writer, .{});
+    try zxon.serialize(zx.EventHandler.Payload(@TypeOf(dom)){ .kind = kind, .dom = dom, .states = try raws(arena, states) }, &aw.writer, .{});
     return aw.written();
 }
 
@@ -564,4 +592,23 @@ fn expectNoActionCalls() !void {
     try expectEqual(@as(u32, 0), actions.calls.add);
     try expectEqual(@as(u32, 0), actions.calls.direct);
     try expectEqual(@as(u32, 0), actions.calls.double);
+}
+
+test "event kind > names parse to tags, others to custom" {
+    const Kind = zx.event.Kind;
+    try expect(Kind.parse("keydown") == .keydown);
+    try expectEqualStrings("my-event", Kind.parse("my-event").custom);
+    try expectEqualStrings("keydown", Kind.parse("keydown").name());
+    try expectEqualStrings("my-event", Kind.parse("my-event").name());
+    try expect(zx.event.Interface(.keydown) == zx.event.Keyboard);
+    try expect(zx.event.Interface(.custom) == zx.event.Base);
+}
+
+test "event property name > camelCase, acronyms from the map" {
+    try expectEqualStrings("clientX", zx.event.propertyName("client_x"));
+    try expectEqualStrings("hasUAVisualTransition", zx.event.propertyName("has_ua_visual_transition"));
+    try expectEqualStrings("newURL", zx.event.propertyName("new_url"));
+    // Fields of a custom `Event.Of(T)` work too.
+    try expectEqualStrings("offsetLeft", zx.event.propertyName("offset_left"));
+    try expectEqualStrings("key", zx.event.propertyName("key"));
 }

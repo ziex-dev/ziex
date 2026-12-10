@@ -431,16 +431,15 @@ test "format > request, cookies, form and file" {
 }
 
 test "format > server and client event, action" {
-    var ev = zx.server.Event.init(3);
-    const states = [_]zx.util.zxon.Raw{ .{ .bytes = "1" }, .{ .bytes = "\"a\"" } };
-    ev.dispatch.payload = .{ .value = "hi", .states = &states };
-    try expectFmt("Event{ ref: 3, value: \"hi\", states: [1, \"a\"] }", ev);
+    try expectFmt("Event{ kind: .input, value: \"hi\" }", zx.server.Event{ .kind = .input, .dom = .{ .value = "hi" } });
+    try expectFmt("Event{ kind: .click }", zx.server.Event{ .kind = .click });
+    try expectFmt("Event{ kind: .{ .custom = \"my-x\" } }", zx.server.Event{ .kind = .{ .custom = "my-x" } });
+    try expectFmt("Event{ kind: .keydown }", zx.server.Event.Keyboard{ .kind = .keydown, .dom = .{} });
 
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    var action = zx.server.Action.init(7);
-    action.request = Request.init(.{ .arena = arena.allocator(), .method_name = "POST", .pathname = "/a" });
-    try expectFmt("Action{ ref: 7, POST /a }", action);
+    const action: zx.server.Action = .{ .request = Request.init(.{ .arena = arena.allocator(), .method_name = "POST", .pathname = "/a" }) };
+    try expectFmt("Action{ POST /a }", action);
 
     const entries = [_][]const u8{ "email", "a@b.c" };
     try expectFmt("Action{ Form{ email: \"a@b.c\" } }", zx.client.Action{ .source = .{ .entries = &entries } });

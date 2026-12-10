@@ -1,4 +1,4 @@
-//! Conversions used by the generated bindings in `generated.zig`.
+//! Conversions used by the generated bindings in `../web.zig`.
 const std = @import("std");
 const js = @import("../js.zig");
 const gpa_ = js.gpa_;

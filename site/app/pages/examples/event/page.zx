@@ -61,9 +61,9 @@ pub fn EventDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
 
 // 1. Correct: click events are backed by PointerEvent (a superset of MouseEvent).
 fn onClick(ctx: *zx.client.Event) void {
-    const e = ctx.as(zx.client.events.PointerEvent, zx.allocator);
-    std.log.info("PointerEvent: type={s} at ({d},{d}) button={d} pointerType={s} on <{s}>", .{
-        e.type,
+    const e = ctx.as(zx.event.Pointer, zx.allocator);
+    std.log.info("PointerEvent: kind={f} at ({d},{d}) button={d} pointerType={s} on <{s}>", .{
+        ctx.kind(),
         e.client_x,
         e.client_y,
         e.button,
@@ -74,7 +74,7 @@ fn onClick(ctx: *zx.client.Event) void {
 
 // 2. Correct: keydown events are backed by KeyboardEvent.
 fn onKeyDown(ctx: *zx.client.Event) void {
-    const e = ctx.as(zx.client.events.KeyboardEvent, zx.allocator);
+    const e = ctx.as(zx.event.Keyboard, zx.allocator);
     std.log.info("KeyboardEvent: key={s} code={s} ctrl={any} shift={any} repeat={any}", .{
         e.key,
         e.code,
@@ -86,9 +86,9 @@ fn onKeyDown(ctx: *zx.client.Event) void {
 
 // 3. Correct: input events are backed by InputEvent.
 fn onInput(ctx: *zx.client.Event) void {
-    const e = ctx.as(zx.client.events.InputEvent, zx.allocator);
-    std.log.info("InputEvent: type={s} inputType={s} data={s} value={s}", .{
-        e.type,
+    const e = ctx.as(zx.event.Input, zx.allocator);
+    std.log.info("InputEvent: kind={f} inputType={s} data={s} value={s}", .{
+        ctx.kind(),
         e.input_type,
         e.data orelse "",
         ctx.value() orelse "",
@@ -98,9 +98,9 @@ fn onInput(ctx: *zx.client.Event) void {
 // 4. Correct: submit events are backed by SubmitEvent.
 fn onSubmit(ctx: *zx.client.Event) void {
     ctx.preventDefault();
-    const e = ctx.as(zx.client.events.SubmitEvent, zx.allocator);
-    std.log.info("SubmitEvent: type={s} bubbles={any} cancelable={any}", .{
-        e.type,
+    const e = ctx.as(zx.event.Submit, zx.allocator);
+    std.log.info("SubmitEvent: kind={f} bubbles={any} cancelable={any}", .{
+        ctx.kind(),
         e.bubbles,
         e.cancelable,
     });
@@ -108,9 +108,9 @@ fn onSubmit(ctx: *zx.client.Event) void {
 
 // 5. Catch-all: `Event` is valid for every event type, so the guard is skipped.
 fn onAnyEvent(ctx: *zx.client.Event) void {
-    const e = ctx.as(zx.client.events.Event, zx.allocator);
-    std.log.info("Event (catch-all): type={s} bubbles={any} isTrusted={any}", .{
-        e.type,
+    const e = ctx.as(zx.event.Base, zx.allocator);
+    std.log.info("Event (catch-all): kind={f} bubbles={any} isTrusted={any}", .{
+        ctx.kind(),
         e.bubbles,
         e.is_trusted,
     });
@@ -121,7 +121,7 @@ fn onAnyEvent(ctx: *zx.client.Event) void {
 // the bug the guard exists to catch.
 fn onMismatch(ctx: *zx.client.Event) void {
     std.log.info("About to request KeyboardEvent for a click - expect a debug panic.", .{});
-    const e = ctx.as(zx.client.events.KeyboardEvent, zx.allocator);
+    const e = ctx.as(zx.event.Keyboard, zx.allocator);
     std.log.info("Unreachable in debug builds: {s}", .{e.key});
 }
 

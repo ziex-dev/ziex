@@ -4,13 +4,9 @@ const std = @import("std");
 const builtin = @import("builtin");
 const zx = @import("../../root.zig");
 
-const generated_events = @import("events/generated.zig");
-
 const Allocator = zx.Allocator;
 const js = zx.client.js;
 const platform_role = zx.platform.role;
-
-pub const Kind = generated_events.Kind;
 
 /// The browser's `Io`, like a component's `io: std.Io`.
 io: std.Io = if (platform_role == .client) zx.io.Web.io() else .failing,
@@ -70,32 +66,30 @@ pub fn currentTarget(self: Event) ?js.Object {
     return event.get(?js.Object, "target") catch null;
 }
 
+/// The event's `zx.event.Kind`, e.g. `.keydown`; a custom event's name is valid during the handler.
+pub fn kind(self: Event) zx.event.Kind {
+    if (platform_role != .client) return .{ .custom = "" };
+    const name = self.object().getAlloc(js.String, scratchAllocator(), "type") catch return .{ .custom = "" };
+    return .parse(name);
+}
+
 /// Get the key from keyboard event
 pub fn key(self: Event) ?[]const u8 {
     if (platform_role != .client) return null;
     return self.object().getAlloc(js.String, zx.allocator, "key") catch null;
 }
 
-// `Event{ type: "input", value: "hi", key: "a" }`; `{f}` in a handler for debugging.
+// `Event{ kind: .input, value: "hi" }`, as `zx.server.Event` prints; `{f}` in a handler for debugging.
 pub fn format(self: Event, w: *std.Io.Writer) std.Io.Writer.Error!void {
     if (platform_role != .client) return w.writeAll("Event{}");
-    const fields = [_]?[]const u8{
-        self.object().getAlloc(js.String, zx.allocator, "type") catch null,
-        self.value(),
-        self.key(),
-    };
-    defer for (fields) |f| if (f) |s| zx.allocator.free(s);
-    try w.writeAll("Event{");
-    var sep: []const u8 = " ";
-    for (fields, [_][]const u8{ "type", "value", "key" }) |f, name| {
-        const s = f orelse continue;
-        try w.print("{s}{s}: \"{s}\"", .{ sep, name, s });
-        sep = ", ";
-    }
+    const val = self.value();
+    defer if (val) |v| zx.allocator.free(v);
+    try w.print("Event{{ kind: {f}", .{self.kind()});
+    if (val) |v| try w.print(", value: \"{s}\"", .{v});
     try w.writeAll(" }");
 }
 
-/// Get the event data by providing zx.client.events.<Type>.
+/// Get the event data by providing a `zx.event` struct, e.g. `zx.event.Keyboard`.
 pub fn as(self: Event, comptime T: type, allocator: Allocator) T {
     _ = allocator;
     if (platform_role != .client) return std.mem.zeroInit(T, .{});
@@ -104,6 +98,73 @@ pub fn as(self: Event, comptime T: type, allocator: Allocator) T {
     return readStruct(T, scratchAllocator(), event);
 }
 
+/// An event whose `dom` properties are read from the DOM event as `T` before the handler runs,
+/// e.g. `fn(e: zx.client.Event.Keyboard) void`. `dom` is a copy, valid during the handler;
+/// `base().native(T)` is the live event.
+pub fn Of(comptime T: type) type {
+    return struct {
+        const Self = @This();
+
+        io: std.Io = if (platform_role == .client) zx.io.Web.io() else .failing,
+        source: Source = .{},
+        /// The DOM event's properties, read before the handler runs.
+        dom: T,
+
+        pub const Interface = T;
+
+        pub fn from(event: Event) Self {
+            return .{ .io = event.io, .source = event.source, .dom = event.as(T, zx.allocator) };
+        }
+
+        /// The untyped event, for the rest of its API.
+        pub fn base(self: Self) Event {
+            return .{ .io = self.io, .source = self.source };
+        }
+
+        pub fn kind(self: Self) zx.event.Kind {
+            return self.base().kind();
+        }
+
+        pub fn preventDefault(self: Self) void {
+            self.base().preventDefault();
+        }
+
+        pub fn stopPropagation(self: Self) void {
+            self.base().stopPropagation();
+        }
+
+        pub fn stopImmediatePropagation(self: Self) void {
+            self.base().stopImmediatePropagation();
+        }
+
+        // `Event{ kind: .keydown }`, as `zx.server.Event.Of(T)` prints.
+        pub fn format(self: Self, w: *std.Io.Writer) std.Io.Writer.Error!void {
+            if (platform_role != .client) return w.writeAll("Event{}");
+            try w.print("Event{{ kind: {f} }}", .{self.kind()});
+        }
+    };
+}
+
+pub const Mouse = Of(zx.event.Mouse);
+pub const Pointer = Of(zx.event.Pointer);
+pub const Keyboard = Of(zx.event.Keyboard);
+pub const Input = Of(zx.event.Input);
+pub const Focus = Of(zx.event.Focus);
+pub const Wheel = Of(zx.event.Wheel);
+pub const Drag = Of(zx.event.Drag);
+pub const Touch = Of(zx.event.Touch);
+pub const Clipboard = Of(zx.event.Clipboard);
+pub const Composition = Of(zx.event.Composition);
+
+/// Whether `P` is `Event`, an `Event.Of(T)` or a pointer to either.
+pub fn isEvent(comptime P: type) bool {
+    const E = if (@typeInfo(P) == .pointer and @typeInfo(P).pointer.size == .one) @typeInfo(P).pointer.child else P;
+    if (E == Event) return true;
+    if (@typeInfo(E) != .@"struct" or !@hasDecl(E, "Interface") or @TypeOf(E.Interface) != type) return false;
+    return E == Of(E.Interface);
+}
+
+// What `as` and `kind` read; freed when the next top-level DOM event starts.
 var scratch_arena: std.heap.ArenaAllocator = undefined;
 var scratch_ready: bool = false;
 
@@ -111,23 +172,27 @@ fn scratchAllocator() Allocator {
     if (!scratch_ready) {
         scratch_arena = .init(zx.allocator);
         scratch_ready = true;
-    } else {
-        _ = scratch_arena.reset(.retain_capacity);
     }
     return scratch_arena.allocator();
 }
 
+/// Frees what earlier events read; the runtime calls it outside any handler.
+pub fn resetScratch() void {
+    if (scratch_ready) _ = scratch_arena.reset(.retain_capacity);
+}
+
 /// Debug-only guard: validates that requested struct `T` matches the live event.
 inline fn assertType(comptime T: type, event: js.Object) void {
-    if (comptime T == generated_events.Event) return;
+    if (comptime T == zx.event.Base) return;
 
     const type_str = event.getAlloc(js.String, zx.allocator, "type") catch return;
     defer zx.allocator.free(type_str);
 
-    const kind = generated_events.kindForType(type_str) orelse return; // custom event
-    switch (kind) {
+    const tag = std.meta.activeTag(zx.event.Kind.parse(type_str));
+    if (tag == .custom) return;
+    switch (tag) {
         inline else => |k| {
-            if (generated_events.Data(k) != T) {
+            if (zx.event.Interface(k) != T) {
                 std.log.err(
                     \\Event.as, incorrect type requested for '{s}' event
                     \\
@@ -135,7 +200,7 @@ inline fn assertType(comptime T: type, event: js.Object) void {
                     \\  Expected: {s}
                     \\
                 ,
-                    .{ type_str, @typeName(T), @typeName(generated_events.Data(k)) },
+                    .{ type_str, @typeName(T), @typeName(zx.event.Interface(k)) },
                 );
             }
         },
@@ -157,7 +222,7 @@ fn readStruct(comptime T: type, allocator: Allocator, obj: js.Object) T {
 fn readField(comptime F: type, allocator: Allocator, obj: js.Object, comptime name: []const u8) ?F {
     const finfo = @typeInfo(F);
     const Child = if (finfo == .optional) finfo.optional.child else F;
-    const js_name = comptime generated_events.jsName(name);
+    const js_name = zx.event.propertyName(name);
 
     switch (@typeInfo(Child)) {
         .@"struct" => {

@@ -1037,3 +1037,29 @@ test "raw > malformed input fails" {
     try testing.expectError(error.UnexpectedEnd, zxon.parse(zxon.Raw, a, "\"open", .{}));
     try testing.expectError(error.ExpectedValue, zxon.parse([]const zxon.Raw, a, "[,1]", .{}));
 }
+
+test "union > void field is its tag, payload is [tag,payload]" {
+    const U = union(enum(u8)) { click, keydown, custom: []const u8 };
+    const tag = try encode(U, .keydown);
+    defer testing.allocator.free(tag);
+    try testing.expectEqualStrings("1", tag);
+    const boxed = try encode(U, .{ .custom = "my-x" });
+    defer testing.allocator.free(boxed);
+    try testing.expectEqualStrings("[2,\"my-x\"]", boxed);
+
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expectEqual(U.keydown, try zxon.parse(U, a, "1", .{}));
+    try testing.expectEqualStrings("my-x", (try zxon.parse(U, a, "[2, \"my-x\"]", .{})).custom);
+    try testing.expectEqual(U.click, try zxon.parse(U, a, "[0]", .{}));
+    try testing.expectError(error.ExpectedArrayStart, zxon.parse(U, a, "2", .{}));
+    try testing.expectError(error.InvalidEnumTag, zxon.parse(U, a, "3", .{}));
+
+    const Wrap = struct { kind: U, n: i32 };
+    const wrapped = try encode(Wrap, .{ .kind = .{ .custom = "a" }, .n = 4 });
+    defer testing.allocator.free(wrapped);
+    const w = try zxon.parse(Wrap, a, wrapped, .{});
+    try testing.expectEqualStrings("a", w.kind.custom);
+    try testing.expectEqual(4, w.n);
+}

@@ -8,30 +8,62 @@ const Allocator = zx.Allocator;
 allocator: Allocator = undefined,
 arena: Allocator = undefined,
 io: std.Io = undefined,
+/// The DOM event this ran for, e.g. `.keydown` or `.{ .custom = "my-event" }`.
+kind: zx.event.Kind,
+dom: Dom = .{},
 
-// The event call being served, managed by the dispatcher.
-dispatch: Dispatch = .{},
-
-pub const Dispatch = struct {
-    ref: u64 = 0,
-    payload: zx.EventHandler.Payload = .{},
-    // Changed bound states, set by the handler wrapper.
-    reply: ?[]u8 = null,
+/// What an untyped event sends: the value of the input that owns the handler.
+pub const Dom = struct {
+    value: ?[]const u8 = null,
 };
 
-pub fn init(action_ref: u64) Event {
-    return .{ .dispatch = .{ .ref = action_ref } };
-}
-
+/// The input/button value for the element that owns the handler.
 pub fn value(self: Event) ?[]const u8 {
-    return self.dispatch.payload.value;
+    return self.dom.value;
 }
 
-// `Event{ ref: 3, value: "hi", states: [1, "a"] }`.
+// `Event{ kind: .input, value: "hi" }`.
 pub fn format(self: Event, w: *std.Io.Writer) std.Io.Writer.Error!void {
-    try w.print("Event{{ ref: {d}", .{self.dispatch.ref});
+    try w.print("Event{{ kind: {f}", .{self.kind});
     if (self.value()) |v| try w.print(", value: \"{s}\"", .{v});
-    try w.writeAll(", states: [");
-    for (self.dispatch.payload.states, 0..) |s, i| try w.print("{s}{f}", .{ if (i > 0) ", " else "", s });
-    try w.writeAll("] }");
+    try w.writeAll(" }");
+}
+
+/// An event whose `dom` properties the browser reads from the DOM event as `T` and sends.
+/// `T` takes the fields `zx.client.Event.as` can read, as the `zx.event` structs have them.
+pub fn Of(comptime T: type) type {
+    return struct {
+        allocator: Allocator = undefined,
+        arena: Allocator = undefined,
+        io: std.Io = undefined,
+        kind: zx.event.Kind,
+        /// The DOM event's properties, read in the browser.
+        dom: T,
+
+        pub const Interface = T;
+
+        // `Event{ kind: .keydown }`, as `zx.client.Event.Of(T)` prints.
+        pub fn format(self: @This(), w: *std.Io.Writer) std.Io.Writer.Error!void {
+            try w.print("Event{{ kind: {f} }}", .{self.kind});
+        }
+    };
+}
+
+pub const Mouse = Of(zx.event.Mouse);
+pub const Pointer = Of(zx.event.Pointer);
+pub const Keyboard = Of(zx.event.Keyboard);
+pub const Input = Of(zx.event.Input);
+pub const Focus = Of(zx.event.Focus);
+pub const Wheel = Of(zx.event.Wheel);
+pub const Drag = Of(zx.event.Drag);
+pub const Touch = Of(zx.event.Touch);
+pub const Clipboard = Of(zx.event.Clipboard);
+pub const Composition = Of(zx.event.Composition);
+
+/// Whether `P` is `Event`, an `Event.Of(T)` or a pointer to either.
+pub fn isEvent(comptime P: type) bool {
+    const E = if (@typeInfo(P) == .pointer and @typeInfo(P).pointer.size == .one) @typeInfo(P).pointer.child else P;
+    if (E == Event) return true;
+    if (@typeInfo(E) != .@"struct" or !@hasDecl(E, "Interface") or @TypeOf(E.Interface) != type) return false;
+    return E == Of(E.Interface);
 }

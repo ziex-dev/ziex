@@ -1370,6 +1370,14 @@ pub fn onRefreshBound(e: *zx.server.Event, count: *zx.State(i32), id: u32) void 
     count.set(count.get() + 1);
 }
 
+pub fn onShortcut(e: zx.server.Event.Keyboard, count: *zx.State(i32)) void {
+    if (e.dom.ctrl_key) count.set(count.get() + 1);
+}
+
+pub fn onDrop(e: zx.server.Event.Of(struct { client_x: f64 = 0, client_y: f64 = 0 })) void {
+    _ = e.dom.client_x;
+}
+
 // --- Signature: support ---
 const BadgeProps = struct { label: []const u8 };
 const TooltipProps = struct { text: []const u8 };
@@ -1398,6 +1406,8 @@ pub fn SignatureCheck(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
             <form action={hooks.action(onSaveForm, .{saved}, .{ .reset = .on_success })}></form>
             <button onclick={onRefresh}>Refresh</button>
             <button onclick={hooks.bind(onRefreshBound, .{ count, 7 })}>Refresh</button>
+            <input onkeydown={hooks.bind(onShortcut, .{count})} />
+            <div ondrop={onDrop}>Drop</div>
         </div>
     );
 }

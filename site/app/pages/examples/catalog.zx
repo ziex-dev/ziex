@@ -6,7 +6,7 @@ pub const components = [_]SidebarProps.Section{
     .{ .title = "Todo", .href = "/examples/todo", .tags = &.{ "zx.State", "zx.client.Event" } },
     .{ .title = "Hydration", .href = "/examples/hydration", .tags = &.{ "zx.State", "typed props" } },
     .{ .title = "Streaming", .href = "/examples/streaming", .tags = &.{ "@async={.stream}", "@fallback" } },
-    .{ .title = "Events", .href = "/examples/event", .tags = &.{ "zx.client.Event.as", "zx.client.events" } },
+    .{ .title = "Events", .href = "/examples/event", .tags = &.{ "zx.client.Event.as", "zx.event" } },
     // .{ .title = "Progress", .href = "/examples/progress" },
     // .{ .title = "React Integration", .href = "/examples/react" },
     // .{ .title = "MDZX", .href = "/examples/mdzx" },

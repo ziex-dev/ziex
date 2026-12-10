@@ -450,6 +450,9 @@ The handler receives a `zx.client.Event` value. Useful methods:
 
 - `event.value()` - returns `?[]const u8` with `event.target.value` (for inputs and selects).
 - `event.key()` - returns `?[]const u8` with the pressed key name (for keyboard events).
+- `event.kind()` - returns `zx.event.Kind`: a DOM event such as `.keydown`, or `.{ .custom = "name" }` for any other event. Compare with `kind == .keydown`, switch on it, or read the name with `kind.name()`.
+
+For typed event data, take `zx.client.Event.Of(T)` instead: `T` is read from the DOM event before the handler runs and is available as `e.dom` during the call: a copy of the event's properties, where `native(T)` is the live JS event. Common DOM events have aliases such as `zx.client.Event.Keyboard`, `.Mouse`, `.Pointer`, `.Input` and `.Focus`, backed by the structs in `zx.event` (`zx.event.Keyboard`, `zx.event.Base`, ...). `zx.event.Interface(.keydown)` gives the struct for an event kind.
 
 **2. Bound handler** via `hooks.bind(handler, .{args})` - for reading or writing component state:
 
@@ -491,7 +494,7 @@ Supported `form(T)` field types include `[]const u8`, integers, floats, bools, o
 
 ### Server Events <Experimental /> {#server-events}
 
-Point a DOM event at a handler that runs on the server. The handler receives the element's value via `e.value()`. Bound states round-trip like for server actions; other bound values are sent to the server only:
+Point a DOM event at a handler that runs on the server. A `zx.server.Event` handler receives the element's value via `e.value()`. For more of the event, take `zx.server.Event.Of(T)` or an alias such as `zx.server.Event.Keyboard`: the browser reads `T` from the DOM event, sends only those fields, and the handler gets them as `e.dom`. Every server event also gets `e.kind`, the `zx.event.Kind` it ran for (`.{ .custom = "name" }` for events outside the DOM's list), so one handler can serve several events. Client and server use the same names, so `zx.client.Event.Keyboard` and `zx.server.Event.Keyboard` carry the same `dom`. Bound states round-trip like for server actions; other bound values are sent to the server only:
 
 <CodeBlock code={signatures(ctx, "Signature: server events")} />
 

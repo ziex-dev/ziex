@@ -38,6 +38,8 @@ pub const App = app_mod;
 // --- Namespaces --- //
 pub const client = @import("runtime/client.zig");
 pub const server = @import("runtime/server.zig");
+/// Typed DOM event data and `Kind`, shared by `zx.client.Event` and `zx.server.Event`.
+pub const event = @import("runtime/core/event.zig");
 pub const util = @import("util.zig");
 
 // --- Reactivity --- //

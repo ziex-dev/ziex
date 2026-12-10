@@ -14,13 +14,24 @@ const zx = @import("../../root.zig");
 
 const bound = @import("../core/EventHandler/bound.zig");
 const File = @import("../core/http/File.zig");
+const EventHandler = @import("../core/EventHandler.zig");
 const app = @import("app");
 
 const Action = zx.server.Action;
 const Event = zx.server.Event;
+const zxon = zx.util.zxon;
 
-pub const ActionFn = *const fn (*Action) void;
-pub const EventFn = *const fn (*Event) void;
+/// Runs an action with its bound states; returns the states it changed.
+pub const ActionFn = *const fn (*Action, states: []const zxon.Raw) ?[]u8;
+/// Runs an event from its request body; returns the states it changed.
+pub const EventFn = *const fn (Env, body: []const u8) error{InvalidPayload}!?[]u8;
+
+/// What an event handler runs with, besides its request body.
+pub const Env = struct {
+    allocator: std.mem.Allocator,
+    arena: std.mem.Allocator,
+    io: std.Io,
+};
 
 pub const Kind = enum { action, event };
 
@@ -98,7 +109,7 @@ fn kindOf(comptime F: type) ?Kind {
 
     // Anything after the first param is bound with `hooks.bind(f, .{...})`.
     if (arg == *Action or arg == Action) return .action;
-    if (arg == *Event or arg == Event) return .event;
+    if (Event.isEvent(arg)) return .event;
     // `fn(struct { ... }, ...states) void` receives typed form data.
     if (!isFormData(arg)) return null;
     for (params[1..]) |P| if (!bound.isStateArg(P.?)) return null;
@@ -176,29 +187,31 @@ pub fn event(handler_key: u32) ?EventFn {
     return null;
 }
 
-/// Adapts any action signature to `fn(*Action) void`.
+/// Adapts any action signature to `ActionFn`.
 pub fn actionFn(comptime handler: anytype) ActionFn {
     const h = fnOf(handler);
-    const params = @typeInfo(@TypeOf(h)).@"fn".param_types;
-    const arg = params[0].?;
-    if (params.len == 1 and arg == *Action) return &h;
+    const arg = @typeInfo(@TypeOf(h)).@"fn".param_types[0].?;
     return &struct {
-        fn w(ctx: *Action) void {
+        fn w(ctx: *Action, states: []const zxon.Raw) ?[]u8 {
             const first = if (arg == *Action) ctx else if (arg == Action) ctx.* else ctx.form(arg);
-            ctx.dispatch.reply = bound.call(h, first, ctx.arena, ctx.dispatch.inputs orelse &.{});
+            return bound.call(h, first, ctx.arena, states);
         }
     }.w;
 }
 
-/// Adapts any event signature to `fn(*Event) void`.
+/// Adapts any event signature to `EventFn`.
 pub fn eventFn(comptime handler: anytype) EventFn {
     const h = fnOf(handler);
-    const params = @typeInfo(@TypeOf(h)).@"fn".param_types;
-    if (params.len == 1 and params[0].? == *Event) return &h;
+    const P = @typeInfo(@TypeOf(h)).@"fn".param_types[0].?;
+    const E = if (@typeInfo(P) == .pointer) @typeInfo(P).pointer.child else P;
     return &struct {
-        fn w(ctx: *Event) void {
-            const first = if (params[0].? == *Event) ctx else ctx.*;
-            ctx.dispatch.reply = bound.call(h, first, ctx.arena, ctx.dispatch.payload.states);
+        fn w(env: Env, body: []const u8) error{InvalidPayload}!?[]u8 {
+            const payload = zxon.parse(EventHandler.Payload(@FieldType(E, "dom")), env.arena, body, .{}) catch return error.InvalidPayload;
+            const ev: E = .{ .allocator = env.allocator, .arena = env.arena, .io = env.io, .kind = payload.kind, .dom = payload.dom };
+            if (comptime P == E) return bound.call(h, ev, env.arena, payload.states) else {
+                var ptr = ev;
+                return bound.call(h, &ptr, env.arena, payload.states);
+            }
         }
     }.w;
 }
@@ -225,8 +238,16 @@ fn hash(comptime path: []const u8, comptime name: []const u8, comptime F: type) 
     var h: std.hash.Fnv1a_32 = .init();
     h.update(path ++ ":" ++ name);
     for (@typeInfo(FnOf(F)).@"fn".param_types) |P| {
-        // Form data by shape; contexts by name.
-        h.update(if (isFormData(P.?)) &std.mem.toBytes(zx.util.zxon.schema(P.?).hash) else @typeName(P.?));
+        // Form and event data by shape; contexts by name.
+        if (isFormData(P.?)) {
+            h.update(&std.mem.toBytes(zxon.schema(P.?).hash));
+        } else if (Event.isEvent(P.?)) {
+            const E = if (@typeInfo(P.?) == .pointer) @typeInfo(P.?).pointer.child else P.?;
+            h.update(if (E == P.?) "Event" else "*Event");
+            h.update(&std.mem.toBytes(zxon.schema(@FieldType(E, "dom")).hash));
+        } else {
+            h.update(@typeName(P.?));
+        }
     }
     return h.final();
 }

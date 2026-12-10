@@ -603,6 +603,7 @@ test "visibility > bound server handlers must be pub" {
         \\            <form action={hooks.action(onSubmit, .{n}, .{})}></form>
         \\            <form action={hooks.bind(onTyped, .{n})}></form>
         \\            <button onclick={hooks.bind(onPub, .{})}>d</button>
+        \\            <input onkeydown={hooks.bind(onKey, .{})} />
         \\        </div>
         \\    );
         \\}
@@ -611,6 +612,7 @@ test "visibility > bound server handlers must be pub" {
         \\fn onSubmit(_: zx.server.Action, _: *zx.State(i32)) void {}
         \\fn onTyped(_: Input, _: *zx.State(i32)) void {}
         \\pub fn onPub(_: *zx.server.Event) void {}
+        \\fn onKey(_: zx.server.Event.Keyboard) void {}
         \\const Input = struct { name: []const u8 };
         \\const Event = zx.server.Event;
         \\const zx = @import("zx");
@@ -618,7 +620,8 @@ test "visibility > bound server handlers must be pub" {
     defer diags.deinit();
 
     // One report per handler, however often it is bound.
-    try testing.expectEqual(4, countWithMessage(diags, "must be `pub` to be registered"));
+    try testing.expectEqual(5, countWithMessage(diags, "must be `pub` to be registered"));
+    try testing.expect(hasMessage(diags, "'onKey'"));
     try testing.expect(hasMessage(diags, "'onSave'"));
     try testing.expect(hasMessage(diags, "'onInc'"));
     try testing.expect(hasMessage(diags, "'onSubmit'"));

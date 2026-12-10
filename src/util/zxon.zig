@@ -70,6 +70,18 @@ fn writeValue(comptime T: type, value: T, w: *std.Io.Writer) anyerror!void {
         .float, .comptime_float => try w.print("{d}", .{value}),
         .bool => try w.writeAll(if (value) "true" else "false"),
         .@"enum" => try w.print("{d}", .{@backingInt(value)}),
+        // A void field is its tag alone, any other `[tag,payload]`.
+        .@"union" => |u| {
+            if (u.tag_type == null) @compileError("zxon: untagged union " ++ @typeName(T));
+            switch (value) {
+                inline else => |payload, tag| {
+                    if (@TypeOf(payload) == void) return w.print("{d}", .{@backingInt(tag)});
+                    try w.print("[{d},", .{@backingInt(tag)});
+                    try writeValue(@TypeOf(payload), payload, w);
+                    try w.writeByte(']');
+                },
+            }
+        },
         else => try w.writeAll("null"),
     }
 }
@@ -180,6 +192,33 @@ fn readValue(comptime T: type, allocator: std.mem.Allocator, d: []const u8, p: *
             const tag = readInt(e.tag_type, d, p) catch 0;
             if (e.mode == .nonexhaustive) return @fromBackingInt(tag);
             return std.enums.fromInt(T, tag) orelse error.InvalidEnumTag;
+        },
+        .@"union" => |u| {
+            const Tag = u.tag_type orelse @compileError("zxon: untagged union " ++ @typeName(T));
+            const boxed = peek(d, p) == '[';
+            if (boxed) {
+                p.* += 1;
+                skip(d, p);
+            }
+            const tag = std.enums.fromInt(Tag, try readInt(@typeInfo(Tag).@"enum".tag_type, d, p)) orelse return error.InvalidEnumTag;
+            const result: T = switch (tag) {
+                inline else => |t| blk: {
+                    const F = @FieldType(T, @tagName(t));
+                    if (F == void) break :blk @unionInit(T, @tagName(t), {});
+                    if (!boxed) return error.ExpectedArrayStart;
+                    skip(d, p);
+                    if (peek(d, p) != ',') return error.ExpectedComma;
+                    p.* += 1;
+                    skip(d, p);
+                    break :blk @unionInit(T, @tagName(t), try readValue(F, allocator, d, p));
+                },
+            };
+            if (boxed) {
+                skip(d, p);
+                if (peek(d, p) != ']') return error.ExpectedArrayEnd;
+                p.* += 1;
+            }
+            return result;
         },
         else => return error.UnsupportedType,
     }

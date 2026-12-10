@@ -33,6 +33,7 @@ pub const calls = struct {
     pub var label: u32 = 0;
     pub var last_value_buf: [256]u8 = undefined;
     pub var last_value_len: ?usize = null;
+    pub var last_kind: ?zx.event.Kind = null;
 
     pub fn reset() void {
         ping = 0;
@@ -40,6 +41,7 @@ pub const calls = struct {
         dec = 0;
         label = 0;
         last_value_len = null;
+        last_kind = null;
     }
 
     pub fn lastValue() ?[]const u8 {
@@ -126,6 +128,16 @@ pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
 pub fn onPing(e: *zx.server.Event) void {
     calls.ping += 1;
     calls.recordValue(e.value());
+}
+
+pub fn onKey(e: zx.server.Event.Keyboard) void {
+    calls.ping += 1;
+    calls.last_kind = e.kind;
+    calls.recordValue(e.dom.key);
+}
+
+pub fn onMove(e: *zx.server.Event.Of(struct { x: i32, y: i32 }), c: *zx.State(i32)) void {
+    c.set(e.dom.x + e.dom.y);
 }
 
 pub fn onInc(_: *zx.server.Event, c: *zx.State(i32)) void {

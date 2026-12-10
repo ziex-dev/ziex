@@ -32,11 +32,14 @@ pub const Bound = struct {
     apply: ?*const fn (ptr: *anyopaque, bytes: []const u8) void = null,
 };
 
-/// Server event request body.
-pub const Payload = struct {
-    value: ?[]const u8 = null,
-    states: []const zxon.Raw = &.{},
-};
+/// Server event request body: the event's kind, its `dom` properties and the bound states.
+pub fn Payload(comptime D: type) type {
+    return struct {
+        kind: zx.event.Kind,
+        dom: D,
+        states: []const zxon.Raw = &.{},
+    };
+}
 
 /// A state the server changed; replies carry only these.
 pub const StateChange = struct {
@@ -70,8 +73,6 @@ pub fn applyChanges(bound_states: []const Bound, body: []const u8) !void {
 pub const Context = struct {
     handler_id: u64 = 0,
     bound_states: []const Bound,
-    /// When false (state-only handlers), event value is omitted from the payload.
-    send_event_value: bool = true,
 };
 
 callback: *const fn (ctx: *anyopaque, event: zx.client.Event) void,
@@ -114,7 +115,7 @@ pub fn serverEventStub(comptime handler: anytype, alloc: Allocator, bound_states
     const ctx = alloc.create(Context) catch @panic("OOM");
     ctx.* = .{ .handler_id = hid, .bound_states = bound_states };
     return .{
-        .callback = &eventHandler,
+        .callback = eventHandler(DomOf(@typeInfo(@TypeOf(handler)).@"fn".param_types[0].?)),
         .context = @ptrCast(ctx),
         .server_event_fn = &noopServerEvent,
         .handler_id = hid,
@@ -145,6 +146,12 @@ pub fn wrap(comptime func: anytype) Self {
     // Server action: fn (zx.server.Action) void
     if (comptime params.len == 1) {
         const arg_type = params[0].?;
+        if (comptime zx.server.Event.isEvent(arg_type)) return .{
+            .callback = eventHandler(DomOf(arg_type)),
+            .context = @as(*anyopaque, @ptrFromInt(1)),
+            .server_event_fn = &noopServerEvent,
+            .handler_id = handlers.id(func),
+        };
         switch (arg_type) {
             zx.server.Action, *zx.server.Action => {
                 const Wrap = struct {
@@ -166,19 +173,6 @@ pub fn wrap(comptime func: anytype) Self {
                     }
                 }.w);
             },
-            zx.server.Event, *zx.server.Event => {
-                const Wrapper = struct {
-                    fn w(ctx: *zx.server.Event) void {
-                        func(if (arg_type == zx.server.Event) ctx.* else ctx);
-                    }
-                };
-                return .{
-                    .callback = &eventHandler,
-                    .context = @as(*anyopaque, @ptrFromInt(1)),
-                    .server_event_fn = &Wrapper.w,
-                    .handler_id = handlers.id(func),
-                };
-            },
             else => {
                 if (comptime @typeInfo(arg_type) == .pointer) {
                     const child = @typeInfo(arg_type).pointer.child;
@@ -186,7 +180,7 @@ pub fn wrap(comptime func: anytype) Self {
                         return actionClient(func);
                     }
                 }
-                if (comptime @typeInfo(arg_type) == .@"struct" and arg_type != zx.client.Event) {
+                if (comptime @typeInfo(arg_type) == .@"struct" and !zx.client.Event.isEvent(arg_type)) {
                     @compileError(
                         "A struct-typed handler `" ++ @typeName(@TypeOf(func)) ++ "` can only be used " ++
                             "as a form `action={}` attribute, not as an event handler.",
@@ -202,7 +196,8 @@ pub fn wrap(comptime func: anytype) Self {
             if (comptime params.len == 0) {
                 func();
             } else {
-                func(event);
+                var args: std.meta.ArgsTuple(FnType) = undefined;
+                callFirst(func, &args, clientEvent(params[0].?, event));
             }
         }
     };
@@ -223,8 +218,8 @@ pub fn action(comptime func: anytype) Self {
         if (comptime @typeInfo(arg_type) == .@"struct" and
             arg_type != zx.server.Action and
             arg_type != zx.client.Action and
-            arg_type != zx.client.Event and
-            arg_type != zx.server.Event)
+            !zx.client.Event.isEvent(arg_type) and
+            !zx.server.Event.isEvent(arg_type))
         {
             if (comptime zx.platform.role == .client) {
                 // TODO: decide what will be the default behavior for fn(struct { ... }) void handlers
@@ -290,9 +285,9 @@ fn firstOf(comptime F: type, comptime n_bound: usize) First {
         .{ @typeName(F), params.len, n_bound },
     ));
     const P = params[0] orelse @compileError("handler params can't be `anytype`");
-    if (P == zx.client.Event or P == *zx.client.Event) return .client_event;
+    if (zx.client.Event.isEvent(P)) return .client_event;
     if (P == zx.client.Action or P == *zx.client.Action) return .client_action;
-    if (P == zx.server.Event or P == *zx.server.Event) return .server_event;
+    if (zx.server.Event.isEvent(P)) return .server_event;
     if (P == zx.server.Action or P == *zx.server.Action or handlers.kind(F) == .action) return .server_action;
     @compileError("`" ++ @typeName(F) ++ "`: the first param must be a zx.client/zx.server Event or Action, " ++
         "or form data followed by bound states, unless every param is bound");
@@ -338,7 +333,7 @@ fn clientBound(comptime handler: anytype, comptime first: First, comptime R: typ
             }
             switch (first) {
                 .none => @call(.auto, handler, args),
-                .client_event => callFirst(handler, &args, event),
+                .client_event => callFirst(handler, &args, clientEvent(@typeInfo(F).@"fn".param_types[0].?, event)),
                 .client_action => {
                     event.preventDefault();
                     callFirst(handler, &args, zx.client.Action.fromEvent(event, getGlobalAllocator()));
@@ -348,6 +343,21 @@ fn clientBound(comptime handler: anytype, comptime first: First, comptime R: typ
         }
     };
     return .{ .callback = &Wrap.w, .context = if (n > 0) @ptrCast(@constCast(rest)) else @ptrFromInt(1) };
+}
+
+// `event` as the client event type `P` asks for, `Event.Of(T)` read from the DOM.
+fn clientEvent(comptime P: type, event: zx.client.Event) Deref(P) {
+    const E = Deref(P);
+    return if (E == zx.client.Event) event else E.from(event);
+}
+
+fn Deref(comptime P: type) type {
+    return if (@typeInfo(P) == .pointer) @typeInfo(P).pointer.child else P;
+}
+
+/// The `dom` properties a server event param `P` sends.
+fn DomOf(comptime P: type) type {
+    return @FieldType(Deref(P), "dom");
 }
 
 // Passes `value` by value or by pointer, as the handler's first param asks.
@@ -420,11 +430,30 @@ pub fn actionHandler(ctx: *anyopaque, event: zx.client.Event) void {
     sendToServer(.action, target, null);
 }
 
-fn eventHandler(ctx: *anyopaque, event: zx.client.Event) void {
-    if (comptime (!is_wasm)) return;
-    event.preventDefault();
-    const target = serverTarget(ctx);
-    sendToServer(.event, target, if (target.send_event_value) event.value() else null);
+/// Sends a server event with its `D` properties, read from the DOM event.
+fn eventHandler(comptime D: type) *const fn (*anyopaque, zx.client.Event) void {
+    return &struct {
+        fn w(ctx: *anyopaque, event: zx.client.Event) void {
+            if (comptime (!is_wasm)) return;
+            event.preventDefault();
+            var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
+            defer arena.deinit();
+            const dom = encodeDom(D, arena.allocator(), event) catch return;
+            sendToServer(.event, serverTarget(ctx), .{ .kind = event.kind(), .dom = .{ .bytes = dom } });
+        }
+    }.w;
+}
+
+fn encodeDom(comptime D: type, a: Allocator, event: zx.client.Event) ![]const u8 {
+    var aw = std.Io.Writer.Allocating.init(a);
+    if (D == zx.server.Event.Dom) {
+        const value = event.value();
+        defer if (value) |v| getGlobalAllocator().free(v);
+        try zxon.serialize(D{ .value = value }, &aw.writer, .{});
+    } else {
+        try zxon.serialize(event.as(D, a), &aw.writer, .{});
+    }
+    return aw.written();
 }
 
 /// What a server event/action handler sends. Stateless handlers have no `Context`.
@@ -434,9 +463,9 @@ fn serverTarget(ctx: *anyopaque) Context {
     return ec.*;
 }
 
-/// POST bound states (and, for events, the event value) to the current page;
+/// POST bound states (and, for events, the encoded event) to the current page;
 /// the reply carries the states the server changed.
-fn sendToServer(kind: handlers.Kind, target: Context, event_value: ?[]const u8) void {
+fn sendToServer(kind: handlers.Kind, target: Context, event: ?Payload(zxon.Raw)) void {
     var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
     defer arena.deinit();
     const a = arena.allocator();
@@ -455,7 +484,7 @@ fn sendToServer(kind: handlers.Kind, target: Context, event_value: ?[]const u8) 
     const states = encodeStates(a, target.bound_states) catch return;
     var aw = std.Io.Writer.Allocating.init(a);
     const serialized = if (kind == .event)
-        zxon.serialize(Payload{ .value = event_value, .states = states }, &aw.writer, .{})
+        zxon.serialize(Payload(zxon.Raw){ .kind = event.?.kind, .dom = event.?.dom, .states = states }, &aw.writer, .{})
     else
         zxon.serialize(states, &aw.writer, .{});
     serialized catch return;

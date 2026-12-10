@@ -41,9 +41,9 @@ pub fn ClientCounter(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
 fn onclick(ctx: *zx.client.Event, count: *zx.State(u64)) void {
     std.log.info("counter click\n", .{});
 
-    const data = ctx.as(zx.client.events.PointerEvent, zx.allocator);
-    std.log.info("event: type={s} at ({d},{d}) on <{s}>", .{
-        data.type,
+    const data = ctx.as(zx.event.Pointer, zx.allocator);
+    std.log.info("event: kind={f} at ({d},{d}) on <{s}>", .{
+        ctx.kind(),
         data.client_x,
         data.client_y,
         if (data.target) |target| target.tag_name else "unknown",
@@ -55,24 +55,24 @@ fn onclick(ctx: *zx.client.Event, count: *zx.State(u64)) void {
 }
 
 fn onfocus(ctx: *zx.client.Event) void {
-    const data = ctx.as(zx.client.events.FocusEvent, zx.allocator);
-    std.log.info("focus: type={s} relatedTarget?={any}", .{
-        data.type,
+    const data = ctx.as(zx.event.Focus, zx.allocator);
+    std.log.info("focus: kind={f} relatedTarget?={any}", .{
+        ctx.kind(),
         data.related_target != null,
     });
 }
 
 fn oninput(ctx: *zx.client.Event) void {
-    const data = ctx.as(zx.client.events.InputEvent, zx.allocator);
-    std.log.info("input: type={s} value={s} bubbles={any}", .{
-        data.type,
+    const data = ctx.as(zx.event.Input, zx.allocator);
+    std.log.info("input: kind={f} value={s} bubbles={any}", .{
+        ctx.kind(),
         ctx.value() orelse "",
         data.bubbles,
     });
 }
 
 fn onkeydown(ctx: *zx.client.Event) void {
-    const data = ctx.as(zx.client.events.KeyboardEvent, zx.allocator);
+    const data = ctx.as(zx.event.Keyboard, zx.allocator);
     std.log.info("keydown: key={s} code={s} ctrl={any} shift={any}", .{
         data.key,
         data.code,
@@ -83,9 +83,9 @@ fn onkeydown(ctx: *zx.client.Event) void {
 
 fn onsubmit(ctx: *zx.client.Event) void {
     ctx.preventDefault();
-    const data = ctx.as(zx.client.events.SubmitEvent, zx.allocator);
-    std.log.info("submit: type={s} bubbles={any} cancelable={any}", .{
-        data.type,
+    const data = ctx.as(zx.event.Submit, zx.allocator);
+    std.log.info("submit: kind={f} bubbles={any} cancelable={any}", .{
+        ctx.kind(),
         data.bubbles,
         data.cancelable,
     });

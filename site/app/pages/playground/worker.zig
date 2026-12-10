@@ -59,6 +59,15 @@ pub fn build(a: std.mem.Allocator, files: []const File, project: []const u8) !Bu
     return .{ .ok = true, .log = built.log, .client = built.client };
 }
 
+// The app's own output, tagged like the browser's `[client]` lines.
+fn tagLines(a: std.mem.Allocator, text: []const u8) ![]const u8 {
+    if (text.len == 0) return text;
+    var out: std.Io.Writer.Allocating = .init(a);
+    var lines = std.mem.splitScalar(u8, std.mem.trimEnd(u8, text, "\n"), '\n');
+    while (lines.next()) |line| try out.writer.print("\x1b[36m[server]\x1b[0m {s}\n", .{line});
+    return out.written();
+}
+
 /// Answers one request with the current build. `project` picks the data directory.
 pub fn serve(a: std.mem.Allocator, project: []const u8, req: Request) !Served {
     const server = current orelse return .{ .ok = false, .log = "Run the app first\n" };
@@ -74,7 +83,7 @@ pub fn serve(a: std.mem.Allocator, project: []const u8, req: Request) !Served {
     const res: js.Object = .{ .value = value };
     defer res.deinit();
 
-    const log = try res.getAlloc(js.String, a, "log");
+    const log = try tagLines(a, try res.getAlloc(js.String, a, "log"));
     if (try res.getAlloc(?js.String, a, "error")) |err| {
         return .{ .ok = false, .log = try a.print("{s}The server crashed: {s}\n", .{ log, err }) };
     }
