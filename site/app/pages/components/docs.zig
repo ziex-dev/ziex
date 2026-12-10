@@ -103,7 +103,7 @@ fn setupScrollSpy() void {
     }
 
     // Document order, so the last section above the fold wins.
-    std.mem.sort(Target, targets.items, {}, struct {
+    std.mem.sortUnstable(Target, targets.items, {}, struct {
         fn less(_: void, a: Target, b: Target) bool {
             return a.el.compareDocumentPosition(b.el) & web.Node.DOCUMENT_POSITION_FOLLOWING != 0;
         }

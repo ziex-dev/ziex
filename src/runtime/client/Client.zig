@@ -20,6 +20,7 @@ const SlabAllocator = @import("SlabAllocator.zig");
 const handlers = @import("../server/handlers.zig");
 
 const is_dev = App.mode == .dev;
+const is_debug = builtin.optimize == .debug;
 
 const VDOMTree = vtree_mod.VDOMTree;
 const areComponentsSameType = vtree_mod.areComponentsSameType;
@@ -34,21 +35,18 @@ pub const ComponentMeta = struct {
     name: []const u8,
     path: []const u8,
     route: ?[]const u8,
-    import: *const fn (allocator: std.mem.Allocator, cmp_name: []const u8, data_zon: ?[]const u8) zx.Component,
+    import: *const fn (allocator: std.mem.Allocator, cmp_name: []const u8, data_zon: ?[]const u8) anyerror!zx.Component,
 
-    pub fn init(comptime func: anytype) *const fn (std.mem.Allocator, []const u8, ?[]const u8) zx.Component {
+    pub fn init(comptime func: anytype) *const fn (std.mem.Allocator, []const u8, ?[]const u8) anyerror!zx.Component {
         const sig = comptime zx.Component.Fn.Signature.of(func);
         return &struct {
-            fn wrapper(allocator: std.mem.Allocator, cmp_name: []const u8, props_zon: ?[]const u8) zx.Component {
+            fn wrapper(allocator: std.mem.Allocator, cmp_name: []const u8, props_zon: ?[]const u8) anyerror!zx.Component {
                 const props = if (sig.Props) |P|
                     (if (props_zon) |pz| zx.util.zxon.parse(P, allocator, pz, .{}) catch std.mem.zeroes(P) else std.mem.zeroes(P))
                 else
                     .{};
                 const f = zx.Component.Fn.init(func, cmp_name, allocator, props);
-                return f.callOwned(current_render_id) catch |err| {
-                    std.log.err("Component error: {}", .{err});
-                    return .none;
-                };
+                return f.callOwned(current_render_id);
             }
         }.wrapper;
     }
@@ -178,7 +176,7 @@ pub fn main() callconv(.c) void {
     }
     if (comptime app_opts.feat_sqlite_client) {
         zx.db = zx.Db.Sqlite.open(zx.allocator, zx.io.Web.io(), std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
-            std.log.err("zx.db: {t}", .{err});
+            report(&.{"zx.db"}, err);
             break :blk zx.db;
         };
     }
@@ -361,7 +359,7 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
         }
         if (!any) return;
     }
-    std.log.warn("zx: state still changing after {d} re-renders; stopped", .{max_dirty_passes});
+    if (is_debug) std.log.warn("zx: state still changing after {d} re-renders; stopped", .{max_dirty_passes});
 }
 
 pub fn beginBatch() void {
@@ -400,7 +398,11 @@ fn renderMountedOnce(self: *Client, key: []const u8, inst: *Instance) !void {
     current_render_id = key;
     core_vdom.current_component_owner = key;
     reactivity.state_created = false;
-    const component = inst.cmp.import(inst.arenas.next(), inst.cmp.name, inst.marker.props_zon);
+    // A failing island renders empty; the others carry on.
+    const component = inst.cmp.import(inst.arenas.next(), inst.cmp.name, inst.marker.props_zon) catch |err| blk: {
+        report(&.{ "zx: island ", inst.cmp.name }, err);
+        break :blk .none;
+    };
 
     // Batch all DOM mutations for this render into one `__zx.flushDom`.
     const prev_cmds = dom_cmd.activate(&self.dom_cmds);
@@ -494,12 +496,31 @@ pub fn reloadStale() void {
     const reloaded_from = storage.callAlloc(?js.String, zx.allocator, "getItem", .{js.string(key)}) catch return;
     defer if (reloaded_from) |b| zx.allocator.free(b);
     if (reloaded_from != null and std.mem.eql(u8, reloaded_from.?, handlers.build_hex)) {
-        return std.log.err("zx: the server runs another build, and reloading didn't load it", .{});
+        return report(&.{"zx: the server runs another build, and reloading didn't load it"}, null);
     }
     storage.call(void, "setItem", .{ js.string(key), js.string(handlers.build_hex) }) catch return;
     const location = js.global.get(js.Object, "location") catch return;
     defer location.deinit();
     location.call(void, "reload", .{}) catch {};
+}
+
+/// Logs a runtime failure as `<parts>: <error>`, without `std.fmt`: one copy serves every caller.
+pub fn report(parts: []const []const u8, err: ?anyerror) void {
+    const name: []const u8 = if (err) |e| @errorName(e) else "";
+    var len: usize = if (name.len > 0) name.len + 2 else 0;
+    for (parts) |p| len += p.len;
+    const msg = zx.allocator.alloc(u8, len) catch return;
+    defer zx.allocator.free(msg);
+    var i: usize = 0;
+    for (parts) |p| {
+        @memcpy(msg[i..][0..p.len], p);
+        i += p.len;
+    }
+    if (name.len > 0) {
+        @memcpy(msg[i..][0..2], ": ");
+        @memcpy(msg[i + 2 ..], name);
+    }
+    @import("../wasm/browser.zig").log(0, msg.ptr, msg.len);
 }
 
 /// Browser `std.log` sink via `__zx.log`.

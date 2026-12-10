@@ -205,11 +205,10 @@ fn invoke(
     const reply = out[0..@intCast(n)];
     defer if (reply.len > 0) gpa.free(reply);
     const allocator = if (with_allocator) args[0] else std.mem.Allocator.failing;
-    return decodeReply(url, T, E, with_allocator, reply, allocator);
+    return decodeReply(T, E, with_allocator, reply, allocator);
 }
 
 fn decodeReply(
-    comptime url: []const u8,
     comptime T: type,
     comptime E: type,
     comptime with_allocator: bool,
@@ -232,7 +231,6 @@ fn decodeReply(
             inline for (@typeInfo(E).error_set.error_names.?) |e| {
                 if (std.mem.eql(u8, e, err_name)) return @field(E, e);
             }
-            std.log.err("worker {s}: error.{s}", .{ url, err_name });
             return error.WorkerFailed;
         },
         else => return error.WorkerFailed,
@@ -317,7 +315,7 @@ fn post(comptime M: type, comptime url: []const u8, comptime n: [:0]const u8, ar
             if (v.typeOf() == .number) return d(error.WorkerFailed);
             const reply = v.bytesAlloc(gpa) catch return d(error.OutOfMemory);
             defer gpa.free(reply);
-            d(decodeReply(url, Payload(Ret), ErrorSet(Ret), takesAllocator(F), reply, gpa));
+            d(decodeReply(Payload(Ret), ErrorSet(Ret), takesAllocator(F), reply, gpa));
         }
     };
     const cb = js.Callback.init(@ptrFromInt(@intFromPtr(done)), Reply.onReply, .{ .once = true });
@@ -366,10 +364,8 @@ pub fn Server(comptime M: type) type {
         pub fn init() callconv(.c) i32 {
             if (@hasDecl(M, "init")) {
                 const result = M.init();
-                if (@typeInfo(@TypeOf(result)) == .error_union) _ = result catch |err| {
-                    std.log.err("worker init: {t}", .{err});
-                    return -1;
-                };
+                // JS reports the failure.
+                if (@typeInfo(@TypeOf(result)) == .error_union) _ = result catch return -1;
             }
             return 0;
         }

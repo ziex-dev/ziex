@@ -73,15 +73,7 @@ fn ContextType(comptime static: ?InitOptions) type {
         pub fn getAlloc(self: *Self) std.mem.Allocator {
             if (@inComptime()) @compileError(comptime_alloc_error ++ owner);
             if (static != null) @compileError(missing_alloc_error ++ owner);
-            return self.allocator orelse {
-                std.log.err(
-                    \\No allocator set for ZX element construction.
-                    \\Pass an allocator with `@allocator={{...}}` (or shorthand `@{{allocator}}`) on this element or a parent.
-                ,
-                    .{},
-                );
-                @panic("Allocator not set. Provide @allocator on the parent element.");
-            };
+            return self.allocator orelse @panic("No allocator set for ZX element construction: pass one with `@allocator={...}` (or shorthand `@{allocator}`) on this element or a parent.");
         }
 
         pub fn ele(self: *Self, tag: zx.Element.Tag, options: Options) Component {

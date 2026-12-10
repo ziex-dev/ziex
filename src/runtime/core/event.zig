@@ -2703,11 +2703,7 @@ pub const Kind = union(Tag) {
 
     /// The `Kind` named `event_name`: a DOM event, else `custom` borrowing `event_name`.
     pub fn parse(event_name: []const u8) Kind {
-        const tag = std.meta.stringToEnum(Tag, event_name) orelse return .{ .custom = event_name };
-        return switch (tag) {
-            .custom => .{ .custom = event_name },
-            inline else => |t| @unionInit(Kind, @tagName(t), {}),
-        };
+        return by_name.get(event_name) orelse .{ .custom = event_name };
     }
 
     /// The event name, as the DOM's `event.type` has it.
@@ -2726,6 +2722,14 @@ pub const Kind = union(Tag) {
         }
     }
 };
+
+// Built from the tags: a runtime switch over them would be a 300-arm jump table.
+const by_name: std.StaticStringMap(Kind) = .initComptime(kvs: {
+    const names = @typeInfo(Kind.Tag).@"enum".field_names;
+    var kvs: [names.len - 1]struct { []const u8, Kind } = undefined;
+    for (names[0 .. names.len - 1], &kvs) |n, *kv| kv.* = .{ n, @unionInit(Kind, n, {}) };
+    break :kvs kvs;
+});
 
 /// The DOM interface an event has, e.g. `Interface(.keydown) == Keyboard`; `Base` for custom events.
 pub fn Interface(comptime tag: Kind.Tag) type {
