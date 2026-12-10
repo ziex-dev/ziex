@@ -669,14 +669,35 @@ fn zxServerCapabilities(position_encoding: lsp.types.flat.PositionEncodingKind) 
     };
 }
 
-fn mergeCapabilities(base: lsp.types.flat.ServerCapabilities, zx: lsp.types.flat.ServerCapabilities) lsp.types.flat.ServerCapabilities {
+fn mergeCapabilities(
+    arena: std.mem.Allocator,
+    base: lsp.types.flat.ServerCapabilities,
+    zx: lsp.types.flat.ServerCapabilities,
+) error{OutOfMemory}!lsp.types.flat.ServerCapabilities {
     var merged = base;
     if (zx.positionEncoding) |enc| merged.positionEncoding = enc;
     if (zx.textDocumentSync) |sync| merged.textDocumentSync = sync;
     if (zx.hoverProvider) |hover| merged.hoverProvider = hover;
-    if (zx.completionProvider) |completion| merged.completionProvider = completion;
+    if (zx.completionProvider) |completion| {
+        if (base.completionProvider) |backing| {
+            // Keep backing options and union trigger chars so `.`/`:` still trigger.
+            var opts = backing;
+            opts.triggerCharacters = try unionStrings(arena, backing.triggerCharacters orelse &.{}, completion.triggerCharacters orelse &.{});
+            merged.completionProvider = opts;
+        } else merged.completionProvider = completion;
+    }
     if (zx.documentFormattingProvider) |fmt| merged.documentFormattingProvider = fmt;
     return merged;
+}
+
+fn unionStrings(arena: std.mem.Allocator, a: []const []const u8, b: []const []const u8) error{OutOfMemory}![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    try out.appendSlice(arena, a);
+    outer: for (b) |item| {
+        for (out.items) |existing| if (std.mem.eql(u8, existing, item)) continue :outer;
+        try out.append(arena, item);
+    }
+    return out.items;
 }
 
 // -- Lifecycle handlers --
@@ -714,7 +735,7 @@ pub fn initialize(
     ) catch {};
 
     backing_result.serverInfo = .{ .name = "ziex", .version = zx_info.version };
-    backing_result.capabilities = mergeCapabilities(backing_result.capabilities, zx_caps);
+    backing_result.capabilities = mergeCapabilities(arena, backing_result.capabilities, zx_caps) catch backing_result.capabilities;
     return backing_result;
 }
 

@@ -654,6 +654,29 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         zx_cmd.addPassthruArgs();
     }
 
+    // --- Steps: zx-lsp (module graph for ZLS, never built) --- //
+    // The app module's root is the transpiled copy, so ZLS can't reach source `.zig`
+    // files from it; root a module at each one so `@import("zx")` resolves there.
+    {
+        const lsp_root = b.createModule(.{
+            .root_source_file = b.addWriteFiles().add("zx_lsp.zig", ""),
+            .target = target,
+            .optimize = optimize,
+        });
+        var file_imports: std.ArrayList(std.Build.Module.Import) = .empty;
+        try file_imports.appendSlice(b.allocator, meta_imports.items);
+        try file_imports.append(b.allocator, .{ .name = "app", .module = app_module });
+        for (sourceZigFiles(b, opts.site_path), 0..) |path, i| {
+            lsp_root.addImport(b.fmt("src{d}", .{i}), b.createModule(.{
+                .root_source_file = path,
+                .imports = file_imports.items,
+            }));
+        }
+        const lsp_obj = b.addObject(.{ .name = "zx-lsp", .root_module = lsp_root });
+        lsp_obj.step.dependOn(&b.addFail("zx-lsp only describes modules to ZLS; it is not meant to be built").step);
+        b.step("zx-lsp", "Module graph for ZLS (not meant to be run)").dependOn(&lsp_obj.step);
+    }
+
     // --- `zx build --check`: type-check server and client without emitting binaries --- //
     // Only defined in check mode, where it replaces the default step.
     if (config.command == .check) {
@@ -958,6 +981,26 @@ fn appRun(b: *std.Build, zx_exe: ?*std.Build.Step.Compile, opts: Resolved) *std.
 /// Newline-separated route files under `site_path`, relative to it. Every route
 /// directory is a configure dependency, so the list stays current under `--watch`.
 // `worker.zig` files under the route dirs, relative to the app root (`pages/foo/worker.zig`).
+/// Every `.zig` file under `site_path`.
+fn sourceZigFiles(b: *std.Build, site_path: std.Build.LazyPath) []const std.Build.LazyPath {
+    const io = b.graph.io;
+    const owner = site_path.src_path.owner;
+    const root = site_path.src_path.sub_path;
+    var paths: std.ArrayList(std.Build.LazyPath) = .empty;
+    var dir = owner.root.openDir(io, root, .{ .iterate = true }) catch return &.{};
+    defer dir.close(io);
+    var walker = dir.walk(b.allocator) catch @panic("OOM");
+    defer walker.deinit();
+    while (walker.next(io) catch |err| std.debug.panic("unable to walk {s}: {t}", .{ root, err })) |entry| switch (entry.kind) {
+        .directory => b.dependOnDirectoryContents(owner.path(b.pathJoin(&.{ root, entry.path }))),
+        .file, .sym_link => if (std.mem.eql(u8, std.Io.Dir.path.extension(entry.basename), ".zig")) {
+            paths.append(b.allocator, owner.path(b.pathJoin(&.{ root, entry.path }))) catch @panic("OOM");
+        },
+        else => {},
+    };
+    return paths.items;
+}
+
 fn workerPaths(b: *std.Build, site_path: std.Build.LazyPath) []const []const u8 {
     const io = b.graph.io;
     const owner = site_path.src_path.owner;
