@@ -313,24 +313,65 @@ test "content type > to string" {
     try std.testing.expectEqualStrings("image/png", Response.ContentType.@"image/png".toString());
 }
 
-// --- MultiFormEntry (accessed via Request) --- //
+// --- Form --- //
 
-test "form entry > fields" {
-    const entry = Request.MultiFormEntry{
-        .key = "file",
-        .value = "binary data",
-        .filename = "photo.jpg",
-    };
-    try std.testing.expectEqualStrings("file", entry.key);
-    try std.testing.expectEqualStrings("binary data", entry.value);
-    try std.testing.expectEqualStrings("photo.jpg", entry.filename.?);
+const Form = zx.http.Form;
+const form_entries = [_][]const u8{ "name", "Ada", "age", "36", "admin", "on", "tag", "a", "tag", "b", "ratio", "x" };
+
+fn testForm(arena: std.mem.Allocator) Form {
+    return .{ .arena = arena, .source = .{ .entries = &form_entries } };
 }
 
-test "form entry > filename" {
-    const entry = Request.MultiFormEntry{
-        .key = "name",
-        .value = "John",
-        .filename = null,
-    };
-    try std.testing.expectEqual(null, entry.filename);
+test "form > get, has and getAll" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const form = testForm(arena.allocator());
+    try std.testing.expectEqualStrings("Ada", form.get("name").?);
+    try std.testing.expectEqualStrings("a", form.get("tag").?);
+    try std.testing.expect(form.has("admin"));
+    try std.testing.expect(!form.has("missing"));
+    const tags = form.getAll("tag");
+    try std.testing.expectEqual(2, tags.len);
+    try std.testing.expectEqualStrings("b", tags[1]);
+    try std.testing.expectEqual(0, form.getAll("missing").len);
+    // Uploads only come in a multipart body.
+    try std.testing.expectEqual(null, form.file("name"));
+    try std.testing.expectEqual(null, form.part("name"));
+}
+
+test "form > as" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const form = testForm(arena.allocator());
+    try std.testing.expectEqual(36, form.as("age", u32).?);
+    try std.testing.expectEqual(true, form.as("admin", bool).?);
+    try std.testing.expectEqualStrings("Ada", form.as("name", []const u8).?);
+    try std.testing.expectEqual(null, form.as("ratio", f32));
+    try std.testing.expectEqual(null, form.as("missing", u32));
+}
+
+test "form > parse" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const v = testForm(arena.allocator()).parse(struct {
+        name: []const u8,
+        age: i32,
+        admin: bool,
+        tag: []const []const u8,
+        ratio: f32,
+        nickname: ?[]const u8,
+        subscribe: bool,
+        missing: []const u8,
+        avatar: ?zx.http.File,
+    });
+    try std.testing.expectEqualStrings("Ada", v.name);
+    try std.testing.expectEqual(36, v.age);
+    try std.testing.expect(v.admin);
+    try std.testing.expectEqual(2, v.tag.len);
+    // Missing or invalid values take the zero value.
+    try std.testing.expectEqual(0, v.ratio);
+    try std.testing.expectEqual(null, v.nickname);
+    try std.testing.expect(!v.subscribe);
+    try std.testing.expectEqualStrings("", v.missing);
+    try std.testing.expectEqual(null, v.avatar);
 }

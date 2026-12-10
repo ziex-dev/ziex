@@ -174,7 +174,7 @@ pub fn handle(ep: Endpoint, ctx: anytype, server: anytype, context: anytype) !vo
 }
 
 // Validates an authorize request from anything with `get(name) ?[]const u8`,
-// e.g. `ctx.request.query` or the consent form's `ctx.request.formData()`.
+// e.g. `ctx.request.query` or the consent form's `ctx.request.form()`.
 pub fn authorization(ep: Endpoint, arena: std.mem.Allocator, params: anytype) !Authorization {
     const store = ep.store orelse return error.NotConfigured;
     if (!std.mem.eql(u8, params.get("response_type") orelse "", "code")) return error.InvalidRequest;
@@ -268,7 +268,7 @@ fn register(ep: Endpoint, ctx: anytype) !void {
 
 fn token(ep: Endpoint, ctx: anytype) !void {
     const store = ep.store.?;
-    const form = ctx.request.formData();
+    const form = ctx.request.form();
     if (!std.mem.eql(u8, form.get("grant_type") orelse "", "authorization_code"))
         return fail(ctx, .bad_request, "unsupported_grant_type", "Only authorization_code is supported");
     const code = nonEmpty(form.get("code")) orelse return fail(ctx, .bad_request, "invalid_request", "code is required");

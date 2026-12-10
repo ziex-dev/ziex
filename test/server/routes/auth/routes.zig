@@ -28,7 +28,7 @@ pub const me = struct {
 // The fake provider: code "good" buys token "tok", which reads user 42.
 pub const provider_token = struct {
     pub fn POST(route: zx.Route) !void {
-        const form = route.request.formData();
+        const form = route.request.form();
         const verifier: []const u8 = form.get("code_verifier") orelse "";
         const ok = std.mem.eql(u8, form.get("code") orelse "", "good") and
             std.mem.eql(u8, form.get("client_secret") orelse "", "secret") and

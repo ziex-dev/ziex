@@ -22,7 +22,7 @@ pub fn build(b: *std.Build) !void {
     const optimize = b.standardOptimizeOption(.{});
     const id = assetId(b, optimize);
     const log_level = b.option(std.log.Level, "log-level", "Log level: debug, info, warn, error") orelse .info;
-    const server_backend = b.option(ServerBackend, "server", "Server backend: std, auto, dusty") orelse .auto;
+    const server_backend = b.option(ServerBackend, "transport", "Server backend: std, auto, dusty") orelse .auto;
     const build_zig = b.option(bool, "build-zig", "Build zig/compiler_rt wasm from source") orelse false;
 
     const jsbinding_name = b.fmt("app.{s}.js", .{id});

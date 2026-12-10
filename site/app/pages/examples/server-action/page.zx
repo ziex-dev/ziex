@@ -106,7 +106,7 @@ pub fn serverStateUpdateHandler(_: *zx.server.Event, person: *zx.State(Person)) 
 
 // This should be a server action
 pub fn handleSubmit(ctx: zx.server.Action) void {
-    // const formdata = ctx.request.formData();
+    // const formdata = ctx.request.form();
     // const username = formdata.get("username") orelse "";
     // log.debug("server form handler username: {s}", .{username});
 
@@ -117,10 +117,7 @@ pub fn handleSubmit(ctx: zx.server.Action) void {
     log.debug("server form handler username: {s}", .{data.username});
 
     // _ = data;
-    // const mformdata = ctx.request.multiFormData();
-    // const v = mformdata.get("name: []const u8");
-    // const musername = if (mformdata.get("username")) |val| val.data else "";
-    // log.debug("server form handler musername: {s}", .{musername});
+    // const upload = ctx.request.form().file("avatar");
 }
 
 const FormData = struct {

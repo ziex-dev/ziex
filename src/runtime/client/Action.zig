@@ -39,73 +39,8 @@ fn readFormEntries(alloc: Allocator, event_ref: u32) []const []const u8 {
     return zx.util.zxon.parse([]const []const u8, alloc, ptr[0..len], .{}) catch &.{};
 }
 
-/// Parse form fields into struct `T` (same field coercion as server Action).
+/// The submitted form as `T`; see `zx.http.Form.parse`.
 pub fn form(self: Action, comptime T: type) T {
-    comptime if (@typeInfo(T) != .@"struct") @compileError("form() requires a struct type, got: " ++ @typeName(T));
-
-    var result: T = undefined;
-    const type_struct = @typeInfo(T).@"struct";
-    inline for (type_struct.field_names, type_struct.field_types) |field_name, field_type| {
-        @field(result, field_name) = parseFormField(
-            field_type,
-            self.allocator,
-            self.source.entries,
-            field_name,
-        );
-    }
-    return result;
-}
-
-fn get(entries: []const []const u8, name: []const u8) ?[]const u8 {
-    var i: usize = 0;
-    while (i + 1 < entries.len) : (i += 2) {
-        if (std.mem.eql(u8, entries[i], name)) return entries[i + 1];
-    }
-    return null;
-}
-
-fn getAll(allocator: Allocator, entries: []const []const u8, name: []const u8) []const []const u8 {
-    var count: usize = 0;
-    var i: usize = 0;
-    while (i + 1 < entries.len) : (i += 2) {
-        if (std.mem.eql(u8, entries[i], name)) count += 1;
-    }
-
-    const values = allocator.alloc([]const u8, count) catch return &.{};
-    i = 0;
-    var out: usize = 0;
-    while (i + 1 < entries.len) : (i += 2) {
-        if (!std.mem.eql(u8, entries[i], name)) continue;
-        values[out] = entries[i + 1];
-        out += 1;
-    }
-    return values;
-}
-
-// TODO: this is duplicated logic that we can later re-use by isolating to it's own thing and adding tests for it.
-fn parseFormField(
-    comptime T: type,
-    allocator: Allocator,
-    entries: []const []const u8,
-    name: []const u8,
-) T {
-    if (comptime T == []const []const u8) return getAll(allocator, entries, name);
-    return parseScalar(T, get(entries, name));
-}
-
-fn parseScalar(comptime T: type, raw: ?[]const u8) T {
-    switch (@typeInfo(T)) {
-        .optional => |opt| return parseScalar(opt.child, raw orelse return null),
-        .pointer => {
-            comptime if (T != []const u8) @compileError("form(): unsupported pointer type: " ++ @typeName(T));
-            return raw orelse "";
-        },
-        .bool => {
-            const val = raw orelse return false;
-            return std.mem.eql(u8, val, "true") or std.mem.eql(u8, val, "1") or std.mem.eql(u8, val, "on");
-        },
-        .int => return std.fmt.parseInt(T, raw orelse return 0, 10) catch 0,
-        .float => return std.fmt.parseFloat(T, raw orelse return 0) catch 0,
-        else => @compileError("form(): unsupported field type '" ++ @typeName(T) ++ "'"),
-    }
+    const fields: zx.http.Form = .{ .arena = self.allocator, .source = .{ .entries = self.source.entries } };
+    return fields.parse(T);
 }

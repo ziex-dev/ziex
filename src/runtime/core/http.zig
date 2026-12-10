@@ -4,8 +4,7 @@ pub const Transport = @import("http/Transport.zig");
 pub const Request = @import("http/Request.zig");
 pub const Response = @import("http/Response.zig");
 pub const Client = @import("http/Client.zig");
-pub const FormData = @import("http/FormData.zig");
-pub const MultiFormData = @import("http/MultiFormData.zig");
+pub const Form = @import("http/Form.zig");
 pub const File = @import("http/File.zig");
 pub const Conn = @import("http/Conn.zig");
 

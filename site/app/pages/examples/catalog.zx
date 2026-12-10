@@ -40,7 +40,7 @@ pub const realtime_and_ai = [_]SidebarProps.Section{
 
 pub const forms_and_actions = [_]SidebarProps.Section{
     .{ .title = "Forms", .href = "/examples/form", .tags = &.{ "queries", "request handler" } },
-    .{ .title = "File Upload", .href = "/examples/form/file", .tags = &.{"multiFormData"} },
+    .{ .title = "File Upload", .href = "/examples/form/file", .tags = &.{"form"} },
     .{ .title = "Validation", .href = "/examples/server-form-validation", .tags = &.{ "zx.server.Action", "zx.State", experimental.label } },
     .{ .title = "Auth", .href = "/examples/auth", .tags = &.{ "cookies", "AuthState", "formData" } },
     .{ .title = "Client Actions", .href = "/examples/client-action", .tags = &.{ "zx.client.Action", "zx.client.Event" } },

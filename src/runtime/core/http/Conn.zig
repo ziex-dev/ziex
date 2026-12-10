@@ -9,7 +9,7 @@ const Transport = @import("Transport.zig");
 const Request = @import("Request.zig");
 const Response = @import("Response.zig");
 const CookieOptions = @import("../http.zig").CookieOptions;
-const MultiFormData = @import("MultiFormData.zig");
+const Form = @import("Form.zig");
 const websocket = @import("../websocket.zig");
 const wasm_ext = @import("../../server/wasm/extern.zig");
 
@@ -183,7 +183,7 @@ fn reqFormHas(userdata: ?*anyopaque, name: []const u8) bool {
     return reqFormGet(userdata, name) != null;
 }
 
-fn reqMultiGet(userdata: ?*anyopaque, name: []const u8) ?MultiFormData.Value {
+fn reqMultiGet(userdata: ?*anyopaque, name: []const u8) ?Form.Part {
     const self = self_(userdata);
     self.multi.parse(self);
     for (self.multi.keys[0..self.multi.count], 0..) |key, i| {
@@ -196,7 +196,7 @@ fn reqMultiHas(userdata: ?*anyopaque, name: []const u8) bool {
     return reqMultiGet(userdata, name) != null;
 }
 
-fn reqMultiGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const MultiFormData.Value {
+fn reqMultiGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part {
     const self = self_(userdata);
     self.multi.parse(self);
     var cnt: usize = 0;
@@ -204,7 +204,7 @@ fn reqMultiGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Al
         if (std.mem.eql(u8, key, name)) cnt += 1;
     }
     if (cnt == 0) return null;
-    const result = allocator.alloc(MultiFormData.Value, cnt) catch return null;
+    const result = allocator.alloc(Form.Part, cnt) catch return null;
     var idx: usize = 0;
     for (self.multi.keys[0..self.multi.count], 0..) |key, i| {
         if (std.mem.eql(u8, key, name)) {
@@ -411,7 +411,7 @@ const FormCache = struct {
 
 const MultiCache = struct {
     keys: [32][]const u8 = undefined,
-    values: [32]MultiFormData.Value = undefined,
+    values: [32]Form.Part = undefined,
     count: usize = 0,
     parsed: bool = false,
 

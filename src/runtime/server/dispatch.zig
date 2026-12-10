@@ -63,24 +63,12 @@ pub fn dispatch(
 // server-rendered field (for native posts) is never updated after hydration.
 fn handlerId(request: zx.server.Request) ?[]const u8 {
     if (request.headers.get(Constants.handler_id)) |id| return id;
-    if (isMultipart(request)) {
-        if (request.multiFormData().getValue(Constants.handler_id_field)) |id| return id;
-    }
-    return request.formData().get(Constants.handler_id_field);
+    return request.form().get(Constants.handler_id_field);
 }
 
 // Forms send them as `__$states`; actions bound to other events as the JSON body.
 fn actionStates(request: zx.server.Request, arena: std.mem.Allocator) ?[]const Raw {
-    const encoded = if (isMultipart(request))
-        request.multiFormData().getValue(Constants.states_field)
-    else if (std.mem.startsWith(u8, request.headers.get("content-type") orelse "", "application/json"))
-        request.text()
-    else
-        null;
+    const json = std.mem.startsWith(u8, request.headers.get("content-type") orelse "", "application/json");
+    const encoded = if (json) request.text() else request.form().get(Constants.states_field);
     return zx.util.zxon.parse([]const Raw, arena, encoded orelse return null, .{}) catch null;
-}
-
-fn isMultipart(request: zx.server.Request) bool {
-    const content_type = request.headers.get("content-type") orelse return false;
-    return std.mem.find(u8, content_type, "multipart/form-data") != null;
 }

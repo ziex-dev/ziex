@@ -4,7 +4,7 @@ const Transport = @This();
 const std = @import("std");
 
 const CookieOptions = @import("../http.zig").CookieOptions;
-const MultiFormData = @import("MultiFormData.zig");
+const Form = @import("Form.zig");
 const WebSocketMessage = @import("../websocket.zig").Message;
 
 userdata: ?*anyopaque = null,
@@ -24,9 +24,9 @@ pub const VTable = struct {
     reqFormGet: *const fn (userdata: ?*anyopaque, name: []const u8) ?[]const u8,
     reqFormHas: *const fn (userdata: ?*anyopaque, name: []const u8) bool,
 
-    reqMultiGet: *const fn (userdata: ?*anyopaque, name: []const u8) ?MultiFormData.Value,
+    reqMultiGet: *const fn (userdata: ?*anyopaque, name: []const u8) ?Form.Part,
     reqMultiHas: *const fn (userdata: ?*anyopaque, name: []const u8) bool,
-    reqMultiGetAll: *const fn (userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const MultiFormData.Value,
+    reqMultiGetAll: *const fn (userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part,
 
     resSetStatus: *const fn (userdata: ?*anyopaque, code: u16) void,
     resGetStatus: *const fn (userdata: ?*anyopaque) u16,
@@ -77,13 +77,13 @@ pub fn reqFormGet(self: Transport, name: []const u8) ?[]const u8 {
 pub fn reqFormHas(self: Transport, name: []const u8) bool {
     return self.vtable.reqFormHas(self.userdata, name);
 }
-pub fn reqMultiGet(self: Transport, name: []const u8) ?MultiFormData.Value {
+pub fn reqMultiGet(self: Transport, name: []const u8) ?Form.Part {
     return self.vtable.reqMultiGet(self.userdata, name);
 }
 pub fn reqMultiHas(self: Transport, name: []const u8) bool {
     return self.vtable.reqMultiHas(self.userdata, name);
 }
-pub fn reqMultiGetAll(self: Transport, name: []const u8, allocator: std.mem.Allocator) ?[]const MultiFormData.Value {
+pub fn reqMultiGetAll(self: Transport, name: []const u8, allocator: std.mem.Allocator) ?[]const Form.Part {
     return self.vtable.reqMultiGetAll(self.userdata, name, allocator);
 }
 
@@ -155,10 +155,10 @@ fn failNamedStr(_: ?*anyopaque, _: []const u8) ?[]const u8 {
 fn failNamedBool(_: ?*anyopaque, _: []const u8) bool {
     return false;
 }
-fn failMultiGet(_: ?*anyopaque, _: []const u8) ?MultiFormData.Value {
+fn failMultiGet(_: ?*anyopaque, _: []const u8) ?Form.Part {
     return null;
 }
-fn failMultiGetAll(_: ?*anyopaque, _: []const u8, _: std.mem.Allocator) ?[]const MultiFormData.Value {
+fn failMultiGetAll(_: ?*anyopaque, _: []const u8, _: std.mem.Allocator) ?[]const Form.Part {
     return null;
 }
 fn failSetStatus(_: ?*anyopaque, _: u16) void {}

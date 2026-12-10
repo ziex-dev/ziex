@@ -3,7 +3,6 @@ const Action = @This();
 const std = @import("std");
 const zx = @import("../../root.zig");
 
-const File = @import("../core/http/File.zig");
 const Request = @import("../core/http/Request.zig");
 const Response = @import("../core/http/Response.zig");
 
@@ -29,54 +28,7 @@ pub fn init(action_ref: u64) Action {
     return .{ .dispatch = .{ .ref = action_ref } };
 }
 
+/// The submitted form as `T`; see `zx.http.Form.parse`.
 pub fn form(self: Action, comptime T: type) T {
-    comptime if (@typeInfo(T) != .@"struct") @compileError("form() requires a struct type, got: " ++ @typeName(T));
-
-    const content_type = self.request.headers.get("content-type") orelse "";
-    var result: T = undefined;
-    const type_struct = @typeInfo(T).@"struct";
-
-    if (std.mem.find(u8, content_type, "multipart/form-data") != null) {
-        const mfd = self.request.multiFormData();
-        inline for (type_struct.field_names, type_struct.field_types) |field_name, field_type| {
-            if (comptime field_type == File) {
-                const val = mfd.get(field_name);
-                @field(result, field_name) = if (val) |v| File.fromBytes(v.data, v.filename orelse "", "", self.arena) else File{};
-            } else if (comptime field_type == ?File) {
-                const val = mfd.get(field_name);
-                @field(result, field_name) = if (val) |v| File.fromBytes(v.data, v.filename orelse "", "", self.arena) else null;
-            } else {
-                @field(result, field_name) = parseFormField(field_type, mfd.getValue(field_name), self.arena);
-            }
-        }
-    } else {
-        const fd = self.request.formData();
-        inline for (type_struct.field_names, type_struct.field_types) |field_name, field_type| {
-            if (comptime field_type == File or field_type == ?File) {
-                @field(result, field_name) = if (comptime field_type == File) File{} else null;
-            } else {
-                @field(result, field_name) = parseFormField(field_type, fd.get(field_name), self.arena);
-            }
-        }
-    }
-
-    return result;
-}
-
-fn parseFormField(comptime T: type, raw: ?[]const u8, allocator: Allocator) T {
-    _ = allocator;
-    switch (@typeInfo(T)) {
-        .optional => |opt| return parseFormField(opt.child, raw orelse return null, undefined),
-        .pointer => {
-            comptime if (T != []const u8) @compileError("form(): unsupported pointer type: " ++ @typeName(T));
-            return raw orelse "";
-        },
-        .bool => {
-            const val = raw orelse return false;
-            return std.mem.eql(u8, val, "true") or std.mem.eql(u8, val, "1") or std.mem.eql(u8, val, "on");
-        },
-        .int => return std.fmt.parseInt(T, raw orelse return 0, 10) catch 0,
-        .float => return std.fmt.parseFloat(T, raw orelse return 0) catch 0,
-        else => @compileError("form(): unsupported field type '" ++ @typeName(T) ++ "'"),
-    }
+    return self.request.form().parse(T);
 }

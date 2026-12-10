@@ -37,7 +37,7 @@ pub fn Page(page: zx.Page, _: void, state: AuthState) zx.Component {
 fn handleAction(page: zx.Page) void {
     if (page.request.method != .POST) return;
 
-    const fd = page.request.formData();
+    const fd = page.request.form();
     const action = fd.get("action") orelse return;
 
     if (std.mem.eql(u8, action, "Login")) {

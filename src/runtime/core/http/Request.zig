@@ -4,11 +4,8 @@ const std = @import("std");
 const http = @import("../http.zig");
 const Transport = @import("Transport.zig");
 const Telemetry = @import("../Telemetry.zig");
-const FormDataModule = @import("FormData.zig");
-const MultiFormDataModule = @import("MultiFormData.zig");
+const Form = @import("Form.zig");
 
-pub const FormData = FormDataModule;
-pub const MultiFormData = MultiFormDataModule;
 pub const Method = http.Method;
 pub const Version = http.Version;
 pub const Header = http.Header;
@@ -86,16 +83,17 @@ pub fn json(self: *const Request, comptime T: type, opts: std.json.ParseOptions)
     return parsed.value;
 }
 
-/// Returns the URL-encoded form data of the request body.
+/// The submitted form, URL-encoded or multipart as its `Content-Type` says.
+/// `form.parse(T)` decodes it into a struct.
 ///
 /// MDN: [Request.formData](https://developer.mozilla.org/en-US/docs/Web/API/Request/formData)
-pub fn formData(self: *const Request) FormDataModule {
-    return .{ .transport = self.transport };
-}
-
-/// Returns the multipart form data of the request body.
-pub fn multiFormData(self: *const Request) MultiFormDataModule {
-    return .{ .transport = self.transport };
+pub fn form(self: *const Request) Form {
+    const content_type = self.headers.get("content-type") orelse "";
+    const multipart = std.mem.find(u8, content_type, "multipart/form-data") != null;
+    return .{
+        .arena = self.arena,
+        .source = if (multipart) .{ .multipart = self.transport } else .{ .urlencoded = self.transport },
+    };
 }
 
 /// The URLSearchParams interface defines utility methods to work with the query string of a URL.
@@ -240,11 +238,4 @@ pub const Cookies = struct {
         }
         return null;
     }
-};
-
-/// Entry type for multipart form data (includes optional filename).
-pub const MultiFormEntry = struct {
-    key: []const u8,
-    value: []const u8,
-    filename: ?[]const u8,
 };

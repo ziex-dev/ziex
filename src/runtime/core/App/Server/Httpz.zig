@@ -13,7 +13,6 @@ const Transport = @import("../../http/Transport.zig");
 const Request = @import("../../http/Request.zig");
 const Response = @import("../../http/Response.zig");
 const CookieOptions = @import("../../http.zig").CookieOptions;
-const MultiFormData = @import("../../http/MultiFormData.zig");
 const core_handler = @import("../Router/Handler.zig");
 const routing = @import("../Router/routing.zig");
 const rndr = @import("../../../server/render.zig");
@@ -241,7 +240,7 @@ pub const Exchange = struct {
         return false;
     }
 
-    fn reqMultiGet(userdata: ?*anyopaque, name: []const u8) ?MultiFormData.Value {
+    fn reqMultiGet(userdata: ?*anyopaque, name: []const u8) ?zx.http.Form.Part {
         if (ctx(userdata).req.multiFormData()) |mfd| {
             if (mfd.get(name)) |entry| {
                 return .{ .data = entry.value, .filename = entry.filename };
@@ -257,10 +256,10 @@ pub const Exchange = struct {
         return false;
     }
 
-    fn reqMultiGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const MultiFormData.Value {
+    fn reqMultiGetAll(userdata: ?*anyopaque, name: []const u8, allocator: std.mem.Allocator) ?[]const zx.http.Form.Part {
         const mfd = ctx(userdata).req.multiFormData() catch return null;
         if (mfd.get(name)) |entry| {
-            const result = allocator.alloc(MultiFormData.Value, 1) catch return null;
+            const result = allocator.alloc(zx.http.Form.Part, 1) catch return null;
             result[0] = .{ .data = entry.value, .filename = entry.filename };
             return result;
         }

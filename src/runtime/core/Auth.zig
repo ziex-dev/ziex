@@ -211,7 +211,7 @@ pub fn handle(auth: Auth, ctx: anytype) !void {
             jsonRedirect(ctx, try withQuery(arena, account_page, "ok=passkey_added"));
         },
         .@"passkey/remove" => {
-            auth.removePasskey(arena, ctx.request.formData().get("credential_id") orelse "") catch |err|
+            auth.removePasskey(arena, ctx.request.form().get("credential_id") orelse "") catch |err|
                 return redirect(ctx, try auth.failure(arena, account_page, err));
             redirect(ctx, try withQuery(arena, account_page, "ok=passkey_removed"));
         },

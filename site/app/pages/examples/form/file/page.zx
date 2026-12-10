@@ -1,9 +1,9 @@
 pub fn Page(page: zx.Page) zx.Component {
     const allocator = page.arena;
-    const formdata = page.request.multiFormData();
+    const form = page.request.form();
 
-    const name = if (formdata.get("name")) |nd| nd.data else null;
-    const picture = formdata.get("picture");
+    const name = form.get("name");
+    const picture = form.part("picture");
     const pic_file = if (picture) |pd| pd.filename else null;
     const pic_too_large = if (picture) |pd| pd.data.len > max_file_bytes else false;
     const pic_src = if (pic_too_large) null else formatImageSrc(page);
@@ -26,8 +26,7 @@ pub fn Page(page: zx.Page) zx.Component {
 }
 
 fn formatImageSrc(page: zx.Page) ?[]const u8 {
-    const formdata = page.request.multiFormData();
-    const picture = formdata.get("picture");
+    const picture = page.request.form().part("picture");
     const pic_data = if (picture) |p| p.data else null;
     const pic_file = if (picture) |p| p.filename else null;
 
