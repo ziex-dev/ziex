@@ -19,7 +19,7 @@ pub fn Page(page: zx.Page) !zx.Component {
 
     page.io.sleep(.fromMilliseconds(5), .awake) catch {};
 
-    const trace_id: []const u8 = if (page.trace.parent) |p| try page.fmt("{s}", .{&std.fmt.bytesToHex(p.trace_id, .lower)}) else "(not recorded)";
+    const trace_id: []const u8 = if (page.trace.parent) |p| try page.arena.print("{s}", .{&std.fmt.bytesToHex(p.trace_id, .lower)}) else "(not recorded)";
 
     return (
         <main @allocator={page.arena} class="example-page">

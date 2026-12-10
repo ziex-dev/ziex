@@ -17,7 +17,7 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
 }
 
 fn trySourceUrl(layout: zx.Layout) []const u8 {
-    return layout.fmt("{s}/tree/main/site/app/pages{s}", .{
+    return layout.arena.print("{s}/tree/main/site/app/pages{s}", .{
         zx.info.repository,
         layout.request.pathname,
     }) catch zx.info.repository;

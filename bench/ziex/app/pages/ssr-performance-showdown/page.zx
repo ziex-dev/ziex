@@ -54,7 +54,7 @@ pub fn Page(page: zx.Page) zx.Component {
             <div id="root">
                 <div id="wrapper">
                     {for (tiles.items) |tile| (
-                        <div class="tile" style={page.fmt("left: {d:.2}px; top: {d:.2}px", .{tile.x, tile.y}) catch ""}></div>
+                        <div class="tile" style={page.arena.print("left: {d:.2}px; top: {d:.2}px", .{tile.x, tile.y}) catch ""}></div>
                     )}
                 </div>
             </div>

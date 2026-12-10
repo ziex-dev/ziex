@@ -2,7 +2,7 @@ pub fn Page(page: zx.Page) !zx.Component {
     const meta: Meta = .{ .source = "server", .version = 1 };
 
     const visits = (page.request.cookies.as("visits", i32) orelse 0) +| 1;
-    page.response.cookies.set("visits", try page.fmt("{d}", .{visits}), .{ .path = "/examples/hydration" });
+    page.response.cookies.set("visits", try page.arena.print("{d}", .{visits}), .{ .path = "/examples/hydration" });
 
     return (
         <main @allocator={page.arena} class="example-page">

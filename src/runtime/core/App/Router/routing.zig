@@ -1,13 +1,15 @@
 const std = @import("std");
+const zx = @import("../../../../root.zig");
+
 const Request = @import("../../http/Request.zig");
 const Response = @import("../../http/Response.zig");
-const websocket = @import("../../websocket.zig");
-const Socket = websocket.Socket;
 const Client = @import("../../http/Client.zig");
-const zx = @import("../../../../root.zig");
 const Telemetry = @import("../../Telemetry.zig");
 const bake = @import("../../bake.zig");
+const websocket = @import("../../websocket.zig");
 const route_options = @import("options.zig");
+
+const Socket = websocket.Socket;
 
 // The request's trace, or a new one on `zx.telemetry` outside a server request.
 fn traceOf(request: Request, io: std.Io) Telemetry.Trace {
@@ -88,10 +90,6 @@ fn Base(comptime kind: Kind) type {
                 .trace = traceOf(request, io),
                 .data = RequestStore.init(request.arena),
             };
-        }
-
-        pub fn fmt(self: Self, comptime format: []const u8, args: anytype) ![]u8 {
-            return self.arena.print(format, args);
         }
 
         pub const fetch = Fetch(Self).fetch;
@@ -195,10 +193,6 @@ pub const Route = struct {
         };
     }
 
-    pub fn fmt(self: Self, comptime format: []const u8, args: anytype) ![]u8 {
-        return self.arena.print(format, args);
-    }
-
     pub const fetch = Fetch(Self).fetch;
     pub const fetchThen = Fetch(Self).fetchThen;
 };
@@ -220,10 +214,6 @@ pub fn SocketMessage(comptime DataType: type) type {
         io: std.Io,
 
         const Self = @This();
-
-        pub fn fmt(self: Self, comptime format: []const u8, args: anytype) ![]u8 {
-            return self.arena.print(format, args);
-        }
     };
 }
 
@@ -242,10 +232,6 @@ pub fn SocketOpen(comptime DataType: type) type {
         io: std.Io,
 
         const Self = @This();
-
-        pub fn fmt(self: Self, comptime format: []const u8, args: anytype) ![]u8 {
-            return self.arena.print(format, args);
-        }
     };
 }
 
@@ -264,10 +250,6 @@ pub fn SocketClose(comptime DataType: type) type {
         io: std.Io,
 
         const Self = @This();
-
-        pub fn fmt(self: Self, comptime format: []const u8, args: anytype) ![]u8 {
-            return self.arena.print(format, args);
-        }
     };
 }
 

@@ -8,7 +8,7 @@ pub fn Socket(ctx: zx.SocketMessage(void)) !void {
     while (count < 10) : (count += 1) {
         ctx.io.sleep(.fromMilliseconds(1000), .awake) catch {};
         try ctx.socket.send(.{
-            .text = try ctx.fmt("You said: {s}, count {d}", .{
+            .text = try ctx.arena.print("You said: {s}, count {d}", .{
                 ctx.message.bytes(),
                 count,
             }),

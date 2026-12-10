@@ -18,7 +18,7 @@ pub fn SocketOpen(ctx: zx.SocketOpen(SocketData)) !void {
     ctx.socket.configure(.{ .publish_to_self = true });
     ctx.socket.subscribe(chat_topic);
 
-    _ = ctx.socket.publish(chat_topic, try ctx.fmt(
+    _ = ctx.socket.publish(chat_topic, try ctx.arena.print(
         "system: {s} joined the chat",
         .{ctx.data.username()},
     ));
@@ -34,14 +34,14 @@ pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
             ""
         else
             raw["typing:1:".len..];
-        _ = ctx.socket.publish(chat_topic, try ctx.fmt(
+        _ = ctx.socket.publish(chat_topic, try ctx.arena.print(
             "typing:{s}:{s}",
             .{ ctx.data.username(), draft },
         ));
         return;
     }
 
-    const formatted = try ctx.fmt(
+    const formatted = try ctx.arena.print(
         "{s}: {s}",
         .{ ctx.data.username(), raw },
     );
@@ -50,7 +50,7 @@ pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
 }
 
 pub fn SocketClose(ctx: zx.SocketClose(SocketData)) void {
-    const msg = ctx.fmt(
+    const msg = ctx.arena.print(
         "system: {s} left the chat",
         .{ctx.data.username()},
     ) catch return;

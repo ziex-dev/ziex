@@ -123,7 +123,7 @@ fn siteOrigin(layout: zx.Layout) []const u8 {
     if (@import("builtin").optimize == .debug) {
         if (layout.request.headers.get("host")) |host| {
             if (host.len > 0) {
-                return layout.fmt("http://{s}", .{host}) catch domain;
+                return layout.arena.print("http://{s}", .{host}) catch domain;
             }
         }
         if (originFromUrl(layout.request.url)) |origin| return origin;
@@ -155,7 +155,7 @@ fn getOgImageUrl(layout: zx.Layout) []const u8 {
     else
         "home";
 
-    return layout.fmt("{s}/og/{s}.png", .{ origin, og_name }) catch "https://ziex.dev/og/home.png";
+    return layout.arena.print("{s}/og/{s}.png", .{ origin, og_name }) catch "https://ziex.dev/og/home.png";
 }
 
 pub const options = zx.Layout.Options{ .navigation = .{ .speculative = .{} } };

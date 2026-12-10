@@ -11,7 +11,7 @@ pub fn GET(route: zx.Route) !void {
 
 /// Called for each message received from the client
 pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
-    try ctx.socket.send(.{ .text = try ctx.fmt(
+    try ctx.socket.send(.{ .text = try ctx.arena.print(
         "Echo: {s} (user_id: {d}, type: {s})",
         .{ ctx.message.bytes(), ctx.data.user_id, @tagName(ctx.message) },
     ) });
@@ -19,7 +19,7 @@ pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
 
 /// Optional: Called once when the WebSocket connection opens
 pub fn SocketOpen(ctx: zx.SocketOpen(SocketData)) !void {
-    try ctx.socket.send(.{ .text = try ctx.fmt(
+    try ctx.socket.send(.{ .text = try ctx.arena.print(
         "Welcome! user_id: {d}",
         .{ctx.data.user_id},
     ) });

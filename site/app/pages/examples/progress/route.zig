@@ -16,7 +16,7 @@ pub fn POST(route: zx.Route) !void {
     }
 
     const completed = progress >= 100;
-    const value = route.fmt("{d}", .{progress}) catch "0";
+    const value = route.arena.print("{d}", .{progress}) catch "0";
     route.response.cookies.set("progress", value, .{
         .path = "/",
     });

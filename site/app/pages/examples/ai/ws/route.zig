@@ -77,7 +77,7 @@ fn handleImage(ctx: zx.SocketMessage(void), prompt_raw: []const u8, api_key: ?[]
 }
 
 fn sendError(ctx: zx.SocketMessage(void), err: anyerror) !void {
-    try ctx.socket.send(.{ .text = try ctx.fmt("error:{s}", .{@errorName(err)}) });
+    try ctx.socket.send(.{ .text = try ctx.arena.print("error:{s}", .{@errorName(err)}) });
 }
 
 const Request = struct {

@@ -1,9 +1,9 @@
 pub fn Page(page: zx.Page) zx.Component {
     const allocator = page.arena;
     const slug = page.request.params.get("slug") orelse "unknown";
-    const page_title = page.fmt("Post: {s}", .{slug}) catch "Post";
+    const page_title = page.arena.print("Post: {s}", .{slug}) catch "Post";
     page.data.set("title", page_title);
-    page.data.set("description", page.fmt("Statically generated post page for slug: {s}", .{slug}) catch "Post page");
+    page.data.set("description", page.arena.print("Statically generated post page for slug: {s}", .{slug}) catch "Post page");
 
     return (
         <div @{allocator}>

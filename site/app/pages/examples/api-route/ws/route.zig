@@ -8,7 +8,7 @@ pub fn GET(route: zx.Route) !void {
 pub fn Socket(ctx: zx.SocketMessage(void)) !void {
     // Echo back the received message
     try ctx.socket.send(.{
-        .text = try ctx.fmt("You said: {s}", .{ctx.message.bytes()}),
+        .text = try ctx.arena.print("You said: {s}", .{ctx.message.bytes()}),
     });
 }
 

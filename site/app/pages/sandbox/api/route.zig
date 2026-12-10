@@ -33,7 +33,7 @@ pub fn SocketOpen(ctx: zx.SocketOpen(SocketData)) !void {
 pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
     var buf: [4096]u8 = undefined;
     const out = std.mem.print(&buf, "{s}: {s}", .{ ctx.data.name, ctx.message.bytes() }) catch {
-        const allocated = try ctx.fmt("{s}: {s}", .{ ctx.data.name, ctx.message.bytes() });
+        const allocated = try ctx.arena.print("{s}: {s}", .{ ctx.data.name, ctx.message.bytes() });
         _ = ctx.socket.publish(room_topic, allocated);
         return;
     };
