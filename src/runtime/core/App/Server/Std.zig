@@ -118,9 +118,12 @@ pub fn Backend(comptime H: type) type {
                 }
             }
 
-            try self.startWorkers();
+            const work = try self.startWorkers();
             defer self.shutdownWorkers();
+            if (work) self.workerMain() else self.acceptConnections();
+        }
 
+        fn acceptConnections(self: *Self) void {
             const tcp = &self.tcp.?;
             while (!self.shutting_down.load(.acquire)) {
                 const stream = tcp.accept(self.io) catch continue;
@@ -167,7 +170,9 @@ pub fn Backend(comptime H: type) type {
             conn.destroy(self.allocator, self.io);
         }
 
-        fn startWorkers(self: *Self) !void {
+        // True when the caller is to run a worker: its stack is the one the app sizes
+        // itself, so it takes the heaviest task and the rest can run on small stacks.
+        fn startWorkers(self: *Self) !bool {
             try self.connections.init(self.allocator, .{
                 .max = @min(self.config.server.workers.max_conn, Connections.max_slots),
                 .max_websockets = self.config.server.websocket.max_connections orelse 64,
@@ -182,17 +187,20 @@ pub fn Backend(comptime H: type) type {
 
             self.workers = .init;
             var spawned: u32 = 0;
-            while (spawned < self.worker_count) : (spawned += 1) {
+            while (spawned + 1 < self.worker_count) : (spawned += 1) {
                 self.workers.concurrent(self.io, workerMain, .{self}) catch break;
             }
-            self.serve_inline = spawned == 0;
             // Set before any connection is accepted; without the reader, workers keep their connections.
-            self.connections.running = !self.serve_inline;
-            if (self.connections.running) {
-                self.workers.concurrent(self.io, readConnections, .{self}) catch {
-                    self.connections.running = false;
-                };
-            }
+            self.connections.running = true;
+            self.workers.concurrent(self.io, readConnections, .{self}) catch {
+                self.connections.running = false;
+            };
+            if (self.workers.concurrent(self.io, acceptConnections, .{self})) |_| return true else |_| {}
+
+            // No task to accept on: the caller accepts, and serves too if no worker started.
+            self.serve_inline = spawned == 0;
+            if (self.serve_inline) self.connections.running = false;
+            return false;
         }
 
         fn shutdownWorkers(self: *Self) void {
@@ -477,15 +485,29 @@ pub fn Backend(comptime H: type) type {
                 try body.end();
             }
 
-            fn static(ptr: *anyopaque, pathname: []const u8) anyerror!bool {
+            fn static(ptr: *anyopaque, pathname: []const u8, accept_encoding: []const u8) anyerror!bool {
                 const ctx = of(ptr);
                 const staticdir = ctx.server.config.staticdir orelse Pipeline.defaults.staticdir;
-                const data = try Pipeline.web.staticFile(ctx.server.io, ctx.arena, staticdir, pathname) orelse return false;
-                const headers = [_]std.http.Header{
-                    .{ .name = "Server", .value = token },
-                    .{ .name = "Content-Type", .value = Pipeline.web.mime(pathname) },
-                };
-                try ctx.request.respond(data, .{ .status = .ok, .extra_headers = &headers });
+                const file = try Pipeline.Static.find(ctx.server.io, ctx.arena, staticdir, pathname, accept_encoding) orelse return false;
+                var headers: [5]std.http.Header = undefined;
+                var n: usize = 0;
+                headers[n] = .{ .name = "Server", .value = token };
+                n += 1;
+                headers[n] = .{ .name = "Content-Type", .value = Pipeline.web.mime(pathname) };
+                n += 1;
+                if (file.gzip) {
+                    headers[n] = .{ .name = "Content-Encoding", .value = "gzip" };
+                    n += 1;
+                }
+                if (file.varies) {
+                    headers[n] = .{ .name = "Vary", .value = "Accept-Encoding" };
+                    n += 1;
+                }
+                if (file.immutable) {
+                    headers[n] = .{ .name = "Cache-Control", .value = Pipeline.Static.cache_forever };
+                    n += 1;
+                }
+                try ctx.request.respond(file.data, .{ .status = .ok, .extra_headers = headers[0..n] });
                 return true;
             }
 

@@ -54,6 +54,9 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.B
     zx_mod.addImport("manifest", b.createModule(.{
         .root_source_file = opts.manifest,
     }));
+    zx_mod.addImport("zx_static", b.createModule(.{
+        .root_source_file = b.addWriteFiles().add("static.zig", @import("static.zig").stub(false)),
+    }));
 
     return app_mod;
 }

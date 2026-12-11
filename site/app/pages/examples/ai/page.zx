@@ -134,10 +134,10 @@ fn saveHistory() void {
         kept.append(zx.allocator, m) catch return;
     }
     const items = kept.items[kept.items.len -| max_history..];
-    aiKv().putAs(history_key, items, .{}) catch {
+    aiKv().putAs(zx.allocator, history_key, items, .{}) catch {
         // Images can exceed browser storage quota; keep the text.
         for (items) |*m| m.image_src = null;
-        aiKv().putAs(history_key, items, .{}) catch {};
+        aiKv().putAs(zx.allocator, history_key, items, .{}) catch {};
     };
 }
 
@@ -152,7 +152,7 @@ fn saveClientKey(_: zx.client.Event) void {
     if (key.len == 0) return;
 
     const owned = zx.allocator.dupe(u8, key) catch return;
-    aiKv().putAs(key_store, owned, .{}) catch {
+    aiKv().putAs(zx.allocator, key_store, owned, .{}) catch {
         appendClient(messages_state orelse return, .{ .kind = .system, .text = "Could not save API key in browser storage" });
         return;
     };

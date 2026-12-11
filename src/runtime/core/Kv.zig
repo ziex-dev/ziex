@@ -107,8 +107,8 @@ pub fn put(self: Kv, key: []const u8, value: []const u8, opts: PutOptions) !void
     return self.vtable.put(self.userdata, self.namespace, key, value, opts);
 }
 
-pub fn putAs(self: Kv, key: []const u8, value: anytype, opts: PutOptions) !void {
-    var writer = std.Io.Writer.Allocating.init(zx.allocator);
+pub fn putAs(self: Kv, allocator: std.mem.Allocator, key: []const u8, value: anytype, opts: PutOptions) !void {
+    var writer = std.Io.Writer.Allocating.init(allocator);
     defer writer.deinit();
     try encodeTyped(&writer.writer, value);
     return self.vtable.put(self.userdata, self.namespace, key, writer.written(), opts);

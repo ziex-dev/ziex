@@ -19,6 +19,7 @@ pub const Conn = zx.http.Conn;
 pub const Component = zx.Component;
 pub const HeaderEntry = Conn.HeaderEntry;
 pub const PubSub = @import("PubSub.zig");
+pub const Static = @import("Static.zig");
 pub const Socket = zx.websocket.Socket;
 pub const RouteHandlers = server_meta.ServerApp.RouteHandlers;
 pub const Meta = server_meta.ServerApp;
@@ -93,7 +94,7 @@ pub const Transport = struct {
         shell: []const u8,
         async_components: []render.AsyncComponent,
     ) anyerror!void,
-    static: *const fn (ptr: *anyopaque, pathname: []const u8) anyerror!bool,
+    static: *const fn (ptr: *anyopaque, pathname: []const u8, accept_encoding: []const u8) anyerror!bool,
     /// Run WebSocket handshake + open/message/close. Null → bad request on upgrade.
     upgrade: ?*const fn (
         ptr: *anyopaque,
@@ -242,7 +243,7 @@ fn runOutcome(
         },
 
         .not_found => |nf| {
-            if (try transport.static(transport.ptr, pathname)) {
+            if (try transport.static(transport.ptr, pathname, http.reqHeaderGet("Accept-Encoding") orelse "")) {
                 backend.status = 200;
                 return .{};
             }
@@ -499,20 +500,9 @@ pub const web = struct {
         if (std.mem.eql(u8, ext, ".svg")) return "image/svg+xml";
         if (std.mem.eql(u8, ext, ".json")) return "application/json";
         if (std.mem.eql(u8, ext, ".wasm")) return "application/wasm";
+        if (std.mem.eql(u8, ext, ".ico")) return "image/x-icon";
         if (std.mem.eql(u8, ext, ".woff2")) return "font/woff2";
         return "application/octet-stream";
-    }
-
-    pub fn staticFile(
-        io: std.Io,
-        arena: std.mem.Allocator,
-        staticdir: []const u8,
-        pathname: []const u8,
-    ) !?[]const u8 {
-        const rel = if (pathname.len > 0 and pathname[0] == '/') pathname[1..] else pathname;
-        if (rel.len == 0) return null;
-        const file_path = std.Io.Dir.path.join(arena, &.{ staticdir, rel }) catch return null;
-        return std.Io.Dir.cwd().readFileAlloc(io, file_path, arena, .unlimited) catch null;
     }
 };
 

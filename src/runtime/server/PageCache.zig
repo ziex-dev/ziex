@@ -374,7 +374,7 @@ fn kvPut(userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerro
     const state = kvState(userdata);
     defer value.deinit(state.allocator);
     const expires_at: u64 = if (ttl == 0) 0 else unixNow(state.io) + ttl;
-    try state.kv.putAs(key, KvStored{
+    try state.kv.putAs(state.allocator, key, KvStored{
         .body = value.body,
         .etag = value.etag,
         .content_type = value.content_type,

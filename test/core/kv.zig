@@ -138,7 +138,7 @@ test "typed roundtrip" {
 
     defer kv.delete(key) catch {};
 
-    try kv.putAs(key, User{
+    try kv.putAs(std.testing.allocator, key, User{
         .id = 42,
         .name = "nurul",
         .active = true,
@@ -158,7 +158,7 @@ test "as returns invalid type on schema mismatch" {
 
     defer kv.delete(key) catch {};
 
-    try kv.putAs(key, User{
+    try kv.putAs(std.testing.allocator, key, User{
         .id = 7,
         .name = "mismatch",
         .active = false,
@@ -177,7 +177,7 @@ test "scoped typed roundtrip" {
 
     defer scoped.delete(key) catch {};
 
-    try scoped.putAs(key, User{
+    try scoped.putAs(std.testing.allocator, key, User{
         .id = 99,
         .name = "scoped-user",
         .active = true,

@@ -3,6 +3,7 @@ const html_util = @import("../util/html.zig");
 const build_zig = @import("../../build.zig");
 const CliConstant = @import("../cli/shared/constant.zig");
 const WorkerName = @import("../runtime/core/Worker/name.zig");
+const static_tool = @import("static.zig");
 pub const Options = @import("init/Options.zig");
 pub const Config = @import("init/Config.zig");
 
@@ -737,6 +738,8 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         bundle_cmd.addPassthruArgs();
     }
 
+    addStatic(b, zx_dep, exe, zx_module, if (options.app) |app| app.static else .{});
+
     return .{
         .build = b,
         .zx_module = zx_module,
@@ -754,6 +757,75 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         .clients = clients,
         .platforms = platforms.items,
     };
+}
+
+// Gives the server `zx_static`: the static dir built in, or a stub saying whether
+// `name.gz` files sit beside it. The tool reads what the static installs read, so it
+// reruns only when one of those files changes.
+fn addStatic(
+    b: *std.Build,
+    zx_dep: *std.Build.Dependency,
+    exe: *std.Build.Step.Compile,
+    zx_module: *std.Build.Module,
+    o: Options.AppOptions.Static,
+) void {
+    const stub = b.addWriteFiles();
+    if (!o.embed and o.compress == null) {
+        zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = stub.add("static.zig", static_tool.stub(false)) }));
+        return;
+    }
+    const tool = b.addExecutable(.{ .name = "zx-static", .root_module = b.createModule(.{
+        .root_source_file = zx_dep.path("src/build/static.zig"),
+        .target = b.graph.host,
+        .optimize = .ReleaseFast,
+    }) });
+    const run = b.addRunArtifact(tool);
+    run.setName("zx-static");
+    if (o.compress != null) run.addArg("--gzip");
+    if (o.embed) run.addArg("--embed");
+    const out = run.addOutputDirectoryArg("static");
+    for ([_][]const *std.Build.Step{ b.getInstallStep().dependencies.items, exe.step.dependencies.items }) |deps| {
+        for (deps) |step| if (step.cast(std.Build.Step.InstallDir)) |install| addStaticInput(b, run, install);
+    }
+    if (o.embed) {
+        zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = out.path(b, "static.zig") }));
+    } else {
+        zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = stub.add("static.zig", static_tool.stub(true)) }));
+        const install = b.addInstallDirectory(.{ .source_dir = out, .install_dir = .prefix, .install_subdir = "static" });
+        install.step.name = "install static .gz";
+        b.getInstallStep().dependOn(&install.step);
+    }
+}
+
+// What `install` puts under static/, by path within it. A generated dir's path changes
+// with its contents; a source dir's files are passed one by one, so each is hashed.
+fn addStaticInput(b: *std.Build, run: *std.Build.Step.Run, install: *std.Build.Step.InstallDir) void {
+    const base = switch (install.options.install_dir) {
+        .custom => |c| c,
+        .prefix => "",
+        else => return,
+    };
+    const full = std.Io.Dir.path.join(b.allocator, &.{ base, install.options.install_subdir }) catch @panic("OOM");
+    if (!std.mem.startsWith(u8, full, "static")) return;
+    const dest = std.mem.trimStart(u8, full["static".len..], "/");
+    const src = install.options.source_dir;
+    const sp = switch (src) {
+        .src_path => |sp| sp,
+        else => {
+            run.addArgs(&.{ "--dir", dest });
+            run.addDirectoryArg(src);
+            return;
+        },
+    };
+    var dir = sp.owner.root.openDir(b.graph.io, sp.sub_path, .{ .iterate = true }) catch return;
+    defer dir.close(b.graph.io);
+    var walker = dir.walk(b.allocator) catch @panic("OOM");
+    defer walker.deinit();
+    while (walker.next(b.graph.io) catch null) |entry| {
+        if (entry.kind != .file) continue;
+        run.addArgs(&.{ "--file", b.fmt("{s}/{s}", .{ dest, entry.path }) });
+        run.addFileArg(src.path(b, entry.path));
+    }
 }
 
 /// Registers `.zx` component modules with the client so their client components hydrate.
@@ -964,7 +1036,21 @@ fn cliRun(b: *std.Build, zx_exe: ?*std.Build.Step.Compile, opts: Resolved) *std.
     const run = appRun(b, zx_exe, opts);
     run.setEnvironmentVariable("ZIEX_MODULE_PATH", opts.zx_module_path);
     run.setEnvironmentVariable("ZIEX_ZIG_PATH", opts.zig_path);
+    sortEnv(run);
     return run;
+}
+
+// A step that sets a variable copies the whole environment, and the cache hashes it in
+// order; that order can change between runs (asdf's shim re-exports), missing every time.
+fn sortEnv(run: *std.Build.Step.Run) void {
+    const map = &run.getEnvMap().array_hash_map;
+    const ByName = struct {
+        keys: []const []const u8,
+        pub fn lessThan(ctx: @This(), a: usize, b: usize) bool {
+            return std.mem.lessThan(u8, ctx.keys[a], ctx.keys[b]);
+        }
+    };
+    map.sort(ByName{ .keys = map.keys() });
 }
 
 // Sets no env: a step's env map is frozen at configure time and replaces the

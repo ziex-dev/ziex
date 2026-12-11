@@ -307,7 +307,6 @@ pub const Exchange = struct {
         try ctx(userdata).res.chunk(data);
     }
 
-
     fn resSetCookie(userdata: ?*anyopaque, name: []const u8, value: []const u8, opts: CookieOptions) anyerror!void {
         const res = ctx(userdata).res;
         const httpz_opts: httpz.response.CookieOpts = .{
@@ -1016,17 +1015,15 @@ fn Handler(comptime Ctx: type) type {
 
         pub fn static(self: *Self, req: *httpz.Request, res: *httpz.Response) !void {
             const staticdir = self.config.staticdir orelse Pipeline.defaults.staticdir;
-            const assets_path = try std.Io.Dir.path.join(res.arena, &.{ staticdir, req.url.path });
+            const file = Pipeline.Static.find(self.io, res.arena, staticdir, req.url.path, req.header("accept-encoding") orelse "") catch |err| {
+                return self.uncaughtError(req, res, err);
+            } orelse return self.notFound(req, res);
 
-            const body = std.Io.Dir.cwd().readFileAlloc(self.io, assets_path, res.arena, .unlimited) catch |err| {
-                switch (err) {
-                    error.FileNotFound => return self.notFound(req, res),
-                    else => return self.uncaughtError(req, res, err),
-                }
-            };
-
-            res.body = body;
+            res.body = file.data;
             res.content_type = httpz.ContentType.forFile(req.url.path);
+            if (file.gzip) res.header("Content-Encoding", "gzip");
+            if (file.varies) res.header("Vary", "Accept-Encoding");
+            if (file.immutable) res.header("Cache-Control", Pipeline.Static.cache_forever);
         }
 
         /// Context passed when upgrading to WebSocket

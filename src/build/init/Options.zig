@@ -102,6 +102,17 @@ pub const AppOptions = struct {
         transport: Transport = .auto,
     };
 
+    pub const Static = struct {
+        /// Builds the static files into the server, for targets without a file system.
+        /// Sent straight from the binary, without a copy.
+        embed: bool = false,
+        /// Compresses static files at build time, for clients that accept it: `name.gz`
+        /// beside each file on disk, or the embedded copy when `embed` is set.
+        compress: ?Compression = null,
+
+        pub const Compression = enum { gzip };
+    };
+
     pub const FeatureOptions = struct {
         /// Embedded SQLite database, exposed at runtime as `zx.db`.
         pub const SqliteOptions = struct {
@@ -257,6 +268,9 @@ pub const AppOptions = struct {
 
     /// HTTP server backend configuration.
     server: Server = .{},
+
+    /// How the server sends the static dir (`public/`, `assets/` and the client build).
+    static: Static = .{},
 
     /// Features that can be optionally enabled
     features: FeatureOptions = .default,

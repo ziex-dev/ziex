@@ -138,7 +138,7 @@ fn saveHistory(all: []const chat.Message) void {
     }
     const items = kept.items;
     const start = items.len -| max_history;
-    chatKv().putAs(history_key, items[start..], .{}) catch {};
+    chatKv().putAs(zx.allocator, history_key, items[start..], .{}) catch {};
 }
 
 const history_key = "messages";

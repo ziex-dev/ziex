@@ -1,7 +1,7 @@
 pub fn Page(page: zx.Page) !zx.Component {
     const prev = try zx.kv.as(page.arena, "c", u64);
     const count = if (prev) |s| s + 1 else 1;
-    try zx.kv.putAs("c", count, .{});
+    try zx.kv.putAs(page.arena, "c", count, .{});
 
     return (
         <main @allocator={page.arena} class="example-page">
@@ -107,7 +107,7 @@ fn tryonclick(count_state: *zx.State(u64)) !void {
 
     const prev = try zx.kv.as(zx.allocator, "c", u64);
     const count = if (prev) |s| s + 1 else 1;
-    try zx.kv.putAs("c", count, .{});
+    try zx.kv.putAs(zx.allocator, "c", count, .{});
     count_state.set(count);
 
     std.log.info("Button clicked: pc: {d}, count: {d}", .{ prev orelse 0, count });

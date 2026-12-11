@@ -414,7 +414,7 @@ pub fn Editor(comptime Impl: type) type {
         }
 
         fn save() void {
-            zx.kv.putAs(store_key, Saved{ .tabs = ui.tabs.get(), .active = ui.active.get() }, .{}) catch |err| std.log.warn("save queries: {t}", .{err});
+            zx.kv.putAs(zx.allocator, store_key, Saved{ .tabs = ui.tabs.get(), .active = ui.active.get() }, .{}) catch |err| std.log.warn("save queries: {t}", .{err});
         }
 
         fn load() void {

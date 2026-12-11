@@ -94,7 +94,7 @@ fn loadStats(arena: zx.Allocator, io: std.Io) !Stats {
     } else |_| {} // stale/invalid type - fall through and regenerate
 
     const fresh = try stats_gen.collect(arena, io);
-    zx.kv.putAs(kv_key, fresh, .{ .ttl = .fromSeconds(ttl_seconds) }) catch {};
+    zx.kv.putAs(arena, kv_key, fresh, .{ .ttl = .fromSeconds(ttl_seconds) }) catch {};
     return fresh;
 }
 

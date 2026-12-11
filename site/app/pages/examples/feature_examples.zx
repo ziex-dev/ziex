@@ -973,7 +973,7 @@ pub fn Learn__KvTyped(page: zx.Page) !zx.Component {
         active: bool,
     };
 
-    try zx.kv.putAs("user:123", User{
+    try zx.kv.putAs(page.arena, "user:123", User{
         .id = 123,
         .name = "alice",
         .active = true,
