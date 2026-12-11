@@ -230,6 +230,7 @@ pub fn Backend(comptime H: type) type {
         // request or WebSocket frame is in, so a slow client can't hold a worker.
         fn read(self: *Self) void {
             const connections = &self.connections;
+            var unavailable = false;
             while (!self.stopping.load(.acquire)) {
                 if (!connections.submit(self.io)) continue;
                 connections.batch.awaitConcurrent(self.io, Connections.rearm) catch |err| switch (err) {
@@ -237,6 +238,7 @@ pub fn Backend(comptime H: type) type {
                     error.Canceled => break,
                     error.ConcurrencyUnavailable => {
                         std.log.warn("std.Io can't await many reads: connections keep workers", .{});
+                        unavailable = true;
                         break;
                     },
                 };
@@ -249,7 +251,9 @@ pub fn Backend(comptime H: type) type {
 
             // From here on, workers wait on their connections themselves, or close them.
             connections.stopReader(self.io);
-            connections.batch.cancel(self.io);
+            // No read started, and Windows leaves the batch inconsistent (zig 0.17), so
+            // `cancel` would panic: start over, and `takeWaiting` hands every slot back.
+            if (unavailable) connections.batch = .init(connections.storage) else connections.batch.cancel(self.io);
             while (connections.batch.next()) |done| {
                 const conn = connections.take(self.io, done.index);
                 conn.received(done.result.net_read, .now(self.io, .awake));
