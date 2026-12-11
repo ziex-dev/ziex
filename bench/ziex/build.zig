@@ -7,7 +7,7 @@ pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const strip = b.option(bool, "strip", "Strip debug info and symbols");
-    const transport = b.option(Transport, "transport", "Server transport (default: auto, which is httpz)") orelse .auto;
+    const transport = b.option(Transport, "transport", "Server transport (default: auto, which is httpz)") orelse .std;
 
     const app_exe = b.addExecutable(.{
         .name = "ziex_app",
