@@ -5,7 +5,7 @@
 /// ```zig
 /// var s3: zx.Bucket.S3 = .{ .io = io, .access_key_id = id, .secret_access_key = secret, .bucket_name = "media" };
 /// const bucket = s3.bucket();
-/// try bucket.put("hello.txt", "hi", .{ .content_type = "text/plain" });
+/// try bucket.put(gpa, "hello.txt", "hi", .{ .content_type = "text/plain" });
 /// ```
 const S3 = @This();
 
@@ -23,8 +23,6 @@ const Header = http.Header;
 const log = std.log.scoped(.zx_bucket);
 
 io: std.Io,
-// For calls that don't take one, like `put` and `delete`.
-allocator: std.mem.Allocator = if (@import("builtin").cpu.arch.isWasm()) std.heap.wasm_allocator else std.heap.smp_allocator,
 access_key_id: []const u8 = "",
 secret_access_key: []const u8 = "",
 session_token: []const u8 = "",
@@ -258,28 +256,34 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
     return .{ .meta = meta, .body = res.body, .arena = arena, .owned = res.backing };
 }
 
-fn put(userdata: ?*anyopaque, key: []const u8, body: []const u8, opts: Bucket.PutOptions) Bucket.Error!void {
+fn put(
+    userdata: ?*anyopaque,
+    gpa: std.mem.Allocator,
+    key: []const u8,
+    body: []const u8,
+    opts: Bucket.PutOptions,
+) Bucket.Error!void {
     const s = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(s.allocator);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    var client: http.Client = .{ .io = s.io, .allocator = s.allocator };
+    var client: http.Client = .{ .io = s.io, .allocator = gpa };
     defer client.deinit();
     const res = try s.send(&client, arena, .{ .method = .PUT, .key = key, .headers = try s.putHeaders(arena, opts), .body = body });
-    defer res.deinit(s.allocator);
+    defer res.deinit(gpa);
     if (!ok(res.status)) return failure(res.status, res.body);
 }
 
-fn delete(userdata: ?*anyopaque, key: []const u8) Bucket.Error!void {
+fn delete(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.Error!void {
     const s = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(s.allocator);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
 
-    var client: http.Client = .{ .io = s.io, .allocator = s.allocator };
+    var client: http.Client = .{ .io = s.io, .allocator = gpa };
     defer client.deinit();
     const res = try s.send(&client, arena_state.allocator(), .{ .method = .DELETE, .key = key });
-    defer res.deinit(s.allocator);
+    defer res.deinit(gpa);
     if (!ok(res.status) and res.status != .not_found) return failure(res.status, res.body);
 }
 

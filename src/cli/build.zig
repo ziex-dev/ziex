@@ -45,6 +45,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
             .@"zig-path" = args.@"zig-path",
             .release = if (args.release.len > 0) args.release else "small",
             .@"build-args" = args.@"build-args",
+            .define = args.define,
             .@"prerendered-only" = args.@"prerendered-only",
         });
     }
@@ -63,12 +64,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
     defer if (config_arg) |c| allocator.free(c);
     if (config_arg) |c| try build_args.append(allocator, c);
 
-    var i_build_args = std.mem.splitSequence(u8, args.@"build-args", " ");
-    while (i_build_args.next()) |arg| {
-        const trimmed_arg = std.mem.trim(u8, arg, " ");
-        if (std.mem.eql(u8, trimmed_arg, "")) continue;
-        try build_args.append(allocator, trimmed_arg);
-    }
+    try util.appendBuildArgs(allocator, &build_args, args.define, args.@"build-args");
 
     build_args.items[0] = util.resolveZigExe(app.environ_map, build_args.items[0]);
 

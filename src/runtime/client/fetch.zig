@@ -1,11 +1,11 @@
 //! Browser side of `Client.fetchThen`: requests go to JS `fetch()` and complete
 //! through `__zx_cb(fetch_success | fetch_error)`.
 const std = @import("std");
+const zx = @import("../../root.zig");
 const builtin = @import("builtin");
 const ext = @import("../wasm/browser.zig");
+const host = @import("../wasm/imports.zig");
 const Client = @import("../core/http/Client.zig");
-
-const is_wasm = builtin.cpu.arch.isWasm();
 
 const max_pending = 64;
 
@@ -64,7 +64,7 @@ pub fn register(allocator: std.mem.Allocator, context: *anyopaque, callback: Cli
 /// Called from `__zx_cb`. `meta` packs the status (low 16 bits) and head length.
 /// `bytes` was allocated by JS with the wasm allocator.
 pub fn onFetchComplete(fetch_id: u64, meta: u64, bytes: []const u8, is_error: bool) void {
-    defer if (is_wasm and bytes.len > 0) std.heap.wasm_allocator.free(bytes);
+    defer if (zx.platform.isWasm()) host.free(bytes);
     const entry = take(fetch_id) orelse return;
 
     if (is_error) return call(entry, error.NetworkError);

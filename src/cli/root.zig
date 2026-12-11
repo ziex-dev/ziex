@@ -42,6 +42,7 @@ pub const dev: Command = .{
     .named_args = &.{
         flags.bin_path,
         flags.build_args,
+        flags.define,
         flags.zig_path,
         flags.install_prefix,
         Argument.init(.port, u32, .{
@@ -98,6 +99,7 @@ pub const serve: Command = .{
         flags.install_prefix,
         flags.release("fast", "Release mode passed to zig build as --release=<mode> (fast, safe, small; empty for debug)"),
         flags.build_args,
+        flags.define,
     },
 };
 
@@ -106,6 +108,7 @@ pub const build: Command = .{
     .help_short = "Build the app (equivalent to `zig build`)",
     .named_args = &.{
         flags.build_args,
+        flags.define,
         flags.zig_path,
         flags.bin_path,
         flags.install_prefix,

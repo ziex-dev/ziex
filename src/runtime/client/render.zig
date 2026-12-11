@@ -10,7 +10,7 @@ const Client = @import("Client.zig");
 const delegation = @import("delegation.zig");
 
 const app_opts = @import("app_opts");
-const is_wasm = zx.platform.role == .client;
+const is_client = zx.platform.isClient();
 
 pub const Options = struct {
     base_path: ?[]const u8 = base_path,
@@ -267,7 +267,7 @@ fn onFormActionResponse(ctx_ptr: *anyopaque, result: zx.http.Client.Error!zx.htt
 /// Important: do not re-render (disable controls) until after JS builds
 /// `FormData` - disabled fields are omitted from multipart bodies.
 pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.client.Event) void {
-    if (!is_wasm) return;
+    if (!is_client) return;
     event.preventDefault();
 
     if (handler.pending_state) |ps| {
@@ -305,7 +305,7 @@ pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.clien
 /// to `options.dom_parent_id` (if any) like any other created node.
 /// With `options.hydrate`, nodes come from the hydration cursor instead.
 pub fn createPlatformNodes(allocator: zx.Allocator, vnode: *VNode, client: anytype, options: Options) anyerror!?u64 {
-    if (!is_wasm) return vnode.id;
+    if (!is_client) return vnode.id;
 
     switch (vnode.component) {
         .none => newText("", vnode.id, options.hydrate),

@@ -1,15 +1,14 @@
 //! Dynamic JS interop over u32 handles (replaces vendored jsz).
 //! Args cross as tagged `Raw` slots, so numbers/strings never allocate a handle.
 const std = @import("std");
+const zx = @import("../../root.zig");
 const Allocator = std.mem.Allocator;
-const platform = @import("../../platform.zig");
 
-const is_client = platform.platform.role == .client;
+const is_client = zx.platform.isClient();
 
 pub const enabled = is_client;
 
-// JS hands buffers over via `__zx_alloc`; native builds only reach the stubs.
-pub const gpa_ = if (is_client) std.heap.wasm_allocator else std.heap.page_allocator;
+const host = @import("../wasm/imports.zig");
 
 pub const Error = error{ InvalidType, JsException };
 
@@ -293,7 +292,6 @@ pub const global: Object = .{ .value = .global };
 /// awaiting the first to have them run concurrently. Release the result with `deinit`.
 pub fn awaitValue(v: Value) Error!Value {
     var out: Raw = undefined;
-    const host = @import("../wasm/imports.zig");
     const task = host.task;
     host.task = null;
     const ok = ext.await(@backingInt(v), &out);
@@ -414,9 +412,9 @@ fn strRaw(s: []const u8) Raw {
 var temps: std.ArrayList([]align(8) u8) = .empty;
 
 fn tempSlice(comptime T: type, n: usize) ?[]T {
-    const buf = gpa_.alignedAlloc(u8, .@"8", n * @sizeOf(T)) catch return null;
-    temps.append(gpa_, buf) catch {
-        gpa_.free(buf);
+    const buf = zx.allocator.alignedAlloc(u8, .@"8", n * @sizeOf(T)) catch return null;
+    temps.append(zx.allocator, buf) catch {
+        zx.allocator.free(buf);
         return null;
     };
     return std.mem.bytesAsSlice(T, buf);
@@ -425,7 +423,7 @@ fn tempSlice(comptime T: type, n: usize) ?[]T {
 /// Frees the tables made by `toRaw`.
 pub fn freeTemps() void {
     if (temps.items.len == 0) return;
-    for (temps.items) |b| gpa_.free(b);
+    for (temps.items) |b| zx.allocator.free(b);
     temps.clearRetainingCapacity();
 }
 
@@ -457,7 +455,7 @@ pub const Callback = struct {
             slots.items[id - 1] = slot;
             return id;
         }
-        slots.append(gpa_, slot) catch @panic("OOM");
+        slots.append(zx.allocator, slot) catch @panic("OOM");
         return @intCast(slots.items.len);
     }
 
@@ -521,7 +519,7 @@ pub const Callback = struct {
         if (slot.func == null and slot.ret == null) return;
         slot.func = null;
         slot.ret = null;
-        free_ids.append(gpa_, id) catch {};
+        free_ids.append(zx.allocator, id) catch {};
     }
 
     /// Returns a handle JS takes ownership of (0 = undefined) for returning callbacks.
@@ -571,7 +569,7 @@ fn takeBytes(alloc: Allocator, r: Raw) ![]u8 {
     const len: usize = @intFromFloat(r.n);
     if (len == 0) return alloc.alloc(u8, 0);
     const src: [*]u8 = @ptrFromInt(r.a);
-    defer gpa_.free(src[0..len]);
+    defer host.free(src[0..len]);
     return alloc.dupe(u8, src[0..len]);
 }
 

@@ -1,6 +1,7 @@
 const Cache = @This();
 
 const std = @import("std");
+const zx = @import("../../root.zig");
 const builtin = @import("builtin");
 
 const Kv = @import("Kv.zig");
@@ -251,7 +252,7 @@ fn decodeStoredEntry(encoded: []const u8) ?StoredEntry {
 }
 
 fn now(io: std.Io) u64 {
-    if (comptime builtin.os.tag == .freestanding or builtin.os.tag == .wasi) return 0;
+    if (comptime zx.platform.os == .freestanding or zx.platform.os == .wasi) return 0;
     const ts = std.Io.Timestamp.now(io, .real);
     return @as(u64, @intCast(@divTrunc(ts.nanoseconds, 1_000_000_000)));
 }

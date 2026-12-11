@@ -12,6 +12,13 @@ pub const build_args = cli.Argument.init(.@"build-args", []const u8, .{
     .help = "Additional arguments appended to zig build",
 });
 
+pub const define = cli.Argument.init(.define, []const []const u8, .{
+    .count = .unlimited,
+    .default_value = &.{},
+    .hidden = true,
+    .help = "A -D option for zig build, like -Dfoo=bar; one in --build-args overrides it",
+});
+
 pub const zig_path = cli.Argument.init(.@"zig-path", []const u8, .{
     .default_value = "zig",
     .help = "Path to the zig executable (falls back to ZIEX_ZIG_PATH, then PATH)",

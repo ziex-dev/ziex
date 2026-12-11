@@ -36,14 +36,14 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
     zx.io.setDefault(io);
     const cfg = try resolveOptions(alloc, inita, io, config);
 
-    switch (platform.role) {
+    switch (zx.platform.role) {
         .client => return .{
             .server = Client.server(),
             .alloc = alloc,
             .config = cfg,
             .io = io,
         },
-        .server => switch (platform.os) {
+        .server => switch (zx.platform.os) {
             .wasi => return .{
                 .server = Wasm.server(inita),
                 .alloc = alloc,
@@ -102,7 +102,9 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
 pub fn start(self: *App) !void {
     try self.ensureServer();
 
-    const arm_signals = comptime builtin.optimize == .debug and platform.os != .freestanding and platform.os != .wasi;
+    const arm_signals = comptime builtin.optimize == .debug and
+        zx.platform.os != .freestanding and
+        zx.platform.os != .wasi;
     if (arm_signals) {
         armSignal(self, struct {
             fn call(ctx: *anyopaque) void {
@@ -160,7 +162,7 @@ pub fn armSignal(instance: *anyopaque, on_stop: *const fn (ctx: *anyopaque) void
     stop_fn = on_stop;
     stopping.store(false, .release);
     sig.install(onSignal) catch {};
-    if (!platform.isEdge() and stop_on_eof) if (io) |i| {
+    if (!zx.platform.isEdge() and stop_on_eof) if (io) |i| {
         eof_watch = .{ .io = i, .future = i.concurrent(stopOnStdinEof, .{i}) catch return };
     };
 }
@@ -192,7 +194,7 @@ pub fn release(alloc: std.mem.Allocator) void {
 }
 
 pub fn assertNoLeaks() void {
-    if (comptime builtin.os.tag == .wasi or builtin.os.tag == .freestanding) return;
+    if (comptime zx.platform.os == .wasi or zx.platform.os == .freestanding) return;
     if (builtin.optimize != .debug) return;
     const leaked = debug_allocator.deinit() != 0;
     // `zx dev` shows the leak report; a panic trace would bury it.
@@ -229,10 +231,18 @@ pub fn liveBytes() usize {
     return client_debug_allocator.total_requested_bytes;
 }
 
-pub const allocator = switch (builtin.os.tag) {
-    .freestanding => if (builtin.optimize == .debug) client_debug_allocator.allocator() else std.heap.wasm_allocator,
-    .wasi => std.heap.wasm_allocator,
-    else => switch (builtin.optimize) {
+/// The client's allocator, and the one to pass to `App.init` on a server that has an
+/// OS heap. Without one (bare metal), `App.init` takes the board's.
+pub const allocator = switch (zx.platform.role) {
+    .client => if (builtin.optimize == .debug)
+        client_debug_allocator.allocator()
+    else
+        std.heap.wasm_allocator,
+    .server => if (zx.platform.isWasm())
+        std.heap.wasm_allocator
+    else if (zx.platform.isBareMetal())
+        @compileError("no OS heap on this target: pass an allocator to App.init")
+    else switch (builtin.optimize) {
         .debug => debug_allocator.allocator(),
         .fast, .safe, .small => std.heap.smp_allocator,
     },
@@ -255,8 +265,8 @@ var flag_env: if (app_opts.feat_flag_server) std.heap.ArenaAllocator else void =
 
 const EmailBackend = if (app_opts.feat_email_server) switch (std.meta.stringToEnum(zx.Email.Provider, app_opts.email_provider).?) {
     .resend => zx.Email.Resend,
-    .smtp => if (platform.os == .wasi) zx.Email.Memory else zx.Email.Smtp,
-    .wasm => if (platform.os == .wasi) zx.Email.Wasm else zx.Email.Memory,
+    .smtp => if (zx.platform.os == .wasi) zx.Email.Memory else zx.Email.Smtp,
+    .wasm => if (zx.platform.os == .wasi) zx.Email.Wasm else zx.Email.Memory,
     .memory => zx.Email.Memory,
 } else void;
 var email_backend: EmailBackend = undefined;
@@ -264,14 +274,14 @@ var email_env: if (app_opts.feat_email_server) std.heap.ArenaAllocator else void
 
 const BucketBackend = if (app_opts.feat_bucket_server) switch (@as(zx.Bucket.Provider, if (app_opts.bucket_provider) |p|
     std.meta.stringToEnum(zx.Bucket.Provider, p).?
-else if (platform.os == .wasi) .wasm else .fs)) {
+else if (zx.platform.os == .wasi) .wasm else .fs)) {
     .s3 => zx.Bucket.S3,
-    .wasm, .fs => if (platform.os == .wasi) zx.Bucket.Wasm else zx.Bucket.Fs,
+    .wasm, .fs => if (zx.platform.os == .wasi) zx.Bucket.Wasm else zx.Bucket.Fs,
 } else void;
 var bucket_backend: BucketBackend = undefined;
 var bucket_env: if (app_opts.feat_bucket_server) std.heap.ArenaAllocator else void = undefined;
 
-const wasi = platform.os == .wasi;
+const wasi = zx.platform.os == .wasi;
 var secrets_env: ?zx.Secrets.Env = null;
 var secrets_wasm: if (wasi) zx.Secrets.Wasm else void = if (wasi) .{} else {};
 var secrets_stores: if (wasi) [2]zx.Secrets else void = undefined;
@@ -305,7 +315,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
     var cfg = config;
 
     // Feature ==> zx.secrets; first, so `.env` files feed every `envVar` below.
-    if (comptime platform.role == .server) try initSecrets(alloc, inita, io);
+    if (comptime zx.platform.role == .server) try initSecrets(alloc, inita, io);
 
     if (app_opts.server_port) |p| cfg.server.port = p;
     if (app_opts.server_address) |a| cfg.server.address = a;
@@ -339,9 +349,9 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
     }
 
     // Feature ==> zx.telemetry; before anything that records spans.
-    if (comptime platform.role == .server) initTelemetry(alloc, io, cfg, datadir);
+    if (comptime zx.platform.role == .server) initTelemetry(alloc, io, cfg, datadir);
 
-    if (comptime platform.isWasm()) switch (platform.os) {
+    if (comptime zx.platform.isWasm()) switch (zx.platform.os) {
         .freestanding, .wasi => |os| {
             // freestanding => client (browser wasm); wasi => server (server wasm).
             const wasm_kv_enabled = switch (os) {
@@ -442,7 +452,10 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
     resolved.staticdir = staticdir;
 
     if (cfg.server.thread_pool.count == null) {
-        const cpus = if (comptime builtin.os.tag == .freestanding) 1 else std.Thread.getCpuCount() catch 1;
+        const cpus = if (comptime zx.platform.os == .freestanding)
+            1
+        else
+            std.Thread.getCpuCount() catch 1;
         cfg.server.thread_pool.count = @intCast(@max(cpus, 1));
     }
 
@@ -538,7 +551,6 @@ fn initBucket(alloc: std.mem.Allocator, io: std.Io, datadir: []const u8) !void {
     if (comptime BucketBackend == zx.Bucket.S3) {
         bucket_backend = .{
             .io = io,
-            .allocator = alloc,
             .access_key_id = firstEnvVar(env, &zx.Bucket.S3.env.access_key_id) orelse "",
             .secret_access_key = firstEnvVar(env, &zx.Bucket.S3.env.secret_access_key) orelse "",
             .session_token = firstEnvVar(env, &zx.Bucket.S3.env.session_token) orelse "",
@@ -549,7 +561,8 @@ fn initBucket(alloc: std.mem.Allocator, io: std.Io, datadir: []const u8) !void {
     } else if (comptime BucketBackend == zx.Bucket.Wasm) {
         bucket_backend = .{ .binding = envVar(env, zx.Bucket.Wasm.Env.binding.key()) orelse "default" };
     } else if (comptime BucketBackend == zx.Bucket.Fs) {
-        bucket_backend = .{ .io = io, .root = try std.Io.Dir.path.join(env, &.{ datadir, "bucket" }) };
+        const root = try std.Io.Dir.path.join(env, &.{ datadir, "bucket" });
+        bucket_backend = .{ .io = io, .root = root };
     } else unreachable;
 
     zx.bucket = bucket_backend.bucket();
@@ -668,7 +681,7 @@ fn freeResolved(alloc: std.mem.Allocator) void {
     resolved.host = null;
 
     // Feature ==> zx.telemetry
-    if (comptime platform.role == .server) deinitTelemetry(alloc);
+    if (comptime zx.platform.role == .server) deinitTelemetry(alloc);
 
     // Feature ==> zx.secrets
     if (secrets_env) |*env| {

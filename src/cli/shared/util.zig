@@ -141,6 +141,31 @@ pub fn exitZigSpawnFailed(zig_path: []const u8, err: anyerror) noreturn {
     std.process.exit(1);
 }
 
+/// Appends `defines` (`-D` options) then `build_args`; a `-D` in `build_args` drops `defines` of the same name.
+pub fn appendBuildArgs(
+    allocator: std.mem.Allocator,
+    argv: *std.ArrayList([]const u8),
+    defines: []const []const u8,
+    build_args: []const u8,
+) !void {
+    for (defines) |define| {
+        const name = defineName(define) orelse define;
+        var it = std.mem.tokenizeScalar(u8, build_args, ' ');
+        const overridden = while (it.next()) |arg| {
+            const arg_name = defineName(arg) orelse continue;
+            if (std.mem.eql(u8, arg_name, name)) break true;
+        } else false;
+        if (!overridden) try argv.append(allocator, define);
+    }
+    var it = std.mem.tokenizeScalar(u8, build_args, ' ');
+    while (it.next()) |arg| try argv.append(allocator, arg);
+}
+
+fn defineName(arg: []const u8) ?[]const u8 {
+    const opt = std.mem.cutPrefix(u8, arg, "-D") orelse return null;
+    return opt[0 .. std.mem.indexOfScalar(u8, opt, '=') orelse opt.len];
+}
+
 fn copyArgv(dst: *[64][]const u8, src: []const []const u8) void {
     for (src, 0..) |arg, index| dst[index] = arg;
 }

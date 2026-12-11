@@ -13,7 +13,7 @@ const gpa = std.testing.allocator;
 // --- Interface --- //
 
 test "failing > every call is unavailable" {
-    try std.testing.expectError(error.Unavailable, Bucket.failing.put("a", "b", .{}));
+    try std.testing.expectError(error.Unavailable, Bucket.failing.put(gpa, "a", "b", .{}));
     try std.testing.expectError(error.Unavailable, Bucket.failing.get(gpa, "a", .{}));
     try std.testing.expectError(error.Unavailable, Bucket.failing.list(gpa, .{}));
 }
@@ -30,13 +30,13 @@ test "provider > type by tag" {
 
 test "validation > keys and options" {
     const b = Bucket.failing;
-    try std.testing.expectError(error.InvalidKey, b.put("", "x", .{}));
-    try std.testing.expectError(error.InvalidKey, b.put("a\x00b", "x", .{}));
+    try std.testing.expectError(error.InvalidKey, b.put(gpa, "", "x", .{}));
+    try std.testing.expectError(error.InvalidKey, b.put(gpa, "a\x00b", "x", .{}));
     const long: [Bucket.max_key_len + 1]u8 = @splat('k');
     try std.testing.expectError(error.InvalidKey, b.get(gpa, &long, .{}));
-    try std.testing.expectError(error.InvalidOptions, b.put("a", "x", .{ .content_type = "text/plain\r\nx-evil: 1" }));
-    try std.testing.expectError(error.InvalidOptions, b.put("a", "x", .{ .metadata = &.{.{ .name = "bad name", .value = "v" }} }));
-    try std.testing.expectError(error.InvalidOptions, b.put("a", "x", .{ .metadata = &.{.{ .name = "ok", .value = "a\nb" }} }));
+    try std.testing.expectError(error.InvalidOptions, b.put(gpa, "a", "x", .{ .content_type = "text/plain\r\nx-evil: 1" }));
+    try std.testing.expectError(error.InvalidOptions, b.put(gpa, "a", "x", .{ .metadata = &.{.{ .name = "bad name", .value = "v" }} }));
+    try std.testing.expectError(error.InvalidOptions, b.put(gpa, "a", "x", .{ .metadata = &.{.{ .name = "ok", .value = "a\nb" }} }));
     try std.testing.expectError(error.InvalidOptions, b.get(gpa, "a", .{ .range = .{ .length = 0 } }));
     try std.testing.expectError(error.InvalidOptions, b.list(gpa, .{ .limit = 0 }));
     try std.testing.expectError(error.InvalidOptions, b.presign(gpa, "a", .{ .expires = 8 * 24 * 3600 }));
@@ -225,7 +225,7 @@ fn withFs(comptime name: []const u8, comptime case: fn (b: Bucket) anyerror!void
 test "fs > put/get/head/delete roundtrip" {
     try withFs("roundtrip", struct {
         fn run(b: Bucket) !void {
-            try b.put("docs/hello.txt", "hello world", .{
+            try b.put(gpa, "docs/hello.txt", "hello world", .{
                 .content_type = "text/plain",
                 .cache_control = "max-age=60",
                 .metadata = &.{.{ .name = "owner", .value = "ana" }},
@@ -252,14 +252,14 @@ test "fs > put/get/head/delete roundtrip" {
             try std.testing.expectEqualStrings("world", part.body);
             try std.testing.expectError(error.InvalidOptions, b.get(gpa, "docs/hello.txt", .{ .range = .{ .offset = 11 } }));
 
-            try b.put("docs/hello.txt", "", .{});
+            try b.put(gpa, "docs/hello.txt", "", .{});
             const empty = (try b.get(gpa, "docs/hello.txt", .{})).?;
             defer empty.deinit();
             try std.testing.expectEqualStrings("", empty.body);
             try std.testing.expect(empty.meta.content_type == null);
 
-            try b.delete("docs/hello.txt");
-            try b.delete("docs/hello.txt");
+            try b.delete(gpa, "docs/hello.txt");
+            try b.delete(gpa, "docs/hello.txt");
             try std.testing.expect(try b.get(gpa, "docs/hello.txt", .{}) == null);
             try std.testing.expect(!try b.exists(gpa, "docs/hello.txt"));
         }
@@ -270,7 +270,7 @@ test "fs > any key is a safe, distinct path" {
     try withFs("keys", struct {
         fn run(b: Bucket) !void {
             const keys = [_][]const u8{ "a", "a/b", "a/", "../escape", "a/../b", ".", "x.o", "x.m", "dir//double", "ünï cødé", "%2F" };
-            for (keys) |k| try b.put(k, k, .{});
+            for (keys) |k| try b.put(gpa, k, k, .{});
             for (keys) |k| {
                 const obj = (try b.get(gpa, k, .{})).?;
                 defer obj.deinit();
@@ -285,7 +285,7 @@ test "fs > any key is a safe, distinct path" {
 test "fs > list pages with prefix and delimiter" {
     try withFs("list", struct {
         fn run(b: Bucket) !void {
-            for ([_][]const u8{ "photos/2024/a.jpg", "photos/2024/b.jpg", "photos/2025/c.jpg", "photos/top.jpg", "readme.md", "photosx" }) |k| try b.put(k, "x", .{});
+            for ([_][]const u8{ "photos/2024/a.jpg", "photos/2024/b.jpg", "photos/2025/c.jpg", "photos/top.jpg", "readme.md", "photosx" }) |k| try b.put(gpa, k, "x", .{});
 
             const all = try b.list(gpa, .{});
             defer all.deinit();
@@ -324,9 +324,9 @@ test "fs > list pages with prefix and delimiter" {
 test "fs > delete removes emptied directories" {
     try withFs("prune", struct {
         fn run(b: Bucket) !void {
-            try b.put("a/b/c/d.txt", "x", .{});
-            try b.put("a/keep.txt", "x", .{});
-            try b.delete("a/b/c/d.txt");
+            try b.put(gpa, "a/b/c/d.txt", "x", .{});
+            try b.put(gpa, "a/keep.txt", "x", .{});
+            try b.delete(gpa, "a/b/c/d.txt");
             try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().access(io, "zig-out/test-data/bucket-prune/a/b", .{}));
             try std.Io.Dir.cwd().access(io, "zig-out/test-data/bucket-prune/a/keep%2Etxt.o", .{});
         }
@@ -379,7 +379,6 @@ fn withS3(comptime bucket_name: []const u8, comptime case: fn (s3: *S3) anyerror
     var buf: [64]u8 = undefined;
     var s3: S3 = .{
         .io = io,
-        .allocator = gpa,
         .access_key_id = "test-key",
         .secret_access_key = "test-secret",
         .endpoint = try std.mem.print(&buf, "http://127.0.0.1:{d}/s3", .{harness.tcp.?.port}),
@@ -392,7 +391,7 @@ test "s3 > put/get/head/delete roundtrip" {
     try withS3("roundtrip", struct {
         fn run(s3: *S3) !void {
             const b = s3.bucket();
-            try b.put("dir/hello world.txt", "hello world", .{ .content_type = "text/plain", .metadata = &.{.{ .name = "Owner", .value = "ana" }} });
+            try b.put(gpa, "dir/hello world.txt", "hello world", .{ .content_type = "text/plain", .metadata = &.{.{ .name = "Owner", .value = "ana" }} });
 
             const obj = (try b.get(gpa, "dir/hello world.txt", .{})).?;
             defer obj.deinit();
@@ -412,10 +411,10 @@ test "s3 > put/get/head/delete roundtrip" {
             defer meta.deinit();
             try std.testing.expectEqualStrings("stored", meta.meta.etag);
 
-            try b.delete("dir/hello world.txt");
+            try b.delete(gpa, "dir/hello world.txt");
             try std.testing.expect(try b.get(gpa, "dir/hello world.txt", .{}) == null);
             try std.testing.expect(try b.head(gpa, "dir/hello world.txt") == null);
-            try b.delete("dir/hello world.txt");
+            try b.delete(gpa, "dir/hello world.txt");
         }
     }.run);
 }
@@ -424,7 +423,7 @@ test "s3 > list pages with prefix and delimiter" {
     try withS3("listing", struct {
         fn run(s3: *S3) !void {
             const b = s3.bucket();
-            for ([_][]const u8{ "p/a&b.txt", "p/q/1", "p/q/2", "p/z", "other" }) |k| try b.put(k, "xy", .{});
+            for ([_][]const u8{ "p/a&b.txt", "p/q/1", "p/q/2", "p/z", "other" }) |k| try b.put(gpa, k, "xy", .{});
 
             const level = try b.list(gpa, .{ .prefix = "p/", .delimiter = "/" });
             defer level.deinit();
@@ -451,9 +450,9 @@ test "s3 > credentials are checked" {
     try withS3("auth", struct {
         fn run(s3: *S3) !void {
             s3.access_key_id = "wrong-key";
-            try std.testing.expectError(error.AccessDenied, s3.bucket().put("a", "b", .{}));
+            try std.testing.expectError(error.AccessDenied, s3.bucket().put(gpa, "a", "b", .{}));
             s3.access_key_id = "";
-            try std.testing.expectError(error.MissingCredentials, s3.bucket().put("a", "b", .{}));
+            try std.testing.expectError(error.MissingCredentials, s3.bucket().put(gpa, "a", "b", .{}));
         }
     }.run);
 }
@@ -462,7 +461,7 @@ test "s3 > unsigned payloads" {
     try withS3("unsigned", struct {
         fn run(s3: *S3) !void {
             s3.sign_payload = false;
-            try s3.bucket().put("a", "b", .{});
+            try s3.bucket().put(gpa, "a", "b", .{});
             try std.testing.expect(try s3.bucket().exists(gpa, "a"));
         }
     }.run);
@@ -473,7 +472,7 @@ test "s3 > streamed read" {
         fn run(s3: *S3) !void {
             const b = s3.bucket();
             try std.testing.expect(try b.open(gpa, "missing", .{}) == null);
-            try b.put("lines", "one\ntwo\nthree\n", .{ .content_type = "text/plain" });
+            try b.put(gpa, "lines", "one\ntwo\nthree\n", .{ .content_type = "text/plain" });
             const r = (try b.open(gpa, "lines", .{ .range = .{ .offset = 4 } })).?;
             defer r.close();
             try std.testing.expectEqualStrings("text/plain", r.meta.content_type.?);
@@ -546,7 +545,7 @@ test "s3 > upload rejects parts under 5 MiB" {
 test "wasm > unavailable natively" {
     var w: Bucket.Wasm = .{};
     const b = w.bucket();
-    try std.testing.expectError(error.Unavailable, b.put("a", "b", .{}));
+    try std.testing.expectError(error.Unavailable, b.put(gpa, "a", "b", .{}));
     try std.testing.expectError(error.Unavailable, b.get(gpa, "a", .{}));
     try std.testing.expectError(error.Unavailable, b.list(gpa, .{}));
     try std.testing.expectError(error.Unavailable, b.upload(gpa, "a", .{}));

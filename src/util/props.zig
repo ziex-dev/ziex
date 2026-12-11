@@ -1,9 +1,8 @@
 const std = @import("std");
+const zx = @import("../root.zig");
 
-const pltfm = @import("../platform.zig");
 const zxon_mod = @import("zxon.zig");
 
-const platform = pltfm.platform;
 const Slot = @import("../component.zig").Component.Slot;
 
 /// Fill in defaults / required fields for a component props struct.
@@ -61,7 +60,7 @@ pub fn comptimeKey(comptime props: anytype) ?[]const u8 {
 /// Serialize props to ZXON for client-island hydration markers.
 /// Returns null when empty, non-serializable, or on the client platform.
 pub fn zxon(allocator: std.mem.Allocator, props: anytype) ?[]const u8 {
-    if (platform.role == .client) return null;
+    if (zx.platform.isClient()) return null;
     const T = @TypeOf(props);
     const info = @typeInfo(T);
 
@@ -110,7 +109,7 @@ pub fn jsonDevtool(allocator: std.mem.Allocator, props: anytype) ?[]const u8 {
 
 // zxon in the client, which ships without std.json.
 fn writeJsonValue(w: *std.Io.Writer, value: anytype) !void {
-    if (comptime platform.role == .client) return zxon_mod.serialize(value, w, .{});
+    if (comptime zx.platform.isClient()) return zxon_mod.serialize(value, w, .{});
     return std.json.Stringify.value(value, .{}, w);
 }
 

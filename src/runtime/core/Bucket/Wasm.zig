@@ -4,12 +4,12 @@
 const Wasm = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const Bucket = @import("../Bucket.zig");
 const Wire = @import("../Wire.zig");
 const host = @import("../../wasm/imports.zig");
 
 // No host natively, so every call fails there without touching wasm-only code.
-const is_wasm = @import("builtin").cpu.arch.isWasm();
 
 binding: []const u8 = "default",
 // R2, like S3, needs at least 5 MiB for every upload part but the last.
@@ -124,7 +124,7 @@ fn parseMeta(arena: std.mem.Allocator, bytes: []const u8) Bucket.Error!Bucket.Me
 // --- Bucket --- //
 
 fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.Error!?Bucket.Object {
-    if (comptime !is_wasm) return error.Unavailable;
+    if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
     var out: [*]u8 = undefined;
     const n = host.wait(.bucket_head, .{ w.binding, key, &out });
@@ -140,7 +140,7 @@ fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.E
 
 // The host answers with `[u32 meta length][meta args][body]`.
 fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?Bucket.Object {
-    if (comptime !is_wasm) return error.Unavailable;
+    if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
     const arena = try Bucket.createArena(gpa);
     errdefer Bucket.destroyArena(arena);
@@ -163,23 +163,29 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
     return .{ .meta = meta, .body = try a.dupe(u8, raw[4 + len ..]), .arena = arena };
 }
 
-fn put(userdata: ?*anyopaque, key: []const u8, body: []const u8, opts: Bucket.PutOptions) Bucket.Error!void {
-    if (comptime !is_wasm) return error.Unavailable;
+fn put(
+    userdata: ?*anyopaque,
+    gpa: std.mem.Allocator,
+    key: []const u8,
+    body: []const u8,
+    opts: Bucket.PutOptions,
+) Bucket.Error!void {
+    if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(std.heap.wasm_allocator);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     try check(host.wait(.bucket_put, .{ w.binding, try putArgs(arena, key, opts), body }));
 }
 
-fn delete(userdata: ?*anyopaque, key: []const u8) Bucket.Error!void {
-    if (comptime !is_wasm) return error.Unavailable;
+fn delete(userdata: ?*anyopaque, _: std.mem.Allocator, key: []const u8) Bucket.Error!void {
+    if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
     try check(host.wait(.bucket_delete, .{ w.binding, key }));
 }
 
 fn list(userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: Bucket.ListOptions) Bucket.Error!Bucket.List {
-    if (comptime !is_wasm) return error.Unavailable;
+    if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
     const arena = try Bucket.createArena(gpa);
     errdefer Bucket.destroyArena(arena);
@@ -227,7 +233,7 @@ const Stream = struct {
 };
 
 fn open(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?*Bucket.Reader {
-    if (comptime !is_wasm) return error.Unavailable;
+    if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
     const arena = try Bucket.createArena(gpa);
     errdefer Bucket.destroyArena(arena);
@@ -279,7 +285,7 @@ const Upload = struct {
 };
 
 fn upload(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.PutOptions) Bucket.Error!*Bucket.Upload {
-    if (comptime !is_wasm) return error.Unavailable;
+    if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
     const arena = try Bucket.createArena(gpa);
     errdefer Bucket.destroyArena(arena);

@@ -7,7 +7,7 @@ const trace = @import("trace.zig");
 const morph = @import("morph.zig");
 const view = @import("view.zig");
 
-const gpa = js.gpa_;
+const gpa = @import("../../root.zig").allocator;
 const host_id = "_zx_dev";
 const socket_path = "/.well-known/_zx/devsocket";
 const telemetry_path = "/.well-known/_zx/devtool?telemetry&trace=";

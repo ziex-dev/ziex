@@ -188,9 +188,15 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
     return .{ .meta = meta, .body = body[0..n], .arena = arena };
 }
 
-fn put(userdata: ?*anyopaque, key: []const u8, body: []const u8, opts: Bucket.PutOptions) Bucket.Error!void {
+fn put(
+    userdata: ?*anyopaque,
+    gpa: std.mem.Allocator,
+    key: []const u8,
+    body: []const u8,
+    opts: Bucket.PutOptions,
+) Bucket.Error!void {
     const fs = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
@@ -198,9 +204,9 @@ fn put(userdata: ?*anyopaque, key: []const u8, body: []const u8, opts: Bucket.Pu
     try fs.writeSidecar(arena, key, &md5Hex(body), opts);
 }
 
-fn delete(userdata: ?*anyopaque, key: []const u8) Bucket.Error!void {
+fn delete(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.Error!void {
     const fs = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 

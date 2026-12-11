@@ -38,6 +38,16 @@ pub const Platform = struct {
     pub inline fn isEdge(self: Platform) bool {
         return self.os == .wasi and self.role == .server;
     }
+
+    /// No OS and no browser: firmware.
+    pub inline fn isBareMetal(self: Platform) bool {
+        return self.os == .freestanding and !self.isWasm();
+    }
+
+    /// Browser main thread: a client build that isn't a Worker (worker roots declare `zx_worker`).
+    pub inline fn hasDom(self: Platform) bool {
+        return self.isClient() and !@hasDecl(@import("root"), "zx_worker");
+    }
 };
 
 /// The platform the code is running on, determined at comptime from the build target.
@@ -56,6 +66,3 @@ pub const platform: Platform = .{
         else => .server,
     },
 };
-
-/// Browser main thread: a client build that isn't a Worker (worker roots declare `zx_worker`).
-pub const has_dom = platform.role == .client and !@hasDecl(@import("root"), "zx_worker");

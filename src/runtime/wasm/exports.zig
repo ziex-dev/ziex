@@ -1,9 +1,10 @@
 //! Every wasm export, except a worker's (`Worker.serve`, generic over its module).
 const std = @import("std");
+const zx = @import("../../root.zig");
 const builtin = @import("builtin");
-const platform = @import("../../platform.zig");
 
 const host = @import("host.zig");
+const imports = @import("imports.zig");
 const js = @import("../client/js.zig");
 const Client = @import("../client/Client.zig");
 const Web = @import("../core/io/Web.zig");
@@ -12,13 +13,13 @@ const Edge = @import("../core/App/Server/Wasm.zig");
 
 fn alloc(size: usize) callconv(.c) ?[*]u8 {
     if (size == 0) return null;
-    const ptr = std.heap.wasm_allocator.alloc(u8, size) catch return null;
+    const ptr = imports.allocator.alloc(u8, size) catch return null;
     return ptr.ptr;
 }
 
 fn free(ptr: [*]u8, size: usize) callconv(.c) void {
     if (size == 0) return;
-    std.heap.wasm_allocator.free(ptr[0..size]);
+    imports.allocator.free(ptr[0..size]);
 }
 
 fn detectLeaks() callconv(.c) usize {
@@ -26,19 +27,19 @@ fn detectLeaks() callconv(.c) usize {
 }
 
 comptime {
-    if (builtin.cpu.arch.isWasm()) {
+    if (zx.platform.isWasm()) {
         @export(&alloc, .{ .name = "__zx_alloc" });
         @export(&free, .{ .name = "__zx_free" });
         @export(&host.callback, .{ .name = "__zx_cb" });
     }
-    if (platform.platform.role == .client) {
+    if (zx.platform.isClient()) {
         @export(&js.Callback.dispatch, .{ .name = "__zx_js_cb" });
         if (Web.has_fs) @export(&Web.fs_marker, .{ .name = "__zx_fs" });
         if (builtin.optimize == .debug) @export(&detectLeaks, .{ .name = "__zx_detect_leaks" });
     }
-    if (platform.has_dom) {
+    if (zx.platform.hasDom()) {
         @export(&Client.main, .{ .name = "__zx_main" });
         @export(&Client.sync, .{ .name = "__zx_sync" });
     }
-    if (builtin.os.tag == .wasi) @export(&Edge.serveCurrent, .{ .name = "__zx_serve" });
+    if (zx.platform.os == .wasi) @export(&Edge.serveCurrent, .{ .name = "__zx_serve" });
 }

@@ -1,7 +1,7 @@
 //! Conversions used by the generated bindings in `../web.zig`.
 const std = @import("std");
 const js = @import("../js.zig");
-const gpa_ = js.gpa_;
+const host = @import("../../wasm/imports.zig");
 
 /// String result slot written by JS; `len == null_len` means null.
 pub const Str = extern struct { ptr: u32 = 0, len: u32 = 0 };
@@ -80,8 +80,8 @@ pub fn strOpt(allocator: std.mem.Allocator, out: Str) !?[]u8 {
     if (out.len == 0) return try allocator.alloc(u8, 0);
     const src: [*]u8 = @ptrFromInt(out.ptr);
     const bytes = src[0..out.len];
-    if (allocator.vtable == gpa_.vtable) return bytes;
-    defer gpa_.free(bytes);
+    if (allocator.vtable == host.allocator.vtable) return bytes;
+    defer host.free(bytes);
     return try allocator.dupe(u8, bytes);
 }
 

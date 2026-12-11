@@ -8,15 +8,15 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Alignment = std.mem.Alignment;
 
-/// Fills one 1MiB class of `std.heap.wasm_allocator`, which adds a word per block.
+// Fills one 1MiB class of `std.heap.wasm_allocator`, which adds a word per block.
 const chunk_len = (1 << 20) - 16;
-/// Larger requests get their own block, freed on `reset`.
+// Larger requests get their own block, freed on `reset`.
 const max_bump_len = chunk_len / 4;
 
 backing: Allocator,
 chunks: std.ArrayList([]u8) = .empty,
 oversized: std.ArrayList([]u8) = .empty,
-/// Chunk being bumped, and the offset of its first free byte.
+// Chunk being bumped, and the offset of its first free byte.
 chunk: usize = 0,
 end: usize = 0,
 
@@ -26,13 +26,13 @@ pub fn init(backing: Allocator) RenderArena {
 
 pub fn deinit(self: *RenderArena) void {
     self.freeOversized();
-    for (self.chunks.items) |c| self.backing.free(c);
+    for (self.chunks.items) |chunk| self.backing.free(chunk);
     self.chunks.deinit(self.backing);
     self.oversized.deinit(self.backing);
     self.* = undefined;
 }
 
-/// Drop everything allocated, keeping the chunks for the next render.
+// Drops everything allocated, keeping the chunks for the next render.
 pub fn reset(self: *RenderArena) void {
     self.freeOversized();
     self.chunk = 0;
@@ -44,7 +44,19 @@ pub fn capacity(self: *const RenderArena) usize {
 }
 
 pub fn allocator(self: *RenderArena) Allocator {
-    return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    return .{
+        .ptr = self,
+        .vtable = &.{
+            .alloc = alloc,
+            .resize = resize,
+            .remap = remap,
+            .free = free,
+        },
+    };
+}
+
+fn of(ptr: *anyopaque) *RenderArena {
+    return @ptrCast(@alignCast(ptr));
 }
 
 fn freeOversized(self: *RenderArena) void {
@@ -52,8 +64,15 @@ fn freeOversized(self: *RenderArena) void {
     self.oversized.clearRetainingCapacity();
 }
 
-fn alloc(ctx: *anyopaque, len: usize, alignment: Alignment, ret_addr: usize) ?[*]u8 {
-    const self: *RenderArena = @ptrCast(@alignCast(ctx));
+// Only the latest bump allocation can change size in place.
+fn isLast(self: *const RenderArena, memory: []u8) bool {
+    if (self.chunk >= self.chunks.items.len) return false;
+    const chunk = self.chunks.items[self.chunk];
+    return memory.ptr + memory.len == chunk.ptr + self.end;
+}
+
+fn alloc(ptr: *anyopaque, len: usize, alignment: Alignment, ret_addr: usize) ?[*]u8 {
+    const self = of(ptr);
     if (len > max_bump_len) {
         const block = self.backing.rawAlloc(len, alignment, ret_addr) orelse return null;
         self.oversized.append(self.backing, block[0..len]) catch {
@@ -64,45 +83,44 @@ fn alloc(ctx: *anyopaque, len: usize, alignment: Alignment, ret_addr: usize) ?[*
     }
     while (true) {
         if (self.chunk == self.chunks.items.len) {
-            const c = self.backing.alloc(u8, chunk_len) catch return null;
-            self.chunks.append(self.backing, c) catch {
-                self.backing.free(c);
+            const chunk = self.backing.alloc(u8, chunk_len) catch return null;
+            self.chunks.append(self.backing, chunk) catch {
+                self.backing.free(chunk);
                 return null;
             };
         }
-        const c = self.chunks.items[self.chunk];
-        const start = alignment.forward(@intFromPtr(c.ptr) + self.end) - @intFromPtr(c.ptr);
-        if (start + len <= c.len) {
+        const chunk = self.chunks.items[self.chunk];
+        const base = @intFromPtr(chunk.ptr);
+        const start = alignment.forward(base + self.end) - base;
+        if (start + len <= chunk.len) {
             self.end = start + len;
-            return c.ptr + start;
+            return chunk.ptr + start;
         }
         self.chunk += 1;
         self.end = 0;
     }
 }
 
-/// Only the latest bump allocation can change size in place.
-fn isLast(self: *const RenderArena, buf: []u8) bool {
-    if (self.chunk >= self.chunks.items.len) return false;
-    const c = self.chunks.items[self.chunk];
-    return buf.ptr + buf.len == c.ptr + self.end;
-}
-
-fn resize(ctx: *anyopaque, buf: []u8, _: Alignment, new_len: usize, _: usize) bool {
-    const self: *RenderArena = @ptrCast(@alignCast(ctx));
-    if (new_len <= buf.len and !self.isLast(buf)) return true;
-    if (!self.isLast(buf)) return false;
-    const start = self.end - buf.len;
+fn resize(ptr: *anyopaque, memory: []u8, _: Alignment, new_len: usize, _: usize) bool {
+    const self = of(ptr);
+    if (!self.isLast(memory)) return new_len <= memory.len;
+    const start = self.end - memory.len;
     if (start + new_len > self.chunks.items[self.chunk].len) return false;
     self.end = start + new_len;
     return true;
 }
 
-fn remap(ctx: *anyopaque, buf: []u8, alignment: Alignment, new_len: usize, ret_addr: usize) ?[*]u8 {
-    return if (resize(ctx, buf, alignment, new_len, ret_addr)) buf.ptr else null;
+fn remap(
+    ptr: *anyopaque,
+    memory: []u8,
+    alignment: Alignment,
+    new_len: usize,
+    ret_addr: usize,
+) ?[*]u8 {
+    return if (resize(ptr, memory, alignment, new_len, ret_addr)) memory.ptr else null;
 }
 
-fn free(ctx: *anyopaque, buf: []u8, _: Alignment, _: usize) void {
-    const self: *RenderArena = @ptrCast(@alignCast(ctx));
-    if (self.isLast(buf)) self.end -= buf.len;
+fn free(ptr: *anyopaque, memory: []u8, _: Alignment, _: usize) void {
+    const self = of(ptr);
+    if (self.isLast(memory)) self.end -= memory.len;
 }

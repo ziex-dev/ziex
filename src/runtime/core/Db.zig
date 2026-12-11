@@ -1,6 +1,7 @@
 const Db = @This();
 
 const std = @import("std");
+const zx = @import("../../root.zig");
 const builtin = @import("builtin");
 const Wire = @import("Wire.zig");
 const Telemetry = @import("Telemetry.zig");
@@ -67,7 +68,7 @@ pub const Backend = enum {
     // Linked into this build; the others return `BackendNotEnabled`.
     pub fn enabled(self: Backend) bool {
         const linked = @import("zx_db");
-        const wasi = builtin.os.tag == .wasi;
+        const wasi = zx.platform.os == .wasi;
         return switch (self) {
             .sqlite => linked.sqlite and !wasi,
             .postgres => linked.postgres and !wasi,

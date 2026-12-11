@@ -1,10 +1,11 @@
 //! DOM mutations encoded as fixed-size records and applied by JS in batches
 //! (`pkg/ziex/src/wasm/dom_cmd.ts`), one wasm→JS call per batch.
 const std = @import("std");
+const zx = @import("../../root.zig");
 const ext = @import("../wasm/browser.zig");
 const delegation = @import("delegation.zig");
 
-const is_wasm = @import("../../platform.zig").platform.role == .client;
+const is_client = zx.platform.isClient();
 
 /// Wire opcodes -> `pkg/ziex/src/wasm/dom_cmd.ts`.
 pub const DomOp = enum(u8) {
@@ -91,7 +92,7 @@ pub const Buffer = struct {
 
     /// Apply everything encoded so far; `more` while the render keeps encoding.
     fn send(self: *Buffer, more: bool) void {
-        if (is_wasm and self.count > 0) {
+        if (is_client and self.count > 0) {
             std.mem.writeInt(u32, self.bytes.items[0..4], self.count, .little);
             std.mem.writeInt(u32, self.bytes.items[4..8], if (more) flag_more else 0, .little);
             ext.flushDom(self.bytes.items.ptr, self.bytes.items.len);
@@ -221,7 +222,7 @@ fn emit(comptime method: []const u8, args: anytype) void {
         @call(.auto, encode, .{buf} ++ args) catch {};
         return;
     }
-    var tmp = Buffer.init(std.heap.wasm_allocator);
+    var tmp = Buffer.init(@import("../../root.zig").allocator);
     defer tmp.deinit();
     var owned = args;
     inline for (0..owned.len) |i| {

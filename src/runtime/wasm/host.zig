@@ -1,7 +1,7 @@
 const std = @import("std");
-const platform = @import("../../platform.zig");
+const zx = @import("../../root.zig");
 
-const is_client = platform.platform.role == .client;
+const is_client = zx.platform.isClient();
 
 const fetch = @import("../client/fetch.zig");
 const websocket = @import("../client/websocket.zig");
@@ -43,7 +43,9 @@ pub fn callback(msg: Message, id: u64, a: u64, b: u64, c: u64) callconv(.c) void
 
 fn clientCallback(msg: Message, id: u64, a: u64, b: u64, c: u64) void {
     switch (msg) {
-        .event => if (comptime platform.has_dom) Client.dispatchEvent(id, @fromBackingInt(@as(u8, @truncate(a))), @truncate(b)),
+        .event => if (comptime zx.platform.hasDom()) {
+            Client.dispatchEvent(id, @fromBackingInt(@as(u8, @truncate(a))), @truncate(b));
+        },
         .ws_open => websocket.onOpen(id, hostBytes(a, @truncate(b))),
         .ws_message => websocket.onMessage(id, hostBytes(a, @truncate(b)), c != 0),
         .ws_error => websocket.onError(id, hostBytes(a, @truncate(b))),

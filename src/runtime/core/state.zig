@@ -49,6 +49,8 @@ pub fn State(comptime T: type) type {
 
         /// Sets the value from ZXON a server sent back.
         pub fn apply(ptr: *anyopaque, bytes: []const u8) void {
+            // Replies arrive only in the browser.
+            if (comptime zx.platform.role != .client) return;
             const self: *Self = @ptrCast(@alignCast(ptr));
             self.set(zx.util.zxon.parse(T, zx.allocator, bytes, .{}) catch return);
         }

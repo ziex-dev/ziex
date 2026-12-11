@@ -77,15 +77,18 @@ pub const ServerConfig = struct {
     };
 
     pub const Timeout = struct {
-        /// Whole seconds are used; httpz has no finer resolution.
+        /// Whole seconds are used; httpz has no finer resolution. On std, how long a
+        /// request may take to arrive, and the longest wait on one read or write of a
+        /// connection. Null on std: 10 s.
         request: ?std.Io.Duration = null,
-        /// On std, idle keep-alive connections are closed after this long. Null: never.
+        /// On std, idle keep-alive connections are closed after this long. Null on std: 10 s.
         keepalive: ?std.Io.Duration = null,
         request_count: ?usize = null,
     };
 
     pub const Websocket = struct {
-        /// std only: WebSockets open at once, within `workers.max_conn`; more get 503. Null: 64.
+        /// std only: WebSockets open at once, within `workers.max_conn`; more get 503.
+        /// Null: `workers.max_conn`.
         max_connections: ?u16 = null,
         max_message_size: ?usize = null,
         small_buffer_size: ?usize = null,

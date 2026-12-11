@@ -1,4 +1,4 @@
-/// App.Server.Std - experimental server backend using std.http.Server.
+/// App.Server.Std - server backend over std.http.Server.
 const Std = @This();
 
 const std = @import("std");
@@ -11,12 +11,18 @@ const Pipeline = @import("Pipeline.zig");
 
 pub const token = "ziex/std";
 
+// `timeout.keepalive` and `timeout.request` when unset.
+const default_timeout: std.Io.Duration = .fromSeconds(10);
+// How long a blocked wait goes before checking whether the server is stopping.
+const poll: std.Io.Timeout = .{ .duration = .{ .raw = .fromMilliseconds(50), .clock = .awake } };
+
 pub fn Backend(comptime H: type) type {
-    const Ctx = switch (@typeInfo(H)) {
+    const App = switch (@typeInfo(H)) {
         .@"struct" => H,
-        .pointer => |ptr| ptr.child,
+        .pointer => |pointer| pointer.child,
         .void => void,
-        else => @compileError("Server app context must be a struct, pointer to struct, or void, got: " ++ @tagName(@typeInfo(H))),
+        else => @compileError("Server app context must be a struct, pointer to struct, or void, " ++
+            "got: " ++ @tagName(@typeInfo(H))),
     };
 
     return struct {
@@ -25,50 +31,56 @@ pub fn Backend(comptime H: type) type {
         allocator: std.mem.Allocator,
         io: std.Io,
         config: Pipeline.Config,
-        app_ctx: H,
-        app_ctx_ptr: *Ctx,
+        app: H,
+        app_ptr: *App,
         address: std.Io.net.IpAddress,
-        tcp: ?std.Io.net.Server = null,
-        shutting_down: std.atomic.Value(bool) = .init(false),
         port: u16,
         inner_port: ?u16 = null,
         outer_port: ?u16 = null,
-
-        worker_count: u32 = 0,
-        queue_cap: u32 = 0,
-        queue_buf: []*Connection = &.{},
-        queue_head: u32 = 0,
-        queue_len: u32 = 0,
-        queue_mu: std.Io.Mutex = .init,
-        queue_not_empty: std.Io.Condition = .init,
-        queue_not_full: std.Io.Condition = .init,
+        listener: ?std.Io.net.Server = null,
+        stopping: std.atomic.Value(bool) = .init(false),
+        worker_count: u32,
         workers: std.Io.Group = .init,
         // No concurrency available: connections are served on the accept loop.
         serve_inline: bool = false,
+        queue: Queue = .{},
         connections: Connections = .{},
 
-        pub fn init(io: std.Io, allocator: std.mem.Allocator, config: Pipeline.Config, app_ctx: H, inita: anytype) !*Self {
+        const vtable = Server.bind(Self);
+
+        pub fn init(
+            io: std.Io,
+            allocator: std.mem.Allocator,
+            config: Pipeline.Config,
+            app: H,
+            process: anytype,
+        ) !*Self {
             const self = try allocator.create(Self);
             errdefer allocator.destroy(self);
 
-            const port: u16 = config.server.port orelse app_opts.server_port orelse Pipeline.defaults.port;
-            const address_str = config.server.address orelse app_opts.server_address orelse Pipeline.defaults.address;
-
-            const worker_count: u32 = @max(@as(u32, config.server.thread_pool.count orelse 1), 1);
+            const port = config.server.port orelse
+                app_opts.server_port orelse
+                Pipeline.defaults.port;
+            const address = config.server.address orelse
+                app_opts.server_address orelse
+                Pipeline.defaults.address;
 
             self.* = .{
                 .allocator = allocator,
                 .io = io,
                 .config = config,
-                .app_ctx = app_ctx,
-                .app_ctx_ptr = if (H == void) undefined else if (@typeInfo(H) == .pointer) app_ctx else &self.app_ctx,
-                .address = Pipeline.net.address(address_str, port),
+                .app = app,
+                .app_ptr = switch (@typeInfo(H)) {
+                    .void => undefined,
+                    .pointer => app,
+                    else => &self.app,
+                },
+                .address = Pipeline.net.address(address, port),
                 .port = port,
-                .inner_port = Pipeline.net.port(allocator, inita, .inner),
-                .outer_port = Pipeline.net.port(allocator, inita, .outer),
-                .worker_count = worker_count,
+                .inner_port = Pipeline.net.port(allocator, process, .inner),
+                .outer_port = Pipeline.net.port(allocator, process, .outer),
+                .worker_count = @max(config.server.thread_pool.count orelse 1, 1),
             };
-
             return self;
         }
 
@@ -77,71 +89,109 @@ pub fn Backend(comptime H: type) type {
             self.allocator.destroy(self);
         }
 
-        pub fn stop(self: *Self) void {
-            if (self.shutting_down.swap(true, .acq_rel)) return;
-            if (self.tcp) |*tcp| {
-                if (comptime builtin.os.tag == .windows) {
-                    http.wake(self.io, self.inner_port orelse self.port);
-                } else {
-                    const listener: std.Io.net.Stream = .{ .socket = tcp.socket };
-                    listener.shutdown(self.io, .both) catch {
-                        http.wake(self.io, self.inner_port orelse self.port);
-                    };
-                }
-            }
-            self.connections.shutdownAll(self.io);
-            self.wakeQueueWaiters();
+        pub fn server(self: *Self) Server {
+            return .{ .userdata = self, .vtable = &vtable };
+        }
+
+        /// Print the server info to the console: Ziex - v{version} | http://localhost:{port}
+        pub fn info(self: *Self) void {
+            Pipeline.net.banner(self.outer_port orelse self.port, "");
         }
 
         pub fn start(self: *Self) !void {
-            self.shutting_down.store(false, .release);
-            var bind_address = self.address;
+            self.stopping.store(false, .release);
+            var address = self.address;
             if (self.inner_port) |inner_port| {
-                bind_address = std.Io.net.IpAddress.parse("127.0.0.1", inner_port) catch bind_address;
+                address = std.Io.net.IpAddress.parse("127.0.0.1", inner_port) catch address;
             }
 
-            self.tcp = bind_address.listen(self.io, .{
+            const backlog = self.config.server.thread_pool.backlog;
+            self.listener = address.listen(self.io, .{
                 .reuse_address = true,
                 // Connections past `workers.max_conn` wait to be accepted, up to this many.
-                .kernel_backlog = @intCast(@min(self.config.server.thread_pool.backlog, std.Io.net.default_kernel_backlog)),
-            }) catch |err| switch (err) {
-                error.AddressInUse => {
-                    Pipeline.net.busy(bind_address.getPort());
-                    return err;
-                },
-                else => return err,
+                .kernel_backlog = @intCast(@min(backlog, std.Io.net.default_kernel_backlog)),
+            }) catch |err| {
+                if (err == error.AddressInUse) Pipeline.net.busy(address.getPort());
+                return err;
             };
-            defer {
-                if (self.tcp) |*s| {
-                    s.deinit(self.io);
-                    self.tcp = null;
-                }
-            }
+            defer if (self.listener) |*listener| {
+                listener.deinit(self.io);
+                self.listener = null;
+            };
 
-            const work = try self.startWorkers();
-            defer self.shutdownWorkers();
-            if (work) self.workerMain() else self.acceptConnections();
+            const run_worker = try self.startWorkers();
+            defer self.stopWorkers();
+            if (run_worker) self.work() else self.accept();
         }
 
-        fn acceptConnections(self: *Self) void {
-            const tcp = &self.tcp.?;
-            while (!self.shutting_down.load(.acquire)) {
-                const stream = tcp.accept(self.io) catch continue;
+        pub fn stop(self: *Self) void {
+            if (self.stopping.swap(true, .acq_rel)) return;
+            if (self.listener) |listener| {
+                const port = self.inner_port orelse self.port;
+                if (zx.platform.os == .windows) {
+                    wake(self.io, port);
+                } else {
+                    const stream: std.Io.net.Stream = .{ .socket = listener.socket };
+                    stream.shutdown(self.io, .both) catch wake(self.io, port);
+                }
+            }
+            self.connections.shutdownAll(self.io);
+            self.queue.wakeAll(self.io);
+        }
+
+        // True when the caller is to run a worker: its stack is the one the app sizes
+        // itself, so it takes the heaviest task and the rest can run on small stacks.
+        fn startWorkers(self: *Self) !bool {
+            const cfg = self.config.server;
+            try self.connections.init(self.allocator, .{
+                .max = cfg.workers.max_conn,
+                .max_websockets = cfg.websocket.max_connections orelse cfg.workers.max_conn,
+                .keepalive = cfg.timeout.keepalive orelse default_timeout,
+                .request_timeout = cfg.timeout.request orelse default_timeout,
+            });
+            errdefer self.connections.deinit(self.allocator);
+            try self.queue.init(self.allocator, self.connections.slots.len);
+
+            self.workers = .init;
+            var spawned: u32 = 0;
+            while (spawned + 1 < self.worker_count) : (spawned += 1) {
+                self.workers.concurrent(self.io, work, .{self}) catch break;
+            }
+            // Before any connection is accepted: without the reader, workers keep theirs.
+            self.connections.reader_running = true;
+            self.workers.concurrent(self.io, read, .{self}) catch {
+                self.connections.reader_running = false;
+            };
+            if (self.workers.concurrent(self.io, accept, .{self})) |_| return true else |_| {}
+
+            // No task to accept on: the caller accepts, and serves too if no worker started.
+            self.serve_inline = spawned == 0;
+            if (self.serve_inline) self.connections.reader_running = false;
+            return false;
+        }
+
+        fn stopWorkers(self: *Self) void {
+            self.stopping.store(true, .release);
+            self.connections.shutdownAll(self.io);
+            self.queue.wakeAll(self.io);
+            self.workers.await(self.io) catch {};
+            while (self.queue.tryPop(self.io)) |conn| self.close(conn);
+            self.queue.deinit(self.allocator);
+            self.connections.deinit(self.allocator);
+        }
+
+        fn accept(self: *Self) void {
+            const listener = &self.listener.?;
+            while (!self.stopping.load(.acquire)) {
+                const stream = listener.accept(self.io) catch continue;
                 // Waits for a free slot; refused only when out of memory.
                 const conn = self.open(stream) orelse continue;
-                if (self.serve_inline) {
-                    self.serveHttp(conn, &.{});
-                } else {
-                    self.enqueue(conn) catch {
-                        self.closeConnection(conn);
-                        return;
-                    };
-                }
+                if (self.serve_inline) self.serveHttp(conn, &.{}) else self.dispatch(conn);
             }
         }
 
         fn open(self: *Self, stream: std.Io.net.Stream) ?*Connection {
-            if (self.shutting_down.load(.acquire)) {
+            if (self.stopping.load(.acquire)) {
                 stream.close(self.io);
                 return null;
             }
@@ -152,171 +202,80 @@ pub fn Backend(comptime H: type) type {
                 stream.close(self.io);
                 return null;
             };
-            if (!self.connections.reserve(self.io, conn, &self.shutting_down)) {
+            if (!self.connections.reserve(self.io, conn, &self.stopping)) {
                 conn.destroy(self.allocator, self.io);
                 return null;
             }
             return conn;
         }
 
-        fn closeConnection(self: *Self, conn: *Connection) void {
+        fn close(self: *Self, conn: *Connection) void {
             self.connections.release(self.io, conn);
             if (conn.socket) |socket| {
-                if (socket.handlers.socket_close) |close_fn| {
-                    close_fn(socket.socket(), socket.upgrade_data, self.allocator, self.io);
+                // Fails publishers' writes under way, which `destroy` waits out.
+                conn.stream.shutdown(self.io, .both) catch {};
+                if (socket.handlers.socket_close) |onClose| {
+                    onClose(socket.socket(), socket.upgrade_data, self.allocator, self.io);
                 }
                 socket.destroy();
             }
             conn.destroy(self.allocator, self.io);
         }
 
-        // True when the caller is to run a worker: its stack is the one the app sizes
-        // itself, so it takes the heaviest task and the rest can run on small stacks.
-        fn startWorkers(self: *Self) !bool {
-            try self.connections.init(self.allocator, .{
-                .max = @min(self.config.server.workers.max_conn, Connections.max_slots),
-                .max_websockets = self.config.server.websocket.max_connections orelse 64,
-                .keepalive = self.config.server.timeout.keepalive,
-            });
-            errdefer self.connections.deinit(self.allocator);
-            // Room for every open connection, so queueing one never waits.
-            self.queue_cap = @intCast(self.connections.slots.len);
-            self.queue_buf = try self.allocator.alloc(*Connection, self.queue_cap);
-            self.queue_head = 0;
-            self.queue_len = 0;
-
-            self.workers = .init;
-            var spawned: u32 = 0;
-            while (spawned + 1 < self.worker_count) : (spawned += 1) {
-                self.workers.concurrent(self.io, workerMain, .{self}) catch break;
-            }
-            // Set before any connection is accepted; without the reader, workers keep their connections.
-            self.connections.running = true;
-            self.workers.concurrent(self.io, readConnections, .{self}) catch {
-                self.connections.running = false;
-            };
-            if (self.workers.concurrent(self.io, acceptConnections, .{self})) |_| return true else |_| {}
-
-            // No task to accept on: the caller accepts, and serves too if no worker started.
-            self.serve_inline = spawned == 0;
-            if (self.serve_inline) self.connections.running = false;
-            return false;
+        fn dispatch(self: *Self, conn: *Connection) void {
+            self.queue.push(self.io, conn, &self.stopping) catch self.close(conn);
         }
 
-        fn shutdownWorkers(self: *Self) void {
-            self.shutting_down.store(true, .release);
-            self.connections.shutdownAll(self.io);
-            self.wakeQueueWaiters();
-            self.workers.await(self.io) catch {};
-
-            // Close whatever is still queued.
-            while (true) {
-                self.queue_mu.lockUncancelable(self.io);
-                const conn = self.pop();
-                self.queue_mu.unlock(self.io);
-                self.closeConnection(conn orelse break);
-            }
-
-            self.connections.deinit(self.allocator);
-            if (self.queue_buf.len != 0) {
-                self.allocator.free(self.queue_buf);
-                self.queue_buf = &.{};
-            }
-        }
-
-        fn wakeQueueWaiters(self: *Self) void {
-            self.queue_mu.lockUncancelable(self.io);
-            self.queue_not_empty.broadcast(self.io);
-            self.queue_not_full.broadcast(self.io);
-            self.queue_mu.unlock(self.io);
-        }
-
-        fn enqueue(self: *Self, conn: *Connection) error{ShuttingDown}!void {
-            self.queue_mu.lockUncancelable(self.io);
-            defer self.queue_mu.unlock(self.io);
-
-            while (self.queue_len >= self.queue_cap) {
-                if (self.shutting_down.load(.acquire)) return error.ShuttingDown;
-                self.queue_not_full.waitTimeout(self.io, &self.queue_mu, .{
-                    .duration = .{ .raw = .fromMilliseconds(50), .clock = .awake },
-                }) catch {};
-            }
-            if (self.shutting_down.load(.acquire)) return error.ShuttingDown;
-
-            const idx = (self.queue_head + self.queue_len) % self.queue_cap;
-            self.queue_buf[idx] = conn;
-            self.queue_len += 1;
-            self.queue_not_empty.signal(self.io);
-        }
-
-        fn dequeue(self: *Self) ?*Connection {
-            self.queue_mu.lockUncancelable(self.io);
-            defer self.queue_mu.unlock(self.io);
-
-            while (self.queue_len == 0) {
-                if (self.shutting_down.load(.acquire)) return null;
-                self.queue_not_empty.waitTimeout(self.io, &self.queue_mu, .{
-                    .duration = .{ .raw = .fromMilliseconds(50), .clock = .awake },
-                }) catch |err| if (err == error.Canceled) return null;
-            }
-            return self.pop();
-        }
-
-        // Caller holds `queue_mu`.
-        fn pop(self: *Self) ?*Connection {
-            if (self.queue_len == 0) return null;
-            const conn = self.queue_buf[self.queue_head];
-            self.queue_head = (self.queue_head + 1) % self.queue_cap;
-            self.queue_len -= 1;
-            self.queue_not_full.signal(self.io);
-            return conn;
-        }
-
-        fn workerMain(self: *Self) void {
-            // Where each request's arena starts, so rendering a page doesn't wait on (or
-            // fragment) the shared heap.
-            const reserved: []u8 = self.allocator.alloc(u8, self.config.server.thread_pool.buffer_size) catch &.{};
-            defer self.allocator.free(reserved);
-            while (self.dequeue()) |conn| {
-                if (conn.socket) |socket| self.serveSocket(socket) else self.serveHttp(conn, reserved);
-            }
-        }
-
-        // The shared reader: awaits every idle connection at once and hands each one
-        // that receives data (or closes) to a worker.
-        fn readConnections(self: *Self) void {
+        // Awaits every idle connection at once, and hands each to a worker once a whole
+        // request or WebSocket frame is in, so a slow client can't hold a worker.
+        fn read(self: *Self) void {
             const connections = &self.connections;
-            while (!self.shutting_down.load(.acquire)) {
+            while (!self.stopping.load(.acquire)) {
                 if (!connections.submit(self.io)) continue;
-                connections.batch.awaitConcurrent(self.io, .{
-                    .duration = .{ .raw = .fromMilliseconds(Connections.rearm_ms), .clock = .awake },
-                }) catch |err| switch (err) {
+                connections.batch.awaitConcurrent(self.io, Connections.rearm) catch |err| switch (err) {
                     error.Timeout => {},
                     error.Canceled => break,
                     error.ConcurrencyUnavailable => {
-                        std.log.warn("this std.Io can't await many reads: each connection keeps a worker", .{});
+                        std.log.warn("std.Io can't await many reads: connections keep workers", .{});
                         break;
                     },
                 };
-                while (connections.batch.next()) |done| self.dispatch(connections.take(self.io, done.index), done.result.net_read);
+                while (connections.batch.next()) |done| {
+                    const conn = connections.take(self.io, done.index);
+                    conn.received(done.result.net_read, .now(self.io, .awake));
+                    if (!self.park(conn)) self.dispatch(conn);
+                }
             }
 
-            // From here on, workers wait on their connections themselves, or close them when stopping.
-            connections.stop(self.io);
+            // From here on, workers wait on their connections themselves, or close them.
+            connections.stopReader(self.io);
             connections.batch.cancel(self.io);
-            while (connections.batch.next()) |done| self.dispatch(connections.take(self.io, done.index), done.result.net_read);
-            while (connections.takeWaiting(self.io)) |conn| self.dispatch(conn, null);
+            while (connections.batch.next()) |done| {
+                const conn = connections.take(self.io, done.index);
+                conn.received(done.result.net_read, .now(self.io, .awake));
+                self.dispatch(conn);
+            }
+            while (connections.takeWaiting(self.io)) |conn| self.dispatch(conn);
         }
 
-        fn dispatch(self: *Self, conn: *Connection, read: ?std.Io.Operation.NetRead.Result) void {
-            if (read) |result| conn.received(result);
-            self.enqueue(conn) catch self.closeConnection(conn);
+        fn work(self: *Self) void {
+            // Where each request's arena starts, so rendering a page doesn't wait on (or
+            // fragment) the shared heap.
+            const size = self.config.server.thread_pool.buffer_size;
+            const reserved: []u8 = self.allocator.alloc(u8, size) catch &.{};
+            defer self.allocator.free(reserved);
+            while (self.queue.pop(self.io, &self.stopping)) |conn| {
+                if (conn.socket) |socket| {
+                    self.serveSocket(socket);
+                } else self.serveHttp(conn, reserved);
+            }
         }
 
-        // Serves requests until the connection closes, upgrades, or goes idle, when it
-        // waits in the reader for the next one.
+        // Serves requests until the connection closes, upgrades, or waits for the next
+        // request, which it does in the reader.
         fn serveHttp(self: *Self, conn: *Connection, reserved: []u8) void {
-            while (!conn.closed and !self.shutting_down.load(.acquire)) {
+            while (!conn.closed and !self.stopping.load(.acquire)) {
+                if (self.park(conn)) return;
                 var request = conn.http.receiveHead() catch break;
                 const persistent = request.head.keep_alive;
                 switch (self.serveRequest(&request, conn, reserved) catch break) {
@@ -324,105 +283,130 @@ pub fn Backend(comptime H: type) type {
                     .keep_alive => if (!persistent) break,
                     .close => break,
                 }
-                if (conn.reader.interface.bufferedLen() == 0 and self.connections.watch(self.io, conn)) return;
+                conn.shrink();
+                // Bytes left over are the next request's.
+                const pipelined = conn.reader.bufferedLen() > 0;
+                conn.head_since = if (pipelined) .now(self.io, .awake) else null;
             }
-            self.closeConnection(conn);
+            self.close(conn);
         }
 
         // Handles what `socket` has received, then leaves it to the reader until more arrives.
         fn serveSocket(self: *Self, socket: *WebSocket) void {
             const conn = socket.conn;
-            while (!conn.closed and !self.shutting_down.load(.acquire)) {
-                if (conn.reader.interface.bufferedLen() == 0 and self.connections.watch(self.io, conn)) return;
+            while (!conn.closed and !self.stopping.load(.acquire)) {
+                if (self.park(conn)) return;
                 if (!socket.readMessages()) break;
             }
-            self.closeConnection(conn);
+            self.close(conn);
         }
 
-        /// Print the server info to the console: Ziex - v{version} | http://localhost:{port}
-        pub fn info(self: *Self) void {
-            const display_port = self.outer_port orelse self.port;
-            Pipeline.net.banner(display_port, "");
+        fn maxBody(self: *Self) usize {
+            return self.config.server.request.max_body_size;
         }
 
-        pub fn server(self: *Self) Server {
-            return .{ .userdata = self, .vtable = &vtable };
+        // Leaves `conn` to the reader until there is work for a worker on it.
+        fn park(self: *Self, conn: *Connection) bool {
+            return conn.awaitsMore(self.maxBody()) and self.connections.watch(self.io, conn);
         }
 
-        const vtable = Server.bind(Self);
-
-        fn serveRequest(self: *Self, request: *std.http.Server.Request, conn: *Connection, reserved: []u8) !enum { keep_alive, close, upgraded } {
+        fn serveRequest(
+            self: *Self,
+            request: *std.http.Server.Request,
+            conn: *Connection,
+            reserved: []u8,
+        ) !enum { keep_alive, close, upgraded } {
             // The worker's reserve first, then an arena of its own that starts small. An
             // arena over the reserve would grow past it in one block as big as the
             // reserve, which a fragmented heap may not have.
-            var overflow = std.heap.ArenaAllocator.init(self.allocator);
+            var overflow: std.heap.ArenaAllocator = .init(self.allocator);
             defer overflow.deinit();
-            var reserved_first: ReservedFirst = .{ .reserved = .init(reserved), .backing = overflow.allocator() };
-            const arena = reserved_first.allocator();
+            var buffer_first: std.heap.BufferFirstAllocator = .init(reserved, overflow.allocator());
+            const arena = buffer_first.allocator();
 
-            const target = try arena.dupe(u8, request.head.target);
-            const method = request.head.method;
-            const upgrade = request.upgradeRequested();
-            const ws_key: ?[]const u8 = switch (upgrade) {
-                .websocket => |k| if (k) |key| try arena.dupe(u8, key) else null,
+            const head = &request.head;
+            const target = try arena.dupe(u8, head.target);
+            const ws_key: ?[]const u8 = switch (request.upgradeRequested()) {
+                .websocket => |key| if (key) |k| try arena.dupe(u8, k) else null,
                 else => null,
             };
 
-            var header_entries: std.ArrayList(Pipeline.HeaderEntry) = .empty;
+            var headers: std.ArrayList(Pipeline.HeaderEntry) = .empty;
             var header_iter = request.iterateHeaders();
-            while (header_iter.next()) |h| {
-                header_entries.append(arena, .{
-                    .name = try arena.dupe(u8, h.name),
-                    .value = try arena.dupe(u8, h.value),
+            while (header_iter.next()) |header| {
+                headers.append(arena, .{
+                    .name = try arena.dupe(u8, header.name),
+                    .value = try arena.dupe(u8, header.value),
                 }) catch {};
             }
 
-            // A request without Content-Length or Transfer-Encoding has no body (RFC 9112 §6.3);
-            // std.http would otherwise read the connection until EOF and stall.
-            const has_body = request.head.content_length != null or request.head.transfer_encoding != .none;
+            // A request without Content-Length or Transfer-Encoding has no body (RFC 9112
+            // §6.3); std.http would otherwise read the connection until EOF and stall.
+            const has_body = head.content_length != null or head.transfer_encoding != .none;
             if (!has_body and ws_key == null) request.server.reader.state = .ready;
 
-            const body: []const u8 = if (ws_key != null or !has_body)
-                ""
-            else if (request.readerExpectContinue(try arena.alloc(u8, self.config.server.request.buffer_size orelse 8192))) |body_reader|
-                body_reader.allocRemaining(arena, .unlimited) catch ""
-            else |_|
-                "";
+            if (conn.continued) {
+                head.expect = null;
+                conn.continued = false;
+            }
+            const body: []const u8 = if (ws_key != null or !has_body) "" else body: {
+                const max = self.maxBody();
+                if (head.content_length orelse 0 <= max) {
+                    const size = self.config.server.request.buffer_size orelse 8192;
+                    const reader = try request.readerExpectContinue(try arena.alloc(u8, size));
+                    if (reader.allocRemaining(arena, .limited(max))) |bytes| {
+                        break :body bytes;
+                    } else |err| if (err != error.StreamTooLong) return err;
+                }
+                try request.respond("Payload Too Large", .{
+                    .status = .payload_too_large,
+                    .keep_alive = false,
+                });
+                return .close;
+            };
 
-            var ctx: Request = .{
-                .server = self,
-                .request = request,
+            var req: Request = .{
+                .backend = self,
+                .http = request,
                 .conn = conn,
                 .arena = arena,
                 .ws_key = ws_key,
             };
-
+            const context = Pipeline.context(
+                Pipeline.opts,
+                arena,
+                self.allocator,
+                self.io,
+                self.config.server,
+                @ptrCast(self.app_ptr),
+            );
             const result = try Pipeline.serve(
                 Pipeline.opts,
-                Pipeline.context(Pipeline.opts, arena, self.allocator, self.io, self.config.server, @ptrCast(self.app_ctx_ptr)),
-                method,
+                context,
+                head.method,
                 target,
-                header_entries.items,
+                headers.items,
                 body,
-                ctx.transport(),
+                req.transport(),
                 token,
             );
 
-            if (ctx.upgraded) return .upgraded;
+            if (req.upgraded) return .upgraded;
             return if (result.keep_http) .keep_alive else .close;
         }
 
+        // A request being served, as the pipeline's transport.
         const Request = struct {
-            server: *Self,
-            request: *std.http.Server.Request,
+            backend: *Self,
+            http: *std.http.Server.Request,
             conn: *Connection,
             arena: std.mem.Allocator,
             ws_key: ?[]const u8,
             upgraded: bool = false,
 
-            fn transport(self: *Request) Pipeline.Transport {
+            fn transport(req: *Request) Pipeline.Transport {
                 return .{
-                    .ptr = self,
+                    .ptr = req,
                     .flush = &flush,
                     .write = &write,
                     .html = &html,
@@ -436,166 +420,229 @@ pub fn Backend(comptime H: type) type {
                 return @ptrCast(@alignCast(ptr));
             }
 
-            fn flush(ptr: *anyopaque, backend: *Pipeline.Conn) anyerror!void {
-                const ctx = of(ptr);
-                try respondBody(ctx.arena, ctx.request, backend, backend.bodySlice());
+            fn flush(ptr: *anyopaque, res: *Pipeline.Conn) anyerror!void {
+                try of(ptr).respond(res, res.bodySlice());
             }
 
-            fn write(ptr: *anyopaque, backend: *Pipeline.Conn, body: []const u8) anyerror!void {
-                const ctx = of(ptr);
-                try respondBody(ctx.arena, ctx.request, backend, body);
+            fn write(ptr: *anyopaque, res: *Pipeline.Conn, body: []const u8) anyerror!void {
+                try of(ptr).respond(res, body);
             }
 
-            fn html(ptr: *anyopaque, backend: *Pipeline.Conn, component: *Pipeline.Component) anyerror!void {
-                const ctx = of(ptr);
-                const headers = try http.headers(ctx.arena, backend);
-                var body = try ctx.request.respondStreaming(try chunkBuffer(ctx), .{
-                    .respond_options = .{
-                        .status = http.status(backend.status),
-                        .extra_headers = headers,
-                    },
-                });
-                Pipeline.renderHtml(ctx.server.io, &body.writer, component, Pipeline.opts.base_path) catch {
-                    try body.end();
-                    return;
-                };
+            fn html(
+                ptr: *anyopaque,
+                res: *Pipeline.Conn,
+                component: *Pipeline.Component,
+            ) anyerror!void {
+                const req = of(ptr);
+                var body = try req.respondStreaming(res);
+                const base_path = Pipeline.opts.base_path;
+                Pipeline.renderHtml(req.backend.io, &body.writer, component, base_path) catch {};
                 try body.end();
             }
 
             fn ssr(
                 ptr: *anyopaque,
-                backend: *Pipeline.Conn,
+                res: *Pipeline.Conn,
                 shell: []const u8,
                 async_components: []Pipeline.AsyncComponent,
             ) anyerror!void {
-                const ctx = of(ptr);
-                const headers = try http.headers(ctx.arena, backend);
-                var body = try ctx.request.respondStreaming(try chunkBuffer(ctx), .{
-                    .respond_options = .{
-                        .status = http.status(backend.status),
-                        .extra_headers = headers,
-                    },
-                });
-                try http.chunk(&body, "<!DOCTYPE html>\n");
-                try http.chunk(&body, shell);
+                const req = of(ptr);
+                const backend = req.backend;
+                var body = try req.respondStreaming(res);
+                try response.chunk(&body, "<!DOCTYPE html>\n");
+                try response.chunk(&body, shell);
                 if (async_components.len > 0) {
-                    try http.chunk(&body, Pipeline.ssr_bootstrap);
-                    Pipeline.streamAsync(ctx.server.io, ctx.server.allocator, async_components, &body, http.chunk);
+                    try response.chunk(&body, Pipeline.ssr_bootstrap);
+                    Pipeline.streamAsync(
+                        backend.io,
+                        backend.allocator,
+                        async_components,
+                        &body,
+                        response.chunk,
+                    );
                 }
                 try body.end();
             }
 
-            fn static(ptr: *anyopaque, pathname: []const u8, accept_encoding: []const u8) anyerror!bool {
-                const ctx = of(ptr);
-                const staticdir = ctx.server.config.staticdir orelse Pipeline.defaults.staticdir;
-                const file = try Pipeline.Static.find(ctx.server.io, ctx.arena, staticdir, pathname, accept_encoding) orelse return false;
-                var headers: [5]std.http.Header = undefined;
-                var n: usize = 0;
-                headers[n] = .{ .name = "Server", .value = token };
-                n += 1;
-                headers[n] = .{ .name = "Content-Type", .value = Pipeline.web.mime(pathname) };
-                n += 1;
+            fn static(
+                ptr: *anyopaque,
+                pathname: []const u8,
+                accept_encoding: []const u8,
+            ) anyerror!bool {
+                const req = of(ptr);
+                const backend = req.backend;
+                const staticdir = backend.config.staticdir orelse Pipeline.defaults.staticdir;
+                const file = try Pipeline.Static.find(
+                    backend.io,
+                    req.arena,
+                    staticdir,
+                    pathname,
+                    accept_encoding,
+                ) orelse return false;
+
+                const Header = std.http.Header;
+                var buffer: [5]Header = undefined;
+                var headers: std.ArrayList(Header) = .initBuffer(&buffer);
+                headers.appendAssumeCapacity(.{ .name = "Server", .value = token });
+                const mime = Pipeline.web.mime(pathname);
+                headers.appendAssumeCapacity(.{ .name = "Content-Type", .value = mime });
                 if (file.gzip) {
-                    headers[n] = .{ .name = "Content-Encoding", .value = "gzip" };
-                    n += 1;
+                    headers.appendAssumeCapacity(.{ .name = "Content-Encoding", .value = "gzip" });
                 }
                 if (file.varies) {
-                    headers[n] = .{ .name = "Vary", .value = "Accept-Encoding" };
-                    n += 1;
+                    headers.appendAssumeCapacity(.{ .name = "Vary", .value = "Accept-Encoding" });
                 }
                 if (file.immutable) {
-                    headers[n] = .{ .name = "Cache-Control", .value = Pipeline.Static.cache_forever };
-                    n += 1;
+                    const cache = Pipeline.Static.cache_forever;
+                    headers.appendAssumeCapacity(.{ .name = "Cache-Control", .value = cache });
                 }
-                try ctx.request.respond(file.data, .{ .status = .ok, .extra_headers = headers[0..n] });
+                try req.http.respond(file.data, .{ .status = .ok, .extra_headers = headers.items });
                 return true;
             }
 
-            fn upgrade(ptr: *anyopaque, handlers: Pipeline.RouteHandlers, upgrade_data: ?[]const u8) anyerror!void {
-                const ctx = of(ptr);
-                const key = ctx.ws_key orelse {
-                    ctx.request.respond("Invalid WebSocket handshake", .{ .status = .bad_request }) catch {};
+            fn upgrade(
+                ptr: *anyopaque,
+                handlers: Pipeline.RouteHandlers,
+                upgrade_data: ?[]const u8,
+            ) anyerror!void {
+                const req = of(ptr);
+                const key = req.ws_key orelse {
+                    req.http.respond("Invalid WebSocket handshake", .{
+                        .status = .bad_request,
+                    }) catch {};
                     return;
                 };
 
-                const self = ctx.server;
-                if (!self.connections.reserveWebSocket(self.io)) {
-                    ctx.request.respond("Too many WebSocket connections", .{ .status = .service_unavailable }) catch {};
+                const backend = req.backend;
+                if (!backend.connections.reserveWebSocket(backend.io)) {
+                    req.http.respond("Too many WebSocket connections", .{
+                        .status = .service_unavailable,
+                    }) catch {};
                     return;
                 }
-                errdefer self.connections.releaseWebSocket(self.io);
+                errdefer backend.connections.releaseWebSocket(backend.io);
 
-                var ws = try ctx.request.respondWebSocket(.{ .key = key });
+                var ws = try req.http.respondWebSocket(.{ .key = key });
                 try ws.flush();
-                const socket = try WebSocket.create(self.allocator, self.io, ctx.conn, ws, handlers, upgrade_data);
-                ctx.conn.socket = socket;
-                ctx.upgraded = true;
+                const socket = try WebSocket.create(
+                    backend.allocator,
+                    backend.io,
+                    req.conn,
+                    ws,
+                    handlers,
+                    upgrade_data,
+                );
+                req.conn.socket = socket;
+                req.upgraded = true;
 
-                if (handlers.socket_open) |open_fn| {
-                    open_fn(socket.socket(), socket.upgrade_data, self.allocator, ctx.arena, self.io) catch {};
+                if (handlers.socket_open) |onOpen| {
+                    onOpen(
+                        socket.socket(),
+                        socket.upgrade_data,
+                        backend.allocator,
+                        req.arena,
+                        backend.io,
+                    ) catch {};
                 }
             }
+
+            fn respond(req: *Request, res: *Pipeline.Conn, body: []const u8) !void {
+                try req.http.respond(body, .{
+                    .status = response.status(res.status),
+                    .extra_headers = try response.headers(req.arena, res),
+                });
+            }
+
+            fn respondStreaming(req: *Request, res: *Pipeline.Conn) !std.http.BodyWriter {
+                const size = req.backend.config.server.response.buffer_size orelse 16 * 1024;
+                return req.http.respondStreaming(try req.arena.alloc(u8, size), .{
+                    .respond_options = .{
+                        .status = response.status(res.status),
+                        .extra_headers = try response.headers(req.arena, res),
+                    },
+                });
+            }
         };
-
-        fn chunkBuffer(ctx: *Request) ![]u8 {
-            return ctx.arena.alloc(u8, ctx.server.config.server.response.buffer_size orelse 16 * 1024);
-        }
-
-        fn respondBody(arena: std.mem.Allocator, request: *std.http.Server.Request, backend: *Pipeline.Conn, body: []const u8) !void {
-            const headers = try http.headers(arena, backend);
-            try request.respond(body, .{
-                .status = http.status(backend.status),
-                .extra_headers = headers,
-            });
-        }
     };
 }
 
-// Allocates from a reserved buffer, then from `backing` once it is used up.
-const ReservedFirst = struct {
-    reserved: std.heap.FixedBufferAllocator,
-    backing: std.mem.Allocator,
+// Connections ready for a worker. It has room for every open connection, each in it
+// at most once, so a push never waits.
+const Queue = struct {
+    mutex: std.Io.Mutex = .init,
+    not_empty: std.Io.Condition = .init,
+    items: []*Connection = &.{},
+    head: usize = 0,
+    len: usize = 0,
 
-    fn allocator(self: *ReservedFirst) std.mem.Allocator {
-        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    fn init(self: *Queue, gpa: std.mem.Allocator, capacity: usize) !void {
+        self.* = .{ .items = try gpa.alloc(*Connection, capacity) };
     }
 
-    fn of(ctx: *anyopaque) *ReservedFirst {
-        return @ptrCast(@alignCast(ctx));
+    fn deinit(self: *Queue, gpa: std.mem.Allocator) void {
+        gpa.free(self.items);
+        self.* = .{};
     }
 
-    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ret_addr: usize) ?[*]u8 {
-        const self = of(ctx);
-        return std.heap.FixedBufferAllocator.alloc(&self.reserved, len, alignment, ret_addr) orelse
-            self.backing.rawAlloc(len, alignment, ret_addr);
+    fn push(
+        self: *Queue,
+        io: std.Io,
+        conn: *Connection,
+        stopping: *const std.atomic.Value(bool),
+    ) error{Stopping}!void {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        if (stopping.load(.acquire)) return error.Stopping;
+        std.debug.assert(self.len < self.items.len);
+        self.items[(self.head + self.len) % self.items.len] = conn;
+        self.len += 1;
+        self.not_empty.signal(io);
     }
 
-    fn resize(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) bool {
-        const self = of(ctx);
-        if (self.reserved.ownsSlice(memory)) return std.heap.FixedBufferAllocator.resize(&self.reserved, memory, alignment, new_len, ret_addr);
-        return self.backing.rawResize(memory, alignment, new_len, ret_addr);
+    // Waits for a connection; null once `stopping`.
+    fn pop(self: *Queue, io: std.Io, stopping: *const std.atomic.Value(bool)) ?*Connection {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        while (self.len == 0) {
+            if (stopping.load(.acquire)) return null;
+            self.not_empty.waitTimeout(io, &self.mutex, poll) catch |err| {
+                if (err == error.Canceled) return null;
+            };
+        }
+        return self.take();
     }
 
-    fn remap(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) ?[*]u8 {
-        const self = of(ctx);
-        if (self.reserved.ownsSlice(memory)) return std.heap.FixedBufferAllocator.remap(&self.reserved, memory, alignment, new_len, ret_addr);
-        return self.backing.rawRemap(memory, alignment, new_len, ret_addr);
+    fn tryPop(self: *Queue, io: std.Io) ?*Connection {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        return if (self.len == 0) null else self.take();
     }
 
-    fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ret_addr: usize) void {
-        const self = of(ctx);
-        if (self.reserved.ownsSlice(memory)) return std.heap.FixedBufferAllocator.free(&self.reserved, memory, alignment, ret_addr);
-        self.backing.rawFree(memory, alignment, ret_addr);
+    fn take(self: *Queue) *Connection {
+        const conn = self.items[self.head];
+        self.head = (self.head + 1) % self.items.len;
+        self.len -= 1;
+        return conn;
+    }
+
+    fn wakeAll(self: *Queue, io: std.Io) void {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        self.not_empty.broadcast(io);
     }
 };
 
 // An accepted connection. It lives on the heap so it can wait in `Connections`
 // between requests or WebSocket messages instead of on a worker.
 const Connection = struct {
+    gpa: std.mem.Allocator,
+    io: std.Io,
     stream: std.Io.net.Stream,
     buffer: []u8,
-    reader: std.Io.net.Stream.Reader,
-    writer: std.Io.net.Stream.Writer,
+    // The read buffer of its own, which a request body may outgrow.
+    base: []u8,
+    reader: std.Io.Reader,
+    writer: std.Io.Writer,
     http: std.http.Server,
     // Set once upgraded.
     socket: ?*WebSocket = null,
@@ -603,42 +650,405 @@ const Connection = struct {
     slot: u32 = undefined,
     // The reader found it closed.
     closed: bool = false,
-    // Where the reader's read lands: the read buffer, empty while waiting.
+    // When the request being received started to arrive.
+    head_since: ?std.Io.Timestamp = null,
+    // The reader answered the request's `Expect: 100-continue`.
+    continued: bool = false,
+    // When the read or write under way started (`wrappingMs`); 0 when none.
+    reading_since: std.atomic.Value(u32) = .init(0),
+    writing_since: std.atomic.Value(u32) = .init(0),
+    // Where the reader's read lands: the free end of the read buffer.
     read_vec: [1][]u8 = undefined,
 
-    fn create(gpa: std.mem.Allocator, io: std.Io, stream: std.Io.net.Stream, len: struct { recv: usize, send: usize }) !*Connection {
+    fn create(
+        gpa: std.mem.Allocator,
+        io: std.Io,
+        stream: std.Io.net.Stream,
+        len: struct { recv: usize, send: usize },
+    ) !*Connection {
         const conn = try gpa.create(Connection);
         errdefer gpa.destroy(conn);
         const buffer = try gpa.alloc(u8, len.recv + len.send);
         conn.* = .{
+            .gpa = gpa,
+            .io = io,
             .stream = stream,
             .buffer = buffer,
-            .reader = stream.reader(io, buffer[0..len.recv]),
-            .writer = stream.writer(io, buffer[len.recv..]),
+            .base = buffer[0..len.recv],
+            .reader = .{
+                .vtable = &.{ .stream = readStream, .readVec = readVec },
+                .buffer = buffer[0..len.recv],
+                .seek = 0,
+                .end = 0,
+            },
+            .writer = .{ .vtable = &.{ .drain = drain }, .buffer = buffer[len.recv..] },
             .http = undefined,
         };
-        conn.http = .init(&conn.reader.interface, &conn.writer.interface);
+        conn.http = .init(&conn.reader, &conn.writer);
         return conn;
     }
 
     fn destroy(conn: *Connection, gpa: std.mem.Allocator, io: std.Io) void {
         conn.stream.close(io);
+        if (conn.reader.buffer.ptr != conn.base.ptr) gpa.free(conn.reader.buffer);
         gpa.free(conn.buffer);
         gpa.destroy(conn);
     }
 
     fn readOperation(conn: *Connection) std.Io.Operation {
-        const r = &conn.reader.interface;
-        std.debug.assert(r.bufferedLen() == 0);
+        const r = &conn.reader;
+        const len = r.bufferedLen();
+        std.debug.assert(len < r.buffer.len);
+        @memmove(r.buffer[0..len], r.buffered());
         r.seek = 0;
-        r.end = 0;
-        conn.read_vec = .{r.buffer};
-        return .{ .net_read = .{ .socket_handle = conn.stream.socket.handle, .data = &conn.read_vec } };
+        r.end = len;
+        conn.read_vec = .{r.buffer[len..]};
+        return .{ .net_read = .{
+            .socket_handle = conn.stream.socket.handle,
+            .data = &conn.read_vec,
+        } };
     }
 
-    fn received(conn: *Connection, result: std.Io.Operation.NetRead.Result) void {
+    fn received(
+        conn: *Connection,
+        result: std.Io.Operation.NetRead.Result,
+        now: std.Io.Timestamp,
+    ) void {
         const n = if (result) |r| r.data_len else |_| 0;
-        if (n == 0) conn.closed = true else conn.reader.interface.end = n;
+        if (n == 0) {
+            conn.closed = true;
+            return;
+        }
+        conn.reader.end += n;
+        if (conn.socket == null and conn.head_since == null) conn.head_since = now;
+    }
+
+    // Nothing for a worker to do until more arrives: no whole HTTP request, or no
+    // whole WebSocket frame. A body may grow the read buffer up to `max_body`.
+    fn awaitsMore(conn: *Connection, max_body: usize) bool {
+        if (conn.closed) return false;
+        const bytes = conn.reader.buffered();
+        if (conn.socket != null) {
+            const partial = bytes.len == 0 or !framesComplete(bytes, conn.reader.buffer.len);
+            return partial and conn.makeRoom(conn.base.len);
+        }
+
+        var parser: std.http.HeadParser = .{};
+        const head_len = parser.feed(bytes);
+        if (parser.state != .finished) return conn.makeRoom(conn.base.len);
+        const head = std.http.Server.Request.Head.parse(bytes[0..head_len]) catch return false;
+        if (!head.method.requestHasBody()) return false;
+
+        const body = bytes[head_len..];
+        const length: ?u64 = head.content_length orelse
+            if (head.transfer_encoding == .chunked) null else return false;
+        if (length) |n| {
+            if (body.len >= n or n > max_body) return false;
+        } else if (chunkedComplete(body)) return false;
+
+        if (head.expect) |expect| {
+            if (!std.ascii.eqlIgnoreCase(expect, "100-continue")) return false;
+            if (!conn.continued) {
+                conn.continued = true;
+                conn.writer.writeAll("HTTP/1.1 100 Continue\r\n\r\n") catch return false;
+                conn.writer.flush() catch return false;
+            }
+        }
+        return conn.makeRoom(head_len + if (length) |n| @as(usize, @intCast(n)) else max_body);
+    }
+
+    // Room to read more, growing the read buffer up to `limit` bytes.
+    fn makeRoom(conn: *Connection, limit: usize) bool {
+        const r = &conn.reader;
+        const len = r.bufferedLen();
+        if (len < r.buffer.len) return true;
+        if (r.buffer.len >= limit) return false;
+        const grown = conn.gpa.alloc(u8, @min(r.buffer.len * 2, limit)) catch return false;
+        @memcpy(grown[0..len], r.buffered());
+        if (r.buffer.ptr != conn.base.ptr) conn.gpa.free(r.buffer);
+        r.buffer = grown;
+        r.seek = 0;
+        r.end = len;
+        return true;
+    }
+
+    // Back to its own read buffer, once what's buffered fits.
+    fn shrink(conn: *Connection) void {
+        const r = &conn.reader;
+        const len = r.bufferedLen();
+        if (r.buffer.ptr == conn.base.ptr or len > conn.base.len) return;
+        @memcpy(conn.base[0..len], r.buffered());
+        conn.gpa.free(r.buffer);
+        r.buffer = conn.base;
+        r.seek = 0;
+        r.end = len;
+    }
+
+    // A read or write has been under way for `timeout_ms` or more.
+    fn stalled(conn: *Connection, now_ms: u32, timeout_ms: i32) bool {
+        const started = [_]u32{
+            conn.reading_since.load(.monotonic),
+            conn.writing_since.load(.monotonic),
+        };
+        for (started) |since| {
+            // Signed: one started after `now_ms` was taken is just under way.
+            if (since != 0 and @as(i32, @bitCast(now_ms -% since)) >= timeout_ms) return true;
+        }
+        return false;
+    }
+
+    fn stamp(conn: *Connection, since: *std.atomic.Value(u32)) void {
+        // Odd, so never the 0 that means none.
+        since.store(wrappingMs(.now(conn.io, .awake)) | 1, .monotonic);
+    }
+
+    fn readVec(r: *std.Io.Reader, data: [][]u8) std.Io.Reader.Error!usize {
+        const conn: *Connection = @alignCast(@fieldParentPtr("reader", r));
+        var iovecs: [8][]u8 = undefined;
+        const dest_n, const data_size = try r.writableVector(&iovecs, data);
+        conn.stamp(&conn.reading_since);
+        defer conn.reading_since.store(0, .monotonic);
+        const result = conn.io.operate(.{ .net_read = .{
+            .socket_handle = conn.stream.socket.handle,
+            .data = iovecs[0..dest_n],
+        } }) catch return error.ReadFailed;
+        const n = (result.net_read catch return error.ReadFailed).data_len;
+        if (n == 0) return error.EndOfStream;
+        if (n > data_size) {
+            r.end += n - data_size;
+            return data_size;
+        }
+        return n;
+    }
+
+    fn readStream(
+        r: *std.Io.Reader,
+        w: *std.Io.Writer,
+        limit: std.Io.Limit,
+    ) std.Io.Reader.StreamError!usize {
+        var data: [1][]u8 = .{limit.slice(try w.writableSliceGreedy(1))};
+        const n = try readVec(r, &data);
+        w.advance(n);
+        return n;
+    }
+
+    fn drain(w: *std.Io.Writer, data: []const []const u8, splat: usize) std.Io.Writer.Error!usize {
+        const conn: *Connection = @alignCast(@fieldParentPtr("writer", w));
+        conn.stamp(&conn.writing_since);
+        defer conn.writing_since.store(0, .monotonic);
+        const result = conn.io.operate(.{ .net_write = .{
+            .socket_handle = conn.stream.socket.handle,
+            .header = w.buffered(),
+            .data = data,
+            .splat = splat,
+        } }) catch return error.WriteFailed;
+        return w.consume(result.net_write catch return error.WriteFailed);
+    }
+};
+
+// Every open connection, at most `workers.max_conn`. Idle ones each have a read in
+// `batch`, all awaited at once by the reader task.
+const Connections = struct {
+    mutex: std.Io.Mutex = .init,
+    // Signaled when a connection starts waiting.
+    changed: std.Io.Condition = .init,
+    // Signaled when a slot frees up.
+    freed: std.Io.Condition = .init,
+    slots: []Slot = &.{},
+    free: std.ArrayList(u32) = .empty,
+    // Slots whose connection started waiting, to add reads for.
+    to_read: std.ArrayList(u32) = .empty,
+    pending_reads: u32 = 0,
+    storage: []std.Io.Operation.Storage = &.{},
+    batch: std.Io.Batch = undefined,
+    // Off: workers keep their connections.
+    reader_running: bool = false,
+    websockets: u32 = 0,
+    max_websockets: u32 = 0,
+    keepalive: std.Io.Duration = undefined,
+    request_timeout: std.Io.Duration = undefined,
+    next_sweep: std.Io.Timestamp = .zero,
+
+    // How long a connection that starts waiting can go unread.
+    const rearm: std.Io.Timeout = .{
+        .duration = .{ .raw = .fromMilliseconds(10), .clock = .awake },
+    };
+    const sweep_interval: std.Io.Duration = .fromMilliseconds(100);
+
+    const Slot = struct {
+        state: enum { free, busy, waiting, reading } = .free,
+        conn: *Connection = undefined,
+        // When a waiting connection is shut down; null waits on.
+        deadline: ?std.Io.Timestamp = null,
+        expired: bool = false,
+    };
+
+    fn init(self: *Connections, gpa: std.mem.Allocator, options: struct {
+        max: u16,
+        max_websockets: u16,
+        keepalive: std.Io.Duration,
+        request_timeout: std.Io.Duration,
+    }) !void {
+        const n = @max(options.max, 1);
+        self.slots = try gpa.alloc(Slot, n);
+        errdefer gpa.free(self.slots);
+        @memset(self.slots, .{});
+        self.free = try .initCapacity(gpa, n);
+        errdefer self.free.deinit(gpa);
+        for (0..n) |i| self.free.appendAssumeCapacity(@intCast(n - 1 - i));
+        self.to_read = try .initCapacity(gpa, n);
+        errdefer self.to_read.deinit(gpa);
+        self.storage = try gpa.alloc(std.Io.Operation.Storage, n);
+        self.batch = .init(self.storage);
+        self.max_websockets = options.max_websockets;
+        self.keepalive = options.keepalive;
+        self.request_timeout = options.request_timeout;
+    }
+
+    fn deinit(self: *Connections, gpa: std.mem.Allocator) void {
+        gpa.free(self.storage);
+        self.to_read.deinit(gpa);
+        self.free.deinit(gpa);
+        gpa.free(self.slots);
+        self.* = .{};
+    }
+
+    fn stopReader(self: *Connections, io: std.Io) void {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        self.reader_running = false;
+    }
+
+    // Waits for a free slot; false once `stopping`.
+    fn reserve(
+        self: *Connections,
+        io: std.Io,
+        conn: *Connection,
+        stopping: *const std.atomic.Value(bool),
+    ) bool {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        while (!stopping.load(.acquire)) {
+            if (self.free.pop()) |i| {
+                self.slots[i] = .{ .state = .busy, .conn = conn };
+                conn.slot = i;
+                return true;
+            }
+            self.freed.waitTimeout(io, &self.mutex, poll) catch {};
+        }
+        return false;
+    }
+
+    fn release(self: *Connections, io: std.Io, conn: *Connection) void {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        if (conn.socket != null) self.websockets -= 1;
+        self.slots[conn.slot].state = .free;
+        self.free.appendAssumeCapacity(conn.slot);
+        self.freed.signal(io);
+    }
+
+    fn reserveWebSocket(self: *Connections, io: std.Io) bool {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        if (self.websockets == self.max_websockets) return false;
+        self.websockets += 1;
+        return true;
+    }
+
+    fn releaseWebSocket(self: *Connections, io: std.Io) void {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        self.websockets -= 1;
+    }
+
+    // Leaves `conn` to the reader, until its request is in or, idle, its keep-alive
+    // runs out; false when the reader isn't running.
+    fn watch(self: *Connections, io: std.Io, conn: *Connection) bool {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        if (!self.reader_running) return false;
+        const deadline: ?std.Io.Timestamp = if (conn.socket != null)
+            null
+        else if (conn.head_since) |since|
+            since.addDuration(self.request_timeout)
+        else
+            std.Io.Timestamp.now(io, .awake).addDuration(self.keepalive);
+        self.slots[conn.slot] = .{ .state = .waiting, .conn = conn, .deadline = deadline };
+        self.to_read.appendAssumeCapacity(conn.slot);
+        self.changed.signal(io);
+        return true;
+    }
+
+    // Adds a read for each connection that started waiting. False, after a short
+    // wait, when there is nothing to await.
+    fn submit(self: *Connections, io: std.Io) bool {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        const now: std.Io.Timestamp = .now(io, .awake);
+        if (now.compare(.gte, self.next_sweep)) {
+            self.sweep(io, now);
+            self.next_sweep = now.addDuration(sweep_interval);
+        }
+        while (self.to_read.pop()) |i| {
+            const slot = &self.slots[i];
+            self.batch.addAt(i, slot.conn.readOperation());
+            slot.state = .reading;
+            self.pending_reads += 1;
+        }
+        if (self.pending_reads == 0) self.changed.waitTimeout(io, &self.mutex, poll) catch {};
+        return self.pending_reads > 0;
+    }
+
+    // Shuts down connections waiting past their deadline, and those a read or write
+    // has stalled on, which ends the read or write.
+    fn sweep(self: *Connections, io: std.Io, now: std.Io.Timestamp) void {
+        const now_ms = wrappingMs(now);
+        const timeout_ms = std.math.lossyCast(i32, self.request_timeout.toMilliseconds());
+        for (self.slots) |*slot| {
+            if (slot.state == .free or slot.expired) continue;
+            const overdue = if (slot.deadline) |deadline|
+                slot.state == .reading and deadline.compare(.lte, now)
+            else
+                false;
+            if (overdue or slot.conn.stalled(now_ms, timeout_ms)) {
+                slot.conn.stream.shutdown(io, .both) catch {};
+                slot.expired = true;
+            }
+        }
+    }
+
+    fn take(self: *Connections, io: std.Io, index: u32) *Connection {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        const slot = &self.slots[index];
+        slot.state = .busy;
+        self.pending_reads -= 1;
+        return slot.conn;
+    }
+
+    fn takeWaiting(self: *Connections, io: std.Io) ?*Connection {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        self.to_read.clearRetainingCapacity();
+        for (self.slots) |*slot| switch (slot.state) {
+            .waiting, .reading => {
+                if (slot.state == .reading) self.pending_reads -= 1;
+                slot.state = .busy;
+                return slot.conn;
+            },
+            .free, .busy => {},
+        };
+        return null;
+    }
+
+    // Ends every connection's reads and writes, so whoever holds it closes it.
+    fn shutdownAll(self: *Connections, io: std.Io) void {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        for (self.slots) |slot| {
+            if (slot.state != .free) slot.conn.stream.shutdown(io, .both) catch {};
+        }
     }
 };
 
@@ -649,8 +1059,20 @@ const WebSocket = struct {
     ws: std.http.Server.WebSocket,
     handlers: Pipeline.RouteHandlers,
     upgrade_data: ?[]const u8,
-    write_mu: std.Io.Mutex = .init,
+    write_mutex: std.Io.Mutex = .init,
     subscriber: Pipeline.PubSub.Subscriber = undefined,
+
+    const vtable = blk: {
+        var vt = zx.http.Transport.failing_vtable;
+        vt.wsSend = &send;
+        vt.wsClose = &close;
+        vt.wsSubscribe = &subscribe;
+        vt.wsUnsubscribe = &unsubscribe;
+        vt.wsPublish = &publish;
+        vt.wsIsSubscribed = &isSubscribed;
+        vt.wsSetPublishToSelf = &setPublishToSelf;
+        break :blk vt;
+    };
 
     fn create(
         gpa: std.mem.Allocator,
@@ -672,7 +1094,7 @@ const WebSocket = struct {
         };
         // The handshake key lives in the request's arena.
         self.ws.key = "";
-        self.subscriber = .initFramed(gpa, io, self, onPublishFramed, onPublish);
+        self.subscriber = .init(gpa, io, self, writeText);
         return self;
     }
 
@@ -683,267 +1105,155 @@ const WebSocket = struct {
     }
 
     fn socket(self: *WebSocket) Pipeline.Socket {
-        return .{ .transport = .{ .userdata = @ptrCast(self), .vtable = &vtable }, .attached = true };
+        return .{
+            .transport = .{ .userdata = @ptrCast(self), .vtable = &vtable },
+            .attached = true,
+        };
     }
 
-    // Handles every message received so far, blocking only for the rest of one that
-    // has partly arrived, or for the next when none has. False once closed.
+    // Handles every message received so far. False once closed.
     fn readMessages(self: *WebSocket) bool {
         var arena: std.heap.ArenaAllocator = .init(self.gpa);
         defer arena.deinit();
         while (true) {
-            const msg = self.ws.readSmallMessage() catch |err| {
-                if (err == error.ConnectionClose) self.writeRaw(&.{ 0x03, 0xe8 }, .connection_close) catch {};
+            const message = self.ws.readSmallMessage() catch |err| {
+                // Echoes a normal closure (1000).
+                if (err == error.ConnectionClose) {
+                    self.write(&.{ 0x03, 0xe8 }, .connection_close) catch {};
+                }
                 return false;
             };
-            if (msg.opcode == .ping) {
-                self.writeRaw(msg.data, .pong) catch return false;
-            } else if (self.handlers.socket) |socket_fn| {
-                const message: zx.websocket.Message = if (msg.opcode == .binary) .{ .binary = msg.data } else .{ .text = msg.data };
-                socket_fn(self.socket(), message, self.upgrade_data, self.gpa, arena.allocator(), self.io) catch {};
+            if (message.opcode == .ping) {
+                self.write(message.data, .pong) catch return false;
+            } else if (self.handlers.socket) |onMessage| {
+                const data: zx.websocket.Message = if (message.opcode == .binary)
+                    .{ .binary = message.data }
+                else
+                    .{ .text = message.data };
+                onMessage(
+                    self.socket(),
+                    data,
+                    self.upgrade_data,
+                    self.gpa,
+                    arena.allocator(),
+                    self.io,
+                ) catch {};
                 _ = arena.reset(.retain_capacity);
             }
             if (self.ws.input.bufferedLen() == 0) return true;
         }
     }
 
-    fn writeRaw(self: *WebSocket, data: []const u8, op: std.http.Server.WebSocket.Opcode) !void {
-        self.write_mu.lockUncancelable(self.io);
-        defer self.write_mu.unlock(self.io);
-        try self.ws.writeMessage(data, op);
+    fn write(self: *WebSocket, data: []const u8, opcode: std.http.Server.WebSocket.Opcode) !void {
+        self.write_mutex.lockUncancelable(self.io);
+        defer self.write_mutex.unlock(self.io);
+        try self.ws.writeMessage(data, opcode);
     }
 
-    const vtable = blk: {
-        var vt = zx.http.Transport.failing_vtable;
-        vt.wsSend = &send;
-        vt.wsClose = &close;
-        vt.wsSubscribe = &subscribe;
-        vt.wsUnsubscribe = &unsubscribe;
-        vt.wsPublish = &publish;
-        vt.wsIsSubscribed = &isSubscribed;
-        vt.wsSetPublishToSelf = &setPublishToSelf;
-        break :blk vt;
-    };
-
-    fn of(userdata: ?*anyopaque) *WebSocket {
-        return @ptrCast(@alignCast(userdata.?));
+    fn of(ptr: ?*anyopaque) *WebSocket {
+        return @ptrCast(@alignCast(ptr.?));
     }
 
-    fn send(userdata: ?*anyopaque, message: zx.websocket.Message) anyerror!void {
+    fn send(ptr: ?*anyopaque, message: zx.websocket.Message) anyerror!void {
         switch (message) {
-            .text => |data| try of(userdata).writeRaw(data, .text),
-            .binary => |data| try of(userdata).writeRaw(data, .binary),
+            .text => |data| try of(ptr).write(data, .text),
+            .binary => |data| try of(ptr).write(data, .binary),
         }
     }
 
-    fn close(userdata: ?*anyopaque) void {
-        of(userdata).writeRaw("", .connection_close) catch {};
+    fn close(ptr: ?*anyopaque) void {
+        of(ptr).write("", .connection_close) catch {};
     }
 
-    fn subscribe(userdata: ?*anyopaque, topic: []const u8) void {
-        of(userdata).subscriber.subscribe(topic);
+    fn subscribe(ptr: ?*anyopaque, topic: []const u8) void {
+        of(ptr).subscriber.subscribe(topic);
     }
 
-    fn unsubscribe(userdata: ?*anyopaque, topic: []const u8) void {
-        of(userdata).subscriber.unsubscribe(topic);
+    fn unsubscribe(ptr: ?*anyopaque, topic: []const u8) void {
+        of(ptr).subscriber.unsubscribe(topic);
     }
 
-    fn publish(userdata: ?*anyopaque, topic: []const u8, message: []const u8) usize {
-        return Pipeline.PubSub.publish(&of(userdata).subscriber, topic, message);
+    fn publish(ptr: ?*anyopaque, topic: []const u8, message: []const u8) usize {
+        return Pipeline.PubSub.publish(&of(ptr).subscriber, topic, message);
     }
 
-    fn isSubscribed(userdata: ?*anyopaque, topic: []const u8) bool {
-        return of(userdata).subscriber.isSubscribed(topic);
+    fn isSubscribed(ptr: ?*anyopaque, topic: []const u8) bool {
+        return of(ptr).subscriber.isSubscribed(topic);
     }
 
-    fn setPublishToSelf(userdata: ?*anyopaque, value: bool) void {
-        of(userdata).subscriber.publish_to_self = value;
+    fn setPublishToSelf(ptr: ?*anyopaque, value: bool) void {
+        of(ptr).subscriber.publish_to_self = value;
     }
 
-    fn onPublishFramed(ctx: *anyopaque, framed: []const u8) anyerror!void {
-        const self = of(ctx);
-        self.write_mu.lockUncancelable(self.io);
-        defer self.write_mu.unlock(self.io);
-        try self.ws.output.writeAll(framed);
-        try self.ws.output.flush();
-    }
-
-    fn onPublish(ctx: *anyopaque, message: []const u8) anyerror!void {
-        try of(ctx).writeRaw(message, .text);
+    fn writeText(ptr: *anyopaque, message: []const u8) anyerror!void {
+        try of(ptr).write(message, .text);
     }
 };
 
-// Every open connection, at most `workers.max_conn`. Idle ones each have a read in
-// `batch`, all awaited at once by the reader task.
-const Connections = struct {
-    mu: std.Io.Mutex = .init,
-    // Signaled when a connection starts waiting.
-    changed: std.Io.Condition = .init,
-    // Signaled when a slot frees up.
-    freed: std.Io.Condition = .init,
-    slots: []Slot = &.{},
-    storage: []std.Io.Operation.Storage = &.{},
-    batch: std.Io.Batch = undefined,
-    // Not running: workers keep their connections.
-    running: bool = false,
-    websockets: u32 = 0,
-    max_websockets: u32 = 0,
-    // Idle HTTP connections are closed after this long.
-    keepalive: ?std.Io.Duration = null,
-
-    const max_slots = 1024;
-    // How long a connection that starts waiting can go unread.
-    const rearm_ms = 10;
-
-    const Slot = struct {
-        state: enum { free, busy, waiting, reading } = .free,
-        conn: *Connection = undefined,
-        // When it started waiting.
-        since: std.Io.Timestamp = undefined,
-        expired: bool = false,
-    };
-
-    fn init(self: *Connections, gpa: std.mem.Allocator, options: struct {
-        max: u16,
-        max_websockets: u16,
-        keepalive: ?std.Io.Duration,
-    }) !void {
-        const n = @max(options.max, 1);
-        self.slots = try gpa.alloc(Slot, n);
-        errdefer gpa.free(self.slots);
-        @memset(self.slots, .{});
-        self.storage = try gpa.alloc(std.Io.Operation.Storage, n);
-        self.batch = .init(self.storage);
-        self.max_websockets = options.max_websockets;
-        self.keepalive = options.keepalive;
-    }
-
-    fn deinit(self: *Connections, gpa: std.mem.Allocator) void {
-        gpa.free(self.storage);
-        gpa.free(self.slots);
-        self.* = .{};
-    }
-
-    fn stop(self: *Connections, io: std.Io) void {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        self.running = false;
-    }
-
-    // Waits for a free slot; false once `stopping`.
-    fn reserve(self: *Connections, io: std.Io, conn: *Connection, stopping: *const std.atomic.Value(bool)) bool {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        while (!stopping.load(.acquire)) {
-            for (self.slots, 0..) |*slot, i| if (slot.state == .free) {
-                slot.* = .{ .state = .busy, .conn = conn };
-                conn.slot = @intCast(i);
-                return true;
-            };
-            self.freed.waitTimeout(io, &self.mu, .{
-                .duration = .{ .raw = .fromMilliseconds(50), .clock = .awake },
-            }) catch {};
+// A chunked body's last chunk and trailers are in, or it is malformed.
+fn chunkedComplete(body: []const u8) bool {
+    var rest = body;
+    while (true) {
+        const line_end = std.mem.indexOf(u8, rest, "\r\n") orelse return false;
+        const size_hex = std.mem.trim(u8, std.mem.sliceTo(rest[0..line_end], ';'), " \t");
+        const size = std.fmt.parseInt(usize, size_hex, 16) catch return true;
+        rest = rest[line_end + 2 ..];
+        if (size == 0) {
+            // No trailers, or all of them.
+            return std.mem.startsWith(u8, rest, "\r\n") or
+                std.mem.indexOf(u8, rest, "\r\n\r\n") != null;
         }
-        return false;
+        if (rest.len < size +| 2) return false;
+        rest = rest[size + 2 ..];
     }
+}
 
-    fn release(self: *Connections, io: std.Io, conn: *Connection) void {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        if (conn.socket != null) self.websockets -= 1;
-        self.slots[conn.slot].state = .free;
-        self.freed.signal(io);
-    }
-
-    fn reserveWebSocket(self: *Connections, io: std.Io) bool {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        if (self.websockets == self.max_websockets) return false;
-        self.websockets += 1;
-        return true;
-    }
-
-    fn releaseWebSocket(self: *Connections, io: std.Io) void {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        self.websockets -= 1;
-    }
-
-    // Leaves `conn` to the reader; false when it isn't running.
-    fn watch(self: *Connections, io: std.Io, conn: *Connection) bool {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        if (!self.running) return false;
-        self.slots[conn.slot] = .{ .state = .waiting, .conn = conn, .since = .now(io, .awake) };
-        self.changed.signal(io);
-        return true;
-    }
-
-    // Adds a read for each connection that started waiting, and shuts down HTTP ones
-    // idle past `keepalive`, which ends their reads. False, after a short wait, when
-    // there is nothing to await.
-    fn submit(self: *Connections, io: std.Io) bool {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        const now: std.Io.Timestamp = .now(io, .awake);
-        var reading = false;
-        for (self.slots, 0..) |*slot, i| switch (slot.state) {
-            .waiting => {
-                self.batch.addAt(@intCast(i), slot.conn.readOperation());
-                slot.state = .reading;
-                reading = true;
-            },
-            .reading => {
-                reading = true;
-                const keepalive = self.keepalive orelse continue;
-                if (slot.conn.socket != null or slot.expired) continue;
-                if (slot.since.addDuration(keepalive).compare(.lte, now)) {
-                    slot.conn.stream.shutdown(io, .both) catch {};
-                    slot.expired = true;
-                }
-            },
-            .free, .busy => {},
+// The WebSocket frames end on a frame boundary, or one can't fit in `capacity`.
+fn framesComplete(bytes: []const u8, capacity: usize) bool {
+    var rest = bytes;
+    while (rest.len > 0) {
+        if (rest.len < 2) return false;
+        const len7 = rest[1] & 0x7f;
+        const extended: usize = switch (len7) {
+            126 => 2,
+            127 => 8,
+            else => 0,
         };
-        if (!reading) self.changed.waitTimeout(io, &self.mu, .{
-            .duration = .{ .raw = .fromMilliseconds(50), .clock = .awake },
-        }) catch {};
-        return reading;
-    }
-
-    fn take(self: *Connections, io: std.Io, index: u32) *Connection {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        const slot = &self.slots[index];
-        slot.state = .busy;
-        return slot.conn;
-    }
-
-    fn takeWaiting(self: *Connections, io: std.Io) ?*Connection {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        for (self.slots) |*slot| switch (slot.state) {
-            .waiting, .reading => {
-                slot.state = .busy;
-                return slot.conn;
-            },
-            .free, .busy => {},
+        if (rest.len < 2 + extended) return false;
+        const payload: u64 = switch (len7) {
+            126 => std.mem.readInt(u16, rest[2..4], .big),
+            127 => std.mem.readInt(u64, rest[2..10], .big),
+            else => len7,
         };
-        return null;
+        const mask: usize = if (rest[1] & 0x80 != 0) 4 else 0;
+        const frame = payload +| (2 + extended + mask);
+        if (frame > capacity) return true;
+        if (rest.len < frame) return false;
+        rest = rest[@intCast(frame)..];
     }
+    return true;
+}
 
-    // Ends every connection's reads and writes, so whoever holds it closes it.
-    fn shutdownAll(self: *Connections, io: std.Io) void {
-        self.mu.lockUncancelable(io);
-        defer self.mu.unlock(io);
-        for (self.slots) |slot| if (slot.state != .free) slot.conn.stream.shutdown(io, .both) catch {};
-    }
-};
+// Wrapping, to fit a 32-bit atomic: targets such as the ESP32-C3 lack 64-bit ones.
+fn wrappingMs(t: std.Io.Timestamp) u32 {
+    return @truncate(@as(u64, @bitCast(t.toMilliseconds())));
+}
 
-/// std.http response bridging.
-const http = struct {
-    fn headers(arena: std.mem.Allocator, backend: *Pipeline.Conn) ![]const std.http.Header {
-        const out = try arena.alloc(std.http.Header, backend.resp_headers.items.len);
-        for (backend.resp_headers.items, 0..) |h, i| out[i] = .{ .name = h.name, .value = h.value };
+// Unblocks a listener's `accept` by connecting to it.
+fn wake(io: std.Io, port: u16) void {
+    if (zx.platform.os == .wasi) return;
+    const address = std.Io.net.IpAddress.parse("127.0.0.1", port) catch return;
+    const stream = address.connect(io, .{ .mode = .stream }) catch return;
+    stream.close(io);
+}
+
+// Pipeline responses in std.http terms.
+const response = struct {
+    fn headers(arena: std.mem.Allocator, res: *Pipeline.Conn) ![]const std.http.Header {
+        const out = try arena.alloc(std.http.Header, res.resp_headers.items.len);
+        for (res.resp_headers.items, out) |header, *o| {
+            o.* = .{ .name = header.name, .value = header.value };
+        }
         return out;
     }
 
@@ -956,13 +1266,5 @@ const http = struct {
 
     fn status(code: u16) std.http.Status {
         return @fromBackingInt(@intCast(@as(u10, @intCast(code))));
-    }
-
-    fn wake(io: std.Io, port: u16) void {
-        if (comptime builtin.os.tag == .wasi) return;
-        const addr = std.Io.net.IpAddress.parse("127.0.0.1", port) catch return;
-        if (addr.connect(io, .{ .mode = .stream })) |s| {
-            s.close(io);
-        } else |_| {}
     }
 };

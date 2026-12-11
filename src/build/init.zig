@@ -701,6 +701,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         const serve_cmd = appRun(b, zx_cli, opts);
         serve_cmd.addArg("serve");
         serve_cmd.addArgs(&.{ "--zig-path", opts.zig_path });
+        addDefineArgs(b, serve_cmd);
         const serve_step = b.step(serve_step_name, "Run the Ziex app with production behavior");
         serve_step.dependOn(&serve_cmd.step);
         serve_cmd.addPassthruArgs();
@@ -711,6 +712,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         const dev_cmd = appRun(b, zx_cli, opts);
         dev_cmd.addArg("dev");
         dev_cmd.addArgs(&.{ "--zig-path", opts.zig_path });
+        addDefineArgs(b, dev_cmd);
         // The manifest naming it may not be installed yet (first or failed build).
         dev_cmd.addArg("--transpile-dir");
         dev_cmd.addDirectoryArg2(transpile_store, .{});
@@ -724,6 +726,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         const static_cmd = appRun(b, zx_cli, opts);
         static_cmd.addArgs(&.{ "build", "--static" });
         static_cmd.addArgs(&.{ "--zig-path", opts.zig_path });
+        addDefineArgs(b, static_cmd);
         const static_step = b.step(static_step_name, "Build the Ziex app as a static site");
         static_step.dependOn(&static_cmd.step);
         static_cmd.addPassthruArgs();
@@ -1055,6 +1058,16 @@ fn sortEnv(run: *std.Build.Step.Run) void {
 
 // Sets no env: a step's env map is frozen at configure time and replaces the
 // caller's, so the app would miss vars exported later (e.g. API keys).
+// Hands this build's `-D` options to the `zig build` the CLI runs.
+fn addDefineArgs(b: *std.Build, run: *std.Build.Step.Run) void {
+    for (b.user_input_options.keys(), b.user_input_options.values()) |name, value| switch (value) {
+        .flag => run.addArgs(&.{ "--define", b.fmt("-D{s}", .{name}) }),
+        .scalar => |s| run.addArgs(&.{ "--define", b.fmt("-D{s}={s}", .{ name, s }) }),
+        .list => |list| for (list.items) |s| run.addArgs(&.{ "--define", b.fmt("-D{s}={s}", .{ name, s }) }),
+        else => {},
+    };
+}
+
 fn appRun(b: *std.Build, zx_exe: ?*std.Build.Step.Compile, opts: Resolved) *std.Build.Step.Run {
     if (opts.cli_path) |cli_path| {
         const r = std.Build.Step.Run.create(b, "run zx");

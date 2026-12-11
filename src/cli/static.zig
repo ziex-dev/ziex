@@ -34,12 +34,7 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
     defer ctx.allocator.free(release_arg);
     try build_argv.append(ctx.allocator, release_arg);
 
-    var i_build_args = std.mem.splitSequence(u8, args.@"build-args", " ");
-    while (i_build_args.next()) |arg| {
-        const trimmed_arg = std.mem.trim(u8, arg, " ");
-        if (std.mem.eql(u8, trimmed_arg, "")) continue;
-        try build_argv.append(ctx.allocator, trimmed_arg);
-    }
+    try util.appendBuildArgs(ctx.allocator, &build_argv, args.define, args.@"build-args");
     try build_argv.appendSlice(ctx.allocator, &.{ "-p", install_prefix });
 
     var build_proc = util.spawnZig(io, .{

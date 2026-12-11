@@ -1,20 +1,20 @@
 const Wasm = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const Kv = @import("../Kv.zig");
 const Wire = @import("../Wire.zig");
 const host = @import("../../wasm/imports.zig");
-const platform = @import("../../../platform.zig");
 
 // Browser writes run in the background and must not suspend.
-const write = if (platform.platform.role == .client) host.call else host.wait;
+const write = if (zx.platform.isClient()) host.call else host.wait;
 
 fn get(_: ?*anyopaque, ns: []const u8, allocator: std.mem.Allocator, key: []const u8) !?[]u8 {
     var ptr: [*]u8 = undefined;
     const n = host.wait(.kv_get, .{ ns, key, &ptr });
     if (n < 0) return null;
     if (n == 0) return try allocator.dupe(u8, "");
-    defer std.heap.wasm_allocator.free(ptr[0..@intCast(n)]);
+    defer host.free(ptr[0..@intCast(n)]);
     return try allocator.dupe(u8, ptr[0..@intCast(n)]);
 }
 
@@ -40,7 +40,7 @@ fn list(_: ?*anyopaque, ns: []const u8, allocator: std.mem.Allocator, prefix: []
     const n = host.wait(.kv_list, .{ ns, prefix, &ptr });
     if (n < 0) return error.InvalidResponse;
     if (n == 0) return &[_][]u8{};
-    defer std.heap.wasm_allocator.free(ptr[0..@intCast(n)]);
+    defer host.free(ptr[0..@intCast(n)]);
 
     return Wire.decodeStrings(allocator, ptr[0..@intCast(n)]) catch return error.InvalidResponse;
 }

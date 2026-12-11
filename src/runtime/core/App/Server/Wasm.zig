@@ -27,7 +27,7 @@ const is_dev = App.mode == .dev;
 const MaybePageCache = if (feat_cache) PageCache else void;
 
 var g_inita: zx.Init = undefined;
-var g_request_arena: std.heap.ArenaAllocator = .init(std.heap.wasm_allocator);
+var g_request_arena: std.heap.ArenaAllocator = .init(zx.allocator);
 
 pub fn server(inita: zx.Init) Server {
     g_inita = inita;
@@ -58,11 +58,11 @@ pub fn serveCurrent() callconv(.c) void {
 }
 
 pub fn run(process_init: std.process.Init) !void {
-    return serve(process_init, std.heap.wasm_allocator);
+    return serve(process_init, zx.allocator);
 }
 
 fn reuseRequested() bool {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.wasm_allocator);
+    var arena: std.heap.ArenaAllocator = .init(zx.allocator);
     defer arena.deinit();
     const args = readArgs(arena.allocator()) catch return false;
     for (args) |arg| if (std.mem.eql(u8, arg, "--zx-reuse")) return true;
@@ -414,7 +414,7 @@ pub fn logFn(
 ) void {
     if (Host.stdio) return std.log.defaultLog(level, scope, format, args);
     const prefix = if (scope == .default) "" else "(" ++ @tagName(scope) ++ ") ";
-    const msg = std.heap.wasm_allocator.print(prefix ++ format, args) catch return;
-    defer std.heap.wasm_allocator.free(msg);
+    const msg = zx.allocator.print(prefix ++ format, args) catch return;
+    defer zx.allocator.free(msg);
     ext.log(level, msg);
 }

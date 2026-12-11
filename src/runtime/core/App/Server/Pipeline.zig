@@ -428,7 +428,7 @@ pub const net = struct {
 
     pub fn port(alloc: std.mem.Allocator, inita: anytype, which: Port) ?u16 {
         // Bare metal has no environment.
-        if (comptime @import("builtin").os.tag == .freestanding) return null;
+        if (comptime zx.platform.os == .freestanding) return null;
         const minimal: std.process.Init.Minimal = switch (@TypeOf(inita)) {
             std.process.Init.Minimal => inita,
             std.process.Init => inita.minimal,

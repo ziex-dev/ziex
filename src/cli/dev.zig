@@ -171,8 +171,6 @@ fn runNative(ctx: Invocation, args: anytype) !void {
     const report_initial_build_time = args.@"tui-init-time-report";
     const clear_on_restart = args.@"tui-clear";
     const incremental = args.incremental;
-    var build_args = std.mem.splitSequence(u8, build_args_str, " ");
-
     var build_args_array = std.ArrayList([]const u8).empty;
     defer build_args_array.deinit(allocator);
 
@@ -183,11 +181,7 @@ fn runNative(ctx: Invocation, args: anytype) !void {
 
     log.debug("zig path: {s}", .{zig_path});
 
-    while (build_args.next()) |arg| {
-        const trimmed_arg = std.mem.trim(u8, arg, " ");
-        if (std.mem.eql(u8, trimmed_arg, "")) continue;
-        try build_args_array.appendSlice(allocator, &.{trimmed_arg});
-    }
+    try util.appendBuildArgs(allocator, &build_args_array, args.define, build_args_str);
 
     const manifest_path = try util.resolveManifestPath(allocator, install_prefix, args.manifest);
     defer allocator.free(manifest_path);

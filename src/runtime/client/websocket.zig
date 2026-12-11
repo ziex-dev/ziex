@@ -1,11 +1,11 @@
 //! Browser side of `zx.websocket.Client`: sockets live in JS and report back
 //! through `__zx_cb(ws_open | ws_message | ws_error | ws_close)`.
 const std = @import("std");
+const zx = @import("../../root.zig");
 const builtin = @import("builtin");
 const ext = @import("../wasm/browser.zig");
+const host = @import("../wasm/imports.zig");
 const Client = @import("../core/websocket/Client.zig");
-
-const is_wasm = builtin.cpu.arch.isWasm();
 
 const max_sockets = 32;
 
@@ -103,5 +103,5 @@ fn release(id: u64) void {
 }
 
 fn freeHost(bytes: []const u8) void {
-    if (is_wasm and bytes.len > 0) std.heap.wasm_allocator.free(bytes);
+    if (zx.platform.isWasm()) host.free(bytes);
 }

@@ -13,6 +13,7 @@
 const Client = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const builtin = @import("builtin");
 const http = @import("../http.zig");
 const zxon = @import("../../../util/zxon.zig");
@@ -22,13 +23,12 @@ pub const Method = http.Method;
 pub const Status = http.Status;
 pub const Header = http.Header;
 
-const is_wasm = builtin.cpu.arch.isWasm();
-const is_browser = is_wasm and builtin.os.tag == .freestanding;
+const is_client = zx.platform.isClient();
 
 io: std.Io,
 allocator: std.mem.Allocator,
 // Lazily created std client; unused in wasm.
-native: if (is_wasm) void else ?*std.http.Client = if (is_wasm) {} else null,
+native: if (zx.platform.isWasm()) void else ?*std.http.Client = if (zx.platform.isWasm()) {} else null,
 
 pub const Error = error{
     InvalidUrl,
@@ -113,7 +113,7 @@ pub const Result = struct {
 };
 
 pub fn deinit(client: *Client) void {
-    if (comptime is_wasm) return;
+    if (comptime zx.platform.isWasm()) return;
     if (client.native) |sc| {
         sc.deinit();
         client.allocator.destroy(sc);
@@ -124,7 +124,7 @@ pub fn deinit(client: *Client) void {
 /// Sends the request and waits for the response. The caller owns the result.
 /// In the browser this suspends the calling handler, so it needs JSPI.
 pub fn fetch(client: *Client, options: FetchOptions) Error!Result {
-    if (comptime is_wasm) return host.fetch(client.allocator, options, try client.timeoutMillis(options.timeout));
+    if (comptime zx.platform.isWasm()) return host.fetch(client.allocator, options, try client.timeoutMillis(options.timeout));
     return client.fetchNative(options);
 }
 
@@ -158,7 +158,7 @@ pub const Callback = *const fn (context: *anyopaque, result: Error!Result) void;
 
 /// `fetchThen` with a type-erased context, for callers that store callbacks.
 pub fn fetchThenErased(client: *Client, options: FetchOptions, context: *anyopaque, callback: Callback) void {
-    if (comptime is_browser) {
+    if (comptime is_client) {
         const timeout_ms = client.timeoutMillis(options.timeout) catch |err| return callback(context, err);
         return @import("../../client/fetch.zig").fetchThen(client.allocator, options, timeout_ms, context, callback);
     }
@@ -179,7 +179,7 @@ pub const Body = struct {
     // Backing memory for `headers`.
     head: []const u8 = &.{},
 
-    const Transport = if (is_wasm) struct {
+    const Transport = if (zx.platform.isWasm()) struct {
         handle: u32,
         interface: std.Io.Reader,
         buffer: [4096]u8,
@@ -192,7 +192,7 @@ pub const Body = struct {
     };
 
     pub fn close(body: *Body) void {
-        if (comptime is_wasm) _ = imports.call(.net_close, .{body.transport.handle}) else body.transport.request.deinit();
+        if (comptime zx.platform.isWasm()) _ = imports.call(.net_close, .{body.transport.handle}) else body.transport.request.deinit();
         body.allocator.free(body.headers);
         body.allocator.free(body.head);
         body.allocator.destroy(body);
@@ -236,7 +236,7 @@ pub fn open(client: *Client, options: FetchOptions) Error!*Body {
     body.allocator = client.allocator;
     body.headers = &.{};
     body.head = &.{};
-    if (comptime is_wasm) try openHost(body, options) else try client.openNative(body, options);
+    if (comptime zx.platform.isWasm()) try openHost(body, options) else try client.openNative(body, options);
     return body;
 }
 

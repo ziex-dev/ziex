@@ -275,7 +275,7 @@ pub fn prepareError(
 ) ?Component {
     std.log.err("handler error at {s}: {t}", .{ pathname, err });
     // freestanding/WASI has no @returnAddress, so traces are always empty there.
-    if (comptime std.debug.sys_can_stack_trace and builtin.os.tag != .freestanding) {
+    if (comptime std.debug.sys_can_stack_trace and zx.platform.os != .freestanding) {
         if (@errorReturnTrace()) |trace| {
             std.debug.dumpErrorReturnTrace(trace);
         }

@@ -11,14 +11,14 @@
 const Client = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const builtin = @import("builtin");
 
-const is_wasm = builtin.cpu.arch.isWasm();
-const is_browser = is_wasm and builtin.os.tag == .freestanding;
+const is_client = zx.platform.isClient();
 
-const impl = if (is_browser)
+const impl = if (is_client)
     @import("../../client/websocket.zig")
-else if (!is_wasm)
+else if (!zx.platform.isWasm())
     @import("native.zig")
 else
     unsupported;

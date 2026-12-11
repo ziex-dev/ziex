@@ -91,8 +91,7 @@ fn source(clock: Io.Clock) ?Source {
     };
 }
 
-// Native builds only compile this.
-const gpa = if (@import("builtin").cpu.arch.isWasm()) std.heap.wasm_allocator else std.heap.page_allocator;
+const gpa = host.allocator;
 
 /// A `concurrent` call. Its address is its id with the host.
 const Task = struct {

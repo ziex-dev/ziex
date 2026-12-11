@@ -1,15 +1,16 @@
 const PubSub = @This();
 
 const std = @import("std");
+const zx = @import("../../../../root.zig");
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
 pub const max_topic_len: usize = 256;
 pub const max_topics_per_subscriber: usize = 128;
-const stack_frame_max: usize = 4096;
+const stack_targets_max: usize = 32;
 
 pub const WriteFn = *const fn (ctx: *anyopaque, message: []const u8) anyerror!void;
-pub const WriteFramedFn = *const fn (ctx: *anyopaque, framed: []const u8) anyerror!void;
 
 pub const Subscriber = struct {
     topics: std.StringHashMapUnmanaged(void) = .empty,
@@ -20,7 +21,10 @@ pub const Subscriber = struct {
     hub: *Hub,
     ctx: *anyopaque,
     writeFn: WriteFn,
-    writeFramedFn: ?WriteFramedFn = null,
+    // Publishers writing to it, and `closing` once it waits for them to finish.
+    refs: std.atomic.Value(u32) = .init(0),
+
+    const closing: u32 = 1 << 31;
 
     pub fn init(
         allocator: Allocator,
@@ -28,17 +32,7 @@ pub const Subscriber = struct {
         ctx: *anyopaque,
         writeFn: WriteFn,
     ) Subscriber {
-        return initWithHub(allocator, io, ctx, writeFn, null, Hub.getInstance(allocator));
-    }
-
-    pub fn initFramed(
-        allocator: Allocator,
-        io: Io,
-        ctx: *anyopaque,
-        write_framed: WriteFramedFn,
-        write_fallback: WriteFn,
-    ) Subscriber {
-        return initWithHub(allocator, io, ctx, write_fallback, write_framed, Hub.getInstance(allocator));
+        return initWithHub(allocator, io, ctx, writeFn, Hub.getInstance(allocator));
     }
 
     pub fn initWithHub(
@@ -46,7 +40,6 @@ pub const Subscriber = struct {
         io: Io,
         ctx: *anyopaque,
         writeFn: WriteFn,
-        writeFramedFn: ?WriteFramedFn,
         topic_hub: *Hub,
     ) Subscriber {
         return .{
@@ -55,7 +48,6 @@ pub const Subscriber = struct {
             .hub = topic_hub,
             .ctx = ctx,
             .writeFn = writeFn,
-            .writeFramedFn = writeFramedFn,
         };
     }
 
@@ -69,6 +61,19 @@ pub const Subscriber = struct {
     pub fn deliver(self: *Subscriber, message: []const u8) anyerror!void {
         if (!self.alive) return error.Closed;
         try self.writeFn(self.ctx, message);
+    }
+
+    fn release(self: *Subscriber, io: Io) void {
+        if (self.refs.fetchSub(1, .release) == closing | 1) io.futexWake(u32, &self.refs.raw, 1);
+    }
+
+    // Waits out publishers still writing to it; it must be detached from the hub.
+    fn awaitPublishers(self: *Subscriber) void {
+        var refs = self.refs.fetchOr(closing, .acquire) | closing;
+        while (refs != closing) {
+            self.io.futexWaitUncancelable(u32, &self.refs.raw, refs);
+            refs = self.refs.load(.acquire);
+        }
     }
 
     pub fn subscribe(self: *Subscriber, topic: []const u8) void {
@@ -98,6 +103,7 @@ pub const Subscriber = struct {
 
     pub fn unsubscribeAll(self: *Subscriber) void {
         self.hub.detachSubscriber(self);
+        self.awaitPublishers();
         self.deinit();
     }
 
@@ -110,7 +116,6 @@ const SubscriberSet = std.AutoHashMapUnmanaged(*Subscriber, void);
 
 pub const Hub = struct {
     topics: std.StringHashMapUnmanaged(SubscriberSet) = .empty,
-    /// Serializes fan-out so concurrent publishers cannot stampede per-conn write locks.
     lock: Io.Mutex = .init,
     allocator: Allocator,
 
@@ -130,9 +135,10 @@ pub const Hub = struct {
         self.topics = .empty;
     }
 
-    pub fn getInstance(allocator: Allocator) *Hub {
+    pub fn getInstance(fallback: Allocator) *Hub {
         if (@atomicLoad(?*Hub, &instance, .acquire)) |existing| return existing;
 
+        const allocator = processAllocator(fallback);
         const created = allocator.create(Hub) catch @panic("PubSub hub alloc failed");
         created.* = .init(allocator);
 
@@ -198,39 +204,38 @@ pub const Hub = struct {
         }
     }
 
-    /// Frame once, fan-out under the hub mutex (Bun-like single-threaded publish).
+    // Writes outside the lock, so a slow subscriber holds up only the publishers
+    // writing to it.
     pub fn publish(self: *Hub, io: Io, sender: ?*Subscriber, topic: []const u8, message: []const u8) usize {
         if (!validTopic(topic)) return 0;
 
-        self.lock.lockUncancelable(io);
-        defer self.lock.unlock(io);
-
-        const set = self.topics.getPtr(topic) orelse return 0;
-
-        var frame_buf: [stack_frame_max]u8 = undefined;
-        const framed = frameText(&frame_buf, message);
+        var stack: [stack_targets_max]*Subscriber = undefined;
+        const targets = self.acquire(io, topic, &stack) catch return 0;
+        defer if (targets.len > stack.len) self.allocator.free(targets);
 
         var sent: usize = 0;
-        var iter = set.keyIterator();
-        while (iter.next()) |sub_ptr| {
-            const subscriber = sub_ptr.*;
-            if (!subscriber.alive) continue;
-            if (sender) |s| {
-                if (subscriber == s and !s.publish_to_self) continue;
-            }
-
-            if (framed) |frame| {
-                if (subscriber.writeFramedFn) |wf| {
-                    wf(subscriber.ctx, frame) catch continue;
-                } else {
-                    subscriber.deliver(message) catch continue;
-                }
-            } else {
-                subscriber.deliver(message) catch continue;
-            }
+        for (targets) |subscriber| {
+            defer subscriber.release(io);
+            if (subscriber == sender and !subscriber.publish_to_self) continue;
+            subscriber.deliver(message) catch continue;
             sent += 1;
         }
         return sent;
+    }
+
+    // Holds each subscriber of `topic`, in `stack` when it has room.
+    fn acquire(self: *Hub, io: Io, topic: []const u8, stack: []*Subscriber) Allocator.Error![]*Subscriber {
+        self.lock.lockUncancelable(io);
+        defer self.lock.unlock(io);
+        const set = self.topics.getPtr(topic) orelse return stack[0..0];
+        const count = set.count();
+        const targets = if (count <= stack.len) stack[0..count] else try self.allocator.alloc(*Subscriber, count);
+        var iter = set.keyIterator();
+        for (targets) |*target| {
+            target.* = iter.next().?.*;
+            _ = target.*.refs.fetchAdd(1, .monotonic);
+        }
+        return targets;
     }
 
     pub fn subscriberCount(self: *Hub, topic: []const u8, io: Io) usize {
@@ -241,9 +246,17 @@ pub const Hub = struct {
     }
 };
 
-/// The hub, once a subscriber has created it with its long-lived allocator (the server's).
+/// The hub, once a subscriber has created it.
 pub fn hub() ?*Hub {
     return @atomicLoad(?*Hub, &Hub.instance, .acquire);
+}
+
+// The hub outlives every server (and test) that uses it, so it allocates from the
+// process heap; `fallback` only where there is none, as on freestanding targets.
+fn processAllocator(fallback: Allocator) Allocator {
+    if (zx.platform.isWasm()) return zx.allocator;
+    if (zx.platform.isBareMetal() or builtin.single_threaded) return fallback;
+    return std.heap.smp_allocator;
 }
 
 pub fn publish(sender: *Subscriber, topic: []const u8, message: []const u8) usize {
@@ -258,27 +271,4 @@ pub fn publishAll(io: Io, topic: []const u8, message: []const u8) usize {
 
 fn validTopic(topic: []const u8) bool {
     return topic.len > 0 and topic.len <= max_topic_len;
-}
-
-fn frameText(buf: []u8, payload: []const u8) ?[]u8 {
-    const header_len: usize = if (payload.len <= 125)
-        2
-    else if (payload.len <= 65535)
-        4
-    else
-        10;
-    if (buf.len < header_len + payload.len) return null;
-
-    buf[0] = 0x81;
-    if (payload.len <= 125) {
-        buf[1] = @intCast(payload.len);
-    } else if (payload.len <= 65535) {
-        buf[1] = 126;
-        std.mem.writeInt(u16, buf[2..4], @intCast(payload.len), .big);
-    } else {
-        buf[1] = 127;
-        std.mem.writeInt(u64, buf[2..10], payload.len, .big);
-    }
-    @memcpy(buf[header_len..][0..payload.len], payload);
-    return buf[0 .. header_len + payload.len];
 }

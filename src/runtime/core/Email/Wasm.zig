@@ -1,6 +1,7 @@
 const Wasm = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const builtin = @import("builtin");
 const Email = @import("../Email.zig");
 const Wire = @import("../Wire.zig");
@@ -75,7 +76,7 @@ pub const Message = struct {
 
 // The host replies `[true, messageId]` or `[false, code, message]`.
 fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
-    if (comptime builtin.os.tag != .wasi) return error.Unavailable;
+    if (comptime zx.platform.os != .wasi) return error.Unavailable;
     const w: *Wasm = @ptrCast(@alignCast(userdata));
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);

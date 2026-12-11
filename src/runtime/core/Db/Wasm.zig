@@ -1,6 +1,7 @@
 const Wasm = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const Db = @import("../Db.zig");
 const Wire = @import("../Wire.zig");
 const host = @import("../../wasm/imports.zig");
@@ -58,7 +59,7 @@ pub fn bindingName(allocator: std.mem.Allocator, location: std.Uri) ![]u8 {
 }
 
 fn fromName(binding_name: []const u8) !Db {
-    const allocator = std.heap.wasm_allocator;
+    const allocator = zx.allocator;
     const self = try allocator.create(Wasm);
     errdefer allocator.destroy(self);
 
@@ -178,7 +179,7 @@ const HostBytes = struct {
     bytes: []u8,
 
     fn free(self: HostBytes) void {
-        std.heap.wasm_allocator.free(self.bytes);
+        host.free(self.bytes);
     }
 };
 
@@ -199,7 +200,7 @@ fn cloneValue(allocator: std.mem.Allocator, v: Wire.Value) !Db.Value {
 }
 
 fn callHost(comptime op: host.Op, q: Query, bindings: Db.Bindings) !?HostBytes {
-    var bindings_buf = std.Io.Writer.Allocating.init(std.heap.wasm_allocator);
+    var bindings_buf = std.Io.Writer.Allocating.init(zx.allocator);
     defer bindings_buf.deinit();
     try encodeBindings(&bindings_buf.writer, bindings);
     const bindings_bytes = bindings_buf.written();
@@ -209,7 +210,7 @@ fn callHost(comptime op: host.Op, q: Query, bindings: Db.Bindings) !?HostBytes {
     // `-2 - len`: the query failed; `ptr` holds its SQL offset (i32 LE, -1 if unknown) and message
     if (n <= -2) {
         const payload = ptr[0..@intCast(-2 - n)];
-        defer if (payload.len > 0) std.heap.wasm_allocator.free(payload);
+        defer host.free(payload);
         if (q.diagnostics) |d| if (payload.len >= 4) {
             const offset = std.mem.readInt(i32, payload[0..4], .little);
             d.set(payload[4..], if (offset < 0) null else @intCast(offset));
@@ -259,7 +260,7 @@ fn selectRows(
 }
 
 fn decodeRows(allocator: std.mem.Allocator, bytes: []const u8) ![]const Db.Row {
-    var arena_state = std.heap.ArenaAllocator.init(std.heap.wasm_allocator);
+    var arena_state = std.heap.ArenaAllocator.init(zx.allocator);
     defer arena_state.deinit();
 
     const records = Wire.decodeRecords(arena_state.allocator(), bytes) catch |err| return mapWire(err);
@@ -307,7 +308,7 @@ fn selectValues(allocator: std.mem.Allocator, q: Query, bindings: Db.Bindings) !
     const payload = try callHost(.db_values, q, bindings) orelse return &.{};
     defer payload.free();
 
-    var arena_state = std.heap.ArenaAllocator.init(std.heap.wasm_allocator);
+    var arena_state = std.heap.ArenaAllocator.init(zx.allocator);
     defer arena_state.deinit();
 
     const wire_rows = Wire.decodeRows(arena_state.allocator(), payload.bytes) catch |err| return mapWire(err);
@@ -343,11 +344,11 @@ fn selectValues(allocator: std.mem.Allocator, q: Query, bindings: Db.Bindings) !
 // Response: count u32, then per item kind u8, payload (u32 len + bytes; empty for no rows).
 fn batch(ud: ?*anyopaque, allocator: std.mem.Allocator, items: []const Db.Batch.Item, diagnostics: ?*Db.Diagnostics) ![]Db.Batch.Result {
     const self: *Wasm = @ptrCast(@alignCast(ud));
-    var req = std.Io.Writer.Allocating.init(std.heap.wasm_allocator);
+    var req = std.Io.Writer.Allocating.init(zx.allocator);
     defer req.deinit();
     const w = &req.writer;
     try w.writeInt(u32, @intCast(items.len), .little);
-    var bind_buf = std.Io.Writer.Allocating.init(std.heap.wasm_allocator);
+    var bind_buf = std.Io.Writer.Allocating.init(zx.allocator);
     defer bind_buf.deinit();
     for (items) |item| {
         try w.writeByte(@backingInt(item.kind));
@@ -363,7 +364,7 @@ fn batch(ud: ?*anyopaque, allocator: std.mem.Allocator, items: []const Db.Batch.
     const n = host.wait(.db_batch, .{ self.binding_name, req.written(), &ptr });
     if (n <= -2) {
         const payload = ptr[0..@intCast(-2 - n)];
-        defer if (payload.len > 0) std.heap.wasm_allocator.free(payload);
+        defer host.free(payload);
         if (diagnostics) |d| if (payload.len >= 4) {
             const offset = std.mem.readInt(i32, payload[0..4], .little);
             d.set(payload[4..], if (offset < 0) null else @intCast(offset));
@@ -415,7 +416,7 @@ fn session(ud: ?*anyopaque, consistency: Db.Consistency) !Db {
     const name = host.owned(ptr, n);
     defer host.free(name);
 
-    const allocator = std.heap.wasm_allocator;
+    const allocator = zx.allocator;
     const state = try allocator.create(Wasm);
     errdefer allocator.destroy(state);
     state.* = .{ .binding_name = try allocator.dupe(u8, name), .allocator = allocator, .is_session = true };

@@ -5,11 +5,7 @@ const Client = @import("Client.zig");
 
 const State = zx.State;
 
-const is_wasm = zx.platform.role == .client;
-
-fn getGlobalAllocator() std.mem.Allocator {
-    return zx.allocator;
-}
+const is_client = zx.platform.isClient();
 
 // Set when a render creates state whose initial value may live in the render arena.
 pub var state_created: bool = false;
@@ -76,8 +72,8 @@ var unmount_hooks: std.StringHashMapUnmanaged(std.ArrayList(*const fn () void)) 
 
 /// Runs `hook` once when `component_id` unmounts; repeat registrations are ignored.
 pub fn onUnmount(component_id: []const u8, hook: *const fn () void) void {
-    if (!is_wasm) return;
-    const gpa = getGlobalAllocator();
+    if (!is_client) return;
+    const gpa = zx.allocator;
     if (unmount_hooks.getPtr(component_id)) |hooks| {
         for (hooks.items) |h| if (h == hook) return;
         hooks.append(gpa, hook) catch {};
@@ -96,7 +92,7 @@ pub fn onUnmount(component_id: []const u8, hook: *const fn () void) void {
 }
 
 fn runUnmountHooks(component_id: []const u8) void {
-    const gpa = getGlobalAllocator();
+    const gpa = zx.allocator;
     var kv = unmount_hooks.fetchRemove(component_id) orelse return;
     defer {
         kv.value.deinit(gpa);
@@ -107,9 +103,9 @@ fn runUnmountHooks(component_id: []const u8) void {
 
 /// Retire the states of an unmounted component instance and run its unmount hooks.
 pub fn dropComponentState(component_id: []const u8) void {
-    if (!is_wasm) return;
+    if (!is_client) return;
     runUnmountHooks(component_id);
-    const gpa = getGlobalAllocator();
+    const gpa = zx.allocator;
     var kv = component_states.fetchRemove(component_id) orelse return;
     defer kv.value.deinit(gpa);
     for (kv.value.items) |key| {
@@ -119,7 +115,7 @@ pub fn dropComponentState(component_id: []const u8) void {
 }
 
 pub fn freeRetired() void {
-    const gpa = getGlobalAllocator();
+    const gpa = zx.allocator;
     for (retired.items) |r| {
         r.entry.destroy(r.entry.ptr);
         gpa.free(r.key.component_id);
@@ -144,7 +140,7 @@ pub fn actionPendingState(
 /// server every render starts from `initial`, in `alloc`.
 pub fn getOrCreate(comptime T: type, alloc: std.mem.Allocator, component_id: []const u8, slot: u32, initial: T) !*State(T) {
     const Self = State(T);
-    if (is_wasm) {
+    if (is_client) {
         const key = StateKey{ .component_id = component_id, .slot = slot };
 
         if (state_store.get(key)) |entry| {
@@ -153,7 +149,7 @@ pub fn getOrCreate(comptime T: type, alloc: std.mem.Allocator, component_id: []c
 
         // The initial value may point into this render's arena.
         if (comptime hasPointers(T)) state_created = true;
-        const gpa = getGlobalAllocator();
+        const gpa = zx.allocator;
         const state_ptr = try gpa.create(Self);
         const id_copy = try gpa.dupe(u8, component_id);
         state_ptr.* = Self.init(initial, id_copy);
@@ -165,7 +161,7 @@ pub fn getOrCreate(comptime T: type, alloc: std.mem.Allocator, component_id: []c
             .ptr = @ptrCast(state_ptr),
             .destroy = &struct {
                 fn f(ptr: *anyopaque) void {
-                    getGlobalAllocator().destroy(@as(*Self, @ptrCast(@alignCast(ptr))));
+                    zx.allocator.destroy(@as(*Self, @ptrCast(@alignCast(ptr))));
                 }
             }.f,
             .encode = &Self.encode,
@@ -182,7 +178,7 @@ pub fn getOrCreate(comptime T: type, alloc: std.mem.Allocator, component_id: []c
 
 /// Re-render every mounted island (VDOM diff, like React).
 pub fn rerender() void {
-    if (!is_wasm) return;
+    if (!is_client) return;
     if (Client.global_client) |client| client.rerenderAll();
 }
 
@@ -190,15 +186,15 @@ pub fn rerender() void {
 /// parent are not islands themselves, so they fall back to re-rendering all.
 /// Renders scheduled until the matching `endBatch` run once, after all updates.
 pub fn beginBatch() void {
-    if (is_wasm) Client.beginBatch();
+    if (is_client) Client.beginBatch();
 }
 
 pub fn endBatch() void {
-    if (is_wasm) Client.endBatch();
+    if (is_client) Client.endBatch();
 }
 
 pub fn scheduleRender(component_id: []const u8) void {
-    if (!is_wasm) return;
+    if (!is_client) return;
     if (Client.global_client) |client| {
         if (!client.rerenderKey(component_id)) client.rerenderAll();
     }

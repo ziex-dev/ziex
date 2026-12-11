@@ -21,18 +21,13 @@ const Devtool = @import("Devtool.zig");
 const PubSub = @import("PubSub.zig");
 const Pipeline = @import("Pipeline.zig");
 
-fn onPublishFramed(ctx: *anyopaque, framed: []const u8) anyerror!void {
-    const conn: *httpz.websocket.Conn = @ptrCast(@alignCast(ctx));
-    try wsWriteAll(conn, &.{framed});
-}
-
 fn onPublish(ctx: *anyopaque, message: []const u8) anyerror!void {
     const conn: *httpz.websocket.Conn = @ptrCast(@alignCast(ctx));
     try wsWrite(conn, .text, message);
 }
 
 fn wsWrite(conn: *httpz.websocket.Conn, op: httpz.websocket.OpCode, data: []const u8) !void {
-    if (comptime builtin.os.tag == .windows) return conn.writeFrame(op, data);
+    if (comptime zx.platform.os == .windows) return conn.writeFrame(op, data);
     var buf: [10]u8 = undefined;
     const head = httpz.websocket.proto.writeFrameHeader(&buf, op, data.len, false);
     try wsWriteAll(conn, &.{ head, data });
@@ -42,7 +37,7 @@ fn wsWrite(conn: *httpz.websocket.Conn, op: httpz.websocket.OpCode, data: []cons
 // EAGAIN, so a large frame gets resent from the start and corrupts the stream.
 // This resumes where the kernel stopped, waiting for the socket to drain.
 fn wsWriteAll(conn: *httpz.websocket.Conn, parts: []const []const u8) !void {
-    if (comptime builtin.os.tag == .windows) {
+    if (comptime zx.platform.os == .windows) {
         for (parts) |p| try conn.writeFramed(p);
         return;
     }
@@ -393,11 +388,8 @@ pub const UpgradeBackend = struct {
         const self = ctx(userdata);
         self.upgraded = true;
         if (data) |bytes| {
-            // The HTTP request arena is freed after the handler returns, but
-            // upgrade_data must persist for the WebSocket lifetime.
-            const copied = std.heap.page_allocator.alloc(u8, bytes.len) catch return error.OutOfMemory;
-            @memcpy(copied, bytes);
-            self.upgrade_data = copied;
+            // Outlives the request's arena: it lasts as long as the WebSocket.
+            self.upgrade_data = try self.allocator.dupe(u8, bytes);
         }
     }
 };
@@ -934,6 +926,7 @@ fn Handler(comptime Ctx: type) type {
                                     .upgrade_data = upgrade_ctx.upgrade_data,
                                 };
                                 if (try httpz.upgradeWebsocket(WebsocketHandler, req, res, ws_ctx) == false) {
+                                    if (upgrade_ctx.upgrade_data) |data| allocator.free(data);
                                     res.status = 400;
                                     res.body = "Invalid WebSocket handshake";
                                 }
@@ -1032,7 +1025,7 @@ fn Handler(comptime Ctx: type) type {
             socket_handler: ?ServerApp.SocketHandler = null,
             socket_open_handler: ?ServerApp.SocketOpenHandler = null,
             socket_close_handler: ?ServerApp.SocketCloseHandler = null,
-            allocator: std.mem.Allocator = std.heap.page_allocator,
+            allocator: std.mem.Allocator,
             io: std.Io = .failing,
             /// Copied user data bytes passed during upgrade
             upgrade_data: ?[]const u8 = null,
@@ -1058,7 +1051,7 @@ fn Handler(comptime Ctx: type) type {
                     .ws_allocator = ctx.allocator,
                     .io = ctx.io,
                     .upgrade_data = ctx.upgrade_data,
-                    .subscriber = PubSub.Subscriber.initFramed(ctx.allocator, ctx.io, conn, onPublishFramed, onPublish),
+                    .subscriber = PubSub.Subscriber.init(ctx.allocator, ctx.io, conn, onPublish),
                 };
             }
 
@@ -1104,10 +1097,7 @@ fn Handler(comptime Ctx: type) type {
                     handler(socket, self.upgrade_data, self.ws_allocator, self.io);
                 }
 
-                // Free the upgrade_data that was allocated with page_allocator during upgrade
-                if (self.upgrade_data) |data| {
-                    std.heap.page_allocator.free(data);
-                }
+                if (self.upgrade_data) |data| self.ws_allocator.free(data);
             }
 
             /// Create a Socket interface for the current connection, backed by

@@ -3,6 +3,7 @@
 // wasm exports `serve`'s dispatcher. A first `std.mem.Allocator` parameter is not
 // sent: the caller's allocator owns the decoded result, the worker's is per call.
 const std = @import("std");
+const zx = @import("../../root.zig");
 const host = @import("../wasm/imports.zig");
 const js = @import("../client/js.zig");
 
@@ -192,7 +193,7 @@ fn invoke(
     comptime E: type,
     args: anytype,
 ) E!T {
-    var aw: std.Io.Writer.Allocating = .init(gpa);
+    var aw: std.Io.Writer.Allocating = .init(zx.allocator);
     defer aw.deinit();
     inline for (args, 0..) |arg, i| {
         if (!(with_allocator and i == 0)) codec.encode(&aw.writer, arg) catch return error.OutOfMemory;
@@ -203,7 +204,7 @@ fn invoke(
     if (n < 0) return if (n == host.unsupported) error.WorkerUnavailable else error.WorkerFailed;
     // The host allocates the reply with `__zx_alloc`.
     const reply = out[0..@intCast(n)];
-    defer if (reply.len > 0) gpa.free(reply);
+    defer host.free(reply);
     const allocator = if (with_allocator) args[0] else std.mem.Allocator.failing;
     return decodeReply(T, E, with_allocator, reply, allocator);
 }
@@ -304,7 +305,7 @@ fn post(comptime M: type, comptime url: []const u8, comptime n: [:0]const u8, ar
     const Ret = @typeInfo(F).@"fn".return_type.?;
     const done: Done(M, n) = args[args.len - 1];
 
-    var aw: std.Io.Writer.Allocating = .init(gpa);
+    var aw: std.Io.Writer.Allocating = .init(zx.allocator);
     defer aw.deinit();
     inline for (0..args.len - 1) |i| codec.encode(&aw.writer, args[i]) catch return done(error.OutOfMemory);
 
@@ -313,9 +314,9 @@ fn post(comptime M: type, comptime url: []const u8, comptime n: [:0]const u8, ar
             const d: Done(M, n) = @ptrFromInt(@intFromPtr(ctx));
             const v = if (vals.len > 0) vals[0] else js.Value.undefined;
             if (v.typeOf() == .number) return d(error.WorkerFailed);
-            const reply = v.bytesAlloc(gpa) catch return d(error.OutOfMemory);
-            defer gpa.free(reply);
-            d(decodeReply(Payload(Ret), ErrorSet(Ret), takesAllocator(F), reply, gpa));
+            const reply = v.bytesAlloc(zx.allocator) catch return d(error.OutOfMemory);
+            defer zx.allocator.free(reply);
+            d(decodeReply(Payload(Ret), ErrorSet(Ret), takesAllocator(F), reply, zx.allocator));
         }
     };
     const cb = js.Callback.init(@ptrFromInt(@intFromPtr(done)), Reply.onReply, .{ .once = true });
@@ -335,7 +336,7 @@ fn postDirectFn(comptime M: type, comptime n: [:0]const u8) PostFn(M, n) {
             const done: Done(M, n) = args[args.len - 1];
             var call_args: std.meta.ArgsTuple(F) = undefined;
             const skip = if (comptime takesAllocator(F)) 1 else 0;
-            if (skip == 1) call_args[0] = gpa;
+            if (skip == 1) call_args[0] = zx.allocator;
             inline for (0..args.len - 1) |i| call_args[i + skip] = args[i];
             const result = @call(.auto, f, call_args);
             if (@typeInfo(@TypeOf(result)) != .error_union) return done(result);
@@ -358,7 +359,7 @@ pub fn serve(comptime M: type) void {
 }
 
 // `init` runs `M.init` if it has one; `call` runs function `index` on encoded arguments
-// and hands back the reply, allocated with `gpa`.
+// and hands back the reply, allocated with `host.allocator`.
 pub fn Server(comptime M: type) type {
     return struct {
         pub fn init() callconv(.c) i32 {
@@ -371,9 +372,9 @@ pub fn Server(comptime M: type) type {
         }
 
         pub fn call(index: u32, ptr: [*]const u8, len: usize, out: *[*]u8) callconv(.c) i32 {
-            var arena: std.heap.ArenaAllocator = .init(gpa);
+            var arena: std.heap.ArenaAllocator = .init(zx.allocator);
             defer arena.deinit();
-            var aw: std.Io.Writer.Allocating = .init(gpa);
+            var aw: std.Io.Writer.Allocating = .init(host.allocator);
             errdefer aw.deinit();
             dispatch(index, ptr[0..len], arena.allocator(), &aw.writer) catch return -1;
             const reply = aw.toOwnedSlice() catch return -1;
@@ -415,9 +416,6 @@ pub fn Server(comptime M: type) type {
         }
     };
 }
-
-// `__zx_alloc`'s allocator on wasm, so replies cross the host boundary either way.
-const gpa = if (@import("builtin").cpu.arch.isWasm()) std.heap.wasm_allocator else std.heap.page_allocator;
 
 test {
     _ = codec;

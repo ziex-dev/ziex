@@ -2,12 +2,12 @@
 const Smtp = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const builtin = @import("builtin");
 const Email = @import("../Email.zig");
 const Io = std.Io;
 const tls = std.crypto.tls;
 
-const is_wasm = builtin.cpu.arch.isWasm();
 const buf_len = tls.Client.min_buffer_len;
 const b64 = std.base64.standard;
 const log = std.log.scoped(.zx_email);
@@ -54,7 +54,7 @@ pub fn parseTls(name: []const u8) ?Tls {
 }
 
 fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
-    if (comptime is_wasm) return error.Unavailable;
+    if (comptime zx.platform.isWasm()) return error.Unavailable;
     const s: *Smtp = @ptrCast(@alignCast(userdata));
     if (s.host.len == 0) return error.Unavailable;
 

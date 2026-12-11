@@ -9,10 +9,10 @@
 const Otlp = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const Telemetry = @import("../Telemetry.zig");
 const HttpClient = @import("../http/Client.zig");
 const json = @import("json.zig");
-const is_edge = @import("builtin").os.tag == .wasi;
 
 const log = std.log.scoped(.telemetry);
 
@@ -65,7 +65,10 @@ pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !*Otlp {
         },
     }
     // An edge request can't keep a task alive past its response; `deinit` flushes.
-    self.flusher = if (comptime is_edge) null else io.concurrent(flushLoop, .{self}) catch null;
+    self.flusher = if (comptime zx.platform.isEdge())
+        null
+    else
+        io.concurrent(flushLoop, .{self}) catch null;
     return self;
 }
 

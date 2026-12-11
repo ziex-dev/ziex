@@ -4,14 +4,15 @@ const std = @import("std");
 const zx = @import("../../root.zig");
 
 const ext = @import("../wasm/browser.zig");
+const host = @import("../wasm/imports.zig");
 
 const Allocator = std.mem.Allocator;
 
-const is_wasm = zx.platform.role == .client;
+const is_client = zx.platform.isClient();
 
 allocator: Allocator = undefined,
 /// The browser's `Io`, like a component's `io: std.Io`.
-io: std.Io = if (is_wasm) zx.io.Web.io() else .failing,
+io: std.Io = if (is_client) zx.io.Web.io() else .failing,
 
 // The component instance that fired this action, set by the runtime.
 source: Source = .{},
@@ -23,7 +24,7 @@ pub const Source = struct {
 
 /// Build an Action from a submit event: preventDefault is caller's responsibility.
 pub fn fromEvent(event: zx.client.Event, alloc: Allocator) Action {
-    if (comptime !is_wasm) return .{ .allocator = alloc };
+    if (comptime !is_client) return .{ .allocator = alloc };
 
     return .{
         .allocator = alloc,
@@ -35,7 +36,7 @@ fn readFormEntries(alloc: Allocator, event_ref: u32) []const []const u8 {
     var ptr: [*]u8 = undefined;
     const len = ext.formData(event_ref, &ptr);
     if (len == 0) return &.{};
-    defer std.heap.wasm_allocator.free(ptr[0..len]);
+    defer host.free(ptr[0..len]);
     return zx.util.zxon.parse([]const []const u8, alloc, ptr[0..len], .{}) catch &.{};
 }
 

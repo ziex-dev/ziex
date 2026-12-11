@@ -25,12 +25,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
     defer if (release_arg) |r| ctx.allocator.free(r);
     if (release_arg) |r| try build_argv.append(ctx.allocator, r);
 
-    var i_build_args = std.mem.splitSequence(u8, args.@"build-args", " ");
-    while (i_build_args.next()) |arg| {
-        const trimmed_arg = std.mem.trim(u8, arg, " ");
-        if (std.mem.eql(u8, trimmed_arg, "")) continue;
-        try build_argv.append(ctx.allocator, trimmed_arg);
-    }
+    try util.appendBuildArgs(ctx.allocator, &build_argv, args.define, args.@"build-args");
 
     var build_proc = util.spawnZig(io, .{
         .argv = build_argv.items,

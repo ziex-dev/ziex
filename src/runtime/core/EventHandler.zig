@@ -10,11 +10,7 @@ const reactivity = @import("../client/reactivity.zig");
 const Allocator = std.mem.Allocator;
 const zxon = zx.util.zxon;
 
-const is_wasm = zx.platform.role == .client;
-
-fn getGlobalAllocator() std.mem.Allocator {
-    return zx.allocator;
-}
+const is_client = zx.platform.isClient();
 
 pub const Constants = struct {
     /// Header naming the server action or event a request runs.
@@ -57,7 +53,7 @@ pub fn encodeStates(a: Allocator, bound_states: []const Bound) ![]zxon.Raw {
 /// Applies a server reply to `bound_states`, rendering once.
 pub fn applyChanges(bound_states: []const Bound, body: []const u8) !void {
     if (body.len == 0) return;
-    var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
+    var arena: std.heap.ArenaAllocator = .init(zx.allocator);
     defer arena.deinit();
     const changes = try zxon.parse([]const StateChange, arena.allocator(), body, .{});
     reactivity.beginBatch();
@@ -221,7 +217,7 @@ pub fn action(comptime func: anytype) Self {
             !zx.client.Event.isEvent(arg_type) and
             !zx.server.Event.isEvent(arg_type))
         {
-            if (comptime zx.platform.role == .client) {
+            if (comptime zx.platform.isClient()) {
                 // TODO: decide what will be the default behavior for fn(struct { ... }) void handlers
                 // currently we are treating as server fn
                 return .{
@@ -301,7 +297,10 @@ pub fn bind(comptime handler: anytype, alloc: Allocator, args: anytype) Self {
     const R = bound.Rest(F, if (first == .none) 0 else 1);
     const rest = bound.pack(alloc, R, F, args);
     return switch (first) {
-        .none, .client_event, .client_action => if (is_wasm) clientBound(h, first, R, rest) else clientStub(),
+        .none, .client_event, .client_action => if (is_client)
+            clientBound(h, first, R, rest)
+        else
+            clientStub(),
         .server_event => serverEventStub(h, alloc, bound.collect(alloc, R, rest)),
         .server_action => serverActionStub(h, alloc, bound.collect(alloc, R, rest)),
     };
@@ -336,7 +335,7 @@ fn clientBound(comptime handler: anytype, comptime first: First, comptime R: typ
                 .client_event => callFirst(handler, &args, clientEvent(@typeInfo(F).@"fn".param_types[0].?, event)),
                 .client_action => {
                     event.preventDefault();
-                    callFirst(handler, &args, zx.client.Action.fromEvent(event, getGlobalAllocator()));
+                    callFirst(handler, &args, zx.client.Action.fromEvent(event, zx.allocator));
                 },
                 else => comptime unreachable,
             }
@@ -377,7 +376,7 @@ pub fn actionClient(comptime handler: anytype) Self {
     const Wrap = struct {
         fn w(_: *anyopaque, event: zx.client.Event) void {
             event.preventDefault();
-            var action_ctx = zx.client.Action.fromEvent(event, getGlobalAllocator());
+            var action_ctx = zx.client.Action.fromEvent(event, zx.allocator);
             const params = @typeInfo(@TypeOf(handler)).@"fn".param_types;
             const arg0 = params[0].?;
             if (comptime arg0 == zx.client.Action) {
@@ -424,7 +423,7 @@ pub fn stampId(self: *Self, alloc: Allocator, id: zx.x.Id) void {
 }
 
 pub fn actionHandler(ctx: *anyopaque, event: zx.client.Event) void {
-    if (!is_wasm) return;
+    if (!is_client) return;
     event.preventDefault();
     const target = serverTarget(ctx);
     sendToServer(.action, target, null);
@@ -434,9 +433,9 @@ pub fn actionHandler(ctx: *anyopaque, event: zx.client.Event) void {
 fn eventHandler(comptime D: type) *const fn (*anyopaque, zx.client.Event) void {
     return &struct {
         fn w(ctx: *anyopaque, event: zx.client.Event) void {
-            if (comptime (!is_wasm)) return;
+            if (comptime (!is_client)) return;
             event.preventDefault();
-            var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
+            var arena: std.heap.ArenaAllocator = .init(zx.allocator);
             defer arena.deinit();
             const dom = encodeDom(D, arena.allocator(), event) catch return;
             sendToServer(.event, serverTarget(ctx), .{ .kind = event.kind(), .dom = .{ .bytes = dom } });
@@ -448,7 +447,7 @@ fn encodeDom(comptime D: type, a: Allocator, event: zx.client.Event) ![]const u8
     var aw = std.Io.Writer.Allocating.init(a);
     if (D == zx.server.Event.Dom) {
         const value = event.value();
-        defer if (value) |v| getGlobalAllocator().free(v);
+        defer if (value) |v| zx.allocator.free(v);
         try zxon.serialize(D{ .value = value }, &aw.writer, .{});
     } else {
         try zxon.serialize(event.as(D, a), &aw.writer, .{});
@@ -466,7 +465,7 @@ fn serverTarget(ctx: *anyopaque) Context {
 /// POST bound states (and, for events, the encoded event) to the current page;
 /// the reply carries the states the server changed.
 fn sendToServer(kind: handlers.Kind, target: Context, event: ?Payload(zxon.Raw)) void {
-    var arena: std.heap.ArenaAllocator = .init(getGlobalAllocator());
+    var arena: std.heap.ArenaAllocator = .init(zx.allocator);
     defer arena.deinit();
     const a = arena.allocator();
 
@@ -499,7 +498,7 @@ fn sendToServer(kind: handlers.Kind, target: Context, event: ?Payload(zxon.Raw))
 
 /// Client for requests back to the current page (`url = ""`), on the browser's `Io`.
 fn pageClient() zx.http.Client {
-    return .{ .io = zx.io.Web.io(), .allocator = getGlobalAllocator() };
+    return .{ .io = zx.io.Web.io(), .allocator = zx.allocator };
 }
 
 fn reloadIfStale(_: void, result: zx.http.Client.Error!zx.http.Client.Result) void {
@@ -512,7 +511,7 @@ const PendingReply = struct {
     bound_states: []Bound,
 
     fn create(bound_states: []const Bound) ?*PendingReply {
-        const gpa = getGlobalAllocator();
+        const gpa = zx.allocator;
         const reply = gpa.create(PendingReply) catch return null;
         reply.bound_states = gpa.dupe(Bound, bound_states) catch {
             gpa.destroy(reply);
@@ -522,7 +521,7 @@ const PendingReply = struct {
     }
 
     fn apply(reply: *PendingReply, result: zx.http.Client.Error!zx.http.Client.Result) void {
-        const gpa = getGlobalAllocator();
+        const gpa = zx.allocator;
         defer {
             gpa.free(reply.bound_states);
             gpa.destroy(reply);

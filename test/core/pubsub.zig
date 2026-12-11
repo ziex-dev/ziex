@@ -26,7 +26,7 @@ const MockConn = struct {
 };
 
 fn testSubscriber(allocator: Allocator, topic_hub: *Hub, conn: *MockConn) Subscriber {
-    return Subscriber.initWithHub(allocator, testing.io, conn, MockConn.write, null, topic_hub);
+    return Subscriber.initWithHub(allocator, testing.io, conn, MockConn.write, topic_hub);
 }
 
 test "subscribe publish excludes sender by default" {

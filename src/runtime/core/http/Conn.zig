@@ -4,6 +4,7 @@
 const Conn = @This();
 
 const std = @import("std");
+const zx = @import("../../../root.zig");
 const builtin = @import("builtin");
 const Transport = @import("Transport.zig");
 const Request = @import("Request.zig");
@@ -12,8 +13,6 @@ const CookieOptions = @import("../http.zig").CookieOptions;
 const Form = @import("Form.zig");
 const websocket = @import("../websocket.zig");
 const wasm_ext = @import("../../server/wasm/extern.zig");
-
-const is_wasm = builtin.cpu.arch == .wasm32 or builtin.cpu.arch == .wasm64;
 
 pub const HeaderEntry = struct { name: []const u8, value: []const u8 };
 
@@ -310,7 +309,7 @@ fn wsUpgrade(userdata: ?*anyopaque, data: ?[]const u8) anyerror!void {
 }
 
 fn wsSend(_: ?*anyopaque, message: websocket.Message) anyerror!void {
-    if (comptime !is_wasm) return error.WebSocketNotConnected;
+    if (comptime !zx.platform.isWasm()) return error.WebSocketNotConnected;
     wasm_ext.ws.write(message.bytes(), message == .binary);
 }
 
@@ -319,32 +318,32 @@ fn wsRead(_: ?*anyopaque) ?websocket.Message {
 }
 
 fn wsClose(_: ?*anyopaque) void {
-    if (comptime !is_wasm) return;
+    if (comptime !zx.platform.isWasm()) return;
     wasm_ext.ws.close(1000, "");
 }
 
 fn wsSubscribe(_: ?*anyopaque, topic: []const u8) void {
-    if (comptime !is_wasm) return;
+    if (comptime !zx.platform.isWasm()) return;
     wasm_ext.ws.subscribe(topic);
 }
 
 fn wsUnsubscribe(_: ?*anyopaque, topic: []const u8) void {
-    if (comptime !is_wasm) return;
+    if (comptime !zx.platform.isWasm()) return;
     wasm_ext.ws.unsubscribe(topic);
 }
 
 fn wsPublish(_: ?*anyopaque, topic: []const u8, message: []const u8) usize {
-    if (comptime !is_wasm) return 0;
+    if (comptime !zx.platform.isWasm()) return 0;
     return wasm_ext.ws.publish(topic, message);
 }
 
 fn wsIsSubscribed(_: ?*anyopaque, topic: []const u8) bool {
-    if (comptime !is_wasm) return false;
+    if (comptime !zx.platform.isWasm()) return false;
     return wasm_ext.ws.isSubscribed(topic);
 }
 
 fn wsSetPublishToSelf(_: ?*anyopaque, value: bool) void {
-    if (comptime !is_wasm) return;
+    if (comptime !zx.platform.isWasm()) return;
     wasm_ext.ws.setPublishToSelf(value);
 }
 

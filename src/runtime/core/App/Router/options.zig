@@ -1,7 +1,6 @@
 const std = @import("std");
+const zx = @import("../../../../root.zig");
 
-const pltfm = @import("../../../../platform.zig");
-const platform = pltfm.platform;
 const Client = @import("../../../client/Client.zig");
 const Edge = @import("../Server/Wasm.zig");
 comptime {
@@ -162,8 +161,8 @@ pub const Route = struct {
 /// pub const std_options = zx.std_options;
 /// ```
 pub const std_options: std.Options = .{
-    .logFn = switch (platform.os) {
-        .freestanding => if (platform.isWasm()) Client.logFn else std.log.defaultLog,
+    .logFn = switch (zx.platform.os) {
+        .freestanding => if (zx.platform.isWasm()) Client.logFn else std.log.defaultLog,
         .wasi => Edge.logFn,
         else => std.log.defaultLog,
     },

@@ -118,8 +118,12 @@ pub fn owned(ptr: [*]u8, n: i32) []u8 {
     return ptr[0..@intCast(n)];
 }
 
-pub fn free(bytes: []u8) void {
-    if (bytes.len > 0) std.heap.wasm_allocator.free(bytes);
+// Allocates `__zx_alloc` buffers, so it also frees what the host hands back.
+// Standalone so this file compiles without `root.zig` (see `pkg/ziex` fs tests).
+pub const allocator = if (builtin.cpu.arch.isWasm()) std.heap.wasm_allocator else std.heap.page_allocator;
+
+pub fn free(bytes: []const u8) void {
+    if (bytes.len > 0) allocator.free(bytes);
 }
 
 fn slots(args: anytype) [7]u32 {
@@ -167,7 +171,9 @@ fn slots(args: anytype) [7]u32 {
 
 /// A plain-WASI server (`app.server.transport = .stdio`) has no host to call: no `__zx`
 /// imports are emitted, and every op answers `unsupported`.
-pub const stdio = builtin.os.tag == .wasi and @hasDecl(app_opts, "server_wasi_stdio") and app_opts.server_wasi_stdio;
+pub const stdio = builtin.os.tag == .wasi and
+    @hasDecl(app_opts, "server_wasi_stdio") and
+    app_opts.server_wasi_stdio;
 
 const ext = if (builtin.cpu.arch.isWasm() and !stdio) struct {
     extern "__zx" fn call(op: u32, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32) i32;

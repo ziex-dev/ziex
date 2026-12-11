@@ -45,8 +45,14 @@ pub const max_key_len = 1024;
 pub const VTable = struct {
     head: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Error!?Object,
     get: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: GetOptions) Error!?Object,
-    put: *const fn (userdata: ?*anyopaque, key: []const u8, body: []const u8, opts: PutOptions) Error!void,
-    delete: *const fn (userdata: ?*anyopaque, key: []const u8) Error!void,
+    put: *const fn (
+        userdata: ?*anyopaque,
+        gpa: std.mem.Allocator,
+        key: []const u8,
+        body: []const u8,
+        opts: PutOptions,
+    ) Error!void,
+    delete: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Error!void,
     list: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: ListOptions) Error!List,
     open: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: GetOptions) Error!?*Reader,
     upload: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: PutOptions) Error!*Upload,
@@ -275,16 +281,22 @@ pub fn get(b: Bucket, gpa: std.mem.Allocator, key: []const u8, opts: GetOptions)
     return b.vtable.get(b.userdata, gpa, key, opts);
 }
 
-pub fn put(b: Bucket, key: []const u8, body: []const u8, opts: PutOptions) Error!void {
+pub fn put(
+    b: Bucket,
+    gpa: std.mem.Allocator,
+    key: []const u8,
+    body: []const u8,
+    opts: PutOptions,
+) Error!void {
     try validateKey(key);
     try opts.validate();
-    return b.vtable.put(b.userdata, key, body, opts);
+    return b.vtable.put(b.userdata, gpa, key, body, opts);
 }
 
 // Succeeds when the key doesn't exist.
-pub fn delete(b: Bucket, key: []const u8) Error!void {
+pub fn delete(b: Bucket, gpa: std.mem.Allocator, key: []const u8) Error!void {
     try validateKey(key);
-    return b.vtable.delete(b.userdata, key);
+    return b.vtable.delete(b.userdata, gpa, key);
 }
 
 // Keys in ascending order, one page at a time.
@@ -350,10 +362,16 @@ fn failingHead(_: ?*anyopaque, _: std.mem.Allocator, _: []const u8) Error!?Objec
 fn failingGet(_: ?*anyopaque, _: std.mem.Allocator, _: []const u8, _: GetOptions) Error!?Object {
     return error.Unavailable;
 }
-fn failingPut(_: ?*anyopaque, _: []const u8, _: []const u8, _: PutOptions) Error!void {
+fn failingPut(
+    _: ?*anyopaque,
+    _: std.mem.Allocator,
+    _: []const u8,
+    _: []const u8,
+    _: PutOptions,
+) Error!void {
     return error.Unavailable;
 }
-fn failingDelete(_: ?*anyopaque, _: []const u8) Error!void {
+fn failingDelete(_: ?*anyopaque, _: std.mem.Allocator, _: []const u8) Error!void {
     return error.Unavailable;
 }
 fn failingList(_: ?*anyopaque, _: std.mem.Allocator, _: ListOptions) Error!List {
