@@ -163,7 +163,7 @@ pub const Route = struct {
 /// ```
 pub const std_options: std.Options = .{
     .logFn = switch (platform.os) {
-        .freestanding => Client.logFn,
+        .freestanding => if (platform.isWasm()) Client.logFn else std.log.defaultLog,
         .wasi => Edge.logFn,
         else => std.log.defaultLog,
     },

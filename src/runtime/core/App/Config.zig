@@ -42,8 +42,10 @@ pub const ServerConfig = struct {
     pub const ThreadPool = struct {
         /// `null` resolves to `std.Thread.getCpuCount()` at App init
         count: ?u16 = null,
-        /// Pending jobs before accept/enqueue applies backpressure.
+        /// Pending jobs before accept/enqueue applies backpressure. On std, connections
+        /// waiting to be accepted.
         backlog: u32 = 500,
+        /// Each worker's buffer, where request arenas start before using the heap.
         buffer_size: usize = 2 * 1024 * 1024,
     };
 
@@ -59,7 +61,7 @@ pub const ServerConfig = struct {
     pub const Request = struct {
         lazy_read_size: ?usize = null,
         max_body_size: usize = 1_048_576,
-        buffer_size: usize = 4_096,
+        buffer_size: ?usize = null,
         max_header_count: usize = 32,
         max_param_count: usize = 10,
         max_query_count: usize = 32,
@@ -69,16 +71,22 @@ pub const ServerConfig = struct {
 
     pub const Response = struct {
         max_header_count: usize = 16,
+        /// std only: the connection's write buffer and each streamed page's chunk.
+        /// Null: 8 KiB and 16 KiB.
+        buffer_size: ?usize = null,
     };
 
     pub const Timeout = struct {
         /// Whole seconds are used; httpz has no finer resolution.
         request: ?std.Io.Duration = null,
+        /// On std, idle keep-alive connections are closed after this long. Null: never.
         keepalive: ?std.Io.Duration = null,
         request_count: ?usize = null,
     };
 
     pub const Websocket = struct {
+        /// std only: WebSockets open at once, within `workers.max_conn`; more get 503. Null: 64.
+        max_connections: ?u16 = null,
         max_message_size: ?usize = null,
         small_buffer_size: ?usize = null,
         small_buffer_pool: ?usize = null,

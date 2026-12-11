@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 const zx = @import("../../../../root.zig");
 
 const Router = zx.Router;
@@ -273,8 +274,8 @@ pub fn prepareError(
     err: anyerror,
 ) ?Component {
     std.log.err("handler error at {s}: {t}", .{ pathname, err });
-    // Wasm/WASI has no @returnAddress, so traces are always empty there.
-    if (comptime std.debug.sys_can_stack_trace) {
+    // freestanding/WASI has no @returnAddress, so traces are always empty there.
+    if (comptime std.debug.sys_can_stack_trace and builtin.os.tag != .freestanding) {
         if (@errorReturnTrace()) |trace| {
             std.debug.dumpErrorReturnTrace(trace);
         }

@@ -12,7 +12,7 @@ pub const Os = enum {
 };
 
 pub const Role = enum {
-    /// Server environment (native binary or WASI edge runtime)
+    /// Server environment (native binary, WASI edge runtime or bare metal)
     server,
     /// Client environment (browser WASM or future native mobile/desktop)
     client,
@@ -31,7 +31,8 @@ pub const Platform = struct {
     }
 
     pub inline fn isWasm(self: Platform) bool {
-        return self.os == .freestanding or self.os == .wasi;
+        _ = self;
+        return builtin.cpu.arch.isWasm();
     }
 
     pub inline fn isEdge(self: Platform) bool {
@@ -51,7 +52,7 @@ pub const platform: Platform = .{
         else => .other,
     },
     .role = switch (builtin.os.tag) {
-        .freestanding => .client,
+        .freestanding => if (builtin.cpu.arch.isWasm()) .client else .server,
         else => .server,
     },
 };

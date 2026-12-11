@@ -28,7 +28,7 @@ pub const Subscriber = struct {
         ctx: *anyopaque,
         writeFn: WriteFn,
     ) Subscriber {
-        return initWithHub(allocator, io, ctx, writeFn, null, hub());
+        return initWithHub(allocator, io, ctx, writeFn, null, Hub.getInstance(allocator));
     }
 
     pub fn initFramed(
@@ -38,7 +38,7 @@ pub const Subscriber = struct {
         write_framed: WriteFramedFn,
         write_fallback: WriteFn,
     ) Subscriber {
-        return initWithHub(allocator, io, ctx, write_fallback, write_framed, hub());
+        return initWithHub(allocator, io, ctx, write_fallback, write_framed, Hub.getInstance(allocator));
     }
 
     pub fn initWithHub(
@@ -241,8 +241,9 @@ pub const Hub = struct {
     }
 };
 
-pub fn hub() *Hub {
-    return Hub.getInstance(std.heap.page_allocator);
+/// The hub, once a subscriber has created it with its long-lived allocator (the server's).
+pub fn hub() ?*Hub {
+    return @atomicLoad(?*Hub, &Hub.instance, .acquire);
 }
 
 pub fn publish(sender: *Subscriber, topic: []const u8, message: []const u8) usize {
@@ -250,7 +251,9 @@ pub fn publish(sender: *Subscriber, topic: []const u8, message: []const u8) usiz
 }
 
 pub fn publishAll(io: Io, topic: []const u8, message: []const u8) usize {
-    return hub().publish(io, null, topic, message);
+    // No hub yet: nobody has subscribed.
+    const h = hub() orelse return 0;
+    return h.publish(io, null, topic, message);
 }
 
 fn validTopic(topic: []const u8) bool {

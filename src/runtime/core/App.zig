@@ -341,7 +341,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
     // Feature ==> zx.telemetry; before anything that records spans.
     if (comptime platform.role == .server) initTelemetry(alloc, io, cfg, datadir);
 
-    switch (platform.os) {
+    if (comptime platform.isWasm()) switch (platform.os) {
         .freestanding, .wasi => |os| {
             // freestanding => client (browser wasm); wasi => server (server wasm).
             const wasm_kv_enabled = switch (os) {
@@ -396,7 +396,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
             return cfg;
         },
         else => {},
-    }
+    };
 
     // Native target is always server-side from here on.
 
@@ -442,7 +442,7 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
     resolved.staticdir = staticdir;
 
     if (cfg.server.thread_pool.count == null) {
-        const cpus = std.Thread.getCpuCount() catch 1;
+        const cpus = if (comptime builtin.os.tag == .freestanding) 1 else std.Thread.getCpuCount() catch 1;
         cfg.server.thread_pool.count = @intCast(@max(cpus, 1));
     }
 
@@ -450,7 +450,8 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
 }
 
 fn initSecrets(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io) !void {
-    secrets_env = try .fromEnviron(alloc, inita.minimal.environ);
+    const minimal: std.process.Init.Minimal = if (@TypeOf(inita) == std.process.Init) inita.minimal else inita;
+    secrets_env = try .fromEnviron(alloc, minimal.environ);
     const env = &secrets_env.?;
 
     if (comptime wasi) {

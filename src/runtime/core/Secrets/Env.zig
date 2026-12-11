@@ -2,6 +2,8 @@
 const Env = @This();
 
 const std = @import("std");
+const builtin = @import("builtin");
+
 const Secrets = @import("../Secrets.zig");
 const dotenv = @import("dotenv.zig");
 
@@ -14,6 +16,7 @@ pub fn init(gpa: std.mem.Allocator) Env {
 }
 
 pub fn fromEnviron(gpa: std.mem.Allocator, environ: std.process.Environ) !Env {
+    if (builtin.os.tag == .freestanding) return .init(gpa);
     return .{ .map = try environ.createMap(gpa) };
 }
 
