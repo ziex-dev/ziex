@@ -8,6 +8,7 @@ pub fn DeckScripts(allocator: zx.Allocator) zx.Component {
         mascots.setup();
         install_os.setup();
         deck.setup();
+        studio.setup();
     }
     return (<span @{allocator} hidden="true"></span>);
 }
@@ -15,6 +16,7 @@ pub fn DeckScripts(allocator: zx.Allocator) zx.Component {
 var ready = false;
 
 const deck = @import("deck.zig");
+const studio = @import("studio.zig");
 const scenes = @import("scenes.zig");
 const canvas = @import("../home/canvas.zig");
 const ui = @import("../home/ui.zig");

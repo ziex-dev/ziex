@@ -1,0 +1,206 @@
+/* The studio (components/studio): camera, Ziggy, and the deck's camera bubble. */
+
+/* camera.zig: stage > box > frame (clips the video) + Ziggy */
+.studio-camera-stage {
+    container-type: size;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.studio-camera-stage:not(.studio-camera--square) {
+    padding: 8px;
+}
+
+/* Room for Ziggy above the frame. */
+.studio-camera-stage.studio-camera-ziggy--top {
+    padding-top: 44px;
+}
+
+.studio-camera-box {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    height: 100%;
+}
+
+.studio-camera--circle .studio-camera-box {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+}
+
+.studio-camera-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    background: #111;
+}
+
+.studio-camera--rounded .studio-camera-frame { border-radius: 12px; }
+.studio-camera--round .studio-camera-frame { border-radius: 28px; }
+.studio-camera--circle .studio-camera-frame { border-radius: 50%; }
+
+.studio-camera-video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* A mirror, as people expect to see themselves. */
+    transform: scaleX(-1);
+}
+
+.studio-ziggy {
+    position: absolute;
+    left: 0;
+    top: 0;
+    cursor: pointer;
+    will-change: transform;
+}
+
+.studio-ziggy svg {
+    display: block;
+    overflow: visible;
+}
+
+.studio-ziggy--back { z-index: 0; }
+.studio-ziggy--front, .studio-ziggy--whole { z-index: 2; }
+
+/* Only the near legs are drawn over the frame. */
+.studio-ziggy--front .ziggy-rig > :not(.ziggy-leg-near):not(.ziggy-leg-rear) {
+    visibility: hidden;
+}
+
+/* Ziggy's moods (ziggy.ts), on the svg: the layer's own transform places it. */
+.studio-ziggy.is-happy svg {
+    transform-origin: 45% 93%;
+    animation: studio-ziggy-hop 0.48s ease-in-out infinite;
+}
+
+.studio-ziggy.is-worried svg {
+    transform-origin: 45% 93%;
+    animation: studio-ziggy-shake 0.14s linear 6, studio-ziggy-droop 0.5s ease-out 0.85s forwards;
+}
+
+.studio-ziggy.is-thinking svg {
+    transform-origin: 45% 93%;
+    animation: studio-ziggy-bob 1.4s ease-in-out infinite;
+}
+
+@keyframes studio-ziggy-hop {
+    0%, 100% { transform: translateY(0) scale(1, 1); }
+    15% { transform: translateY(0) scale(1.08, 0.9); }
+    45% { transform: translateY(-28%) scale(0.95, 1.06); }
+    75% { transform: translateY(0) scale(1.06, 0.94); }
+}
+
+@keyframes studio-ziggy-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-3%) rotate(-3deg); }
+    75% { transform: translateX(3%) rotate(3deg); }
+}
+
+@keyframes studio-ziggy-droop {
+    to { transform: scale(1.04, 0.9); }
+}
+
+@keyframes studio-ziggy-bob {
+    0%, 100% { transform: rotate(0); }
+    50% { transform: rotate(-5deg) translateY(-3%); }
+}
+
+.studio-ziggy-bubble {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 3;
+    max-width: 80%;
+    padding: 4px 9px;
+    border-radius: 10px;
+    background: #fff;
+    color: #111;
+    font: 600 11px/1.3 system-ui, sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -100%) scale(0.9);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.studio-ziggy-bubble.is-below {
+    transform: translate(-50%, 0) scale(0.9);
+}
+
+.studio-ziggy-bubble.is-shown {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+}
+
+.studio-ziggy-bubble.is-below.is-shown {
+    transform: translate(-50%, 0) scale(1);
+}
+
+.studio-confetti {
+    position: absolute;
+    z-index: 3;
+    width: 5px;
+    height: 8px;
+    border-radius: 1px;
+    pointer-events: none;
+    opacity: 0;
+    animation: studio-confetti 1.25s cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+}
+
+@keyframes studio-confetti {
+    0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+    40% { opacity: 1; transform: translate(calc(var(--dx) * 0.7), var(--dy)) rotate(calc(var(--r) * 0.5)); }
+    100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 50px)) rotate(var(--r)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .studio-ziggy svg { animation: none !important; }
+}
+
+/* The deck's camera, floating in a corner (deck.ts). */
+.studio-deck-cam {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 60;
+    width: 320px;
+    height: 196px;
+}
+
+.studio-deck-cam.is-circle {
+    width: 220px;
+    height: 220px;
+}
+
+.studio-deck-cam.has-ziggy-top {
+    height: 240px;
+}
+
+.studio-deck-cam.is-circle.has-ziggy-top {
+    height: 264px;
+}
+
+.studio-toast {
+    position: fixed;
+    left: 50%;
+    top: 20px;
+    z-index: 70;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    font: 600 13px/1.4 system-ui, sans-serif;
+    transform: translateX(-50%);
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}

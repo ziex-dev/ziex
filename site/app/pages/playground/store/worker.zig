@@ -49,6 +49,12 @@ pub const Settings = struct {
     record_mic: bool = true,
     auto_zoom: AutoZoom = .off,
     zoom_smoothness: ZoomSmoothness = .smooth,
+    // Seconds without input before the camera fills the frame; 0 never.
+    talk_after_s: u32 = 0,
+    camera_float: CameraFloat = .zoomed,
+    float_corner: FloatCorner = .br,
+    float_size: FloatSize = .medium,
+    output_quality: OutputQuality = .qhd,
 };
 
 // Where the tutorial camera shows: beside the output, in a tab next to it, or in a pane of its own.
@@ -63,6 +69,14 @@ pub const ZiggyPlace = enum { off, top, bottom };
 pub const AutoZoom = enum { off, low, high };
 
 pub const ZoomSmoothness = enum { snappy, smooth, cinematic };
+
+// In recordings and live output, the camera as a bubble in a corner.
+pub const CameraFloat = enum { off, zoomed, always };
+pub const FloatCorner = enum { br, bl, tr, tl };
+pub const FloatSize = enum { small, medium, large };
+
+// Recording and live output resolution: 1080p, 1440p or 4K.
+pub const OutputQuality = enum { hd, qhd, uhd };
 
 // The tutorial recording's shape.
 pub const Frame = enum { free, landscape, portrait, square, classic };

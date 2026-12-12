@@ -6,6 +6,7 @@ pub fn Page(page: zx.Page) zx.Component {
         <div @allocator={page.arena} class="pg-ide" id="playground-ide">
             <style @escaping={.none}>
                 {@embedFile("../../assets/playground.css")}
+                {@embedFile("../components/studio/studio.css")}
             </style>
             <Ide @client />
             <script type="module" src={"/assets/playground/editor.js?v=" ++ assets.zx_version}></script>
@@ -91,7 +92,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                             <div class="pg-terminal-header" title="Close settings" onclick={hooks.bind(onSettings, .{})}>
                                 <div class="pg-terminal-title">
                                     <button type="button" class={if (tutorialTab()) "pg-panel-tab" else "pg-panel-tab pg-panel-tab--active"} value="general" onclick={hooks.bind(onSettingsTab, .{})}>Settings</button>
-                                    {if (model.settings.tutorial) (
+                                    {if (tutorialOn()) (
                                         <button type="button" class={if (tutorialTab()) "pg-panel-tab pg-panel-tab--active" else "pg-panel-tab"} value="tutorial" onclick={hooks.bind(onSettingsTab, .{})}>Tutorial</button>
                                     )}
                                 </div>
@@ -150,6 +151,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                     </span>
                                     <input type="checkbox" checked={model.settings.show_zig} onchange={hooks.bind(onShowZig, .{})} />
                                 </label>
+                                {if (!embedded) (
                                 <label class="pg-settings-row">
                                     <span class="pg-settings-label">
                                         Tutorial mode
@@ -157,6 +159,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                     </span>
                                     <input type="checkbox" checked={model.settings.tutorial} onchange={hooks.bind(onTutorial, .{})} />
                                 </label>
+                                )}
                                 <div class="pg-settings-actions">
                                     <button type="button" class="pg-settings-action" onclick={hooks.bind(onResetTemplate, .{})}>Reset template</button>
                                     <button type="button" class="pg-settings-action pg-settings-action--danger" onclick={hooks.bind(onClearCache, .{})}>Clear compiler cache</button>
@@ -220,22 +223,61 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                             <span class="pg-editor-status-msg" role="status">{model.message}</span>
                         </div>
                         <div class="pg-editor-status-right">
-                            {if (model.settings.tutorial) (
-                                <button
-                                    type="button"
-                                    class={switch (model.recording) {
-                                        .idle => "pg-record-btn",
-                                        .starting => "pg-record-btn is-busy",
-                                        .recording => "pg-record-btn is-recording",
-                                    }}
-                                    disabled={model.recording == .starting}
-                                    title={if (model.recording == .recording) "Stop recording" else "Record this tab"}
-                                    aria-label={if (model.recording == .recording) "Stop recording" else "Record"}
-                                    onclick={hooks.bind(onRecord, .{})}
-                                >
-                                    <span class="pg-record-dot" aria-hidden="true"></span>
-                                    {if (model.recording == .recording) recordTime(allocator) else "Rec"}
-                                </button>
+                            {if (tutorialOn()) (
+                                <div class="pg-share" data-menu="share">
+                                    <button
+                                        type="button"
+                                        class={shareClass()}
+                                        disabled={model.recording == .starting or model.live == .starting}
+                                        title={shareTitle()}
+                                        aria-label={shareTitle()}
+                                        onclick={hooks.bind(onShareMain, .{})}
+                                    >
+                                        <span class="pg-record-dot" aria-hidden="true"></span>
+                                        {shareLabel(allocator)}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="pg-share-more"
+                                        title="Recording and live options"
+                                        aria-label="Recording and live options"
+                                        aria-haspopup="menu"
+                                        aria-expanded={if (model.menu == .share) "true" else "false"}
+                                        onclick={hooks.bind(onShareMenu, .{})}
+                                    >
+                                        <ChevronIcon />
+                                    </button>
+                                    {if (model.menu == .share) (
+                                        <div class="pg-template-list pg-share-list" role="menu" aria-label="Recording and live">
+                                            <button type="button" role="menuitem" class="pg-template-option" value="record" onclick={hooks.bind(onShareAction, .{})}>
+                                                <span>{if (model.recording == .recording) "Stop recording" else "Record"}</span><kbd>R</kbd>
+                                            </button>
+                                            <button type="button" role="menuitem" class="pg-template-option" value="live" onclick={hooks.bind(onShareAction, .{})}>
+                                                <span>{if (model.live == .on) "End live" else "Go live"}</span><kbd>L</kbd>
+                                            </button>
+                                            <div class="pg-share-sep" role="separator"></div>
+                                            <button type="button" role="menuitemcheckbox" class="pg-template-option" aria-checked={if (model.settings.camera) "true" else "false"} value="camera" onclick={hooks.bind(onShareAction, .{})}>
+                                                <span>Camera</span><kbd>C</kbd>
+                                            </button>
+                                            <button type="button" role="menuitem" class="pg-template-option" value="ziggy" onclick={hooks.bind(onShareAction, .{})}>
+                                                <span>{ziggyLabel()}</span><kbd>Z</kbd>
+                                            </button>
+                                            <button type="button" role="menuitem" class="pg-template-option" value="shape" onclick={hooks.bind(onShareAction, .{})}>
+                                                <span>{shapeLabel()}</span><kbd>S</kbd>
+                                            </button>
+                                            <button type="button" role="menuitemcheckbox" class="pg-template-option" aria-checked={if (model.settings.talk_after_s > 0) "true" else "false"} value="talk" onclick={hooks.bind(onShareAction, .{})}>
+                                                <span>Talking view</span><kbd>T</kbd>
+                                            </button>
+                                            <button type="button" role="menuitem" class="pg-template-option" value="zoom" onclick={hooks.bind(onShareAction, .{})}>
+                                                <span>{zoomLabel()}</span><kbd>A</kbd>
+                                            </button>
+                                            <div class="pg-share-sep" role="separator"></div>
+                                            <button type="button" role="menuitem" class="pg-template-option" onclick={hooks.bind(onShareSettings, .{})}>
+                                                <span>Tutorial settings…</span>
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
                             )}
                             <button
                                 type="button"
@@ -371,7 +413,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                         {if (model.panel_open) (
                             <div class="pg-terminal-split" id="pg-terminal-split">
                                 {if (cameraInTab()) (
-                                    // The camera's video is added by camera.ts.
+                                    // The camera's video is added by components/studio/camera.zig.
                                     <div class="pg-tab-camera" id="pg-camera" aria-label="Camera"></div>
                                 ) else (
                                 <pre role="log" aria-label="Output" class="pg-terminal-body pg-terminal-text">{for (terminalSpans(allocator)) |span| (<span class={span.class}>{span.text}</span>)}</pre>
@@ -379,7 +421,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                 {if (cameraInTerminal()) (
                                     <div class="pg-vsplitter" aria-hidden="true" onpointerdown={hooks.bind(onCameraResizeStart, .{})} onpointermove={hooks.bind(onCameraResize, .{})} onpointerup={hooks.bind(onCameraResizeEnd, .{})}></div>
                                 )}
-                                // The camera's video is added by camera.ts.
+                                // The camera's video is added by components/studio/camera.zig.
                                 {if (cameraInTerminal()) (<div class="pg-terminal-camera" id="pg-camera" aria-label="Camera" style={cameraStyle(allocator)}></div>)}
                             </div>
                         )}
@@ -390,7 +432,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     <div class="pg-splitter pg-camera-splitter" aria-hidden="true" onpointerdown={hooks.bind(onCameraResizeStart, .{})} onpointermove={hooks.bind(onCameraPaneResize, .{})} onpointerup={hooks.bind(onCameraResizeEnd, .{})}></div>
                 )}
                 {if (cameraInPane()) (
-                    // The camera's video is added by camera.ts.
+                    // The camera's video is added by components/studio/camera.zig.
                     <div class="pg-camera-pane" id="pg-camera" aria-label="Camera" style={cameraPaneStyle(allocator)}></div>
                 )}
             </div>
@@ -473,6 +515,50 @@ fn TutorialSettings(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     </select>
                 </div>
             </div>
+            <div class={if (model.settings.camera) "pg-settings-row" else "pg-settings-row is-disabled"}>
+                <span class="pg-settings-label">
+                    Floating camera
+                    <small>In recordings, the camera moves to a corner so zooming never cuts it off</small>
+                </span>
+                <div class="pg-settings-controls">
+                    <select class="pg-settings-select" aria-label="Floating camera size" disabled={!model.settings.camera or model.settings.camera_float == .off} onchange={hooks.bind(onFloatSize, .{})}>
+                        <option value="small" selected={model.settings.float_size == .small}>Small</option>
+                        <option value="medium" selected={model.settings.float_size == .medium}>Medium</option>
+                        <option value="large" selected={model.settings.float_size == .large}>Large</option>
+                    </select>
+                    <select class="pg-settings-select" aria-label="Floating camera corner" disabled={!model.settings.camera or model.settings.camera_float == .off} onchange={hooks.bind(onFloatCorner, .{})}>
+                        <option value="br" selected={model.settings.float_corner == .br}>Bottom right</option>
+                        <option value="bl" selected={model.settings.float_corner == .bl}>Bottom left</option>
+                        <option value="tr" selected={model.settings.float_corner == .tr}>Top right</option>
+                        <option value="tl" selected={model.settings.float_corner == .tl}>Top left</option>
+                    </select>
+                    <select class="pg-settings-select" aria-label="Floating camera" disabled={!model.settings.camera} onchange={hooks.bind(onCameraFloat, .{})}>
+                        <option value="off" selected={model.settings.camera_float == .off}>Never</option>
+                        <option value="zoomed" selected={model.settings.camera_float == .zoomed}>When zoomed</option>
+                        <option value="always" selected={model.settings.camera_float == .always}>Always</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pg-settings-row">
+                <span class="pg-settings-label">
+                    Output quality
+                    <small>Recording and live output resolution</small>
+                </span>
+                <select class="pg-settings-select" aria-label="Output quality" onchange={hooks.bind(onOutputQuality, .{})}>
+                    <option value="hd" selected={model.settings.output_quality == .hd}>1080p</option>
+                    <option value="qhd" selected={model.settings.output_quality == .qhd}>1440p</option>
+                    <option value="uhd" selected={model.settings.output_quality == .uhd}>4K</option>
+                </select>
+            </div>
+            <div class="pg-settings-row">
+                <span class="pg-settings-label">
+                    Talking view
+                    <small>The camera fills the frame while you only talk</small>
+                </span>
+                <select class="pg-settings-select" aria-label="Talking view" onchange={hooks.bind(onTalkAfter, .{})}>
+                    {for (talk_delays) |d| (<option value={d.s} selected={d.s == model.settings.talk_after_s}>{d.label}</option>)}
+                </select>
+            </div>
             <label class="pg-settings-row">
                 <span class="pg-settings-label">
                     Record microphone
@@ -541,6 +627,14 @@ fn GearIcon(allocator: zx.Allocator) zx.Component {
     );
 }
 
+fn ChevronIcon(allocator: zx.Allocator) zx.Component {
+    return (
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
+            <path fill-rule="evenodd" d="M5.22 12.78a.75.75 0 0 0 1.06 0L10 9.06l3.72 3.72a.75.75 0 1 0 1.06-1.06l-4.25-4.25a.75.75 0 0 0-1.06 0l-4.25 4.25a.75.75 0 0 0 0 1.06Z" clip-rule="evenodd"/>
+        </svg>
+    );
+}
+
 fn CloseIcon(allocator: zx.Allocator) zx.Component {
     return (
         <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
@@ -577,7 +671,7 @@ const Model = struct {
     formatting: bool = false,
     failed: bool = false,
     panel_open: bool = false,
-    menu: enum { none, templates } = .none,
+    menu: enum { none, templates, share } = .none,
     panel_height: u32 = 200,
     /// The preview shows the open file's transpiled Zig (with `settings.show_zig`).
     zig_view: bool = false,
@@ -592,6 +686,7 @@ const Model = struct {
     panel_tab: enum { output, camera } = .output,
     recording: enum { idle, starting, recording } = .idle,
     record_secs: u32 = 0,
+    live: enum { off, starting, on } = .off,
     // A project opened from a share link is saved; it's listed with the templates.
     has_shared: bool = false,
     /// Ids of saved projects: templates opened before, `shared`, and ones the user named.
@@ -712,6 +807,7 @@ fn startOnce() void {
 
 fn start(_: []const js.Value) void {
     const io = zx.io.default();
+    embedded = inDeck();
     // Compilers download while the saved state and templates load.
     var warming: ?std.Io.Future(void) = io.concurrent(warm, .{}) catch null;
     var templates = io.async(fetchTemplates, .{});
@@ -768,6 +864,10 @@ fn start(_: []const js.Value) void {
     defer win.deinit();
     win.addEventListener("pagehide", .fromFn(onHide, .{}), null);
     win.addEventListener("beforeunload", .fromFn(onBeforeUnload, .{}), null);
+    doc.addEventListener("keydown", .fromFn(onStudioKey, .{}), null);
+    studio.compositor.on_status = onStudioStatus;
+    studio.camera.on_error = onCameraError;
+    syncCamera();
     connectPreview();
 
     if (warming) |*w| w.await(io) else warm();
@@ -807,6 +907,15 @@ fn sharedFromHash() ?[]const u8 {
 }
 
 // The value after `prefix` (`#data=`, `#template=`) in the URL hash.
+// The deck embeds the playground with `?embed`.
+fn inDeck() bool {
+    const loc = web.window().location();
+    defer loc.deinit();
+    const search = loc.search(gpa) catch return false;
+    defer gpa.free(search);
+    return std.mem.indexOf(u8, search, "embed") != null;
+}
+
 fn hashValue(comptime prefix: []const u8) ?[]const u8 {
     const loc = web.window().location();
     defer loc.deinit();
@@ -1081,12 +1190,19 @@ fn onShowZig(_: *zx.client.Event) void {
     transpileSoon(0);
 }
 
+// Embedded (the deck's demo), the page around it does the recording.
+var embedded = false;
+
+fn tutorialOn() bool {
+    return model.settings.tutorial and !embedded;
+}
+
 fn tutorialTab() bool {
-    return model.settings.tutorial and model.settings_tab == .tutorial;
+    return tutorialOn() and model.settings_tab == .tutorial;
 }
 
 fn navHidden() bool {
-    return model.settings.tutorial and model.settings.hide_nav;
+    return tutorialOn() and model.settings.hide_nav;
 }
 
 fn onSettingsTab(e: *zx.client.Event) void {
@@ -1147,7 +1263,7 @@ fn onCamera(_: *zx.client.Event) void {
     saveSessionSoon();
 }
 
-// --- Tutorial camera (see editor/camera.ts) ---
+// --- Tutorial camera (components/studio) ---
 
 fn onCameraLayout(e: *zx.client.Event) void {
     const value = e.value() orelse return;
@@ -1172,7 +1288,7 @@ fn showCameraPanel() void {
 }
 
 fn cameraOn(layout: Store.CameraLayout) bool {
-    return model.settings.tutorial and model.settings.camera and model.settings.camera_layout == layout;
+    return tutorialOn() and model.settings.camera and model.settings.camera_layout == layout;
 }
 
 fn cameraInTerminal() bool {
@@ -1200,17 +1316,14 @@ var camera_shown = false;
 // Runs after each render: the host div comes and goes with the panel and settings.
 fn syncCamera() void {
     if (!cameraVisible() and !camera_shown) return;
-    const pe = js.global.get(?js.Object, "PlaygroundEditor") catch null;
-    const api = pe orelse return;
-    defer api.deinit();
     const doc = web.document();
     defer doc.deinit();
     const el = doc.getElementById("pg-camera") orelse {
         camera_shown = false;
-        return api.call(void, "hideCamera", .{}) catch {};
+        return studio.hideCamera();
     };
     defer el.deinit();
-    api.call(void, "showCamera", .{ el, @tagName(model.settings.camera_shape), @tagName(model.settings.ziggy) }) catch return;
+    studio.showCamera(el, same(studio.Shape, model.settings.camera_shape), same(studio.ZiggyPlace, model.settings.ziggy));
     camera_shown = true;
 }
 
@@ -1277,25 +1390,26 @@ fn onCameraResizeEnd(_: *zx.client.Event) void {
     saveSettings();
 }
 
-const ZiggyMood = enum { building, success, failure, crash };
-
-// Ziggy reacts to builds; `detail` is the build time, for `success`.
-fn ziggyReact(mood: ZiggyMood, detail: []const u8) void {
-    if (!cameraVisible() or model.settings.ziggy == .off) return;
-    const pe = js.global.get(?js.Object, "PlaygroundEditor") catch null;
-    const api = pe orelse return;
-    defer api.deinit();
-    api.call(void, "ziggyReact", .{ @tagName(mood), detail }) catch {};
+// The settings' enums share the studio's names.
+fn same(comptime T: type, v: anytype) T {
+    return std.meta.stringToEnum(T, @tagName(v)) orelse unreachable;
 }
 
-fn onCameraError(_: []const js.Value) void {
+// Ziggy reacts to builds; `detail` is the build time, for `success`.
+// Embedded, the deck's Ziggy reacts instead.
+fn ziggyReact(mood: studio.Mood, detail: []const u8) void {
+    if (embedded) return studio.reactInParent(mood, detail);
+    if (cameraVisible() and model.settings.ziggy != .off) studio.react(mood, detail);
+}
+
+fn onCameraError() void {
     model.settings.camera = false;
     setMessage("Couldn't open the camera");
     refresh();
     saveSettings();
 }
 
-// --- Tutorial recording (see editor/recorder.ts) ---
+// --- Tutorial recording (components/studio/compositor.zig) ---
 
 const Frame = Store.Frame;
 
@@ -1313,7 +1427,7 @@ fn frameSize() struct { w: u32, h: u32 } {
 }
 
 fn framed() bool {
-    return model.settings.tutorial and model.settings.frame != .free;
+    return tutorialOn() and model.settings.frame != .free;
 }
 
 fn frameStyle(a: std.mem.Allocator) []const u8 {
@@ -1357,37 +1471,249 @@ fn recordTime(a: std.mem.Allocator) []const u8 {
 
 var record_timer: ?std.Io.Future(void) = null;
 
-fn onRecord(_: *zx.client.Event) void {
-    const pe = js.global.get(?js.Object, "PlaygroundEditor") catch null;
-    const api = pe orelse return;
-    defer api.deinit();
-    if (model.recording == .recording) return api.call(void, "stopRecording", .{}) catch {};
-
-    const doc = web.document();
-    defer doc.deinit();
-    const root = doc.getElementById("pg-ide-root") orelse return;
-    defer root.deinit();
-    const size = frameSize();
-    model.recording = .starting;
-    refresh();
-    const zoom: f64 = switch (model.settings.auto_zoom) {
+fn zoomLevel() f64 {
+    return switch (model.settings.auto_zoom) {
         .off => 1,
         .low => 1.5,
         .high => 2,
     };
-    api.call(void, "startRecording", .{ root, size.w, size.h, model.settings.record_mic, zoom, @tagName(model.settings.zoom_smoothness) }) catch {
-        model.recording = .idle;
-        refresh();
+}
+
+fn captureOptions(target: web.Element) studio.Options {
+    const size = frameSize();
+    const q: struct { num: u32, den: u32, bitrate: u32 } = switch (model.settings.output_quality) {
+        .hd => .{ .num = 1, .den = 1, .bitrate = 8_000_000 },
+        .qhd => .{ .num = 4, .den = 3, .bitrate = 16_000_000 },
+        .uhd => .{ .num = 2, .den = 1, .bitrate = 35_000_000 },
+    };
+    return .{
+        .target = target,
+        .width = size.w * q.num / q.den,
+        .height = size.h * q.num / q.den,
+        .zoom = zoomLevel(),
+        .smooth = same(studio.compositor.Smoothness, model.settings.zoom_smoothness),
+        .talk_after_ms = @floatFromInt(model.settings.talk_after_s * 1000),
+        .camera_float = same(studio.compositor.Float, model.settings.camera_float),
+        .float_corner = same(studio.compositor.Corner, model.settings.float_corner),
+        .float_size = switch (model.settings.float_size) {
+            .small => 0.22,
+            .medium => 0.3,
+            .large => 0.38,
+        },
+        .bitrate = q.bitrate,
     };
 }
 
-fn onRecordStart(_: []const js.Value) void {
-    const io = zx.io.default();
-    model.recording = .recording;
-    model.record_secs = 0;
-    stop(&record_timer, io);
-    record_timer = io.concurrent(tickRecording, .{io}) catch null;
+fn onCameraFloat(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.camera_float = std.meta.stringToEnum(Store.CameraFloat, value) orelse return;
     refresh();
+    saveSettings();
+}
+
+fn onFloatCorner(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.float_corner = std.meta.stringToEnum(Store.FloatCorner, value) orelse return;
+    saveSettings();
+}
+
+fn onFloatSize(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.float_size = std.meta.stringToEnum(Store.FloatSize, value) orelse return;
+    saveSettings();
+}
+
+fn onOutputQuality(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.output_quality = std.meta.stringToEnum(Store.OutputQuality, value) orelse return;
+    saveSettings();
+}
+
+fn toggleRecording() void {
+    if (model.recording == .recording) return studio.stopRecording();
+    if (model.recording == .starting) return;
+    const doc = web.document();
+    defer doc.deinit();
+    const root = doc.getElementById("pg-ide-root") orelse return;
+    defer root.deinit();
+    model.recording = .starting;
+    refresh();
+    studio.startRecording(captureOptions(root), model.settings.record_mic);
+}
+
+// The compositor's output in a window of its own, for a meeting app to share.
+fn toggleLive() void {
+    if (model.live == .on) return studio.stopLive();
+    if (model.live == .starting) return;
+    const doc = web.document();
+    defer doc.deinit();
+    const root = doc.getElementById("pg-ide-root") orelse return;
+    defer root.deinit();
+    model.live = .starting;
+    refresh();
+    studio.goLive(captureOptions(root));
+}
+
+fn onStudioStatus(status: studio.Status) void {
+    switch (status) {
+        .record_start => {
+            const io = zx.io.default();
+            model.recording = .recording;
+            model.record_secs = 0;
+            stop(&record_timer, io);
+            record_timer = io.concurrent(tickRecording, .{io}) catch null;
+        },
+        .record_stop => {
+            stop(&record_timer, zx.io.default());
+            model.recording = .idle;
+        },
+        .live_start => {
+            model.live = .on;
+            setMessage("Live: share the \u{201c}Ziex output\u{201d} window");
+        },
+        .live_stop => model.live = .off,
+        .live_blocked => {
+            model.live = .off;
+            setMessage("Press Go live again to open the output window");
+        },
+        .failed => {
+            if (model.recording == .starting) model.recording = .idle;
+            if (model.live == .starting) model.live = .off;
+            setMessage("Couldn't capture this tab");
+        },
+    }
+    refresh();
+}
+
+// --- The share control: one button, and a menu for the rest ---
+
+fn shareClass() []const u8 {
+    if (model.live == .on) return "pg-record-btn pg-live-btn is-recording";
+    return switch (model.recording) {
+        .idle => if (model.live == .starting) "pg-record-btn is-busy" else "pg-record-btn",
+        .starting => "pg-record-btn is-busy",
+        .recording => "pg-record-btn is-recording",
+    };
+}
+
+fn shareTitle() []const u8 {
+    if (model.live == .on) return "End live";
+    return if (model.recording == .recording) "Stop recording" else "Record this tab";
+}
+
+fn shareLabel(a: std.mem.Allocator) []const u8 {
+    if (model.live == .on) return "Live";
+    return if (model.recording == .recording) recordTime(a) else "Rec";
+}
+
+fn ziggyLabel() []const u8 {
+    return switch (model.settings.ziggy) {
+        .off => "Ziggy: off",
+        .top => "Ziggy: top",
+        .bottom => "Ziggy: bottom",
+    };
+}
+
+fn shapeLabel() []const u8 {
+    return switch (model.settings.camera_shape) {
+        .square => "Shape: square",
+        .rounded => "Shape: rounded",
+        .round => "Shape: round",
+        .circle => "Shape: circle",
+    };
+}
+
+fn zoomLabel() []const u8 {
+    return switch (model.settings.auto_zoom) {
+        .off => "Auto zoom: off",
+        .low => "Auto zoom: 1.5\u{d7}",
+        .high => "Auto zoom: 2\u{d7}",
+    };
+}
+
+// Ends whatever is on, else starts a recording.
+fn onShareMain(_: *zx.client.Event) void {
+    model.menu = .none;
+    if (model.live == .on) return studio.stopLive();
+    toggleRecording();
+}
+
+fn onShareMenu(_: *zx.client.Event) void {
+    model.menu = if (model.menu == .share) .none else .share;
+    refresh();
+}
+
+fn onShareAction(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    const action = std.meta.stringToEnum(studio.Action, value) orelse return;
+    // Toggles keep the menu open, to flip a few in a row.
+    if (action == .record or action == .live) model.menu = .none;
+    studioAction(action);
+}
+
+fn onShareSettings(_: *zx.client.Event) void {
+    model.menu = .none;
+    model.settings_open = true;
+    model.settings_tab = .tutorial;
+    refresh();
+}
+
+fn onStudioKey(args: []const js.Value) void {
+    if (!tutorialOn() or args.len == 0) return;
+    const ev: web.KeyboardEvent = .{ .h = args[0] };
+    const action = studio.shortcut(ev) orelse return;
+    ev.preventDefault();
+    studioAction(action);
+}
+
+fn cycle(v: anytype) @TypeOf(v) {
+    const n = @typeInfo(@TypeOf(v)).@"enum".field_names.len;
+    return @enumFromInt((@intFromEnum(v) + 1) % n);
+}
+
+fn studioAction(action: studio.Action) void {
+    switch (action) {
+        .record => return toggleRecording(),
+        .live => return toggleLive(),
+        .help => return setMessage(studio.help),
+        .camera => {
+            model.settings.camera = !model.settings.camera;
+            if (model.settings.camera) showCameraPanel();
+            setMessage(if (model.settings.camera) "Camera on" else "Camera off");
+        },
+        .ziggy => model.settings.ziggy = cycle(model.settings.ziggy),
+        .shape => model.settings.camera_shape = cycle(model.settings.camera_shape),
+        .talk => {
+            model.settings.talk_after_s = if (model.settings.talk_after_s > 0) 0 else 5;
+            setMessage(if (model.settings.talk_after_s > 0) "Talking view after 5s, from the next capture" else "Talking view off");
+        },
+        .zoom => {
+            model.settings.auto_zoom = cycle(model.settings.auto_zoom);
+            setMessage(zoomLabel());
+        },
+    }
+    refresh();
+    saveSettings();
+    saveSessionSoon();
+}
+
+const talk_delays = [_]struct { s: u32, label: []const u8 }{
+    .{ .s = 0, .label = "Off" },
+    .{ .s = 3, .label = "After 3s" },
+    .{ .s = 5, .label = "After 5s" },
+    .{ .s = 10, .label = "After 10s" },
+};
+
+fn onTalkAfter(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.talk_after_s = std.fmt.parseInt(u32, value, 10) catch return;
+    saveSettings();
 }
 
 fn tickRecording(io: std.Io) void {
@@ -1396,17 +1722,6 @@ fn tickRecording(io: std.Io) void {
         model.record_secs += 1;
         refresh();
     }
-}
-
-fn onRecordStop(_: []const js.Value) void {
-    stop(&record_timer, zx.io.default());
-    model.recording = .idle;
-    refresh();
-}
-
-fn onRecordError(_: []const js.Value) void {
-    onRecordStop(&.{});
-    setMessage("Couldn't start recording");
 }
 
 fn onEditorSave(_: []const js.Value) void {
@@ -1461,13 +1776,6 @@ fn mountEditor() void {
     model.editor_mounted = true;
     refresh();
     showActive();
-
-    const win = web.window();
-    defer win.deinit();
-    win.addEventListener("pg-camera-error", .fromFn(onCameraError, .{}), null);
-    win.addEventListener("pg-record-start", .fromFn(onRecordStart, .{}), null);
-    win.addEventListener("pg-record-stop", .fromFn(onRecordStop, .{}), null);
-    win.addEventListener("pg-record-error", .fromFn(onRecordError, .{}), null);
     syncCamera();
 }
 
@@ -1818,6 +2126,7 @@ fn onDocumentClick(args: []const js.Value) void {
     defer target.deinit();
     const selector = switch (model.menu) {
         .templates => "[data-menu=templates]",
+        .share => "[data-menu=share]",
         .none => return,
     };
     if (target.as(web.Element).closest(selector)) |inside| {
@@ -2646,6 +2955,7 @@ const zx = @import("zx");
 const web = zx.client.web;
 const js = zx.client.js;
 const icons = @import("../components/icons.zx");
+const studio = @import("../components/studio/studio.zig");
 const ansi = @import("ansi.zig");
 
 const assets = @import("playground_assets");
