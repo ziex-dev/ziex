@@ -37,7 +37,7 @@ pub const Settings = struct {
     run_on_save: bool = false,
     persist: bool = true,
     show_zig: bool = false,
-    tutorial: bool = false,
+    presentation: bool = false,
     hide_nav: bool = true,
     camera: bool = false,
     camera_width: u32 = 360,
@@ -54,10 +54,11 @@ pub const Settings = struct {
     camera_float: CameraFloat = .zoomed,
     float_corner: FloatCorner = .br,
     float_size: FloatSize = .medium,
+    float_shape: FloatShape = .same,
     output_quality: OutputQuality = .qhd,
 };
 
-// Where the tutorial camera shows: beside the output, in a tab next to it, or in a pane of its own.
+// Where the camera shows: beside the output, in a tab next to it, or in a pane of its own.
 pub const CameraLayout = enum { terminal, tab, pane };
 
 pub const CameraShape = enum { square, rounded, round, circle };
@@ -70,15 +71,17 @@ pub const AutoZoom = enum { off, low, high };
 
 pub const ZoomSmoothness = enum { snappy, smooth, cinematic };
 
-// In recordings and live output, the camera as a bubble in a corner.
+// In recordings and presenting, the camera as a bubble in a corner.
 pub const CameraFloat = enum { off, zoomed, always };
 pub const FloatCorner = enum { br, bl, tr, tl };
 pub const FloatSize = enum { small, medium, large };
+// `same` keeps the camera's own shape.
+pub const FloatShape = enum { same, square, rounded, round, circle };
 
-// Recording and live output resolution: 1080p, 1440p or 4K.
+// Recording and presenting resolution: 1080p, 1440p or 4K.
 pub const OutputQuality = enum { hd, qhd, uhd };
 
-// The tutorial recording's shape.
+// The recording's shape.
 pub const Frame = enum { free, landscape, portrait, square, classic };
 
 pub const Session = struct {

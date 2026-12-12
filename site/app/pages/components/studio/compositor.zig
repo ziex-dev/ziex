@@ -1,6 +1,6 @@
 // The studio's compositor: captures this tab, crops it to a target, follows typing and
 // clicks (auto zoom), floats the camera to a corner while zoomed and brings it forward
-// while you only talk. Its canvas feeds a recording (downloaded) and a live window (for a
+// while you only talk. Its canvas feeds a recording (downloaded) and a presenter window (for a
 // meeting to share). The canvas does the pixels; this decides where they go, each frame.
 const std = @import("std");
 const zx = @import("zx");
@@ -14,6 +14,8 @@ const Rect = camera.Rect;
 pub const Smoothness = enum { snappy, smooth, cinematic };
 pub const Float = enum { off, zoomed, always };
 pub const Corner = enum { br, bl, tr, tl };
+/// `same` keeps the shape the camera has on the page.
+pub const FloatShape = enum { same, square, rounded, round, circle };
 
 pub const Options = struct {
     /// What to show; null for the whole viewport. The compositor keeps its own handle.
@@ -32,12 +34,13 @@ pub const Options = struct {
     float_corner: Corner = .br,
     /// The floating camera's height, as a share of the output's.
     float_size: f64 = 0.3,
+    float_shape: FloatShape = .same,
     bitrate: u32 = 12_000_000,
 };
 
-pub const Status = enum { record_start, record_stop, live_start, live_stop, live_blocked, failed };
+pub const Status = enum { record_start, record_stop, present_start, present_stop, present_blocked, failed };
 
-/// Told when recording or live output starts or stops.
+/// Told when recording or presenter output starts or stops.
 pub var on_status: ?*const fn (Status) void = null;
 
 fn emit(s: Status) void {
@@ -355,7 +358,7 @@ const Capture = struct {
     raf: u32 = 0,
     last_draw: f64 = 0,
     frames: u32 = 0,
-    /// Set when a live window was blocked: the capture waits a while for a second click.
+    /// Set when a presenter window was blocked: the capture waits a while for a second click.
     idle_until: f64 = 0,
 };
 
@@ -364,7 +367,7 @@ var capturing = false;
 var pending_opts: Options = .{};
 var want_record = false;
 var want_mic = false;
-var want_live = false;
+var want_present = false;
 
 fn areaOf(opts: Options) Rect {
     if (opts.target) |t| return camera.rectOf(t);
@@ -389,7 +392,7 @@ fn ensure(opts: Options) void {
     const iw: f64 = @floatFromInt(win.innerWidth());
     const ih: f64 = @floatFromInt(win.innerHeight());
     // The tab at its full device resolution, so zooming in stays sharp. No "Share this tab
-    // instead" bar on other tabs, the live window among them.
+    // instead" bar on other tabs, the presenter window among them.
     const p = devices.object().call(js.Value, "getDisplayMedia", .{.{
         .video = .{ .displaySurface = "browser", .frameRate = fps, .width = .{ .ideal = iw * dpr, .max = 4096 }, .height = .{ .ideal = ih * dpr, .max = 4096 } },
         .audio = false,
@@ -420,9 +423,9 @@ fn captureFailed(failed: bool) void {
     pending_opts = .{};
     if (failed) emit(.failed);
     if (want_record) emit(.record_stop);
-    if (want_live) emit(.live_stop);
+    if (want_present) emit(.present_stop);
     want_record = false;
-    want_live = false;
+    want_present = false;
 }
 
 fn onCaptured(args: []const js.Value) void {
@@ -496,20 +499,20 @@ fn proceed() void {
         want_record = false;
         beginRecording();
     }
-    if (want_live) {
-        want_live = false;
-        openLive();
+    if (want_present) {
+        want_present = false;
+        openPresenter();
     }
 }
 
 fn onDisplayEnded(_: []const js.Value) void {
     stopRecording();
-    stopLive();
+    stopPresenting();
     teardown();
 }
 
 fn teardownIfIdle() void {
-    if (rec == null and live == null) teardown();
+    if (rec == null and presenter == null) teardown();
 }
 
 fn teardown() void {
@@ -558,9 +561,9 @@ fn frame(args: []const js.Value) void {
         c.idle_until = 0;
         return teardownIfIdle();
     }
-    // A live window closed by the user.
-    if (c.frames % 15 == 0) if (live) |l| if (l.closed()) {
-        stopLive();
+    // A presenter window closed by the user.
+    if (c.frames % 15 == 0) if (presenter) |l| if (l.closed()) {
+        stopPresenting();
         if (cap == null) return;
     };
     draw(&cap.?, dt, t);
@@ -620,13 +623,26 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
         ctx.restore();
 
         const fh = c.opts.float_size * H;
-        const fw = if (feed.circle) fh else fh * std.math.clamp(feed.rect.width / feed.rect.height, 1, 16.0 / 9.0);
+        const fcircle = switch (c.opts.float_shape) {
+            .same => feed.circle,
+            .circle => true,
+            else => false,
+        };
+        // A round camera on the page has no width of its own to keep.
+        const aspect = if (feed.circle) 4.0 / 3.0 else std.math.clamp(feed.rect.width / feed.rect.height, 1, 16.0 / 9.0);
+        const fw = if (fcircle) fh else fh * aspect;
         const m = 0.03 * H;
         const left = c.opts.float_corner == .bl or c.opts.float_corner == .tl;
         const top = c.opts.float_corner == .tr or c.opts.float_corner == .tl;
         const fx = if (left) m else W - fw - m;
         const fy = if (top) m else H - fh - m;
-        const fr = if (feed.circle) fw / 2 else feed.radius / feed.rect.height * fh;
+        const fr = if (fcircle) fw / 2 else switch (c.opts.float_shape) {
+            .same => feed.radius / feed.rect.height * fh,
+            .square => 0,
+            .rounded => 0.07 * fh,
+            .round => 0.16 * fh,
+            .circle => unreachable,
+        };
         cam = .{ .x = lerp(here.x, fx, f), .y = lerp(here.y, fy, f), .w = lerp(here.w, fw, f), .h = lerp(here.h, fh, f), .r = lerp(here.r, fr, f) };
         drawCamera(ctx, feed.video, cam, f);
     }
@@ -828,20 +844,20 @@ fn download(blob: web.Blob, mp4: bool) void {
     a.click();
 }
 
-// --- Live ---
+// --- Presenting ---
 
-var live: ?web.Window = null;
+var presenter: ?web.Window = null;
 
 /// Opens a window showing the output, for a meeting app to share. A browser may block the
 /// window when the share picker took a while; then a second call opens it, the capture
 /// already running.
-pub fn goLive(opts: Options) void {
-    if (live) |l| return l.focus();
-    want_live = true;
+pub fn startPresenting(opts: Options) void {
+    if (presenter) |l| return l.focus();
+    want_present = true;
     ensure(opts);
 }
 
-fn openLive() void {
+fn openPresenter() void {
     const c = if (cap) |*c| c else return;
     const win = web.window();
     defer win.deinit();
@@ -854,12 +870,12 @@ fn openLive() void {
     const fit = @min(1, @as(f64, @floatFromInt(screen.availWidth())) * 0.9 / cw, @as(f64, @floatFromInt(screen.availHeight())) * 0.9 / ch);
     var buf: [64]u8 = undefined;
     const features = std.mem.print(&buf, "popup,width={d:.0},height={d:.0}", .{ cw * fit, ch * fit }) catch "popup";
-    const h = win.open("", "ziex-live", features);
+    const h = win.open("", "ziex-presenter", features);
     if (h.typeOf() != .object) {
         h.deinit();
         // The capture keeps running a while, so a second click opens the window at once.
         c.idle_until = now() + 30_000;
-        return emit(.live_blocked);
+        return emit(.present_blocked);
     }
     c.idle_until = 0;
     const popup: web.Window = .{ .h = h };
@@ -886,16 +902,16 @@ fn openLive() void {
     video.setSrcObject(stream);
     _ = body.appendChild(video);
     video.play().deinit();
-    live = popup;
-    emit(.live_start);
+    presenter = popup;
+    emit(.present_start);
 }
 
-pub fn stopLive() void {
-    const l = live orelse return;
-    live = null;
+pub fn stopPresenting() void {
+    const l = presenter orelse return;
+    presenter = null;
     if (!l.closed()) l.close();
     l.deinit();
-    emit(.live_stop);
+    emit(.present_stop);
     teardownIfIdle();
 }
 
@@ -903,6 +919,6 @@ pub fn isRecording() bool {
     return rec != null;
 }
 
-pub fn isLive() bool {
-    return live != null;
+pub fn isPresenting() bool {
+    return presenter != null;
 }

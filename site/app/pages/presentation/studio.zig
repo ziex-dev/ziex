@@ -1,4 +1,4 @@
-// The deck's studio: a floating camera and the studio's keys to record or go live with
+// The deck's studio: a floating camera and the studio's keys to record or present with
 // the whole deck. The embedded playground leaves its own camera off and sends its builds
 // to Ziggy here.
 const std = @import("std");
@@ -139,20 +139,32 @@ fn onKey(args: []const js.Value) void {
             toast(if (prefs.zoom) "Auto zoom on, from the next capture" else "Auto zoom off, from the next capture");
         },
         .record => return if (studio.isRecording()) studio.stopRecording() else studio.startRecording(options(), true),
-        .live => return if (studio.isLive()) studio.stopLive() else studio.goLive(options()),
+        .present => return if (studio.isPresenting()) studio.stopPresenting() else studio.startPresenting(options()),
         .help => return toast(studio.help),
+        .controls => return toggleHud(),
     }
     save();
     apply();
+}
+
+// The slide counter and progress bar, kept out of a recording.
+fn toggleHud() void {
+    const doc = web.document();
+    defer doc.deinit();
+    const deck = doc.querySelector(".deck") orelse return;
+    defer deck.deinit();
+    const list = deck.classList();
+    defer list.deinit();
+    toast(if (list.toggle("deck--clean", null)) "Controls hidden: H shows them" else "Controls shown");
 }
 
 fn onStatus(s: studio.Status) void {
     toast(switch (s) {
         .record_start => "Recording",
         .record_stop => "Recording stopped",
-        .live_start => "Live: share the \u{201c}Ziex output\u{201d} window",
-        .live_stop => "Live ended",
-        .live_blocked => "Press L again to open the output window",
+        .present_start => "Presenting: share the \u{201c}Ziex output\u{201d} window",
+        .present_stop => "Stopped presenting",
+        .present_blocked => "Press P again to open the output window",
         .failed => "Couldn't capture this tab",
     });
 }

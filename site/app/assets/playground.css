@@ -1531,7 +1531,7 @@ body {
 .pg-terminal-body .ansi-36, .pg-terminal-body .ansi-96 { color: #56d4dd; }
 .pg-terminal-body .ansi-90 { color: rgba(255, 255, 255, 0.45); }
 
-/* Tutorial mode */
+/* Presentation mode */
 .pg-settings-row--sub {
     padding-left: 1.75rem;
 }
@@ -1643,14 +1643,6 @@ body {
     background: rgba(255, 90, 90, 0.12);
 }
 
-.pg-record-btn.is-recording .pg-record-dot {
-    animation: pg-record-pulse 1s ease-in-out infinite;
-}
-
-@keyframes pg-record-pulse {
-    50% { opacity: 0.3; }
-}
-
 .pg-tab-camera {
     flex: 1;
     min-width: 0;
@@ -1661,13 +1653,14 @@ body {
     color: #7ee787;
 }
 
-.pg-live-btn .pg-record-dot {
-    background: #f7a41d;
+.pg-record-btn.is-presenting {
+    color: #3fb950;
+    border-color: rgba(63, 185, 80, 0.6);
+    background: rgba(63, 185, 80, 0.12);
 }
 
-.pg-live-btn.is-recording {
-    border-color: rgba(247, 164, 29, 0.6);
-    background: rgba(247, 164, 29, 0.12);
+.pg-record-btn.is-presenting.is-recording {
+    color: #fff;
 }
 
 /* One share control, like a meeting app's: the main action and a menu for the rest. */

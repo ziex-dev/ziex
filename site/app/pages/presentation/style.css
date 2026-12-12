@@ -460,3 +460,9 @@ html {
 .deck-link-icon {
     display: inline-flex;
 }
+
+/* H hides the HUD, for recordings. */
+.deck--clean .deck-hud,
+.deck--clean .deck-progress {
+    display: none;
+}

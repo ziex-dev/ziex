@@ -1,4 +1,4 @@
-// The studio: a camera with Ziggy, and recording or going live with auto zoom, a
+// The studio: a camera with Ziggy, and recording or presenting with auto zoom, a
 // floating camera and a talking view. The playground and the deck both use it.
 const std = @import("std");
 const zx = @import("zx");
@@ -21,10 +21,10 @@ pub const showCamera = camera.show;
 pub const hideCamera = camera.hide;
 pub const startRecording = compositor.startRecording;
 pub const stopRecording = compositor.stopRecording;
-pub const goLive = compositor.goLive;
-pub const stopLive = compositor.stopLive;
+pub const startPresenting = compositor.startPresenting;
+pub const stopPresenting = compositor.stopPresenting;
 pub const isRecording = compositor.isRecording;
-pub const isLive = compositor.isLive;
+pub const isPresenting = compositor.isPresenting;
 
 pub fn react(mood: Mood, detail: []const u8) void {
     camera.react(mood, detail);
@@ -32,9 +32,9 @@ pub fn react(mood: Mood, detail: []const u8) void {
 
 // --- Shortcuts, the same on every page ---
 
-pub const Action = enum { camera, ziggy, shape, talk, zoom, record, live, help };
+pub const Action = enum { camera, ziggy, shape, talk, zoom, record, present, controls, help };
 
-pub const help = "C camera · Z Ziggy · S shape · T talking view · A auto zoom · R record · L live";
+pub const help = "C camera · Z Ziggy · S shape · T talking view · A auto zoom · R record · P present · H hide controls";
 
 /// The studio action for a key press, unless a field or the editor has focus.
 pub fn shortcut(ev: web.KeyboardEvent) ?Action {
@@ -49,7 +49,8 @@ pub fn shortcut(ev: web.KeyboardEvent) ?Action {
         't' => .talk,
         'a' => .zoom,
         'r' => .record,
-        'l' => .live,
+        'p' => .present,
+        'h' => .controls,
         '?' => .help,
         else => null,
     };
