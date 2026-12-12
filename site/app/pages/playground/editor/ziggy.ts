@@ -2,6 +2,7 @@
 // walks the frame's top edge from outside, or its bottom edge from inside.
 
 export type ZiggyPlace = "top" | "bottom";
+export type ZiggyMood = "building" | "success" | "failure" | "crash";
 
 const src = "/assets/branding/mascots/ziggy/ziggy-animated.svg";
 // Ziggy's artboard is 379 × 316; the feet touch the ground around (171, 294).
@@ -16,7 +17,20 @@ const waveChance = 0.75;
 const floorArc = Math.PI / 4;
 
 type Pose = "ziggy" | "ziggy is-crawling" | "ziggy is-looking" | "ziggy is-looking is-waving";
-type Step = { pose: Pose; ms: number };
+type Mood = "happy" | "worried" | "thinking";
+type Step = { pose: Pose; ms: number; mood?: Mood };
+
+const lines: Record<ZiggyMood, ((detail: string) => string)[]> = {
+    building: [() => "Building…", () => "Compiling…", () => "Hmm, let me see…"],
+    success: [(d) => `Built in ${d}!`, (d) => `Woohoo! ${d}`, (d) => `Ship it! (${d})`, () => "Looking good!"],
+    failure: [() => "Oops, it didn't build", () => "Uh oh, check the output", () => "Hmm, that's not right"],
+    crash: [() => "The server crashed!", () => "Yikes, it crashed"],
+};
+const confettiColors = ["#f7a41d", "#00d9ff", "#7ee787", "#ff7b72", "#d2a8ff", "#ffffff"];
+
+function pick<T>(xs: T[]): T {
+    return xs[Math.floor(Math.random() * xs.length)]!;
+}
 type Point = { x: number; y: number; a: number; flat: boolean };
 type Path = { total: number; flatStart: number; flatLen: number; at(s: number): Point };
 type Layer = { el: HTMLElement; svg: Element };
@@ -25,6 +39,9 @@ let svgText: Promise<string> | null = null;
 
 export class Ziggy {
     private layers: Layer[] = [];
+    private bubble: HTMLElement | null = null;
+    private bubbleTimer = 0;
+    private at = { x: 0, y: 0 };
     private s = -1;
     private dir = 1;
     private facing = 1;
@@ -55,13 +72,71 @@ export class Ziggy {
     destroy(): void {
         this.destroyed = true;
         cancelAnimationFrame(this.raf);
+        clearTimeout(this.bubbleTimer);
         this.layers.forEach((l) => l.el.remove());
         this.layers = [];
+        this.bubble?.remove();
+        this.bubble = null;
+    }
+
+    react(mood: ZiggyMood, detail: string): void {
+        if (this.layers.length === 0) return;
+        const line = pick(lines[mood])(detail);
+        switch (mood) {
+            // Until the build ends.
+            case "building":
+                this.run([{ pose: "ziggy is-looking", mood: "thinking", ms: 120_000 }]);
+                this.say(line, 120_000);
+                break;
+            case "success":
+                this.run([{ pose: "ziggy is-looking", mood: "happy", ms: 2400 }, { pose: "ziggy", ms: 250 }]);
+                this.confetti();
+                this.say(line, 2800);
+                break;
+            case "failure":
+            case "crash":
+                this.run([{ pose: "ziggy is-looking", mood: "worried", ms: 3000 }, { pose: "ziggy", ms: 250 }]);
+                this.say(line, 3400);
+                break;
+        }
+    }
+
+    private say(text: string, ms: number): void {
+        const b = this.bubble;
+        if (!b) return;
+        b.textContent = text;
+        b.classList.add("is-shown");
+        clearTimeout(this.bubbleTimer);
+        this.bubbleTimer = window.setTimeout(() => b.classList.remove("is-shown"), ms);
+        this.place_();
+    }
+
+    private confetti(): void {
+        if (this.reduced) return;
+        for (let i = 0; i < 18; i++) {
+            const c = document.createElement("span");
+            c.className = "pg-confetti";
+            // Upward, from about Ziggy's middle: it stands upright in both places.
+            const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.9;
+            const dist = 30 + Math.random() * 50;
+            c.style.cssText = `left:${this.at.x}px;top:${this.at.y - 20}px;background:${pick(confettiColors)};` +
+                `--dx:${Math.cos(angle) * dist}px;--dy:${Math.sin(angle) * dist}px;--r:${(Math.random() - 0.5) * 720}deg;` +
+                `animation-delay:${Math.random() * 120}ms`;
+            this.box.appendChild(c);
+            setTimeout(() => c.remove(), 1500);
+        }
     }
 
     // On top, only the near legs are drawn over the frame; the rest of Ziggy stays behind it.
     private build(svg: string): void {
         this.layers.forEach((l) => l.el.remove());
+        if (!this.bubble) {
+            this.bubble = document.createElement("div");
+            this.bubble.className = "pg-ziggy-bubble";
+            this.bubble.setAttribute("role", "status");
+            this.box.appendChild(this.bubble);
+        }
+        this.bubble.classList.toggle("is-below", this.place === "top");
         const names = this.place === "top" ? ["back", "front"] : ["whole"];
         this.layers = names.map((name) => {
             const el = document.createElement("div");
@@ -138,8 +213,11 @@ export class Ziggy {
         };
     }
 
-    private setPose(pose: Pose): void {
-        this.layers.forEach((l) => l.svg.setAttribute("class", pose));
+    private setPose(pose: Pose, mood?: Mood): void {
+        this.layers.forEach((l) => {
+            l.svg.setAttribute("class", pose);
+            for (const m of ["happy", "worried", "thinking"]) l.el.classList.toggle(`is-${m}`, m === mood);
+        });
     }
 
     private walkPose(): Pose {
@@ -147,8 +225,14 @@ export class Ziggy {
     }
 
     private run(steps: Step[], turn?: { from: number; to: number }): void {
+        // An interrupted turn still ends facing the new way.
+        const prev = this.routine?.turn;
+        if (prev) {
+            this.facing = prev.to;
+            this.dir = prev.to;
+        }
         this.routine = { steps, i: 0, start: performance.now(), turn };
-        this.setPose(steps[0]!.pose);
+        this.setPose(steps[0]!.pose, steps[0]!.mood);
     }
 
     private greet(wave: boolean): void {
@@ -174,7 +258,7 @@ export class Ziggy {
         if (t - r.start < r.steps[r.i]!.ms) return;
         r.i++;
         r.start = t;
-        if (r.i < r.steps.length) return this.setPose(r.steps[r.i]!.pose);
+        if (r.i < r.steps.length) return this.setPose(r.steps[r.i]!.pose, r.steps[r.i]!.mood);
         if (r.turn) {
             this.facing = r.turn.to;
             this.dir = r.turn.to;
@@ -213,6 +297,19 @@ export class Ziggy {
         this.raf = requestAnimationFrame(this.frame);
     };
 
+    // Inside the frame: under the top edge, or over Ziggy on the floor.
+    private placeBubble(x: number, y: number, height: number): void {
+        const b = this.bubble;
+        if (!b || !b.classList.contains("is-shown")) return;
+        const w = this.box.clientWidth;
+        const half = b.offsetWidth / 2;
+        const left = Math.min(Math.max(x, half + 4), Math.max(half + 4, w - half - 4));
+        const top = this.place === "top" ? y + 10 : y - height - 8;
+        b.style.left = `${left}px`;
+        b.style.top = `${top}px`;
+        b.style.setProperty("--tail", `${x - left + half}px`);
+    }
+
     private place_(p = this.path()): void {
         const size = this.size();
         const pt = p.at(Math.min(Math.max(this.s, 0), p.total));
@@ -221,6 +318,8 @@ export class Ziggy {
         const rad = (pt.a * Math.PI) / 180;
         const x = pt.x - Math.sin(rad) * sink;
         const y = pt.y + Math.cos(rad) * sink;
+        this.at = { x: pt.x, y: pt.y };
+        this.placeBubble(pt.x, pt.y, size * aspect);
         for (const l of this.layers) {
             const st = l.el.style;
             st.width = `${size}px`;

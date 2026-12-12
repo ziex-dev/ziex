@@ -1,6 +1,6 @@
 // Tutorial mode's camera feed: beside the output, in its own tab or in a pane.
 
-import { Ziggy, type ZiggyPlace } from "./ziggy";
+import { Ziggy, type ZiggyMood, type ZiggyPlace } from "./ziggy";
 
 // stage (fills the host) > box (the frame's size) > frame (clips the video) + Ziggy
 let stage: HTMLElement | null = null;
@@ -63,4 +63,8 @@ export function hideCamera(): void {
     ziggy = null;
     if (video) video.srcObject = null;
     stage?.remove();
+}
+
+export function ziggyReact(mood: ZiggyMood, detail: string): void {
+    ziggy?.react(mood, detail);
 }

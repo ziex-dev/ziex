@@ -455,6 +455,24 @@ fn TutorialSettings(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     {for (frames) |f| (<option value={@tagName(f.frame)} selected={f.frame == model.settings.frame}>{f.label}</option>)}
                 </select>
             </div>
+            <div class="pg-settings-row">
+                <span class="pg-settings-label">
+                    Auto zoom
+                    <small>Recordings follow your typing and clicks, and zoom out on Run</small>
+                </span>
+                <div class="pg-settings-controls">
+                    <select class="pg-settings-select" aria-label="Auto zoom smoothness" disabled={model.settings.auto_zoom == .off} onchange={hooks.bind(onZoomSmoothness, .{})}>
+                        <option value="snappy" selected={model.settings.zoom_smoothness == .snappy}>Snappy</option>
+                        <option value="smooth" selected={model.settings.zoom_smoothness == .smooth}>Smooth</option>
+                        <option value="cinematic" selected={model.settings.zoom_smoothness == .cinematic}>Cinematic</option>
+                    </select>
+                    <select class="pg-settings-select" aria-label="Auto zoom" onchange={hooks.bind(onAutoZoom, .{})}>
+                        <option value="off" selected={model.settings.auto_zoom == .off}>Off</option>
+                        <option value="low" selected={model.settings.auto_zoom == .low}>1.5×</option>
+                        <option value="high" selected={model.settings.auto_zoom == .high}>2×</option>
+                    </select>
+                </div>
+            </div>
             <label class="pg-settings-row">
                 <span class="pg-settings-label">
                     Record microphone
@@ -1259,6 +1277,17 @@ fn onCameraResizeEnd(_: *zx.client.Event) void {
     saveSettings();
 }
 
+const ZiggyMood = enum { building, success, failure, crash };
+
+// Ziggy reacts to builds; `detail` is the build time, for `success`.
+fn ziggyReact(mood: ZiggyMood, detail: []const u8) void {
+    if (!cameraVisible() or model.settings.ziggy == .off) return;
+    const pe = js.global.get(?js.Object, "PlaygroundEditor") catch null;
+    const api = pe orelse return;
+    defer api.deinit();
+    api.call(void, "ziggyReact", .{ @tagName(mood), detail }) catch {};
+}
+
 fn onCameraError(_: []const js.Value) void {
     model.settings.camera = false;
     setMessage("Couldn't open the camera");
@@ -1301,6 +1330,21 @@ fn onFrame(e: *zx.client.Event) void {
     saveSettings();
 }
 
+fn onAutoZoom(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.auto_zoom = std.meta.stringToEnum(Store.AutoZoom, value) orelse return;
+    refresh();
+    saveSettings();
+}
+
+fn onZoomSmoothness(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.zoom_smoothness = std.meta.stringToEnum(Store.ZoomSmoothness, value) orelse return;
+    saveSettings();
+}
+
 fn onRecordMic(_: *zx.client.Event) void {
     model.settings.record_mic = !model.settings.record_mic;
     refresh();
@@ -1326,7 +1370,12 @@ fn onRecord(_: *zx.client.Event) void {
     const size = frameSize();
     model.recording = .starting;
     refresh();
-    api.call(void, "startRecording", .{ root, size.w, size.h, model.settings.record_mic }) catch {
+    const zoom: f64 = switch (model.settings.auto_zoom) {
+        .off => 1,
+        .low => 1.5,
+        .high => 2,
+    };
+    api.call(void, "startRecording", .{ root, size.w, size.h, model.settings.record_mic, zoom, @tagName(model.settings.zoom_smoothness) }) catch {
         model.recording = .idle;
         refresh();
     };
@@ -1853,7 +1902,10 @@ fn go(target: Target) void {
             return showFailure(log.written());
         };
         log.writer.writeAll(res.log) catch {};
-        if (!res.ok) return showFailure(log.written());
+        if (!res.ok) {
+            ziggyReact(.crash, "");
+            return showFailure(log.written());
+        }
         writeAccess(&log.writer, req.method, req.path, res.status, nowMs() - t0);
         const location = if (model.http or hops >= 5 or res.status < 300 or res.status >= 400) null else headerValue(res.headers, "location");
         req = .{ .path = location orelse break res };
@@ -1929,14 +1981,26 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
         } else |_| {}
     }
 
-    const built = engine.build(gpa, files, project) catch |err| return workerError(w, err);
+    ziggyReact(.building, "");
+    const t0 = nowMs();
+    const built = engine.build(gpa, files, project) catch |err| {
+        ziggyReact(.failure, "");
+        return workerError(w, err);
+    };
     defer if (built.client.len > 0) gpa.free(built.client);
     w.writeAll(built.log) catch {};
-    if (!built.ok) return false;
+    if (!built.ok) {
+        ziggyReact(.failure, "");
+        return false;
+    }
     install(built.client, key) catch |err| {
+        ziggyReact(.failure, "");
         w.print("Couldn't load the build ({t})\n", .{err}) catch {};
         return false;
     };
+    const ms = nowMs() - t0;
+    var buf: [16]u8 = undefined;
+    ziggyReact(.success, if (ms >= 1000) std.mem.print(&buf, "{d:.1}s", .{ms / 1000}) catch "" else std.mem.print(&buf, "{d:.0}ms", .{ms}) catch "");
     return true;
 }
 

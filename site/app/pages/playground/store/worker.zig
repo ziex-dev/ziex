@@ -47,6 +47,8 @@ pub const Settings = struct {
     ziggy: ZiggyPlace = .off,
     frame: Frame = .free,
     record_mic: bool = true,
+    auto_zoom: AutoZoom = .off,
+    zoom_smoothness: ZoomSmoothness = .smooth,
 };
 
 // Where the tutorial camera shows: beside the output, in a tab next to it, or in a pane of its own.
@@ -56,6 +58,11 @@ pub const CameraShape = enum { square, rounded, round, circle };
 
 // Ziggy walks on the camera's top edge or along its bottom.
 pub const ZiggyPlace = enum { off, top, bottom };
+
+// How far recordings zoom in on what you're doing.
+pub const AutoZoom = enum { off, low, high };
+
+pub const ZoomSmoothness = enum { snappy, smooth, cinematic };
 
 // The tutorial recording's shape.
 pub const Frame = enum { free, landscape, portrait, square, classic };

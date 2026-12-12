@@ -18,7 +18,7 @@ import {
     type Transport,
 } from "@codemirror/lsp-client";
 import { editorHighlightStyle, editorTheme } from "./theme";
-import { hideCamera, showCamera } from "./camera";
+import { hideCamera, showCamera, ziggyReact } from "./camera";
 import { startRecording, stopRecording } from "./recorder";
 
 /** Zig callbacks (see `mountEditor` in page.zx). */
@@ -477,5 +477,5 @@ function languageFor(contentType: string, text: string): Extension {
     return [];
 }
 
-(globalThis as { PlaygroundEditor?: unknown }).PlaygroundEditor = { mount, viewer, showCamera, hideCamera, startRecording, stopRecording };
+(globalThis as { PlaygroundEditor?: unknown }).PlaygroundEditor = { mount, viewer, showCamera, hideCamera, ziggyReact, startRecording, stopRecording };
 dispatchEvent(new Event("pg-editor-ready"));
