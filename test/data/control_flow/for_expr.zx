@@ -1,0 +1,20 @@
+pub fn Page(allocator: zx.Allocator) zx.Component {
+    const n: usize = 2;
+    const items = [_]u32{ 10, 20, 30 };
+    const maybe: ?[]const u32 = null;
+    return (
+        <main @allocator={allocator}>
+            {for (0..n + 1) |i| (<i>{i}</i>)}
+            {for (n - 1..n * 2) |i| (<b>{i}</b>)}
+            {for (0.., items) |i, item| (<s>{i}:{item}</s>)}
+            {for (items[0 .. n - 1]) |item| (<u>{item}</u>)}
+            {for (maybe orelse &items) |item| (<em>{item}</em>)}
+            {for (&items) |*item| (<q>{item.*}</q>)}
+            {for (items) |item| item}
+            {for (items) |item| if (item > 10) (<p>{item}</p>)}
+            {for (items[0..0]) |item| (<p>{item}</p>) else (<p>end</p>)}
+        </main>
+    );
+}
+
+const zx = @import("zx");

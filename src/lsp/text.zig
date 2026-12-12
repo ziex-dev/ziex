@@ -1,5 +1,8 @@
 const std = @import("std");
 const lsp = @import("lsp");
+const lang = @import("lang");
+
+const NodeKind = lang.Parse.NodeKind;
 
 pub const Encoding = lsp.offsets.Encoding;
 pub const Position = lsp.types.flat.Position;
@@ -47,14 +50,98 @@ pub fn applyIncrementalChange(
     return result;
 }
 
-/// The `.zx` source as ZLS should see it. ZLS parses `.zx` files as Zig and relies on
-/// error recovery to step over the markup, but a backtick template attribute
-/// (`` id=`c{c}` ``) inside an `if`/`for`/`switch` branch defeats that recovery, and
-/// everything after it loses highlighting, hover and completion. Each single-line
-/// template becomes a same-length `"..."` literal (quotes and backslashes inside blanked),
-/// so every byte offset stays the same. Comments, strings and char literals are skipped.
+/// The `.zx` source as ZLS should see it, byte for byte the same length so every
+/// offset maps 1:1. ZLS parses `.zx` files as Zig, and a markup block fails to parse,
+/// dropping the whole expression it sits in (no hover/definition on `{count}`,
+/// `onclick={...}`, `for` payloads). Each well-formed `(<...>)` block becomes a tuple
+/// of its Zig code: `(<p a={x}>{y}</p>)` -> `(.{   x,  y,   })`.
+/// Leftover single-line backtick templates (in blocks that don't parse) become
+/// `"..."` literals so they don't derail ZLS's error recovery.
 pub fn zlsView(allocator: std.mem.Allocator, source: []const u8) ![]u8 {
     const out = try allocator.dupe(u8, source);
+    if (lang.Parse.parse(allocator, source, .zx)) |parsed| {
+        var parse = parsed;
+        defer parse.deinit(allocator);
+        markupToTuples(source, out, parse.tree.rootNode());
+    } else |_| {}
+    templatesToStrings(out);
+    return out;
+}
+
+/// Whether `offset` is in `.zx` markup (tags, attribute names, text), not in the Zig
+/// code of a `{...}` inside it. ZLS sees only blanks there, so it has nothing to offer.
+pub fn inMarkup(allocator: std.mem.Allocator, source: []const u8, offset: usize) bool {
+    var parse = lang.Parse.parse(allocator, source, .zx) catch return false;
+    defer parse.deinit(allocator);
+    const at: u32 = @intCast(@min(offset, source.len));
+    var node = parse.tree.rootNode().descendantForByteRange(at, at);
+    while (node) |n| : (node = n.parent()) {
+        // Half-typed code (`<p>{fo`): let ZLS try.
+        if (n.isError()) return false;
+        switch (NodeKind.fromNode(n)) {
+            .zx_expression_block,
+            .zx_template_substitution,
+            .zx_spread_attribute,
+            .zx_shorthand_attribute,
+            .zx_builtin_shorthand_attribute,
+            => return false,
+            .zx_element,
+            .zx_self_closing_element,
+            .zx_fragment,
+            .zx_start_tag,
+            .zx_end_tag,
+            .zx_attribute,
+            .zx_child,
+            .zx_text,
+            => return true,
+            else => {},
+        }
+    }
+    return false;
+}
+
+// Pre-order, so an outer block is rewritten before the blocks nested in its code.
+fn markupToTuples(source: []const u8, out: []u8, node: anytype) void {
+    if (NodeKind.fromNode(node) == .zx_block and !node.hasError()) {
+        if (node.namedChild(0)) |root| {
+            const start = root.startByte();
+            const end = root.endByte();
+            // The shortest root, `<a/>`, still has room for `.{` and `}`.
+            if (end - start >= 4) {
+                for (out[start..end], source[start..end]) |*o, c| o.* = if (c == '\n' or c == '\r') c else ' ';
+                out[start] = '.';
+                out[start + 1] = '{';
+                out[end - 1] = '}';
+                keepCode(source, out, root);
+            }
+        }
+    }
+    var i: u32 = 0;
+    while (i < node.childCount()) : (i += 1) {
+        if (node.child(i)) |child| markupToTuples(source, out, child);
+    }
+}
+
+// `{expr}`, `{..expr}`, `{name}`, `@{name}` -> the code, with `}` as the tuple comma.
+fn keepCode(source: []const u8, out: []u8, node: anytype) void {
+    const field: ?[]const u8 = switch (NodeKind.fromNode(node)) {
+        .zx_expression_block, .zx_template_substitution, .zx_spread_attribute => "expression",
+        .zx_shorthand_attribute, .zx_builtin_shorthand_attribute => "name",
+        else => null,
+    };
+    if (field) |name| {
+        const code = node.childByFieldName(name) orelse return;
+        @memcpy(out[code.startByte()..code.endByte()], source[code.startByte()..code.endByte()]);
+        if (source[node.endByte() - 1] == '}') out[node.endByte() - 1] = ',';
+        return;
+    }
+    var i: u32 = 0;
+    while (i < node.childCount()) : (i += 1) {
+        if (node.child(i)) |child| keepCode(source, out, child);
+    }
+}
+
+fn templatesToStrings(out: []u8) void {
     var i: usize = 0;
     while (i < out.len) {
         switch (out[i]) {
@@ -90,7 +177,6 @@ pub fn zlsView(allocator: std.mem.Allocator, source: []const u8) ![]u8 {
         }
         i += 1;
     }
-    return out;
 }
 
 // Past the closing `quote` (or the end of the line, for an unterminated one).

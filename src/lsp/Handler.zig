@@ -945,10 +945,19 @@ pub fn @"textDocument/hover"(
     }
     if (isZxUri(params.textDocument.uri)) {
         if (handler.htmlHover(arena, params)) |hover| return hover;
+        if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     }
 
     const mapped = handler.remapUri(lsp.types.flat.HoverParams, params);
     return handler.sendRequestSync(arena, "textDocument/hover", mapped) catch null;
+}
+
+/// A `.zx` position in markup outside `{...}`: no Zig there for ZLS to answer about.
+fn inZxMarkup(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, position: lsp.types.flat.Position) bool {
+    if (!isZxUri(uri) or mdzx.isMdzxUri(uri)) return false;
+    const state = handler.zx_files.get(uri) orelse return false;
+    const offset = text.positionToOffset(state.source, position, handler.offset_encoding);
+    return text.inMarkup(arena, state.source, offset);
 }
 
 fn htmlHover(
@@ -997,6 +1006,7 @@ pub fn @"textDocument/completion"(
     }
     if (isZxUri(params.textDocument.uri)) {
         if (handler.htmlComplete(arena, params)) |result| return result;
+        if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     }
 
     const mapped = handler.remapUri(lsp.types.flat.CompletionParams, params);
@@ -1019,6 +1029,7 @@ pub fn @"textDocument/signatureHelp"(
     params: lsp.types.flat.SignatureHelpParams,
 ) error{OutOfMemory}!?lsp.types.flat.SignatureHelp {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/signatureHelp", &doc, params, false);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.SignatureHelpParams, params);
     return handler.sendRequestSync(arena, "textDocument/signatureHelp", mapped) catch null;
 }
@@ -1029,6 +1040,7 @@ pub fn @"textDocument/definition"(
     params: lsp.types.flat.DefinitionParams,
 ) error{OutOfMemory}!lsp.ResultType("textDocument/definition") {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxLookup(arena, "textDocument/definition", &doc, params);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.DefinitionParams, params);
     const result = handler.sendRequestSync(arena, "textDocument/definition", mapped) catch null;
     return handler.remapResponseUris(result);
@@ -1040,6 +1052,7 @@ pub fn @"textDocument/typeDefinition"(
     params: lsp.types.flat.TypeDefinitionParams,
 ) error{OutOfMemory}!lsp.ResultType("textDocument/typeDefinition") {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxLookup(arena, "textDocument/typeDefinition", &doc, params);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.TypeDefinitionParams, params);
     const result = handler.sendRequestSync(arena, "textDocument/typeDefinition", mapped) catch null;
     return handler.remapResponseUris(result);
@@ -1051,6 +1064,7 @@ pub fn @"textDocument/implementation"(
     params: lsp.types.flat.ImplementationParams,
 ) error{OutOfMemory}!lsp.ResultType("textDocument/implementation") {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/implementation", &doc, params, true);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.ImplementationParams, params);
     const result = handler.sendRequestSync(arena, "textDocument/implementation", mapped) catch null;
     return handler.remapResponseUris(result);
@@ -1062,6 +1076,7 @@ pub fn @"textDocument/declaration"(
     params: lsp.types.flat.DeclarationParams,
 ) error{OutOfMemory}!lsp.ResultType("textDocument/declaration") {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxLookup(arena, "textDocument/declaration", &doc, params);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.DeclarationParams, params);
     const result = handler.sendRequestSync(arena, "textDocument/declaration", mapped) catch null;
     return handler.remapResponseUris(result);
@@ -1073,6 +1088,7 @@ pub fn @"textDocument/prepareRename"(
     params: lsp.types.flat.PrepareRenameParams,
 ) ?lsp.types.flat.PrepareRenameResult {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/prepareRename", &doc, params, false);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.PrepareRenameParams, params);
     return handler.sendRequestSync(arena, "textDocument/prepareRename", mapped) catch null;
 }
@@ -1083,6 +1099,7 @@ pub fn @"textDocument/rename"(
     params: lsp.types.flat.RenameParams,
 ) error{OutOfMemory}!?lsp.types.flat.WorkspaceEdit {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/rename", &doc, params, true);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.RenameParams, params);
     const result = handler.sendRequestSync(arena, "textDocument/rename", mapped) catch null;
     return handler.remapResponseUris(result);
@@ -1094,6 +1111,7 @@ pub fn @"textDocument/references"(
     params: lsp.types.flat.ReferenceParams,
 ) error{OutOfMemory}!?[]const lsp.types.flat.Location {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/references", &doc, params, true);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.ReferenceParams, params);
     const result = handler.sendRequestSync(arena, "textDocument/references", mapped) catch null;
     return handler.remapResponseUris(result);
@@ -1105,6 +1123,7 @@ pub fn @"textDocument/documentHighlight"(
     params: lsp.types.flat.DocumentHighlightParams,
 ) error{OutOfMemory}!?[]const lsp.types.flat.DocumentHighlight {
     if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/documentHighlight", &doc, params, false);
+    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     const mapped = handler.remapUri(lsp.types.flat.DocumentHighlightParams, params);
     return handler.sendRequestSync(arena, "textDocument/documentHighlight", mapped) catch null;
 }

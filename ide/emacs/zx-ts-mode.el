@@ -206,8 +206,10 @@ For OVERRIDE, START and END see `treesit-font-lock-rules'."
    :feature 'attribute
    '((zx_attribute_name) @zx-ts-mode-attribute-face
      (zx_builtin_name) @zx-ts-mode-builtin-attribute-face
-     (zx_attribute_value) @font-lock-string-face
+     ;; Only literal values: `{expr}' values keep their Zig faces.
+     (zx_string_literal) @font-lock-string-face
      (zx_template_content) @font-lock-string-face
+     (zx_template_string "`" @font-lock-string-face)
      (zx_shorthand_attribute (identifier) @zx-ts-mode-attribute-face)
      (zx_builtin_shorthand_attribute
       name: (identifier) @zx-ts-mode-builtin-attribute-face))

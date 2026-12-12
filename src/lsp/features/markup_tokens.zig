@@ -122,7 +122,36 @@ pub fn markupTokens(arena: std.mem.Allocator, source: []const u8) ![]Token {
             try out.append(arena, .{ .start = span.start + t.loc.start, .end = span.start + t.loc.end, .kind = kind });
         }
     }
+    try markupComments(arena, source, &out);
     return out.items;
+}
+
+/// `//` comments inside markup (`// <p>old</p>`): ZLS sees only blanks there.
+fn markupComments(arena: std.mem.Allocator, source: []const u8, out: *std.ArrayList(Token)) !void {
+    var parse = try lang.Parse.parse(arena, source, .zx);
+    defer parse.deinit(arena);
+    try walkComments(arena, source, parse.tree.rootNode(), false, out);
+}
+
+fn walkComments(arena: std.mem.Allocator, source: []const u8, node: anytype, in_markup: bool, out: *std.ArrayList(Token)) !void {
+    const kind = lang.Parse.NodeKind.fromNode(node);
+    if (kind == .comment) {
+        if (!in_markup) return;
+        // In markup the node can start at the line's indentation.
+        const end: usize = node.endByte();
+        const start = std.mem.findPos(u8, source[0..end], node.startByte(), "//") orelse return;
+        try out.append(arena, .{ .start = start, .end = end, .kind = .comment });
+        return;
+    }
+    const markup = switch (kind) {
+        .zx_block => true,
+        .zx_expression_block, .zx_template_substitution, .zx_spread_attribute => false,
+        else => in_markup,
+    };
+    var i: u32 = 0;
+    while (i < node.childCount()) : (i += 1) {
+        if (node.child(i)) |child| try walkComments(arena, source, child, markup, out);
+    }
 }
 
 fn classify(name: []const u8, tag: std.zig.Token.Tag, prev: ?std.zig.Token.Tag, next: ?std.zig.Token.Tag, in_payload: bool) ?TokenType {

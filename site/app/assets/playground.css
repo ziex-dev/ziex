@@ -606,6 +606,8 @@ body {
 .pg-splitter {
     width: 5px;
     cursor: col-resize;
+    /* Touch drags resize instead of scrolling the page. */
+    touch-action: none;
     background: var(--zx-border);
     position: relative;
     flex-shrink: 0;
@@ -1213,8 +1215,10 @@ body {
     --code-text-color: #eeffff;
 }
 
-.st-comment {
-    color: #7a9aa8;
+/* Also over the HTML highlighting of commented-out markup (`// <p>...</p>`). */
+.st-comment,
+.st-comment * {
+    color: #7a9aa8 !important;
     font-style: italic;
 }
 

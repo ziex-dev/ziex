@@ -12,6 +12,7 @@ pub const TestFileCache = struct {
 
         "control_flow/for",
         "control_flow/for_block",
+        "control_flow/for_expr",
 
         "control_flow/switch",
         "control_flow/switch_capture",

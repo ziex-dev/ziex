@@ -1112,9 +1112,9 @@ fn ContactForm__onSubmit(a: zx.client.Action) void {
 }
 
 // --- Learn: server action ---
-pub fn LoginForm() zx.Component {
+pub fn LoginForm(allocator: zx.Allocator) zx.Component {
     return (
-        <form action={onLogin}>
+        <form @{allocator} action={onLogin}>
             <input type="text" name="username" />
             <button type="submit">Log in</button>
         </form>

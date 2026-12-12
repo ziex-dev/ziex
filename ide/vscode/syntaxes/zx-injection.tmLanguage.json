@@ -5,14 +5,79 @@
   "injectionSelector": "L:(source.zig, source.zx, source.mdzx meta.embedded.block.frontmatter.mdzx) - string - comment - meta.block.zx",
   "patterns": [
     {
-      "comment": "SQL injection for db/database query-taking methods (optionally namespaced, e.g. zx.db.run). The first string literal inside the call is the SQL - no preceding argument (allocator, comptime type) is a string, so matching the first string is safe for prepare/run (1st arg), get/all (2nd arg), and row/rows (3rd arg).",
-      "begin": "((?:\\b[a-zA-Z_][a-zA-Z0-9_]*\\.)?(?:db|database)\\.(?:prepare|run|get|all|row|rows))\\s*\\(",
+      "comment": "SQL injection for zx.Db query-taking methods on db/tx/batch/... receivers (optionally namespaced, e.g. ctx.db.run, zx.Db.rows). The first string literal inside the call is the SQL - no preceding argument (allocator, comptime type) is a string, so matching the first string is safe for prepare/run (1st arg), get/all (2nd arg), and row/rows (3rd arg).",
+      "begin": "((?:\\b[a-zA-Z_][a-zA-Z0-9_]*\\.)?(?:db|database|tx|txn|conn|batch|session|Db)\\.(?:prepare|run|get|all|row|rows|query|exec))\\s*\\(",
       "beginCaptures": {
         "1": {
           "name": "support.function.zig"
         }
       },
-      "end": "\\)",
+      "end": "(?<=\")|\\)",
+      "patterns": [
+        {
+          "comment": "Multiline SQL argument",
+          "begin": "(?=\\\\\\\\)",
+          "end": "(?=[,)])",
+          "patterns": [
+            {
+              "name": "string.quoted.other.multiline.zig",
+              "begin": "(\\\\\\\\)",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.zig"
+                }
+              },
+              "end": "$",
+              "contentName": "source.sql",
+              "patterns": [
+                {
+                  "include": "source.sql"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "comment": "Inline SQL argument",
+          "begin": "(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.begin.zig"
+            }
+          },
+          "end": "(\")",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.zig"
+            }
+          },
+          "name": "string.quoted.double.zig",
+          "contentName": "source.sql",
+          "patterns": [
+            {
+              "include": "source.sql"
+            }
+          ]
+        },
+        {
+          "include": "source.zig"
+        }
+      ]
+    },
+    {
+      "comment": "SQL injection for a declaration marked `// @sql()` on the line above: its string (or multiline string) up to the `;` is SQL.",
+      "begin": "(//\\s*@sql\\(.*$)",
+      "beginCaptures": {
+        "1": {
+          "name": "comment.line.double-slash.zig"
+        }
+      },
+      "end": ";",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.terminator.zig"
+        }
+      },
       "patterns": [
         {
           "comment": "Multiline SQL argument",

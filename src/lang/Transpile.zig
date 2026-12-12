@@ -1712,6 +1712,22 @@ fn transpileBranch(self: *Transpile, node: ts.Node) error{OutOfMemory}!void {
     }
 }
 
+/// A loop body or `else`: markup, nested control flow, or any value (`{for (xs) |x| x}`).
+fn transpileValue(self: *Transpile, node: ts.Node) error{OutOfMemory}!void {
+    switch (NodeKind.fromNode(node)) {
+        .zx_block, .parenthesized_expression => try self.transpileBranch(node),
+        .if_expression => try self.transpileIf(node),
+        .for_expression => try self.transpileFor(node),
+        .while_expression => try self.transpileWhile(node),
+        .switch_expression => try self.transpileSwitch(node),
+        else => {
+            try self.printM("{s}.expr(", .{self.zx_name}, node.startByte());
+            try self.writeM(try self.ast.getNodeText(node), node.startByte());
+            try self.write(")");
+        },
+    }
+}
+
 fn transpileFor(self: *Transpile, node: ts.Node) !void {
     // for_expression: 'for' '(' iterable ')' payload body
     var iterables = std.ArrayList(ts.Node).empty;
@@ -1719,6 +1735,8 @@ fn transpileFor(self: *Transpile, node: ts.Node) !void {
     var first_iterable_node: ?ts.Node = null;
     var payload_node: ?ts.Node = null;
     var body_node: ?ts.Node = null;
+    var else_node: ?ts.Node = null;
+    var in_else = false;
 
     const child_count = node.childCount();
     var i: u32 = 0;
@@ -1758,15 +1776,23 @@ fn transpileFor(self: *Transpile, node: ts.Node) !void {
             continue;
         }
 
-        switch (child_kind) {
-            .zx_block, .parenthesized_expression => {
-                body_node = child;
-            },
-            else => {},
+        if (child_kind == .comment) continue;
+        if (std.mem.eql(u8, child_type, "else")) {
+            in_else = true;
+        } else if (in_else) {
+            if (else_node == null) else_node = child;
+        } else if (body_node == null) {
+            body_node = child;
         }
     }
 
-    if (first_iterable_node != null and payload_node != null and body_node != null) {
+    if (first_iterable_node == null or payload_node == null or body_node == null) {
+        // Not a shape we know: keep the code so the compiler reports it.
+        try self.writeM(try self.ast.getNodeText(node), node.startByte());
+        return;
+    }
+
+    {
         // Get unique index for this block to avoid conflicts with nested loops
         const block_idx = self.nextBlockIndex();
         var idx_buf: [16]u8 = undefined;
@@ -1780,16 +1806,9 @@ fn transpileFor(self: *Transpile, node: ts.Node) !void {
         try self.print("const _{s}_children_", .{self.zx_name});
         try self.write(idx_str);
         try self.print(" = {s}.chsN(", .{self.zx_name});
-        if (NodeKind.fromNode(first_iterable_node) == .range_expression) {
-            const left_node = first_iterable_node.?.childByFieldName("left").?;
-            const right_node = first_iterable_node.?.childByFieldName("right").?;
-            try self.writeM(try self.ast.getNodeText(right_node), right_node.startByte());
-            try self.write(" - ");
-            try self.writeM(try self.ast.getNodeText(left_node), left_node.startByte());
-        } else {
-            try self.writeM(try self.ast.getNodeText(first_iterable_node.?), first_iterable_node.?.startByte());
-            try self.write(".len");
-        }
+        try self.writeForLen(iterables.items);
+        // Zig runs a loop's `else` once it ends; its content follows the items.
+        if (else_node != null) try self.write(" + 1");
         try self.write(");\n");
         if (is_inline) {
             // Each unrolled iteration counts against the default 1000-branch quota.
@@ -1823,12 +1842,23 @@ fn transpileFor(self: *Transpile, node: ts.Node) !void {
         try self.print("[{s}_i_", .{self.zx_name});
         try self.write(idx_str);
         try self.write("] = ");
-        try self.transpileBranch(body_node.?);
+        try self.transpileValue(body_node.?);
         try self.write(";\n");
         self.indent_level -= 1;
 
         try self.writeIndent();
         try self.write("}\n");
+
+        if (else_node) |else_n| {
+            try self.writeIndent();
+            try self.print("_{s}_children_", .{self.zx_name});
+            try self.write(idx_str);
+            try self.print("[_{s}_children_", .{self.zx_name});
+            try self.write(idx_str);
+            try self.write(".len - 1] = ");
+            try self.transpileValue(else_n);
+            try self.write(";\n");
+        }
 
         try self.writeIndent();
         try self.print("break :{s}_for_blk_", .{self.zx_name});
@@ -1840,6 +1870,78 @@ fn transpileFor(self: *Transpile, node: ts.Node) !void {
         self.indent_level -= 1;
         try self.writeIndent();
         try self.write("}");
+    }
+}
+
+/// The loop's length: that of the first iterable with one (`0..` has none),
+/// `(end) - (start)` for a range, `(xs).len` otherwise.
+fn writeForLen(self: *Transpile, iterables: []const ts.Node) !void {
+    for (iterables) |it| {
+        const it_text = try self.ast.getNodeText(it);
+        const start = it.startByte();
+        // tree-sitter-zig binds `..` tighter than Zig (`0..n + 1` is `(0..n) + 1`): split by tokens.
+        if (try splitRange(self.allocator, it_text)) |range| {
+            const end_text = std.mem.trim(u8, it_text[range.end_start..], &std.ascii.whitespace);
+            if (end_text.len == 0) continue;
+            const start_text = std.mem.trim(u8, it_text[0..range.start_end], &std.ascii.whitespace);
+            const end_at: u32 = start + @as(u32, @intCast(std.mem.findPos(u8, it_text, range.end_start, end_text).?));
+            try self.writeOperand(end_text, end_at);
+            try self.write(" - ");
+            try self.writeOperand(start_text, start);
+            return;
+        }
+        try self.writeOperand(it_text, start);
+        try self.write(".len");
+        return;
+    }
+    // Only open ranges: not valid Zig, so let the compiler say so.
+    try self.write("0");
+}
+
+/// `code`, parenthesized unless it is a plain operand (`a.b[i]`, `f(x)`, `10`).
+fn writeOperand(self: *Transpile, code: []const u8, source_byte: u32) !void {
+    const plain = try isPlainOperand(self.allocator, code);
+    if (!plain) try self.write("(");
+    try self.writeM(code, source_byte);
+    if (!plain) try self.write(")");
+}
+
+const RangeSplit = struct { start_end: usize, end_start: usize };
+
+/// The top-level `..` of `code`, if it is a range.
+fn splitRange(allocator: std.mem.Allocator, code: []const u8) !?RangeSplit {
+    const code_z = try allocator.dupeSentinel(u8, code, 0);
+    defer allocator.free(code_z);
+    var tokenizer: std.zig.Tokenizer = .init(code_z);
+    var depth: usize = 0;
+    while (true) {
+        const t = tokenizer.next();
+        switch (t.tag) {
+            .eof => return null,
+            .l_paren, .l_bracket, .l_brace => depth += 1,
+            .r_paren, .r_bracket, .r_brace => depth -|= 1,
+            .ellipsis2 => if (depth == 0) return .{ .start_end = t.loc.start, .end_start = t.loc.end },
+            else => {},
+        }
+    }
+}
+
+/// Whether `code` binds tighter than `-` and `.len`: names, literals, field access,
+/// indexing and calls, with no operator or keyword outside brackets.
+fn isPlainOperand(allocator: std.mem.Allocator, code: []const u8) !bool {
+    const code_z = try allocator.dupeSentinel(u8, code, 0);
+    defer allocator.free(code_z);
+    var tokenizer: std.zig.Tokenizer = .init(code_z);
+    var depth: usize = 0;
+    while (true) {
+        const t = tokenizer.next();
+        switch (t.tag) {
+            .eof => return true,
+            .l_paren, .l_bracket, .l_brace => depth += 1,
+            .r_paren, .r_bracket, .r_brace => depth -|= 1,
+            .identifier, .number_literal, .builtin, .period, .period_asterisk, .question_mark, .string_literal, .char_literal => {},
+            else => if (depth == 0) return false,
+        }
     }
 }
 

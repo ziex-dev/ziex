@@ -2044,9 +2044,16 @@ fn onSplitMove(e: *zx.client.Event) void {
     defer body.deinit();
     const rect = body.getBoundingClientRect();
     defer rect.deinit();
-    const width = rect.width();
-    if (width <= 0) return;
-    const ratio = std.math.clamp((ev.clientX() - rect.left()) / width, 0.2, 0.8);
+    // On narrow screens the panes stack and the splitter is a horizontal bar.
+    const splitter = doc.getElementById("pg-splitter") orelse return;
+    defer splitter.deinit();
+    const bar = splitter.getBoundingClientRect();
+    defer bar.deinit();
+    const stacked = bar.width() > bar.height();
+    const size = if (stacked) rect.height() else rect.width();
+    if (size <= 0) return;
+    const at = if (stacked) ev.clientY() - rect.top() else ev.clientX() - rect.left();
+    const ratio = std.math.clamp(at / size, 0.2, 0.8);
     var buf: [48]u8 = undefined;
     setFlex(doc, "pg-editor", std.mem.print(&buf, "1 1 {d:.1}%", .{ratio * 100}) catch return);
     setFlex(doc, "pg-preview", std.mem.print(&buf, "1 1 {d:.1}%", .{(1 - ratio) * 100}) catch return);
