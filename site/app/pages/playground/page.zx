@@ -22,7 +22,8 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const active: File = if (files.len > 0) files[@min(model.active, files.len - 1)] else .{ .name = "", .content = "" };
 
     return (
-        <div @{allocator} class="pg-ide-root">
+        <div @{allocator} class={if (framed()) "pg-ide-root is-framed" else "pg-ide-root"} id="pg-ide-root" style={frameStyle(allocator)}>
+            {if (!navHidden()) (
             <nav class="pg-nav">
                 <div class="pg-nav-left">
                     <a href="/" class="pg-nav-logo">Ziex</a>
@@ -60,6 +61,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     </button>
                 </div>
             </nav>
+            )}
 
             <div class="pg-ide-body" id="pg-ide-body">
                 <div class="pg-editor" id="pg-editor">
@@ -88,13 +90,20 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                         <div class="pg-settings-panel" id="pg-settings-panel">
                             <div class="pg-terminal-header" title="Close settings" onclick={hooks.bind(onSettings, .{})}>
                                 <div class="pg-terminal-title">
-                                    <span class="pg-panel-tab pg-panel-tab--active">Settings</span>
+                                    <button type="button" class={if (tutorialTab()) "pg-panel-tab" else "pg-panel-tab pg-panel-tab--active"} value="general" onclick={hooks.bind(onSettingsTab, .{})}>Settings</button>
+                                    {if (model.settings.tutorial) (
+                                        <button type="button" class={if (tutorialTab()) "pg-panel-tab pg-panel-tab--active" else "pg-panel-tab"} value="tutorial" onclick={hooks.bind(onSettingsTab, .{})}>Tutorial</button>
+                                    )}
                                 </div>
                                 <div class="pg-terminal-actions">
                                     <button type="button" class="pg-terminal-action-btn" aria-label="Close settings">▼</button>
                                 </div>
                             </div>
                             <div class="pg-settings-body">
+                                {if (tutorialTab()) (
+                                    <TutorialSettings />
+                                ) else (
+                                <div class="pg-settings-group">
                                 <label class="pg-settings-row">
                                     <span class="pg-settings-label">
                                         Persistent mode
@@ -141,10 +150,19 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                     </span>
                                     <input type="checkbox" checked={model.settings.show_zig} onchange={hooks.bind(onShowZig, .{})} />
                                 </label>
+                                <label class="pg-settings-row">
+                                    <span class="pg-settings-label">
+                                        Tutorial mode
+                                        <small>Helpers for recording tutorials</small>
+                                    </span>
+                                    <input type="checkbox" checked={model.settings.tutorial} onchange={hooks.bind(onTutorial, .{})} />
+                                </label>
                                 <div class="pg-settings-actions">
                                     <button type="button" class="pg-settings-action" onclick={hooks.bind(onResetTemplate, .{})}>Reset template</button>
                                     <button type="button" class="pg-settings-action pg-settings-action--danger" onclick={hooks.bind(onClearCache, .{})}>Clear compiler cache</button>
                                 </div>
+                                </div>
+                                )}
                             </div>
                         </div>
                     )}
@@ -202,6 +220,23 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                             <span class="pg-editor-status-msg" role="status">{model.message}</span>
                         </div>
                         <div class="pg-editor-status-right">
+                            {if (model.settings.tutorial) (
+                                <button
+                                    type="button"
+                                    class={switch (model.recording) {
+                                        .idle => "pg-record-btn",
+                                        .starting => "pg-record-btn is-busy",
+                                        .recording => "pg-record-btn is-recording",
+                                    }}
+                                    disabled={model.recording == .starting}
+                                    title={if (model.recording == .recording) "Stop recording" else "Record this tab"}
+                                    aria-label={if (model.recording == .recording) "Stop recording" else "Record"}
+                                    onclick={hooks.bind(onRecord, .{})}
+                                >
+                                    <span class="pg-record-dot" aria-hidden="true"></span>
+                                    {if (model.recording == .recording) recordTime(allocator) else "Rec"}
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 class="pg-editor-status-btn"
@@ -239,6 +274,11 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                 </select>
                             ) else (
                                 <div class="pg-browser-nav">
+                                    {if (navHidden()) (
+                                        <button class={if (model.running) "pg-browser-nav-btn pg-browser-run is-busy" else "pg-browser-nav-btn pg-browser-run"} type="button" aria-label="Run" title="Run (Ctrl+Enter)" disabled={!model.ready or model.running} onclick={hooks.bind(onRun, .{})}>
+                                            {if (model.running) (<span class="pg-spinner" aria-hidden="true"></span>) else (<PlayIcon />)}
+                                        </button>
+                                    )}
                                     <button class="pg-browser-nav-btn" type="button" aria-label="Back" title="Back" disabled={model.history_at == 0 or model.running} onclick={hooks.bind(onBack, .{})}><BackIcon /></button>
                                     <button class="pg-browser-nav-btn" type="button" aria-label="Forward" title="Forward" disabled={model.history_at + 1 >= model.history.items.len or model.running} onclick={hooks.bind(onForward, .{})}><ForwardIcon /></button>
                                     <button class="pg-browser-nav-btn" type="button" aria-label="Reload" title="Reload" disabled={!model.ready or model.running} onclick={hooks.bind(onRefresh, .{})}><ReloadIcon /></button>
@@ -311,10 +351,17 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                         <div class="pg-hsplitter" aria-hidden="true" onpointerdown={hooks.bind(onPanelResizeStart, .{})} onpointermove={hooks.bind(onPanelResize, .{})} onpointerup={hooks.bind(onPanelResizeEnd, .{})}></div>
                     )}
                     <div class={if (model.panel_open) "pg-terminal" else "pg-terminal collapsed"} id="pg-terminal" style={panelStyle(allocator)}>
-                        <div class="pg-terminal-header" title="Show/Hide terminal" onclick={hooks.bind(onTogglePanel, .{})}>
+                        <div class="pg-terminal-header" title="Show/Hide output" onclick={hooks.bind(onTogglePanel, .{})}>
                             <div class="pg-terminal-title">
                                 <span class={if (model.failed) "pg-terminal-title-dot is-error" else "pg-terminal-title-dot"}></span>
-                                <span class="pg-panel-tab pg-panel-tab--active">Terminal</span>
+                                {if (cameraTabbed()) (
+                                    <button type="button" class={if (model.panel_tab == .output) "pg-panel-tab pg-panel-tab--active" else "pg-panel-tab"} value="output" onclick={hooks.bind(onPanelTab, .{})}>Output</button>
+                                ) else (
+                                    <span class="pg-panel-tab pg-panel-tab--active">Output</span>
+                                )}
+                                {if (cameraTabbed()) (
+                                    <button type="button" class={if (model.panel_tab == .camera) "pg-panel-tab pg-panel-tab--active" else "pg-panel-tab"} value="camera" onclick={hooks.bind(onPanelTab, .{})}>Camera</button>
+                                )}
                             </div>
                             <div class="pg-terminal-actions">
                                 <button type="button" class="pg-terminal-action-btn" aria-label="Toggle panel" title="Show/Hide">{if (model.panel_open) "▼" else "▲"}</button>
@@ -322,11 +369,99 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                             </div>
                         </div>
                         {if (model.panel_open) (
-                            <pre role="log" aria-label="Terminal" class="pg-terminal-body pg-terminal-text">{for (terminalSpans(allocator)) |span| (<span class={span.class}>{span.text}</span>)}</pre>
+                            <div class="pg-terminal-split" id="pg-terminal-split">
+                                {if (cameraInTab()) (
+                                    // The camera's video is added by camera.ts.
+                                    <div class="pg-tab-camera" id="pg-camera" aria-label="Camera"></div>
+                                ) else (
+                                <pre role="log" aria-label="Output" class="pg-terminal-body pg-terminal-text">{for (terminalSpans(allocator)) |span| (<span class={span.class}>{span.text}</span>)}</pre>
+                                )}
+                                {if (cameraInTerminal()) (
+                                    <div class="pg-vsplitter" aria-hidden="true" onpointerdown={hooks.bind(onCameraResizeStart, .{})} onpointermove={hooks.bind(onCameraResize, .{})} onpointerup={hooks.bind(onCameraResizeEnd, .{})}></div>
+                                )}
+                                // The camera's video is added by camera.ts.
+                                {if (cameraInTerminal()) (<div class="pg-terminal-camera" id="pg-camera" aria-label="Camera" style={cameraStyle(allocator)}></div>)}
+                            </div>
                         )}
                     </div>
                 </div>
+
+                {if (cameraInPane()) (
+                    <div class="pg-splitter pg-camera-splitter" aria-hidden="true" onpointerdown={hooks.bind(onCameraResizeStart, .{})} onpointermove={hooks.bind(onCameraPaneResize, .{})} onpointerup={hooks.bind(onCameraResizeEnd, .{})}></div>
+                )}
+                {if (cameraInPane()) (
+                    // The camera's video is added by camera.ts.
+                    <div class="pg-camera-pane" id="pg-camera" aria-label="Camera" style={cameraPaneStyle(allocator)}></div>
+                )}
             </div>
+        </div>
+    );
+}
+
+fn TutorialSettings(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    return (
+        <div @{allocator} class="pg-settings-group">
+            <label class="pg-settings-row">
+                <span class="pg-settings-label">
+                    Hide nav bar
+                    <small>Run moves to the preview's toolbar</small>
+                </span>
+                <input type="checkbox" checked={model.settings.hide_nav} onchange={hooks.bind(onHideNav, .{})} />
+            </label>
+            // A div, not a label: a label would hand clicks on its text to the select.
+            <div class="pg-settings-row">
+                <label class="pg-settings-label" for="pg-camera-toggle">
+                    Camera
+                    <small>Beside the output, in a tab next to it, or in a pane of its own</small>
+                </label>
+                <div class="pg-settings-controls">
+                    <select class="pg-settings-select" aria-label="Camera placement" disabled={!model.settings.camera} onchange={hooks.bind(onCameraLayout, .{})}>
+                        <option value="terminal" selected={model.settings.camera_layout == .terminal}>Beside output</option>
+                        <option value="tab" selected={model.settings.camera_layout == .tab}>Tab</option>
+                        <option value="pane" selected={model.settings.camera_layout == .pane}>Pane</option>
+                    </select>
+                    <input type="checkbox" id="pg-camera-toggle" checked={model.settings.camera} onchange={hooks.bind(onCamera, .{})} />
+                </div>
+            </div>
+            <div class={if (model.settings.camera) "pg-settings-row" else "pg-settings-row is-disabled"}>
+                <span class="pg-settings-label">
+                    Camera shape
+                    <small>The video's corners</small>
+                </span>
+                <select class="pg-settings-select" aria-label="Camera shape" disabled={!model.settings.camera} onchange={hooks.bind(onCameraShape, .{})}>
+                    <option value="square" selected={model.settings.camera_shape == .square}>Square</option>
+                    <option value="rounded" selected={model.settings.camera_shape == .rounded}>Rounded</option>
+                    <option value="round" selected={model.settings.camera_shape == .round}>Extra round</option>
+                    <option value="circle" selected={model.settings.camera_shape == .circle}>Circle</option>
+                </select>
+            </div>
+            <div class={if (model.settings.camera) "pg-settings-row" else "pg-settings-row is-disabled"}>
+                <span class="pg-settings-label">
+                    Ziggy
+                    <small>Ziggy walks on the camera</small>
+                </span>
+                <select class="pg-settings-select" aria-label="Ziggy" disabled={!model.settings.camera} onchange={hooks.bind(onZiggy, .{})}>
+                    <option value="off" selected={model.settings.ziggy == .off}>Off</option>
+                    <option value="top" selected={model.settings.ziggy == .top}>Top</option>
+                    <option value="bottom" selected={model.settings.ziggy == .bottom}>Bottom</option>
+                </select>
+            </div>
+            <div class="pg-settings-row">
+                <span class="pg-settings-label">
+                    Recording frame
+                    <small>Fits the playground to the video's shape</small>
+                </span>
+                <select class="pg-settings-select" aria-label="Recording frame" onchange={hooks.bind(onFrame, .{})}>
+                    {for (frames) |f| (<option value={@tagName(f.frame)} selected={f.frame == model.settings.frame}>{f.label}</option>)}
+                </select>
+            </div>
+            <label class="pg-settings-row">
+                <span class="pg-settings-label">
+                    Record microphone
+                    <small>Add your voice to recordings</small>
+                </span>
+                <input type="checkbox" checked={model.settings.record_mic} onchange={hooks.bind(onRecordMic, .{})} />
+            </label>
         </div>
     );
 }
@@ -336,6 +471,14 @@ fn FormatIcon(allocator: zx.Allocator) zx.Component {
         <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
             <path d="M3 4.75A.75.75 0 0 1 3.75 4h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 4.75ZM3 9.75A.75.75 0 0 1 3.75 9h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 3 9.75ZM3 14.75a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1-.75-.75Z"/>
             <path d="M15.28 9.22a.75.75 0 0 1 1.06 0l2.22 2.22a.75.75 0 1 1-1.06 1.06l-.94-.94V16.5a.75.75 0 0 1-1.5 0v-4.94l-.94.94a.75.75 0 1 1-1.06-1.06l2.22-2.22Z"/>
+        </svg>
+    );
+}
+
+fn PlayIcon(allocator: zx.Allocator) zx.Component {
+    return (
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
         </svg>
     );
 }
@@ -427,6 +570,10 @@ const Model = struct {
     zig_source: []const u8 = "",
     settings: Store.Settings = .{},
     settings_open: bool = false,
+    settings_tab: enum { general, tutorial } = .general,
+    panel_tab: enum { output, camera } = .output,
+    recording: enum { idle, starting, recording } = .idle,
+    record_secs: u32 = 0,
     // A project opened from a share link is saved; it's listed with the templates.
     has_shared: bool = false,
     /// Ids of saved projects: templates opened before, `shared`, and ones the user named.
@@ -463,6 +610,7 @@ fn templateList() []const Template {
 
 fn refresh() void {
     zx.client.rerender();
+    syncCamera();
 }
 
 fn setFiles(files: []const File, template: []const u8) void {
@@ -915,6 +1063,303 @@ fn onShowZig(_: *zx.client.Event) void {
     transpileSoon(0);
 }
 
+fn tutorialTab() bool {
+    return model.settings.tutorial and model.settings_tab == .tutorial;
+}
+
+fn navHidden() bool {
+    return model.settings.tutorial and model.settings.hide_nav;
+}
+
+fn onSettingsTab(e: *zx.client.Event) void {
+    // The header closes the panel; a tab shouldn't.
+    e.stopPropagation();
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings_tab = std.meta.stringToEnum(@TypeOf(model.settings_tab), value) orelse return;
+    refresh();
+}
+
+fn onPanelTab(e: *zx.client.Event) void {
+    e.stopPropagation();
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.panel_tab = std.meta.stringToEnum(@TypeOf(model.panel_tab), value) orelse return;
+    model.panel_open = true;
+    refresh();
+    saveSessionSoon();
+}
+
+fn onCameraShape(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.camera_shape = std.meta.stringToEnum(Store.CameraShape, value) orelse return;
+    refresh();
+    saveSettings();
+}
+
+fn onZiggy(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.ziggy = std.meta.stringToEnum(Store.ZiggyPlace, value) orelse return;
+    refresh();
+    saveSettings();
+}
+
+fn onTutorial(_: *zx.client.Event) void {
+    model.settings.tutorial = !model.settings.tutorial;
+    // Its settings get a tab of their own.
+    if (model.settings.tutorial) model.settings_tab = .tutorial;
+    refresh();
+    saveSettings();
+}
+
+fn onHideNav(_: *zx.client.Event) void {
+    model.settings.hide_nav = !model.settings.hide_nav;
+    refresh();
+    saveSettings();
+}
+
+fn onCamera(_: *zx.client.Event) void {
+    model.settings.camera = !model.settings.camera;
+    // So the feed is seen right away.
+    if (model.settings.camera) showCameraPanel();
+    refresh();
+    saveSettings();
+    saveSessionSoon();
+}
+
+// --- Tutorial camera (see editor/camera.ts) ---
+
+fn onCameraLayout(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.camera_layout = std.meta.stringToEnum(Store.CameraLayout, value) orelse return;
+    showCameraPanel();
+    refresh();
+    saveSettings();
+    saveSessionSoon();
+}
+
+// So the feed is seen right away.
+fn showCameraPanel() void {
+    switch (model.settings.camera_layout) {
+        .terminal => model.panel_open = true,
+        .tab => {
+            model.panel_open = true;
+            model.panel_tab = .camera;
+        },
+        .pane => {},
+    }
+}
+
+fn cameraOn(layout: Store.CameraLayout) bool {
+    return model.settings.tutorial and model.settings.camera and model.settings.camera_layout == layout;
+}
+
+fn cameraInTerminal() bool {
+    return cameraOn(.terminal) and model.panel_open;
+}
+
+fn cameraTabbed() bool {
+    return cameraOn(.tab);
+}
+
+fn cameraInTab() bool {
+    return cameraOn(.tab) and model.panel_open and model.panel_tab == .camera;
+}
+
+fn cameraInPane() bool {
+    return cameraOn(.pane);
+}
+
+fn cameraVisible() bool {
+    return cameraInTerminal() or cameraInTab() or cameraInPane();
+}
+
+var camera_shown = false;
+
+// Runs after each render: the host div comes and goes with the panel and settings.
+fn syncCamera() void {
+    if (!cameraVisible() and !camera_shown) return;
+    const pe = js.global.get(?js.Object, "PlaygroundEditor") catch null;
+    const api = pe orelse return;
+    defer api.deinit();
+    const doc = web.document();
+    defer doc.deinit();
+    const el = doc.getElementById("pg-camera") orelse {
+        camera_shown = false;
+        return api.call(void, "hideCamera", .{}) catch {};
+    };
+    defer el.deinit();
+    api.call(void, "showCamera", .{ el, @tagName(model.settings.camera_shape), @tagName(model.settings.ziggy) }) catch return;
+    camera_shown = true;
+}
+
+fn cameraStyle(a: std.mem.Allocator) []const u8 {
+    return a.print("width: {d}px", .{model.settings.camera_width}) catch "";
+}
+
+var camera_dragging = false;
+
+fn onCameraResizeStart(e: *zx.client.Event) void {
+    const ev = e.native(web.PointerEvent);
+    const target = ev.target() orelse return;
+    defer target.deinit();
+    target.as(web.Element).setPointerCapture(ev.pointerId());
+    camera_dragging = true;
+}
+
+fn onCameraResize(e: *zx.client.Event) void {
+    if (!camera_dragging) return;
+    const ev = e.native(web.PointerEvent);
+    const doc = web.document();
+    defer doc.deinit();
+    const split = doc.getElementById("pg-terminal-split") orelse return;
+    defer split.deinit();
+    const rect = split.getBoundingClientRect();
+    defer rect.deinit();
+    const max = @max(rect.width() - 120, 120);
+    const width = std.math.clamp(rect.right() - ev.clientX(), 120, max);
+    model.settings.camera_width = @intFromFloat(width);
+    const cam = doc.getElementById("pg-camera") orelse return;
+    defer cam.deinit();
+    const style = cam.as(web.HTMLElement).style();
+    defer style.deinit();
+    var buf: [32]u8 = undefined;
+    style.setProperty("width", std.mem.print(&buf, "{d}px", .{model.settings.camera_width}) catch return, null);
+}
+
+fn cameraPaneStyle(a: std.mem.Allocator) []const u8 {
+    return a.print("width: {d}px", .{model.settings.camera_pane_width}) catch "";
+}
+
+fn onCameraPaneResize(e: *zx.client.Event) void {
+    if (!camera_dragging) return;
+    const ev = e.native(web.PointerEvent);
+    const doc = web.document();
+    defer doc.deinit();
+    const body = doc.getElementById("pg-ide-body") orelse return;
+    defer body.deinit();
+    const rect = body.getBoundingClientRect();
+    defer rect.deinit();
+    const max = @max(rect.width() - 400, 160);
+    const width = std.math.clamp(rect.right() - ev.clientX(), 160, max);
+    model.settings.camera_pane_width = @intFromFloat(width);
+    const cam = doc.getElementById("pg-camera") orelse return;
+    defer cam.deinit();
+    const style = cam.as(web.HTMLElement).style();
+    defer style.deinit();
+    var buf: [32]u8 = undefined;
+    style.setProperty("width", std.mem.print(&buf, "{d}px", .{model.settings.camera_pane_width}) catch return, null);
+}
+
+fn onCameraResizeEnd(_: *zx.client.Event) void {
+    camera_dragging = false;
+    saveSettings();
+}
+
+fn onCameraError(_: []const js.Value) void {
+    model.settings.camera = false;
+    setMessage("Couldn't open the camera");
+    refresh();
+    saveSettings();
+}
+
+// --- Tutorial recording (see editor/recorder.ts) ---
+
+const Frame = Store.Frame;
+
+const frames = [_]struct { frame: Frame, label: []const u8, w: u32 = 0, h: u32 = 0 }{
+    .{ .frame = .free, .label = "Window" },
+    .{ .frame = .landscape, .label = "16:9", .w = 1920, .h = 1080 },
+    .{ .frame = .portrait, .label = "9:16", .w = 1080, .h = 1920 },
+    .{ .frame = .square, .label = "1:1", .w = 1080, .h = 1080 },
+    .{ .frame = .classic, .label = "4:3", .w = 1440, .h = 1080 },
+};
+
+fn frameSize() struct { w: u32, h: u32 } {
+    for (frames) |f| if (f.frame == model.settings.frame) return .{ .w = f.w, .h = f.h };
+    return .{ .w = 0, .h = 0 };
+}
+
+fn framed() bool {
+    return model.settings.tutorial and model.settings.frame != .free;
+}
+
+fn frameStyle(a: std.mem.Allocator) []const u8 {
+    if (!framed()) return "";
+    const size = frameSize();
+    return a.print("--frame-w: {d}; --frame-h: {d}", .{ size.w, size.h }) catch "";
+}
+
+fn onFrame(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.frame = std.meta.stringToEnum(Frame, value) orelse return;
+    refresh();
+    saveSettings();
+}
+
+fn onRecordMic(_: *zx.client.Event) void {
+    model.settings.record_mic = !model.settings.record_mic;
+    refresh();
+    saveSettings();
+}
+
+fn recordTime(a: std.mem.Allocator) []const u8 {
+    return a.print("{d}:{d:0>2}", .{ model.record_secs / 60, model.record_secs % 60 }) catch "";
+}
+
+var record_timer: ?std.Io.Future(void) = null;
+
+fn onRecord(_: *zx.client.Event) void {
+    const pe = js.global.get(?js.Object, "PlaygroundEditor") catch null;
+    const api = pe orelse return;
+    defer api.deinit();
+    if (model.recording == .recording) return api.call(void, "stopRecording", .{}) catch {};
+
+    const doc = web.document();
+    defer doc.deinit();
+    const root = doc.getElementById("pg-ide-root") orelse return;
+    defer root.deinit();
+    const size = frameSize();
+    model.recording = .starting;
+    refresh();
+    api.call(void, "startRecording", .{ root, size.w, size.h, model.settings.record_mic }) catch {
+        model.recording = .idle;
+        refresh();
+    };
+}
+
+fn onRecordStart(_: []const js.Value) void {
+    const io = zx.io.default();
+    model.recording = .recording;
+    model.record_secs = 0;
+    stop(&record_timer, io);
+    record_timer = io.concurrent(tickRecording, .{io}) catch null;
+    refresh();
+}
+
+fn tickRecording(io: std.Io) void {
+    while (model.recording == .recording) {
+        io.sleep(.fromSeconds(1), .awake) catch return;
+        model.record_secs += 1;
+        refresh();
+    }
+}
+
+fn onRecordStop(_: []const js.Value) void {
+    stop(&record_timer, zx.io.default());
+    model.recording = .idle;
+    refresh();
+}
+
+fn onRecordError(_: []const js.Value) void {
+    onRecordStop(&.{});
+    setMessage("Couldn't start recording");
+}
+
 fn onEditorSave(_: []const js.Value) void {
     save();
 }
@@ -967,6 +1412,14 @@ fn mountEditor() void {
     model.editor_mounted = true;
     refresh();
     showActive();
+
+    const win = web.window();
+    defer win.deinit();
+    win.addEventListener("pg-camera-error", .fromFn(onCameraError, .{}), null);
+    win.addEventListener("pg-record-start", .fromFn(onRecordStart, .{}), null);
+    win.addEventListener("pg-record-stop", .fromFn(onRecordStop, .{}), null);
+    win.addEventListener("pg-record-error", .fromFn(onRecordError, .{}), null);
+    syncCamera();
 }
 
 fn onEditorReady(_: []const js.Value) void {
@@ -1378,19 +1831,17 @@ fn go(target: Target) void {
     model.failed = false;
     setMessage("");
     const previous = model.log;
-    model.log = std.mem.concat(gpa, u8, &.{ previous, prompt, "\x1b[2mbuilding…\x1b[0m\n" }) catch previous;
+    model.log = std.mem.concat(gpa, u8, &.{ previous, "\x1b[2mbuilding…\x1b[0m\n" }) catch previous;
     refresh();
     defer refresh();
     defer saveSessionSoon();
     defer runQueued();
 
-    // The Terminal reads like `zx dev`: a session starts with each build, then requests follow.
+    // The output reads like `zx dev`: each build starts it afresh, then requests follow.
     var steps: std.Io.Writer.Allocating = .init(arena);
     const built = build(arena, &steps.writer);
     var log: std.Io.Writer.Allocating = .init(arena);
-    if (steps.written().len > 0 or previous.len == 0) {
-        log.writer.print("{s}{s}", .{ prompt, steps.written() }) catch {};
-    } else log.writer.writeAll(previous) catch {};
+    log.writer.writeAll(if (steps.written().len > 0) steps.written() else previous) catch {};
     if (!built) return showFailure(log.written());
 
     // Redirects are followed, as a browser would, unless HTTP mode asks for the raw response.
@@ -1428,8 +1879,6 @@ fn go(target: Target) void {
     refresh();
     showResponse();
 }
-
-const prompt = "\x1b[32m$\x1b[0m zx dev\n";
 
 /// One request, as the native access log prints it.
 fn writeAccess(w: *std.Io.Writer, method: []const u8, path: []const u8, status: u16, ms: f64) void {
@@ -1475,7 +1924,7 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
     if (engine.loadSaved(gpa, files, project) catch null) |client| {
         defer gpa.free(client);
         if (install(client, key)) |_| {
-            w.writeAll("\x1b[2mbuild     \x1b[0msaved   \x1b[32mreused\x1b[0m\n") catch {};
+            w.writeAll("\x1b[2mbuild\x1b[0m \x1b[32mreused\x1b[0m\n") catch {};
             return true;
         } else |_| {}
     }

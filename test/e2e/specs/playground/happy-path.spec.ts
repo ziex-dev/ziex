@@ -20,12 +20,12 @@ async function pickTemplate(page: Page, name: string) {
 }
 
 const preview = (page: Page): FrameLocator => page.frameLocator('iframe');
-const terminal = (page: Page) => page.getByRole('log', { name: 'Terminal' });
+const output = (page: Page) => page.getByRole('log', { name: 'Output' });
 
 // The panel starts collapsed (a failed run opens it).
-async function openTerminal(page: Page) {
-  if (!(await terminal(page).isVisible())) await page.getByRole('button', { name: 'Toggle panel', exact: true }).click();
-  await expect(terminal(page)).toBeVisible();
+async function openOutput(page: Page) {
+  if (!(await output(page).isVisible())) await page.getByRole('button', { name: 'Toggle panel', exact: true }).click();
+  await expect(output(page)).toBeVisible();
 }
 
 // Clicks until the island in the preview reacts: handlers attach once it hydrates.
@@ -43,7 +43,7 @@ test.describe('Ziex Playground', () => {
     await openPlayground(page);
     if (!skipOnRemoteStatic) {
       await expect(page.getByRole('button', { name: 'Format file' })).toBeVisible();
-      await expect(page.getByText('Terminal', { exact: true })).toBeVisible();
+      await expect(page.getByText('Output', { exact: true })).toBeVisible();
     }
     await expect(page.getByRole('button', { name: /Share/ })).toBeVisible();
     // The default App template.
@@ -58,10 +58,10 @@ test.describe('Ziex Playground', () => {
     await run.click();
     const frame = preview(page);
     await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: runTimeout });
-    await openTerminal(page);
-    await expect(terminal(page)).toContainText('$ zx dev');
-    await expect(terminal(page)).toContainText(/GET \/ 200/);
-    await expect(terminal(page)).not.toContainText(/error:/i);
+    await openOutput(page);
+    await expect(output(page)).toContainText(/transpile \S+ · server \S+ · client \S+|build reused/);
+    await expect(output(page)).toContainText(/GET \/ 200/);
+    await expect(output(page)).not.toContainText(/error:/i);
 
     // `+` updates on the client, `-` through a server event.
     const count = frame.getByRole('button', { name: /^-?\d+$/ });
@@ -80,8 +80,8 @@ test.describe('Ziex Playground', () => {
     await frame.getByRole('link', { name: 'About' }).click();
     await expect(frame.getByRole('heading', { name: 'About' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('textbox', { name: 'Preview URL' })).toHaveValue('/about');
-    await openTerminal(page);
-    await expect(terminal(page)).toContainText(/GET \/about 200/);
+    await openOutput(page);
+    await expect(output(page)).toContainText(/GET \/about 200/);
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: 30_000 });
   });
@@ -95,9 +95,9 @@ test.describe('Ziex Playground', () => {
     await expect(name).toBeVisible({ timeout: runTimeout });
     await name.fill('Ann');
     await frame.getByRole('button', { name: 'Send' }).click();
-    await openTerminal(page);
-    await expect(terminal(page)).toContainText('hello, Ann', { timeout: 30_000 });
-    await expect(terminal(page)).toContainText(/POST \/ 200/);
+    await openOutput(page);
+    await expect(output(page)).toContainText('hello, Ann', { timeout: 30_000 });
+    await expect(output(page)).toContainText(/POST \/ 200/);
   });
 
   test('KV template keeps data across requests', async ({ page }) => {
@@ -118,11 +118,11 @@ test.describe('Ziex Playground', () => {
     const counter = frame.getByRole('button', { name: /Count on the server: 0/ });
     await expect(counter).toBeVisible({ timeout: runTimeout });
     await clickUntil(counter, frame.getByRole('button', { name: /Count on the server: [1-9]/ }));
-    await openTerminal(page);
-    await expect(terminal(page)).toContainText('count: 1');
+    await openOutput(page);
+    await expect(output(page)).toContainText('count: 1');
   });
 
-  // No layout: the preview adds the client runtime itself. Client logs reach the Terminal.
+  // No layout: the preview adds the client runtime itself. Client logs reach the Output.
   test('Client events template', async ({ page }) => {
     const run = await openPlayground(page);
     await pickTemplate(page, 'Client events');
@@ -131,8 +131,8 @@ test.describe('Ziex Playground', () => {
     const button = frame.getByRole('button', { name: /Clicked 0/ });
     await expect(button).toBeVisible({ timeout: runTimeout });
     await clickUntil(button, frame.getByRole('button', { name: /Clicked [1-9]/ }));
-    await openTerminal(page);
-    await expect(terminal(page)).toContainText(/\[client\] info: click/);
+    await openOutput(page);
+    await expect(output(page)).toContainText(/\[client\] info: click/);
   });
 
   test('New project starts from the App template', async ({ page }) => {
@@ -205,12 +205,12 @@ test.describe('Ziex Playground', () => {
     await expect(page.getByText(/Formatted app\/pages\/page\.zx/)).toBeVisible({ timeout: 120_000 });
   });
 
-  test('Terminal Panel', async ({ page }) => {
-    test.skip(skipOnRemoteStatic, 'Terminal panel controls may not match static deploy UI yet');
+  test('Output Panel', async ({ page }) => {
+    test.skip(skipOnRemoteStatic, 'Output panel controls may not match static deploy UI yet');
     await openPlayground(page);
-    await openTerminal(page);
+    await openOutput(page);
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
-    await expect(terminal(page)).toContainText('Build steps, requests and server logs appear here.');
+    await expect(output(page)).toContainText('Build steps, requests and server logs appear here.');
   });
 
   test('Error Handling', async ({ page }) => {
@@ -220,8 +220,8 @@ test.describe('Ziex Playground', () => {
     await editor.press('ControlOrMeta+End');
     await editor.type('\nthis is invalid code');
     await run.click();
-    // The typed line itself says "invalid", so look in the terminal.
-    await expect(terminal(page)).toContainText(/error|failed/i, { timeout: runTimeout });
+    // The typed line itself says "invalid", so look in the output.
+    await expect(output(page)).toContainText(/error|failed/i, { timeout: runTimeout });
   });
 
   test('Keyboard Navigation', async ({ page }) => {

@@ -60,7 +60,7 @@ fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File) !struct { s
     for (tpl.stubs) |s| try project.writePath(s.name, s.content);
 
     var timer: Timer = .start();
-    try w.writeAll(step("transpile", "app"));
+    try w.writeAll(step("transpile"));
     const app_dir = project.get("app") orelse {
         try w.writeAll(failed ++ "The app needs files under app/\n");
         return error.BuildFailed;
@@ -86,12 +86,13 @@ fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File) !struct { s
     try project.put("zx", assets.zx_dir);
     try project.put("libcompiler_rt.a", assets.compiler_rt);
 
-    try w.writeAll(step("build", "server"));
+    try w.writeAll(comptime sep ++ step("server"));
     const ssr = try runZig(arena, project, appArgs(.ssr), "ziex_ssr.wasm", w) orelse return error.BuildFailed;
     try w.print(done, .{timer.lap()});
-    try w.writeAll(step("build", "client"));
+    try w.writeAll(comptime sep ++ step("client"));
     const client = try runZig(arena, project, appArgs(.client), "ziex_client.wasm", w) orelse return error.BuildFailed;
     try w.print(done, .{timer.lap()});
+    try w.writeAll("\n");
     return .{ .ssr = try a.dupe(u8, ssr), .client = try a.dupe(u8, client) };
 }
 
@@ -163,11 +164,12 @@ fn runZig(arena: std.mem.Allocator, project: *Node, args: []const []const u8, ou
     return try arena.dupe(u8, out);
 }
 
-// Build log lines, as a terminal shows them (the playground's Terminal renders the colors).
-fn step(comptime name: []const u8, comptime what: []const u8) []const u8 {
-    return std.fmt.comptimePrint("\x1b[2m{s:<10}\x1b[0m{s:<8}", .{ name, what });
+// The build log, one line of steps (the playground's output renders the colors).
+fn step(comptime name: []const u8) []const u8 {
+    return "\x1b[2m" ++ name ++ "\x1b[0m ";
 }
-const done = "\x1b[32m{f}\x1b[0m\n";
+const done = "\x1b[32m{f}\x1b[0m";
+const sep = "\x1b[2m · \x1b[0m";
 const failed = "\x1b[31mfailed\x1b[0m\n";
 
 pub fn orDefault(s: []const u8, default: []const u8) []const u8 {

@@ -1530,3 +1530,208 @@ body {
 .pg-terminal-body .ansi-35, .pg-terminal-body .ansi-95 { color: #d2a8ff; }
 .pg-terminal-body .ansi-36, .pg-terminal-body .ansi-96 { color: #56d4dd; }
 .pg-terminal-body .ansi-90 { color: rgba(255, 255, 255, 0.45); }
+
+/* Tutorial mode */
+.pg-settings-row--sub {
+    padding-left: 1.75rem;
+}
+
+.pg-terminal-split {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+
+.pg-terminal-split > .pg-terminal-body {
+    min-width: 0;
+}
+
+.pg-terminal-camera {
+    flex-shrink: 0;
+    min-width: 120px;
+    max-width: calc(100% - 120px);
+    background: #000;
+    overflow: hidden;
+}
+
+.pg-vsplitter {
+    width: 5px;
+    cursor: col-resize;
+    background: var(--zx-border);
+    flex-shrink: 0;
+    touch-action: none;
+    transition: background 0.15s ease;
+}
+
+.pg-vsplitter:hover {
+    background: var(--zx-primary);
+}
+
+.pg-camera-pane {
+    flex-shrink: 0;
+    min-width: 160px;
+    background: #000;
+    overflow: hidden;
+}
+
+@media (max-width: 768px) {
+    .pg-camera-pane {
+        width: 100% !important;
+        height: 200px;
+    }
+
+    .pg-camera-splitter {
+        display: none;
+    }
+}
+
+.pg-settings-group {
+    display: contents;
+}
+
+/* The playground fitted to the recording's shape, centered on black. */
+.pg-ide-root.is-framed {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    margin: auto;
+    width: min(100vw, calc(100vh * var(--frame-w) / var(--frame-h)));
+    height: min(100vh, calc(100vw * var(--frame-h) / var(--frame-w)));
+    overflow: hidden;
+    background: var(--zx-code-bg);
+    box-shadow: 0 0 0 1px rgba(0, 217, 255, 0.25), 0 0 0 100vmax #000;
+}
+
+.pg-record-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 20px;
+    padding: 0 0.45rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.6);
+    font: inherit;
+    font-size: 0.65rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.pg-record-btn:hover:not(:disabled) {
+    color: #fff;
+    border-color: rgba(255, 90, 90, 0.5);
+}
+
+.pg-record-btn:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.pg-record-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff5a5a;
+}
+
+.pg-record-btn.is-recording {
+    color: #fff;
+    border-color: rgba(255, 90, 90, 0.6);
+    background: rgba(255, 90, 90, 0.12);
+}
+
+.pg-record-btn.is-recording .pg-record-dot {
+    animation: pg-record-pulse 1s ease-in-out infinite;
+}
+
+@keyframes pg-record-pulse {
+    50% { opacity: 0.3; }
+}
+
+.pg-tab-camera {
+    flex: 1;
+    min-width: 0;
+    background: #000;
+}
+
+/* camera.ts: stage > box > frame (clips the video) + Ziggy */
+.pg-camera-stage {
+    container-type: size;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.pg-camera-stage:not(.pg-camera--square) {
+    padding: 8px;
+}
+
+/* Room for Ziggy above the frame. */
+.pg-camera-stage.pg-camera-ziggy--top {
+    padding-top: 44px;
+}
+
+.pg-camera-box {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    height: 100%;
+}
+
+.pg-camera--circle .pg-camera-box {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+}
+
+.pg-camera-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    background: #111;
+}
+
+.pg-camera--rounded .pg-camera-frame { border-radius: 12px; }
+.pg-camera--round .pg-camera-frame { border-radius: 28px; }
+.pg-camera--circle .pg-camera-frame { border-radius: 50%; }
+
+.pg-camera-video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* A mirror, as people expect to see themselves. */
+    transform: scaleX(-1);
+}
+
+.pg-ziggy {
+    position: absolute;
+    left: 0;
+    top: 0;
+    cursor: pointer;
+    will-change: transform;
+}
+
+.pg-ziggy svg {
+    display: block;
+    overflow: visible;
+}
+
+.pg-ziggy--back { z-index: 0; }
+.pg-ziggy--front, .pg-ziggy--whole { z-index: 2; }
+
+/* Only the near legs are drawn over the frame. */
+.pg-ziggy--front .ziggy-rig > :not(.ziggy-leg-near):not(.ziggy-leg-rear) {
+    visibility: hidden;
+}
+
+.pg-browser-run {
+    color: #7ee787;
+}

@@ -37,7 +37,28 @@ pub const Settings = struct {
     run_on_save: bool = false,
     persist: bool = true,
     show_zig: bool = false,
+    tutorial: bool = false,
+    hide_nav: bool = true,
+    camera: bool = false,
+    camera_width: u32 = 360,
+    camera_layout: CameraLayout = .terminal,
+    camera_pane_width: u32 = 320,
+    camera_shape: CameraShape = .rounded,
+    ziggy: ZiggyPlace = .off,
+    frame: Frame = .free,
+    record_mic: bool = true,
 };
+
+// Where the tutorial camera shows: beside the output, in a tab next to it, or in a pane of its own.
+pub const CameraLayout = enum { terminal, tab, pane };
+
+pub const CameraShape = enum { square, rounded, round, circle };
+
+// Ziggy walks on the camera's top edge or along its bottom.
+pub const ZiggyPlace = enum { off, top, bottom };
+
+// The tutorial recording's shape.
+pub const Frame = enum { free, landscape, portrait, square, classic };
 
 pub const Session = struct {
     active: []const u8 = "",
