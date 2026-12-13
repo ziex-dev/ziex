@@ -144,7 +144,7 @@ body {
 .pg-nav-btn:hover {
     border-color: var(--zx-primary);
     color: var(--zx-primary);
-    background: rgba(0, 217, 255, 0.06);
+    background: rgba(74, 222, 128, 0.06);
 }
 
 .pg-nav-btn--primary {
@@ -156,7 +156,7 @@ body {
 .pg-nav-btn--primary:hover {
     background: var(--zx-primary-dark);
     border-color: var(--zx-primary-dark);
-    box-shadow: 0 4px 12px rgba(0, 217, 255, 0.3);
+    box-shadow: 0 4px 12px rgba(74, 222, 128, 0.3);
 }
 
 /* Run button loading / disabled state */
@@ -320,7 +320,7 @@ body {
 
 .pg-tab-add:hover {
     color: var(--zx-primary);
-    background: rgba(0, 217, 255, 0.06);
+    background: rgba(74, 222, 128, 0.06);
 }
 
 .pg-code {
@@ -378,7 +378,7 @@ body {
 
 .pg-template-select:hover,
 .pg-template-select:focus {
-    border-color: rgba(0, 217, 255, 0.35);
+    border-color: rgba(74, 222, 128, 0.35);
     outline: none;
 }
 
@@ -404,7 +404,7 @@ body {
 
 .pg-editor-status-btn:hover:not(:disabled) {
     color: var(--zx-primary);
-    background: rgba(0, 217, 255, 0.08);
+    background: rgba(74, 222, 128, 0.08);
 }
 
 .pg-editor-status-btn:disabled {
@@ -414,7 +414,7 @@ body {
 
 .pg-editor-status-btn.is-active {
     color: var(--zx-primary);
-    background: rgba(0, 217, 255, 0.12);
+    background: rgba(74, 222, 128, 0.12);
 }
 
 /* Settings: opens above the editor's status bar, like the output panel but fixed height. */
@@ -491,7 +491,7 @@ body {
 
 .pg-settings-select:hover,
 .pg-settings-select:focus {
-    border-color: rgba(0, 217, 255, 0.35);
+    border-color: rgba(74, 222, 128, 0.35);
     outline: none;
 }
 
@@ -557,8 +557,8 @@ body {
 }
 
 .pg-settings-row input[type="checkbox"]:checked {
-    border-color: var(--zx-primary, #00d9ff);
-    background: var(--zx-primary, #00d9ff);
+    border-color: var(--zx-primary, #4ade80);
+    background: var(--zx-primary, #4ade80);
 }
 
 .pg-settings-row input[type="checkbox"]:checked::before {
@@ -566,7 +566,7 @@ body {
 }
 
 .pg-settings-row input[type="checkbox"]:focus-visible {
-    outline: 1px solid var(--zx-primary, #00d9ff);
+    outline: 1px solid var(--zx-primary, #4ade80);
     outline-offset: 2px;
 }
 
@@ -1157,15 +1157,15 @@ body {
 
 .cm-editor .cm-selectionBackground,
 .cm-editor.cm-focused .cm-selectionBackground {
-    background: rgba(0, 217, 255, 0.18) !important;
+    background: rgba(74, 222, 128, 0.18) !important;
 }
 
 .cm-editor .cm-content ::selection {
-    background: rgba(0, 217, 255, 0.18);
+    background: rgba(74, 222, 128, 0.18);
 }
 
 .cm-editor .cm-line ::selection {
-    background: rgba(0, 217, 255, 0.18);
+    background: rgba(74, 222, 128, 0.18);
 }
 
 .cm-editor .cm-gutters {
@@ -1352,14 +1352,14 @@ body {
 }
 
 .pg-browser-url:focus-within {
-    border-color: rgba(0, 217, 255, 0.4);
+    border-color: rgba(74, 222, 128, 0.4);
 }
 
 .pg-browser-url-lock {
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
-    background: rgba(0, 217, 255, 0.55);
+    background: rgba(74, 222, 128, 0.55);
     flex-shrink: 0;
 }
 
@@ -1601,7 +1601,7 @@ body {
     height: min(100vh, calc(100vw * var(--frame-h) / var(--frame-w)));
     overflow: hidden;
     background: var(--zx-code-bg);
-    box-shadow: 0 0 0 1px rgba(0, 217, 255, 0.25), 0 0 0 100vmax #000;
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25), 0 0 0 100vmax #000;
 }
 
 .pg-record-btn {

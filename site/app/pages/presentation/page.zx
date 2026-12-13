@@ -1,6 +1,7 @@
 pub fn Page(page: zx.Page) zx.Component {
     const allocator = page.arena;
     page.data.set("title", "Ziex - Presentation");
+    const contributors = github.people(allocator, page.io);
 
     const control_tabs = [_]home.CodeTab{
         .{ .id = "control-tab-if", .label = "If", .section = "Control Flow: if", .code = "", .checked = true },
@@ -17,6 +18,8 @@ pub fn Page(page: zx.Page) zx.Component {
     const fs_tabs = [_]home.CodeTab{
         .{ .id = "fs-tab-page", .label = "Page", .section = "File System Routing: page", .code = "", .checked = true },
         .{ .id = "fs-tab-layout", .label = "Layout", .section = "File System Routing: layout", .code = "", .checked = false },
+        .{ .id = "fs-tab-api", .label = "API", .section = "API Route", .code = "", .checked = false },
+        .{ .id = "fs-tab-ws", .label = "WebSocket", .section = "WebSocket", .code = "", .checked = false },
     };
     const caching_tabs = [_]home.CodeTab{
         .{ .id = "caching-tab-component", .label = "Component", .section = "Caching: component", .code = "", .checked = true },
@@ -29,13 +32,13 @@ pub fn Page(page: zx.Page) zx.Component {
 
             <Slide n={1} class="slide--hero">
                 <home.Hero>
-                    <p class="deck-hint">Press <kbd>→</kbd> or <kbd>Space</kbd> to begin · <kbd>F</kbd> for fullscreen · <kbd>?</kbd> for camera and recording</p>
+                    <p class="deck-hint">Press <kbd>→</kbd> to begin · <kbd>Space</kbd> to replay a slide · <kbd>F</kbd> for fullscreen · <kbd>?</kbd> for camera and recording</p>
                 </home.Hero>
             </Slide>
 
             <Slide n={2}>
-                <Heading title="One language, which direction?" />
-                <p class="deck-lead">To use a single language across the stack, we moved JavaScript to the server. Why not move a statically typed, compiled language to the browser instead?</p>
+                <Heading title="One language and toolchain across the stack" />
+                <p class="deck-lead">The common way to get one language everywhere is to run JavaScript on the server. Ziex goes the other way: it compiles Zig to WebAssembly for the browser.</p>
                 <SceneCanvas id="why-stack" />
             </Slide>
 
@@ -60,26 +63,18 @@ pub fn Page(page: zx.Page) zx.Component {
             </Slide>
 
             <Slide n={6}>
-                <Heading title="Control flow and components" />
+                <Heading title="Components, routes and caching" />
                 <div class="feature-examples deck-examples deck-examples--pair">
-                    <home.CodeWindowTabs id="control-flow-tabs" name="control-flow" title="" tabs={control_tabs[0..]} video_url="" source={examples_source} />
                     <home.CodeWindowTabs id="components-tabs" name="components" title="" tabs={component_tabs[0..]} video_url="" source={examples_source} />
+                    <home.CodeWindowTabs id="control-flow-tabs" name="control-flow" title="" tabs={control_tabs[0..]} video_url="" source={examples_source} />
+                    <home.CodeWindowTabs id="fs-routing-tabs" name="fs-routing" title="" tabs={fs_tabs[0..]} video_url="" source={examples_source} />
+                    <home.CodeWindowTabs id="caching-tabs" name="caching" title="" tabs={caching_tabs[0..]} video_url="" source={examples_source} />
                 </div>
             </Slide>
 
             <FeatureSlide n={7} id="hybrid" />
 
-            <Slide n={8}>
-                <Heading title="Pages, APIs, sockets and caching" />
-                <div class="feature-examples deck-examples deck-examples--pair">
-                    <home.CodeWindowTabs id="fs-routing-tabs" name="fs-routing" title="" tabs={fs_tabs[0..]} video_url="" source={examples_source} />
-                    <home.CodeWindow title="routes/api/route.zig" section="API Route" source={examples_source} code="" />
-                    <home.CodeWindow title="routes/ws/route.zig" section="WebSocket" source={examples_source} code="" />
-                    <home.CodeWindowTabs id="caching-tabs" name="caching" title="" tabs={caching_tabs[0..]} video_url="" source={examples_source} />
-                </div>
-            </Slide>
-
-            <Slide n={9} class="slide--demo">
+            <Slide n={8} class="slide--demo">
                 <Heading title="Try it in the Playground" />
                 <div class="deck-demo-tabs">
                     {for (demos) |d| (
@@ -89,28 +84,15 @@ pub fn Page(page: zx.Page) zx.Component {
                 <iframe class="deck-demo-frame" name="deck-demo" src="/playground?t=app&embed=1#template=app" title="Ziex Playground" loading="lazy"></iframe>
             </Slide>
 
-            <FeatureSlide n={10} id="tooling" />
+            <FeatureSlide n={9} id="tooling" />
 
-            <Slide n={11} class="slide--flush">
-                <home.BenchmarksSection eyebrow="" title="Fast where it counts" subtitle=`Each framework runs in Docker, limited to 2 CPU cores and 2 GB RAM. <a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>Methodology →</a>` tabs={home.benchmark_tabs[0..]} run_url={bench.run.url} run_date={bench.run.date} />
+            <Slide n={10} class="slide--flush">
+                <home.BenchmarksSection eyebrow="" title="Competitive performance and efficiency" subtitle=`<a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>Methodology →</a>` tabs={home.benchmark_tabs[0..]} run_url={bench.run.url} run_date={bench.run.date} />
             </Slide>
 
-            <FeatureSlide n={12} id="deploy" />
+            <FeatureSlide n={11} id="deploy" />
 
-            <Slide n={13}>
-                <Heading title="Next: batteries included" />
-                <div class="deck-grid deck-grid--compact">
-                    {for (builtins) |b| (
-                        <div class="deck-grid-cell">
-                            <span class="deck-grid-icon">{b.icon_fn(allocator)}</span>
-                            <h3><code>{b.name}</code></h3>
-                            <p>{b.description}</p>
-                        </div>
-                    )}
-                </div>
-            </Slide>
-
-            <Slide n={14}>
+            <Slide n={12}>
                 <Heading title="Where Ziex is going" />
                 <ol class="deck-roadmap">
                     {for (chronological(allocator)) |r| (
@@ -132,10 +114,21 @@ pub fn Page(page: zx.Page) zx.Component {
                         <span>Long-term support</span>
                     </li>
                 </ol>
+                <h3 class="deck-subheading">Next in v0.2.0: batteries included</h3>
+                <div class="deck-grid deck-grid--compact">
+                    {for (builtins) |b| (
+                        <div class="deck-grid-cell">
+                            <span class="deck-grid-icon">{b.icon_fn(allocator)}</span>
+                            <h3><code>{b.name}</code></h3>
+                            <p>{b.description}</p>
+                        </div>
+                    )}
+                </div>
             </Slide>
 
-            <Slide n={15}>
+            <Slide n={13}>
                 <Heading title="Thank you! Questions?" />
+                <div class="deck-thanks">
                 <div class="deck-start">
                     <div class="hero-install">
                         <VersionMeta />
@@ -150,11 +143,22 @@ pub fn Page(page: zx.Page) zx.Component {
                         )}
                     </ul>
                 </div>
+                {if (contributors.len > 0) (
+                    <div class="deck-contributors">
+                        <h3>Thanks to everyone who contributed, reported issues and tried Ziex early</h3>
+                        <ul class="deck-avatars">
+                            {for (contributors) |c| (
+                                <li><a href={c.html_url} target="_blank" rel="noopener noreferrer" title={c.login}><img src=`{c.avatar_url}&s=80` alt={c.login} loading="lazy" width="40" height="40" /></a></li>
+                            )}
+                        </ul>
+                    </div>
+                )}
+                </div>
             </Slide>
 
             <div class="deck-hud" translate="no">
                 <button type="button" class="deck-hud-btn" data-deck="prev" aria-label="Previous slide">←</button>
-                <span class="deck-count">1 / 15</span>
+                <span class="deck-count">1 / 13</span>
                 <button type="button" class="deck-hud-btn" data-deck="next" aria-label="Next slide">→</button>
                 <button type="button" class="deck-hud-btn" data-deck="fullscreen" aria-label="Toggle fullscreen">⛶</button>
             </div>
@@ -266,6 +270,7 @@ const InstallCLI = @import("../components/install_guide.zx").InstallCLI;
 const VersionMeta = @import("../components/version.zx").VersionMeta;
 pub const DeckScripts = @import("scripts.zx").DeckScripts;
 const icons = @import("../components/icons.zx");
+const github = @import("../components/github.zig");
 const bench = @import("../bench.zon");
 const versions = @import("../components/version.zx").versions;
 

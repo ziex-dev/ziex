@@ -38,7 +38,7 @@ pub const features = [_]Feature{
         .{ .icon_fn = icons.ChromeLogo, .label = "Chrome DevTools", .href = "https://chromewebstore.google.com/detail/ziex-devtools/efnedneccooengjfmahlnmicgkalnopj" },
         .{ .icon_fn = icons.PlugIcon, .label = "Language Server", .href = repo ++ "/tree/main/ide#language-server" },
     } },
-    .{ .id = "deploy", .label = "Deploy", .icon_fn = icons.Rocket, .title = "Deploy Anywhere", .description = "Native binaries for servers; WASI modules for Cloudflare and Vercel. Pick the artifact that fits the host.", .links = &.{
+    .{ .id = "deploy", .label = "Deploy", .icon_fn = icons.Rocket, .title = "Deploy Anywhere", .description = "A native binary for your own server, a WASI module for the edge, or static HTML for any CDN. Pick the artifact that fits the host.", .links = &.{
         .{ .icon_fn = icons.LinuxLogo, .label = "Standalone", .href = "/learn#deployment-standalone" },
         .{ .icon_fn = icons.DockerLogo, .label = "Docker", .href = "/learn#deployment-docker" },
         .{ .icon_fn = icons.RailwayLogo, .label = "Railway", .href = "/learn#deployment-railway" },

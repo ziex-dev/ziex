@@ -1,7 +1,7 @@
 const std = @import("std");
-const builtin = @import("builtin");
 
-const REPO = "ziex-dev/ziex";
+const github = @import("../components/github.zig");
+const REPO = github.repo;
 const code_exts = [_][]const u8{ ".zig", ".zx", ".ts", ".css", ".md" };
 
 pub const Language = struct {
@@ -237,40 +237,7 @@ fn gitOutAt(a: std.mem.Allocator, io: std.Io, cwd: []const u8, args: []const []c
     return run(a, io, argv.items, cwd);
 }
 
-// GET a URL with the std HTTP client (same approach as src/cli/update.zig).
-// `accept` overrides the default GitHub JSON accept header when provided.
-fn httpGet(a: std.mem.Allocator, io: std.Io, url: []const u8, accept: ?[]const u8) ![]const u8 {
-    var client: std.http.Client = .{ .allocator = a, .io = io };
-    defer client.deinit();
-
-    var headers: std.ArrayList(std.http.Header) = .empty;
-    try headers.appendSlice(a, &.{
-        .{ .name = "user-agent", .value = "ziex-stats" },
-        .{ .name = "accept", .value = accept orelse "application/vnd.github+json" },
-    });
-    // Optional auth - lifts the unauthenticated rate limit. Needs libc (absent on wasi).
-    const token: ?[*:0]const u8 = if (builtin.link_libc) std.c.getenv("GITHUB_TOKEN") else null;
-    if (token) |tok_z| {
-        const tok = std.mem.span(tok_z);
-        if (tok.len > 0) {
-            try headers.append(a, .{
-                .name = "authorization",
-                .value = try a.print("Bearer {s}", .{tok}),
-            });
-        }
-    }
-
-    var aw = std.Io.Writer.Allocating.init(a);
-    const result = client.fetch(.{
-        .location = .{ .url = url },
-        .method = .GET,
-        .redirect_behavior = @fromBackingInt(@intCast(5)),
-        .response_writer = &aw.writer,
-        .extra_headers = headers.items,
-    }) catch return error.NetworkError;
-    if (result.status != .ok) return error.HttpError;
-    return aw.written();
-}
+const httpGet = github.httpGet;
 
 fn run(a: std.mem.Allocator, io: std.Io, argv: []const []const u8, cwd: []const u8) ![]const u8 {
     const result = try std.process.run(a, io, .{

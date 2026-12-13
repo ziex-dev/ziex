@@ -16,6 +16,8 @@ pub const Float = enum { off, zoomed, always };
 pub const Corner = enum { br, bl, tr, tl };
 /// `same` keeps the shape the camera has on the page.
 pub const FloatShape = enum { same, square, rounded, round, circle };
+/// The talking view: full bleed, or inset with rounded corners.
+pub const TalkShape = enum { square, rounded, round };
 
 pub const Options = struct {
     /// What to show; null for the whole viewport. The compositor keeps its own handle.
@@ -35,6 +37,7 @@ pub const Options = struct {
     /// The floating camera's height, as a share of the output's.
     float_size: f64 = 0.3,
     float_shape: FloatShape = .same,
+    talk_shape: TalkShape = .square,
     bitrate: u32 = 12_000_000,
 };
 
@@ -180,9 +183,12 @@ fn attachFrame(src: *Source) void {
     const root = fdoc.documentElement() orelse return;
     defer root.deinit();
     if (root.hasAttribute("data-studio-input")) return;
-    root.setAttribute("data-studio-input", "");
-    const fwin: web.EventTarget = .{ .h = f.as(web.HTMLIFrameElement).contentWindow() };
+    // A frame not yet given a window has nothing to listen on.
+    const w = f.as(web.HTMLIFrameElement).contentWindow();
+    if (w.typeOf() != .object) return w.deinit();
+    const fwin: web.EventTarget = .{ .h = w };
     defer fwin.deinit();
+    root.setAttribute("data-studio-input", "");
     attach(fwin, src);
 }
 
@@ -394,7 +400,7 @@ fn ensure(opts: Options) void {
     // The tab at its full device resolution, so zooming in stays sharp. No "Share this tab
     // instead" bar on other tabs, the presenter window among them.
     const p = devices.object().call(js.Value, "getDisplayMedia", .{.{
-        .video = .{ .displaySurface = "browser", .frameRate = fps, .width = .{ .ideal = iw * dpr, .max = 4096 }, .height = .{ .ideal = ih * dpr, .max = 4096 } },
+        .video = .{ .displaySurface = "browser", .frameRate = .{ .ideal = 60 }, .width = .{ .ideal = iw * dpr, .max = 4096 }, .height = .{ .ideal = ih * dpr, .max = 4096 } },
         .audio = false,
         .preferCurrentTab = true,
         .selfBrowserSurface = "include",
@@ -475,7 +481,10 @@ fn onCaptured(args: []const js.Value) void {
     dtrack.addEventListener("ended", .fromFn(onDisplayEnded, .{ .once = true }), null);
 
     input = .{ .within = opts.zoom_within, .last_any = now() };
-    watchInput();
+    screen_latency = 0;
+    cam_latency = 0;
+    cam_watching = false;
+    watchFrames(video, onScreenFrame);
     cap = .{
         .display = display,
         .video = video,
@@ -488,6 +497,7 @@ fn onCaptured(args: []const js.Value) void {
     };
     cap.?.raf = win.requestAnimationFrame(.fromFn(frame, .{ .once = true }));
     proceed();
+    watchInput();
 }
 
 fn even(n: f64) u32 {
@@ -552,8 +562,10 @@ fn frame(args: []const js.Value) void {
     defer win.deinit();
     c.raf = win.requestAnimationFrame(.fromFn(frame, .{ .once = true }));
     const t = if (args.len > 0) args[0].float() catch now() else now();
-    // At the output's rate: the display may refresh faster.
-    if (t - c.last_draw < 1000.0 / fps - 4) return;
+    // At the output's rate: the display may refresh faster. Presenting draws every
+    // frame up to 60fps, so the shared window lags the voice as little as it can.
+    const rate: f64 = if (presenter != null) 60 else fps;
+    if (t - c.last_draw < 1000.0 / rate - 4) return;
     const dt = @min(0.1, (t - c.last_draw) / 1000);
     c.last_draw = t;
     c.frames +%= 1;
@@ -566,7 +578,12 @@ fn frame(args: []const js.Value) void {
         stopPresenting();
         if (cap == null) return;
     };
+    if (!cam_watching) if (camera.feed()) |f| {
+        cam_watching = true;
+        watchFrames(f.video, onCamFrame);
+    };
     draw(&cap.?, dt, t);
+    if (presenter_ctx) |p| p.drawImage(cap.?.canvas, 0, 0);
 }
 
 fn draw(c: *Capture, dt: f64, t: f64) void {
@@ -660,8 +677,28 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
         ctx.setFillStyle(std.mem.print(&buf, "rgba(0,0,0,{d:.3})", .{0.6 * k}) catch "#000");
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
-        drawCamera(ctx, feed.video, .{ .x = lerp(cam.x, 0, k), .y = lerp(cam.y, 0, k), .w = lerp(cam.w, W, k), .h = lerp(cam.h, H, k), .r = lerp(cam.r, 0, k) }, 1 - k);
+        const inset: f64 = if (c.opts.talk_shape == .square) 0 else 0.025 * H;
+        const goal_r: f64 = switch (c.opts.talk_shape) {
+            .square => 0,
+            .rounded => 0.03 * H,
+            .round => 0.08 * H,
+        };
+        // The corners change only at the end of the way, so the camera keeps its shape
+        // while it grows, and gets it back first when it shrinks.
+        const rk = smoothstep(0.85, 1, k);
+        drawCamera(ctx, feed.video, .{
+            .x = lerp(cam.x, inset, k),
+            .y = lerp(cam.y, inset, k),
+            .w = lerp(cam.w, W - 2 * inset, k),
+            .h = lerp(cam.h, H - 2 * inset, k),
+            .r = lerp(cam.r, goal_r, rk),
+        }, 1 - k);
     }
+}
+
+fn smoothstep(a: f64, b: f64, x: f64) f64 {
+    const t = std.math.clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
 }
 
 const Bubble = struct { x: f64, y: f64, w: f64, h: f64, r: f64 };
@@ -713,11 +750,58 @@ fn drawCover(ctx: web.CanvasRenderingContext2D, v: web.HTMLVideoElement, b: Bubb
     ctx.drawImage9(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, b.w, b.h);
 }
 
+// --- Lip sync ---
+// Frames reach the recording later than the microphone does: through a video element,
+// the canvas and its stream. The microphone is delayed to match, by as much as the
+// frames' capture times say they're late.
+
+var screen_latency: f64 = 0;
+var cam_latency: f64 = 0;
+var cam_watching = false;
+
+fn watchFrames(v: web.HTMLVideoElement, comptime f: fn ([]const js.Value) void) void {
+    v.object().call(void, "requestVideoFrameCallback", .{js.Callback.fromFn(f, .{ .once = true })}) catch {};
+}
+
+fn onScreenFrame(args: []const js.Value) void {
+    const c = cap orelse return;
+    measureLatency(&screen_latency, args);
+    watchFrames(c.video, onScreenFrame);
+}
+
+fn onCamFrame(args: []const js.Value) void {
+    cam_watching = false;
+    if (cap == null) return;
+    const f = camera.feed() orelse return;
+    measureLatency(&cam_latency, args);
+    cam_watching = true;
+    watchFrames(f.video, onCamFrame);
+}
+
+// From when a frame was captured to when it was shown, smoothed.
+fn measureLatency(latency: *f64, args: []const js.Value) void {
+    if (args.len < 2) return;
+    const shown = args[0].float() catch return;
+    const meta: js.Object = .{ .value = args[1] };
+    const captured = (meta.get(?f64, "captureTime") catch return) orelse return;
+    const d = shown - captured;
+    if (d <= 0 or d > 1000) return;
+    latency.* = if (latency.* == 0) d else latency.* * 0.9 + d * 0.1;
+}
+
+// The face matters most: the camera's lateness when it's on, else the screen's.
+fn micDelay() f64 {
+    const late = if (cam_latency > 0) cam_latency else if (screen_latency > 0) screen_latency else 80;
+    // Plus a frame for the canvas to be drawn and taken into its stream.
+    return std.math.clamp((late + 1000.0 / fps) / 1000, 0.02, 0.5);
+}
+
 // --- Recording ---
 
 const Recorder = struct {
     recorder: web.MediaRecorder,
     mic: ?web.MediaStream,
+    audio: ?web.AudioContext,
     chunks: js.Object,
     mime: []const u8,
 };
@@ -756,8 +840,26 @@ fn makeRecorder(mic: ?web.MediaStream) void {
     const stream = web.MediaStream.new();
     defer stream.deinit();
     stream.addTrack(c.track);
+    var audio: ?web.AudioContext = null;
     if (mic) |m| {
-        const tracks: js.Object = .{ .value = m.getAudioTracks() };
+        // mic > delay > a stream of its own, for the recorder.
+        const ac = web.AudioContext.new(.{});
+        audio = ac;
+        ac.@"resume"().deinit();
+        const src = ac.createMediaStreamSource(m);
+        defer src.deinit();
+        const delay = ac.createDelay(1);
+        defer delay.deinit();
+        const time = delay.delayTime();
+        defer time.deinit();
+        time.setValue(@floatCast(micDelay()));
+        const dest = ac.createMediaStreamDestination();
+        defer dest.deinit();
+        src.connect(delay, null, null).deinit();
+        delay.connect(dest, null, null).deinit();
+        const delayed = dest.stream();
+        defer delayed.deinit();
+        const tracks: js.Object = .{ .value = delayed.getAudioTracks() };
         defer tracks.deinit();
         const n = tracks.get(u32, "length") catch 0;
         for (0..n) |i| {
@@ -777,7 +879,7 @@ fn makeRecorder(mic: ?web.MediaStream) void {
     const chunks = Array.new(.{}) catch return;
     recorder.addEventListener("dataavailable", .fromFn(onData, .{}), null);
     recorder.addEventListener("stop", .fromFn(onRecorderStop, .{ .once = true }), null);
-    rec = .{ .recorder = recorder, .mic = mic, .chunks = chunks, .mime = mime };
+    rec = .{ .recorder = recorder, .mic = mic, .audio = audio, .chunks = chunks, .mime = mime };
     recorder.start(1000);
     emit(.record_start);
 }
@@ -797,6 +899,10 @@ fn onRecorderStop(_: []const js.Value) void {
     defer {
         r.recorder.deinit();
         r.chunks.deinit();
+        if (r.audio) |ac| {
+            ac.close().deinit();
+            ac.deinit();
+        }
     }
     const blob = web.Blob.new(r.chunks, .{ .type = if (r.mime.len > 0) r.mime else "video/webm" });
     defer blob.deinit();
@@ -847,6 +953,9 @@ fn download(blob: web.Blob, mp4: bool) void {
 // --- Presenting ---
 
 var presenter: ?web.Window = null;
+// The presenter window's canvas: each frame is copied straight in, which is quicker than
+// a video element playing the canvas's stream, as that buffers.
+var presenter_ctx: ?web.CanvasRenderingContext2D = null;
 
 /// Opens a window showing the output, for a meeting app to share. A browser may block the
 /// window when the share picker took a while; then a second call opens it, the capture
@@ -888,20 +997,16 @@ fn openPresenter() void {
     const bstyle = body.style();
     bstyle.setCssText("margin:0;background:#000;height:100vh;overflow:hidden");
     bstyle.deinit();
-    const video = doc.createElement("video", null).as(web.HTMLVideoElement);
-    defer video.deinit();
-    const vstyle = video.style();
-    vstyle.setCssText("width:100%;height:100%;object-fit:contain;display:block");
-    vstyle.deinit();
-    video.setMuted(true);
-    video.setAutoplay(true);
-    video.setPlaysInline(true);
-    const stream = web.MediaStream.new();
-    defer stream.deinit();
-    stream.addTrack(c.track);
-    video.setSrcObject(stream);
-    _ = body.appendChild(video);
-    video.play().deinit();
+    const canvas = doc.createElement("canvas", null).as(web.HTMLCanvasElement);
+    defer canvas.deinit();
+    canvas.setWidth(c.canvas.width());
+    canvas.setHeight(c.canvas.height());
+    const cstyle = canvas.style();
+    cstyle.setCssText("width:100%;height:100%;object-fit:contain;display:block");
+    cstyle.deinit();
+    _ = body.appendChild(canvas);
+    // Desynchronized: frames go to the screen without waiting on the page's compositing.
+    presenter_ctx = .{ .h = canvas.getContext("2d", .{ .alpha = false, .desynchronized = true }) };
     presenter = popup;
     emit(.present_start);
 }
@@ -909,6 +1014,8 @@ fn openPresenter() void {
 pub fn stopPresenting() void {
     const l = presenter orelse return;
     presenter = null;
+    if (presenter_ctx) |p| p.deinit();
+    presenter_ctx = null;
     if (!l.closed()) l.close();
     l.deinit();
     emit(.present_stop);

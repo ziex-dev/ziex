@@ -6,8 +6,10 @@ pub const PerfBar = struct { label: []const u8, value: f64, display: []const u8,
 pub const RoutingScene = struct { file: []const u8, kind: []const u8, url: []const u8, note: []const u8 };
 pub const ApiMethod = struct { method: []const u8, path: []const u8, status: []const u8, body: []const u8 };
 pub const ControlScene = struct { id: []const u8, snippet: []const u8 };
-pub const DeployTarget = struct { name: []const u8, artifact: []const u8 };
-pub const DeployArtifact = struct { id: []const u8, label: []const u8, command: []const u8, flag: []const u8, caption: []const u8 };
+const logos = @import("logos.zig");
+
+pub const DeployTarget = struct { name: []const u8, artifact: []const u8, logo: []const u8, color: []const u8 = "#ffffff" };
+pub const DeployArtifact = struct { id: []const u8, group: []const u8, label: []const u8, command: []const u8, flag: []const u8, caption: []const u8 };
 pub const Allocation = struct { label: []const u8, size: u32 };
 
 /// SSR requests/second, top 5 frameworks, highest first.
@@ -103,20 +105,22 @@ pub const tooling = struct {
     pub const restart_time = "0.38s";
 };
 
+// Grouped as in the docs: standalone, edge, static.
 pub const deploy = [_]DeployTarget{
-    .{ .name = "Linux / macOS", .artifact = "binary" },
-    .{ .name = "Docker", .artifact = "binary" },
-    .{ .name = "Railway", .artifact = "binary" },
-    .{ .name = "Cloudflare", .artifact = "wasi" },
-    .{ .name = "Vercel", .artifact = "wasi" },
-    .{ .name = "GitHub Pages", .artifact = "static" },
-    .{ .name = "Netlify / S3", .artifact = "static" },
+    .{ .name = "Linux / macOS", .artifact = "binary", .logo = logos.linux },
+    .{ .name = "Docker", .artifact = "binary", .logo = logos.docker, .color = "#2496ed" },
+    .{ .name = "Railway", .artifact = "binary", .logo = logos.railway },
+    .{ .name = "Render", .artifact = "binary", .logo = logos.render },
+    .{ .name = "Cloudflare", .artifact = "wasi", .logo = logos.cloudflare, .color = "#f38020" },
+    .{ .name = "Vercel", .artifact = "wasi", .logo = logos.vercel },
+    .{ .name = "GitHub Pages", .artifact = "static", .logo = logos.github_pages },
+    .{ .name = "Netlify", .artifact = "static", .logo = logos.netlify, .color = "#00c7b7" },
 };
 
 pub const deploy_artifacts = [_]DeployArtifact{
-    .{ .id = "binary", .label = "native binary", .command = "zig build", .flag = "--release=fast", .caption = "Single static binary for any server" },
-    .{ .id = "wasi", .label = "wasm32-wasi", .command = "zig build", .flag = "-Dtarget=wasm32-wasi", .caption = "WASI module for edge runtimes" },
-    .{ .id = "static", .label = "static html", .command = "zx build", .flag = "--static", .caption = "Pre-rendered pages for any CDN" },
+    .{ .id = "binary", .group = "STANDALONE", .label = "native binary", .command = "zig build", .flag = "--release=fast", .caption = "One self-contained binary for any server" },
+    .{ .id = "wasi", .group = "EDGE", .label = "wasm32-wasi", .command = "zig build", .flag = "-Dtarget=wasm32-wasi", .caption = "A WASI module for edge runtimes" },
+    .{ .id = "static", .group = "STATIC", .label = "static html", .command = "zx build", .flag = "--static", .caption = "Pre-rendered pages for any static host" },
 };
 
 pub const memory = struct {

@@ -40,6 +40,8 @@ pub const Settings = struct {
     presentation: bool = false,
     hide_nav: bool = true,
     camera: bool = false,
+    // A camera's `deviceId`; empty for the browser's default.
+    camera_device: []const u8 = "",
     camera_width: u32 = 360,
     camera_layout: CameraLayout = .terminal,
     camera_pane_width: u32 = 320,
@@ -51,6 +53,7 @@ pub const Settings = struct {
     zoom_smoothness: ZoomSmoothness = .smooth,
     // Seconds without input before the camera fills the frame; 0 never.
     talk_after_s: u32 = 0,
+    talk_shape: TalkShape = .square,
     camera_float: CameraFloat = .zoomed,
     float_corner: FloatCorner = .br,
     float_size: FloatSize = .medium,
@@ -77,6 +80,8 @@ pub const FloatCorner = enum { br, bl, tr, tl };
 pub const FloatSize = enum { small, medium, large };
 // `same` keeps the camera's own shape.
 pub const FloatShape = enum { same, square, rounded, round, circle };
+// The talking view: full frame, or inset with rounded corners. A circle can't fill a frame.
+pub const TalkShape = enum { square, rounded, round };
 
 // Recording and presenting resolution: 1080p, 1440p or 4K.
 pub const OutputQuality = enum { hd, qhd, uhd };

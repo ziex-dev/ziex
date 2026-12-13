@@ -88,7 +88,6 @@ html {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     border-top: 1px solid var(--line);
     border-left: 1px solid var(--line);
-    background: radial-gradient(ellipse at 40% 45%, #ffffff0d, transparent 65%);
 }
 
 .deck-grid::before,
@@ -118,7 +117,7 @@ html {
 }
 
 .deck-grid-cell:hover {
-    background: linear-gradient(135deg, #ffffff0a, #ffffff03);
+    background: #ffffff08;
 }
 
 .deck-grid-icon {
@@ -232,6 +231,15 @@ html {
 }
 
 /* Roadmap */
+
+.deck-subheading {
+    color: var(--zx-text-muted);
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin: 2.5rem 0 1rem;
+}
 
 .deck-roadmap {
     list-style: none;
@@ -354,9 +362,53 @@ html {
     padding: .4rem .75rem;
 }
 
+.deck-thanks {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+    gap: 3rem;
+    align-items: start;
+}
+
+@media (max-width: 1100px) {
+    .deck-thanks { grid-template-columns: 1fr; }
+}
+
+.deck-contributors h3 {
+    color: var(--zx-text-muted);
+    font-size: .85rem;
+    font-weight: 600;
+    letter-spacing: .03em;
+    margin: 0 0 .75rem;
+}
+
+.deck-avatars {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: 0;
+    padding: 0;
+}
+
+.deck-avatars a {
+    display: block;
+    transition: transform .15s;
+}
+
+.deck-avatars a:hover {
+    transform: translateY(-2px);
+}
+
+.deck-avatars img {
+    display: block;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid #ffffff20;
+}
+
 /* Recorded talk: show every install command at once instead of tabs. */
-.deck-start .hero-install .install-box-header,
-.deck-start .hero-install #content-manual {
+.deck-start .hero-install .install-box-header {
     display: none;
 }
 
@@ -380,6 +432,7 @@ html {
 .deck-start #content-unix::before { content: "Linux / macOS"; }
 .deck-start #content-windows::before { content: "Windows"; }
 .deck-start #content-node::before { content: "Node.js"; }
+.deck-start #content-manual::before { content: "Manual"; }
 
 /* HUD */
 
@@ -465,4 +518,11 @@ html {
 .deck--clean .deck-hud,
 .deck--clean .deck-progress {
     display: none;
+}
+
+/* Animations play once; Space replays the current slide (deck.zig). */
+.slide *,
+.slide *::before,
+.slide *::after {
+    animation-iteration-count: 1 !important;
 }

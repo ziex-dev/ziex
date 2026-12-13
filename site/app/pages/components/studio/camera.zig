@@ -31,6 +31,19 @@ var background_len: usize = 0;
 
 /// Told when the camera can't be opened.
 pub var on_error: ?*const fn () void = null;
+/// Told when the list of cameras changes.
+pub var on_devices: ?*const fn () void = null;
+
+pub const Device = struct { id: []const u8, label: []const u8 };
+var device_list: std.ArrayList(Device) = .empty;
+// The camera to use; empty for the browser's default.
+var device_buf: [256]u8 = undefined;
+var device_len: usize = 0;
+// The device changed while a request was out: ask again once it's back.
+var restart = false;
+var watching = false;
+// The chosen camera couldn't be opened, so the default is used until another is chosen.
+var device_failed = false;
 
 /// Streams the camera into `host`, as `shape`, with Ziggy at `place`.
 pub fn show(host: web.Element, shape: Shape, place: ZiggyPlace) void {
@@ -72,17 +85,28 @@ pub fn show(host: web.Element, shape: Shape, place: ZiggyPlace) void {
     }
 
     if (stream != null or pending) return;
+    request();
+}
+
+fn request() void {
     pending = true;
     pending_gen = gen;
-    const win = web.window();
-    defer win.deinit();
-    const nav = win.navigator();
-    defer nav.deinit();
-    const devices = nav.mediaDevices();
-    defer devices.deinit();
-    const p = devices.getUserMedia(.{ .video = .{ .width = .{ .ideal = 1280 }, .height = .{ .ideal = 720 } }, .audio = false });
+    const md = mediaDevices();
+    defer md.deinit();
+    const size = .{ .width = .{ .ideal = 1280 }, .height = .{ .ideal = 720 } };
+    const p = if (device_len > 0 and !device_failed)
+        md.getUserMedia(.{ .video = .{ .deviceId = .{ .exact = device_buf[0..device_len] }, .width = size.width, .height = size.height }, .audio = false })
+    else
+        md.getUserMedia(.{ .video = size, .audio = false });
     defer p.deinit();
     p.then(.fromFn(onStream, .{ .once = true }), .fromFn(onStreamError, .{ .once = true }));
+}
+
+fn mediaDevices() web.MediaDevices {
+    const win = web.window();
+    const nav = win.navigator();
+    defer nav.deinit();
+    return nav.mediaDevices();
 }
 
 fn onStream(args: []const js.Value) void {
@@ -90,13 +114,29 @@ fn onStream(args: []const js.Value) void {
     if (args.len == 0) return;
     const s: web.MediaStream = .{ .h = args[0].dup() };
     if (pending_gen != gen) return stopStream(s);
+    if (restart) {
+        restart = false;
+        stopStream(s);
+        return request();
+    }
     stream = s;
     if (video) |v| v.setSrcObject(s);
+    // Labels are only given once the camera is allowed.
+    listDevices();
 }
 
 fn onStreamError(_: []const js.Value) void {
     pending = false;
     if (pending_gen != gen) return;
+    if (restart) {
+        restart = false;
+        return request();
+    }
+    // The chosen camera is gone: back to the default.
+    if (device_len > 0 and !device_failed) {
+        device_failed = true;
+        return request();
+    }
     if (on_error) |f| f();
 }
 
@@ -121,6 +161,75 @@ pub fn hide() void {
     shown_shape = null;
     if (video) |v| v.setSrcObject(null);
     if (stage) |s| s.remove();
+}
+
+/// Uses the camera with this id (from `devices`), or the default for "".
+pub fn setDevice(id: []const u8) void {
+    if (std.mem.eql(u8, id, device_buf[0..device_len]) or id.len > device_buf.len) return;
+    @memcpy(device_buf[0..id.len], id);
+    device_len = id.len;
+    device_failed = false;
+    if (pending) {
+        restart = true;
+    } else if (stream) |s| {
+        stopStream(s);
+        stream = null;
+        request();
+    }
+}
+
+/// The cameras found so far; unlabeled until one is allowed.
+pub fn devices() []const Device {
+    return device_list.items;
+}
+
+/// Looks for cameras now and whenever one is plugged in or out.
+pub fn listDevices() void {
+    const md = mediaDevices();
+    defer md.deinit();
+    if (!watching) {
+        watching = true;
+        md.addEventListener("devicechange", .fromFn(onDeviceChange, .{}), null);
+    }
+    const p = md.enumerateDevices();
+    defer p.deinit();
+    p.then(.fromFn(onDevices, .{ .once = true }), .fromFn(onDevicesError, .{ .once = true }));
+}
+
+fn onDeviceChange(_: []const js.Value) void {
+    listDevices();
+}
+
+fn onDevicesError(_: []const js.Value) void {}
+
+fn onDevices(args: []const js.Value) void {
+    if (args.len == 0) return;
+    for (device_list.items) |d| {
+        gpa.free(d.id);
+        gpa.free(d.label);
+    }
+    device_list.clearRetainingCapacity();
+    const list: js.Object = .{ .value = args[0] };
+    const n = list.get(u32, "length") catch 0;
+    for (0..n) |i| {
+        const info: js.Object = .{ .value = list.value.at(i) };
+        defer info.deinit();
+        const kind = info.getAlloc(js.String, gpa, "kind") catch continue;
+        defer gpa.free(kind);
+        if (!std.mem.eql(u8, kind, "videoinput")) continue;
+        const id = info.getAlloc(js.String, gpa, "deviceId") catch continue;
+        // Without permission, ids are blank and there's nothing to choose.
+        if (id.len == 0) {
+            gpa.free(id);
+            continue;
+        }
+        const label = info.getAlloc(js.String, gpa, "label") catch "";
+        device_list.append(gpa, .{ .id = id, .label = label }) catch {
+            gpa.free(id);
+            gpa.free(label);
+        };
+    }
+    if (on_devices) |f| f();
 }
 
 pub fn react(mood: ziggy.Mood, detail: []const u8) void {

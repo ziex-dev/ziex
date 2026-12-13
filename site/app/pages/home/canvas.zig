@@ -4,18 +4,54 @@
 const std = @import("std");
 const zx = @import("zx");
 const data = @import("data.zig");
+const logos = @import("logos.zig");
 
 const web = zx.client.web;
 const js = zx.client.js;
 pub const C = web.CanvasRenderingContext2D;
 pub const pi = std.math.pi;
 
+// The site's theme (home.css): primary, secondary, accent and its grays.
 pub const GREEN = "#4ade80";
 pub const green_light = "#86efac";
-pub const CYAN = "#7dd3fc";
-pub const AMBER = "#fbbf24";
-pub const ROSE = "#fb7185";
-pub const VIOLET = "#c4b5fd";
+pub const ORANGE = "#ff6b35";
+pub const YELLOW = "#ffd23f";
+pub const RED = "#ff5f57";
+pub const SILVER = "#b0b8c1";
+
+// Brand colors for what a scene shows: Zig/native, WebAssembly, HTML.
+pub const ZIG = "#f7a41d";
+pub const WASM = "#8070f5"; // #654ff0, lifted for contrast on dark
+pub const HTML = "#e34f26";
+
+// HTTP methods, as API docs (Swagger UI) color them.
+pub const HTTP = struct {
+    pub const get = "#61affe";
+    pub const post = "#49cc90";
+    pub const put = "#fca130";
+    pub const patch = "#50e3c2";
+    pub const delete = "#f93e3e";
+};
+
+// Code colors, matching .code-example in home.css.
+pub const SYN = struct {
+    pub const comment = "#7a9aa8";
+    pub const string = "#c3e88d";
+    pub const builtin = "#82aaff";
+    pub const tag = "#f07178";
+    pub const punct = "#89ddff";
+    pub const keyword = "#c792ea";
+    pub const property = "#f78c6c";
+    pub const number = "#f78c6c";
+    pub const type_name = "#ffcb6b";
+};
+
+// ANSI colors used by `zx dev` (src/tui/Colors.zig).
+pub const TERM = struct {
+    pub const cyan = "#7dd3fc";
+    pub const purple = "#c4b5fd";
+    pub const yellow = "#fbbf24";
+};
 pub const WHITE = "#ffffff";
 pub const TEXT = "rgba(255, 255, 255, 0.86)";
 pub const MUTED = "rgba(255, 255, 255, 0.55)";
@@ -108,8 +144,8 @@ pub fn panel(c: C, x: f64, y: f64, w: f64, h: f64, o: PanelOpts) void {
     c.stroke();
 }
 
-pub fn windowChrome(c: C, x: f64, y: f64, w: f64, h: f64, title: []const u8, o: struct { glow: ?[]const u8 = null, stroke: []const u8 = LINE }) void {
-    panel(c, x, y, w, h, .{ .r = 10, .glow = o.glow, .stroke = o.stroke });
+pub fn windowChrome(c: C, x: f64, y: f64, w: f64, h: f64, title: []const u8, o: struct { stroke: []const u8 = LINE }) void {
+    panel(c, x, y, w, h, .{ .r = 10, .stroke = o.stroke });
     c.setStrokeStyle(LINE);
     c.beginPath();
     c.moveTo(x, y + 26.5);
@@ -155,16 +191,8 @@ pub fn pill(c: C, s: []const u8, x: f64, y: f64, color: []const u8, o: PillOpts)
     return w;
 }
 
-pub fn glowDot(c: C, x: f64, y: f64, color: []const u8, r: f64) void {
+pub fn dot(c: C, x: f64, y: f64, color: []const u8, r: f64) void {
     c.save();
-    const g = c.createRadialGradient(x, y, 0, x, y, r * 5);
-    defer g.deinit();
-    g.addColorStop(0, withAlpha(color, 0.45));
-    g.addColorStop(1, withAlpha(color, 0));
-    c.setFillStyle(g);
-    c.beginPath();
-    c.arc(x, y, r * 5, 0, pi * 2, null);
-    c.fill(null);
     c.setFillStyle(color);
     c.beginPath();
     c.arc(x, y, r, 0, pi * 2, null);
@@ -228,48 +256,49 @@ const keywords = [_][]const u8{ "pub", "fn", "const", "var", "return", "try", "d
 fn token(src: []const u8, i: usize) ?struct { len: usize, color: []const u8 } {
     const rest = src[i..];
     const word_before = i > 0 and isWord(src[i - 1]);
-    if (std.mem.startsWith(u8, rest, "//")) return .{ .len = rest.len, .color = FAINT };
+    if (std.mem.startsWith(u8, rest, "//")) return .{ .len = rest.len, .color = SYN.comment };
     if (rest[0] == '"') {
         var j: usize = 1;
         while (j < rest.len) : (j += 1) {
             if (rest[j] == '\\') {
                 j += 1;
-            } else if (rest[j] == '"') return .{ .len = j + 1, .color = green_light };
+            } else if (rest[j] == '"') return .{ .len = j + 1, .color = SYN.string };
         }
     }
     if (rest[0] == '@' and rest.len > 1 and (std.ascii.isAlphabetic(rest[1]) or rest[1] == '_')) {
         var j: usize = 1;
         while (j < rest.len and (std.ascii.isAlphabetic(rest[j]) or rest[j] == '_')) j += 1;
-        return .{ .len = j, .color = AMBER };
+        return .{ .len = j, .color = SYN.builtin };
     }
     if (rest[0] == '<') {
-        var j: usize = 1;
-        if (j < rest.len and rest[j] == '/') j += 1;
-        if (j < rest.len and std.ascii.isAlphabetic(rest[j])) {
-            j += 1;
-            while (j < rest.len and (isWord(rest[j]) or rest[j] == '.')) j += 1;
-            return .{ .len = j, .color = CYAN };
-        }
+        const j: usize = if (rest.len > 1 and rest[1] == '/') 2 else 1;
+        if (j < rest.len and std.ascii.isAlphabetic(rest[j])) return .{ .len = j, .color = SYN.punct };
     }
-    if (std.mem.startsWith(u8, rest, "/>")) return .{ .len = 2, .color = CYAN };
-    if (rest[0] == '>') return .{ .len = 1, .color = CYAN };
+    // Tag name right after `<` or `</`.
+    if (std.ascii.isAlphabetic(rest[0]) and i > 0 and (src[i - 1] == '<' or (src[i - 1] == '/' and i > 1 and src[i - 2] == '<'))) {
+        var j: usize = 1;
+        while (j < rest.len and (isWord(rest[j]) or rest[j] == '.')) j += 1;
+        return .{ .len = j, .color = SYN.tag };
+    }
+    if (std.mem.startsWith(u8, rest, "/>")) return .{ .len = 2, .color = SYN.punct };
+    if (rest[0] == '>') return .{ .len = 1, .color = SYN.punct };
     if (!word_before) for (keywords) |kw| {
-        if (std.mem.startsWith(u8, rest, kw) and (rest.len == kw.len or !isWord(rest[kw.len]))) return .{ .len = kw.len, .color = ROSE };
+        if (std.mem.startsWith(u8, rest, kw) and (rest.len == kw.len or !isWord(rest[kw.len]))) return .{ .len = kw.len, .color = SYN.keyword };
     };
     if (rest[0] == '.') {
         var j: usize = 1;
         while (j < rest.len and (std.ascii.isLower(rest[j]) or rest[j] == '_')) j += 1;
-        if (j > 1 and (j == rest.len or !isWord(rest[j]))) return .{ .len = j, .color = VIOLET };
+        if (j > 1 and (j == rest.len or !isWord(rest[j]))) return .{ .len = j, .color = SYN.property };
     }
     if (!word_before and std.ascii.isDigit(rest[0])) {
         var j: usize = 1;
         while (j < rest.len and std.ascii.isDigit(rest[j])) j += 1;
-        if (j == rest.len or !isWord(rest[j])) return .{ .len = j, .color = AMBER };
+        if (j == rest.len or !isWord(rest[j])) return .{ .len = j, .color = SYN.number };
     }
     if (std.ascii.isUpper(rest[0])) {
         var j: usize = 1;
         while (j < rest.len and isWord(rest[j])) j += 1;
-        return .{ .len = j, .color = GREEN };
+        return .{ .len = j, .color = SYN.type_name };
     }
     return null;
 }
@@ -302,6 +331,7 @@ pub fn codeLine(c: C, src: []const u8, x: f64, y: f64, o: struct { size: f64 = 1
 }
 
 fn backdrop(c: C, w: f64, h: f64, accent: []const u8) void {
+    _ = accent;
     c.clearRect(0, 0, w, h);
     const gap: f64 = 22.0;
     c.setFillStyle("rgba(255, 255, 255, 0.055)");
@@ -310,18 +340,6 @@ fn backdrop(c: C, w: f64, h: f64, accent: []const u8) void {
         var x = @rem(w, gap) / 2;
         while (x < w) : (x += gap) c.fillRect(x, y, 1, 1);
     }
-    const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, @max(w, h) * 0.6);
-    defer g.deinit();
-    g.addColorStop(0, withAlpha(accent, 0.07));
-    g.addColorStop(1, withAlpha(accent, 0));
-    c.setFillStyle(g);
-    c.fillRect(0, 0, w, h);
-    const v = c.createRadialGradient(w / 2, h / 2, @min(w, h) * 0.35, w / 2, h / 2, @max(w, h) * 0.75);
-    defer v.deinit();
-    v.addColorStop(0, "rgba(10, 10, 10, 0)");
-    v.addColorStop(1, "rgba(10, 10, 10, 0.85)");
-    c.setFillStyle(v);
-    c.fillRect(0, 0, w, h);
 }
 
 fn formatCount(v: f64) []const u8 {
@@ -369,42 +387,9 @@ fn drawPerformance(c: C, t: f64) void {
         c.setFillStyle("rgba(255,255,255,0.04)");
         c.fill(null);
 
-        c.save();
-        const g = c.createLinearGradient(track_x, 0, track_x + bw, 0);
-        defer g.deinit();
-        if (bar.self) {
-            g.addColorStop(0, "#16a34a");
-            g.addColorStop(1, green_light);
-            c.setFillStyle(g);
-            c.setShadowColor(withAlpha(GREEN, 0.5));
-            c.setShadowBlur(18);
-        } else {
-            g.addColorStop(0, "rgba(255,255,255,0.12)");
-            g.addColorStop(1, "rgba(255,255,255,0.3)");
-            c.setFillStyle(g);
-        }
+        c.setFillStyle(if (bar.self) GREEN else "rgba(255,255,255,0.22)");
         rr(c, track_x, y + 4, bw, 14, 7);
         c.fill(null);
-        c.restore();
-
-        if (bar.self and p >= 1) {
-            // Periodic shimmer across the leading bar.
-            const sp = @rem(t - 1.2, 2.6) / 1.1;
-            if (sp > 0 and sp < 1) {
-                c.save();
-                rr(c, track_x, y + 4, bw, 14, 7);
-                c.clip(null);
-                const sx = track_x + sp * (bw + 80) - 40;
-                const sg = c.createLinearGradient(sx - 40, 0, sx + 40, 0);
-                defer sg.deinit();
-                sg.addColorStop(0, "rgba(255,255,255,0)");
-                sg.addColorStop(0.5, "rgba(255,255,255,0.45)");
-                sg.addColorStop(1, "rgba(255,255,255,0)");
-                c.setFillStyle(sg);
-                c.fillRect(sx - 40, y + 4, 80, 14);
-                c.restore();
-            }
-        }
 
         const shown = if (p >= 1) bar.display else formatCount(bar.value * p);
         text(c, shown, W, y + 15, .{
@@ -546,14 +531,14 @@ fn drawRouting(c: C, t: f64) void {
         text(c, "{", cx, cy + 16, .{ .font = "12px " ++ MONO, .color = MUTED });
         text(c, "\"status\": \"ok\"", cx + 14, cy + 36, .{ .font = "12px " ++ MONO, .color = green_light });
         text(c, "}", cx, cy + 56, .{ .font = "12px " ++ MONO, .color = MUTED });
-        _ = pill(c, "application/json", cx, cy + 84, CYAN, .{});
+        _ = pill(c, "application/json", cx, cy + 84, SILVER, .{});
     } else if (std.mem.eql(u8, kind, "error")) {
         rr(c, cx, cy, cw, 54, 6);
-        c.setFillStyle(withAlpha(ROSE, 0.08));
+        c.setFillStyle(withAlpha(RED, 0.08));
         c.fill(null);
-        c.setStrokeStyle(withAlpha(ROSE, 0.35));
+        c.setStrokeStyle(withAlpha(RED, 0.35));
         c.stroke();
-        text(c, "Something went wrong", cx + 12, cy + 22, .{ .font = "600 12px " ++ SANS, .color = ROSE });
+        text(c, "Something went wrong", cx + 12, cy + 22, .{ .font = "600 12px " ++ SANS, .color = RED });
         text(c, "error.OutOfMemory", cx + 12, cy + 40, .{ .font = "11px " ++ MONO, .color = MUTED });
         c.setFillStyle("rgba(255,255,255,0.06)");
         c.fillRect(cx, cy + 70, cw * 0.7, 8);
@@ -582,15 +567,16 @@ fn drawRouting(c: C, t: f64) void {
     const pp = easeInOut(progress(local, 0.1, 0.8));
     if (pp > 0 and pp < 1) {
         const pt = bezierPoint(from, to, pp);
-        glowDot(c, pt.x, pt.y, GREEN, 2.5);
+        dot(c, pt.x, pt.y, GREEN, 2.5);
     }
 }
 
 fn methodColor(m: []const u8) []const u8 {
-    if (std.mem.eql(u8, m, "POST")) return CYAN;
-    if (std.mem.eql(u8, m, "PUT") or std.mem.eql(u8, m, "PATCH")) return AMBER;
-    if (std.mem.eql(u8, m, "DELETE")) return ROSE;
-    return GREEN;
+    if (std.mem.eql(u8, m, "POST")) return HTTP.post;
+    if (std.mem.eql(u8, m, "PUT")) return HTTP.put;
+    if (std.mem.eql(u8, m, "PATCH")) return HTTP.patch;
+    if (std.mem.eql(u8, m, "DELETE")) return HTTP.delete;
+    return HTTP.get;
 }
 
 fn drawApiRoutes(c: C, t: f64) void {
@@ -630,7 +616,7 @@ fn drawApiRoutes(c: C, t: f64) void {
         c.setFont("12px " ++ MONO);
         var x: f64 = 22;
         const parts = [_]struct { []const u8, []const u8 }{
-            .{ "pub fn ", if (on) ROSE else withAlpha(ROSE, 0.4) },
+            .{ "pub fn ", if (on) SYN.keyword else withAlpha(SYN.keyword, 0.4) },
             .{ m.method, if (on) mc else withAlpha(mc, 0.45) },
             .{ data.api.signature, if (on) TEXT else FAINT },
         };
@@ -645,17 +631,17 @@ fn drawApiRoutes(c: C, t: f64) void {
     const mid_x = W / 2;
     line(c, .{ .x = mid_x, .y = 44 }, .{ .x = mid_x, .y = fy }, line_strong, .{});
     const req_p = progress(local, 0.05, 0.35);
-    if (req_p > 0 and req_p < 1) glowDot(c, mid_x, 44 + req_p * (fy - 44), color, 2.5);
+    if (req_p > 0 and req_p < 1) dot(c, mid_x, 44 + req_p * (fy - 44), color, 2.5);
 
     const ry = fy + fh + 34;
     line(c, .{ .x = mid_x, .y = fy + fh }, .{ .x = mid_x, .y = ry }, line_strong, .{});
     const res_p = progress(local, 0.8, 0.35);
-    if (res_p > 0 and res_p < 1) glowDot(c, mid_x, fy + fh + res_p * 34, GREEN, 2.5);
+    if (res_p > 0 and res_p < 1) dot(c, mid_x, fy + fh + res_p * 34, GREEN, 2.5);
 
     // Response.
     panel(c, 0, ry, W, 50, .{});
     c.setGlobalAlpha(easeOut(progress(local, 1.1, 0.3)) * fade);
-    const status_color = if (std.mem.startsWith(u8, req.status, "2")) GREEN else ROSE;
+    const status_color = if (std.mem.startsWith(u8, req.status, "2")) GREEN else RED;
     const sw = pill(c, req.status, 12, ry + 16, status_color, .{ .h = 18 });
     if (req.body.len > 0) {
         const chars: usize = @intFromFloat(@ceil(@as(f64, @floatFromInt(req.body.len)) * progress(local, 1.25, 0.6)));
@@ -676,8 +662,6 @@ fn node(c: C, label: []const u8, cx: f64, cy: f64, on: bool, color: []const u8, 
         .r = 8,
         .fill = if (on) withAlpha(color, 0.12) else surface_raised,
         .stroke = if (on) withAlpha(color, 0.75) else LINE,
-        .glow = if (on) withAlpha(color, 0.45) else null,
-        .glow_blur = 20,
     });
     text(c, label, cx, cy + 4, .{ .font = font, .color = if (on) color else MUTED, .alignment = .center });
     return w;
@@ -739,7 +723,7 @@ fn drawControlFlow(c: C, t: f64) void {
         c.save();
         c.translate(cx, dy);
         c.rotate(pi / 4.0);
-        panel(c, -22, -22, 44, 44, .{ .r = 6, .fill = withAlpha(GREEN, 0.1), .stroke = withAlpha(GREEN, 0.7), .glow = withAlpha(GREEN, 0.35) });
+        panel(c, -22, -22, 44, 44, .{ .r = 6, .fill = withAlpha(GREEN, 0.1), .stroke = withAlpha(GREEN, 0.7) });
         c.restore();
         text(c, "if", cx, dy + 4, .{ .font = "600 12px " ++ MONO, .color = GREEN, .alignment = .center });
 
@@ -765,8 +749,6 @@ fn drawControlFlow(c: C, t: f64) void {
         c.save();
         c.setStrokeStyle(withAlpha(GREEN, 0.75));
         c.setLineWidth(1.5);
-        c.setShadowColor(withAlpha(GREEN, 0.4));
-        c.setShadowBlur(14);
         const spin = t * 2.4;
         c.beginPath();
         c.arc(cx, ly, r, spin, spin + pi * 1.6, null);
@@ -847,7 +829,6 @@ fn drawHybrid(c: C, t: f64) void {
     const server_on = beat == 0;
     panel(c, sx, sy, sw, sh, .{
         .stroke = if (server_on) withAlpha(GREEN, 0.6) else LINE,
-        .glow = if (server_on) withAlpha(GREEN, 0.25) else null,
     });
     text(c, "SERVER", sx + 14, sy + 22, .{ .font = "600 9.5px " ++ MONO, .color = if (server_on) GREEN else FAINT });
     for (0..3) |i| {
@@ -877,7 +858,7 @@ fn drawHybrid(c: C, t: f64) void {
     const by: f64 = 30.0;
     const bw = W - bx;
     const bh: f64 = 230.0;
-    windowChrome(c, bx, by, bw, bh, "localhost:3000", .{ .stroke = if (beat >= 1) withAlpha(CYAN, 0.45) else line_strong });
+    windowChrome(c, bx, by, bw, bh, "localhost:3000", .{ .stroke = if (beat >= 1) withAlpha(WASM, 0.45) else line_strong });
 
     // Wire between server and browser.
     const wy = sy + sh / 2;
@@ -886,14 +867,12 @@ fn drawHybrid(c: C, t: f64) void {
         const p = easeInOut(progress(local, 0.9, 0.9));
         if (p > 0 and p < 1) {
             c.save();
-            c.setShadowColor(withAlpha(GREEN, 0.6));
-            c.setShadowBlur(14);
-            _ = pill(c, "HTML", sx + sw + p * (bx - sx - sw), wy - 9, GREEN, .{ .filled = true, .center = true });
+            _ = pill(c, "HTML", sx + sw + p * (bx - sx - sw), wy - 9, HTML, .{ .center = true });
             c.restore();
         }
     } else if (beat == 1) {
         const p = easeInOut(progress(local, 0.1, 0.7));
-        if (p > 0 and p < 1) _ = pill(c, "wasm", sx + sw + p * (bx - sx - sw), wy - 9, CYAN, .{ .center = true });
+        if (p > 0 and p < 1) _ = pill(c, "wasm", sx + sw + p * (bx - sx - sw), wy - 9, WASM, .{ .center = true });
     }
 
     // Page content.
@@ -916,15 +895,11 @@ fn drawHybrid(c: C, t: f64) void {
     rr(c, ix, iy, iw, ih, 8);
     c.save();
     c.setLineDash(if (island_on) &[_]f64{} else &[_]f64{ 4, 4 });
-    c.setStrokeStyle(if (island_on) withAlpha(CYAN, 0.35 + 0.4 * hydrate_p) else line_strong);
+    c.setStrokeStyle(if (island_on) withAlpha(WASM, 0.35 + 0.4 * hydrate_p) else line_strong);
     c.setLineWidth(if (island_on) 1.25 else 1);
-    if (island_on) {
-        c.setShadowColor(withAlpha(CYAN, 0.4 * hydrate_p));
-        c.setShadowBlur(18);
-    }
     c.stroke();
     c.restore();
-    c.setFillStyle(withAlpha(CYAN, 0.05 * hydrate_p));
+    c.setFillStyle(withAlpha(WASM, 0.05 * hydrate_p));
     c.fill(null);
     if (beat == 1) {
         const rp = progress(local, 0.8, 1.2);
@@ -932,7 +907,7 @@ fn drawHybrid(c: C, t: f64) void {
             c.save();
             rr(c, ix, iy, iw, ih, 8);
             c.clip(null);
-            c.setStrokeStyle(withAlpha(CYAN, 0.5 * (1 - rp)));
+            c.setStrokeStyle(withAlpha(WASM, 0.5 * (1 - rp)));
             c.setLineWidth(2);
             c.beginPath();
             c.arc(ix + iw / 2, iy + ih / 2, rp * iw * 0.6, 0, pi * 2, null);
@@ -942,7 +917,7 @@ fn drawHybrid(c: C, t: f64) void {
     }
     text(c, if (island_on) "client" else "static", ix + iw - 10, iy + 16, .{
         .font = "10px " ++ MONO,
-        .color = if (island_on) CYAN else FAINT,
+        .color = if (island_on) WASM else FAINT,
         .alignment = .right,
     });
 
@@ -956,13 +931,13 @@ fn drawHybrid(c: C, t: f64) void {
     const pressed = beat == 2 and local > 0.6 and @rem(local - 0.6, 0.6) < 0.12;
     const press: f64 = if (pressed) 1 else 0;
     rr(c, btn_x, btn_y + press, btn_w, 30, 7);
-    c.setFillStyle(if (island_on) withAlpha(CYAN, if (pressed) 0.3 else 0.18) else "rgba(255,255,255,0.06)");
+    c.setFillStyle(if (island_on) withAlpha(WASM, if (pressed) 0.3 else 0.18) else "rgba(255,255,255,0.06)");
     c.fill(null);
-    c.setStrokeStyle(if (island_on) withAlpha(CYAN, 0.6) else LINE);
+    c.setStrokeStyle(if (island_on) withAlpha(WASM, 0.6) else LINE);
     c.stroke();
     text(c, btn_label, btn_x + btn_w / 2, btn_y + 20 + press, .{
         .font = "600 12px " ++ SANS,
-        .color = if (island_on) CYAN else MUTED,
+        .color = if (island_on) WASM else MUTED,
         .alignment = .center,
     });
     c.setGlobalAlpha(1);
@@ -995,7 +970,7 @@ fn drawHybrid(c: C, t: f64) void {
     c.setFont("11.5px " ++ MONO);
     const hw = measure(c, hy.hint) + 28;
     const hint_on = beat >= 1;
-    panel(c, (W - hw) / 2, 282, hw, 30, .{ .r = 7, .stroke = if (hint_on) withAlpha(CYAN, 0.4) else LINE });
+    panel(c, (W - hw) / 2, 282, hw, 30, .{ .r = 7, .stroke = if (hint_on) withAlpha(WASM, 0.4) else LINE });
     c.setGlobalAlpha(if (hint_on) 1 else 0.5);
     _ = codeLine(c, hy.hint, (W - hw) / 2 + 14, 301, .{ .size = 11.5 });
     c.setGlobalAlpha(beatAlpha(local, BEAT, 0.3));
@@ -1073,7 +1048,7 @@ fn drawTooling(c: C, t: f64) void {
                     c.fill(null);
                 }
                 rr(c, px + 10, iy + 6, 10, 10, 2);
-                c.setFillStyle(withAlpha(if (std.mem.startsWith(u8, it, "@")) AMBER else CYAN, 0.25));
+                c.setFillStyle(withAlpha(if (std.mem.startsWith(u8, it, "@")) TERM.yellow else TERM.cyan, 0.25));
                 c.fill(null);
                 text(c, it, px + 28, iy + 15, .{ .font = "11.5px " ++ MONO, .color = if (j == sel) WHITE else MUTED });
                 if (j == sel) text(c, "attr", px + 168, iy + 15, .{ .font = "10px " ++ MONO, .color = FAINT, .alignment = .right });
@@ -1099,23 +1074,22 @@ fn drawTooling(c: C, t: f64) void {
     if (local > rebuild_at and local <= restart_at) {
         const frames = [_][]const u8{ "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" };
         const f = frames[floorUsize(t * 12) % frames.len];
-        segs(c, 14, row(ty, 2), &.{ .{ .s = fmt("{s} ", .{f}), .color = CYAN }, .{ .s = "Rebuilding...", .color = CYAN, .weight = "700" } });
+        segs(c, 14, row(ty, 2), &.{ .{ .s = fmt("{s} ", .{f}), .color = TERM.cyan }, .{ .s = "Rebuilding...", .color = TERM.cyan, .weight = "700" } });
     } else if (local > restart_at) {
         c.setGlobalAlpha(easeOut(progress(local, restart_at, 0.2)));
-        segs(c, 14, row(ty, 2), &.{ .{ .s = "╭─", .color = FAINT }, .{ .s = "[", .color = FAINT }, .{ .s = "App Logs", .color = VIOLET }, .{ .s = "]", .color = FAINT }, .{ .s = " ↻ " ++ tl.restart_time, .color = FAINT } });
+        segs(c, 14, row(ty, 2), &.{ .{ .s = "╭─", .color = FAINT }, .{ .s = "[", .color = FAINT }, .{ .s = "App Logs", .color = TERM.purple }, .{ .s = "]", .color = FAINT }, .{ .s = " ↻ " ++ tl.restart_time, .color = FAINT } });
         segs(c, 14, row(ty, 3), &banner);
         c.setGlobalAlpha(1);
     }
 }
 
 fn artifactColor(id: []const u8) []const u8 {
-    if (std.mem.eql(u8, id, "wasi")) return CYAN;
-    if (std.mem.eql(u8, id, "static")) return AMBER;
-    return GREEN;
+    if (std.mem.eql(u8, id, "wasi")) return WASM;
+    if (std.mem.eql(u8, id, "static")) return HTML;
+    return ZIG;
 }
 
 fn drawDeploy(c: C, t: f64) void {
-    const targets = data.deploy;
     const artifacts = data.deploy_artifacts;
     const BEAT: f64 = 2.8;
     const ai = beatIndex(t, BEAT, artifacts.len);
@@ -1128,93 +1102,81 @@ fn drawDeploy(c: C, t: f64) void {
     const src_h: f64 = 56.0;
     const src_y = H / 2 - src_h / 2 - 14;
     const src_color = artifactColor(active.id);
-    panel(c, 0, src_y, src_w, src_h, .{ .stroke = withAlpha(src_color, 0.4), .glow = withAlpha(src_color, 0.15) });
+    panel(c, 0, src_y, src_w, src_h, .{ .stroke = withAlpha(src_color, 0.4) });
     c.setGlobalAlpha(beatAlpha(local, BEAT, 0.2));
     segs(c, 14, src_y + 24, &.{ .{ .s = "$ ", .color = src_color }, .{ .s = active.command, .color = WHITE, .weight = "600" } });
     text(c, active.flag, 14, src_y + 42, .{ .font = "11px " ++ MONO, .color = MUTED });
     c.setGlobalAlpha(1);
 
-    // Artifacts.
+    // Each artifact feeds one card of targets, side by side at the same height.
     const art_x: f64 = 194.0;
     const art_w: f64 = 112.0;
     const art_h: f64 = 40.0;
-    const art_gap: f64 = 22.0;
-    const n_art: f64 = @floatFromInt(artifacts.len);
-    const art_top = H / 2 - 14 - (n_art * art_h + (n_art - 1) * art_gap) / 2;
-    const artY = struct {
-        fn f(top: f64, i: usize) f64 {
-            return top + @as(f64, @floatFromInt(i)) * (40.0 + 22.0);
-        }
-    }.f;
-
-    // Targets.
     const tg_x: f64 = 328.0;
     const tg_w: f64 = 132.0;
-    const tg_h: f64 = 28.0;
-    const tg_gap: f64 = 8.0;
-    const n_tg: f64 = @floatFromInt(targets.len);
-    const tg_top = H / 2 - 14 - (n_tg * tg_h + (n_tg - 1) * tg_gap) / 2;
+    const row_h: f64 = 24.0;
+    const head_h: f64 = 22.0;
+    const card_gap: f64 = 12.0;
+    const cardH = struct {
+        fn f(id: []const u8) f64 {
+            var n: f64 = 0;
+            for (data.deploy) |tg| {
+                if (std.mem.eql(u8, tg.artifact, id)) n += 1;
+            }
+            return 22.0 + n * 24.0 + 6.0;
+        }
+    }.f;
+    var total: f64 = card_gap * @as(f64, @floatFromInt(artifacts.len - 1));
+    for (artifacts) |a| total += cardH(a.id);
 
-    for (artifacts, 0..) |a, i| {
+    var card_y = (H - 14 - total) / 2;
+    for (artifacts) |a| {
         const on = std.mem.eql(u8, a.id, active.id);
         const col = artifactColor(a.id);
+        const ch = cardH(a.id);
+        const mid = card_y + ch / 2;
+        const lit = if (on) easeOut(progress(local, 1.0, 0.3)) else 0;
+
+        // Source to artifact, with a dot travelling along the active one.
         const from: Pt = .{ .x = src_w, .y = src_y + src_h / 2 };
-        const to: Pt = .{ .x = art_x, .y = artY(art_top, i) + art_h / 2 };
+        const to: Pt = .{ .x = art_x, .y = mid };
         curve(c, from, to, if (on) withAlpha(col, 0.7) else LINE, .{ .width = if (on) 1.5 else 1, .dash = if (on) &.{ 4, 4 } else null, .offset = -t * 24 });
         if (on) {
             const p = easeInOut(progress(local, 0, 0.6));
             if (p > 0 and p < 1) {
                 const pt = bezierPoint(from, to, p);
-                glowDot(c, pt.x, pt.y, col, 2.5);
+                dot(c, pt.x, pt.y, col, 2.5);
             }
         }
-    }
 
-    for (targets, 0..) |tg, i| {
-        const fi: f64 = @floatFromInt(i);
-        const y = tg_top + fi * (tg_h + tg_gap);
-        const on = std.mem.eql(u8, tg.artifact, active.id);
-        const col = artifactColor(tg.artifact);
-        const ap: ?usize = for (artifacts, 0..) |a, j| {
-            if (std.mem.eql(u8, a.id, tg.artifact)) break j;
-        } else null;
-        if (ap) |j| {
-            const from: Pt = .{ .x = art_x + art_w, .y = artY(art_top, j) + art_h / 2 };
-            const to: Pt = .{ .x = tg_x, .y = y + tg_h / 2 };
-            curve(c, from, to, if (on) withAlpha(col, 0.6) else "rgba(255,255,255,0.06)", .{ .width = if (on) 1.25 else 1 });
-            if (on) {
-                const p = easeInOut(progress(local, 0.55 + fi * 0.04, 0.7));
-                if (p > 0 and p < 1) {
-                    const pt = bezierPoint(from, to, p);
-                    glowDot(c, pt.x, pt.y, col, 2);
-                }
-            }
+        // Artifact to its card.
+        line(c, .{ .x = art_x + art_w, .y = mid }, .{ .x = tg_x, .y = mid }, if (on) withAlpha(col, 0.6) else "rgba(255,255,255,0.08)", .{ .width = if (on) 1.25 else 1 });
+        if (on) {
+            const p = easeInOut(progress(local, 0.55, 0.45));
+            if (p > 0 and p < 1) dot(c, art_x + art_w + p * (tg_x - art_x - art_w), mid, col, 2);
         }
-        const lit = if (on) easeOut(progress(local, 1.1, 0.3)) else 0;
-        panel(c, tg_x, y, tg_w, tg_h, .{
-            .r = 7,
-            .fill = if (lit > 0) withAlpha(col, 0.08 * lit) else surface_raised,
-            .stroke = if (on) withAlpha(col, 0.25 + 0.4 * lit) else LINE,
-        });
-        c.setFillStyle(if (on) col else "rgba(255,255,255,0.2)");
-        c.beginPath();
-        c.arc(tg_x + 13, y + tg_h / 2, 3, 0, pi * 2, null);
-        c.fill(null);
-        text(c, tg.name, tg_x + 24, y + 18, .{ .font = if (on) "600 12px " ++ SANS else "500 12px " ++ SANS, .color = if (on) WHITE else MUTED });
-    }
 
-    for (artifacts, 0..) |a, i| {
-        const on = std.mem.eql(u8, a.id, active.id);
-        const col = artifactColor(a.id);
-        const y = artY(art_top, i);
-        panel(c, art_x, y, art_w, art_h, .{
+        panel(c, art_x, mid - art_h / 2, art_w, art_h, .{
             .r = 8,
             .fill = if (on) withAlpha(col, 0.1) else surface_raised,
             .stroke = if (on) withAlpha(col, 0.7) else LINE,
-            .glow = if (on) withAlpha(col, 0.35) else null,
-            .glow_blur = 18,
         });
-        text(c, a.label, art_x + art_w / 2, y + 25, .{ .font = "600 12px " ++ MONO, .color = if (on) col else MUTED, .alignment = .center });
+        text(c, a.label, art_x + art_w / 2, mid + 5, .{ .font = "600 12px " ++ MONO, .color = if (on) col else MUTED, .alignment = .center });
+
+        panel(c, tg_x, card_y, tg_w, ch, .{
+            .r = 8,
+            .fill = if (lit > 0) withAlpha(col, 0.06 * lit) else surface_raised,
+            .stroke = if (on) withAlpha(col, 0.25 + 0.4 * lit) else LINE,
+        });
+        text(c, a.group, tg_x + 12, card_y + 15, .{ .font = "600 9.5px " ++ MONO, .color = if (on) withAlpha(col, 0.9) else FAINT });
+        var ry = card_y + head_h;
+        for (data.deploy) |tg| {
+            if (!std.mem.eql(u8, tg.artifact, a.id)) continue;
+            logos.draw(c, tg.logo, if (lit > 0) tg.color else "rgba(255,255,255,0.35)", tg_x + 12, ry + 5, 14);
+            text(c, tg.name, tg_x + 34, ry + 16, .{ .font = if (on) "600 12px " ++ SANS else "500 12px " ++ SANS, .color = if (on) WHITE else MUTED });
+            ry += row_h;
+        }
+        card_y += ch + card_gap;
     }
 
     c.setGlobalAlpha(beatAlpha(local, BEAT, 0.3));
@@ -1254,9 +1216,9 @@ fn drawMemory(c: C, t: f64) void {
         const on = i == active_line;
         if (on) {
             rr(c, 8, y - 15, W - 16, 21, 4);
-            c.setFillStyle(withAlpha(if (freed) ROSE else GREEN, 0.1));
+            c.setFillStyle(withAlpha(if (freed) RED else GREEN, 0.1));
             c.fill(null);
-            c.setFillStyle(if (freed) ROSE else GREEN);
+            c.setFillStyle(if (freed) RED else GREEN);
             c.fillRect(8, y - 11, 2, 13);
         }
         _ = codeLine(c, src, 20, y, .{ .size = 11, .dim = !on });
@@ -1270,7 +1232,7 @@ fn drawMemory(c: C, t: f64) void {
     const inner = W - 12;
     var x: f64 = 6;
     var used: f64 = 0;
-    const colors = [_][]const u8{ GREEN, CYAN, VIOLET, AMBER };
+    const colors = [_][]const u8{ GREEN, ORANGE, SILVER, YELLOW };
     for (allocs, 0..) |a, i| {
         const size: f64 = @floatFromInt(a.size);
         const w = (size / cap) * inner;
@@ -1305,7 +1267,7 @@ fn drawMemory(c: C, t: f64) void {
         if (fp < 1) {
             c.save();
             c.setGlobalAlpha(1 - fp);
-            c.setStrokeStyle(ROSE);
+            c.setStrokeStyle(RED);
             c.setLineWidth(1.5);
             rr(c, 0.5, sy + 0.5, W - 1, sh - 1, 8);
             c.stroke();
@@ -1318,7 +1280,7 @@ fn drawMemory(c: C, t: f64) void {
     text(c, fmt("{d} / {d} B", .{ @round(used), mem.capacity }), 0, my, .{ .font = "12px " ++ MONO, .color = TEXT });
     text(c, if (freed) "response sent, arena reset" else if (allocated > 0) "no hidden allocations" else "request started", W, my, .{
         .font = "12px " ++ SANS,
-        .color = if (freed) ROSE else MUTED,
+        .color = if (freed) RED else MUTED,
         .alignment = .right,
     });
     rr(c, 0, my + 12, W, 4, 2);
@@ -1331,16 +1293,21 @@ fn drawMemory(c: C, t: f64) void {
 
 // --- Driver ---
 
-pub const Scene = struct { id: []const u8, w: f64, h: f64, accent: []const u8 = GREEN, draw: *const fn (C, f64) void };
+// `hold`: last fully drawn moment of one pass, where once mode freezes.
+pub const Scene = struct { id: []const u8, w: f64, h: f64, accent: []const u8 = GREEN, hold: f64 = 0, draw: *const fn (C, f64) void };
+
+fn beats(n: usize, beat: f64, edge: f64) f64 {
+    return @as(f64, @floatFromInt(n)) * beat - edge - 0.05;
+}
 
 const scenes = [_]Scene{
     .{ .id = "performance", .w = 440, .h = 330, .draw = drawPerformance },
     .{ .id = "routing", .w = 440, .h = 340, .draw = drawRouting },
     .{ .id = "api-routes", .w = 420, .h = 300, .draw = drawApiRoutes },
     .{ .id = "control-flow", .w = 440, .h = 340, .draw = drawControlFlow },
-    .{ .id = "hybrid", .w = 460, .h = 345, .accent = CYAN, .draw = drawHybrid },
-    .{ .id = "tooling", .w = 460, .h = 348, .draw = drawTooling },
-    .{ .id = "deploy", .w = 460, .h = 335, .accent = CYAN, .draw = drawDeploy },
+    .{ .id = "hybrid", .w = 460, .h = 345, .accent = WASM, .hold = beats(3, 3.0, 0.3), .draw = drawHybrid },
+    .{ .id = "tooling", .w = 460, .h = 348, .hold = 6.9, .draw = drawTooling },
+    .{ .id = "deploy", .w = 460, .h = 335, .accent = ZIG, .hold = beats(data.deploy_artifacts.len, 2.8, 0.3), .draw = drawDeploy },
     .{ .id = "memory", .w = 440, .h = 310, .draw = drawMemory },
 };
 
@@ -1352,12 +1319,15 @@ const Canvas = struct {
     running: bool = false,
     raf: u32 = 0,
     start: f64 = 0,
+    done: bool = false,
 };
 
 var canvases: [16]Canvas = undefined;
 var count: usize = 0;
 var perf: web.Performance = undefined;
 var reduced = false;
+// Presentation: play each scene once and hold its last frame.
+var once = false;
 // Reduced motion gets a representative still frame instead of t=0.
 var still: f64 = 0;
 
@@ -1397,12 +1367,19 @@ fn tick(cv: *Canvas, args: []const js.Value) void {
         return;
     }
     const ts = if (args.len > 0) args[0].float() catch now() else now();
-    drawOnce(cv, (ts - cv.start) / 1000);
+    const t = (ts - cv.start) / 1000;
+    if (once and cv.scene.hold > 0 and t >= cv.scene.hold) {
+        drawOnce(cv, cv.scene.hold);
+        cv.done = true;
+        cv.running = false;
+        return;
+    }
+    drawOnce(cv, t);
     cv.raf = web.window().requestAnimationFrame(.bind(cv, tick, .{ .once = true }));
 }
 
 fn play(cv: *Canvas) void {
-    if (cv.running or reduced) return;
+    if (cv.running or reduced or cv.done) return;
     cv.running = true;
     cv.start = now();
     cv.raf = web.window().requestAnimationFrame(.bind(cv, tick, .{ .once = true }));
@@ -1416,7 +1393,8 @@ fn pause(cv: *Canvas) void {
 
 fn redrawAll(_: []const js.Value) void {
     for (canvases[0..count]) |*cv| {
-        drawOnce(cv, if (reduced) still else if (cv.start != 0) (now() - cv.start) / 1000 else 0);
+        const t = if (reduced) still else if (cv.done) cv.scene.hold else if (cv.start != 0) (now() - cv.start) / 1000 else 0;
+        drawOnce(cv, t);
     }
 }
 
@@ -1445,10 +1423,21 @@ pub fn setup() void {
     setupScenes(&scenes);
 }
 
-// Home scenes plus page-specific ones (e.g. the presentation).
-pub fn setupWith(comptime extra: []const Scene) void {
+// Home scenes plus page-specific ones (e.g. the presentation), played once.
+pub fn setupOnce(comptime extra: []const Scene) void {
+    once = true;
     const all = comptime scenes ++ extra[0..extra.len].*;
     setupScenes(&all);
+}
+
+// Restart the scenes inside `root` from the beginning.
+pub fn replay(root: web.Element) void {
+    for (canvases[0..count]) |*cv| {
+        if (!root.contains(cv.el.as(web.Node))) continue;
+        pause(cv);
+        cv.done = false;
+        if (cv.visible) play(cv);
+    }
 }
 
 fn setupScenes(all: []const Scene) void {

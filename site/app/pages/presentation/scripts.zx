@@ -3,7 +3,7 @@
 pub fn DeckScripts(allocator: zx.Allocator) zx.Component {
     if (zx.platform.role == .client and !ready) {
         ready = true;
-        canvas.setupWith(&scenes.scenes);
+        canvas.setupOnce(&scenes.scenes);
         ui.setup();
         mascots.setup();
         install_os.setup();

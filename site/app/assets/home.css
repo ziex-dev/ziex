@@ -107,8 +107,7 @@ body {
     z-index: 1;
     pointer-events: none;
     opacity: .9;
-    background: linear-gradient(#0000 50%, #4ade800d 50% 52%, #0000 52%) 0 0 / 100% 8px;
-    animation: 20s linear infinite scanline-move;
+    display: none;
     position: absolute;
     inset: 0;
 }
@@ -153,7 +152,9 @@ body {
     }
 }
 
+/* No blurred glows: flat, in the theme's colors. */
 .hero:before {
+    display: none;
     content: "";
     filter: blur(80px);
     background: radial-gradient(circle, #4ade800d 0%, #0000 70%);
@@ -167,6 +168,7 @@ body {
 }
 
 .hero:after {
+    display: none;
     content: "";
     filter: blur(80px);
     background: radial-gradient(circle, #4ade8008 0%, #0000 70%);
@@ -225,7 +227,6 @@ body {
 }
 
 .hero-mascot img {
-    filter: drop-shadow(0 0 20px #4ade8033);
     z-index: 2;
     -webkit-user-select: none;
     user-select: none;
@@ -238,6 +239,7 @@ body {
 }
 
 .hero-mascot-glow {
+    display: none;
     filter: blur(60px);
     z-index: 1;
     background: radial-gradient(circle, #4ade8066 0%, #0000 70%);
@@ -487,17 +489,8 @@ body {
 }
 
 .hero-title-main {
-    background: linear-gradient(90deg,
-            var(--zx-white) 0%,
-            var(--zx-primary) 25%,
-            var(--zx-white) 50%,
-            var(--zx-primary) 75%,
-            var(--zx-white) 100%);
-    -webkit-text-fill-color: transparent;
+    color: var(--zx-white);
     letter-spacing: -.05em;
-    filter: drop-shadow(0 0 30px #4ade801a);
-    background-size: 200%;
-    -webkit-background-clip: text;
     background-clip: text;
     margin: 0;
     font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
@@ -808,11 +801,10 @@ body {
     background: var(--zx-primary-dark);
     border-color: var(--zx-primary-dark);
     transform: translateY(-2px);
-    box-shadow: 0 0 20px #4ade8066, 0 0 40px #4ade8033;
 }
 
 .btn-primary:after {
-    content: "";
+    content: none;
     background: linear-gradient(90deg, #0000, #fff3, #0000);
     transition: transform .6s;
     position: absolute;
@@ -2250,14 +2242,13 @@ body {
     width: calc(var(--value) * 100%);
     border-radius: inherit;
     box-shadow: none;
-    background: linear-gradient(90deg, #4ade804d, #4ade80);
+    background: #ffffff38;
     transition: width .6s;
     display: block;
 }
 
 .bench-row:first-child .bench-bar-fill {
-    background: linear-gradient(90deg, #4ade8080, #4ade80, #86efac);
-    box-shadow: 0 0 12px #4ade804d;
+    background: var(--zx-primary);
 }
 
 .benchmarks-panel[data-tab="bench-tab-ssr"] .bench-row:last-child .bench-bar {
@@ -2296,12 +2287,11 @@ body {
 }
 
 .benchmarks-panel[data-lower-is-better="true"] .bench-bar-fill {
-    background: linear-gradient(90deg, #4ade80, #4ade804d);
+    background: #ffffff38;
 }
 
 .benchmarks-panel[data-lower-is-better="true"] .bench-row:first-child .bench-bar-fill {
-    background: linear-gradient(90deg, #86efac, #4ade80, #4ade8080);
-    box-shadow: 0 0 12px #4ade804d;
+    background: var(--zx-primary);
 }
 
 .bench-value {

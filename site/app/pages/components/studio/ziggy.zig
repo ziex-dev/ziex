@@ -49,7 +49,7 @@ const lines = struct {
     const failure = [_][]const u8{ "Oops, it didn't build", "Uh oh, check the output", "Hmm, that's not right" };
     const crash = [_][]const u8{ "The server crashed!", "Yikes, it crashed" };
 };
-const confetti_colors = [_][]const u8{ "#f7a41d", "#00d9ff", "#7ee787", "#ff7b72", "#d2a8ff", "#ffffff" };
+const confetti_colors = [_][]const u8{ "#4ade80", "#86efac", "#ff6b35", "#ffd23f", "#ffffff" };
 
 const Layer = struct { el: web.Element, svg: web.Element };
 

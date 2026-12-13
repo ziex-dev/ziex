@@ -471,6 +471,18 @@ fn PresentationSettings(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component 
             </div>
             <div class={if (model.settings.camera) "pg-settings-row" else "pg-settings-row is-disabled"}>
                 <span class="pg-settings-label">
+                    Camera device
+                    <small>Listed once the camera is allowed</small>
+                </span>
+                <select class="pg-settings-select" aria-label="Camera device" disabled={!model.settings.camera} onchange={hooks.bind(onCameraDevice, .{})}>
+                    <option value="" selected={model.settings.camera_device.len == 0}>Default</option>
+                    {for (studio.camera.devices(), 1..) |d, i| (
+                        <option value={d.id} selected={std.mem.eql(u8, d.id, model.settings.camera_device)}>{if (d.label.len > 0) d.label else (allocator.print("Camera {d}", .{i}) catch "Camera")}</option>
+                    )}
+                </select>
+            </div>
+            <div class={if (model.settings.camera) "pg-settings-row" else "pg-settings-row is-disabled"}>
+                <span class="pg-settings-label">
                     Camera shape
                     <small>The video's corners</small>
                 </span>
@@ -566,9 +578,16 @@ fn PresentationSettings(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component 
                     Talking view
                     <small>The camera fills the frame while you only talk</small>
                 </span>
-                <select class="pg-settings-select" aria-label="Talking view" onchange={hooks.bind(onTalkAfter, .{})}>
-                    {for (talk_delays) |d| (<option value={d.s} selected={d.s == model.settings.talk_after_s}>{d.label}</option>)}
-                </select>
+                <div class="pg-settings-controls">
+                    <select class="pg-settings-select" aria-label="Talking view shape" disabled={model.settings.talk_after_s == 0} onchange={hooks.bind(onTalkShape, .{})}>
+                        <option value="square" selected={model.settings.talk_shape == .square}>Full frame</option>
+                        <option value="rounded" selected={model.settings.talk_shape == .rounded}>Rounded</option>
+                        <option value="round" selected={model.settings.talk_shape == .round}>Extra round</option>
+                    </select>
+                    <select class="pg-settings-select" aria-label="Talking view" onchange={hooks.bind(onTalkAfter, .{})}>
+                        {for (talk_delays) |d| (<option value={d.s} selected={d.s == model.settings.talk_after_s}>{d.label}</option>)}
+                    </select>
+                </div>
             </div>
             <label class="pg-settings-row">
                 <span class="pg-settings-label">
@@ -888,6 +907,8 @@ fn start(_: []const js.Value) void {
     doc.addEventListener("keydown", .fromFn(onStudioKey, .{}), null);
     studio.compositor.on_status = onStudioStatus;
     studio.camera.on_error = onCameraError;
+    studio.camera.on_devices = refresh;
+    studio.camera.listDevices();
     syncCamera();
     connectPreview();
 
@@ -1245,6 +1266,19 @@ fn onPanelTab(e: *zx.client.Event) void {
     saveSessionSoon();
 }
 
+// The setting points here, so it needs no freeing.
+var camera_device_buf: [256]u8 = undefined;
+
+fn onCameraDevice(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    if (value.len > camera_device_buf.len) return;
+    @memcpy(camera_device_buf[0..value.len], value);
+    model.settings.camera_device = camera_device_buf[0..value.len];
+    refresh();
+    saveSettings();
+}
+
 fn onCameraShape(e: *zx.client.Event) void {
     const value = e.value() orelse return;
     defer gpa.free(value);
@@ -1344,6 +1378,7 @@ fn syncCamera() void {
         return studio.hideCamera();
     };
     defer el.deinit();
+    studio.camera.setDevice(model.settings.camera_device);
     studio.showCamera(el, same(studio.Shape, model.settings.camera_shape), same(studio.ZiggyPlace, model.settings.ziggy));
     camera_shown = true;
 }
@@ -1517,6 +1552,7 @@ fn captureOptions(target: web.Element) studio.Options {
         .camera_float = same(studio.compositor.Float, model.settings.camera_float),
         .float_corner = same(studio.compositor.Corner, model.settings.float_corner),
         .float_shape = same(studio.compositor.FloatShape, model.settings.float_shape),
+        .talk_shape = same(studio.compositor.TalkShape, model.settings.talk_shape),
         .float_size = switch (model.settings.float_size) {
             .small => 0.22,
             .medium => 0.3,
@@ -1744,6 +1780,13 @@ const talk_delays = [_]struct { s: u32, label: []const u8 }{
     .{ .s = 5, .label = "After 5s" },
     .{ .s = 10, .label = "After 10s" },
 };
+
+fn onTalkShape(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.talk_shape = std.meta.stringToEnum(Store.TalkShape, value) orelse return;
+    saveSettings();
+}
 
 fn onTalkAfter(e: *zx.client.Event) void {
     const value = e.value() orelse return;
