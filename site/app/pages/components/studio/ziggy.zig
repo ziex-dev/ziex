@@ -155,7 +155,7 @@ pub const Ziggy = struct {
         if (z.bubble == null) {
             const b = doc.createElement("div", null).as(web.HTMLElement);
             b.setClassName("studio-ziggy-bubble");
-            b.setAttribute("role", "status");
+            if (z.place == .bar) b.setAttribute("aria-hidden", "true") else b.setAttribute("role", "status");
             _ = z.box.appendChild(b);
             z.bubble = b;
         }
