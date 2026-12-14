@@ -26,7 +26,7 @@ function frameFor(data: Uint8Array): string | Uint8Array {
 
 function send(sock: WebSocket, payload: string | Uint8Array): boolean {
     try {
-        sock.send(payload);
+        sock.send(payload as string | Uint8Array<ArrayBuffer>);
         return true;
     } catch {
         return false;

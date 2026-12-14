@@ -102,3 +102,21 @@ jobs:
       run: |
         npm ci
         npm run build
+
+  # Same build as the release npm publish, incl. tsc-generated .d.ts
+  ziex:
+    name: Build (ziex)
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Zig
+      uses: ./.github/actions/setup-zig
+      with:
+        cache-key: ziex
+
+    - name: Build
+      working-directory: pkg/ziex
+      run: zig build -p dist -Dfrom-source=true
