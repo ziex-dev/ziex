@@ -1,5 +1,5 @@
 // The studio's compositor: captures this tab, crops it to a target, follows typing and
-// clicks (auto zoom), floats the camera to a corner while zoomed and brings it forward
+// clicks (auto zoom), draws the pointer with a ripple on each click, floats the camera to a corner while zoomed and brings it forward
 // while you only talk. Its canvas feeds a recording (downloaded) and a presenter window (for a
 // meeting to share). The canvas does the pixels; this decides where they go, each frame.
 const std = @import("std");
@@ -12,6 +12,7 @@ const gpa = zx.allocator;
 const Rect = camera.Rect;
 
 pub const Smoothness = enum { snappy, smooth, cinematic };
+pub const Follow = enum { close, balanced, loose };
 pub const Float = enum { off, zoomed, always };
 pub const Corner = enum { br, bl, tr, tl };
 /// `same` keeps the shape the camera has on the page.
@@ -28,6 +29,7 @@ pub const Options = struct {
     /// Above 1 zooms in on typing and clicks.
     zoom: f64 = 1,
     smooth: Smoothness = .smooth,
+    follow: Follow = .balanced,
     /// After this long without input the camera fills the frame; 0 never.
     talk_after_ms: f64 = 0,
     /// Only input inside elements matching this zooms, if given.
@@ -59,11 +61,18 @@ const Feel = struct { spring: f64, deadzone: f64 };
 // `spring` is how stiffly the view follows (a critically damped spring, so it never
 // overshoots); `deadzone` is how far, as a share of the view's half size, the focus may
 // wander from the centre before the view moves.
-fn feelOf(s: Smoothness) Feel {
-    return switch (s) {
-        .snappy => .{ .spring = 9, .deadzone = 0.4 },
-        .smooth => .{ .spring = 5, .deadzone = 0.55 },
-        .cinematic => .{ .spring = 2.8, .deadzone = 0.7 },
+fn feelOf(s: Smoothness, f: Follow) Feel {
+    return .{
+        .spring = switch (s) {
+            .snappy => 9,
+            .smooth => 5,
+            .cinematic => 2.8,
+        },
+        .deadzone = switch (f) {
+            .close => 0.4,
+            .balanced => 0.65,
+            .loose => 0.85,
+        },
     };
 }
 
@@ -128,7 +137,15 @@ const Input = struct {
     caret: bool = false,
     within: ?[]const u8 = null,
     last_move: Point = .{ .x = -1e9, .y = -1e9 },
+    /// The pointer, in this page's viewport, for the drawn cursor.
+    pointer: ?Point = null,
+    last_move_t: f64 = 0,
+    last_key_t: f64 = 0,
+    ripples: [8]Ripple = @splat(.{}),
+    next_ripple: usize = 0,
 };
+
+const Ripple = struct { x: f64 = 0, y: f64 = 0, t: f64 = -1e9 };
 
 var input: Input = .{};
 
@@ -179,17 +196,17 @@ fn attachFrame(src: *Source) void {
     const f = src.frame orelse return;
     // Another origin's frame has no document here; its input stays its own.
     const fdoc = f.as(web.HTMLIFrameElement).contentDocument() orelse return;
-    defer fdoc.deinit();
-    const root = fdoc.documentElement() orelse return;
-    defer root.deinit();
-    if (root.hasAttribute("data-studio-input")) return;
+    fdoc.deinit();
     // A frame not yet given a window has nothing to listen on.
     const w = f.as(web.HTMLIFrameElement).contentWindow();
     if (w.typeOf() != .object) return w.deinit();
-    const fwin: web.EventTarget = .{ .h = w };
-    defer fwin.deinit();
-    root.setAttribute("data-studio-input", "");
-    attach(fwin, src);
+    // Marked on the window, not the document: a window kept from the frame's first blank
+    // page keeps its listeners, and mustn't get a second set.
+    const obj: js.Object = .{ .value = w };
+    defer obj.deinit();
+    if (obj.get(?bool, "__studioInput") catch null) |_| return;
+    obj.set("__studioInput", true) catch return;
+    attach(.{ .h = w }, src);
 }
 
 fn zooms(target: ?web.EventTarget, src: *Source) bool {
@@ -215,6 +232,7 @@ fn onKey(src: *Source, args: []const js.Value) void {
     if (cap == null or args.len == 0) return;
     const ev: web.KeyboardEvent = .{ .h = args[0] };
     input.last_any = now();
+    input.last_key_t = input.last_any;
     const target = ev.target();
     defer if (target) |t| t.deinit();
     if (!zooms(target, src)) return;
@@ -233,6 +251,14 @@ fn onPointerDown(src: *Source, args: []const js.Value) void {
     if (cap == null or args.len == 0) return;
     const ev: web.PointerEvent = .{ .h = args[0] };
     input.last_any = now();
+    const o = offsetOf(src);
+    const at: Point = .{ .x = @as(f64, @floatFromInt(ev.clientX())) + o.x, .y = @as(f64, @floatFromInt(ev.clientY())) + o.y };
+    // Every click ripples, zoom or not.
+    input.pointer = at;
+    input.last_move = at;
+    input.last_move_t = input.last_any;
+    input.ripples[input.next_ripple] = .{ .x = at.x, .y = at.y, .t = input.last_any };
+    input.next_ripple = (input.next_ripple + 1) % input.ripples.len;
     const target = ev.target();
     defer if (target) |t| t.deinit();
     if (!zooms(target, src)) return;
@@ -242,8 +268,7 @@ fn onPointerDown(src: *Source, args: []const js.Value) void {
         input.last_zoom = 0;
         return;
     }
-    const o = offsetOf(src);
-    input.focus = .{ .x = @as(f64, @floatFromInt(ev.clientX())) + o.x, .y = @as(f64, @floatFromInt(ev.clientY())) + o.y };
+    input.focus = at;
     input.last_zoom = now();
     input.caret = if (el.closest(".cm-editor")) |ed| blk: {
         ed.deinit();
@@ -252,13 +277,16 @@ fn onPointerDown(src: *Source, args: []const js.Value) void {
 }
 
 // Moving the pointer is input too, but doesn't zoom.
-fn onPointerMove(_: *Source, args: []const js.Value) void {
+fn onPointerMove(src: *Source, args: []const js.Value) void {
     if (cap == null or args.len == 0) return;
     const ev: web.PointerEvent = .{ .h = args[0] };
-    const p: Point = .{ .x = @floatFromInt(ev.clientX()), .y = @floatFromInt(ev.clientY()) };
+    const o = offsetOf(src);
+    const p: Point = .{ .x = @as(f64, @floatFromInt(ev.clientX())) + o.x, .y = @as(f64, @floatFromInt(ev.clientY())) + o.y };
+    input.pointer = p;
     if (@abs(p.x - input.last_move.x) + @abs(p.y - input.last_move.y) < 4) return;
     input.last_move = p;
     input.last_any = now();
+    input.last_move_t = input.last_any;
 }
 
 fn onWheel(_: *Source, _: []const js.Value) void {
@@ -328,10 +356,14 @@ const AutoZoom = struct {
         if (!on) {
             a.x.goal = r.left + r.width / 2;
             a.y.goal = r.top + r.height / 2;
-        } else if (!a.was_on or @abs(a.focus.x - a.x.goal) > half_w * a.feel.deadzone or @abs(a.focus.y - a.y.goal) > half_h * a.feel.deadzone) {
-            // Re-centre only when the focus leaves the middle of the shot, so small moves don't pan.
+        } else if (!a.was_on) {
             a.x.goal = a.focus.x;
             a.y.goal = a.focus.y;
+        } else {
+            // Re-centre only when the focus leaves the middle of the shot, and only along the
+            // way it left: typing along a line pans sideways without bobbing up and down.
+            if (@abs(a.focus.x - a.x.goal) > half_w * a.feel.deadzone) a.x.goal = a.focus.x;
+            if (@abs(a.focus.y - a.y.goal) > half_h * a.feel.deadzone) a.y.goal = a.focus.y;
         }
         a.was_on = on;
         // Clamped before easing, so the view never chases a point it can't reach.
@@ -361,6 +393,11 @@ const Capture = struct {
     opts: Options,
     zoom: ?AutoZoom,
     talk: Spring = .{ .stiffness = 7 },
+    /// The drawn cursor: where it is, and how visible.
+    cursor_x: Spring = .{ .stiffness = 28 },
+    cursor_y: Spring = .{ .stiffness = 28 },
+    cursor_a: Spring = .{ .stiffness = 12 },
+    cursor_placed: bool = false,
     raf: u32 = 0,
     last_draw: f64 = 0,
     frames: u32 = 0,
@@ -398,9 +435,9 @@ fn ensure(opts: Options) void {
     const iw: f64 = @floatFromInt(win.innerWidth());
     const ih: f64 = @floatFromInt(win.innerHeight());
     // The tab at its full device resolution, so zooming in stays sharp. No "Share this tab
-    // instead" bar on other tabs, the presenter window among them.
+    // instead" bar on other tabs, the presenter window among them. No cursor: one is drawn.
     const p = devices.object().call(js.Value, "getDisplayMedia", .{.{
-        .video = .{ .displaySurface = "browser", .frameRate = .{ .ideal = 60 }, .width = .{ .ideal = iw * dpr, .max = 4096 }, .height = .{ .ideal = ih * dpr, .max = 4096 } },
+        .video = .{ .displaySurface = "browser", .frameRate = .{ .ideal = 60 }, .width = .{ .ideal = iw * dpr, .max = 4096 }, .height = .{ .ideal = ih * dpr, .max = 4096 }, .cursor = "never" },
         .audio = false,
         .preferCurrentTab = true,
         .selfBrowserSurface = "include",
@@ -492,7 +529,7 @@ fn onCaptured(args: []const js.Value) void {
         .ctx = ctx,
         .track = track,
         .opts = opts,
-        .zoom = if (opts.zoom > 1) AutoZoom.init(area, opts.zoom, feelOf(opts.smooth)) else null,
+        .zoom = if (opts.zoom > 1) AutoZoom.init(area, opts.zoom, feelOf(opts.smooth, opts.follow)) else null,
         .last_draw = now(),
     };
     cap.?.raf = win.requestAnimationFrame(.fromFn(frame, .{ .once = true }));
@@ -578,6 +615,8 @@ fn frame(args: []const js.Value) void {
         stopPresenting();
         if (cap == null) return;
     };
+    // The preview's frame is made anew on each run: listen to new ones as they come.
+    if (c.frames % 15 == 0) watchInput();
     if (!cam_watching) if (camera.feed()) |f| {
         cam_watching = true;
         watchFrames(f.video, onCamFrame);
@@ -606,8 +645,11 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
     const ox = (W - w) / 2;
     const oy = (H - h) / 2;
     if (vw > 0 and view.width > 0 and view.height > 0) {
+        // Bars, when the view's shape isn't the output's: the same view, filling and blurred.
+        if (W - w > 1 or H - h > 1) drawBackdrop(ctx, c.video, view, scale, W, H);
         ctx.drawImage9(c.video, view.left * scale, view.top * scale, view.width * scale, view.height * scale, ox, oy, w, h);
     }
+    drawPointer(c, dt, t, view, s, ox, oy, @min(W / area.width, H / area.height));
 
     const feed = camera.feed() orelse {
         c.talk.goal = 0;
@@ -623,21 +665,33 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
     // The floating camera: in step with the zoom, it moves from its place on the page to a
     // corner, drawn from the camera itself; its place on the page is blanked meanwhile, so
     // a cut-off copy never shows.
-    const f: f64 = switch (c.opts.camera_float) {
+    const zf: f64 = switch (c.opts.camera_float) {
         .off => 0,
         .always => 1,
         .zoomed => if (c.zoom) |*z| z.amount() else 0,
     };
+    // Eased out, so it leaves as the zoom starts rather than once the zoom is well along.
+    const f = 1 - (1 - zf) * (1 - zf);
     var here = toOut(feed.rect, view, s, ox, oy);
     here.r = feed.radius * s;
     var cam = here;
     if (f > 0.002) {
+        // On its way, the camera is drawn from where it sits unzoomed: always whole in the
+        // frame, where the zoomed page soon pushes its place over the edge.
+        const s0 = @min(W / area.width, H / area.height);
+        var home = toOut(feed.rect, area, s0, (W - area.width * s0) / 2, (H - area.height * s0) / 2);
+        home.r = feed.radius * s0;
         const a = toOut(feed.area, view, s, ox, oy);
         ctx.save();
-        ctx.setGlobalAlpha(@min(1, f * 2));
+        // The feed's place goes at once; the rest of the host (Ziggy) fades.
         ctx.setFillStyle(feed.background);
+        ctx.beginPath();
+        ctx.roundRect(here.x - 1, here.y - 1, here.w + 2, here.h + 2, here.r + 1);
+        ctx.fill(null);
+        ctx.setGlobalAlpha(@min(1, f * 2));
         ctx.fillRect(a.x, a.y, a.w, a.h);
         ctx.restore();
+        here = home;
 
         const fh = c.opts.float_size * H;
         const fcircle = switch (c.opts.float_shape) {
@@ -674,7 +728,15 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
     if (k > 0.002) {
         ctx.save();
         var buf: [32]u8 = undefined;
-        ctx.setFillStyle(std.mem.print(&buf, "rgba(0,0,0,{d:.3})", .{0.6 * k}) catch "#000");
+        const blur = 0.02 * H * k;
+        if (blur >= 0.5 and vw > 0 and view.width > 0 and view.height > 0) {
+            var fbuf: [32]u8 = undefined;
+            ctx.setFilter(std.mem.print(&fbuf, "blur({d:.1}px)", .{blur}) catch "none");
+            const pad = 2 * blur;
+            ctx.drawImage9(c.video, view.left * scale, view.top * scale, view.width * scale, view.height * scale, ox - pad, oy - pad, w + 2 * pad, h + 2 * pad);
+            ctx.setFilter("none");
+        }
+        ctx.setFillStyle(std.mem.print(&buf, "rgba(0,0,0,{d:.3})", .{0.45 * k}) catch "#000");
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
         const inset: f64 = if (c.opts.talk_shape == .square) 0 else 0.025 * H;
@@ -694,6 +756,93 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
             .r = lerp(cam.r, goal_r, rk),
         }, 1 - k);
     }
+}
+
+fn drawBackdrop(ctx: web.CanvasRenderingContext2D, v: web.HTMLVideoElement, view: Rect, scale: f64, W: f64, H: f64) void {
+    const cs = @max(W / view.width, H / view.height);
+    const cw = view.width * cs;
+    const ch = view.height * cs;
+    const blur = 0.03 * H;
+    var buf: [32]u8 = undefined;
+    ctx.save();
+    ctx.setFilter(std.mem.print(&buf, "blur({d:.1}px) brightness(0.6)", .{blur}) catch "none");
+    ctx.drawImage9(v, view.left * scale, view.top * scale, view.width * scale, view.height * scale, (W - cw) / 2 - 2 * blur, (H - ch) / 2 - 2 * blur, cw + 4 * blur, ch + 4 * blur);
+    ctx.restore();
+}
+
+// How long a click's ripple lasts, and how long the cursor stays after the pointer stops.
+const ripple_ms = 550.0;
+const cursor_idle_ms = 2500.0;
+
+// The pointer, drawn: the capture has none. Eased, so it glides; hidden while typing or
+// left alone. Each click leaves a ripple.
+fn drawPointer(c: *Capture, dt: f64, t: f64, view: Rect, s: f64, ox: f64, oy: f64, s0: f64) void {
+    const ctx = c.ctx;
+    // Grows with the zoom, but not as much, so it doesn't loom.
+    const zs = s0 * @sqrt(@max(1, s / s0));
+
+    for (input.ripples) |r| {
+        const age = (t - r.t) / ripple_ms;
+        if (age < 0 or age >= 1) continue;
+        const e = 1 - (1 - age) * (1 - age);
+        const x = ox + (r.x - view.left) * s;
+        const y = oy + (r.y - view.top) * s;
+        var buf: [48]u8 = undefined;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, (6 + 22 * e) * zs, 0, 2 * std.math.pi, null);
+        ctx.setFillStyle(std.mem.print(&buf, "rgba(74,222,128,{d:.3})", .{0.28 * (1 - age)}) catch "rgba(74,222,128,0.2)");
+        ctx.fill(null);
+        ctx.setStrokeStyle(std.mem.print(&buf, "rgba(255,255,255,{d:.3})", .{0.85 * (1 - age)}) catch "#fff");
+        ctx.setLineWidth(2 * zs);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    const p = input.pointer orelse return;
+    const visible = input.last_move_t > input.last_key_t and t - input.last_move_t < cursor_idle_ms;
+    c.cursor_a.goal = if (visible) 1 else 0;
+    c.cursor_a.step(dt);
+    if (!c.cursor_placed) {
+        c.cursor_x = .at(c.cursor_x.stiffness, p.x);
+        c.cursor_y = .at(c.cursor_y.stiffness, p.y);
+        c.cursor_placed = true;
+    }
+    c.cursor_x.goal = p.x;
+    c.cursor_y.goal = p.y;
+    c.cursor_x.step(dt);
+    c.cursor_y.step(dt);
+    // Out of sight, it waits where the pointer is instead of gliding in from where it was.
+    if (c.cursor_a.pos < 0.02) {
+        c.cursor_x = .at(c.cursor_x.stiffness, p.x);
+        c.cursor_y = .at(c.cursor_y.stiffness, p.y);
+    }
+    const a = std.math.clamp(c.cursor_a.pos, 0, 1);
+    if (a < 0.02) return;
+
+    // An arrow 20px tall, its tip at the pointer.
+    const k = zs * 20.0 / 19.0;
+    const x0 = ox + (c.cursor_x.pos - view.left) * s;
+    const y0 = oy + (c.cursor_y.pos - view.top) * s;
+    const pts = [_][2]f64{ .{ 0, 0 }, .{ 0, 16 }, .{ 4, 12.5 }, .{ 7, 19 }, .{ 9.5, 18 }, .{ 6.5, 11.5 }, .{ 12, 11.5 } };
+    ctx.save();
+    ctx.setGlobalAlpha(a);
+    ctx.setShadowColor("rgba(0,0,0,0.35)");
+    ctx.setShadowBlur(4 * zs);
+    ctx.setShadowOffsetY(1.5 * zs);
+    ctx.beginPath();
+    for (pts, 0..) |q, i| {
+        if (i == 0) ctx.moveTo(x0 + q[0] * k, y0 + q[1] * k) else ctx.lineTo(x0 + q[0] * k, y0 + q[1] * k);
+    }
+    ctx.closePath();
+    ctx.setFillStyle("#111");
+    ctx.fill(null);
+    ctx.setShadowColor("transparent");
+    ctx.setStrokeStyle("#fff");
+    ctx.setLineWidth(1.6 * zs);
+    ctx.setLineJoin(.round);
+    ctx.stroke();
+    ctx.restore();
 }
 
 fn smoothstep(a: f64, b: f64, x: f64) f64 {
@@ -822,7 +971,8 @@ fn beginRecording() void {
     defer nav.deinit();
     const devices = nav.mediaDevices();
     defer devices.deinit();
-    const p = devices.getUserMedia(.{ .audio = true });
+    // Cleaned up for speech: less echo, room and keyboard noise, a steady level.
+    const p = devices.getUserMedia(.{ .audio = .{ .echoCancellation = true, .noiseSuppression = true, .autoGainControl = true } });
     defer p.deinit();
     p.then(.fromFn(onMic, .{ .once = true }), .fromFn(onNoMic, .{ .once = true }));
 }

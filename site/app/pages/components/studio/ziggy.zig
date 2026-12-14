@@ -1,6 +1,6 @@
 // Ziggy on the studio camera, after the home page's crawler (pages/home/mascots.zig):
 // walks the frame's top edge from outside, or its bottom edge from inside, and reacts
-// to builds.
+// to builds. A smaller one can walk a bar (the playground's output header).
 const std = @import("std");
 const zx = @import("zx");
 
@@ -8,7 +8,8 @@ const web = zx.client.web;
 const js = zx.client.js;
 const gpa = zx.allocator;
 
-pub const Place = enum { top, bottom };
+pub const Place = enum { top, bottom, bar };
+pub const Which = enum { camera, bar };
 pub const Mood = enum { building, success, failure, crash };
 
 const src = "/assets/branding/mascots/ziggy/ziggy-animated.svg";
@@ -18,6 +19,8 @@ const foot_x = 0.45;
 const foot_y = 0.93;
 const hug = 0.09;
 const speed = 40.0;
+const bar_speed = 24.0;
+const bar_size = 24.0;
 const stop_chance = 0.7;
 const wave_chance = 0.75;
 // How far round each bottom corner Ziggy walks, so it stays on the floor.
@@ -92,7 +95,8 @@ const Path = struct {
                 return p.corner(p.w - p.r, p.r, deg, deg + 90);
             },
             // On the floor inside the frame: a little way round each bottom corner.
-            .bottom => {
+            // A bar has no corners, only its floor.
+            .bottom, .bar => {
                 const span = floor_arc * 180 / std.math.pi;
                 if (s < p.arc) {
                     const deg = 90 + span - (s / arc) * span;
@@ -124,7 +128,6 @@ fn now() f64 {
     return perf.now();
 }
 
-/// The one Ziggy; the studio shows one camera at a time.
 pub const Ziggy = struct {
     box: web.HTMLElement,
     place: Place,
@@ -159,6 +162,7 @@ pub const Ziggy = struct {
         const list = z.bubble.?.classList();
         defer list.deinit();
         _ = list.toggle("is-below", z.place == .top);
+        _ = list.toggle("is-beside", z.place == .bar);
 
         // On top, only the near legs are drawn over the frame; the rest of Ziggy stays behind it.
         const names: []const []const u8 = if (z.place == .top) &.{ "back", "front" } else &.{"whole"};
@@ -206,6 +210,7 @@ pub const Ziggy = struct {
     }
 
     fn size(z: *Ziggy) f64 {
+        if (z.place == .bar) return bar_size;
         const w: f64 = @floatFromInt(z.box.clientWidth());
         return @round(@min(64, @max(40, w * 0.16)));
     }
@@ -213,7 +218,7 @@ pub const Ziggy = struct {
     fn path(z: *Ziggy) Path {
         const w: f64 = @floatFromInt(z.box.clientWidth());
         const h: f64 = @floatFromInt(z.box.clientHeight());
-        const r = @min(frameRadius(z.box, w), w / 2, h / 2);
+        const r = if (z.place == .bar) 0 else @min(frameRadius(z.box, w), w / 2, h / 2);
         const arc = if (z.place == .top) std.math.pi / 2.0 * r else floor_arc * r;
         return .{ .w = w, .h = h, .r = r, .arc = arc, .flat = @max(0, w - 2 * r), .place = z.place };
     }
@@ -350,7 +355,7 @@ pub const Ziggy = struct {
         const p = z.path();
         if (z.s < 0) z.s = p.arc + p.flat * (if (z.reduced) @as(f64, 0.7) else 0.2);
         if (!z.reduced and z.routine == null and p.total() > 0) {
-            z.s += speed * dt * z.dir;
+            z.s += @as(f64, if (z.place == .bar) bar_speed else speed) * dt * z.dir;
             const on_flat = p.at(z.s).flat;
             // Stepping onto the flat part: maybe stop somewhere along it.
             if (on_flat and !z.was_flat and random() < stop_chance) {
@@ -382,7 +387,7 @@ pub const Ziggy = struct {
         const y = pt.y + @cos(rad) * sink;
         z.at_x = pt.x;
         z.at_y = pt.y;
-        z.placeBubble(pt.x, pt.y, sz * aspect, p.w);
+        z.placeBubble(pt.x, pt.y, sz, p);
         var buf: [256]u8 = undefined;
         const css = std.mem.print(&buf, "width:{d:.1}px;height:{d:.1}px;transform-origin:{d:.1}px {d:.1}px;transform:translate({d:.1}px,{d:.1}px) rotate({d:.2}deg) scaleX({d:.3})", .{
             sz, sz * aspect, sz * foot_x, sz * aspect * foot_y, x - sz * foot_x, y - sz * aspect * foot_y, pt.a, z.facing,
@@ -394,13 +399,23 @@ pub const Ziggy = struct {
         };
     }
 
-    // Inside the frame: under the top edge, or over Ziggy on the floor.
-    fn placeBubble(z: *Ziggy, x: f64, y: f64, height: f64, w: f64) void {
+    // Inside the frame: under the top edge, or over Ziggy on the floor. On a bar, beside
+    // Ziggy, on whichever side has room.
+    fn placeBubble(z: *Ziggy, x: f64, y: f64, sz: f64, p: Path) void {
         const b = z.bubble orelse return;
         if (z.bubble_until == 0) return;
-        const half = @as(f64, @floatFromInt(b.offsetWidth())) / 2;
-        const left = std.math.clamp(x, half + 4, @max(half + 4, w - half - 4));
-        const top = if (z.place == .top) y + 10 else y - height - 8;
+        const bw: f64 = @floatFromInt(b.offsetWidth());
+        const half = bw / 2;
+        const right = x + sz / 2 + 4;
+        const left = if (z.place == .bar)
+            (if (right + bw <= p.w) right else @max(0, x - sz / 2 - 4 - bw))
+        else
+            std.math.clamp(x, half + 4, @max(half + 4, p.w - half - 4));
+        const top = switch (z.place) {
+            .top => y + 10,
+            .bottom => y - sz * aspect - 8,
+            .bar => p.h / 2,
+        };
         var buf: [96]u8 = undefined;
         const style = b.style();
         defer style.deinit();
@@ -408,7 +423,12 @@ pub const Ziggy = struct {
     }
 };
 
-fn onClick(z: *Ziggy, _: []const js.Value) void {
+fn onClick(z: *Ziggy, args: []const js.Value) void {
+    // Not a click on what Ziggy stands on (the bar opens and closes the panel).
+    if (args.len > 0) {
+        const ev: web.Event = .{ .h = args[0] };
+        ev.stopPropagation();
+    }
     z.greet(true);
 }
 
@@ -432,24 +452,29 @@ pub fn frameRadius(box: web.HTMLElement, w: f64) f64 {
     return std.fmt.parseFloat(f64, std.mem.trimEnd(u8, raw, "px")) catch 0;
 }
 
-var instance: Ziggy = undefined;
-var has_instance = false;
+const Slot = struct { z: Ziggy = undefined, on: bool = false };
+var slots: std.EnumArray(Which, Slot) = .initFill(.{});
 
 /// Shows Ziggy on `box` (the handle is kept), or moves it to another `place`.
-pub fn show(box: web.HTMLElement, place: Place) void {
-    if (has_instance) {
-        box.deinit();
-        if (instance.place == place) return;
-        instance.place = place;
-        instance.s = -1;
-        instance.build();
-        return;
+pub fn show(which: Which, box: web.HTMLElement, place: Place) void {
+    const slot = slots.getPtr(which);
+    if (slot.on) {
+        // A box taken out of the page was replaced: start again on the new one.
+        if (!slot.z.box.isConnected()) {
+            hide(which);
+        } else {
+            box.deinit();
+            if (slot.z.place == place) return;
+            slot.z.place = place;
+            slot.z.s = -1;
+            slot.z.build();
+            return;
+        }
     }
     const mq = web.window().matchMedia("(prefers-reduced-motion: reduce)");
     defer mq.deinit();
-    instance = .{ .box = box, .place = place, .alive = true, .reduced = mq.matches(), .last = now() };
-    has_instance = true;
-    if (svg_text != null) return start();
+    slot.* = .{ .z = .{ .box = box, .place = place, .alive = true, .reduced = mq.matches(), .last = now() }, .on = true };
+    if (svg_text != null) return start(&slot.z);
     if (svg_loading) return;
     svg_loading = true;
     const p = web.window().fetch(src, null);
@@ -457,25 +482,34 @@ pub fn show(box: web.HTMLElement, place: Place) void {
     p.then(.fromFn(onResponse, .{ .once = true }), null);
 }
 
-pub fn hide() void {
-    if (!has_instance) return;
-    has_instance = false;
-    instance.destroy();
+pub fn hide(which: Which) void {
+    const slot = slots.getPtr(which);
+    if (!slot.on) return;
+    slot.on = false;
+    slot.z.destroy();
 }
 
-pub fn react(mood: Mood, detail: []const u8) void {
-    if (has_instance) instance.react(mood, detail);
+pub fn shown(which: Which) bool {
+    return slots.getPtr(which).on;
 }
 
-fn start() void {
-    instance.build();
-    instance.raf = web.window().requestAnimationFrame(.bind(&instance, Ziggy.frame, .{ .once = true }));
+pub fn react(which: Which, mood: Mood, detail: []const u8) void {
+    const slot = slots.getPtr(which);
+    if (slot.on) slot.z.react(mood, detail);
+}
+
+fn start(z: *Ziggy) void {
+    z.build();
+    z.raf = web.window().requestAnimationFrame(.bind(z, Ziggy.frame, .{ .once = true }));
 }
 
 fn onResponse(args: []const js.Value) void {
     if (args.len == 0) return;
     const res: web.Response = .{ .h = args[0] };
-    if (!res.ok()) return;
+    if (!res.ok()) {
+        svg_loading = false;
+        return;
+    }
     const p = res.text();
     defer p.deinit();
     p.then(.fromFn(onText, .{ .once = true }), null);
@@ -485,5 +519,5 @@ fn onText(args: []const js.Value) void {
     svg_loading = false;
     if (args.len == 0) return;
     svg_text = args[0].string(gpa) catch return;
-    if (has_instance) start();
+    for (&slots.values) |*slot| if (slot.on) start(&slot.z);
 }

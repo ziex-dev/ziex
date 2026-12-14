@@ -146,6 +146,18 @@
     transform: translate(-50%, 0) scale(1);
 }
 
+/* On a bar: beside Ziggy, and smaller. */
+.studio-ziggy-bubble.is-beside {
+    padding: 1px 7px;
+    border-radius: 8px;
+    font-size: 10px;
+    transform: translate(0, -50%) scale(0.9);
+}
+
+.studio-ziggy-bubble.is-beside.is-shown {
+    transform: translate(0, -50%) scale(1);
+}
+
 .studio-confetti {
     position: absolute;
     z-index: 3;

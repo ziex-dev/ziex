@@ -144,6 +144,15 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                     </span>
                                     <input type="checkbox" checked={model.settings.run_on_save} onchange={hooks.bind(onRunOnSave, .{})} />
                                 </label>
+                                {if (!embedded) (
+                                <label class="pg-settings-row">
+                                    <span class="pg-settings-label">
+                                        Ziggy on the output bar
+                                        <small>Walks the bar and reacts to builds</small>
+                                    </span>
+                                    <input type="checkbox" checked={model.settings.bar_ziggy} onchange={hooks.bind(onBarZiggy, .{})} />
+                                </label>
+                                )}
                                 <label class="pg-settings-row">
                                     <span class="pg-settings-label">
                                         Show transpiled Zig
@@ -409,6 +418,8 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                     <button type="button" class={if (model.panel_tab == .camera) "pg-panel-tab pg-panel-tab--active" else "pg-panel-tab"} value="camera" onclick={hooks.bind(onPanelTab, .{})}>Camera</button>
                                 )}
                             </div>
+                            // Ziggy is added by components/studio/ziggy.zig.
+                            {if (barZiggyOn()) (<div class="pg-bar-ziggy" id="pg-bar-ziggy"></div>)}
                             <div class="pg-terminal-actions">
                                 <button type="button" class="pg-terminal-action-btn" aria-label="Toggle panel" title="Show/Hide">{if (model.panel_open) "▼" else "▲"}</button>
                                 <button type="button" class="pg-terminal-action-btn" aria-label="Clear" title="Clear" onclick={hooks.bind(onClearLog, .{})}>⌫</button>
@@ -530,6 +541,17 @@ fn PresentationSettings(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component 
                         <option value="high" selected={model.settings.auto_zoom == .high}>2×</option>
                     </select>
                 </div>
+            </div>
+            <div class="pg-settings-row">
+                <span class="pg-settings-label">
+                    Zoom follow
+                    <small>How far the caret or a click can move before the view pans</small>
+                </span>
+                <select class="pg-settings-select" aria-label="Zoom follow" disabled={model.settings.auto_zoom == .off} onchange={hooks.bind(onZoomFollow, .{})}>
+                    <option value="close" selected={model.settings.zoom_follow == .close}>Close</option>
+                    <option value="balanced" selected={model.settings.zoom_follow == .balanced}>Balanced</option>
+                    <option value="loose" selected={model.settings.zoom_follow == .loose}>Loose</option>
+                </select>
             </div>
             <div class={if (model.settings.camera) "pg-settings-row" else "pg-settings-row is-disabled"}>
                 <span class="pg-settings-label">
@@ -763,7 +785,7 @@ fn templateList() []const Template {
 
 fn refresh() void {
     zx.client.rerender();
-    syncCamera();
+    syncStudio();
 }
 
 fn setFiles(files: []const File, template: []const u8) void {
@@ -909,7 +931,7 @@ fn start(_: []const js.Value) void {
     studio.camera.on_error = onCameraError;
     studio.camera.on_devices = refresh;
     studio.camera.listDevices();
-    syncCamera();
+    syncStudio();
     connectPreview();
 
     if (warming) |*w| w.await(io) else warm();
@@ -1295,6 +1317,12 @@ fn onZiggy(e: *zx.client.Event) void {
     saveSettings();
 }
 
+fn onBarZiggy(_: *zx.client.Event) void {
+    model.settings.bar_ziggy = !model.settings.bar_ziggy;
+    refresh();
+    saveSettings();
+}
+
 fn onPresentation(_: *zx.client.Event) void {
     model.settings.presentation = !model.settings.presentation;
     // Its settings get a tab of their own.
@@ -1367,6 +1395,25 @@ fn cameraVisible() bool {
 }
 
 var camera_shown = false;
+
+// After each render: the camera and the bar's Ziggy follow the hosts the page renders.
+fn syncStudio() void {
+    syncCamera();
+    syncBarZiggy();
+}
+
+// In presentation mode with the panel open, the camera's Ziggy has the stage.
+fn barZiggyOn() bool {
+    return !embedded and model.settings.bar_ziggy and !(presentationOn() and model.panel_open);
+}
+
+fn syncBarZiggy() void {
+    if (!barZiggyOn()) return studio.ziggy.hide(.bar);
+    const doc = web.document();
+    defer doc.deinit();
+    const el = doc.getElementById("pg-bar-ziggy") orelse return studio.ziggy.hide(.bar);
+    studio.ziggy.show(.bar, el.as(web.HTMLElement), .bar);
+}
 
 // Runs after each render: the host div comes and goes with the panel and settings.
 fn syncCamera() void {
@@ -1456,6 +1503,7 @@ fn same(comptime T: type, v: anytype) T {
 fn ziggyReact(mood: studio.Mood, detail: []const u8) void {
     if (embedded) return studio.reactInParent(mood, detail);
     if (cameraVisible() and model.settings.ziggy != .off) studio.react(mood, detail);
+    studio.ziggy.react(.bar, mood, detail);
 }
 
 fn onCameraError() void {
@@ -1515,6 +1563,13 @@ fn onZoomSmoothness(e: *zx.client.Event) void {
     saveSettings();
 }
 
+fn onZoomFollow(e: *zx.client.Event) void {
+    const value = e.value() orelse return;
+    defer gpa.free(value);
+    model.settings.zoom_follow = std.meta.stringToEnum(Store.ZoomFollow, value) orelse return;
+    saveSettings();
+}
+
 fn onRecordMic(_: *zx.client.Event) void {
     model.settings.record_mic = !model.settings.record_mic;
     refresh();
@@ -1548,6 +1603,7 @@ fn captureOptions(target: web.Element) studio.Options {
         .height = size.h * q.num / q.den,
         .zoom = zoomLevel(),
         .smooth = same(studio.compositor.Smoothness, model.settings.zoom_smoothness),
+        .follow = same(studio.compositor.Follow, model.settings.zoom_follow),
         .talk_after_ms = @floatFromInt(model.settings.talk_after_s * 1000),
         .camera_float = same(studio.compositor.Float, model.settings.camera_float),
         .float_corner = same(studio.compositor.Corner, model.settings.float_corner),
@@ -1855,7 +1911,7 @@ fn mountEditor() void {
     model.editor_mounted = true;
     refresh();
     showActive();
-    syncCamera();
+    syncStudio();
 }
 
 fn onEditorReady(_: []const js.Value) void {

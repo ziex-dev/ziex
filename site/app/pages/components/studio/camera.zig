@@ -79,8 +79,8 @@ pub fn show(host: web.Element, shape: Shape, place: ZiggyPlace) void {
     if (place != shown_place or moved) {
         shown_place = place;
         switch (place) {
-            .off => ziggy.hide(),
-            .top, .bottom => ziggy.show(.{ .h = box.?.h.dup() }, if (place == .top) .top else .bottom),
+            .off => ziggy.hide(.camera),
+            .top, .bottom => ziggy.show(.camera, .{ .h = box.?.h.dup() }, if (place == .top) .top else .bottom),
         }
     }
 
@@ -156,7 +156,7 @@ pub fn hide() void {
     gen +%= 1;
     if (stream) |s| stopStream(s);
     stream = null;
-    ziggy.hide();
+    ziggy.hide(.camera);
     shown_place = .off;
     shown_shape = null;
     if (video) |v| v.setSrcObject(null);
@@ -233,7 +233,7 @@ fn onDevices(args: []const js.Value) void {
 }
 
 pub fn react(mood: ziggy.Mood, detail: []const u8) void {
-    ziggy.react(mood, detail);
+    ziggy.react(.camera, mood, detail);
 }
 
 pub fn active() bool {

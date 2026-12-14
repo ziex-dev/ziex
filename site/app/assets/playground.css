@@ -820,6 +820,7 @@ body {
 
 /* Same height as the editor's status bar. */
 .pg-terminal-header {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -828,6 +829,18 @@ body {
     background: rgba(16, 18, 23, 0.95);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     flex-shrink: 0;
+}
+
+/* Ziggy walking the bar (components/studio/ziggy.zig): clicks pass through but on Ziggy. */
+.pg-bar-ziggy {
+    position: absolute;
+    inset: 0 12px;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.pg-bar-ziggy .studio-ziggy {
+    pointer-events: auto;
 }
 
 .pg-terminal-title {

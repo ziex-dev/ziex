@@ -2242,13 +2242,13 @@ body {
     width: calc(var(--value) * 100%);
     border-radius: inherit;
     box-shadow: none;
-    background: #ffffff38;
+    background: linear-gradient(90deg, #ffffff0f, #ffffff40);
     transition: width .6s;
     display: block;
 }
 
 .bench-row:first-child .bench-bar-fill {
-    background: var(--zx-primary);
+    background: linear-gradient(90deg, #4ade804d, var(--zx-primary));
 }
 
 .benchmarks-panel[data-tab="bench-tab-ssr"] .bench-row:last-child .bench-bar {
@@ -2287,11 +2287,11 @@ body {
 }
 
 .benchmarks-panel[data-lower-is-better="true"] .bench-bar-fill {
-    background: #ffffff38;
+    background: linear-gradient(90deg, #ffffff40, #ffffff0f);
 }
 
 .benchmarks-panel[data-lower-is-better="true"] .bench-row:first-child .bench-bar-fill {
-    background: var(--zx-primary);
+    background: linear-gradient(90deg, var(--zx-primary), #4ade804d);
 }
 
 .bench-value {

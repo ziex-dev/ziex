@@ -47,10 +47,12 @@ pub const Settings = struct {
     camera_pane_width: u32 = 320,
     camera_shape: CameraShape = .rounded,
     ziggy: ZiggyPlace = .off,
+    bar_ziggy: bool = true,
     frame: Frame = .free,
     record_mic: bool = true,
     auto_zoom: AutoZoom = .off,
     zoom_smoothness: ZoomSmoothness = .smooth,
+    zoom_follow: ZoomFollow = .balanced,
     // Seconds without input before the camera fills the frame; 0 never.
     talk_after_s: u32 = 0,
     talk_shape: TalkShape = .square,
@@ -73,6 +75,7 @@ pub const ZiggyPlace = enum { off, top, bottom };
 pub const AutoZoom = enum { off, low, high };
 
 pub const ZoomSmoothness = enum { snappy, smooth, cinematic };
+pub const ZoomFollow = enum { close, balanced, loose };
 
 // In recordings and presenting, the camera as a bubble in a corner.
 pub const CameraFloat = enum { off, zoomed, always };
