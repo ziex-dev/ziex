@@ -220,6 +220,7 @@ jobs:
     needs: [resolve-version, build-release]
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && (inputs.target == 'npm' || inputs.target == 'all'))
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
@@ -245,7 +246,8 @@ jobs:
             for file in "$dir"*; do
               case "$file" in
                 *.tar.gz) tar -xzf "$file" -C zig-out/bin/release ;;
-                *.zip)    unzip -o "$file" -d zig-out/bin/release ;;
+                # windows-latest Git Bash has no unzip; 7z is preinstalled there
+                *.zip)    if command -v unzip >/dev/null; then unzip -o "$file" -d zig-out/bin/release; else 7z x -y -ozig-out/bin/release "$file" >/dev/null; fi ;;
               esac
             done
           done
@@ -307,7 +309,8 @@ jobs:
             for file in "$dir"*; do
               case "$file" in
                 *.tar.gz) tar -xzf "$file" -C zig-out/bin/release ;;
-                *.zip)    unzip -o "$file" -d zig-out/bin/release ;;
+                # windows-latest Git Bash has no unzip; 7z is preinstalled there
+                *.zip)    if command -v unzip >/dev/null; then unzip -o "$file" -d zig-out/bin/release; else 7z x -y -ozig-out/bin/release "$file" >/dev/null; fi ;;
               esac
             done
           done

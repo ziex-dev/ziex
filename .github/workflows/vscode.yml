@@ -82,14 +82,18 @@ jobs:
               echo "$raw" | sed -E 's/^([0-9]+\.[0-9]+)\.[0-9]+\.([0-9]+)$/\1.\2/'
               return
             fi
-            # Map 0.1.0-dev.N (+meta) -> 0.1.N (VS Code rejects prerelease tags)
-            local n
-            n=$(echo "${raw%%+*}" | grep -oE '[a-zA-Z]+\.([0-9]+)$' | grep -oE '[0-9]+$' || true)
-            if [ -n "$n" ]; then
-              echo "0.1.$n"
+            # VS Code rejects prerelease tags: X.Y.Z-dev.N -> X.Y.N, other
+            # prereleases (rc etc.) -> X.Y.<commit count> so they sort above dev builds
+            local base="${raw%%+*}"
+            if echo "$base" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-'; then
+              local xy n
+              xy=$(echo "$base" | sed -E 's/^([0-9]+\.[0-9]+)\..*/\1/')
+              n=$(echo "$base" | sed -nE 's/^[^-]+-dev\.([0-9]+)$/\1/p')
+              [ -n "$n" ] || n=$(git rev-list --count HEAD)
+              echo "$xy.$n"
               return
             fi
-            echo "::error::Cannot map version '$1' to VS Code format 0.1.N" >&2
+            echo "::error::Cannot map version '$1' to VS Code format X.Y.N" >&2
             exit 1
           }
 
