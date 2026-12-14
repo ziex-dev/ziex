@@ -19,8 +19,7 @@ const foot_x = 0.45;
 const foot_y = 0.93;
 const hug = 0.09;
 const speed = 40.0;
-const bar_speed = 24.0;
-const bar_size = 24.0;
+const bar_speed = 28.0;
 const stop_chance = 0.7;
 const wave_chance = 0.75;
 // How far round each bottom corner Ziggy walks, so it stays on the floor.
@@ -146,6 +145,12 @@ pub const Ziggy = struct {
     reduced: bool = false,
     at_x: f64 = 0,
     at_y: f64 = 0,
+    // What the layers show, for drawing Ziggy elsewhere (`drawOnCamera`).
+    pose: Pose = .none,
+    feeling: Feeling = .none,
+    feeling_since: f64 = 0,
+    said: [96]u8 = undefined,
+    said_len: usize = 0,
 
     fn build(z: *Ziggy) void {
         const svg = svg_text orelse return;
@@ -162,7 +167,7 @@ pub const Ziggy = struct {
         const list = z.bubble.?.classList();
         defer list.deinit();
         _ = list.toggle("is-below", z.place == .top);
-        _ = list.toggle("is-beside", z.place == .bar);
+        _ = list.toggle("is-small", z.place == .bar);
 
         // On top, only the near legs are drawn over the frame; the rest of Ziggy stays behind it.
         const names: []const []const u8 = if (z.place == .top) &.{ "back", "front" } else &.{"whole"};
@@ -210,7 +215,8 @@ pub const Ziggy = struct {
     }
 
     fn size(z: *Ziggy) f64 {
-        if (z.place == .bar) return bar_size;
+        // As tall as the bar, feet on its floor.
+        if (z.place == .bar) return @as(f64, @floatFromInt(z.box.clientHeight())) / (aspect * foot_y);
         const w: f64 = @floatFromInt(z.box.clientWidth());
         return @round(@min(64, @max(40, w * 0.16)));
     }
@@ -224,6 +230,9 @@ pub const Ziggy = struct {
     }
 
     fn setPose(z: *Ziggy, pose: Pose, feeling: Feeling) void {
+        z.pose = pose;
+        if (feeling != z.feeling) z.feeling_since = now();
+        z.feeling = feeling;
         for (z.layers) |slot| if (slot) |l| {
             l.svg.setAttribute("class", pose.class());
             const list = l.el.classList();
@@ -310,6 +319,8 @@ pub const Ziggy = struct {
     fn say(z: *Ziggy, text: []const u8, ms: f64) void {
         const b = z.bubble orelse return;
         b.setTextContent(text);
+        z.said_len = @min(text.len, z.said.len);
+        @memcpy(z.said[0..z.said_len], text[0..z.said_len]);
         const list = b.classList();
         defer list.deinit();
         list.add(.{"is-shown"});
@@ -399,22 +410,18 @@ pub const Ziggy = struct {
         };
     }
 
-    // Inside the frame: under the top edge, or over Ziggy on the floor. On a bar, beside
-    // Ziggy, on whichever side has room.
+    // Inside the frame: under the top edge, or over Ziggy on the floor. On a bar, over
+    // Ziggy, out of the bar.
     fn placeBubble(z: *Ziggy, x: f64, y: f64, sz: f64, p: Path) void {
         const b = z.bubble orelse return;
         if (z.bubble_until == 0) return;
         const bw: f64 = @floatFromInt(b.offsetWidth());
         const half = bw / 2;
-        const right = x + sz / 2 + 4;
-        const left = if (z.place == .bar)
-            (if (right + bw <= p.w) right else @max(0, x - sz / 2 - 4 - bw))
-        else
-            std.math.clamp(x, half + 4, @max(half + 4, p.w - half - 4));
+        const left = std.math.clamp(x, half + 4, @max(half + 4, p.w - half - 4));
         const top = switch (z.place) {
             .top => y + 10,
             .bottom => y - sz * aspect - 8,
-            .bar => p.h / 2,
+            .bar => y - sz * aspect * foot_y - 4,
         };
         var buf: [96]u8 = undefined;
         const style = b.style();
@@ -450,6 +457,185 @@ pub fn frameRadius(box: web.HTMLElement, w: f64) f64 {
     defer gpa.free(raw);
     if (std.mem.endsWith(u8, raw, "%")) return (std.fmt.parseFloat(f64, raw[0 .. raw.len - 1]) catch 0) / 100 * w;
     return std.fmt.parseFloat(f64, std.mem.trimEnd(u8, raw, "px")) catch 0;
+}
+
+// --- On the compositor's floating camera ---
+
+/// A camera as the compositor draws it, in output px.
+pub const Frame = struct { x: f64, y: f64, w: f64, h: f64, r: f64 };
+pub const Depth = enum { behind, over };
+
+// One image per pose: the svg's CSS animations run in an image, and the canvas draws
+// its current frame. Kept in the page (off screen), so the animations keep running.
+// `front`: only the near legs, as the page draws over the top edge (studio.css).
+var pose_images: [2]std.EnumArray(Pose, ?web.HTMLImageElement) = .{ .initFill(null), .initFill(null) };
+const front_style = "<style>.ziggy-rig > :not(.ziggy-leg-near):not(.ziggy-leg-rear) { visibility: hidden; }</style></svg>";
+
+fn poseImage(pose: Pose, front: bool) ?web.HTMLImageElement {
+    const images = &pose_images[@intFromBool(front)];
+    if (images.get(pose)) |img| return if (img.complete() and img.naturalWidth() > 0) img else null;
+    const svg = svg_text orelse return null;
+    const root = "class=\"ziggy\"";
+    const at = std.mem.indexOf(u8, svg, root) orelse return null;
+    var class_buf: [64]u8 = undefined;
+    const class = std.mem.print(&class_buf, "class=\"{s}\"", .{pose.class()}) catch return null;
+    const rest = svg[at + root.len ..];
+    const close = std.mem.lastIndexOf(u8, rest, "</svg>") orelse return null;
+    const posed = if (front)
+        std.mem.concat(gpa, u8, &.{ svg[0..at], class, rest[0..close], front_style, rest[close + "</svg>".len ..] }) catch return null
+    else
+        std.mem.concat(gpa, u8, &.{ svg[0..at], class, rest }) catch return null;
+    defer gpa.free(posed);
+    const enc = std.base64.standard.Encoder;
+    const prefix = "data:image/svg+xml;base64,";
+    const url = gpa.alloc(u8, prefix.len + enc.calcSize(posed.len)) catch return null;
+    defer gpa.free(url);
+    @memcpy(url[0..prefix.len], prefix);
+    _ = enc.encode(url[prefix.len..], posed);
+
+    const doc = web.document();
+    defer doc.deinit();
+    const img = doc.createElement("img", null).as(web.HTMLImageElement);
+    img.setAttribute("aria-hidden", "true");
+    img.setAttribute("alt", "");
+    img.setAttribute("style", "position:fixed;left:-10000px;top:0;width:64px;height:54px;pointer-events:none");
+    img.setSrc(url);
+    if (doc.body()) |body| {
+        defer body.deinit();
+        _ = body.appendChild(img);
+    }
+    images.set(pose, img);
+    return null;
+}
+
+/// Draws the camera's Ziggy on `frame` (the floating camera of a recording) as it walks
+/// the camera on the page: the same share of the way along the same edge, the same pose,
+/// facing and mood, scaled to the frame, layered as on the page: on top, Ziggy goes
+/// `behind` the camera with its near legs `over` the edge; on the floor, `over` it,
+/// inside. The bubble goes `over`.
+pub fn drawOnCamera(ctx: web.CanvasRenderingContext2D, frame: Frame, depth: Depth) void {
+    const slot = slots.getPtr(.camera);
+    if (!slot.on) return;
+    const z = &slot.z;
+    if (z.layers[0] == null or frame.w <= 0 or frame.h <= 0) return;
+    const p = z.path();
+    if (p.w <= 0 or p.total() <= 0) return;
+
+    const k = frame.w / p.w;
+    const r = std.math.clamp(frame.r, 0, @min(frame.w, frame.h) / 2);
+    const q: Path = .{
+        .w = frame.w,
+        .h = frame.h,
+        .r = r,
+        .arc = if (z.place == .top) std.math.pi / 2.0 * r else floor_arc * r,
+        .flat = @max(0, frame.w - 2 * r),
+        .place = z.place,
+    };
+    // The same share of each part: round a corner, along the edge, round the other.
+    const s = std.math.clamp(z.s, 0, p.total());
+    const s2 = if (s < p.arc)
+        share(s, p.arc) * q.arc
+    else if (s <= p.arc + p.flat)
+        q.arc + share(s - p.arc, p.flat) * q.flat
+    else
+        q.arc + q.flat + share(s - p.arc - p.flat, p.arc) * q.arc;
+    const pt = q.at(s2);
+    const sz = z.size() * k;
+    const h = sz * aspect;
+    const rad = pt.a * std.math.pi / 180;
+    const sink = if (z.place == .top) sz * hug else 0;
+    const fx = frame.x + pt.x - @sin(rad) * sink;
+    const fy = frame.y + pt.y + @cos(rad) * sink;
+
+    const front = z.place == .top and depth == .over;
+    if (z.place == .top or depth == .over) if (poseImage(z.pose, front)) |img| {
+        ctx.save();
+        if (depth == .over) {
+            ctx.beginPath();
+            ctx.roundRect(frame.x, frame.y, frame.w, frame.h, r);
+            ctx.clip(null);
+        }
+        ctx.translate(fx, fy);
+        ctx.rotate(rad);
+        ctx.scale(z.facing, 1);
+        const m = moodPose(z.feeling, now() - z.feeling_since);
+        ctx.translate(m.x * sz, m.y * h);
+        ctx.rotate(m.rot);
+        ctx.scale(m.sx, m.sy);
+        ctx.drawImage5(img, -sz * foot_x, -h * foot_y, sz, h);
+        ctx.restore();
+    };
+
+    if (depth == .over and z.bubble_until > now() and z.said_len > 0) {
+        drawBubble(ctx, frame, z.said[0..z.said_len], fx, if (z.place == .top) fy + 10 * k else fy - h - 8 * k, z.place == .top, k);
+    }
+}
+
+fn share(x: f64, of: f64) f64 {
+    return if (of > 0) x / of else 0;
+}
+
+const Transform = struct { x: f64 = 0, y: f64 = 0, rot: f64 = 0, sx: f64 = 1, sy: f64 = 1 };
+
+// The moods' CSS keyframes (studio.css), about Ziggy's feet: a hop, a shake then a droop,
+// a bob. `ms` is how long the mood has lasted.
+fn moodPose(feeling: Feeling, ms: f64) Transform {
+    switch (feeling) {
+        .none => return .{},
+        .happy => {
+            const t = @mod(ms, 480) / 480;
+            const keys = [_][4]f64{ .{ 0, 0, 1, 1 }, .{ 0.15, 0, 1.08, 0.9 }, .{ 0.45, -0.28, 0.95, 1.06 }, .{ 0.75, 0, 1.06, 0.94 }, .{ 1, 0, 1, 1 } };
+            var i: usize = 0;
+            while (i + 2 < keys.len and t > keys[i + 1][0]) i += 1;
+            const a = keys[i];
+            const b = keys[i + 1];
+            const e = ease((t - a[0]) / (b[0] - a[0]));
+            return .{ .y = lerp(a[1], b[1], e), .sx = lerp(a[2], b[2], e), .sy = lerp(a[3], b[3], e) };
+        },
+        .worried => {
+            if (ms < 840) {
+                const w = @sin(@mod(ms, 140) / 140 * 2 * std.math.pi);
+                return .{ .x = -0.03 * w, .rot = -3 * w * std.math.pi / 180 };
+            }
+            const e = ease(std.math.clamp((ms - 850) / 500, 0, 1));
+            return .{ .sx = lerp(1, 1.04, e), .sy = lerp(1, 0.9, e) };
+        },
+        .thinking => {
+            const w = (1 - @cos(@mod(ms, 1400) / 1400 * 2 * std.math.pi)) / 2;
+            return .{ .y = -0.03 * w, .rot = -5 * w * std.math.pi / 180 };
+        },
+    }
+}
+
+fn ease(t: f64) f64 {
+    return t * t * (3 - 2 * t);
+}
+
+fn lerp(a: f64, b: f64, t: f64) f64 {
+    return a + (b - a) * t;
+}
+
+// The page's bubble (studio.css), drawn: centered on Ziggy within the frame.
+fn drawBubble(ctx: web.CanvasRenderingContext2D, frame: Frame, text: []const u8, x: f64, y: f64, below: bool, k: f64) void {
+    var buf: [64]u8 = undefined;
+    ctx.save();
+    ctx.setFont(std.mem.print(&buf, "600 {d:.1}px system-ui, sans-serif", .{11 * k}) catch "600 11px sans-serif");
+    const tm = ctx.measureText(text);
+    const tw = tm.width();
+    tm.deinit();
+    const bw = tw + 18 * k;
+    const bh = 22 * k;
+    const left = std.math.clamp(x - bw / 2, frame.x + 4 * k, @max(frame.x + 4 * k, frame.x + frame.w - bw - 4 * k));
+    const top = if (below) y else y - bh;
+    ctx.beginPath();
+    ctx.roundRect(left, top, bw, bh, 10 * k);
+    ctx.setFillStyle("#fff");
+    ctx.fill(null);
+    ctx.setFillStyle("#111");
+    ctx.setTextAlign(.center);
+    ctx.setTextBaseline(.middle);
+    ctx.fillText(text, left + bw / 2, top + bh / 2, null);
+    ctx.restore();
 }
 
 const Slot = struct { z: Ziggy = undefined, on: bool = false };
@@ -500,6 +686,11 @@ pub fn react(which: Which, mood: Mood, detail: []const u8) void {
 
 fn start(z: *Ziggy) void {
     z.build();
+    // Ready before a recording floats the camera, so Ziggy is never missing from it.
+    if (z.place != .bar) for (std.enums.values(Pose)) |p| {
+        _ = poseImage(p, false);
+        _ = poseImage(p, true);
+    };
     z.raf = web.window().requestAnimationFrame(.bind(z, Ziggy.frame, .{ .once = true }));
 }
 

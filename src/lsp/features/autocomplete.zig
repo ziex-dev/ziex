@@ -3,6 +3,7 @@ const lang = @import("lang");
 const lsp = @import("lsp");
 const docs = @import("../data/elements.zig");
 const html_hover = @import("hover.zig");
+const props = @import("props.zig");
 
 const Parse = lang.Parse;
 const NodeKind = Parse.NodeKind;
@@ -28,6 +29,16 @@ pub fn complete(
     source: []const u8,
     offset: u32,
 ) !?CompletionResult {
+    return completeWith(arena, source, offset, null);
+}
+
+/// `complete`, plus a component's props when `resolver` can read them.
+pub fn completeWith(
+    arena: std.mem.Allocator,
+    source: []const u8,
+    offset: u32,
+    resolver: ?*props.Resolver,
+) !?CompletionResult {
     if (offset > source.len) return null;
     const ctx = detectContext(arena, source, offset) orelse return null;
 
@@ -38,6 +49,7 @@ pub fn complete(
         .attribute => {
             try appendBuiltinCompletions(arena, &items, ctx.prefix, ctx.has_at);
             try appendAttributeCompletions(arena, &items, ctx.tag, ctx.prefix, ctx.has_at);
+            if (resolver) |r| try appendPropCompletions(arena, &items, r, ctx.tag, ctx.prefix, ctx.has_at);
         },
     }
 
@@ -290,6 +302,34 @@ fn appendAttributeCompletions(
         if (!prefixMatches(prefix, attr)) continue;
         if ((try seen.getOrPut(arena, attr)).found_existing) continue;
         try items.append(arena, try makeAttrItem(arena, attr, tag, "2"));
+    }
+}
+
+fn appendPropCompletions(
+    arena: std.mem.Allocator,
+    items: *std.ArrayList(CompletionItem),
+    r: *props.Resolver,
+    tag: []const u8,
+    prefix: []const u8,
+    has_at: bool,
+) !void {
+    if (has_at or !props.isComponentTag(tag)) return;
+    const c = r.component(tag) orelse return;
+    for (c.fields) |f| {
+        if (!prefixMatches(prefix, f.name)) continue;
+        // `children` comes from the element's content.
+        if (std.mem.eql(u8, f.name, "children")) continue;
+        const is_string = std.mem.eql(u8, f.type, "[]const u8");
+        try items.append(arena, .{
+            .label = f.name,
+            .kind = .Field,
+            .detail = if (f.default) |d| try arena.print("{s} = {s}", .{ f.type, d }) else f.type,
+            .insertText = if (is_string) try arena.print("{s}=\"$1\"", .{f.name}) else try arena.print("{s}={{$1}}", .{f.name}),
+            .insertTextFormat = .Snippet,
+            // Required props first, above the builtins.
+            .sortText = try arena.print("{s}{s}", .{ if (f.default == null) "!0" else "!1", f.name }),
+            .documentation = .{ .markup_content = .{ .kind = .markdown, .value = try c.fieldMarkdown(arena, f) } },
+        });
     }
 }
 

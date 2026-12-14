@@ -5,6 +5,7 @@
 const std = @import("std");
 const zx = @import("zx");
 const camera = @import("camera.zig");
+const ziggy = @import("ziggy.zig");
 
 const web = zx.client.web;
 const js = zx.client.js;
@@ -683,12 +684,12 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
         home.r = feed.radius * s0;
         const a = toOut(feed.area, view, s, ox, oy);
         ctx.save();
-        // The feed's place goes at once; the rest of the host (Ziggy) fades.
+        // The whole host goes at once: Ziggy rides the camera instead (below), and is
+        // back on the page right where that one stands when the camera is home.
         ctx.setFillStyle(feed.background);
         ctx.beginPath();
         ctx.roundRect(here.x - 1, here.y - 1, here.w + 2, here.h + 2, here.r + 1);
         ctx.fill(null);
-        ctx.setGlobalAlpha(@min(1, f * 2));
         ctx.fillRect(a.x, a.y, a.w, a.h);
         ctx.restore();
         here = home;
@@ -715,7 +716,11 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
             .circle => unreachable,
         };
         cam = .{ .x = lerp(here.x, fx, f), .y = lerp(here.y, fy, f), .w = lerp(here.w, fw, f), .h = lerp(here.h, fh, f), .r = lerp(here.r, fr, f) };
+        // The same Ziggy, riding the camera.
+        const zframe: ziggy.Frame = .{ .x = cam.x, .y = cam.y, .w = cam.w, .h = cam.h, .r = cam.r };
+        ziggy.drawOnCamera(ctx, zframe, .behind);
         drawCamera(ctx, feed.video, cam, f);
+        ziggy.drawOnCamera(ctx, zframe, .over);
     }
 
     // The talking view: the camera grows from where it is to fill the frame.

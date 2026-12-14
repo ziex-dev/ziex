@@ -154,7 +154,8 @@ fn runZig(arena: std.mem.Allocator, project: *Node, args: []const []const u8, ou
     p.merge_output = true;
     const ran = try wasi.run(&p, assets.zig_module, .{});
     if (!ran or p.exit_code != 0) {
-        try w.print(failed ++ "{s}\n", .{orDefault(p.stderr(), "zig exited with an error")});
+        const log = diagnose(arena, project, p.stderr()) catch p.stderr();
+        try w.print(failed ++ "{s}\n", .{orDefault(log, "zig exited with an error")});
         return null;
     }
     const out = project.readPath(out_name) orelse {
@@ -162,6 +163,17 @@ fn runZig(arena: std.mem.Allocator, project: *Node, args: []const []const u8, ou
         return null;
     };
     return try arena.dupe(u8, out);
+}
+
+/// zig's errors as `zx diagnose --format zig` puts them: at the `.zx` locations. zig's
+/// own log when there's nothing it can read.
+fn diagnose(arena: std.mem.Allocator, project: *Node, log: []const u8) ![]const u8 {
+    var p = try wasi.Process.init(&.{ "zx", "diagnose", "--format", "zig" }, &.{.{ .name = ".", .dir = project }});
+    defer p.deinit();
+    p.stdin = log;
+    const ran = try wasi.run(&p, assets.zx_module, .{});
+    if (!ran or p.exit_code != 0 or std.mem.trim(u8, p.stdout(), &std.ascii.whitespace).len == 0) return log;
+    return try arena.dupe(u8, p.stdout());
 }
 
 // The build log, one line of steps (the playground's output renders the colors).

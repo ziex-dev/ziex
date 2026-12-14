@@ -318,7 +318,15 @@ pub const diagnose: Command = .{
     \\
     ,
     .hidden = true,
+    .named_args = &.{
+        Argument.init(.format, DiagnoseFormat, .{
+            .default_value = .pretty,
+            .help = "Output format: pretty (default) or zig (zig's own format, at the .zx locations)",
+        }),
+    },
 };
+
+pub const DiagnoseFormat = enum { pretty, zig };
 
 pub const EnvFormat = enum { zon, json };
 

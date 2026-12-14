@@ -831,10 +831,14 @@ body {
     flex-shrink: 0;
 }
 
-/* Ziggy walking the bar (components/studio/ziggy.zig): clicks pass through but on Ziggy. */
+/* Ziggy walking the bar (components/studio/ziggy.zig), between the tabs and the buttons:
+   clicks pass through but on Ziggy. */
 .pg-bar-ziggy {
-    position: absolute;
-    inset: 0 12px;
+    position: relative;
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    margin: 0 12px;
     z-index: 2;
     pointer-events: none;
 }
