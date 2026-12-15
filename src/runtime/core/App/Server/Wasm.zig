@@ -181,7 +181,7 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
     host.init();
 
     var page_cache: MaybePageCache = if (feat_cache)
-        try PageCache.initKv(io, allocator, zx.kv.scoped(.@"page-cache"), AppConfig.CacheConfig{})
+        try PageCache.initKv(io, allocator, zx.kv.scoped(.@"page-cache"), AppConfig.Cache{})
     else {};
     defer if (feat_cache) page_cache.deinit();
 

@@ -109,7 +109,7 @@ fn kindOf(comptime F: type) ?Kind {
 
     // Anything after the first param is bound with `hooks.bind(f, .{...})`.
     if (arg == *Action or arg == Action) return .action;
-    if (Event.isEvent(arg)) return .event;
+    if (Event.is(arg)) return .event;
     // `fn(struct { ... }, ...states) void` receives typed form data.
     if (!isFormData(arg)) return null;
     for (params[1..]) |P| if (!bound.isStateArg(P.?)) return null;
@@ -241,7 +241,7 @@ fn hash(comptime path: []const u8, comptime name: []const u8, comptime F: type) 
         // Form and event data by shape; contexts by name.
         if (isFormData(P.?)) {
             h.update(&std.mem.toBytes(zxon.schema(P.?).hash));
-        } else if (Event.isEvent(P.?)) {
+        } else if (Event.is(P.?)) {
             const E = if (@typeInfo(P.?) == .pointer) @typeInfo(P.?).pointer.child else P.?;
             h.update(if (E == P.?) "Event" else "*Event");
             h.update(&std.mem.toBytes(zxon.schema(@FieldType(E, "dom")).hash));

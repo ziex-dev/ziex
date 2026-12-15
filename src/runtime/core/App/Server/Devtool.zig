@@ -114,8 +114,8 @@ pub fn since(value: ?[]const u8) u64 {
 
 pub fn writeMeta(
     allocator: std.mem.Allocator,
-    app: *server_meta.ServerApp,
-    config: AppConfig.ServerConfig,
+    app: *server_meta.App,
+    config: AppConfig.Server,
     writer: *std.Io.Writer,
 ) !void {
     const meta_data = try server_meta.AppMeta.init(allocator, app, config);
@@ -124,8 +124,8 @@ pub fn writeMeta(
 
 pub fn writeInfo(
     allocator: std.mem.Allocator,
-    app: *server_meta.ServerApp,
-    config: AppConfig.ServerConfig,
+    app: *server_meta.App,
+    config: AppConfig.Server,
     writer: *std.Io.Writer,
 ) !void {
     const meta_data = try server_meta.AppMeta.init(allocator, app, config);

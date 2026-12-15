@@ -1,4 +1,4 @@
-pub const VDOMTree = @This();
+pub const VTree = @This();
 
 const zx = @import("../../root.zig");
 const std = @import("std");
@@ -209,18 +209,18 @@ vtree: *VNode,
 
 pub var current_component_owner: []const u8 = "";
 
-pub fn init(allocator: zx.Allocator, component: zx.Component) VDOMTree {
+pub fn init(allocator: zx.Allocator, component: zx.Component) VTree {
     const root_vnode = VNode.createFromComponent(allocator, component, current_component_owner, 0) catch @panic("Error creating root VNode");
-    return VDOMTree{ .vtree = root_vnode };
+    return VTree{ .vtree = root_vnode };
 }
 
-pub fn deinit(self: *VDOMTree, allocator: zx.Allocator) void {
+pub fn deinit(self: *VTree, allocator: zx.Allocator) void {
     self.vtree.deinit(allocator);
 }
 
 /// Diff the tree against `new_component`, updating it in place. `gpa` is the
 /// tree's allocator; the patches live in `scratch` until the caller resets it.
-pub fn diffWithComponent(self: *VDOMTree, gpa: zx.Allocator, scratch: zx.Allocator, new_component: zx.Component) ![]const Patch {
+pub fn diffWithComponent(self: *VTree, gpa: zx.Allocator, scratch: zx.Allocator, new_component: zx.Component) ![]const Patch {
     var d: Diff = .{ .gpa = gpa, .scratch = scratch };
     try d.node(self.vtree, new_component, null);
     return d.patches.items;

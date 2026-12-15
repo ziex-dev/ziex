@@ -15,7 +15,7 @@ const ServerApp = zx.server.App;
 const Route = ServerApp.Route;
 
 const app = .{
-    .meta = server.server_app,
+    .meta = server.app,
 };
 
 pub const FindRouteOptions = struct {

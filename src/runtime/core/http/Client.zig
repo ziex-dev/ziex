@@ -160,7 +160,7 @@ pub const Callback = *const fn (context: *anyopaque, result: Error!Result) void;
 pub fn fetchThenErased(client: *Client, options: FetchOptions, context: *anyopaque, callback: Callback) void {
     if (comptime is_client) {
         const timeout_ms = client.timeoutMillis(options.timeout) catch |err| return callback(context, err);
-        return @import("../../client/fetch.zig").fetchThen(client.allocator, options, timeout_ms, context, callback);
+        return @import("../../client/fetch.zig").start(client.allocator, options, timeout_ms, context, callback);
     }
 
     const result = client.fetch(options);

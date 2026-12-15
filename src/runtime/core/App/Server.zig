@@ -8,7 +8,6 @@ pub const Httpz = @import("Server/Httpz.zig");
 
 pub const Pipeline = @import("Server/Pipeline.zig");
 pub const PubSub = Pipeline.PubSub;
-pub const Config = Pipeline.Config;
 pub const AccessLog = @import("Server/AccessLog.zig");
 pub const Devtool = @import("Server/Devtool.zig");
 pub const Handler = @import("Router/Handler.zig");

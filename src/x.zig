@@ -10,7 +10,7 @@ const Allocator = std.mem.Allocator;
 const Component = zx.Component;
 const ElementAttribute = zx.Element.Attribute;
 const reactivity = zx.client.reactivity;
-pub const ComponentClientOptions = struct {
+pub const ClientOptions = struct {
     name: []const u8,
     id: []const u8,
 };
@@ -23,7 +23,7 @@ const Options = struct {
     async: ?zx.attr.Async = .sync,
     fallback: ?*const Component = null,
     caching: ?zx.attr.Caching = null,
-    client: ?ComponentClientOptions = null,
+    client: ?ClientOptions = null,
     /// Real tag name when `tag == .custom` (web components).
     custom_tag: ?[:0]const u8 = null,
     /// The component's display name (e.g. "FeatureCard"), emitted by the

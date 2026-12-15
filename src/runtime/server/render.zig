@@ -14,14 +14,14 @@ pub const AsyncComponent = struct {
     id: u32,
     component: zx.Component,
 
-    pub fn renderScript(self: AsyncComponent, io: std.Io, allocator: std.mem.Allocator) ![]const u8 {
-        return script(io, allocator, self.id, self.component, null, false);
+    pub fn script(self: AsyncComponent, io: std.Io, allocator: std.mem.Allocator) ![]const u8 {
+        return templateScript(io, allocator, self.id, self.component, null, false);
     }
 };
 
 // `<template for="sN">`; a partial one re-opens the range for the next update.
 // The trailing comment tells a streaming reader the template is complete.
-fn script(io: std.Io, allocator: std.mem.Allocator, id: u32, component: zx.Component, section: ?*Section, partial: bool) ![]const u8 {
+fn templateScript(io: std.Io, allocator: std.mem.Allocator, id: u32, component: zx.Component, section: ?*Section, partial: bool) ![]const u8 {
     var out = std.Io.Writer.Allocating.init(allocator);
     errdefer out.deinit();
     try out.writer.print("<template for=\"s{d}\">", .{id});
@@ -94,7 +94,7 @@ pub const Section = struct {
 
         var arena: std.heap.ArenaAllocator = .init(s.out.allocator);
         defer arena.deinit();
-        s.out.send(script(s.out.io, arena.allocator(), s.id, component, null, true) catch return);
+        s.out.send(templateScript(s.out.io, arena.allocator(), s.id, component, null, true) catch return);
     }
 };
 
@@ -103,7 +103,7 @@ fn renderSection(out: *Out, component: AsyncComponent) void {
     // The app allocator, unlike page_allocator, doesn't mmap per arena chunk.
     var arena: std.heap.ArenaAllocator = .init(out.allocator);
     defer arena.deinit();
-    const bytes = script(out.io, arena.allocator(), component.id, component.component, &section, false) catch |err| {
+    const bytes = templateScript(out.io, arena.allocator(), component.id, component.component, &section, false) catch |err| {
         std.log.err("rendering async component {d}: {}", .{ component.id, err });
         return;
     };

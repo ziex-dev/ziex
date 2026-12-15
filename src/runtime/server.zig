@@ -8,8 +8,8 @@ pub const handlers = @import("server/handlers.zig");
 
 // Legacy --- will be renamed
 pub const AppMeta = server.AppMeta;
-pub const App = server.ServerApp;
-pub const server_app = server.server_app;
+pub const App = server.App;
+pub const app = server.app;
 
 // Legacy -- may be kept
 pub const Request = @import("core/http/Request.zig");

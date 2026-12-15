@@ -142,7 +142,7 @@ pub fn wrap(comptime func: anytype) Self {
     // Server action: fn (zx.server.Action) void
     if (comptime params.len == 1) {
         const arg_type = params[0].?;
-        if (comptime zx.server.Event.isEvent(arg_type)) return .{
+        if (comptime zx.server.Event.is(arg_type)) return .{
             .callback = eventHandler(DomOf(arg_type)),
             .context = @as(*anyopaque, @ptrFromInt(1)),
             .server_event_fn = &noopServerEvent,
@@ -176,7 +176,7 @@ pub fn wrap(comptime func: anytype) Self {
                         return actionClient(func);
                     }
                 }
-                if (comptime @typeInfo(arg_type) == .@"struct" and !zx.client.Event.isEvent(arg_type)) {
+                if (comptime @typeInfo(arg_type) == .@"struct" and !zx.client.Event.is(arg_type)) {
                     @compileError(
                         "A struct-typed handler `" ++ @typeName(@TypeOf(func)) ++ "` can only be used " ++
                             "as a form `action={}` attribute, not as an event handler.",
@@ -214,8 +214,8 @@ pub fn action(comptime func: anytype) Self {
         if (comptime @typeInfo(arg_type) == .@"struct" and
             arg_type != zx.server.Action and
             arg_type != zx.client.Action and
-            !zx.client.Event.isEvent(arg_type) and
-            !zx.server.Event.isEvent(arg_type))
+            !zx.client.Event.is(arg_type) and
+            !zx.server.Event.is(arg_type))
         {
             if (comptime zx.platform.isClient()) {
                 // TODO: decide what will be the default behavior for fn(struct { ... }) void handlers
@@ -281,9 +281,9 @@ fn firstOf(comptime F: type, comptime n_bound: usize) First {
         .{ @typeName(F), params.len, n_bound },
     ));
     const P = params[0] orelse @compileError("handler params can't be `anytype`");
-    if (zx.client.Event.isEvent(P)) return .client_event;
+    if (zx.client.Event.is(P)) return .client_event;
     if (P == zx.client.Action or P == *zx.client.Action) return .client_action;
-    if (zx.server.Event.isEvent(P)) return .server_event;
+    if (zx.server.Event.is(P)) return .server_event;
     if (P == zx.server.Action or P == *zx.server.Action or handlers.kind(F) == .action) return .server_action;
     @compileError("`" ++ @typeName(F) ++ "`: the first param must be a zx.client/zx.server Event or Action, " ++
         "or form data followed by bound states, unless every param is bound");

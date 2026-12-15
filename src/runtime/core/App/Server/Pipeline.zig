@@ -21,11 +21,11 @@ pub const HeaderEntry = Conn.HeaderEntry;
 pub const PubSub = @import("PubSub.zig");
 pub const Static = @import("Static.zig");
 pub const Socket = zx.websocket.Socket;
-pub const RouteHandlers = server_meta.ServerApp.RouteHandlers;
-pub const Meta = server_meta.ServerApp;
+pub const RouteHandlers = server_meta.App.RouteHandlers;
+pub const Meta = server_meta.App;
 
 /// App route metadata used by dispatch / devtool.
-var app_meta: Meta = server_meta.server_app;
+var app_meta: Meta = server_meta.app;
 
 pub fn meta() *Meta {
     return &app_meta;
@@ -56,7 +56,7 @@ pub const Ctx = struct {
     allocator: std.mem.Allocator,
     io: std.Io,
     meta: *Meta,
-    server_config: Config.ServerConfig,
+    server_config: Config.Server,
     app_ctx: ?*anyopaque,
 };
 
@@ -66,7 +66,7 @@ pub fn context(
     arena: std.mem.Allocator,
     allocator: std.mem.Allocator,
     io: std.Io,
-    server_config: Config.ServerConfig,
+    server_config: Config.Server,
     app_ctx: ?*anyopaque,
 ) Ctx {
     return .{

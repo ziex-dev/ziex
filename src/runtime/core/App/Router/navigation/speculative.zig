@@ -36,7 +36,7 @@ fn script(comptime prefetch: Pick, comptime prerender: Pick) []const u8 {
     const base = navigation.base;
     var skip: []const u8 = json(base ++ "/.well-known/*");
     var prerendered: []const u8 = "";
-    for (server.server_app.routes) |r| {
+    for (server.app.routes) |r| {
         if (r.page == null and r.route != null) skip = skip ++ "," ++ json(base ++ r.path);
         if (r.page != null and r.rendering.prerender) {
             prerendered = prerendered ++ (if (prerendered.len > 0) "," else "") ++ json(base ++ r.path);

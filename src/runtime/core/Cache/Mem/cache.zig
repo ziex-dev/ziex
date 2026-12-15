@@ -13,7 +13,7 @@ pub const Config = struct {
     shrink_ratio: f32 = 0.2,
 };
 
-pub const PutConfig = struct {
+pub const PutOptions = struct {
     ttl: u32 = 300,
     size: u32 = 1,
 };
@@ -74,7 +74,7 @@ pub fn Cache(comptime T: type) type {
             return self.getSegment(key).getEntry(key);
         }
 
-        pub fn put(self: *Self, key: []const u8, value: T, config: PutConfig) !void {
+        pub fn put(self: *Self, key: []const u8, value: T, config: PutOptions) !void {
             _ = try self.getSegment(key).put(self.allocator, key, value, config);
         }
 
@@ -91,7 +91,7 @@ pub fn Cache(comptime T: type) type {
             return total;
         }
 
-        pub fn fetch(self: *Self, comptime S: type, key: []const u8, loader: *const fn (state: S, key: []const u8) anyerror!?T, state: S, config: PutConfig) !?*Entry(T) {
+        pub fn fetch(self: *Self, comptime S: type, key: []const u8, loader: *const fn (state: S, key: []const u8) anyerror!?T, state: S, config: PutOptions) !?*Entry(T) {
             return self.getSegment(key).fetch(S, self.allocator, key, loader, state, config);
         }
 

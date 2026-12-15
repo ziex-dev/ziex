@@ -265,7 +265,7 @@ const Upload = struct {
     upload: Bucket.Upload,
     handle: u32,
 
-    const vtable: Bucket.Upload.UploadVTable = .{ .part = part, .finish = finish, .abort = abort };
+    const vtable: Bucket.Upload.VTable = .{ .part = part, .finish = finish, .abort = abort };
 
     fn part(u: *Bucket.Upload, bytes: []const u8) Bucket.Error!void {
         const up: *Upload = @fieldParentPtr("upload", u);
