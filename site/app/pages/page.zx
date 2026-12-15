@@ -338,37 +338,30 @@ pub fn Page(page: zx.Page) zx.Component {
         <div @{allocator}>
             <nav class="nav">
                 <div class="nav-content">
-                    <a href="/" class="nav-logo">Ziex</a>
-                    <input type="checkbox" id="nav-toggle" class="nav-toggle" />
-                    <label for="nav-toggle" class="nav-hamburger" aria-label="Toggle menu">
-                        <span></span>
-                        <span></span>
-                        <span></span>
-                    </label>
-                    <div class="nav-right">
-                        <ul class="nav-links">
-                            <li><a href="/learn" class="nav-link">Docs</a></li>
-                            // <li><a href="/docs" class="nav-link"><span class="nav-link-full">Reference</span><span class="nav-link-short">Ref</span></a></li>
-                            <li><a href="/playground" class="nav-link">Playground</a></li>
-                        </ul>
-                        <div class="nav-social" role="group" aria-label="Community links">
-                            <a href="/r/discord" target="_blank" rel="noopener noreferrer" class="nav-social-link" aria-label="Discord">
-                                <icons.Discord />
-                                <span class="nav-social-text">Discord</span>
-                            </a>
-                            <span class="nav-social-divider" aria-hidden="true"></span>
-                            <a href={zx.info.repository} target="_blank" rel="noopener noreferrer" class="nav-social-link" aria-label="GitHub">
-                                <icons.GitHub />
-                                <span class="nav-social-text">GitHub</span>
-                            </a>
-                        </div>
+                    <a href="/" class="nav-logo" aria-label="Ziex home">
+                        <img class="nav-logo-mark" src="/favicon.svg" alt="" width="22" height="21" />
+                        <span>Ziex</span>
+                    </a>
+                    <ul class="nav-links">
+                        <li><a href="/learn" class="nav-link">Docs</a></li>
+                        <li class="nav-link-extra"><a href="#features" class="nav-link">Features</a></li>
+                        <li class="nav-link-extra"><a href="#benchmarks" class="nav-link">Benchmarks</a></li>
+                        <li><a href="/playground" class="nav-link">Playground</a></li>
+                    </ul>
+                    <div class="nav-actions">
+                        <a href="/r/discord" target="_blank" rel="noopener noreferrer" class="nav-icon-link" aria-label="Discord">
+                            <icons.Discord />
+                        </a>
+                        <a href={zx.info.repository} target="_blank" rel="noopener noreferrer" class="nav-icon-link" aria-label="GitHub">
+                            <icons.GitHub />
+                        </a>
+                        <a href="/learn" class="btn btn-primary nav-cta">Get Started</a>
                     </div>
                 </div>
             </nav>
             <main>
                 <Hero>
                     <div class="hero-install">
-                        <VersionMeta />
                         <InstallCLI show_init={true} />
                     </div>
                     <div class="hero-cta">
@@ -440,34 +433,41 @@ pub fn Page(page: zx.Page) zx.Component {
 pub fn Hero(allocator: zx.Allocator, props: struct { children: zx.Component }) zx.Component {
     return (
         <section @{allocator} class="hero">
-            <div class="hero-visuals">
-                <div class="hero-visuals-grid"></div>
-                <div class="hero-visuals-dots"></div>
-                <div class="hero-visuals-scanline"></div>
-            </div>
-            <div class="hero-inner">
+            <div class="hero-frame">
                 <div class="hero-content">
-                    <div class="hero-title-wrapper">
-                        <h1 class="hero-title-main">Ziex</h1>
-                        <div class="hero-title-accent">/</div>
-                    </div>
-                    <p class="hero-subtitle">
-                        Full-stack web framework for Zig.
+                    <h1 class="hero-wordmark">
+                        Ziex<span class="hero-wordmark-slash" aria-hidden="true">/</span>
+                    </h1>
+                    <p class="hero-title">
+                        Full-stack web framework for <span class="hero-title-accent">Zig</span>.
                     </p>
                     <p class="hero-description">
                         Compile-time safety, deterministic performance, absolute simplicity, and a delightful developer experience.
                     </p>
                     {props.children}
                 </div>
-
-                <div class="hero-mascot">
-                    <div class="hero-mascot-glow"></div>
-                    <img src="/assets/branding/compressed/ziex-ziguana-animated.svg" alt="Ziguana Mascot" />
+                <div class="hero-art">
+                    <img class="hero-art-img" src="/assets/mascot-ascii.svg" alt="Ziguana Mascot" />
+                    <div class="hero-art-hud">
+                        <span>P50 latency<strong>{hero_p50}</strong></span>
+                        <span>Req/s<strong>{hero_rps}</strong></span>
+                    </div>
                 </div>
             </div>
         </section>
     );
 }
+
+const hero_bench = blk: {
+    for (bench_data.results) |r| {
+        if (std.mem.eql(u8, r.id, "ziex")) {
+            break :blk r;
+        }
+    }
+    @compileError("bench.zon has no ziex result");
+};
+const hero_p50 = std.fmt.comptimePrint("{d}ms", .{@as(f64, hero_bench.p50_latency_ms)});
+const hero_rps = std.fmt.comptimePrint("{d:.1}k", .{@as(f64, hero_bench.requests_per_sec) / 1000});
 
 const FeatureLink = struct { icon_fn: ?*const fn (zx.Allocator) zx.Component = null, label: []const u8, href: []const u8 };
 pub const Feature = struct {
