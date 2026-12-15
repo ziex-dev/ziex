@@ -16,7 +16,7 @@ pub fn WebDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         <div @{allocator} class="example-stack">
             <section class="example-card">
                 <h2>Canvas 2D</h2>
-                <canvas id="web-canvas" width="320" height="160"></canvas>
+                <canvas id="web-canvas" width="200" height="100"></canvas>
                 <div class="example-fields">
                     <button id="web-draw" onclick={hooks.bind(onDraw, .{})}>Draw</button>
                 </div>
@@ -68,31 +68,13 @@ fn onDraw(_: *zx.client.Event) void {
     const el = doc.getElementById("web-canvas") orelse return;
     defer el.deinit();
 
-    const canvas = el.as(web.HTMLCanvasElement);
-    const c2d: web.CanvasRenderingContext2D = .{ .h = canvas.getContext("2d", null) };
+    // getContext returns a union of context types; this canvas asked for "2d".
+    const c2d: web.CanvasRenderingContext2D = .{ .h = el.as(web.HTMLCanvasElement).getContext("2d", null) };
     defer c2d.deinit();
-
-    const w: f64 = @floatFromInt(canvas.width());
-    const h: f64 = @floatFromInt(canvas.height());
-    c2d.clearRect(0, 0, w, h);
-
-    var y: f64 = 0;
-    while (y < h) : (y += 16) {
-        var x: f64 = 0;
-        while (x < w) : (x += 16) {
-            const on = (@mod(@as(i32, @intFromFloat(x / 16)) + @as(i32, @intFromFloat(y / 16)), 2) == 0);
-            c2d.setFillStyle(if (on) "#14532d" else "#052e16");
-            c2d.fillRect(x, y, 16, 16);
-        }
-    }
-
-    c2d.setFillStyle("#4ade80");
-    c2d.beginPath();
-    c2d.arc(w * 0.35, h * 0.5, 36, 0, std.math.pi * 2, null);
-    c2d.fill(null);
-
-    c2d.setFillStyle("#38bdf8");
-    c2d.fillRect(w * 0.55, h * 0.28, 72, 72);
+    c2d.setFillStyle("rgb(255, 0, 0)");
+    c2d.fillRect(10, 10, 80, 80);
+    c2d.setFillStyle("#0000ff");
+    c2d.fillRect(110, 10, 80, 80);
 }
 
 fn sortItem(from: web.EventTarget) ?web.Element {

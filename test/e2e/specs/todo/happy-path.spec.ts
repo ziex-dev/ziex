@@ -11,13 +11,13 @@ test.describe('Todo App Example', () => {
     await page.goto('/examples/todo');
     await waitForIslands(page);
     // expect: Todo app loads with initial todos.
-    await expect(page.getByRole('textbox', { name: /Add a new todo/ })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Todo', exact: true })).toBeVisible();
     // 2. Type 'Test new todo' in the input and click 'Add'
-    await page.getByRole('textbox', { name: /Add a new todo/ }).fill('Test new todo');
+    await page.getByRole('textbox', { name: 'Todo', exact: true }).fill('Test new todo');
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByText('Test new todo')).toBeVisible();
-    // 3. Click '×' on a todo item
-    const removeButton = page.getByRole('button', { name: /×/ }).first();
+    // 3. Delete a todo item
+    const removeButton = page.getByRole('button', { name: 'Delete todo' }).first();
     await removeButton.click();
     // Optionally, assert the todo is removed
   });

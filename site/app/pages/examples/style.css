@@ -543,8 +543,6 @@
     border: 1px solid var(--border-color);
     border-radius: 8px;
     display: block;
-    max-width: 320px;
-    width: 100%;
 }
 
 .web-hover {

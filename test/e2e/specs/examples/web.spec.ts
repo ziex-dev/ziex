@@ -23,9 +23,12 @@ test.describe('Browser APIs Example', () => {
     expect(await pixel(page, 150, 50)).toEqual([0, 0, 255, 255]);
   });
 
-  test('drag and drop reads the DataTransfer', async ({ page }) => {
-    await page.locator('#web-item-a').dragTo(page.locator('#web-item-b'));
-    await expect(page.locator('#web-dropped')).toHaveText('Dropped web-item-a on web-item-b');
+  test('drag and drop reorders the list', async ({ page }) => {
+    await page.locator('#web-item-2').dragTo(page.locator('#web-item-1'));
+    await expect(page.locator('#web-dropped')).toHaveText('Moved web-item-2 before web-item-1');
+    await expect(page.locator('.web-sort-item')).toHaveCount(4);
+    await expect(page.locator('.web-sort-item').nth(0)).toHaveAttribute('id', 'web-item-2');
+    await expect(page.locator('.web-sort-item').nth(1)).toHaveAttribute('id', 'web-item-1');
   });
 
   test('requestAnimationFrame calls back into Zig', async ({ page }) => {

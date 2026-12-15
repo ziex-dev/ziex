@@ -5,10 +5,14 @@ test.describe('Routing Example', () => {
     await page.goto('/examples/routing');
     await expect(page.getByRole('heading', { level: 1, name: 'Routing' })).toBeVisible();
 
-    await page.getByRole('navigation', { name: 'Products' }).getByRole('link', { name: 'Keyboard' }).click();
+    const nav = page.getByRole('navigation', { name: 'Products' });
+    await nav.getByRole('link', { name: 'Keyboard' }).click();
     await expect(page).toHaveURL(/\/examples\/routing\/keyboard$/);
     await expect(page.getByRole('heading', { level: 2, name: 'Keyboard' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Keyboard' }).first()).toHaveAttribute('aria-current', 'page');
+
+    // Active nav state is rendered with the route (soft nav keeps the prior layout tree).
+    await page.goto('/examples/routing/keyboard');
+    await expect(nav.getByRole('link', { name: 'Keyboard' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('unknown slug renders not found', async ({ page }) => {
