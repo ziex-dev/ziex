@@ -335,7 +335,7 @@ pub fn Page(page: zx.Page) zx.Component {
     };
 
     return (
-        <div @{allocator}>
+        <div @{allocator} class="home">
             <nav class="nav">
                 <div class="nav-content">
                     <a href="/" class="nav-logo" aria-label="Ziex home">
@@ -370,11 +370,10 @@ pub fn Page(page: zx.Page) zx.Component {
                     </div>
                 </Hero>
                 <section class="features" id="features">
-                    <div class="features-header">
-                        <h2 class="section-title">Features</h2>
-                        <p class="section-subtitle">
-                            Everything you need to build fast, safe, and deployable web applications.
-                        </p>
+                    <div class="features-header section-head">
+                        <img class="section-mark" src="/favicon.svg" alt="" width="18" height="17" />
+                        <span class="section-eyebrow">Features</span>
+                        <h2 class="section-title">Everything you need to ship fast, safe web apps.</h2>
                     </div>
                     <div class="features-stack">
                         <nav class="features-nav" aria-label="Feature list">
@@ -396,12 +395,14 @@ pub fn Page(page: zx.Page) zx.Component {
                         </div>
                     </div>
                 </section>
-                <BenchmarksSection eyebrow="" title="Performance" subtitle=`<a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>View benchmark →</a> <br/> Each framework runs in a Docker container limited to 2 CPU cores and 2 GB RAM.` tabs={benchmark_tabs[0..]} run_url={bench_run.url} run_date={bench_run.date} />
+                <BenchmarksSection eyebrow="Benchmarks" title="Measured against the frameworks you know." subtitle=`Each framework runs in a Docker container limited to 2 CPU cores and 2 GB RAM. <a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>View methodology</a>` tabs={benchmark_tabs[0..]} run_url={bench_run.url} run_date={bench_run.date} />
                 <section class="feature-examples">
-                    <div class="feature-examples-header">
-                        <h2 class="section-title">Code Examples</h2>
+                    <div class="feature-examples-header section-head">
+                        <img class="section-mark" src="/favicon.svg" alt="" width="18" height="17" />
+                        <span class="section-eyebrow">Code examples</span>
+                        <h2 class="section-title">Short snippets, real features.</h2>
                         <p class="section-subtitle">
-                            Short, focused snippets that show how each feature feels in practice.
+                            Focused examples that show how each feature feels in practice.
                         </p>
                     </div>
                     <div class="feature-examples-grid">
@@ -423,7 +424,19 @@ pub fn Page(page: zx.Page) zx.Component {
                         <img class="footer-runner-mascot" src="/assets/mascot.svg" alt="Running Ziguana" />
                     </div>
                 </div>
-                <p>Copyright © {current_year} {" ziex.dev"}</p>
+                <div class="footer-frame">
+                    <a href="/" class="footer-brand">
+                        <img src="/favicon.svg" alt="" width="16" height="15" />
+                        <span>Ziex</span>
+                    </a>
+                    <ul class="footer-links">
+                        <li><a href="/learn">Docs</a></li>
+                        <li><a href="/playground">Playground</a></li>
+                        <li><a href={zx.info.repository} target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                        <li><a href="/r/discord" target="_blank" rel="noopener noreferrer">Discord</a></li>
+                    </ul>
+                    <p class="footer-copy">Copyright © {current_year} {" ziex.dev"}</p>
+                </div>
             </footer>
             <HomeScripts @client />
         </div>
@@ -635,7 +648,7 @@ fn buildBenchTabStyles(allocator: zx.Allocator, container_id: []const u8, tabs: 
         out.appendSlice(allocator, tab.id) catch unreachable;
         out.appendSlice(allocator, ":checked) label[for=\"") catch unreachable;
         out.appendSlice(allocator, tab.id) catch unreachable;
-        out.appendSlice(allocator, "\"] { color: #0c0f14; background: #4ade80; border-color: transparent; box-shadow: 0 8px 20px rgba(74, 222, 128, 0.25); }\n") catch unreachable;
+        out.appendSlice(allocator, "\"] { color: #ffffff; background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.12); box-shadow: none; }\n") catch unreachable;
     }
 
     return allocator.dupe(u8, out.items) catch unreachable;
