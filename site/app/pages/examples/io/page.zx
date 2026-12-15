@@ -27,48 +27,60 @@ pub fn IoDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     files = hooks.state([]const u8, "-");
 
     return (
-        <section @{allocator}>
-            <h2>Clocks</h2>
-            <div class="example-actions">
-                <button onclick={readClocks}>io.now</button>
-            </div>
-            <p><strong>{clock}</strong></p>
+        <div @{allocator} class="example-stack">
+            <section class="example-card">
+                <h2>Clocks</h2>
+                <div class="example-fields">
+                    <button onclick={readClocks}>io.now</button>
+                </div>
+                <p class="example-status"><strong>{clock}</strong></p>
+            </section>
 
-            <h2>Random</h2>
-            <div class="example-actions">
-                <button onclick={readRandom}>io.random / io.randomSecure</button>
-            </div>
-            <p><strong>{random}</strong></p>
+            <section class="example-card">
+                <h2>Random</h2>
+                <div class="example-fields">
+                    <button onclick={readRandom}>io.random / io.randomSecure</button>
+                </div>
+                <p class="example-status"><strong>{random}</strong></p>
+            </section>
 
-            <h2>Sleep</h2>
-            <div class="example-actions">
-                <button onclick={sleepTwoSeconds}>io.sleep (2s)</button>
-            </div>
-            <p><strong>{sleep}</strong></p>
+            <section class="example-card">
+                <h2>Sleep</h2>
+                <div class="example-fields">
+                    <button onclick={sleepTwoSeconds}>io.sleep (2s)</button>
+                </div>
+                <p class="example-status"><strong>{sleep}</strong></p>
+            </section>
 
-            <h2>Concurrent task</h2>
-            <div class="example-actions">
-                <button onclick={toggleTicker}>
-                    {if (ticker != null) "future.cancel" else "io.concurrent (1s loop)"}
-                </button>
-            </div>
-            <p><strong>{task}</strong></p>
+            <section class="example-card">
+                <h2>Concurrent task</h2>
+                <div class="example-fields">
+                    <button onclick={toggleTicker}>
+                        {if (ticker != null) "future.cancel" else "io.concurrent (1s loop)"}
+                    </button>
+                </div>
+                <p class="example-status"><strong>{task}</strong></p>
+            </section>
 
-            <h2>Fetch</h2>
-            <div class="example-actions">
-                <button onclick={fetchOne}>client.fetch</button>
-                <button onclick={fetchSequential}>Two in a row</button>
-                <button onclick={fetchParallel}>Two with io.concurrent</button>
-            </div>
-            <p><strong>{fetch}</strong></p>
+            <section class="example-card">
+                <h2>Fetch</h2>
+                <div class="example-fields">
+                    <button onclick={fetchOne}>client.fetch</button>
+                    <button onclick={fetchSequential}>Two in a row</button>
+                    <button onclick={fetchParallel}>Two with io.concurrent</button>
+                </div>
+                <p class="example-status"><strong>{fetch}</strong></p>
+            </section>
 
-            <h2>Files (in a worker)</h2>
-            <div class="example-actions">
-                <button onclick={appendLine}>Append a line</button>
-                <button onclick={clearFile}>Delete the file</button>
-            </div>
-            <pre>{files}</pre>
-        </section>
+            <section class="example-card">
+                <h2>Files (in a worker)</h2>
+                <div class="example-fields">
+                    <button onclick={appendLine}>Append a line</button>
+                    <button onclick={clearFile}>Delete the file</button>
+                </div>
+                <pre class="example-log">{files}</pre>
+            </section>
+        </div>
     );
 }
 

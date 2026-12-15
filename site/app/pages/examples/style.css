@@ -1,28 +1,34 @@
-/* Pin example pages to the viewport so chat/studio scroll internally. */
+/* Document scroll for normal examples; only chat/studio pin to the viewport. */
 .content:has(> .example-shell) {
     align-items: stretch;
+    padding-bottom: 2rem;
+    padding-top: 1.25rem;
+}
+
+.content:has(> .example-shell) > .example-shell {
+    align-self: center;
+    max-width: 1100px;
+    width: 100%;
+}
+
+.example-shell {
+    position: relative;
+    width: 100%;
+}
+
+.content:has(> .example-shell):has(.chat, .studio, .chat-join) {
     height: calc(100dvh - 48px);
     max-height: calc(100dvh - 48px);
     overflow: hidden;
     padding-bottom: 1.25rem;
-    padding-top: 1.25rem;
 }
 
-/* One centred width for every example. */
-.content:has(> .example-shell) > .example-shell {
-    align-self: center;
-    flex: 1 1 0;
-    max-width: 1100px;
-    min-height: 0;
-}
-
-.example-shell {
+.content:has(> .example-shell):has(.chat, .studio, .chat-join) > .example-shell {
     display: flex;
+    flex: 1 1 0;
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
-    position: relative;
-    width: 100%;
 }
 
 .example-shell > .example-source-link {
@@ -51,19 +57,22 @@
 
 .example-page {
     display: flex;
-    flex: 1;
     flex-direction: column;
-    min-height: 0;
-    overflow-y: auto;
+    gap: 1rem;
     width: 100%;
+}
+
+.example-page:has(> .chat, > .studio, > .chat-join) {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .example-header {
     border-bottom: 1px solid var(--border-color);
-    flex-shrink: 0;
-    margin: 0 0 .65rem;
+    margin: 0;
     min-width: 0;
-    padding: 0 7.5rem .5rem 0;
+    padding: 0 7.5rem .75rem 0;
 }
 
 .example-header h1 {
@@ -132,16 +141,24 @@
     display: grid;
 }
 
-.example-test:first-child {
-    border-top: 0;
-    padding-top: 0;
+.example-test {
+    background: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
 }
 
+.example-test h2,
 .example-test h3,
 .example-test h4,
 .example-test h5 {
     color: var(--text-color);
     margin: 0 0 .55rem;
+}
+
+.example-test h2 {
+    font-size: .95rem;
+    font-weight: 600;
 }
 
 .example-test h4 {
@@ -160,6 +177,16 @@
     color: var(--prose-color);
     font-size: .85rem;
     margin: .2rem 0;
+}
+
+.example-test > section + section {
+    border-top: 1px solid var(--border-color);
+    margin-top: 1rem;
+    padding-top: 1rem;
+}
+
+.example-test > :last-child {
+    margin-bottom: 0;
 }
 
 .example-form button {
@@ -226,22 +253,44 @@
     text-decoration: line-through;
 }
 
+/* Index: docs `.section` padding is too tall inside the example shell. */
+.examples-index > .learn-header.section {
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 1.25rem;
+    padding-right: 7.5rem;
+}
+
+.examples-index > .examples-directory.section {
+    border-top: 0;
+    padding-bottom: 1rem;
+    padding-top: 0;
+}
+
 .examples-directory {
-    padding-bottom: 2.5rem;
+    padding-bottom: 2rem;
 }
 
 .examples-directory-group {
-    margin-top: 1.5rem;
+    margin-top: 1.75rem;
+}
+
+.examples-directory-group:first-child {
+    margin-top: 0;
 }
 
 .examples-directory-group h3 {
+    color: var(--subtitle-color);
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .06em;
     margin: 0 0 .65rem;
+    text-transform: uppercase;
 }
 
 .examples-directory-grid {
     display: grid;
-    gap: .5rem;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: .65rem;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
 
 .example-route-link {
@@ -249,8 +298,9 @@
     border-radius: 8px;
     display: flex;
     flex-direction: column;
-    gap: .2rem;
-    padding: .75rem .85rem;
+    gap: .35rem;
+    height: 100%;
+    padding: .85rem .9rem;
     text-decoration: none !important;
 }
 
@@ -456,25 +506,87 @@
     padding: .35rem;
 }
 
+.web-sort-list {
+    display: grid;
+    gap: .45rem;
+    list-style: none;
+    margin: .75rem 0 0;
+    max-width: none;
+    padding: 0;
+}
+
+.web-sort-item {
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    cursor: grab;
+    padding: .7rem .85rem;
+    transition: background .15s, border-color .15s, opacity .15s;
+    user-select: none;
+}
+
+.web-sort-item:active {
+    cursor: grabbing;
+}
+
+.web-sort-item.is-dragging {
+    opacity: .4;
+}
+
+.web-sort-item.is-drop-target {
+    background: color-mix(in srgb, var(--link-color) 12%, var(--panel-bg));
+    border-color: var(--link-color);
+}
+
+#web-canvas {
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    display: block;
+    max-width: 320px;
+    width: 100%;
+}
+
+.web-hover {
+    border: 1px dashed var(--border-color);
+    border-radius: 8px;
+    display: inline-block;
+    margin: 0;
+    padding: .65rem .9rem;
+}
+
+.webgpu-canvas {
+    aspect-ratio: 12 / 7;
+    background: #05060a;
+    border-radius: 8px;
+    display: block;
+    max-width: 720px;
+    width: 100%;
+}
+
 .todo-app {
     width: 100%;
 }
 
 .todo-form {
-    margin-bottom: 1rem;
+    margin-bottom: .85rem;
 }
 
 .todo-stats {
     color: var(--subtitle-color);
     font-size: .82rem;
     justify-content: space-between;
-    margin-bottom: .75rem;
+    margin: 0 0 .85rem;
 }
 
 .todo-list {
     display: grid;
     gap: .5rem;
     list-style: none;
+    margin: 0;
+    max-width: none;
+    padding: 0;
+    width: 100%;
 }
 
 .todo-item {
@@ -485,6 +597,7 @@
     display: flex;
     gap: .75rem;
     padding: .75rem;
+    width: 100%;
 }
 
 .todo-item span {
@@ -513,8 +626,12 @@
 }
 
 .todo-delete-btn {
+    align-items: center;
     color: var(--subtitle-color);
+    display: inline-flex;
     height: 1.8rem;
+    justify-content: center;
+    padding: .35rem;
     width: 1.8rem;
 }
 
@@ -528,6 +645,265 @@
 
 .timer-count {
     color: var(--link-color);
+}
+
+/* Base controls for plain example markup; zero specificity so component classes win. */
+:where(.example-page) :where(button, input[type="submit"], input:not([type]), input[type="text"], input[type="password"], input[type="number"], input[type="search"], input[type="file"], select, textarea) {
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+    font: inherit;
+    font-size: .85rem;
+}
+
+:where(.example-page) :where(button, input[type="submit"]) {
+    background: var(--bg-color);
+    color: var(--text-color);
+    cursor: pointer;
+    font-weight: 500;
+    padding: .45rem .8rem;
+    transition: background .15s, border-color .15s, color .15s;
+}
+
+:where(.example-page) :where(button, input[type="submit"]):hover:not(:disabled) {
+    background: var(--hover-bg);
+    border-color: color-mix(in srgb, var(--link-color) 55%, var(--border-color));
+}
+
+:where(.example-page) :where(button, input[type="submit"]):disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+:where(.example-page) :where(.example-primary, button[type="submit"], input[type="submit"]) {
+    background: var(--link-color);
+    border-color: var(--link-color);
+    color: var(--bg-color);
+}
+
+:where(.example-page) :where(.example-primary, button[type="submit"], input[type="submit"]):hover:not(:disabled) {
+    background: var(--link-hover-color);
+    border-color: var(--link-hover-color);
+}
+
+:where(.example-page) :where(input:not([type]), input[type="text"], input[type="password"], input[type="number"], input[type="search"], input[type="file"], select, textarea) {
+    background: var(--bg-color);
+    color: var(--text-color);
+    min-width: 0;
+    padding: .45rem .65rem;
+}
+
+:where(.example-page) :where(input, select, textarea):focus {
+    border-color: var(--link-color);
+    box-shadow: 0 0 0 3px var(--link-hover-bg);
+    outline: none;
+}
+
+:where(.example-page) :where(table) {
+    border-collapse: collapse;
+    color: var(--text-color);
+    font-size: .85rem;
+    width: 100%;
+}
+
+:where(.example-page) :where(th, td) {
+    border-bottom: 1px solid var(--border-color);
+    padding: .5rem .6rem;
+    text-align: left;
+}
+
+:where(.example-page) :where(th) {
+    color: var(--subtitle-color);
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+/* Cards: demo sections only — never studio/chat chrome (e.g. section.studio-main). */
+.example-page:not(.examples-index) > section,
+.example-stack > section,
+.example-card {
+    background: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+}
+
+.example-page:not(.examples-index) > section h2,
+.example-stack > section h2,
+.example-card h2 {
+    color: var(--text-color);
+    font-size: .95rem;
+    font-weight: 600;
+    margin: 0 0 .2rem;
+}
+
+.example-page:not(.examples-index) > section > h2 + p,
+.example-stack > section > h2 + p,
+.example-card > h2 + p:not(.example-status),
+.example-muted {
+    color: var(--subtitle-color);
+    font-size: .82rem;
+    line-height: 1.45;
+    margin: 0 0 .75rem;
+}
+
+.example-page:not(.examples-index) > section > :last-child,
+.example-stack > section > :last-child,
+.example-card > :last-child {
+    margin-bottom: 0;
+}
+
+.example-page:not(.examples-index) > section > table,
+.example-stack > section > table,
+.example-card > table,
+.example-test > table {
+    margin-top: .75rem;
+}
+
+.example-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* Forms: plain <form> / <label> work; keep class aliases for islands. */
+.example-page form,
+.example-fields {
+    align-items: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+}
+
+.example-page form > button,
+.example-page form > input[type="submit"],
+.example-fields > button,
+.example-fields > input[type="submit"] {
+    flex: 0 0 auto;
+}
+
+.example-page label,
+.example-field {
+    color: var(--subtitle-color);
+    display: flex;
+    flex: 1 1 10rem;
+    flex-direction: column;
+    font-size: .78rem;
+    font-weight: 500;
+    gap: .35rem;
+}
+
+.example-status {
+    color: var(--prose-color);
+    font-size: .85rem;
+    margin: .75rem 0 0;
+    overflow-wrap: anywhere;
+}
+
+.example-page:not(.examples-index) > section > .example-status:first-child,
+.example-stack > section > .example-status:first-child,
+.example-card > .example-status:first-child,
+.example-page form > .example-status,
+.example-fields > .example-status {
+    margin-top: 0;
+}
+
+.example-status + .example-status {
+    margin-top: .35rem;
+}
+
+.example-status strong {
+    color: var(--text-color);
+}
+
+.example-error {
+    color: var(--example-error, #d64545);
+}
+
+.example-success {
+    color: var(--success-color);
+}
+
+:where(.example-page) :where(button.example-secondary, input.example-secondary) {
+    background: var(--bg-color);
+    border-color: var(--border-color);
+    color: var(--text-color);
+}
+
+:where(.example-page) :where(button.example-secondary, input.example-secondary):hover:not(:disabled) {
+    background: var(--hover-bg);
+    border-color: color-mix(in srgb, var(--link-color) 55%, var(--border-color));
+    color: var(--text-color);
+}
+
+.example-log {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .78rem;
+    line-height: 1.6;
+    list-style: none;
+    margin: .75rem 0 0;
+    max-height: 16rem;
+    min-height: 6rem;
+    overflow-y: auto;
+    padding: .75rem .85rem;
+    white-space: pre-wrap;
+}
+
+/* Beat docs `.content a` / prose max-width inside example demos. */
+.content .example-page a:not(.heading-anchor):not(.next-step-card) {
+    color: var(--text-color);
+    text-decoration: none;
+}
+
+.content .example-page a:not(.heading-anchor):not(.next-step-card):hover {
+    color: var(--link-color);
+}
+
+.content .example-page :is(ul, ol, table, p, h2, h3, h4) {
+    max-width: none;
+}
+
+.example-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .15rem 1rem;
+    margin: 0;
+}
+
+.content .example-page .example-nav a:not(.heading-anchor):not(.next-step-card) {
+    color: var(--subtitle-color);
+    font-size: .85rem;
+    padding: 0;
+}
+
+.content .example-page .example-nav a[aria-current="page"]:not(.heading-anchor):not(.next-step-card) {
+    color: var(--text-color);
+    font-weight: 600;
+}
+
+.routing-list {
+    display: grid;
+    gap: .55rem;
+    list-style: none;
+    margin: .75rem 0 0;
+    padding: 0;
+}
+
+.routing-list li {
+    align-items: baseline;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+}
+
+.routing-list span {
+    color: var(--subtitle-color);
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 600px) {
@@ -1034,6 +1410,11 @@
         padding-top: 1.75rem;
     }
 
+    .examples-index > .learn-header.section {
+        padding-right: 0;
+        padding-top: 1.75rem;
+    }
+
     .example-shell > .example-source-link {
         font-size: .7rem;
         padding: .25rem .45rem;
@@ -1429,4 +1810,11 @@
     .chat-composer input {
         flex: 1 1 100%;
     }
+}
+
+.example-preview {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    margin-top: .75rem;
+    object-fit: cover;
 }

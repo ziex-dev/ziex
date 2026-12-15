@@ -3,29 +3,17 @@ pub fn Page(page: zx.Page) zx.Component {
         <main @allocator={page.arena} class="example-page">
             <Header title="Streaming">The page shows right away with placeholders, and each card fills in as its data is ready.</Header>
 
-            <section
-                @async={.stream}
-                @fallback={(<UserProfile user_id={0} />)}
-                class="card user"
-            >
+            <fragment @async={.stream} @fallback={(<UserProfile user_id={0} />)}>
                 <UserProfile user_id={42} />
-            </section>
+            </fragment>
 
-            <section
-                @async={.stream}
-                @fallback={(<RecentPosts count={0} />)}
-                class="card posts"
-            >
+            <fragment @async={.stream} @fallback={(<RecentPosts count={0} />)}>
                 <RecentPosts count={3} />
-            </section>
+            </fragment>
 
-            <section
-                @async={.stream}
-                @fallback={(<SiteStats loading={true} />)}
-                class="card stats"
-            >
+            <fragment @async={.stream} @fallback={(<SiteStats loading={true} />)}>
                 <SiteStats loading={false} />
-            </section>
+            </fragment>
         </main>
     );
 }
@@ -35,10 +23,10 @@ fn UserProfile(allocator: zx.Allocator, io: std.Io, props: struct { user_id: u32
 
     const name = if (props.user_id == 0) "....." else "Ziguana";
     return (
-        <div @{allocator}>
+        <section @{allocator}>
             <h2>User Profile</h2>
             <p>Name: {name}</p>
-        </div>
+        </section>
     );
 }
 
@@ -49,10 +37,10 @@ fn RecentPosts(allocator: zx.Allocator, io: std.Io, props: struct { count: u32 }
     const post1 = if (props.count == 0) "....." else "Getting Started with Ziex Framework";
 
     return (
-        <div @{allocator}>
+        <section @{allocator}>
             <h2>{title}</h2>
             <p>{post1}</p>
-        </div>
+        </section>
     );
 }
 
@@ -62,10 +50,10 @@ fn SiteStats(allocator: zx.Allocator, io: std.Io, props: struct { loading: bool 
     const users = if (props.loading) "....." else "12,847";
 
     return (
-        <div @{allocator}>
+        <section @{allocator}>
             <h2>Site Statistics</h2>
             <p>Total Users: {users}</p>
-        </div>
+        </section>
     );
 }
 

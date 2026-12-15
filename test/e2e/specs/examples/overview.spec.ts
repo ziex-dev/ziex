@@ -6,7 +6,7 @@ test.describe('Examples Overview', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Examples' })).toBeVisible();
     const directory = page.locator('.examples-directory');
-    for (const name of ['Components', 'Browser', 'Data', 'Realtime & AI', 'Forms & Actions']) {
+    for (const name of ['Fundamentals', 'Forms & Actions', 'Data', 'Browser', 'Realtime & AI']) {
       await expect(directory.getByRole('heading', { name, exact: true })).toBeVisible();
     }
     await expect(page.getByRole('link', { name: /Counter.*zx\.State/ })).toBeVisible();
@@ -21,7 +21,7 @@ test.describe('Examples Overview', () => {
     await expect(page).toHaveURL(/\/examples\/counter/);
 
     await page.goto('/examples');
-    await page.getByRole('link', { name: 'Todo', exact: true }).click();
+    await page.getByRole('link', { name: 'Todo List', exact: true }).click();
     await expect(page).toHaveURL(/\/examples\/todo$/);
 
     await page.goto('/examples');

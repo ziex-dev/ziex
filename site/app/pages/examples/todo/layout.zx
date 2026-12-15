@@ -1,9 +1,6 @@
 pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
-    return (
-        <section @allocator={layout.arena}>
-            {children}
-        </section>
-    );
+    _ = layout;
+    return children;
 }
 
 const zx = @import("zx");

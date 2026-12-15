@@ -1,0 +1,33 @@
+pub fn Page(page: zx.Page) zx.Component {
+    const slug = page.request.params.get("slug") orelse "";
+    const product = products.find(slug) orelse {
+        page.response.setStatus(.not_found);
+        return (
+            <section @allocator={page.arena}>
+                <h2>Product not found</h2>
+                <p>Nothing matches <code>{slug}</code>. Pick a product above.</p>
+            </section>
+        );
+    };
+
+    return (
+        <section @allocator={page.arena}>
+            <h2>{product.name}</h2>
+            <p>{product.summary}</p>
+            <p class="example-status">Price: <strong>{product.price}</strong></p>
+            <p class="example-status">Route param: <code>slug = "{slug}"</code></p>
+        </section>
+    );
+}
+
+// Paths prerendered by a static export; other slugs still render on a server.
+pub const options = zx.Page.Options{
+    .static = staticParams,
+};
+
+fn staticParams(ctx: *zx.Static) !void {
+    for (products.all) |p| try ctx.params.add(.{ .slug = p.slug });
+}
+
+const products = @import("../products.zig");
+const zx = @import("zx");

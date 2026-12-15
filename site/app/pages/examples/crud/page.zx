@@ -10,7 +10,6 @@ pub const Task = struct {
 };
 
 pub fn Page(page: zx.Page) !zx.Component {
-    // Initialize DB & Table
     _ = try zx.db.run(
         \\CREATE TABLE IF NOT EXISTS tasks (
         \\  id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -19,7 +18,6 @@ pub fn Page(page: zx.Page) !zx.Component {
         \\)
     , .empty);
 
-    // Fetch tasks
     var tasks = std.ArrayList(Task).empty;
     const rows = try zx.db.all(page.arena,
         \\SELECT id, title, status
@@ -37,7 +35,7 @@ pub fn Page(page: zx.Page) !zx.Component {
 
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="CRUD">Create, complete and delete tasks stored in a database.</Header>
+            <Header title="CRUD">Tasks stored with <code>zx.db</code>. Adding uses a server action; checking, renaming and deleting use server event handlers.</Header>
 
             <TaskBoard tasks={tasks.items} @client />
         </main>
@@ -48,24 +46,27 @@ pub fn TaskBoard(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { task
     const tasks = hooks.state([]const Task, props.tasks);
     const create = hooks.action(handleCreate, .{tasks}, .{ .reset = .on_success });
     return (
-        <div @{allocator}>
-            <section class="example-section">
-                <form class="example-form" action={create}>
-                    <input
-                        name="title"
-                        placeholder="What needs to be done?"
-                        required
-                        autofocus
-                        disabled={create.pending}
-                    />
-                    <button disabled={create.pending}>
+        <div @{allocator} class="example-stack">
+            <section>
+                <form action={create}>
+                    <label>
+                        Task
+                        <input
+                            name="title"
+                            placeholder="What needs to be done?"
+                            required
+                            autofocus
+                            disabled={create.pending}
+                        />
+                    </label>
+                    <button type="submit" disabled={create.pending}>
                         {if (create.pending) "Adding…" else "Add Task"}
                     </button>
                 </form>
             </section>
 
-            <section class="example-section">
-                <table class="example-table">
+            <section>
+                <table>
                     <thead>
                         <tr>
                             <th>Done</th>
@@ -111,9 +112,8 @@ pub fn TaskRow(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { task: 
                 <button
                     onclick={hooks.bind(handleDelete, .{task_state})}
                     value={task.id}
-                    title="Delete task"
                 >
-                    x
+                    Delete
                 </button>
             </td>
         </tr>
@@ -125,8 +125,6 @@ const CreateInput = struct { title: []const u8 };
 pub fn handleCreate(ctx: zx.server.Action, tasks: *zx.State([]const Task)) void {
     const data = ctx.form(CreateInput);
     if (data.title.len == 0) return;
-
-    std.log.info("create: title: {s}", .{data.title});
 
     const result = zx.db.run("INSERT INTO tasks (title, status) VALUES (?, 0)", .{data.title}) catch |err| {
         std.log.err("Failed to create task: {any}", .{err});

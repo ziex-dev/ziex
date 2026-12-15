@@ -2,16 +2,14 @@ pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { initia
     const state_count = hooks.state(i32, props.initial);
 
     return (
-        <section @{allocator} class="example-test" data-count={state_count}>
+        <section @{allocator} data-count={state_count}>
             <h2>Count: {state_count}</h2>
-            <p>Initial prop: {props.initial}</p>
-            <p>Doubled: {state_count.get() * 2}</p>
-            <p>Sign: {if (state_count.get() < 0) "negative" else if (state_count.get() > 0) "positive" else "zero"}</p>
-            <div class="example-actions">
-                <button onclick={state_count.bind(decrement)}>Decrement</button>
-                <button onclick={state_count.bind(zero)}>Reset</button>
-                <button onclick={state_count.bind(increment)}>Increment</button>
-            </div>
+            <p>Initial prop: {props.initial}. Doubled: {state_count.get() * 2}. Sign: {if (state_count.get() < 0) "negative" else if (state_count.get() > 0) "positive" else "zero"}.</p>
+            <form>
+                <button type="button" onclick={state_count.bind(decrement)}>Decrement</button>
+                <button type="button" onclick={state_count.bind(zero)}>Reset</button>
+                <button class="example-primary" type="button" onclick={state_count.bind(increment)}>Increment</button>
+            </form>
         </section>
     );
 }

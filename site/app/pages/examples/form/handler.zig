@@ -1,117 +1,74 @@
 const std = @import("std");
 const zx = @import("zx");
 
-const User = struct { id: u32, name: []const u8 };
+pub const User = struct { id: u32, name: []const u8 };
 
-const RequestInfo = struct {
-    is_reset: bool,
-    is_delete: bool,
-    is_add: bool,
-    users: std.ArrayList(User),
-    filtered_users: std.ArrayList(User),
+pub const Result = struct {
+    total: usize,
+    search: []const u8,
+    users: []const User,
 };
 
-pub fn handleRequest(page: zx.Page) RequestInfo {
-    var users = std.ArrayList(User).empty;
-
-    // Load from KV synchronously
-    syncFromKv(page, &users);
-
+// Writes redirect back to the page (post/redirect/get), so a reload doesn't repeat them.
+pub fn handle(page: zx.Page) Result {
     const qs = page.request.query;
+    var users = load(page.arena);
 
-    const is_reset = qs.get("reset") != null;
-    const is_delete = qs.get("delete") != null;
-    const is_add = qs.get("name") != null;
+    const changed = if (qs.get("reset") != null) blk: {
+        users.clearRetainingCapacity();
+        break :blk true;
+    } else if (qs.get("delete")) |id| blk: {
+        remove(&users, std.fmt.parseInt(u32, id, 10) catch break :blk false);
+        break :blk true;
+    } else if (qs.get("name")) |name| blk: {
+        add(page.arena, &users, std.mem.trim(u8, name, " "));
+        break :blk true;
+    } else false;
 
-    if (is_reset) {
-        handleReset(&users);
+    if (changed) {
+        save(page.arena, users.items);
+        page.response.redirect("/examples/form", .found);
     }
 
-    if (is_delete) {
-        if (qs.get("delete")) |delete_id| {
-            handleDeleteUser(&users, delete_id);
-        }
-    }
+    const search = qs.get("search") orelse "";
+    return .{ .total = users.items.len, .search = search, .users = filter(page.arena, users.items, search) };
+}
 
-    if (is_add) {
-        if (qs.get("name")) |name| {
-            handleAddUser(page.arena, &users, name);
-        }
-    }
+fn add(arena: std.mem.Allocator, users: *std.ArrayList(User), name: []const u8) void {
+    if (name.len == 0) return;
+    var next_id: u32 = 1;
+    for (users.items) |u| next_id = @max(next_id, u.id + 1);
+    users.append(arena, .{ .id = next_id, .name = name }) catch {};
+}
 
-    const search_opt = qs.get("search");
-    const filtered_users = filterUsers(page.arena, &users, search_opt);
-
-    if (is_delete or is_add or is_reset) {
-        // Save back to KV before redirecting
-        syncToKv(page, &users);
-        page.response.headers.set("Location", "/examples/form");
-        page.response.setStatus(.found);
-    }
-
-    return RequestInfo{
-        .is_reset = is_reset,
-        .is_delete = is_delete,
-        .is_add = is_add,
-        .users = users,
-        .filtered_users = filtered_users,
+fn remove(users: *std.ArrayList(User), id: u32) void {
+    for (users.items, 0..) |u, i| if (u.id == id) {
+        _ = users.orderedRemove(i);
+        return;
     };
 }
 
-fn handleReset(users: *std.ArrayList(User)) void {
-    users.clearRetainingCapacity();
+fn filter(arena: std.mem.Allocator, users: []const User, search: []const u8) []const User {
+    if (search.len == 0) return users;
+    var out: std.ArrayList(User) = .empty;
+    for (users) |u| if (std.ascii.findIgnoreCase(u.name, search) != null) out.append(arena, u) catch {};
+    return out.items;
 }
 
-fn handleDeleteUser(users: *std.ArrayList(User), delete_id_str: []const u8) void {
-    const delete_id = std.fmt.parseInt(u32, delete_id_str, 10) catch return;
-
-    for (users.items, 0..) |user, i| {
-        if (user.id == delete_id) {
-            _ = users.orderedRemove(i);
-            break;
-        }
-    }
-}
-
-fn handleAddUser(allocator: std.mem.Allocator, users: *std.ArrayList(User), name: []const u8) void {
-    if (name.len == 0) return;
-
-    var max_id: u32 = 0;
-    for (users.items) |user| {
-        if (user.id > max_id) max_id = user.id;
-    }
-    const new_id = max_id + 1;
-    const name_copy = allocator.dupe(u8, name) catch @panic("OOM");
-    users.append(allocator, User{ .id = new_id, .name = name_copy }) catch @panic("OOM");
-}
-
-fn filterUsers(allocator: std.mem.Allocator, users: *std.ArrayList(User), search_opt: ?[]const u8) std.ArrayList(User) {
-    var filtered = std.ArrayList(User).empty;
-
-    for (users.items) |user| {
-        if (search_opt) |search| {
-            if (std.mem.find(u8, user.name, search) == null) {
-                continue;
-            }
-        }
-        filtered.append(allocator, user) catch @panic("OOM");
-    }
-
-    return filtered;
-}
-
-fn kv() zx.Kv {
+fn store() zx.Kv {
     return zx.kv.scoped(.@"examples/form");
 }
 
-fn syncFromKv(page: zx.Page, users: *std.ArrayList(User)) void {
-    const v = kv().get(page.arena, "users") catch return;
-    const ul = zx.util.zxon.parse([]User, page.arena, v orelse return, .{}) catch return;
-    users.appendSlice(page.arena, ul) catch return;
+fn load(arena: std.mem.Allocator) std.ArrayList(User) {
+    var users: std.ArrayList(User) = .empty;
+    const raw = store().get(arena, "users") catch return users;
+    const saved = zx.util.zxon.parse([]User, arena, raw orelse return users, .{}) catch return users;
+    users.appendSlice(arena, saved) catch {};
+    return users;
 }
 
-fn syncToKv(page: zx.Page, users: *std.ArrayList(User)) void {
-    var aw: std.Io.Writer.Allocating = .init(page.arena);
-    zx.util.zxon.serialize(users.items, &aw.writer, .{}) catch return;
-    kv().put("users", aw.written(), .{}) catch return;
+fn save(arena: std.mem.Allocator, users: []const User) void {
+    var aw: std.Io.Writer.Allocating = .init(arena);
+    zx.util.zxon.serialize(users, &aw.writer, .{}) catch return;
+    store().put("users", aw.written(), .{}) catch {};
 }

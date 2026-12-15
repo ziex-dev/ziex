@@ -1,37 +1,46 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="Validation">The server checks your input and shows an error until the ID is between 1 and 100.</Header>
-            <LoginForm @client />
+            <Header title="Validation">The server parses the form into a typed struct, checks it, and returns either an error or a result.</Header>
+            <SignupForm @client />
         </main>
     );
 }
 
-pub fn LoginForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
-    const msg = hooks.state([]const u8, "Please log in");
+const Result = struct { ok: bool = false, message: []const u8 = "" };
+
+pub fn SignupForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const result = hooks.state(Result, .{});
+    const r = result.get();
+
     return (
-        <form @{allocator} action={hooks.bind(handleSubmit, .{msg})}>
-            <p>{msg}</p>
-            <input placeholder="Name" name="name" defaultValue="Ziex" required />
-            <input placeholder="ID" name="id" required />
-            <button>Submit</button>
-        </form>
+        <section @{allocator}>
+            <form action={hooks.bind(submit, .{result})}>
+                <label>
+                    Name
+                    <input name="name" value="Ziex" required />
+                </label>
+                <label>
+                    Seat (1-100)
+                    <input name="seat" inputmode="numeric" required />
+                </label>
+                <button type="submit">Reserve</button>
+            </form>
+            {if (r.message.len > 0) (
+                <p class={if (r.ok) "example-status example-success" else "example-status example-error"} role="status">{r.message}</p>
+            )}
+        </section>
     );
 }
 
-const LoginInput = struct { name: []const u8, id: i32 };
-pub fn handleSubmit(ctx: *zx.server.Action, msg: *zx.State([]const u8)) void {
-    const data = ctx.form(LoginInput);
+pub fn submit(a: *zx.server.Action, result: *zx.State(Result)) void {
+    const data = a.form(struct { name: []const u8, seat: i32 = 0 });
+    const name = std.mem.trim(u8, data.name, " ");
 
-    std.log.info("\n\nName: {s}\nID: {d}\nMessage: {s}\n", .{ data.name, data.id, msg.get() });
+    if (name.len == 0) return result.set(.{ .message = "Name is required." });
+    if (data.seat < 1 or data.seat > 100) return result.set(.{ .message = "Seat must be a number from 1 to 100." });
 
-    if (!(data.id > 0) or data.id > 100) {
-        msg.set("ID must be between 1 and 100");
-        return;
-    }
-
-    msg.set(ctx.arena.print("Hello, {s}! ({d})", .{ data.name, data.id }) catch "Err");
-    std.log.info("\n\nName: {s}\nID: {d}\n", .{ data.name, data.id });
+    result.set(.{ .ok = true, .message = a.arena.print("Seat {d} reserved for {s}.", .{ data.seat, name }) catch return });
 }
 
 pub const options: zx.Page.Options = .{

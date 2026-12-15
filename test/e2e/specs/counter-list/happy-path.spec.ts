@@ -6,7 +6,7 @@ test.describe('Counter List Example', () => {
     await page.goto('/examples/counter-list');
     await waitForIslands(page);
 
-    const counters = page.locator('.example-test');
+    const counters = page.locator('[data-count]');
     await expect(counters).toHaveCount(3);
 
     await counters.nth(1).getByRole('button', { name: 'Increment' }).click();

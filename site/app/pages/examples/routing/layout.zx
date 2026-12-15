@@ -1,0 +1,25 @@
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    const path = layout.request.pathname;
+
+    return (
+        <main @allocator={layout.arena} class="example-page">
+            <Header title="Routing">Folders map to URLs: <code>[slug]</code> captures a path segment, and this layout wraps every page below it.</Header>
+            <nav class="example-nav" aria-label="Products">
+                <a href="/examples/routing" aria-current={current(path, "/examples/routing")}>All products</a>
+                {for (products.all) |p| (
+                    <a href={p.href} aria-current={current(path, p.href)}>{p.name}</a>
+                )}
+            </nav>
+            {children}
+        </main>
+    );
+}
+
+fn current(path: []const u8, href: []const u8) ?[]const u8 {
+    return if (std.mem.eql(u8, std.mem.trimEnd(u8, path, "/"), href)) "page" else null;
+}
+
+const products = @import("products.zig");
+const zx = @import("zx");
+const std = @import("std");
+const Header = @import("../header.zx").Header;

@@ -33,11 +33,10 @@ pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: CounterProps) z
     const count = hooks.state(i32, props.initial);
 
     return (
-        <section @{allocator} class="example-test">
-            <p>Initial prop: {props.initial}</p>
-            <p>Enabled: {props.enabled}</p>
-            <p>Metadata: {props.meta.source} v{props.meta.version}</p>
-            <button disabled={!props.enabled} onclick={count.bind(increment)}>Count: {count}</button>
+        <section @{allocator}>
+            <h2>Hydrated counter</h2>
+            <p>Initial prop: {props.initial}. Enabled: {props.enabled}. Metadata: {props.meta.source} v{props.meta.version}.</p>
+            <button class="example-primary" disabled={!props.enabled} onclick={count.bind(increment)}>Count: {count}</button>
         </section>
     );
 }

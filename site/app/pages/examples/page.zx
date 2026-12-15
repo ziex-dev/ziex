@@ -1,18 +1,18 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
-        <fragment @allocator={page.arena}>
+        <main @allocator={page.arena} class="example-page examples-index">
             <ExamplesHeader />
             <ExamplesDirectory />
-        </fragment>
+        </main>
     );
 }
 
 fn ExamplesHeader(allocator: zx.Allocator) zx.Component {
     return (
-        <section class="section learn-header" @{allocator}>
+        <header class="section learn-header" @{allocator}>
             <h1>Examples</h1>
             <p class="lead">Explore examples of Ziex features, with live previews and source code.</p>
-        </section>
+        </header>
     );
 }
 

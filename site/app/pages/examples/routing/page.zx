@@ -1,0 +1,19 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <section @allocator={page.arena}>
+            <h2>All products</h2>
+            <p>Each link opens <code>routing/[slug]/page.zx</code> with a different <code>slug</code>.</p>
+            <ul class="routing-list">
+                {for (products.all) |p| (
+                    <li>
+                        <a href={p.href}>{p.name}</a>
+                        <span>{p.price}</span>
+                    </li>
+                )}
+            </ul>
+        </section>
+    );
+}
+
+const products = @import("products.zig");
+const zx = @import("zx");

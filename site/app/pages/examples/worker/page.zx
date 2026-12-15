@@ -1,10 +1,7 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <header class="example-header">
-                <h1>Worker</h1>
-                <p>SQLite running in a Web Worker, called like a local function.</p>
-            </header>
+            <Header title="Web Workers">SQLite runs in a Web Worker with its database in OPFS. The page calls the worker's functions as if they were local.</Header>
             <Notes @client />
         </main>
     );
@@ -12,23 +9,31 @@ pub fn Page(page: zx.Page) zx.Component {
 
 pub fn Notes(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const total = hooks.state(i64, 0);
+    const status = hooks.state([]const u8, "");
+
     return (
-        <div @{allocator}>
-            <button onclick={hooks.bind(addNote, .{total})}>Add note</button>
-            <span>Notes stored: {total}</span>
-        </div>
+        <section @{allocator}>
+            <form action={hooks.bind(addNote, .{ total, status })}>
+                <label>
+                    Note
+                    <input type="text" name="body" value="Hello from the page" required />
+                </label>
+                <button type="submit">Add note</button>
+            </form>
+            <p class="example-status">Notes stored: <strong>{total}</strong></p>
+            {if (status.get().len > 0) (<p class="example-status example-error">{status}</p>)}
+        </section>
     );
 }
 
 const notes = zx.worker(@import("worker.zig"));
 
-fn addNote(total: *zx.State(i64)) void {
-    const n = notes.add("hello from the page") catch |err| {
-        std.log.err("worker: {t}", .{err});
-        return;
-    };
+fn addNote(a: *zx.client.Action, total: *zx.State(i64), status: *zx.State([]const u8)) void {
+    const data = a.form(struct { body: []const u8 });
+    const n = notes.add(data.body) catch |err| return status.set(@errorName(err));
+    status.set("");
     total.set(n);
 }
 
 const zx = @import("zx");
-const std = @import("std");
+const Header = @import("../header.zx").Header;

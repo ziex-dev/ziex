@@ -1,15 +1,15 @@
-pub fn Page(page: zx.Page) zx.Component {
-    const allocator = page.arena;
-
+pub fn Page(page: zx.Page, _: void, auth: AuthState) zx.Component {
     return (
-        <main @{allocator} class="example-page">
-            <Header title="Protected Page">Only visible while you are logged in.</Header>
-            <p>Super Secret Protected Content!</p>
-
-            <a href="/examples/auth">Back to Auth page</a>
+        <main @allocator={page.arena} class="example-page">
+            <Header title="Protected Page">Only reachable with a session. Without one, the proxy redirects to the sign-in page.</Header>
+            <section>
+                <p class="example-status">Welcome back, <strong>{auth.username orelse ""}</strong>. This content is for signed-in users only.</p>
+            </section>
+            <p class="example-status"><a href="/examples/auth">Back to sign in</a></p>
         </main>
     );
 }
 
+const AuthState = @import("../proxy.zig").AuthState;
 const zx = @import("zx");
 const Header = @import("../../header.zx").Header;
