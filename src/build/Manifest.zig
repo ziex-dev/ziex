@@ -96,14 +96,6 @@ pub fn mergeBuildInjections(self: *Manifest, build_injections: []const AddElemen
     self.injections = try injections.toOwnedSlice(self.allocator);
 }
 
-pub fn upsertWasmlinkInjection(self: *Manifest, injection: AddElementOptions) !void {
-    try self.upsertInjection(injection);
-}
-
-pub fn upsertJsglueInjection(self: *Manifest, injection: AddElementOptions) !void {
-    try self.upsertInjection(injection);
-}
-
 /// Replaces the injection with the same `id`, or appends it.
 pub fn upsertInjection(self: *Manifest, injection: AddElementOptions) !void {
     var injections: std.ArrayList(AddElementOptions) = .empty;
@@ -216,18 +208,6 @@ fn dupeChild(allocator: std.mem.Allocator, child: AddElementOptions.ElementDef.C
     };
 }
 
-fn isWasmlinkInjection(injection: AddElementOptions) bool {
-    return std.mem.eql(u8, injection.id orelse "", AddElementOptions.Id.wasmlink);
-}
-
-fn isJsglueInjection(injection: AddElementOptions) bool {
-    return std.mem.eql(u8, injection.id orelse "", AddElementOptions.Id.jsglue);
-}
-
-fn isNavigationInjection(injection: AddElementOptions) bool {
-    return std.mem.eql(u8, injection.id orelse "", AddElementOptions.Id.navigation);
-}
-
 fn isManagedBuildInjection(injection: AddElementOptions) bool {
-    return isWasmlinkInjection(injection) or isJsglueInjection(injection) or isNavigationInjection(injection);
+    return AddElementOptions.Id.of(injection) != null;
 }

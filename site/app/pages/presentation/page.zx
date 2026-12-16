@@ -28,7 +28,8 @@ pub fn Page(page: zx.Page) zx.Component {
 
     return (
         <div @{allocator} class="deck">
-            <style @escaping={.none}>{@embedFile("style.css")}{@embedFile("../components/studio/studio.css")}</style>
+            <link rel="stylesheet" href="/assets/presentation.css" />
+            <link rel="stylesheet" href="/assets/studio.css" />
 
             <Slide n={1} class="slide--hero">
                 <home.Hero>

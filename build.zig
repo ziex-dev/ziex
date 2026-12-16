@@ -96,7 +96,7 @@ pub fn build(b: *std.Build) !void {
     if (tree_sitter_dep) |dep| cli_mod.addImport("tree_sitter", dep.module("tree_sitter"));
     cli_mod.addImport("tree_sitter_zx", tree_sitter_zx_dep.module("tree_sitter_zx"));
     cli_mod.addOptions("build_options", exe_build_options);
-    cli_mod.addAnonymousImport("app_template", .{ .root_source_file = b.path("templates/Template.zig") });
+    cli_mod.addAnonymousImport("app_template", .{ .root_source_file = templateRoot(b) });
 
     if (enable_lsp) {
         cli_mod.addImport("lsp", b.dependency("lsp_kit", .{ .target = target, .optimize = optimize }).module("lsp"));
@@ -342,4 +342,15 @@ fn dbOptions(b: *std.Build, sqlite: bool, postgres: bool, mysql: bool) *std.Buil
     opts.addOption(bool, "postgres", postgres);
     opts.addOption(bool, "mysql", mysql);
     return opts;
+}
+
+// `templates/Template.zig` and its files, copied out of the source tree to embed from.
+fn templateRoot(b: *std.Build) std.Build.LazyPath {
+    const Template = @import("templates/Template.zig");
+    const wf = b.addWriteFiles();
+    for (Template.sources) |src| {
+        const rel = b.fmt("{s}{s}", .{ src.dir, src.path });
+        _ = wf.addCopyFile(b.path(b.fmt("templates/{s}", .{rel})), rel);
+    }
+    return wf.addCopyFile(b.path("templates/Template.zig"), "Template.zig");
 }

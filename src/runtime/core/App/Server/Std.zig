@@ -496,8 +496,7 @@ pub fn Backend(comptime H: type) type {
                 if (file.varies) {
                     headers.appendAssumeCapacity(.{ .name = "Vary", .value = "Accept-Encoding" });
                 }
-                if (file.immutable) {
-                    const cache = Pipeline.Static.cache_forever;
+                if (file.cache_control) |cache| {
                     headers.appendAssumeCapacity(.{ .name = "Cache-Control", .value = cache });
                 }
                 try req.http.respond(file.data, .{ .status = .ok, .extra_headers = headers.items });

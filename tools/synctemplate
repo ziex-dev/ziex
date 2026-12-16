@@ -7,6 +7,5 @@ else
     VERSION="${CURRENT_VERSION}"
 fi
 
-cd templates/_base
 echo "Updating template to ziex version: ${VERSION} of base template"
-zig fetch --save "git+https://github.com/ziex-dev/ziex#${VERSION}"
+bash "$(dirname "$0")/fetchziex" "${VERSION}" templates/_base

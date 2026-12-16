@@ -1016,7 +1016,7 @@ fn Handler(comptime Ctx: type) type {
             res.content_type = httpz.ContentType.forFile(req.url.path);
             if (file.gzip) res.header("Content-Encoding", "gzip");
             if (file.varies) res.header("Vary", "Accept-Encoding");
-            if (file.immutable) res.header("Cache-Control", Pipeline.Static.cache_forever);
+            if (file.cache_control) |cache| res.header("Cache-Control", cache);
         }
 
         /// Context passed when upgrading to WebSocket

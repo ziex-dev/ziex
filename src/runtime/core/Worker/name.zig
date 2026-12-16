@@ -17,6 +17,14 @@ pub fn asset(buf: []u8, type_name: []const u8) []const u8 {
     return buf[0..type_name.len];
 }
 
+// A worker's own `app` module, written by the transpiler beside `app.zig`. It imports only
+// that worker, so other pages don't reach the worker's compile.
+pub const app_prefix = "__zx_worker.";
+
+pub fn appFile(gpa: std.mem.Allocator, asset_name: []const u8) ![]u8 {
+    return std.mem.concat(gpa, u8, &.{ app_prefix, asset_name, ".zig" });
+}
+
 test "path and type name map to the same asset" {
     var a: [64]u8 = undefined;
     var b: [64]u8 = undefined;

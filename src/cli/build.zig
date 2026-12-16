@@ -116,12 +116,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
                 failed = true;
                 break;
             },
-            .should_restart, .build_complete_no_change, .resolved => break,
-            .assets_installed => |result_val| {
-                var assets = result_val;
-                assets.deinit();
-                break;
-            },
+            .built => break,
             .change_detected => {},
         }
     }

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Point a project's `ziex` dependency at a ziex git ref: tools/fetchziex <ref> [dir]
+# Drops the entry first: on a `.path` dependency, `zig fetch --save` writes the URL into
+# `.path` instead of replacing it with `.url` and `.hash`.
+set -euo pipefail
+
+REF="${1:?usage: tools/fetchziex <ref> [dir]}"
+DIR="${2:-.}"
+
+perl -0pi -e 's/\n[ \t]*\.ziex = \.\{.*?\},(?=\n)//s' "$DIR/build.zig.zon"
+cd "$DIR"
+zig fetch --save=ziex "git+https://github.com/ziex-dev/ziex#${REF}"

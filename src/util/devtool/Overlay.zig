@@ -8,7 +8,7 @@ const morph = @import("morph.zig");
 const view = @import("view.zig");
 
 const gpa = @import("../../root.zig").allocator;
-const host_id = "_zx_dev";
+const host_id = "__$dev-overlay";
 const socket_path = "/.well-known/_zx/devsocket";
 const telemetry_path = "/.well-known/_zx/devtool?telemetry&trace=";
 const hidden_key = "zx-dev-hidden";
@@ -348,8 +348,11 @@ fn handle(data: []const u8) void {
         .asset_update => {
             buildDone(true);
             clearErrors();
-            reloadAssets(msg.files orelse &.{});
-            reinit();
+            setStatus(.connected);
+            const files = msg.files orelse &.{};
+            reloadAssets(files);
+            // Stylesheets and images swap in place; anything else (a script) needs the page again.
+            for (files) |f| if (!swappable(f)) return reload();
         },
     }
 }
@@ -502,7 +505,15 @@ fn isOverlay(node: js.Object) bool {
 // Cache-busts stylesheets, or else images, whose path ends with one of `files` (all when empty).
 fn reloadAssets(files: []const []const u8) void {
     const stamp = now();
-    if (!bust("link[rel=\"stylesheet\"]", "href", files, stamp) and files.len > 0) _ = bust("img,source", "src", files, stamp);
+    _ = bust("link[rel=\"stylesheet\"]", "href", files, stamp);
+    _ = bust("img,source", "src", files, stamp);
+}
+
+// A dir (`/assets/`) stands for the stylesheets and images under it.
+fn swappable(file: []const u8) bool {
+    const exts = [_][]const u8{ "/", ".css", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif", ".ico" };
+    for (exts) |ext| if (std.mem.endsWith(u8, file, ext)) return true;
+    return false;
 }
 
 fn bust(selector: []const u8, attr: []const u8, files: []const []const u8, stamp: i64) bool {
@@ -515,17 +526,35 @@ fn bust(selector: []const u8, attr: []const u8, files: []const []const u8, stamp
         defer el.deinit();
         const value = (el.callAlloc(?js.String, gpa, "getAttribute", .{js.string(attr)}) catch null) orelse continue;
         defer gpa.free(value);
-        const path = value[0 .. std.mem.findScalar(u8, value, '?') orelse value.len];
+        const query = std.mem.findScalar(u8, value, '?');
+        const path = value[0 .. query orelse value.len];
+        // A file matches its own URL; a dir (`/assets/`) everything under it.
         const hit = files.len == 0 or for (files) |f| {
-            if (std.mem.endsWith(u8, path, f)) break true;
+            const under = std.mem.endsWith(u8, f, "/") and std.mem.find(u8, path, f) != null;
+            if (under or std.mem.endsWith(u8, path, f)) break true;
         } else false;
         if (!hit) continue;
         var buf: [1024]u8 = undefined;
-        const next = std.mem.print(&buf, "{s}?_zx_t={d}", .{ path, stamp }) catch continue;
+        const next = withStamp(&buf, path, if (query) |q| value[q + 1 ..] else "", stamp) catch continue;
         el.call(void, "setAttribute", .{ js.string(attr), js.string(next) }) catch continue;
         changed = true;
     }
     return changed;
+}
+
+// `?t=<stamp>`, as Vite does; the URL's own params are kept.
+fn withStamp(buf: []u8, path: []const u8, query: []const u8, stamp: i64) ![]const u8 {
+    var w: std.Io.Writer = .fixed(buf);
+    try w.writeAll(path);
+    var sep: u8 = '?';
+    var params = std.mem.splitScalar(u8, query, '&');
+    while (params.next()) |param| {
+        if (param.len == 0 or std.mem.eql(u8, param, "t") or std.mem.startsWith(u8, param, "t=")) continue;
+        try w.print("{c}{s}", .{ sep, param });
+        sep = '&';
+    }
+    try w.print("{c}t={d}", .{ sep, stamp });
+    return w.buffered();
 }
 
 fn reinit() void {

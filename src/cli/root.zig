@@ -174,8 +174,8 @@ pub const @"app.asset": Command = .{
             .help = "Installed filename extension (default: .wasm)",
         }),
         Argument.init(.kind, []const u8, .{
-            .default_value = "wasmlink",
-            .help = "Manifest injection kind: wasmlink, script or navigation",
+            .default_value = "",
+            .help = "Manifest injection id (required with --manifest)",
         }),
         Argument.init(.clean, bool, .{
             .default_value = false,

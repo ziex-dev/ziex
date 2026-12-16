@@ -4,7 +4,7 @@ pub fn Page(page: zx.Page) zx.Component {
             <Header title="Virtual List (React)"><a href="/examples/virtual-list">See the Ziex version</a>.</Header>
             <div id="vg-root"></div>
             <script type="module" src="/assets/examples/virtual-list/index.js"></script>
-            <style @escaping={.none}>{@embedFile("../grid.css")}</style>
+            <link rel="stylesheet" href="/assets/grid.css" />
         </main>
     );
 }

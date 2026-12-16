@@ -1,5 +1,5 @@
 .{ .{
-    .id = "jsglue",
+    .id = "app_js",
     .parent = .head,
     .position = .ending,
     .element = .{
@@ -13,14 +13,14 @@
     .priority = 128,
     .pathname = .{ .includes = .{}, .excludes = .{} },
 }, .{
-    .id = "wasmlink",
+    .id = "app_wasm",
     .parent = .head,
     .position = .ending,
     .element = .{
         .tag = .link,
         .children = null,
         .attributes = .{
-            .{ .name = "id", .value = "__$wasmlink" },
+            .{ .name = "id", .value = "__$app-wasm" },
             .{ .name = "rel", .value = "preload" },
             .{ .name = "as", .value = "fetch" },
             .{ .name = "href", .value = "/assets/_/app.pg.wasm" },

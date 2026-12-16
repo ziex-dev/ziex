@@ -61,12 +61,7 @@ pub fn run(io: std.Io, allocator: std.mem.Allocator, options: Options) !Result {
             rebase(allocator, build.diagnostics, options.root, .relative);
             return .{ .diagnostics = Diagnostics.dedupe(allocator, build.diagnostics), .build = build };
         },
-        .assets_installed => |result| {
-            var assets = result;
-            assets.deinit();
-            break;
-        },
-        .should_restart, .build_complete_no_change, .resolved => break,
+        .built => break,
         .step_progress, .change_detected => {},
     };
     return .{ .diagnostics = &.{}, .build = null };

@@ -100,7 +100,7 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
 fn cssHref(layout: zx.Layout) []const u8 {
     const req_path = layout.request.pathname;
     return if (std.mem.eql(u8, req_path, "/") or std.mem.eql(u8, req_path, "/stats") or std.mem.eql(u8, req_path, "/presentation"))
-        comptime versioned("home.css", @embedFile("../assets/home.css"))
+        "/assets/home.css"
     else if (std.mem.eql(u8, req_path, "/overview"))
         ""
     else if (std.mem.eql(u8, req_path, "/time"))
@@ -108,13 +108,7 @@ fn cssHref(layout: zx.Layout) []const u8 {
     else if (std.mem.eql(u8, req_path, "/bench"))
         ""
     else
-        comptime versioned("docs.css", @embedFile("../assets/docs.css"));
-}
-
-fn versioned(comptime name: []const u8, comptime bytes: []const u8) []const u8 {
-    @setEvalBranchQuota(10_000_000);
-    const hash = std.hash.Fnv1a_32.hash(bytes);
-    return std.fmt.comptimePrint("/assets/{s}?v={x}", .{ name, hash });
+        "/assets/docs.css";
 }
 
 const domain = zx.info.homepage;
