@@ -15,7 +15,8 @@ pub fn build(b: *std.Build) void {
     const lib = b.addLibrary(.{
         .name = "sqlite3",
         .linkage = .static,
-        .root_module = b.createModule(.{ .target = target, .optimize = optimize }),
+        // libc headers, as the translate-c module these sources used to sit on had.
+        .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = translate_c.link_libc }),
     });
     lib.root_module.addIncludePath(upstream.path("."));
 
