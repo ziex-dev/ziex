@@ -9,6 +9,7 @@ const Builder = @import("dev/Builder.zig");
 const tui = @import("../tui/main.zig");
 const Diagnostics = @import("dev/Diagnostics.zig");
 const DevServer = @import("dev/DevServer.zig");
+const StaticFiles = @import("dev/StaticFiles.zig");
 const Highlight = @import("dev/Highlight.zig");
 const RunnerOutput = @import("dev/RunnerOutput.zig");
 const Process = @import("dev/Process.zig");
@@ -285,7 +286,10 @@ fn runNative(ctx: Invocation, args: anytype) !void {
 
     try startStatus(status, use_spinner, "{s}{s}Building...{s}", .{ Colors.cyan, Colors.bold, Colors.reset });
 
-    const no_change_debounce_ms = 200;
+    var had_errors = false;
+
+    var static_files = try StaticFiles.init(allocator, install_prefix);
+    defer static_files.deinit();
 
     while (true) {
         const event = (try builder.next(io)) orelse break;
@@ -359,56 +363,13 @@ fn runNative(ctx: Invocation, args: anytype) !void {
 
                 notifyBuildError(allocator, &dev_server, formatted_oxlint, deduped);
                 rebuilding_shown = false;
+                had_errors = true;
             },
-            .resolved => {
-                if (status.isSpinning()) {
-                    try status.succeed("{s}{s}All build errors have been resolved!{s}", .{ Colors.green, Colors.bold, Colors.reset });
-                } else {
-                    try ctx.writer.print("\n{s}✓ {s}All build errors have been resolved!{s}\n", .{ Colors.green, Colors.bold, Colors.reset });
-                }
-                rebuild_timer = null;
-                rebuilding_shown = false;
-                dev_server.notify(.{ .type = .clear });
-            },
-            .build_complete_no_change => {
-                io.sleep(.fromMilliseconds(no_change_debounce_ms), .awake) catch {};
-                if (rebuilding_shown) status.clear();
-                log.debug("cached watch cycle completed without output changes", .{});
-                dev_server.notify(.{ .type = .clear });
-                rebuild_timer = null;
-                rebuilding_shown = false;
-            },
-            .assets_installed => |result_val| {
-                var result = result_val;
-                defer result.deinit();
-
-                status.clear();
-
-                if (result.files.len == 1) {
-                    try ctx.writer.print("\r{s}✓ {s}Asset updated{s} {s}{s}{s}\x1b[K\n", .{
-                        Colors.cyan, Colors.bold, Colors.reset, Colors.gray, result.files[0], Colors.reset,
-                    });
-                } else {
-                    try ctx.writer.print("\r{s}✓ {s}Assets updated{s} {s}({d} files){s}\x1b[K\n", .{
-                        Colors.cyan, Colors.bold, Colors.reset, Colors.gray, result.files.len, Colors.reset,
-                    });
-                }
-
-                dev_server.notify(.{ .type = .asset_update, .files = result.files });
-                rebuild_timer = null;
-                rebuilding_shown = false;
-            },
-            .should_restart => |build_duration_ms| {
-                log.debug("Processing startup/restart request...", .{});
-
-                // The CLI backend can finish a rebuild without announcing it first.
-                if (Builder.default == Builder.Cli and !rebuilding_shown and !is_first_run) {
-                    rebuild_timer = std.Io.Timestamp.now(io, .awake);
-                    rebuild_output_epoch = if (runner_output) |*output| output.outputEpoch() else 0;
-                    build_label = "Rebuilding";
-                    try startStatus(status, use_spinner, "{s}{s}Rebuilding...{s}", .{ Colors.cyan, Colors.bold, Colors.reset });
-                    rebuilding_shown = true;
-                }
+            .built => |build_duration_ms| {
+                const urls = static_files.changed(io) catch &.{};
+                defer freeUrls(allocator, urls);
+                const recovered = had_errors;
+                had_errors = false;
 
                 if (program_path == null) {
                     program_path = util.resolveExePath(io, allocator, install_prefix, binpath) catch |err| {
@@ -417,17 +378,47 @@ fn runNative(ctx: Invocation, args: anytype) !void {
                     };
                 }
 
+                // Restart only when the server binary itself changed; everything else is in static/.
                 const exe_fp = exeContentFingerprint(io, program_path.?);
-                const orphan = !is_first_run and !rebuilding_shown;
-                const unchanged = !is_first_run and exe_fp != null and last_exe_fingerprint == exe_fp;
-                if (orphan or unchanged) {
-                    log.debug("skipping duplicate restart (orphan={} unchanged={})", .{ orphan, unchanged });
-                    if (rebuilding_shown) status.clear();
+                if (!is_first_run and exe_fp != null and last_exe_fingerprint == exe_fp) {
+                    if (recovered) {
+                        try printResolved(ctx, status);
+                    } else if (rebuilding_shown) status.clear();
                     rebuilding_shown = false;
                     rebuild_timer = null;
-                    _ = dev_server.waitUntilInnerReady(1000);
-                    dev_server.notify(.{ .type = .reload });
+
+                    const swap = for (urls) |u| {
+                        if (!swappable(u)) break false;
+                    } else true;
+                    if (urls.len == 0) {
+                        // Keeps the building indicator from flashing on no-op cycles.
+                        io.sleep(.fromMilliseconds(200), .awake) catch {};
+                        dev_server.notify(.{ .type = .clear });
+                    } else if (swap) {
+                        if (urls.len == 1) {
+                            try ctx.writer.print("\r{s}✓ {s}Asset updated{s} {s}{s}{s}\x1b[K\n", .{
+                                Colors.cyan, Colors.bold, Colors.reset, Colors.gray, urls[0], Colors.reset,
+                            });
+                        } else {
+                            try ctx.writer.print("\r{s}✓ {s}Assets updated{s} {s}({d} files){s}\x1b[K\n", .{
+                                Colors.cyan, Colors.bold, Colors.reset, Colors.gray, urls.len, Colors.reset,
+                            });
+                        }
+                        dev_server.notify(.{ .type = .asset_update, .files = urls });
+                    } else {
+                        _ = dev_server.waitUntilInnerReady(1000);
+                        dev_server.notify(.{ .type = .reload });
+                    }
                     continue;
+                }
+
+                // The CLI backend can finish a rebuild without announcing it first.
+                if (!rebuilding_shown and !is_first_run) {
+                    rebuild_timer = std.Io.Timestamp.now(io, .awake);
+                    rebuild_output_epoch = if (runner_output) |*output| output.outputEpoch() else 0;
+                    build_label = "Rebuilding";
+                    try startStatus(status, use_spinner, "{s}{s}Rebuilding...{s}", .{ Colors.cyan, Colors.bold, Colors.reset });
+                    rebuilding_shown = true;
                 }
 
                 const wall_build_ms: u64 = if (rebuild_timer) |t| @intCast(t.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds()) else build_duration_ms;
@@ -566,12 +557,7 @@ fn prebuild(
                 result.deinit();
                 break;
             },
-            .assets_installed => |result_val| {
-                var result = result_val;
-                result.deinit();
-                break;
-            },
-            .should_restart, .build_complete_no_change, .resolved => break,
+            .built => break,
             .change_detected => {},
         }
     }
@@ -688,4 +674,24 @@ fn freeNotificationDiagnostics(
         if (d.source_html) |source_html| allocator.free(source_html);
     }
     allocator.free(diagnostics);
+}
+
+fn printResolved(ctx: anytype, status: anytype) !void {
+    if (status.isSpinning()) {
+        try status.succeed("{s}{s}All build errors have been resolved!{s}", .{ Colors.green, Colors.bold, Colors.reset });
+    } else {
+        try ctx.writer.print("\n{s}✓ {s}All build errors have been resolved!{s}\n", .{ Colors.green, Colors.bold, Colors.reset });
+    }
+}
+
+fn freeUrls(gpa: std.mem.Allocator, urls: []const []const u8) void {
+    for (urls) |u| gpa.free(u);
+    gpa.free(urls);
+}
+
+// What the page can swap without reloading (see the devtool overlay).
+fn swappable(url: []const u8) bool {
+    const exts = [_][]const u8{ ".css", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif", ".ico" };
+    for (exts) |ext| if (std.mem.endsWith(u8, url, ext)) return true;
+    return false;
 }

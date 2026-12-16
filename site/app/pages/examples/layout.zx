@@ -11,7 +11,7 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
                     {children}
                 </div>
             )} />
-            <style @escaping={.none}>{@embedFile("style.css")}</style>
+            <link rel="stylesheet" href="/assets/examples.css" />
         </div>
     );
 }

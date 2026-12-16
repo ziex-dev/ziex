@@ -57,17 +57,6 @@ pub const BuildResult = struct {
     }
 };
 
-pub const AssetChange = struct {
-    allocator: std.mem.Allocator,
-    files: []const []const u8, // web-relative paths like "/favicon.ico", "/assets/styles.css"
-    build_duration_ms: u64,
-
-    pub fn deinit(self: *AssetChange) void {
-        for (self.files) |f| self.allocator.free(f);
-        self.allocator.free(self.files);
-    }
-};
-
 pub const StepProgress = struct {
     step: ?[]const u8,
     completed: u32,
@@ -87,14 +76,10 @@ pub const StepFinished = struct {
 pub const Event = union(enum) {
     change_detected,
     step_progress: StepProgress,
-    should_restart: u64,
     errors: BuildResult,
-    resolved,
-    build_complete_no_change: u64,
-    assets_installed: AssetChange,
+    // A successful build, with its duration in ms; callers diff outputs to see what changed.
+    built: u64,
 };
-
-pub const StepStatus = enum { success, cached, failure };
 
 pub const InitOptions = struct {
     allocator: std.mem.Allocator,
@@ -122,10 +107,6 @@ pub fn child(self: Builder) *std.process.Child {
 
 pub const Progress = Cli.Progress;
 pub const parseDiagnostic = Cli.parseDiagnostic;
-pub const parseInstallStatus = Cli.parseInstallStatus;
-pub const parseAssetDirStatus = Cli.parseAssetDirStatus;
-pub const parseStatusWord = Cli.parseStatusWord;
-pub const parseUserAssetInstall = Cli.parseUserAssetInstall;
 pub const parseDurationMs = Cli.parseDurationMs;
 pub const stripTreePrefix = Cli.stripTreePrefix;
 pub const stripAnsiInPlace = Cli.stripAnsiInPlace;

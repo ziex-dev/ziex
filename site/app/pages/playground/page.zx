@@ -4,10 +4,8 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <div @allocator={page.arena} class="pg-ide" id="playground-ide">
-            <style @escaping={.none}>
-                {@embedFile("../../assets/playground.css")}
-                {@embedFile("../components/studio/studio.css")}
-            </style>
+            <link rel="stylesheet" href="/assets/playground.css" />
+            <link rel="stylesheet" href="/assets/studio.css" />
             <Ide @client />
             <script type="module" src={"/assets/playground/editor.js?v=" ++ assets.zx_version}></script>
             <script type="module" src={"/assets/playground/preview.js?v=" ++ assets.zx_version}></script>
@@ -2617,7 +2615,8 @@ fn previewDocument(path: []const u8, html: []const u8) ![]const u8 {
     defer gpa.free(with_wasm);
     // The server adds the client runtime (`init.js`, the wasm preload) to `<head>`; a page
     // without a layout has none, so it goes here instead.
-    const runtime = if (std.mem.find(u8, html, "__$wasmlink") != null) "" else try gpa.print("<script defer src=\"/assets/playground/init.js\"></script><link id=\"__$wasmlink\" rel=\"preload\" as=\"fetch\" href=\"{s}\" crossorigin>", .{l.client_url});
+    const wasm_id = comptime zx.Build.AddElementOptions.Id.app_wasm.domId();
+    const runtime = if (std.mem.find(u8, html, wasm_id) != null) "" else try gpa.print("<script defer src=\"/assets/playground/init.js\"></script><link id=\"" ++ wasm_id ++ "\" rel=\"preload\" as=\"fetch\" href=\"{s}\" crossorigin>", .{l.client_url});
     defer if (runtime.len > 0) gpa.free(runtime);
     const head_extra = try gpa.print("<base href=\"{s}/\"><script>{s}</script><script src=\"/assets/playground/bridge.js?v={s}\"></script>{s}", .{ origin, l.glue, assets.zx_version, runtime });
     defer gpa.free(head_extra);

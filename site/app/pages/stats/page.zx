@@ -21,7 +21,7 @@ pub fn Page(page: zx.Page) !zx.Component {
 
     return (
         <div @{allocator}>
-            <style @escaping={.none}>{@embedFile("stats.css")}</style>
+            <link rel="stylesheet" href="/assets/stats.css" />
             <main class="stats-page">
                 <header class="stats-header">
                     <h1 class="stats-title">Ziex Stats</h1>

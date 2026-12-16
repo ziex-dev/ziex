@@ -520,16 +520,20 @@ pub fn findFreePort(io: std.Io) !u16 {
 }
 
 pub fn waitUntilInnerReady(ds: *DevServer, timeout_ms: u64) bool {
-    const inner_addr = std.Io.net.IpAddress.parse("127.0.0.1", ds.inner_port) catch return false;
+    const stream = ds.connectInner(timeout_ms) catch return false;
+    stream.close(ds.io);
+    return true;
+}
+
+// Retries while the inner app is (re)starting, spaced out so a restart isn't a connect storm.
+fn connectInner(ds: *DevServer, timeout_ms: u64) !std.Io.net.Stream {
+    const addr = try std.Io.net.IpAddress.parse("127.0.0.1", ds.inner_port);
     const begin = std.Io.Timestamp.now(ds.io, .awake);
     while (true) {
-        if (inner_addr.connect(ds.io, .{ .mode = .stream })) |s| {
-            s.close(ds.io);
-            return true;
-        } else |_| {}
+        if (addr.connect(ds.io, .{ .mode = .stream })) |stream| return stream else |_| {}
         const elapsed: u64 = @intCast(begin.durationTo(std.Io.Timestamp.now(ds.io, .awake)).toMilliseconds());
-        if (elapsed >= timeout_ms) return false;
-        ds.io.sleep(.fromMilliseconds(5), .awake) catch {};
+        if (elapsed >= timeout_ms) return error.ConnectionRefused;
+        ds.io.sleep(.fromMilliseconds(10), .awake) catch {};
     }
 }
 
@@ -1015,12 +1019,7 @@ fn proxyToInner(
     buffered_extra: []const u8,
     opts: ProxyOptions,
 ) !void {
-    const inner_addr = try std.Io.net.IpAddress.parse("127.0.0.1", ds.inner_port);
-
-    // Retry while the inner server is (re)starting - up to 2 s.
-    const inner: std.Io.net.Stream = for (0..200) |_| {
-        if (inner_addr.connect(ds.io, .{ .mode = .stream })) |s| break s else |_| ds.io.sleep(.fromMicroseconds(10), .real) catch {};
-    } else return error.ConnectionRefused;
+    const inner = try ds.connectInner(2000);
     defer inner.close(ds.io);
     // We MUST force the inner server to close the connection, otherwise the browser
     // will try to reuse this connection (which we are currently piping raw)
@@ -1114,12 +1113,7 @@ fn proxyWebSocket(
     head_buffer: []const u8,
     buffered_extra: []const u8,
 ) !void {
-    const inner_addr = try std.Io.net.IpAddress.parse("127.0.0.1", ds.inner_port);
-
-    // Retry while the inner server is (re)starting - up to 2 s.
-    const inner: std.Io.net.Stream = for (0..200) |_| {
-        if (inner_addr.connect(ds.io, .{ .mode = .stream })) |s| break s else |_| ds.io.sleep(.fromMicroseconds(10), .real) catch {};
-    } else return error.ConnectionRefused;
+    const inner = try ds.connectInner(2000);
     defer inner.close(ds.io);
 
     var inner_writer_buf: [4096]u8 = undefined;

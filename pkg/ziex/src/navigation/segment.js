@@ -1,6 +1,6 @@
 // Client router for `.segment` navigation; the server side and wire format are in
 // `src/runtime/core/App/Router/navigation/segment.zig`. Installed by the build as
-// `/assets/_/segment[.hash].js` and injected on `.segment` pages; inert without outlets.
+// `/assets/_/router[.dev|.hash].js` and injected on `.segment` pages; inert without outlets.
 // A module script: it runs once per page, however often the head is merged.
 const SHOW = 0x80 | 0x40; // comments, and processing instructions where parsed as such
 const START = /^\??start\s+name="([^"]+)"/;

@@ -25,10 +25,10 @@ pub fn build(b: *std.Build) !void {
     const server_backend = b.option(ServerBackend, "transport", "Server backend: std, auto, dusty") orelse .auto;
     const build_zig = b.option(bool, "build-zig", "Build zig/compiler_rt wasm from source") orelse false;
 
-    const jsbinding_name = b.fmt("app.{s}.js", .{id});
-
     const app_features: ziex.InitOptions.AppOptions.FeatureOptions = .{
-        .sqlite = .{ .server = .enabled, .worker = .enabled },
+        .sqlite = .{
+            .server = .enabled,
+        },
         .postgres = .enabled,
         .mysql = .enabled,
         .kv = .enabled,
@@ -38,7 +38,6 @@ pub fn build(b: *std.Build) !void {
     };
     const app_client: ziex.InitOptions.ClientOptions = .{
         .bindings = .{
-            .href = b.fmt("/assets/{s}", .{jsbinding_name}),
             .install_subdir = "pkg/ziex",
             .build = .enabled,
         },
@@ -222,8 +221,8 @@ pub fn build(b: *std.Build) !void {
     const server = zx.platform(.server).?;
     server.addImport("tree_sitter", tree_sitter_dep.module("tree_sitter"));
     server.addImport("tree_sitter_zx", tree_sitter_zx_dep.module("tree_sitter_zx"));
-    // The SQL studio tokenizes in a Web Worker (app/pages/examples/studio/worker.zig).
-    if (zx.platform(.worker)) |worker| {
+    // The SQL studio tokenizes in a Web Worker (app/pages/examples/DbStudio/worker.zig).
+    if (zx.worker("pages/examples/DbStudio")) |worker| {
         const ts_mod = ziex_dep.builder.dependency("tree_sitter", .{ .target = worker.target, .optimize = worker.optimize }).module("tree_sitter");
         const sql_mod = addTreeSitterSqlModule(b, worker.target, worker.optimize);
         worker.linkLibc(ts_mod);
@@ -297,50 +296,6 @@ pub fn build(b: *std.Build) !void {
         const css_install = b.addInstallFile(tailwindcss_b.file, "static/assets/_/tailwind.css");
         css_install.step.name = "install tailwind.css";
         b.default_step.dependOn(&css_install.step);
-    }
-
-    if (true) {
-        const css_builds = tailwindcss.addBuilds(b, &.{
-            .{
-                .name = "docs",
-                .config = .{
-                    .input = b.path("app/assets/docs.css"),
-                    // .minify = true,
-                    .optimize = true,
-                    // .map = false,
-                },
-            },
-            .{
-                .name = "home",
-                .config = .{
-                    .input = b.path("app/assets/home.css"),
-                    // .minify = true,
-                    .optimize = true,
-                    // .map = false,
-                },
-            },
-        });
-
-        for (css_builds) |css_build| {
-            npm_install.dependOn(&css_build.run.step);
-            const css_fn = css_build.name orelse return error.MissingName;
-            const css_install = b.addInstallFile(css_build.file, b.fmt("static/assets/_/{s}.css", .{css_fn}));
-            css_install.step.name = b.fmt("install {s}.css", .{css_fn});
-            b.default_step.dependOn(&css_install.step);
-        }
-    }
-
-    if (true) {
-        const is_release = optimize != .debug;
-        const build_client_wasm = app_client.wasm.link;
-        if (build_client_wasm and app_client.bindings.link) {
-            const ziex_js_files = ziex_js_dep.namedWriteFiles("ziex_js");
-            const init_name = if (is_release) "init.js" else "init.dev.js";
-            const init_js = ziex_js_files.getDirectory().path(b, b.fmt("wasm/{s}", .{init_name}));
-            const install_main_js = b.addInstallFile(init_js, b.fmt("static/assets/{s}", .{jsbinding_name}));
-            install_main_js.step.name = "install app.js bindings";
-            b.default_step.dependOn(&install_main_js.step);
-        }
     }
 
     // The playground's editor island (CodeMirror) and the preview's request hook.

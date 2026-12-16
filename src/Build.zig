@@ -17,24 +17,58 @@ pub const AddElementOptions = struct {
     priority: u8 = 128,
     pathname: Pathname = .{},
 
-    pub const Id = struct {
-        pub const jsglue = "jsglue";
-        pub const wasmlink = "wasmlink";
+    /// Injections the build manages; `id` holds the tag name.
+    pub const Id = enum {
+        app_js,
+        app_wasm,
         /// The `.segment` client router script.
-        pub const navigation = "navigation";
+        router,
+
+        pub fn of(injection: AddElementOptions) ?Id {
+            return std.meta.stringToEnum(Id, injection.id orelse return null);
+        }
+
+        /// The element's DOM id, e.g. `__$app-wasm`.
+        pub fn domId(comptime self: Id) []const u8 {
+            comptime {
+                var name = @tagName(self)[0..].*;
+                std.mem.replaceScalar(u8, &name, '_', '-');
+                const final = name;
+                return "__$" ++ &final;
+            }
+        }
     };
 
-    /// `<script type="module">` for the client router at `href`.
-    pub fn navigationScript(allocator: std.mem.Allocator, href: []const u8) std.mem.Allocator.Error!AddElementOptions {
-        const attributes = try allocator.dupe(ElementDef.Attribute, &.{
-            .{ .name = "type", .value = "module" },
-            .{ .name = "src", .value = href },
-        });
+    /// The element for a managed asset at `href`.
+    pub fn managed(allocator: std.mem.Allocator, id: Id, href: []const u8) std.mem.Allocator.Error!AddElementOptions {
+        const attributes: []const ElementDef.Attribute = switch (id) {
+            .app_js => &.{
+                .{ .name = "defer" },
+                .{ .name = "src", .value = href },
+            },
+            .app_wasm => &.{
+                .{ .name = "id", .value = comptime Id.app_wasm.domId() },
+                .{ .name = "rel", .value = "preload" },
+                .{ .name = "as", .value = "fetch" },
+                .{ .name = "href", .value = href },
+                .{ .name = "crossorigin" },
+            },
+            .router => &.{
+                .{ .name = "type", .value = "module" },
+                .{ .name = "src", .value = href },
+            },
+        };
         return .{
             .parent = .head,
             .position = .ending,
-            .id = Id.navigation,
-            .element = .{ .tag = .script, .attributes = attributes },
+            .id = @tagName(id),
+            .element = .{
+                .tag = switch (id) {
+                    .app_js, .router => .script,
+                    .app_wasm => .link,
+                },
+                .attributes = try allocator.dupe(ElementDef.Attribute, attributes),
+            },
         };
     }
 

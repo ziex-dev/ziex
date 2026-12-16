@@ -391,9 +391,7 @@ jobs:
           bash tools/version "$VERSION"
 
           # Update _base build.zig.zon to point to the release tag
-          cd templates/_base
-          zig fetch --save "git+https://github.com/ziex-dev/ziex#${TAG}"
-          cd ../..
+          bash tools/fetchziex "${TAG}" templates/_base
 
           # Exclude all internal templates (prefixed with '_', e.g. _base, _docker)
           ALL_TEMPLATES=$(ls -d templates/*/ | xargs -n 1 basename | grep -v '^_')

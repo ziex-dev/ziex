@@ -26,7 +26,6 @@ pub fn run(ctx: Invocation, args: anytype) !void {
 
     const file_stem = args.@"file-stem";
     const file_ext = args.ext;
-    const injection_kind = args.kind;
     const clean_dest = args.clean;
     const no_hash = !args.hash;
 
@@ -107,41 +106,11 @@ pub fn run(ctx: Invocation, args: anytype) !void {
     if (manifest_in) |min| {
         var manifest = try Manifest.init(io, allocator, min);
 
-        if (std.mem.eql(u8, injection_kind, "script")) {
-            try manifest.upsertJsglueInjection(.{
-                .parent = .head,
-                .position = .ending,
-                .id = AddElementOptions.Id.jsglue,
-                .element = .{
-                    .tag = .script,
-                    .attributes = &.{
-                        .{ .name = "defer" },
-                        .{ .name = "src", .value = href },
-                    },
-                },
-            });
-        } else if (std.mem.eql(u8, injection_kind, "wasmlink")) {
-            try manifest.upsertWasmlinkInjection(.{
-                .parent = .head,
-                .position = .ending,
-                .id = AddElementOptions.Id.wasmlink,
-                .element = .{
-                    .tag = .link,
-                    .attributes = &.{
-                        .{ .name = "id", .value = "__$wasmlink" },
-                        .{ .name = "rel", .value = "preload" },
-                        .{ .name = "as", .value = "fetch" },
-                        .{ .name = "href", .value = href },
-                        .{ .name = "crossorigin" },
-                    },
-                },
-            });
-        } else if (std.mem.eql(u8, injection_kind, "navigation")) {
-            try manifest.upsertInjection(try AddElementOptions.navigationScript(allocator, href));
-        } else {
-            try ctx.writer.print("Unknown --kind '{s}' (expected wasmlink, script or navigation)\n", .{injection_kind});
+        const kind = std.meta.stringToEnum(AddElementOptions.Id, args.kind) orelse {
+            try ctx.writer.print("Unknown --kind '{s}'\n", .{args.kind});
             return error.UnknownInjectionKind;
-        }
+        };
+        try manifest.upsertInjection(try AddElementOptions.managed(allocator, kind, href));
 
         try manifest.commitTo(io, manifest_out.?);
     }

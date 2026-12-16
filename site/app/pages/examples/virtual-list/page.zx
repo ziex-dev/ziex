@@ -3,7 +3,7 @@ pub fn Page(page: zx.Page) zx.Component {
         <main @allocator={page.arena} class="example-page">
             <Header title="Virtual List"><a href="/examples/virtual-list/react">Compare with React</a>.</Header>
             <VirtualGrid @client />
-            <style @escaping={.none}>{@embedFile("grid.css")}</style>
+            <link rel="stylesheet" href="/assets/grid.css" />
         </main>
     );
 }

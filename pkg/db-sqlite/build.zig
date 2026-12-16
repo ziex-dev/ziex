@@ -12,16 +12,21 @@ pub fn build(b: *std.Build) void {
     });
 
     const c = translate_c.createModule();
-    c.addIncludePath(upstream.path("."));
+    const lib = b.addLibrary(.{
+        .name = "sqlite3",
+        .linkage = .static,
+        // libc headers, as the translate-c module these sources used to sit on had.
+        .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = translate_c.link_libc }),
+    });
+    lib.root_module.addIncludePath(upstream.path("."));
 
     // Browser: no libc or OS layer. Headers are stubs; zx supplies the VFS and `errno`.
     const browser = target.result.cpu.arch.isWasm() and target.result.os.tag == .freestanding;
     if (browser) {
-        c.addIncludePath(b.path("wasm/include"));
+        lib.root_module.addIncludePath(b.path("wasm/include"));
         // Zig's own libc for malloc and the string functions. Built for WASI because that
         // gates its string exports; nothing linked from it uses WASI imports.
-        // As a file: `addObject` would make every exe linking sqlite also link libc.
-        c.addObjectFile(b.addObject(.{ .name = "zigc", .root_module = b.createModule(.{
+        lib.root_module.addObjectFile(b.addObject(.{ .name = "zigc", .root_module = b.createModule(.{
             .root_source_file = b.graph.path(.zig_lib, "c.zig"),
             .target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi }),
             .optimize = optimize,
@@ -29,7 +34,7 @@ pub fn build(b: *std.Build) void {
         }) }).getEmittedBin());
     }
 
-    c.addCSourceFile(.{
+    lib.root_module.addCSourceFile(.{
         .file = upstream.path("sqlite3.c"),
         .flags = if (browser) &[_][]const u8{
             "-std=c99",
@@ -66,6 +71,8 @@ pub fn build(b: *std.Build) void {
             "-DHAVE_USLEEP=0",
         },
     });
+
+    c.linkLibrary(lib);
 
     const sqlite = b.addModule("sqlite", .{
         .root_source_file = b.path("src/sqlite.zig"),
