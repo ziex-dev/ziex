@@ -717,7 +717,6 @@
     text-transform: uppercase;
 }
 
-/* Cards: demo sections only — never studio/chat chrome (e.g. section.studio-main). */
 .example-page:not(.examples-index) > section,
 .example-stack > section,
 .example-card {

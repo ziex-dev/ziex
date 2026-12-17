@@ -151,8 +151,6 @@ if [ -f "$ZIEX_PACKAGE_JSON" ]; then
     echo "Updated pkg/ziex/package.json"
 fi
 
-# templates/*/package.json — keep @ziex/cli and ziex dependency pins in sync
-# so starter templates always match the release being published.
 for TEMPLATE_PKG_JSON in "$PROJECT_ROOT"/templates/*/package.json; do
     [ -f "$TEMPLATE_PKG_JSON" ] || continue
     TEMPLATE_NAME=$(basename "$(dirname "$TEMPLATE_PKG_JSON")")

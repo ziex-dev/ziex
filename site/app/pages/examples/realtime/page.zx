@@ -272,7 +272,6 @@ fn onWsMessage(_: *zx.websocket.Client, event: zx.websocket.MessageEvent) void {
 }
 
 fn handleTypingEvent(data: []const u8) void {
-    // typing:{username}:{draft} — empty draft clears
     const rest = data["typing:".len..];
     const sep = std.mem.findScalar(u8, rest, ':') orelse return;
     const name = rest[0..sep];

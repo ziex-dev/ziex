@@ -309,12 +309,12 @@ pub fn Page(page: zx.Page) zx.Component {
 
     const control_tabs = [_]CodeTab{
         .{ .id = "control-tab-if", .label = "If", .section = "Control Flow: if", .code = "", .checked = true },
-        .{ .id = "control-tab-if-opt", .label = "If Optional", .section = "Control Flow: if optional capture", .code = "", .checked = false },
-        .{ .id = "control-tab-if-err", .label = "If Error", .section = "Control Flow: if error capture", .code = "", .checked = false },
+        .{ .id = "control-tab-if-opt", .label = "?If", .section = "Control Flow: if optional capture", .code = "", .checked = false },
+        .{ .id = "control-tab-if-err", .label = "!If", .section = "Control Flow: if error capture", .code = "", .checked = false },
         .{ .id = "control-tab-for", .label = "For", .section = "Control Flow: for", .code = "", .checked = false },
         .{ .id = "control-tab-while", .label = "While", .section = "Control Flow: while", .code = "", .checked = false },
-        .{ .id = "control-tab-while-opt", .label = "While Optional", .section = "Control Flow: while optional capture", .code = "", .checked = false },
-        .{ .id = "control-tab-while-err", .label = "While Error", .section = "Control Flow: while error capture", .code = "", .checked = false },
+        .{ .id = "control-tab-while-opt", .label = "?While", .section = "Control Flow: while optional capture", .code = "", .checked = false },
+        .{ .id = "control-tab-while-err", .label = "!While", .section = "Control Flow: while error capture", .code = "", .checked = false },
     };
 
     const caching_tabs = [_]CodeTab{

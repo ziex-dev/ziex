@@ -2902,3 +2902,97 @@ body {
 .home .footer-copy a:hover {
     color: var(--zx-white);
 }
+
+/* Sticky section heads: stick under the nav, collapse into a compact bar while the section scrolls, then leave with it. */
+@supports (animation-timeline: view()) {
+    @media (min-width: 1025px) {
+        .home {
+            --nav-h: 64px;
+            --head-c: 3.5rem;
+            --head-release: 80%;
+        }
+
+        .home .features,
+        .home .benchmarks,
+        .home .feature-examples {
+            view-timeline: --section-head block;
+            view-timeline-inset: var(--nav-h) 0;
+        }
+
+        .home .section-head,
+        .home .benchmarks-header {
+            --head-h: 12rem;
+            z-index: 10;
+            background: var(--zx-bg);
+            justify-content: center;
+            height: var(--head-h);
+            padding: 1rem 2rem 0;
+            position: sticky;
+            top: calc(var(--nav-h) + var(--head-c) - var(--head-h));
+            overflow: hidden;
+            animation:
+                home-head-compact linear both,
+                home-head-release linear both;
+            animation-timeline: --section-head, --section-head;
+            animation-range:
+                exit-crossing 0px exit-crossing calc(var(--head-h) - var(--head-c)),
+                exit-crossing var(--head-release) exit-crossing calc(var(--head-release) + var(--head-c));
+        }
+
+        .home .benchmarks-header {
+            --head-h: 14.25rem;
+        }
+
+        .home .section-head > *,
+        .home .benchmarks-header > * {
+            animation: home-head-fade linear both;
+            animation-timeline: --section-head;
+            animation-range: exit-crossing 0px exit-crossing calc(var(--head-h) - var(--head-c));
+        }
+
+        .home .section-head .section-title,
+        .home .benchmarks-header .section-title {
+            animation-name: home-head-title;
+        }
+
+        .home .section-eyebrow,
+        .home .benchmarks-eyebrow,
+        .home .benchmarks-header .section-subtitle {
+            max-height: 2rem;
+            overflow: hidden;
+        }
+
+        .home .features-nav {
+            top: calc(var(--nav-h) + var(--head-c));
+            max-height: calc(100vh - var(--nav-h) - var(--head-c));
+        }
+    }
+}
+
+@keyframes home-head-compact {
+    to {
+        padding-top: calc(var(--head-h) - var(--head-c));
+    }
+}
+
+@keyframes home-head-release {
+    to {
+        transform: translateY(calc(-1 * var(--head-c)));
+    }
+}
+
+@keyframes home-head-fade {
+    60%,
+    to {
+        opacity: 0;
+        max-height: 0;
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+}
+
+@keyframes home-head-title {
+    to {
+        font-size: 1.05rem;
+    }
+}

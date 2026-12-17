@@ -107,8 +107,6 @@ for p in "${PLUGINS[@]}"; do
   fi
 done
 
-# Full sync always publishes plugin-system first. Explicit filters only publish
-# what was named — dependents alone reuse an existing plugin-system tag.
 if [[ $FULL_SYNC -eq 1 ]]; then
   publish_system=1
 fi

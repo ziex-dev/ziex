@@ -5,7 +5,7 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="Web APIs">Draw on a canvas, reorder a list by dragging, and run animations — all written in Zig.</Header>
+            <Header title="Web APIs">Draw on a canvas, reorder a list by dragging, and run animations from within Zig.</Header>
             <WebDemo @client />
         </main>
     );
