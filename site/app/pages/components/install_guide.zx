@@ -10,10 +10,10 @@ pub fn InstallCLI(allocator: zx.Allocator, props: struct { show_init: bool = fal
                 {if (props.show_init) (<input type="radio" id="tab-manual" name="install-platform" class="install-tab-radio" aria-label="Manual installation" />)}
                 <div class="install-tab-labels">
                     <label for="tab-unix" class="install-tab-label"><span class="install-tab-icon" aria-hidden="true">{icons.LinuxLogo(allocator)}</span>Linux<span class="install-tab-slash">/</span><span class="install-tab-icon" aria-hidden="true">{icons.AppleLogo(allocator)}</span>macOS</label>
-                    <label for="tab-windows" class="install-tab-label"><span class="install-tab-icon" aria-hidden="true">{icons.WindowsLogo(allocator)}</span>Windows</label>
+                    <label for="tab-windows" class="install-tab-label">{tabIcon(allocator, icons.WindowsLogo)}Windows</label>
                     <span class="install-tab-separator" aria-hidden="true"></span>
-                    {if (props.show_init) (<label for="tab-node" class="install-tab-label"><span class="install-tab-icon" aria-hidden="true">{icons.NodeLogo(allocator)}</span>Node.js</label>)}
-                    {if (props.show_init) (<label for="tab-manual" class="install-tab-label"><span class="install-tab-icon" aria-hidden="true">{icons.GitHub(allocator)}</span>Manual</label>)}
+                    {if (props.show_init) (<label for="tab-node" class="install-tab-label">{tabIcon(allocator, icons.NodeLogo)}Node.js</label>)}
+                    {if (props.show_init) (<label for="tab-manual" class="install-tab-label">{tabIcon(allocator, icons.GitHub)}Manual</label>)}
                 </div>
             </div>
             <div class="install-box-content" translate="no">
@@ -132,6 +132,10 @@ pub fn InstallZig(allocator: zx.Allocator) zx.Component {
             </div>
         </div>
     );
+}
+
+fn tabIcon(allocator: zx.Allocator, icon: fn (zx.Allocator) zx.Component) zx.Component {
+    return (<span @{allocator} class="install-tab-icon" aria-hidden="true">{icon(allocator)}</span>);
 }
 
 const icons = @import("icons.zx");
