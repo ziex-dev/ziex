@@ -9,11 +9,11 @@ pub fn InstallCLI(allocator: zx.Allocator, props: struct { show_init: bool = fal
                 {if (props.show_init) (<input type="radio" id="tab-node" name="install-platform" class="install-tab-radio" aria-label="Node.js installation" />)}
                 {if (props.show_init) (<input type="radio" id="tab-manual" name="install-platform" class="install-tab-radio" aria-label="Manual installation" />)}
                 <div class="install-tab-labels">
-                    <label for="tab-unix" class="install-tab-label">Linux / macOS</label>
-                    <label for="tab-windows" class="install-tab-label">Windows</label>
+                    <label for="tab-unix" class="install-tab-label"><span class="install-tab-icon" aria-hidden="true">{icons.LinuxLogo(allocator)}</span>Linux<span class="install-tab-slash">/</span><span class="install-tab-icon" aria-hidden="true">{icons.AppleLogo(allocator)}</span>macOS</label>
+                    <label for="tab-windows" class="install-tab-label">{tabIcon(allocator, icons.WindowsLogo)}Windows</label>
                     <span class="install-tab-separator" aria-hidden="true"></span>
-                    {if (props.show_init) (<label for="tab-node" class="install-tab-label">Node.js</label>)}
-                    {if (props.show_init) (<label for="tab-manual" class="install-tab-label">Manual</label>)}
+                    {if (props.show_init) (<label for="tab-node" class="install-tab-label">{tabIcon(allocator, icons.NodeLogo)}Node.js</label>)}
+                    {if (props.show_init) (<label for="tab-manual" class="install-tab-label">{tabIcon(allocator, icons.GitHub)}Manual</label>)}
                 </div>
             </div>
             <div class="install-box-content" translate="no">
@@ -134,6 +134,11 @@ pub fn InstallZig(allocator: zx.Allocator) zx.Component {
     );
 }
 
+fn tabIcon(allocator: zx.Allocator, icon: fn (zx.Allocator) zx.Component) zx.Component {
+    return (<span @{allocator} class="install-tab-icon" aria-hidden="true">{icon(allocator)}</span>);
+}
+
+const icons = @import("icons.zx");
 const zx = @import("zx");
 const ziex_org_url = zx.info.repository[0..(zx.info.repository.len - "/ziex".len)];
 const std = @import("std");

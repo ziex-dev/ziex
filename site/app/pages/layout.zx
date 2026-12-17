@@ -100,7 +100,7 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
 fn cssHref(layout: zx.Layout) []const u8 {
     const req_path = layout.request.pathname;
     return if (std.mem.eql(u8, req_path, "/") or std.mem.eql(u8, req_path, "/stats") or std.mem.eql(u8, req_path, "/presentation"))
-        "/assets/home.css"
+        design.css_href
     else if (std.mem.eql(u8, req_path, "/overview"))
         ""
     else if (std.mem.eql(u8, req_path, "/time"))
@@ -112,6 +112,7 @@ fn cssHref(layout: zx.Layout) []const u8 {
 }
 
 const domain = zx.info.homepage;
+const design = @import("home/design.zig");
 
 fn siteOrigin(layout: zx.Layout) []const u8 {
     if (@import("builtin").optimize == .debug) {

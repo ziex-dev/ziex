@@ -12,8 +12,8 @@
         .ziex_js = .{ .path = "../pkg/ziex" },
 
         .branding = .{
-            .url = "git+https://github.com/ziex-dev/branding.git#351a992d01f38303c5ccb479250241481b43e627",
-            .hash = "N-V-__8AAHMUmwDsRB5yB9XEGz4Z4kxOtPsLjV46IIlLgpck",
+            .url = "git+https://github.com/ziex-dev/branding.git#8b69c2b9a8bdc0df51f9c6bbf355a6d554abcf8e",
+            .hash = "N-V-__8AAJDEmwB8B9O8-1uodR0qzWUXCApvBQ88kO9jwFfO",
         },
         .lunasvg = .{
             .url = "git+https://github.com/ziex-dev/lunasvg.git#bc202a699db5eb4c52490eee61a95971ff2240d4",

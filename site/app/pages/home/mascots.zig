@@ -107,7 +107,7 @@ fn setupRunners() void {
         attachRunner(w.as(web.Element), nextPersona());
     }
 
-    const sections = doc.querySelectorAll(".performance, .deployment, .feature-examples, .benchmarks");
+    const sections = doc.querySelectorAll(".performance, .deployment, .benchmarks");
     defer sections.deinit();
     for (0..sections.length()) |i| {
         const n = sections.item(@intCast(i)) orelse continue;
@@ -190,8 +190,8 @@ fn runnerFrame(r: *Runner, args: []const js.Value) void {
             r.x = max_x;
             r.dir = -1;
             addClass(r.wrap, "is-flipped");
-        } else if (r.dir == -1 and r.x < -runner_width) {
-            r.x = -runner_width;
+        } else if (r.dir == -1 and r.x < 0) {
+            r.x = 0;
             r.dir = 1;
             removeClass(r.wrap, "is-flipped");
         }
@@ -428,7 +428,8 @@ fn playSound(kind: Sound) void {
 // --- Ziggy ---
 
 const ziggy_src = "/assets/branding/mascots/ziggy/ziggy-animated.svg";
-const ziggy_targets = "#control-flow-tabs, .code-preview-example";
+// Ziggy walks the line above the Control Flow box; the section and footer runners cover the rest of the page.
+const ziggy_targets = ".feature-example:has(#control-flow-tabs)";
 const style_id = "ziggy-crawler-style";
 
 // Ziggy's artboard is 379 × 316; the feet touch the ground around (171, 294).
@@ -438,7 +439,7 @@ const foot_y = 0.93;
 const size = 72.0;
 const speed = 60.0;
 const hug = 0.09;
-const side_reach = 0.25;
+const side_reach = 0.0;
 const stop_chance = 0.7;
 const wave_chance = 0.75;
 
@@ -523,7 +524,7 @@ const Path = struct {
     fn pointAt(p: Path, s: f64) Point {
         var d = @min(@max(s, 0), p.total);
         for (p.segs) |sg| {
-            if (d <= sg.len) return p.at(sg, d);
+            if (sg.len > 0 and d <= sg.len) return p.at(sg, d);
             d -= sg.len;
         }
         var last = p.at(p.segs[4], p.segs[4].len);
@@ -549,9 +550,11 @@ const Crawler = struct {
 
     fn path(c: *Crawler) Path {
         const t = c.target;
-        const x: f64 = @floatFromInt(t.offsetLeft());
+        // Inset by Ziggy's widest half (either facing) so the body never pokes past the box.
+        const pad = size * @max(foot_x, 1 - foot_x);
+        const x = @as(f64, @floatFromInt(t.offsetLeft())) + pad;
         const y: f64 = @floatFromInt(t.offsetTop());
-        const w: f64 = @floatFromInt(t.offsetWidth());
+        const w = @max(0, @as(f64, @floatFromInt(t.offsetWidth())) - 2 * pad);
         const h: f64 = @floatFromInt(t.offsetHeight());
         var buf: [32]u8 = undefined;
         const radius = std.fmt.parseFloat(f64, std.mem.trimEnd(u8, computed(t, "border-top-left-radius", &buf), "px")) catch 0;

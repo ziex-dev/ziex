@@ -1559,6 +1559,24 @@ code[class*="language-"] {
     display: inline-flex;
 }
 
+.install-tab-slash {
+    opacity: .45;
+    margin: 0 .45rem;
+}
+
+.install-tab-icon {
+    flex-shrink: 0;
+    align-items: center;
+    gap: .2rem;
+    margin-right: .4rem;
+    display: inline-flex;
+}
+
+.install-tab-icon svg {
+    width: 12px;
+    height: 12px;
+}
+
 .install-tab-label:hover {
     color: var(--text-color);
 }

@@ -334,6 +334,110 @@ pub fn Page(page: zx.Page) zx.Component {
         .{ .id = "component-tab-attr", .label = "Attributes", .section = "Component: attr", .code = "", .checked = false },
     };
 
+    if (design.redesign) {
+        return (
+            <div @{allocator} class="home">
+                <nav class="nav">
+                    <div class="nav-content">
+                        <a href="/" class="nav-logo" aria-label="Ziex home">
+                            <img class="nav-logo-mark" src="/favicon.svg" alt="" width="22" height="21" />
+                            <span>Ziex</span>
+                        </a>
+                        <ul class="nav-links">
+                            <li><a href="/learn" class="nav-link">Docs</a></li>
+                            <li class="nav-link-extra"><a href="#features" class="nav-link">Features</a></li>
+                            <li class="nav-link-extra"><a href="#benchmarks" class="nav-link">Benchmarks</a></li>
+                            <li><a href="/playground" class="nav-link">Playground</a></li>
+                        </ul>
+                        <div class="nav-actions">
+                            <a href="/r/discord" target="_blank" rel="noopener noreferrer" class="nav-icon-link" aria-label="Discord">
+                                <icons.Discord />
+                            </a>
+                            <a href={zx.info.repository} target="_blank" rel="noopener noreferrer" class="nav-icon-link" aria-label="GitHub">
+                                <icons.GitHub />
+                            </a>
+                        </div>
+                    </div>
+                </nav>
+                <main>
+                    <Hero>
+                        <div class="hero-install">
+                            <InstallCLI show_init={true} />
+                        </div>
+                        <div class="hero-cta">
+                            <a href="/learn" class="btn btn-primary">Get Started</a>
+                            <a href="/playground" class="btn btn-secondary">Playground</a>
+                        </div>
+                    </Hero>
+                    <section class="features" id="features">
+                        <div class="features-header section-head">
+                            <span class="section-eyebrow">Features</span>
+                            <h2 class="section-title">Everything you need to ship fast, safe web apps.</h2>
+                        </div>
+                        <div class="features-stack">
+                            <nav class="features-nav" aria-label="Feature list">
+                                <ul class="features-nav-list">
+                                    {for (features, 0..) |f, i| (
+                                        <li class="features-nav-item" data-feature-index={allocator.print("{d}", .{i}) catch unreachable}>
+                                            <button type="button" class="features-nav-btn" data-feature-target={allocator.print("feature-{s}", .{f.id}) catch unreachable}>
+                                                <span class="features-nav-icon">{f.icon_fn(allocator)}</span>
+                                                <span class="features-nav-label">{f.label}</span>
+                                            </button>
+                                        </li>
+                                    )}
+                                </ul>
+                            </nav>
+                            <div class="features-panels">
+                                {for (features, 0..) |f, i| (
+                                    <FeaturePanel id={f.id} label={f.label} title={f.title} description={f.description} links={f.links} index={i} show_code={std.mem.eql(u8, f.id, "syntax")} code_source={feature_examples} code_section="Control Flow: if" />
+                                )}
+                            </div>
+                        </div>
+                    </section>
+                    <BenchmarksSection eyebrow="Benchmarks" title="Measured against the frameworks you know." subtitle=`Each framework runs in a Docker container limited to 2 CPU cores and 2 GB RAM. <a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>View methodology</a>` tabs={benchmark_tabs[0..]} run_url={bench_run.url} run_date={bench_run.date} />
+                    <section class="feature-examples">
+                        <div class="feature-examples-header section-head">
+                            <span class="section-eyebrow">Code examples</span>
+                            <h2 class="section-title">Short snippets of real features.</h2>
+                        </div>
+                        <div class="feature-examples-grid">
+                            <FeatureExample title="Control Flow" wide={true} child={(<CodeWindowTabs heading="Control Flow" id="control-flow-tabs" name="control-flow" title="" tabs={control_tabs[0..]} video_url="" source={feature_examples} />)} />
+                            <FeatureExample title="Caching" wide={false} child={(<CodeWindowTabs heading="Caching" id="caching-tabs" name="caching" title="" tabs={caching_tabs[0..]} video_url="" source={feature_examples} />)} />
+                            <FeatureExample title="File System Routing" wide={false} child={(<CodeWindowTabs heading="File System Routing" id="fs-routing-tabs" name="fs-routing" title="" tabs={fs_tabs[0..]} video_url="" source={feature_examples} />)} />
+                            <FeatureExample title="Components" wide={false} child={(<CodeWindowTabs heading="Components" id="components-tabs" name="components" title="" tabs={component_tabs[0..]} video_url="" source={feature_examples} />)} />
+                            <FeatureExample title="Dynamic Path" wide={false} child={(<CodeWindow heading="Dynamic Path" title="pages/[id]/page.zx" section="Dynamic Path" source={feature_examples} code="" />)} />
+                            <FeatureExample title="API Route" wide={false} child={(<CodeWindow heading="API Route" title="routes/api/route.zig" section="API Route" source={feature_examples} code="" />)} />
+                            <FeatureExample title="WebSocket" wide={false} child={(<CodeWindow heading="WebSocket" title="routes/ws/route.zig" section="WebSocket" source={feature_examples} code="" />)} />
+                            <FeatureExample title="Client-side Rendering" wide={true} child={(<CodePreviewExample heading="Client-side Rendering" title="counter.zx" section="Client-side Rendering" source={feature_examples} code="" preview={(<Examples.Client />)} />)} />
+                        </div>
+                    </section>
+                </main>
+                <footer class="footer">
+                    <div class="footer-runner">
+                        <div class="footer-runner-wrap">
+                            <div class="footer-runner-bubble">catch me!</div>
+                            <img class="footer-runner-mascot" src="/assets/mascot.svg" alt="Running Ziguana" />
+                        </div>
+                    </div>
+                    <div class="footer-frame">
+                        <a href="/" class="footer-brand">
+                            <img src="/favicon.svg" alt="" width="16" height="15" />
+                            <span>Ziex</span>
+                        </a>
+                        <ul class="footer-links">
+                            <li><a href="/learn">Docs</a></li>
+                            <li><a href="/playground">Playground</a></li>
+                            <li><a href={zx.info.repository} target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                            <li><a href="/r/discord" target="_blank" rel="noopener noreferrer">Discord</a></li>
+                        </ul>
+                        <p class="footer-copy"><a href={zx.info.repository ++ "/blob/main/LICENSE"} target="_blank" rel="noopener noreferrer">MIT Licensed</a> · © 2025–present Ziex</p>
+                    </div>
+                </footer>
+                <HomeScripts @client />
+            </div>
+        );
+    }
+
     return (
         <div @{allocator}>
             <nav class="nav">
@@ -437,7 +541,37 @@ pub fn Page(page: zx.Page) zx.Component {
     );
 }
 
-pub fn Hero(allocator: zx.Allocator, props: struct { children: zx.Component }) zx.Component {
+const HeroProps = struct { children: zx.Component };
+
+pub fn Hero(allocator: zx.Allocator, props: HeroProps) zx.Component {
+    return if (design.redesign) HeroRedesign(allocator, props) else HeroClassic(allocator, props);
+}
+
+fn HeroRedesign(allocator: zx.Allocator, props: HeroProps) zx.Component {
+    return (
+        <section @{allocator} class="hero">
+            <div class="hero-frame">
+                <div class="hero-content">
+                    <h1 class="hero-wordmark">
+                        Ziex<span class="hero-wordmark-slash" aria-hidden="true">/</span>
+                    </h1>
+                    <p class="hero-title">
+                        Full-stack web framework for <span class="hero-title-accent">Zig</span>.
+                    </p>
+                    <p class="hero-description">
+                        Compile-time safety, deterministic performance, absolute simplicity, and a delightful developer experience.
+                    </p>
+                    {props.children}
+                </div>
+                <div class="hero-art">
+                    <img class="hero-art-img" src="/assets/branding/mascots/ziex-ziguana/ziex-ziguana-ascii.svg" alt="Ziguana Mascot" />
+                </div>
+            </div>
+        </section>
+    );
+}
+
+fn HeroClassic(allocator: zx.Allocator, props: HeroProps) zx.Component {
     return (
         <section @{allocator} class="hero">
             <div class="hero-visuals">
@@ -635,11 +769,14 @@ fn buildBenchTabStyles(allocator: zx.Allocator, container_id: []const u8, tabs: 
         out.appendSlice(allocator, tab.id) catch unreachable;
         out.appendSlice(allocator, ":checked) label[for=\"") catch unreachable;
         out.appendSlice(allocator, tab.id) catch unreachable;
-        out.appendSlice(allocator, "\"] { color: #0c0f14; background: #4ade80; border-color: transparent; box-shadow: 0 8px 20px rgba(74, 222, 128, 0.25); }\n") catch unreachable;
+        out.appendSlice(allocator, if (design.redesign) active_tab_redesign else active_tab_classic) catch unreachable;
     }
 
     return allocator.dupe(u8, out.items) catch unreachable;
 }
+
+const active_tab_redesign = "\"] { color: #ffffff; background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.12); box-shadow: none; }\n";
+const active_tab_classic = "\"] { color: #0c0f14; background: #4ade80; border-color: transparent; box-shadow: 0 8px 20px rgba(74, 222, 128, 0.25); }\n";
 
 fn BenchmarkRowView(allocator: zx.Allocator, props: BenchmarkRowViewProps) zx.Component {
     const style_value = allocator.print("--value: {d:.3};", .{props.normalized_value}) catch unreachable;
@@ -740,7 +877,7 @@ fn FeatureExample(allocator: zx.Allocator, props: FeatureExampleProps) zx.Compon
     const class_name = if (props.wide) "feature-example feature-example--wide" else "feature-example";
     return (
         <div @{allocator} class={class_name}>
-            <div class="feature-example-title">{props.title}</div>
+            {if (!design.redesign) (<div class="feature-example-title">{props.title}</div>)}
             {props.child}
         </div>
     );
@@ -748,6 +885,7 @@ fn FeatureExample(allocator: zx.Allocator, props: FeatureExampleProps) zx.Compon
 
 const CodeWindowProps = struct {
     title: []const u8,
+    heading: []const u8 = "",
     code: []const u8,
     section: []const u8,
     source: []const u8,
@@ -784,17 +922,25 @@ fn filenameFromTitle(title: []const u8) []const u8 {
     return if (t.len > 0) t else "example.zx";
 }
 
+// Window dots, or the section heading when the surrounding box already frames the code.
+fn headerLead(allocator: zx.Allocator, heading: []const u8) zx.Component {
+    if (heading.len > 0) return (<span @{allocator} class="code-example-heading">{heading}</span>);
+    return (
+        <div @{allocator} class="code-example-dots">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    );
+}
+
 pub fn CodeWindow(allocator: zx.Allocator, props: CodeWindowProps) zx.Component {
     const highlighted = resolveCode(allocator, props.source, props.section, props.code);
     const link = playgroundUrl(allocator, rawCode(allocator, props.source, props.section, props.code), filenameFromTitle(props.title));
     return (
         <div @{allocator} class="code-example code-example--compact">
             <div class="code-example-header">
-                <div class="code-example-dots">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </div>
+                {headerLead(allocator, props.heading)}
                 <div class="code-example-actions">
                     <button class="code-example-open-playground" data-playground-url={link} data-tooltip="Open in playground" aria-label="Open in playground">
                         ▶
@@ -809,6 +955,7 @@ pub fn CodeWindow(allocator: zx.Allocator, props: CodeWindowProps) zx.Component 
 
 const CodeWindowTabsProps = struct {
     id: []const u8,
+    heading: []const u8 = "",
     name: []const u8,
     title: []const u8,
     tabs: []const CodeTab,
@@ -818,6 +965,7 @@ const CodeWindowTabsProps = struct {
 
 const CodePreviewExampleProps = struct {
     title: []const u8,
+    heading: []const u8 = "",
     section: []const u8,
     source: []const u8,
     code: []const u8,
@@ -831,11 +979,7 @@ pub fn CodePreviewExample(allocator: zx.Allocator, props: CodePreviewExampleProp
     return (
         <div @{allocator} class="code-preview-example code-example code-example--compact" data-code-container-type="preview">
             <div class="code-example-header">
-                <div class="code-example-dots">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </div>
+                {headerLead(allocator, props.heading)}
                 <div class="code-example-actions">
                     <button class="code-example-open-playground" data-playground-url={link} data-tooltip="Open in playground" aria-label="Open in playground">
                         ▶
@@ -905,11 +1049,7 @@ pub fn CodeWindowTabs(allocator: zx.Allocator, props: CodeWindowTabsProps) !zx.C
         <div @{allocator} id={props.id} class="code-example code-example--tabs code-example--compact">
             <style @escaping={.none}>{tab_styles}</style>
             <div class="code-example-header code-example-header--tabs">
-                <div class="code-example-dots">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </div>
+                {headerLead(allocator, props.heading)}
                 <div class="code-example-tabs">
                     {for (props.tabs) |tab| (
                         <>
@@ -956,6 +1096,7 @@ const VersionMeta = @import("./components/version.zx").VersionMeta;
 const Examples = @import("./examples/feature_examples.zx");
 pub const HomeScripts = @import("./home/scripts.zx").HomeScripts;
 const share = @import("./home/share.zig");
+const design = @import("./home/design.zig");
 
 const icons = @import("./components/icons.zx");
 const util = @import("./reference/util.zig");
