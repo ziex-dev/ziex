@@ -2969,9 +2969,16 @@ body {
     }
 }
 
+/* Clear until compact, so Ziggy can poke up into the head; opaque once content starts sliding under it. */
 @keyframes home-head-compact {
+    from,
+    90% {
+        background-color: transparent;
+    }
+
     to {
         padding-top: calc(var(--head-h) - var(--head-c));
+        background-color: var(--zx-bg);
     }
 }
 
