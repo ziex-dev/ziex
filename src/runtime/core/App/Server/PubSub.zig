@@ -31,8 +31,8 @@ pub const Subscriber = struct {
         io: Io,
         ctx: *anyopaque,
         writeFn: WriteFn,
-    ) Subscriber {
-        return initWithHub(allocator, io, ctx, writeFn, Hub.getInstance(allocator));
+    ) Allocator.Error!Subscriber {
+        return initWithHub(allocator, io, ctx, writeFn, try Hub.getInstance(allocator));
     }
 
     pub fn initWithHub(
@@ -135,11 +135,11 @@ pub const Hub = struct {
         self.topics = .empty;
     }
 
-    pub fn getInstance(fallback: Allocator) *Hub {
+    pub fn getInstance(fallback: Allocator) Allocator.Error!*Hub {
         if (@atomicLoad(?*Hub, &instance, .acquire)) |existing| return existing;
 
         const allocator = processAllocator(fallback);
-        const created = allocator.create(Hub) catch @panic("PubSub hub alloc failed");
+        const created = try allocator.create(Hub);
         created.* = .init(allocator);
 
         if (@cmpxchgStrong(?*Hub, &instance, null, created, .acq_rel, .acquire)) |existing| {

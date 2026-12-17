@@ -304,9 +304,9 @@ fn emitCacheable(ctx: *const Ctx, component: *zx.Component) !void {
     ctx.conn.out = null;
     rendered catch |err| {
         const page = if (err == error.NotFound)
-            core_handler.prepareNotFound(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null)
+            core_handler.prepareNotFound(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null, null)
         else
-            core_handler.prepareError(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, err);
+            core_handler.prepareError(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null, err);
         return sendComponentOrBody(ctx, page);
     };
     ctx.storePageCache(body.written());
@@ -323,7 +323,7 @@ fn streamComponent(ctx: *const Ctx, component: zx.Component) !void {
     var shell: std.Io.Writer.Allocating = .init(ctx.allocator);
     const async_components = Router.streamComponent(ctx.io, component, ctx.allocator, &shell.writer, base_path) catch |err| switch (err) {
         error.NotFound => {
-            const not_found = core_handler.prepareNotFound(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, ctx.matched_route);
+            const not_found = core_handler.prepareNotFound(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null, ctx.matched_route);
             return sendComponentOrBody(ctx, not_found);
         },
         // Not committed yet: fall back to a buffered render.
@@ -373,9 +373,9 @@ fn writeFlushed(out: *std.Io.Writer, bytes: []const u8) anyerror!void {
 // null err: 404, otherwise 500.
 fn writeErrorBody(ctx: *const Ctx, err: ?anyerror) !void {
     const component = if (err) |e|
-        core_handler.prepareError(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, e)
+        core_handler.prepareError(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null, e)
     else
-        core_handler.prepareNotFound(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null);
+        core_handler.prepareNotFound(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null, null);
     try writeComponentOrBody(ctx, component);
 }
 

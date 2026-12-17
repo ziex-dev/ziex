@@ -471,12 +471,12 @@ pub const App = struct {
         }.wrapper;
     }
 
-    fn injectApp(comptime AppType: type, app_ptr: ?*const anyopaque) AppType {
+    fn injectApp(comptime AppType: type, app_ptr: ?*const anyopaque) error{MissingAppContext}!AppType {
         if (AppType == void) return {};
 
         if (app_ptr == null) {
             if (comptime @typeInfo(AppType) == .optional) return null;
-            @panic("Missing app context for non-optional app parameter");
+            return error.MissingAppContext;
         }
         const ptr = app_ptr.?;
 
@@ -490,12 +490,12 @@ pub const App = struct {
         }
     }
 
-    fn injectState(comptime StateType: type, state_ptr: ?*const anyopaque) StateType {
+    fn injectState(comptime StateType: type, state_ptr: ?*const anyopaque) error{MissingProxyState}!StateType {
         if (StateType == void) return {};
 
         if (state_ptr == null) {
             if (comptime @typeInfo(StateType) == .optional) return null;
-            if (comptime @typeInfo(StateType) == .pointer) @panic("Missing proxy state for non-optional state parameter");
+            if (comptime @typeInfo(StateType) == .pointer) return error.MissingProxyState;
             return std.mem.zeroes(StateType);
         }
         const ptr = state_ptr.?;
@@ -528,13 +528,13 @@ pub const App = struct {
                     return;
                 }
                 if (n_params == 2) {
-                    const app_with_ctx = injectApp(fn_info.params[1].type.?, app_ptr);
+                    const app_with_ctx = try injectApp(fn_info.params[1].type.?, app_ptr);
                     if (R == void) routeFn(ctx, app_with_ctx) else try routeFn(ctx, app_with_ctx);
                     return;
                 }
                 if (n_params == 3) {
-                    const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
-                    const state = injectState(fn_info.param_types[2].?, state_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
+                    const state = try injectState(fn_info.param_types[2].?, state_ptr);
                     if (R == void) routeFn(ctx, app_with_ctx, state) else try routeFn(ctx, app_with_ctx, state);
                     return;
                 }
@@ -588,7 +588,7 @@ pub const App = struct {
     pub const PageHandler = *const fn (ctx: zx.Page, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component;
 
     /// Layout handler function type
-    pub const LayoutHandler = *const fn (ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component;
+    pub const LayoutHandler = *const fn (ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component;
 
     /// Comptime function to wrap a page module's Page function.
     /// The app context and state are read from type-erased pointers in ctx and cast to the appropriate types.
@@ -604,12 +604,12 @@ pub const App = struct {
             fn wrapper(ctx: zx.Page, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
                 if (n_params <= 1) return routing.callPage(pageFn, ctx);
                 if (n_params == 2) {
-                    const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
                     if (R == Component) return pageFn(ctx, app_with_ctx) else return try pageFn(ctx, app_with_ctx);
                 }
                 if (n_params == 3) {
-                    const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
-                    const state = injectState(fn_info.param_types[2].?, state_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
+                    const state = try injectState(fn_info.param_types[2].?, state_ptr);
                     if (R == Component) return pageFn(ctx, app_with_ctx, state) else return try pageFn(ctx, app_with_ctx, state);
                 }
                 @compileError("Page function must have 0-3 parameters: () for a comptime page, or (ctx, app?, state?)");
@@ -626,15 +626,15 @@ pub const App = struct {
         const n_params = fn_info.param_types.len;
 
         return struct {
-            fn wrapper(ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component {
+            fn wrapper(ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
                 if (n_params <= 2) return routing.callLayout(layoutFn, ctx, component);
                 if (n_params == 3) {
-                    const app_with_ctx = injectApp(fn_info.param_types[2].?, app_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[2].?, app_ptr);
                     return layoutFn(ctx, component, app_with_ctx);
                 }
                 if (n_params == 4) {
-                    const app_with_ctx = injectApp(fn_info.param_types[2].?, app_ptr);
-                    const state = injectState(fn_info.param_types[3].?, state_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[2].?, app_ptr);
+                    const state = try injectState(fn_info.param_types[3].?, state_ptr);
                     return layoutFn(ctx, component, app_with_ctx, state);
                 }
                 @compileError("Layout function must have 1-4 parameters: (children) for a comptime layout, or (ctx, children, app?, state?)");

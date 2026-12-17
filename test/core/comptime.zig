@@ -288,7 +288,7 @@ test "comptime layout > router wrapper fills the page" {
     });
     var ctx: zx.Layout = undefined;
     ctx.arena = a;
-    const out = handler(ctx, .{ .text = "routed" }, null, null);
+    const out = try handler(ctx, .{ .text = "routed" }, null, null);
     try testing.expectEqualStrings(
         "<html><head><title>Site</title></head><body><nav>menu</nav><main>routed</main></body></html>",
         try render(a, out),

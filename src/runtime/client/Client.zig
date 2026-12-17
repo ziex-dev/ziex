@@ -13,11 +13,11 @@ const vtree_mod = @import("render.zig");
 const dom_cmd = @import("dom_cmd.zig");
 const core_vdom = @import("../core/vdom.zig");
 const reactivity = @import("reactivity.zig");
-const RenderArena = @import("RenderArena.zig");
 const Marker = @import("Marker.zig");
 const js = @import("js.zig");
-const SlabAllocator = @import("SlabAllocator.zig");
 const handlers = @import("../server/handlers.zig");
+const BlockArena = zx.heap.BlockArena;
+const SlabAllocator = zx.heap.SlabAllocator;
 
 const is_dev = App.mode == .dev;
 const is_debug = builtin.optimize == .debug;
@@ -76,7 +76,7 @@ id_to_velement: std.HashMap(u64, *vtree_mod.VElement, IdContext, std.hash_map.de
 /// Reused across renders to retain DomCmd capacity.
 dom_cmds: dom_cmd.Buffer,
 /// Diff patches and their payloads; reset after each render, capacity kept.
-scratch: RenderArena,
+scratch: BlockArena,
 /// Backs every vtree: vnodes, child lists, instance ids.
 vnodes: SlabAllocator,
 // Mounted islands, keyed like `vtrees`.
@@ -84,14 +84,17 @@ instances: std.StringHashMap(*Instance),
 // Removals leave tombstones that std.HashMap never clears; see `compactMaps`.
 removed_since_rehash: usize = 0,
 
+// One 1MiB `wasm_allocator` class, less its per-block word.
+const render_block_len = (1 << 20) - 16;
+
 // Component trees live in one arena per render. The vtree keeps pointing into the
 // previous render's output until the next diff, so two arenas alternate.
 const RenderArenas = struct {
-    arenas: [2]RenderArena,
+    arenas: [2]BlockArena,
     cur: u1 = 0,
 
     fn init(backing: std.mem.Allocator) RenderArenas {
-        return .{ .arenas = .{ .init(backing), .init(backing) } };
+        return .{ .arenas = .{ .init(backing, render_block_len), .init(backing, render_block_len) } };
     }
 
     fn next(self: *RenderArenas) std.mem.Allocator {
@@ -103,7 +106,7 @@ const RenderArenas = struct {
     // State created this render may point into the current arena (e.g. an initial
     // list built with ctx.allocator), so keep it alive and start a fresh one.
     fn pinCurrent(self: *RenderArenas) void {
-        self.arenas[self.cur] = .init(self.arenas[self.cur].backing);
+        self.arenas[self.cur] = .init(self.arenas[self.cur].child, render_block_len);
     }
 
     fn deinit(self: *RenderArenas) void {
@@ -145,7 +148,7 @@ pub fn init(allocator: std.mem.Allocator, _: InitOptions) Client {
         .vtrees = std.StringHashMap(VTree).init(allocator),
         .id_to_velement = .init(allocator),
         .dom_cmds = dom_cmd.Buffer.init(allocator),
-        .scratch = .init(allocator),
+        .scratch = .init(allocator, render_block_len),
         .vnodes = .init(allocator),
         .instances = std.StringHashMap(*Instance).init(allocator),
     };
@@ -175,7 +178,7 @@ pub fn main() callconv(.c) void {
         zx.kv = kv_wasm.kv();
     }
     if (comptime app_opts.feat_sqlite_client) {
-        zx.db = zx.Db.Sqlite.open(zx.allocator, zx.io.Web.io(), std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
+        zx.db = zx.Db.Sqlite.open(zx.allocator, zx.io.Web.io(), comptime std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
             report(&.{"zx.db"}, err);
             break :blk zx.db;
         };
@@ -422,14 +425,20 @@ fn renderMountedOnce(self: *Client, key: []const u8, inst: *Instance) !void {
 
     // First render adopts the server HTML.
     if (!gop.found_existing) {
-        gop.value_ptr.* = VTree.init(allocator, component);
+        gop.value_ptr.* = VTree.init(allocator, component) catch |err| {
+            self.vtrees.removeByPtr(gop.key_ptr);
+            return err;
+        };
         return inst.marker.hydrate(allocator, gop.value_ptr.vtree, self);
     }
 
     // The root changed type: rebuild and swap the marker's content.
     self.unregisterVElement(gop.value_ptr.vtree, true);
     gop.value_ptr.deinit(allocator);
-    gop.value_ptr.* = VTree.init(allocator, component);
+    gop.value_ptr.* = VTree.init(allocator, component) catch |err| {
+        self.vtrees.removeByPtr(gop.key_ptr);
+        return err;
+    };
     _ = try vtree_mod.createPlatformNodes(allocator, gop.value_ptr.vtree, self, .{});
     inst.marker.clear();
     vtree_mod.eachDomRoot(gop.value_ptr.vtree, inst.marker, Marker.insert);

@@ -209,9 +209,8 @@ vtree: *VNode,
 
 pub var current_component_owner: []const u8 = "";
 
-pub fn init(allocator: zx.Allocator, component: zx.Component) VTree {
-    const root_vnode = VNode.createFromComponent(allocator, component, current_component_owner, 0) catch @panic("Error creating root VNode");
-    return VTree{ .vtree = root_vnode };
+pub fn init(allocator: zx.Allocator, component: zx.Component) !VTree {
+    return .{ .vtree = try VNode.createFromComponent(allocator, component, current_component_owner, 0) };
 }
 
 pub fn deinit(self: *VTree, allocator: zx.Allocator) void {

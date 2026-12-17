@@ -764,20 +764,21 @@ fn Handler(comptime Ctx: type) type {
                 res: zx.server.Response,
                 arena: std.mem.Allocator,
                 io: std.Io,
+                app_ctx: ?*anyopaque,
                 route: ?*const ServerApp.Route,
                 component: ?Component = null,
 
                 fn call(ptr: *anyopaque, _: *zx.Proxy) void {
                     const nf: *@This() = @ptrCast(@alignCast(ptr));
-                    nf.component = core_handler.prepareNotFound(nf.http, nf.path, nf.req, nf.res, nf.arena, nf.io, nf.route);
+                    nf.component = core_handler.prepareNotFound(nf.http, nf.path, nf.req, nf.res, nf.arena, nf.io, nf.app_ctx, nf.route);
                 }
             };
-            var nf: NotFound = .{ .http = http, .path = path, .req = abstract_req, .res = abstract_res, .arena = req.arena, .io = self.io, .route = matched_route };
+            var nf: NotFound = .{ .http = http, .path = path, .req = abstract_req, .res = abstract_res, .arena = req.arena, .io = self.io, .app_ctx = @ptrCast(self.app_ctx), .route = matched_route };
             const proxy_result = core_handler.executeNotFoundProxy(path, .{ .userdata = &nf, .call = &NotFound.call }, abstract_req, abstract_res, req.arena, self.io);
             if (requestSpan(req)) |s| s.set("zx.proxy", Pipeline.proxyOf(proxy_result));
 
             if (proxy_result.err) |err| {
-                const component = core_handler.prepareError(http, path, abstract_req, abstract_res, req.arena, self.io, err);
+                const component = core_handler.prepareError(http, path, abstract_req, abstract_res, req.arena, self.io, @ptrCast(self.app_ctx), err);
                 return self.emitHtmlOrPlain(req, res, component);
             }
             if (proxy_result.aborted) return;
@@ -790,7 +791,7 @@ fn Handler(comptime Ctx: type) type {
             const abstract_res = createResponse(&hctx, req.arena);
             const http = hctx.http();
 
-            const component = core_handler.prepareError(http, req.url.path, abstract_req, abstract_res, req.arena, self.io, err);
+            const component = core_handler.prepareError(http, req.url.path, abstract_req, abstract_res, req.arena, self.io, @ptrCast(self.app_ctx), err);
             self.emitHtmlOrPlain(req, res, component) catch {
                 res.body = "500 Internal Server Error";
             };
@@ -1051,7 +1052,7 @@ fn Handler(comptime Ctx: type) type {
                     .ws_allocator = ctx.allocator,
                     .io = ctx.io,
                     .upgrade_data = ctx.upgrade_data,
-                    .subscriber = PubSub.Subscriber.init(ctx.allocator, ctx.io, conn, onPublish),
+                    .subscriber = try PubSub.Subscriber.init(ctx.allocator, ctx.io, conn, onPublish),
                 };
             }
 
