@@ -31,7 +31,7 @@ test "flaky: performance > csr" {
 
         const root = try buildTable(a, items);
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
         defer tree.deinit(a);
 
@@ -53,7 +53,7 @@ test "flaky: performance > csr" {
         const a = arena.allocator();
 
         const root = try buildTable(a, items);
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         defer tree.deinit(a);
 
         var updated = try gpa.alloc(Item, items.len);
@@ -88,7 +88,7 @@ test "flaky: performance > csr" {
         const a = arena.allocator();
 
         const root = try buildTable(a, items);
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         defer tree.deinit(a);
 
         const empty = try buildTable(a, &[_]Item{});
@@ -116,7 +116,7 @@ test "flaky: performance > csr" {
         const a = arena.allocator();
 
         const root = try buildTable(a, items);
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         defer tree.deinit(a);
 
         var swapped = try gpa.alloc(Item, items.len);
@@ -150,7 +150,7 @@ test "flaky: performance > csr" {
         const a = arena.allocator();
 
         const root = try buildTable(a, items);
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         defer tree.deinit(a);
 
         const more = try buildItems(gpa, row_count, @as(u32, @intCast(row_count + 1)));
@@ -199,7 +199,7 @@ test "flaky: performance > csr extreme" {
 
         const root = try buildTable(a, items);
         const start = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         const end = std.Io.Clock.awake.now(std.testing.io).nanoseconds;
         defer tree.deinit(a);
 
@@ -221,7 +221,7 @@ test "flaky: performance > csr extreme" {
         const a = arena.allocator();
 
         const root = try buildTable(a, items);
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         defer tree.deinit(a);
 
         var updated = try gpa.alloc(Item, items.len);
@@ -256,7 +256,7 @@ test "flaky: performance > csr extreme" {
         const a = arena.allocator();
 
         const root = try buildTable(a, items);
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         defer tree.deinit(a);
 
         const empty = try buildTable(a, &[_]Item{});
@@ -284,7 +284,7 @@ test "flaky: performance > csr extreme" {
         const a = arena.allocator();
 
         const root = try buildTable(a, items);
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         defer tree.deinit(a);
 
         var swapped = try gpa.alloc(Item, items.len);
@@ -318,7 +318,7 @@ test "flaky: performance > csr extreme" {
         const a = arena.allocator();
 
         const root = try buildTable(a, items);
-        var tree = VTree.init(a, root);
+        var tree = try VTree.init(a, root);
         defer tree.deinit(a);
 
         const more = try buildItems(gpa, row_count, @as(u32, @intCast(large_row_count + 1)));

@@ -12,7 +12,7 @@ test "same" {
     const comp1 = zx.Component{ .element = .{ .tag = .div } };
     const comp2 = zx.Component{ .element = .{ .tag = .div } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -31,7 +31,7 @@ test "replace tag" {
     const child2 = zx.Component{ .element = .{ .tag = .span } };
     const comp2 = zx.Component{ .element = .{ .tag = .div, .children = &[_]zx.Component{child2} } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -52,7 +52,7 @@ test "root replace" {
     const comp1 = zx.Component{ .element = .{ .tag = .div } };
     const comp2 = zx.Component{ .element = .{ .tag = .span } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -72,7 +72,7 @@ test "text update" {
     const child2 = zx.Component{ .text = "World" };
     const comp2 = zx.Component{ .element = .{ .tag = .div, .children = &[_]zx.Component{child2} } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -94,7 +94,7 @@ test "attributes update" {
     const attr2_2 = zx.Element.Attribute{ .name = "class", .value = "container" };
     const comp2 = zx.Component{ .element = .{ .tag = .div, .attributes = &[_]zx.Element.Attribute{ attr2_1, attr2_2 } } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -119,7 +119,7 @@ test "remove attr" {
 
     const comp2 = zx.Component{ .element = .{ .tag = .div, .attributes = null } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -144,7 +144,7 @@ test "placement" {
     const child2 = zx.Component{ .element = .{ .tag = .span } };
     const comp2 = zx.Component{ .element = .{ .tag = .div, .children = &[_]zx.Component{child2} } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -167,7 +167,7 @@ test "deletion" {
 
     const comp2 = zx.Component{ .element = .{ .tag = .div, .children = null } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -205,7 +205,7 @@ fn attrValue(attrs: []const Patch.Attr, name: []const u8) ?[]const u8 {
 test "keyed swap moves only the swapped rows" {
     const allocator = testing.allocator;
 
-    var tree = VTree.init(allocator, keyedList(&.{ "a", "b", "c", "d", "e", "f" }));
+    var tree = try VTree.init(allocator, keyedList(&.{ "a", "b", "c", "d", "e", "f" }));
     defer tree.deinit(allocator);
     const b_id = tree.vtree.children.items[1].id;
     const e_id = tree.vtree.children.items[4].id;
@@ -225,7 +225,7 @@ test "keyed swap moves only the swapped rows" {
 test "keyed move to end references no sibling" {
     const allocator = testing.allocator;
 
-    var tree = VTree.init(allocator, keyedList(&.{ "a", "b", "c" }));
+    var tree = try VTree.init(allocator, keyedList(&.{ "a", "b", "c" }));
     defer tree.deinit(allocator);
     const a_id = tree.vtree.children.items[0].id;
 
@@ -242,7 +242,7 @@ test "keyed move to end references no sibling" {
 test "keyed prepend places before the old first row" {
     const allocator = testing.allocator;
 
-    var tree = VTree.init(allocator, keyedList(&.{ "a", "b" }));
+    var tree = try VTree.init(allocator, keyedList(&.{ "a", "b" }));
     defer tree.deinit(allocator);
     const a_id = tree.vtree.children.items[0].id;
 
@@ -275,7 +275,7 @@ test "conditional fragment preserves sibling vnodes" {
     const cond_frag = zx.Component{ .element = .{ .tag = .fragment, .children = &[_]zx.Component{welcome_p} } };
     const comp2 = zx.Component{ .element = .{ .tag = .form, .children = &[_]zx.Component{ cond_frag, msg_p, input_name, input_id } } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     const input_name_id = tree.vtree.children.items[2].id;
@@ -320,7 +320,7 @@ test "for-loop fragment clears all keyed children" {
     const comp1 = zx.Component{ .element = .{ .tag = .ul, .children = &[_]zx.Component{list_frag} } };
     const comp2 = zx.Component{ .element = .{ .tag = .ul, .children = &[_]zx.Component{empty_frag} } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     var scratch: std.heap.ArenaAllocator = .init(allocator);
@@ -344,7 +344,7 @@ test "conditional fragment placement into empty slot" {
     const cond_frag = zx.Component{ .element = .{ .tag = .fragment, .children = &[_]zx.Component{welcome_p} } };
     const comp2 = zx.Component{ .element = .{ .tag = .form, .children = &[_]zx.Component{ cond_frag, msg_p } } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     const fragment_id = tree.vtree.children.items[0].id;
@@ -379,7 +379,7 @@ test "if-without-else fragment to element uses placement not replace" {
     const comp1 = zx.Component{ .element = .{ .tag = .form, .children = &[_]zx.Component{ empty_frag, msg_p, input_name } } };
     const comp2 = zx.Component{ .element = .{ .tag = .form, .children = &[_]zx.Component{ welcome_p, msg_p, input_name } } };
 
-    var tree = VTree.init(allocator, comp1);
+    var tree = try VTree.init(allocator, comp1);
     defer tree.deinit(allocator);
 
     const fragment_id = tree.vtree.children.items[0].id;
@@ -423,7 +423,7 @@ test "keyed list prepend places new item without index-shifting reuse" {
     const list1 = zx.Component{ .element = .{ .tag = .ul, .children = &[_]zx.Component{ a, b } } };
     const list2 = zx.Component{ .element = .{ .tag = .ul, .children = &[_]zx.Component{ d, a, b } } };
 
-    var tree = VTree.init(allocator, list1);
+    var tree = try VTree.init(allocator, list1);
     defer tree.deinit(allocator);
 
     const a_id = tree.vtree.children.items[0].id;
@@ -495,7 +495,7 @@ test "keyed function component children preserve keys through resolve" {
     const tbody1 = zx.Component{ .element = .{ .tag = .tbody, .children = &[_]zx.Component{ row_a, row_b } } };
     const tbody2 = zx.Component{ .element = .{ .tag = .tbody, .children = &[_]zx.Component{ row_d, row_a, row_b } } };
 
-    var tree = VTree.init(allocator, tbody1);
+    var tree = try VTree.init(allocator, tbody1);
     defer tree.deinit(allocator);
 
     try testing.expectEqualStrings("a", tree.vtree.children.items[0].key.?);
@@ -542,7 +542,7 @@ test "if before for list resolves insert reference to first list item" {
     const before = zx.Component{ .element = .{ .tag = .div, .children = &[_]zx.Component{ title, empty_frag, list } } };
     const after = zx.Component{ .element = .{ .tag = .div, .children = &[_]zx.Component{ title, new_p, list } } };
 
-    var tree = VTree.init(allocator, before);
+    var tree = try VTree.init(allocator, before);
     defer tree.deinit(allocator);
 
     const fragment_id = tree.vtree.children.items[1].id;
@@ -579,7 +579,7 @@ test "first dom node skips empty fragments" {
     const button = zx.Component{ .element = .{ .tag = .button, .children = &[_]zx.Component{.{ .text = "Add" }} } };
     const root = zx.Component{ .element = .{ .tag = .div, .children = &[_]zx.Component{ empty_frag, empty_frag, button } } };
 
-    var tree = VTree.init(allocator, root);
+    var tree = try VTree.init(allocator, root);
     defer tree.deinit(allocator);
 
     const children = tree.vtree.children.items;
@@ -597,7 +597,7 @@ test "first dom node descends into nested fragments" {
     } } };
     const root = zx.Component{ .element = .{ .tag = .div, .children = &[_]zx.Component{nested} } };
 
-    var tree = VTree.init(allocator, root);
+    var tree = try VTree.init(allocator, root);
     defer tree.deinit(allocator);
 
     const outer = tree.vtree.children.items[0];
@@ -617,7 +617,7 @@ test "domNodeAfter: stops at the enclosing element" {
     const trailing = zx.Component{ .element = .{ .tag = .p } };
     const root = zx.Component{ .element = .{ .tag = .div, .children = &.{ outer_for, trailing } } };
 
-    var tree = VTree.init(allocator, root);
+    var tree = try VTree.init(allocator, root);
     defer tree.deinit(allocator);
 
     const column_vnode = tree.vtree.children.items[0].children.items[0];
@@ -643,7 +643,7 @@ test "static subtrees > the same tree diffs to nothing, a different one still pa
     const b = comptime StaticList(&.{ "a", "c" });
     try testing.expect(a.element.static);
 
-    var tree = VTree.init(allocator, a);
+    var tree = try VTree.init(allocator, a);
     defer tree.deinit(allocator);
     var scratch: std.heap.ArenaAllocator = .init(allocator);
     defer scratch.deinit();

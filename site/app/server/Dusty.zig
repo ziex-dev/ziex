@@ -266,7 +266,7 @@ pub fn Backend(comptime H: type) type {
                     .io = ctx.server.io,
                     .subscriber = undefined,
                 };
-                conn.subscriber = Pipeline.PubSub.Subscriber.init(
+                conn.subscriber = try Pipeline.PubSub.Subscriber.init(
                     ctx.server.allocator,
                     ctx.server.io,
                     &conn,

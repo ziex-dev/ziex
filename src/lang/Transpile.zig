@@ -1100,7 +1100,7 @@ fn writeCustomComponent(self: *Transpile, _: ts.Node, tag: []const u8, tag_name_
         try self.writeM(",\n", end_tag_start_byte);
 
         try self.writeIndent();
-        try self.write(".{ .src = @src() },\n");
+        try self.write(".{ .src = @src(), .client = true },\n");
 
         try self.writeIndent();
         try self.write(".{ .name = \"");

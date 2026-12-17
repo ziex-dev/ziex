@@ -195,17 +195,20 @@ pub fn Backend(comptime H: type) type {
                 stream.close(self.io);
                 return null;
             }
+            // A slot first, so a connection waiting for one holds no buffers.
+            const slot = self.connections.reserve(self.io, &self.stopping) orelse {
+                stream.close(self.io);
+                return null;
+            };
             const conn = Connection.create(self.allocator, self.io, stream, .{
                 .recv = self.config.server.request.buffer_size orelse 8192,
                 .send = self.config.server.response.buffer_size orelse 8192,
             }) catch {
+                self.connections.unreserve(self.io, slot);
                 stream.close(self.io);
                 return null;
             };
-            if (!self.connections.reserve(self.io, conn, &self.stopping)) {
-                conn.destroy(self.allocator, self.io);
-                return null;
-            }
+            self.connections.assign(self.io, slot, conn);
             return conn;
         }
 
@@ -320,10 +323,9 @@ pub fn Backend(comptime H: type) type {
             conn: *Connection,
             reserved: []u8,
         ) !enum { keep_alive, close, upgraded } {
-            // The worker's reserve first, then an arena of its own that starts small. An
-            // arena over the reserve would grow past it in one block as big as the
-            // reserve, which a fragmented heap may not have.
-            var overflow: std.heap.ArenaAllocator = .init(self.allocator);
+            // The worker's reserve first, then blocks of 1 KiB: a fragmented heap has
+            // room for those long after it has none for an arena's ever larger ones.
+            var overflow: zx.heap.BlockArena = .init(self.allocator, 1024);
             defer overflow.deinit();
             var buffer_first: std.heap.BufferFirstAllocator = .init(reserved, overflow.allocator());
             const arena = buffer_first.allocator();
@@ -922,24 +924,31 @@ const Connections = struct {
         self.reader_running = false;
     }
 
-    // Waits for a free slot; false once `stopping`.
-    fn reserve(
-        self: *Connections,
-        io: std.Io,
-        conn: *Connection,
-        stopping: *const std.atomic.Value(bool),
-    ) bool {
+    // Waits for a free slot; null once `stopping`. The slot stays `.free` until
+    // `assign` gives it its connection.
+    fn reserve(self: *Connections, io: std.Io, stopping: *const std.atomic.Value(bool)) ?u32 {
         self.mutex.lockUncancelable(io);
         defer self.mutex.unlock(io);
         while (!stopping.load(.acquire)) {
-            if (self.free.pop()) |i| {
-                self.slots[i] = .{ .state = .busy, .conn = conn };
-                conn.slot = i;
-                return true;
-            }
+            if (self.free.pop()) |i| return i;
             self.freed.waitTimeout(io, &self.mutex, poll) catch {};
         }
-        return false;
+        return null;
+    }
+
+    fn assign(self: *Connections, io: std.Io, slot: u32, conn: *Connection) void {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        self.slots[slot] = .{ .state = .busy, .conn = conn };
+        conn.slot = slot;
+    }
+
+    // Hands back a slot `reserve` gave that never got its connection.
+    fn unreserve(self: *Connections, io: std.Io, slot: u32) void {
+        self.mutex.lockUncancelable(io);
+        defer self.mutex.unlock(io);
+        self.free.appendAssumeCapacity(slot);
+        self.freed.signal(io);
     }
 
     fn release(self: *Connections, io: std.Io, conn: *Connection) void {
@@ -1097,7 +1106,7 @@ const WebSocket = struct {
         };
         // The handshake key lives in the request's arena.
         self.ws.key = "";
-        self.subscriber = .init(gpa, io, self, writeText);
+        self.subscriber = try .init(gpa, io, self, writeText);
         return self;
     }
 

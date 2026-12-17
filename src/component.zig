@@ -196,8 +196,13 @@ pub const Component = union(enum) {
             const D = Data(sig);
 
             return struct {
+                const empty = struct {
+                    var value: D = undefined;
+                };
+
                 fn dataOf(erased: ?*const anyopaque) *D {
-                    return @ptrCast(@alignCast(@constCast(erased orelse @panic("component data is null"))));
+                    if (comptime @sizeOf(D) == 0) return &empty.value;
+                    return @ptrCast(@alignCast(@constCast(erased.?)));
                 }
 
                 fn callImpl(erased: ?*const anyopaque, alloc: Allocator, owner_id: ?[]const u8, section: ?*Section, io: ?std.Io) anyerror!Component {

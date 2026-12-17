@@ -276,7 +276,7 @@ fn streamComponentSsr(
         var page = component;
         switch (stream_err) {
             error.NotFound => {
-                if (core_handler.prepareNotFound(http, pathname, req_obj, res_obj, ctx.arena, ctx.io, matched)) |c| {
+                if (core_handler.prepareNotFound(http, pathname, req_obj, res_obj, ctx.arena, ctx.io, ctx.app_ctx, matched)) |c| {
                     page = c;
                     backend.setContentTypeStr("text/html");
                 } else {
@@ -356,7 +356,7 @@ fn handleStaticProbes(
     transport: Transport,
 ) !bool {
     if (http.reqHeaderHas("x-zx-static-notfound")) {
-        if (core_handler.prepareNotFound(http, pathname, req_obj, res_obj, ctx.arena, ctx.io, matched)) |cmp| {
+        if (core_handler.prepareNotFound(http, pathname, req_obj, res_obj, ctx.arena, ctx.io, ctx.app_ctx, matched)) |cmp| {
             var page = cmp;
             if (http.resHeaderGet("Content-Type") == null) backend.setContentTypeStr("text/html");
             try transport.html(transport.ptr, backend, &page);
@@ -423,7 +423,7 @@ pub const net = struct {
 
     pub fn address(host: []const u8, port_num: u16) std.Io.net.IpAddress {
         const ip = if (std.mem.eql(u8, host, "localhost")) "127.0.0.1" else host;
-        return std.Io.net.IpAddress.parse(ip, port_num) catch (std.Io.net.IpAddress.parse("0.0.0.0", port_num) catch unreachable);
+        return std.Io.net.IpAddress.parse(ip, port_num) catch .{ .ip4 = .unspecified(port_num) };
     }
 
     pub fn port(alloc: std.mem.Allocator, inita: anytype, which: Port) ?u16 {
