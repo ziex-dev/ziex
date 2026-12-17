@@ -114,7 +114,8 @@ pub const AppOptions = struct {
     };
 
     pub const FeatureOptions = struct {
-        /// Embedded SQLite database, exposed at runtime as `zx.db`.
+        /// Embedded SQLite database, exposed at runtime as `zx.db`. Any `zx.worker` can use
+        /// `zx.Db.Sqlite` while this is set; only workers that do link it.
         pub const SqliteOptions = struct {
             pub const SqliteServerOptions = struct {
                 pub const enabled: SqliteServerOptions = .{};
@@ -123,15 +124,10 @@ pub const AppOptions = struct {
             pub const SqliteClientOptions = struct {
                 pub const enabled: SqliteClientOptions = .{};
             };
-            // For `zx.worker` modules: built into client wasm without opening `zx.db` on the page.
-            pub const SqliteWorkerOptions = struct {
-                pub const enabled: SqliteWorkerOptions = .{};
-            };
             pub const enabled: SqliteOptions = .{ .server = .enabled };
 
             server: ?SqliteServerOptions = null,
             client: ?SqliteClientOptions = null,
-            worker: ?SqliteWorkerOptions = null,
         };
 
         /// Enable Postgres database client, available through `zx.Db.Postgres`.

@@ -35,7 +35,6 @@ step_scratch: std.ArrayList(Configuration.Step.Index) = .empty,
 pending: std.ArrayList(Event) = .empty,
 first_build_done: bool = false,
 first_cycle_done: bool = false,
-previous_had_errors: bool = false,
 cycle_started_at: ?Io.Timestamp = null,
 /// Accumulated during one build_started…build_completed cycle.
 cycle: Cycle = .{},
@@ -46,12 +45,8 @@ watching: bool = false,
 closed: bool = false,
 
 const Cycle = struct {
-    server_fresh: bool = false,
-    client_fresh: bool = false,
-    assets_fresh: bool = false,
     had_failure: bool = false,
     diagnostics: std.ArrayList(Diagnostic) = .empty,
-    asset_paths: std.ArrayList([]const u8) = .empty,
     running_steps: std.ArrayList(Configuration.Step.Index) = .empty,
     step_starts: std.ArrayList(StepStart) = .empty,
     shown_step: ?Configuration.Step.Index = null,
@@ -64,8 +59,6 @@ const Cycle = struct {
 
     fn reset(self: *Cycle, allocator: Allocator) void {
         freeDiagnostics(allocator, &self.diagnostics);
-        for (self.asset_paths.items) |p| allocator.free(p);
-        self.asset_paths.clearRetainingCapacity();
         self.running_steps.clearRetainingCapacity();
         self.step_starts.clearRetainingCapacity();
         self.shown_step = null;
@@ -74,17 +67,12 @@ const Cycle = struct {
         self.expected_count = 0;
         self.completed_count = 0;
         self.phase_hash = 0;
-        self.server_fresh = false;
-        self.client_fresh = false;
-        self.assets_fresh = false;
         self.had_failure = false;
     }
 
     fn deinit(self: *Cycle, allocator: Allocator) void {
         freeDiagnostics(allocator, &self.diagnostics);
         self.diagnostics.deinit(allocator);
-        for (self.asset_paths.items) |p| allocator.free(p);
-        self.asset_paths.deinit(allocator);
         self.running_steps.deinit(allocator);
         self.step_starts.deinit(allocator);
     }
@@ -235,7 +223,6 @@ fn configurationFailed(self: *Bsp, body: []const u8) !void {
         .diagnostics = try self.cycle.diagnostics.toOwnedSlice(self.allocator),
     } });
     self.cycle.diagnostics = .empty;
-    self.previous_had_errors = true;
     // The build runner exits after a failed configure.
     self.closed = true;
 }
@@ -366,20 +353,9 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
 
             log.debug("step {q} {t}", .{ step_name, bsc.status });
 
-            switch (bsc.status) {
-                .failure => {
-                    self.cycle.had_failure = true;
-                    try self.appendErrorBundle(&eb);
-                },
-                .success => {
-                    if (isServerStep(step_name)) self.cycle.server_fresh = true;
-                    if (isClientStep(step_name)) self.cycle.client_fresh = true;
-                    if (isAssetStep(step_name)) {
-                        self.cycle.assets_fresh = true;
-                        try self.rememberAssetPath(step_name);
-                    }
-                },
-                .skipped, .skipped_oom => {},
+            if (bsc.status == .failure) {
+                self.cycle.had_failure = true;
+                try self.appendErrorBundle(&eb);
             }
             return self.advanceShownStep(c, bsc.step_index, .{
                 .name = step_name,
@@ -399,7 +375,6 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
 
             const duration_ms = self.cycleDurationMs();
             if (self.cycle.had_failure or self.cycle.diagnostics.items.len > 0) {
-                self.previous_had_errors = true;
                 const diagnostics = try self.cycle.diagnostics.toOwnedSlice(self.allocator);
                 self.cycle.diagnostics = .empty;
                 return .{ .errors = .{
@@ -408,32 +383,8 @@ fn handleMessage(self: *Bsp, tag: Server.Message.Tag, body: []const u8) !?Event 
                     .diagnostics = diagnostics,
                 } };
             }
-
-            const restart = self.cycle.server_fresh or self.cycle.client_fresh;
-            if (!self.first_build_done) {
-                self.first_build_done = true;
-                self.previous_had_errors = false;
-                return .{ .should_restart = duration_ms };
-            }
-            if (restart) {
-                self.previous_had_errors = false;
-                return .{ .should_restart = duration_ms };
-            }
-            if (self.cycle.assets_fresh) {
-                const files = self.cycle.asset_paths.toOwnedSlice(self.allocator) catch &.{};
-                self.cycle.asset_paths = .empty;
-                if (self.previous_had_errors) self.previous_had_errors = false;
-                return .{ .assets_installed = .{
-                    .allocator = self.allocator,
-                    .files = files,
-                    .build_duration_ms = duration_ms,
-                } };
-            }
-            if (self.previous_had_errors) {
-                self.previous_had_errors = false;
-                return .resolved;
-            }
-            return .{ .build_complete_no_change = duration_ms };
+            self.first_build_done = true;
+            return .{ .built = duration_ms };
         },
         .bsp_configuration => {
             // build.zig inputs changed and the runner reconfigured. Step
@@ -587,13 +538,6 @@ fn cycleDurationMs(self: *const Bsp) u64 {
     return @intCast(started.durationTo(now).toMilliseconds());
 }
 
-fn rememberAssetPath(self: *Bsp, step_name: []const u8) !void {
-    const web_path = assetWebPath(step_name) orelse return;
-    const owned = try self.allocator.dupe(u8, web_path);
-    errdefer self.allocator.free(owned);
-    try self.cycle.asset_paths.append(self.allocator, owned);
-}
-
 fn appendErrorBundle(self: *Bsp, eb: *const std.zig.ErrorBundle) !void {
     if (eb.errorMessageCount() == 0) return;
     for (eb.getMessages()) |msg_index| {
@@ -684,27 +628,6 @@ fn appendReferenceTrace(self: *Bsp, eb: *const std.zig.ErrorBundle, msg: std.zig
     }
 }
 
-fn isServerStep(name: []const u8) bool {
-    return std.mem.find(u8, name, "server") != null;
-}
-
-fn isClientStep(name: []const u8) bool {
-    return std.mem.find(u8, name, "client") != null;
-}
-
-fn isAssetStep(name: []const u8) bool {
-    return std.mem.eql(u8, name, "install public/") or
-        std.mem.eql(u8, name, "install assets/") or
-        std.mem.startsWith(u8, name, "install public") or
-        std.mem.startsWith(u8, name, "install assets");
-}
-
-fn assetWebPath(step_name: []const u8) ?[]const u8 {
-    if (std.mem.find(u8, step_name, "public")) |_| return "/";
-    if (std.mem.find(u8, step_name, "assets")) |_| return "/assets/";
-    return null;
-}
-
 fn freeDiagnostics(allocator: Allocator, diagnostics: *std.ArrayList(Diagnostic)) void {
     for (diagnostics.items) |d| {
         allocator.free(d.file);
@@ -718,7 +641,6 @@ fn freeDiagnostics(allocator: Allocator, diagnostics: *std.ArrayList(Diagnostic)
 fn freeEvent(event: *Event) void {
     switch (event.*) {
         .errors => |*r| r.deinit(),
-        .assets_installed => |*a| a.deinit(),
         else => {},
     }
 }

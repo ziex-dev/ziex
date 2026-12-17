@@ -630,6 +630,84 @@ test "zlsView keeps template attributes from hiding the rest of a .zx file from 
     }
 }
 
+test "zlsView turns markup blocks into tuples of their Zig code" {
+    const a = std.testing.allocator;
+    const cases = [_][2][]const u8{
+        .{ "const c = (<p a={x}>{y}</p>);", "const c = (.{    x,  y,   });" },
+        .{ "const c = (<div @{allocator} {class} {..rest}>hi</div>);", "const c = (.{     allocator,  class,    rest,        });" },
+        .{ "const c = (<A n=`i{t}` />);", "const c = (.{      t,   });" },
+        .{ "const c = (<ul>{for (xs) |x| (<li>{x}</li>)}</ul>);", "const c = (.{   for (xs) |x| (.{   x,    }),    });" },
+        .{ "const c = (<p>\n  a\n</p>);", "const c = (.{ \n   \n   });" },
+    };
+    for (cases) |c| {
+        const got = try html.text.zlsView(a, c[0]);
+        defer a.free(got);
+        try std.testing.expectEqualStrings(c[1], got);
+    }
+}
+
+test "zlsView of a component parses as Zig" {
+    const a = std.testing.allocator;
+    const src =
+        \\pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: CounterProps) ?zx.Component {
+        \\    const count = hooks.state(i32, props.initial);
+        \\    return (
+        \\        <div @{allocator}>
+        \\            <button onclick={hooks.bind(increment, .{count})}>+</button>
+        \\            <button>{count}</button>
+        \\            <Counter @client initial={0} @fallback={(<p>don't</p>)} />
+        \\            {switch (count) { 0 => (<i>zero</i>), else => (<>{count}</>) }}
+        \\        </div>
+        \\    );
+        \\}
+        \\pub fn ProductList(allocator: zx.Allocator) zx.Component {
+        \\    const products = [_][]const u8{ "Apple", "Banana", "Orange" };
+        \\    return (<main @allocator={allocator}><ul>{for (products) |product| (<li>{product}</li>)}</ul></main>);
+        \\}
+    ;
+    const got = try html.text.zlsView(a, src);
+    defer a.free(got);
+    try std.testing.expectEqual(src.len, got.len);
+    const got_z = try a.dupeSentinel(u8, got, 0);
+    defer a.free(got_z);
+    var tree = try std.zig.Ast.parse(a, got_z, .{});
+    defer tree.deinit(a);
+    try std.testing.expectEqual(0, tree.errors.len);
+}
+
+test "inMarkup separates markup from the Zig inside it" {
+    const a = std.testing.allocator;
+    const src =
+        \\pub fn A(allocator: zx.Allocator) zx.Component {
+        \\    const count = 1;
+        \\    return (<div @{allocator} class="c" onclick={hooks.bind(inc, .{count})}>Home {count}{for (xs) |x| (<i>{x} item</i>)}</div>);
+        \\}
+    ;
+    const cases = [_]struct { []const u8, u32, bool }{
+        .{ "count = 1", 0, false },
+        .{ "div @", 1, true },
+        .{ "@{allocator}", 2, false },
+        .{ "class=", 1, true },
+        .{ "onclick", 2, true },
+        .{ "hooks.bind", 2, false },
+        .{ "Home", 1, true },
+        .{ "{count}", 1, false },
+        .{ "{count}", 6, false },
+        .{ "for (xs)", 6, false },
+        .{ "{x}", 1, false },
+        .{ "item", 1, true },
+    };
+    for (cases) |c| {
+        const off = offsetOf(src, c[0], c[1]);
+        std.testing.expectEqual(c[2], html.text.inMarkup(a, src, off)) catch |err| {
+            std.debug.print("at \"{s}\"+{d}\n", .{ c[0], c[1] });
+            return err;
+        };
+    }
+    const partial = "const c = (<p>{fo";
+    try std.testing.expect(!html.text.inMarkup(a, partial, partial.len));
+}
+
 test "markup tokens cover the Zig inside .zx markup" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
@@ -644,6 +722,26 @@ test "markup tokens cover the Zig inside .zx markup" {
     for (tokens) |t| try seen.append(arena, try arena.print("{s}:{t}", .{ src[t.start..t.end], t.kind }));
     const joined = try std.mem.join(arena, " ", seen.items);
     try testing.expectEqualStrings("allocator:variable for:keyword items:variable t:parameter t:variable t:variable", joined);
+}
+
+test "markup tokens mark comments inside .zx markup" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const src =
+        \\// top
+        \\const c = (
+        \\    <div>
+        \\        // <p class="x">{name}</p>
+        \\        <b>{x}</b>
+        \\    </div>
+        \\);
+    ;
+    const tokens = try html.markup_tokens.markupTokens(arena, src);
+    var seen: std.ArrayList([]const u8) = .empty;
+    for (tokens) |t| try seen.append(arena, try arena.print("{s}:{t}", .{ src[t.start..t.end], t.kind }));
+    const joined = try std.mem.join(arena, " ", seen.items);
+    try testing.expectEqualStrings("x:variable // <p class=\"x\">{name}</p>:comment", joined);
 }
 
 const mdzx_lsp = html.mdzx;
@@ -727,4 +825,113 @@ test "mdzx > frontmatter content range" {
     const fm = mdzx_lsp.frontmatterContent(mdzx_src).?;
     try testing.expectEqualStrings("name: []const u8,\n", mdzx_src[fm.start..fm.end]);
     try testing.expect(mdzx_lsp.frontmatterContent("# no frontmatter\n") == null);
+}
+
+// -- Component props --
+
+const props_src =
+    \\const zx = @import("zx");
+    \\const ui = @import("ui.zx");
+    \\const CardProps = struct {
+    \\    /// Shown in bold.
+    \\    title: []const u8,
+    \\    count: i32 = 0,
+    \\    children: zx.Component,
+    \\};
+    \\pub fn Card(allocator: zx.Allocator, props: CardProps) zx.Component {
+    \\    return (<div @{allocator}>{props.title}</div>);
+    \\}
+    \\fn Badge(props: struct { label: []const u8 }) zx.Component {
+    \\    _ = props;
+    \\    return .none;
+    \\}
+    \\pub fn Page(allocator: zx.Allocator) zx.Component {
+    \\    return (<main @{allocator}>
+;
+
+const ui_src =
+    \\const zx = @import("zx");
+    \\pub fn Button(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { label: []const u8, disabled: bool = false }) zx.Component {
+    \\    _ = hooks;
+    \\    return (<button @{allocator}>{props.label}</button>);
+    \\}
+;
+
+fn readUi(_: *anyopaque, _: std.mem.Allocator, path: []const u8) ?[]const u8 {
+    return if (std.mem.eql(u8, path, "/app/ui.zx")) ui_src else null;
+}
+
+fn propsResolver(arena: std.mem.Allocator, src: []const u8) !html.props.Resolver {
+    return html.props.Resolver.init(arena, "/app/page.zx", src, .{ .readFn = readUi });
+}
+
+fn propLabels(arena: std.mem.Allocator, src: []const u8) ![]const []const u8 {
+    var r = try propsResolver(arena, src);
+    const result = (try html_complete.completeWith(arena, src, @intCast(src.len), &r)) orelse return &.{};
+    var labels: std.ArrayList([]const u8) = .empty;
+    for (result.completion_list.items) |item| if (item.kind == .Field) try labels.append(arena, item.label);
+    return labels.items;
+}
+
+test "props > completion lists a component's props, not children" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const labels = try propLabels(arena, props_src ++ "<Card ");
+    try testing.expectEqual(2, labels.len);
+    try testing.expect(hasLabel(labels, "title") and hasLabel(labels, "count"));
+}
+
+test "props > completion reads inline props and imported components" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    try testing.expect(hasLabel(try propLabels(arena, props_src ++ "<Badge l"), "label"));
+    const ui = try propLabels(arena, props_src ++ "<ui.Button ");
+    try testing.expect(hasLabel(ui, "label") and hasLabel(ui, "disabled"));
+}
+
+fn propMessages(arena: std.mem.Allocator, markup: []const u8) ![]const []const u8 {
+    const src = try std.mem.concat(arena, u8, &.{ props_src, markup, "</main>);\n}\n" });
+    var r = try propsResolver(arena, src);
+    const diags = try html.props.check(arena, &r, src);
+    const out = try arena.alloc([]const u8, diags.len);
+    for (diags, out) |d, *o| o.* = d.message;
+    return out;
+}
+
+test "props > missing required prop and unknown prop" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    try testing.expectEqual(0, (try propMessages(arena, "<Card title=\"a\">x</Card><ui.Button label=\"b\" />")).len);
+    // A spread may carry any prop.
+    try testing.expectEqual(0, (try propMessages(arena, "<Card {..rest}>x</Card>")).len);
+
+    const msgs = try propMessages(arena, "<Card titel=\"a\" /><ui.Button />");
+    try testing.expectEqual(4, msgs.len);
+    try testing.expectEqualStrings("`Card` has no prop `titel`", msgs[0]);
+    try testing.expectEqualStrings("missing required prop `title: []const u8` of `Card`", msgs[1]);
+    try testing.expectEqualStrings("missing required prop `children: zx.Component` of `Card`", msgs[2]);
+    try testing.expectEqualStrings("missing required prop `label: []const u8` of `ui.Button`", msgs[3]);
+}
+
+test "props > unresolvable components are left alone" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    try testing.expectEqual(0, (try propMessages(arena, "<Missing a={1} /><zx.Other />")).len);
+}
+
+test "props > hover shows the prop's type and doc" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const src = props_src ++ "<Card title=\"a\">x</Card></main>);\n}\n";
+    var r = try propsResolver(arena, src);
+    const at = html.props.propAt(arena, &r, src, offsetOf(src, "title=\"a\"", 1)) orelse return error.NoHover;
+    const md = try at.component.fieldMarkdown(arena, at.field);
+    try testing.expect(std.mem.find(u8, md, "title: []const u8") != null);
+    try testing.expect(std.mem.find(u8, md, "Shown in bold.") != null);
 }

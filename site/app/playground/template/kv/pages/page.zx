@@ -1,8 +1,6 @@
 pub fn Page(page: zx.Page) !zx.Component {
-    // Kept with the project, across requests and reloads.
-    const seen = (try zx.kv.get(page.arena, "visits")) orelse "0";
-    const visits = (std.fmt.parseInt(u32, seen, 10) catch 0) + 1;
-    try zx.kv.put("visits", try page.arena.print("{d}", .{visits}), .{});
+    const visits = ((try zx.kv.as(page.arena, "visits", u32)) orelse 0) + 1;
+    try zx.kv.putAs(page.arena, "visits", visits, .{});
 
     return (
         <main @allocator={page.arena}>
@@ -11,5 +9,4 @@ pub fn Page(page: zx.Page) !zx.Component {
     );
 }
 
-const std = @import("std");
 const zx = @import("zx");

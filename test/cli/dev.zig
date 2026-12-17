@@ -10,16 +10,12 @@ const sample_change = @embedFile("ChangeOutput.txt");
 
 const Progress = builder.Progress;
 const Event = builder.Event;
-const StepStatus = builder.StepStatus;
-const parseStatusWord = builder.parseStatusWord;
-const parseInstallStatus = builder.parseInstallStatus;
 const stripTreePrefix = builder.stripTreePrefix;
 const stripAnsiInPlace = builder.stripAnsiInPlace;
 const DiagKind = builder.DiagKind;
 const parseDiagnostic = builder.parseDiagnostic;
 const isBuildCommandForOs = builder.isBuildCommandForOs;
 const parseDurationMs = builder.parseDurationMs;
-const parseUserAssetInstall = builder.parseUserAssetInstall;
 
 fn feedLines(state: *Progress, input: []const u8, events: *std.ArrayList(Event)) !void {
     var lines = std.mem.splitScalar(u8, input, '\n');
@@ -46,25 +42,9 @@ fn feedLines(state: *Progress, input: []const u8, events: *std.ArrayList(Event))
 fn freeEvents(allocator: std.mem.Allocator, events: *std.ArrayList(Event)) void {
     for (events.items) |*e| switch (e.*) {
         .errors => |*r| r.deinit(),
-        .assets_installed => |*a| a.deinit(),
         else => {},
     };
     events.deinit(allocator);
-}
-
-test "parse > status word recognizes success/cached/failure" {
-    try std.testing.expectEqual(StepStatus.success, parseStatusWord("success 35s MaxRSS:964M").?);
-    try std.testing.expectEqual(StepStatus.cached, parseStatusWord("cached 102ms MaxRSS:32M").?);
-    try std.testing.expectEqual(StepStatus.failure, parseStatusWord("1 errors").?);
-    try std.testing.expectEqual(StepStatus.failure, parseStatusWord("transitive failure").?);
-    try std.testing.expectEqual(@as(?StepStatus, null), parseStatusWord("(reused)"));
-}
-
-test "parse > install status server/client lines" {
-    try std.testing.expectEqual(StepStatus.success, parseInstallStatus("install server ziex_app success 35s", "server").?);
-    try std.testing.expectEqual(StepStatus.cached, parseInstallStatus("install server ziex_app cached 102ms", "server").?);
-    try std.testing.expectEqual(StepStatus.success, parseInstallStatus("install client ziex_app success", "client").?);
-    try std.testing.expectEqual(@as(?StepStatus, null), parseInstallStatus("install ziex_app success", "server"));
 }
 
 test "strip tree prefix handles unicode and ascii trees" {
@@ -78,7 +58,22 @@ test "strip tree prefix handles unicode and ascii trees" {
 //     try std.testing.expectEqualStrings("install server ziex_app success", out);
 // }
 
-test "first output > first cycle is success, second is cached" {
+fn countBuilt(events: []const Event) usize {
+    var n: usize = 0;
+    for (events) |e| if (e == .built) {
+        n += 1;
+    };
+    return n;
+}
+
+fn feedPadded(allocator: std.mem.Allocator, state: *Progress, input: []const u8, events: *std.ArrayList(Event)) !void {
+    // A trailing blank line finalizes the last summary tree.
+    const padded = try std.mem.concat(allocator, u8, &.{ input, "\n\n" });
+    defer allocator.free(padded);
+    try feedLines(state, padded, events);
+}
+
+test "first output > first cycle is built" {
     const allocator = std.testing.allocator;
     var state = Progress.init(allocator);
     defer state.deinit();
@@ -87,22 +82,10 @@ test "first output > first cycle is success, second is cached" {
     defer freeEvents(allocator, &events);
 
     try feedLines(&state, sample_first, &events);
-
-    // Cycle 1: should_restart (first build done).
-    // Cycle 2: build_complete_no_change (everything cached) - but FirstOutput
-    // doesn't terminate cycle 2's tree with a blank line; the stream just ends.
-    // We don't require the second event, but the first must be a restart.
-    var found_restart = false;
-    for (events.items) |e| {
-        if (e == .should_restart) {
-            found_restart = true;
-            break;
-        }
-    }
-    try std.testing.expect(found_restart);
+    try std.testing.expect(countBuilt(events.items) >= 1);
 }
 
-test "first output > second cycle is no-change (all cached)" {
+test "first output > every finished cycle is built" {
     if (builtin.os.tag == .windows) return error.SkipZigTest;
 
     const allocator = std.testing.allocator;
@@ -112,24 +95,11 @@ test "first output > second cycle is no-change (all cached)" {
     var events = std.ArrayList(Event).empty;
     defer freeEvents(allocator, &events);
 
-    // Append a trailing blank line so the second tree finalizes.
-    const padded = try std.mem.concat(allocator, u8, &.{ sample_first, "\n\n" });
-    defer allocator.free(padded);
-
-    try feedLines(&state, padded, &events);
-
-    var restart_count: usize = 0;
-    var no_change_count: usize = 0;
-    for (events.items) |e| switch (e) {
-        .should_restart => restart_count += 1,
-        .build_complete_no_change => no_change_count += 1,
-        else => {},
-    };
-    try std.testing.expectEqual(@as(usize, 1), restart_count);
-    try std.testing.expectEqual(@as(usize, 1), no_change_count);
+    try feedPadded(allocator, &state, sample_first, &events);
+    try std.testing.expectEqual(@as(usize, 2), countBuilt(events.items));
 }
 
-test "change output > server+client success triggers should_restart" {
+test "change output > rebuild is built" {
     const allocator = std.testing.allocator;
     var state = Progress.init(allocator);
     state.first_build_done = true;
@@ -138,24 +108,11 @@ test "change output > server+client success triggers should_restart" {
     var events = std.ArrayList(Event).empty;
     defer freeEvents(allocator, &events);
 
-    // Trailing blank to finalize the tree.
-    const padded = try std.mem.concat(allocator, u8, &.{ sample_change, "\n\n" });
-    defer allocator.free(padded);
-
-    try feedLines(&state, padded, &events);
-
-    var found_restart = false;
-    var found_no_change = false;
-    for (events.items) |e| switch (e) {
-        .should_restart => found_restart = true,
-        .build_complete_no_change => found_no_change = true,
-        else => {},
-    };
-    try std.testing.expect(found_restart);
-    try std.testing.expect(!found_no_change);
+    try feedPadded(allocator, &state, sample_change, &events);
+    try std.testing.expect(countBuilt(events.items) >= 1);
 }
 
-test "synthetic > all-cached tree emits no_change, not restart" {
+test "synthetic > all-cached tree is built" {
     const allocator = std.testing.allocator;
     var state = Progress.init(allocator);
     state.first_build_done = true;
@@ -166,30 +123,18 @@ test "synthetic > all-cached tree emits no_change, not restart" {
 
     const input =
         "/usr/bin/zig build-exe -ODebug --name x\n" ++
-        "install -C .zig-cache/o/abc/main.wasm /proj/zig-out/static/assets/_/main.wasm\n" ++
-        "install -C .zig-cache/o/abc/ziex_app /proj/zig-out/bin/ziex_app\n" ++
         "Build Summary: 32/32 steps succeeded\n" ++
         "install cached\n" ++
         "├─ install ziex_app cached\n" ++
         "│  └─ install server ziex_app cached 102ms MaxRSS:32M\n" ++
         "└─ install client ziex_app cached\n" ++
-        "   └─ compile exe main Debug wasm32-freestanding-none cached 80ms\n" ++
         "\n";
 
     try feedLines(&state, input, &events);
-
-    var found_restart = false;
-    var found_no_change = false;
-    for (events.items) |e| switch (e) {
-        .should_restart => found_restart = true,
-        .build_complete_no_change => found_no_change = true,
-        else => {},
-    };
-    try std.testing.expect(!found_restart);
-    try std.testing.expect(found_no_change);
+    try std.testing.expectEqual(@as(usize, 1), countBuilt(events.items));
 }
 
-test "synthetic > server success only (zx edit rebuilds server)" {
+test "synthetic > failed summary is not built" {
     const allocator = std.testing.allocator;
     var state = Progress.init(allocator);
     state.first_build_done = true;
@@ -200,87 +145,13 @@ test "synthetic > server success only (zx edit rebuilds server)" {
 
     const input =
         "/usr/bin/zig build-exe -ODebug --name x\n" ++
-        "Build Summary: 32/32 steps succeeded\n" ++
-        "install success\n" ++
-        "├─ install ziex_app success\n" ++
-        "│  └─ install server ziex_app success 5s MaxRSS:680M\n" ++
-        "└─ install client ziex_app cached\n" ++
+        "Build Summary: 30/32 steps succeeded; 1 failed\n" ++
+        "install transitive failure\n" ++
+        "└─ install server ziex_app transitive failure\n" ++
         "\n";
 
     try feedLines(&state, input, &events);
-
-    var found_restart = false;
-    for (events.items) |e| if (e == .should_restart) {
-        found_restart = true;
-    };
-    try std.testing.expect(found_restart);
-}
-
-test "synthetic > client success only (zx edit rebuilds wasm)" {
-    const allocator = std.testing.allocator;
-    var state = Progress.init(allocator);
-    state.first_build_done = true;
-    defer state.deinit();
-
-    var events = std.ArrayList(Event).empty;
-    defer freeEvents(allocator, &events);
-
-    const input =
-        "/usr/bin/zig build-exe -ODebug --name x\n" ++
-        "Build Summary: 32/32 steps succeeded\n" ++
-        "install success\n" ++
-        "├─ install ziex_app success\n" ++
-        "│  └─ install server ziex_app cached 102ms\n" ++
-        "└─ install client ziex_app success 928ms\n" ++
-        "\n";
-
-    try feedLines(&state, input, &events);
-
-    var found_restart = false;
-    var found_no_change = false;
-    for (events.items) |e| switch (e) {
-        .should_restart => found_restart = true,
-        .build_complete_no_change => found_no_change = true,
-        else => {},
-    };
-    try std.testing.expect(found_restart);
-    try std.testing.expect(!found_no_change);
-}
-
-test "synthetic > asset-only change emits assets_installed" {
-    const allocator = std.testing.allocator;
-    var state = Progress.init(allocator);
-    state.first_build_done = true;
-    defer state.deinit();
-
-    var events = std.ArrayList(Event).empty;
-    defer freeEvents(allocator, &events);
-
-    const input =
-        "/usr/bin/zig build-exe -ODebug --name x\n" ++
-        "install -C /proj/app/assets/style.css /proj/zig-out/static/assets/style.css\n" ++
-        "Build Summary: 32/32 steps succeeded\n" ++
-        "install success\n" ++
-        "├─ install ziex_app cached\n" ++
-        "│  └─ install server ziex_app cached 102ms\n" ++
-        "│     ├─ install app/assets/ success\n" ++
-        "└─ install client ziex_app cached\n" ++
-        "\n";
-
-    try feedLines(&state, input, &events);
-
-    var found_assets = false;
-    var found_restart = false;
-    for (events.items) |e| switch (e) {
-        .assets_installed => |a| {
-            try std.testing.expect(a.files.len >= 1);
-            found_assets = true;
-        },
-        .should_restart => found_restart = true,
-        else => {},
-    };
-    try std.testing.expect(found_assets);
-    try std.testing.expect(!found_restart);
+    try std.testing.expectEqual(@as(usize, 0), countBuilt(events.items));
 }
 
 test "error build cycle emits errors" {
@@ -307,7 +178,7 @@ test "error build cycle emits errors" {
     try std.testing.expect(found_errors);
 }
 
-test "error then fix: error event then later resolved" {
+test "error then fix: errors then built" {
     if (builtin.os.tag == .windows) return error.SkipZigTest;
     const allocator = std.testing.allocator;
     var state = Progress.init(allocator);
@@ -320,17 +191,17 @@ test "error then fix: error event then later resolved" {
     try feedLines(&state, sample_err_then_fix, &events);
 
     var saw_error = false;
-    var saw_restart_or_resolved = false;
+    var saw_built = false;
     for (events.items) |e| switch (e) {
         .errors => saw_error = true,
-        .should_restart, .resolved => saw_restart_or_resolved = true,
+        .built => saw_built = true,
         else => {},
     };
     try std.testing.expect(saw_error);
-    try std.testing.expect(saw_restart_or_resolved);
+    try std.testing.expect(saw_built);
 }
 
-test "windows watch output detects build start and restart" {
+test "windows watch output detects build start" {
     const allocator = std.testing.allocator;
     var state = Progress.init(allocator);
     state.os_tag = .windows;
@@ -380,14 +251,14 @@ test "summary tree without blank line still emits change_detected" {
     }
 
     var saw_change = false;
-    var saw_restart = false;
+    var saw_built = false;
     for (events.items) |e| switch (e) {
         .change_detected => saw_change = true,
-        .should_restart => saw_restart = true,
+        .built => saw_built = true,
         else => {},
     };
     try std.testing.expect(saw_change);
-    try std.testing.expect(saw_restart);
+    try std.testing.expect(saw_built);
 }
 
 test "parse > diagnostic errors" {
@@ -437,12 +308,6 @@ test "parse > duration ms handles common units" {
     try std.testing.expectEqual(@as(?u64, 23), parseDurationMs("23ms"));
     try std.testing.expectEqual(@as(?u64, 1500), parseDurationMs("1.5s"));
     try std.testing.expectEqual(@as(?u64, null), parseDurationMs("cached"));
-}
-
-test "parse > user asset install extracts web path" {
-    const a = parseUserAssetInstall("install -C /proj/app/public/favicon.ico /proj/zig-out/static/favicon.ico").?;
-    try std.testing.expectEqualStrings("favicon.ico", a.web_path);
-    try std.testing.expect(parseUserAssetInstall("install -C .zig-cache/o/abc/main.wasm /proj/zig-out/static/assets/_/main.wasm") == null);
 }
 
 const Process = builder.Process;

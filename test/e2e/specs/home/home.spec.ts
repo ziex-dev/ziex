@@ -99,13 +99,14 @@ test.describe('landing page', () => {
     await expect(wrap).toHaveClass(/is-paused/);
   });
 
-  test('Ziggy patrols the code windows', async ({ page }) => {
+  test('Ziggy patrols the Control Flow box', async ({ page }) => {
     await page.goto('/');
     await waitForIslands(page);
-    const target = page.locator('#control-flow-tabs');
+    const target = page.locator('.feature-example', { has: page.locator('#control-flow-tabs') });
     await target.scrollIntoViewIfNeeded();
+    // One Ziggy: a back and a front layer.
     const layers = page.locator('.ziggy-crawler');
-    await expect.poll(() => layers.count()).toBeGreaterThanOrEqual(4);
+    await expect.poll(() => layers.count()).toBe(2);
     const back = target.locator('xpath=..').locator('.ziggy-crawler--back');
     const transform = () => back.evaluate((el) => (el as HTMLElement).style.transform);
     await expect.poll(transform).toContain('translate(');

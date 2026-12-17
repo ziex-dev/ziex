@@ -15,9 +15,7 @@ test.describe('Auth Example (expanded)', () => {
     await protectedLink.click();
 
     await expect(page).toHaveURL(/\/examples\/auth\/protected/);
-    await expect(page.getByText('Super Secret Protected Content!')).toBeVisible({
-      timeout: 10_000,
-    });
+    await expect(page.getByRole('heading', { level: 1, name: 'Protected Page' })).toBeVisible({ timeout: 10_000 });
   });
 
   test('protected page without login still loads route', async ({ page }) => {

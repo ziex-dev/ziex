@@ -15,7 +15,7 @@ const ServerApp = zx.server.App;
 const Route = ServerApp.Route;
 
 const app = .{
-    .meta = server.server_app,
+    .meta = server.app,
 };
 
 pub const FindRouteOptions = struct {
@@ -361,7 +361,7 @@ pub fn wrapLayouts(
     app_ptr: ?*const anyopaque,
     state_ptr: ?*const anyopaque,
     outlets: ?*Outlets,
-) Component {
+) !Component {
     var component = page;
     var j = layers.len;
     while (j > 0) {
@@ -371,7 +371,7 @@ pub fn wrapLayouts(
             o.len += 1;
             component = navigation.segment.outlet(layoutctx.arena, layers[j].key, component);
         }
-        component = layers[j].layout(layoutctx, component, app_ptr, state_ptr);
+        component = try layers[j].layout(layoutctx, component, app_ptr, state_ptr);
     }
     return component;
 }
@@ -387,7 +387,7 @@ pub fn applyLayouts(
     state_ptr: ?*const anyopaque,
     used_layout: ?*bool,
     outlets: ?*Outlets,
-) Component {
+) !Component {
     const layers = routeLayouts(route, pathname);
     if (used_layout) |flag| flag.* = layers.len > 0;
     return wrapLayouts(layers.slice(), layoutctx, page_component, app_ptr, state_ptr, outlets);
@@ -401,7 +401,7 @@ pub fn applyLayoutsForPath(
     page_component: Component,
     app_ptr: ?*const anyopaque,
     state_ptr: ?*const anyopaque,
-) Component {
+) !Component {
     var outlets: Outlets = .{};
     const layers = pathLayouts(path);
     return wrapLayouts(layers.slice(), layoutctx, page_component, app_ptr, state_ptr, &outlets);
@@ -414,6 +414,7 @@ pub fn renderErrorComponent(
     req: zx.server.Request,
     res: zx.server.Response,
     io: std.Io,
+    app_ctx: ?*anyopaque,
     path: []const u8,
     err: anyerror,
 ) ?Component {
@@ -423,9 +424,10 @@ pub fn renderErrorComponent(
     const pagectx = zx.Page.init(req, res, arena, io);
     const layoutctx = routing.cast(zx.Layout, pagectx);
 
-    var component = err_fn(pagectx, err);
-    component = applyLayoutsForPath(path, layoutctx, component, null, null);
-    return component;
+    return applyLayoutsForPath(path, layoutctx, err_fn(pagectx, err), app_ctx, null) catch |e| {
+        std.log.err("layout failed for {s}: {t}", .{ path, e });
+        return null;
+    };
 }
 
 /// Find the closest notfound handler and render it wrapped in layouts.
@@ -435,6 +437,7 @@ pub fn renderNotFoundComponent(
     req: zx.server.Request,
     res: zx.server.Response,
     io: std.Io,
+    app_ctx: ?*anyopaque,
     path: []const u8,
     matched_route: ?*const Route,
 ) ?Component {
@@ -454,9 +457,10 @@ pub fn renderNotFoundComponent(
     const pagectx = zx.Page.init(req, res, arena, io);
     const layoutctx = routing.cast(zx.Layout, pagectx);
 
-    var component = nf_fn(pagectx);
-    component = applyLayoutsForPath(path, layoutctx, component, null, null);
-    return component;
+    return applyLayoutsForPath(path, layoutctx, nf_fn(pagectx), app_ctx, null) catch |e| {
+        std.log.err("layout failed for {s}: {t}", .{ path, e });
+        return null;
+    };
 }
 
 pub const HandleOptions = struct {
@@ -537,7 +541,7 @@ pub fn handle(comptime options: core_handler.Options, opts: HandleOptions) !Hand
 }
 
 fn errorOutcome(opts: HandleOptions, err: anyerror) Outcome {
-    const cmp = core_handler.prepareError(opts.http, opts.pathname, opts.request, opts.response, opts.arena, opts.io, err) orelse return .response_ready;
+    const cmp = core_handler.prepareError(opts.http, opts.pathname, opts.request, opts.response, opts.arena, opts.io, opts.app_ctx, err) orelse return .response_ready;
     return .{ .component = .{ .component = cmp, .streaming = false } };
 }
 
@@ -633,7 +637,7 @@ fn dispatch(
     }
 
     // -- Not found --
-    const nf_component = core_handler.prepareNotFound(http, pathname, request, response, arena, io, matched_route);
+    const nf_component = core_handler.prepareNotFound(http, pathname, request, response, arena, io, opts.app_ctx, matched_route);
     return .{ .not_found = .{ .component = nf_component } };
 }
 

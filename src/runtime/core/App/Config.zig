@@ -1,6 +1,11 @@
-server: ServerConfig = .{},
-cache: CacheConfig = .{},
-telemetry: TelemetryConfig = .{},
+const Config = @This();
+
+const std = @import("std");
+const zx = @import("../../../root.zig");
+
+server: Server = .{},
+cache: Cache = .{},
+telemetry: Telemetry = .{},
 
 /// The app's `Io`, in place of `zx.io.of(init)`, e.g. another event loop's.
 io: ?std.Io = null,
@@ -8,25 +13,25 @@ io: ?std.Io = null,
 datadir: ?[]const u8 = null,
 staticdir: ?[]const u8 = null,
 
-pub const TelemetryConfig = struct {
+pub const Telemetry = struct {
     // Where spans go (`zx.telemetry`), replacing everything below.
-    exporter: ?Telemetry = null,
+    exporter: ?zx.Telemetry = null,
     // Null: access log in dev only, no query logging.
-    console: ?Telemetry.Console.Options = null,
+    console: ?zx.Telemetry.Console.Options = null,
     // OTLP export, e.g. `.{ .target = .{ .http = "http://localhost:4318" } }`; null reads
     // OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SERVICE_NAME and OTEL_EXPORTER_OTLP_HEADERS.
-    otlp: ?Telemetry.Otlp.Options = null,
+    otlp: ?zx.Telemetry.Otlp.Options = null,
     // OTLP JSON-lines file the devtool reads; null reads ZIEX_TELEMETRY_FILE, else
     // `<datadir>/telemetry/traces.jsonl` in dev.
     file: ?[]const u8 = null,
 };
 
-pub const CacheConfig = struct {
+pub const Cache = struct {
     max_size: u32 = 1000,
     default_ttl: std.Io.Duration = .fromSeconds(10),
 };
 
-pub const ServerConfig = struct {
+pub const Server = struct {
     /// Deprecated: This needs to be configured via the `PORT` env variable. Will be removed in a future release.
     port: ?u16 = null,
     /// Deprecated: This needs to be configured via the `HOST` env variable. Will be removed in a future release.
@@ -100,6 +105,3 @@ pub const ServerConfig = struct {
         compression_write_treshold: ?usize = null,
     };
 };
-
-const std = @import("std");
-const Telemetry = @import("../Telemetry.zig");

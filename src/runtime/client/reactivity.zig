@@ -179,7 +179,7 @@ pub fn getOrCreate(comptime T: type, alloc: std.mem.Allocator, component_id: []c
 /// Re-render every mounted island (VDOM diff, like React).
 pub fn rerender() void {
     if (!is_client) return;
-    if (Client.global_client) |client| client.rerenderAll();
+    if (Client.instance) |client| client.rerenderAll();
 }
 
 /// Re-render the island owning `component_id`. Nested components inside a CSR
@@ -195,7 +195,7 @@ pub fn endBatch() void {
 
 pub fn scheduleRender(component_id: []const u8) void {
     if (!is_client) return;
-    if (Client.global_client) |client| {
+    if (Client.instance) |client| {
         if (!client.rerenderKey(component_id)) client.rerenderAll();
     }
 }

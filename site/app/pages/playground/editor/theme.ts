@@ -9,14 +9,14 @@ export const editorTheme = EditorView.theme(
       color: "#eeffff",
     },
     ".cm-content": {
-      caretColor: "#00d9ff",
+      caretColor: "#4ade80",
       padding: "0.5rem 0",
     },
     ".cm-cursor, .cm-dropCursor": {
-      borderLeftColor: "#00d9ff",
+      borderLeftColor: "#4ade80",
     },
     "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
-      backgroundColor: "rgba(0, 217, 255, 0.15)",
+      backgroundColor: "rgba(74, 222, 128, 0.15)",
     },
     ".cm-activeLine": {
       backgroundColor: "rgba(255, 255, 255, 0.03)",

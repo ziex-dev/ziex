@@ -101,6 +101,7 @@ pub fn main(init: std.process.Init) !void {
         if (project_path) |pp| {
             const abs = std.Io.Dir.cwd().realPathFileAlloc(init.io, pp, allocator) catch pp;
             try deps.append(allocator, abs);
+            try appendProgramFiles(allocator, init.io, tsc_path, pp, &deps);
         }
         for (input_paths.items) |ip| {
             const abs = std.Io.Dir.cwd().realPathFileAlloc(init.io, ip, allocator) catch ip;
@@ -110,6 +111,23 @@ pub fn main(init: std.process.Init) !void {
             std.debug.print("Failed to write dep file: {any}\n", .{err});
         };
     }
+}
+
+fn appendProgramFiles(
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    tsc_bin: []const u8,
+    project: []const u8,
+    deps: *std.ArrayList([]const u8),
+) !void {
+    const result = std.process.run(allocator, io, .{
+        .argv = &.{ tsc_bin, "--project", project, "--listFilesOnly" },
+    }) catch |err| {
+        std.debug.print("Failed to list tsc program files: {any}\n", .{err});
+        return;
+    };
+    var lines = std.mem.tokenizeAny(u8, result.stdout, "\r\n");
+    while (lines.next()) |line| try deps.append(allocator, line);
 }
 
 fn buildTscArgv(

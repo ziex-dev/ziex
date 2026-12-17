@@ -232,7 +232,7 @@ pub fn Backend(comptime H: type) type {
                     try body.interface.writeAll(Pipeline.ssr_bootstrap);
                     try body.interface.flush();
                     for (async_components) |async_comp| {
-                        const script = async_comp.renderScript(ctx.server.io, ctx.arena) catch continue;
+                        const script = async_comp.script(ctx.server.io, ctx.arena) catch continue;
                         try body.interface.writeAll(script);
                         try body.interface.flush();
                     }
@@ -266,7 +266,7 @@ pub fn Backend(comptime H: type) type {
                     .io = ctx.server.io,
                     .subscriber = undefined,
                 };
-                conn.subscriber = Pipeline.PubSub.Subscriber.init(
+                conn.subscriber = try Pipeline.PubSub.Subscriber.init(
                     ctx.server.allocator,
                     ctx.server.io,
                     &conn,

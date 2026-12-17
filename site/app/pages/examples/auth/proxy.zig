@@ -1,4 +1,4 @@
-/// Runs before every page and route in /examples/auth/*
+// Runs before every page and route under /examples/auth.
 pub fn Proxy(proxy: *zx.Proxy) !void {
     const session = proxy.request.cookies.get("session");
     proxy.state(AuthState{
@@ -7,7 +7,7 @@ pub fn Proxy(proxy: *zx.Proxy) !void {
     });
 
     if (isProtectedRoute(proxy.request.pathname) and session == null) {
-        proxy.response.redirect("/examples/auth?msg=You must be logged in to access /examples/auth/protected route", .found);
+        proxy.response.redirect("/examples/auth?msg=Sign in to view /examples/auth/protected.", .found);
         return proxy.abort();
     }
 }

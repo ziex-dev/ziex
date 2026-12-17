@@ -5,7 +5,7 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="Web APIs">Draw on a canvas, drag and drop items and run animations, all written in Zig.</Header>
+            <Header title="Web APIs">Draw on a canvas, reorder a list by dragging, and run animations — all written in Zig.</Header>
             <WebDemo @client />
         </main>
     );
@@ -13,36 +13,39 @@ pub fn Page(page: zx.Page) zx.Component {
 
 pub fn WebDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     return (
-        <div @{allocator} class="example-test">
-            <section>
+        <div @{allocator} class="example-stack">
+            <section class="example-card">
                 <h2>Canvas 2D</h2>
                 <canvas id="web-canvas" width="200" height="100"></canvas>
-                <div class="example-actions">
+                <div class="example-fields">
                     <button id="web-draw" onclick={hooks.bind(onDraw, .{})}>Draw</button>
                 </div>
             </section>
 
-            <section>
+            <section class="example-card">
                 <h2>Drag and drop</h2>
-                <ul>
-                    <li id="web-item-a" draggable="true" ondragstart={hooks.bind(onDragStart, .{})} ondragover={hooks.bind(onDragOver, .{})} ondrop={hooks.bind(onDrop, .{})}>Item A</li>
-                    <li id="web-item-b" draggable="true" ondragstart={hooks.bind(onDragStart, .{})} ondragover={hooks.bind(onDragOver, .{})} ondrop={hooks.bind(onDrop, .{})}>Item B</li>
+                <p>Drag any item onto another to reorder the list.</p>
+                <ul id="web-sort-list" class="web-sort-list">
+                    <li id="web-item-1" class="web-sort-item" draggable="true" ondragstart={hooks.bind(onDragStart, .{})} ondragend={hooks.bind(onDragEnd, .{})} ondragover={hooks.bind(onDragOver, .{})} ondragleave={hooks.bind(onDragLeave, .{})} ondrop={hooks.bind(onDrop, .{})}>Ship the WebIDL bindings</li>
+                    <li id="web-item-2" class="web-sort-item" draggable="true" ondragstart={hooks.bind(onDragStart, .{})} ondragend={hooks.bind(onDragEnd, .{})} ondragover={hooks.bind(onDragOver, .{})} ondragleave={hooks.bind(onDragLeave, .{})} ondrop={hooks.bind(onDrop, .{})}>Paint a canvas from Zig</li>
+                    <li id="web-item-3" class="web-sort-item" draggable="true" ondragstart={hooks.bind(onDragStart, .{})} ondragend={hooks.bind(onDragEnd, .{})} ondragover={hooks.bind(onDragOver, .{})} ondragleave={hooks.bind(onDragLeave, .{})} ondrop={hooks.bind(onDrop, .{})}>Wire up requestAnimationFrame</li>
+                    <li id="web-item-4" class="web-sort-item" draggable="true" ondragstart={hooks.bind(onDragStart, .{})} ondragend={hooks.bind(onDragEnd, .{})} ondragover={hooks.bind(onDragOver, .{})} ondragleave={hooks.bind(onDragLeave, .{})} ondrop={hooks.bind(onDrop, .{})}>Handle non-bubbling events</li>
                 </ul>
-                <output id="web-dropped"></output>
+                <output id="web-dropped" class="example-status">Drag an item to reorder.</output>
             </section>
 
-            <section>
+            <section class="example-card">
                 <h2>requestAnimationFrame</h2>
-                <div class="example-actions">
+                <div class="example-fields">
                     <button id="web-frames" onclick={hooks.bind(onFrames, .{})}>Count 10 frames</button>
                 </div>
-                <output id="web-frame-count"></output>
+                <output id="web-frame-count" class="example-status"></output>
             </section>
 
-            <section>
+            <section class="example-card">
                 <h2>Non-bubbling events</h2>
-                <p id="web-hover" onmouseenter={hooks.bind(onEnter, .{})}>Hover me</p>
-                <output id="web-hovered"></output>
+                <p id="web-hover" class="web-hover" onmouseenter={hooks.bind(onEnter, .{})}>Hover me</p>
+                <output id="web-hovered" class="example-status"></output>
             </section>
         </div>
     );
@@ -74,20 +77,77 @@ fn onDraw(_: *zx.client.Event) void {
     c2d.fillRect(110, 10, 80, 80);
 }
 
+fn sortItem(from: web.EventTarget) ?web.Element {
+    const el = from.as(web.Element);
+    if (el.closest(".web-sort-item")) |item| return item;
+    return null;
+}
+
+fn clearDropTargets() void {
+    const doc = web.document();
+    defer doc.deinit();
+    const list = doc.getElementById("web-sort-list") orelse return;
+    defer list.deinit();
+    var child = list.as(web.Element).firstElementChild();
+    while (child) |node| {
+        defer node.deinit();
+        const tokens = node.classList();
+        defer tokens.deinit();
+        tokens.remove(.{"is-dragging"});
+        tokens.remove(.{"is-drop-target"});
+        child = node.nextElementSibling();
+    }
+}
+
 fn onDragStart(ctx: *zx.client.Event) void {
     const ev = ctx.native(web.DragEvent);
     const dt = ev.dataTransfer() orelse return;
     defer dt.deinit();
     const target = ev.target() orelse return;
     defer target.deinit();
-    const id = target.as(web.Element).id(zx.allocator) catch return;
+    const item = sortItem(target) orelse return;
+    defer item.deinit();
+
+    const id = item.id(zx.allocator) catch return;
     defer zx.allocator.free(id);
     dt.setData("text/plain", id);
+    dt.setEffectAllowed("move");
+
+    const tokens = item.classList();
+    defer tokens.deinit();
+    tokens.add(.{"is-dragging"});
+}
+
+fn onDragEnd(_: *zx.client.Event) void {
+    clearDropTargets();
 }
 
 fn onDragOver(ctx: *zx.client.Event) void {
-    // Allows dropping here.
     ctx.preventDefault();
+    const ev = ctx.native(web.DragEvent);
+    if (ev.dataTransfer()) |dt| {
+        defer dt.deinit();
+        dt.setDropEffect("move");
+    }
+    const target = ev.target() orelse return;
+    defer target.deinit();
+    const item = sortItem(target) orelse return;
+    defer item.deinit();
+
+    const tokens = item.classList();
+    defer tokens.deinit();
+    if (!tokens.contains("is-dragging")) tokens.add(.{"is-drop-target"});
+}
+
+fn onDragLeave(ctx: *zx.client.Event) void {
+    const ev = ctx.native(web.DragEvent);
+    const target = ev.target() orelse return;
+    defer target.deinit();
+    const item = sortItem(target) orelse return;
+    defer item.deinit();
+    const tokens = item.classList();
+    defer tokens.deinit();
+    tokens.remove(.{"is-drop-target"});
 }
 
 fn onDrop(ctx: *zx.client.Event) void {
@@ -95,16 +155,32 @@ fn onDrop(ctx: *zx.client.Event) void {
     const ev = ctx.native(web.DragEvent);
     const dt = ev.dataTransfer() orelse return;
     defer dt.deinit();
-    const from = dt.getData(zx.allocator, "text/plain") catch return;
-    defer zx.allocator.free(from);
+    const from_id = dt.getData(zx.allocator, "text/plain") catch return;
+    defer zx.allocator.free(from_id);
+
     const target = ev.target() orelse return;
     defer target.deinit();
-    const to = target.as(web.Element).id(zx.allocator) catch return;
-    defer zx.allocator.free(to);
+    const to_item = sortItem(target) orelse return;
+    defer to_item.deinit();
 
-    const msg = zx.allocator.print("Dropped {s} on {s}", .{ from, to }) catch return;
-    defer zx.allocator.free(msg);
-    setText("web-dropped", msg);
+    const doc = web.document();
+    defer doc.deinit();
+    const from_el = doc.getElementById(from_id) orelse return;
+    defer from_el.deinit();
+
+    if (@backingInt(from_el.h) != @backingInt(to_item.h)) {
+        const parent = to_item.parentElement() orelse return;
+        defer parent.deinit();
+        _ = parent.insertBefore(from_el, to_item);
+
+        const to_id = to_item.id(zx.allocator) catch return;
+        defer zx.allocator.free(to_id);
+        const msg = zx.allocator.print("Moved {s} before {s}", .{ from_id, to_id }) catch return;
+        defer zx.allocator.free(msg);
+        setText("web-dropped", msg);
+    }
+
+    clearDropTargets();
 }
 
 var frames: u32 = 0;

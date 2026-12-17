@@ -1,35 +1,29 @@
-pub fn Page(page: zx.Page, _: void, state: AuthState) zx.Component {
-    const allocator = page.arena;
-    const auth = state;
+pub fn Page(page: zx.Page, _: void, auth: AuthState) zx.Component {
+    handleAction(page);
     const msg = page.request.query.get("msg");
 
-    // Handle login/logout POST actions
-    handleAction(page);
-
     return (
-        <main @{allocator} class="example-page">
-            <Header title="Auth">Log in with any name to open a protected page. Your session is kept in a cookie.</Header>
+        <main @allocator={page.arena} class="example-page">
+            <Header title="Auth">A proxy reads the session cookie before every request under <code>/examples/auth</code> and guards the protected page.</Header>
 
-            <p style="color: red">{msg}</p>
-
-            {if (auth.is_authenticated) (
-                <div>
-                    <p>Welcome, <strong>{auth.username}</strong>!</p>
+            <section>
+                {if (msg) |m| (<p class="example-status example-error" role="alert">{m}</p>)}
+                {if (auth.username) |name| (
                     <form method="post" action="/examples/auth">
+                        <p class="example-status">Signed in as <strong>{name}</strong>.</p>
                         <input type="submit" name="action" value="Logout" />
                     </form>
-                </div>
-            ) else (
-                <div>
-                    <p>You are not logged in.</p>
+                ) else (
                     <form method="post" action="/examples/auth">
-                        <label>Username: <input type="text" name="username" required /></label>
+                        <label>
+                            Username
+                            <input type="text" name="username" autocomplete="username" required />
+                        </label>
                         <input type="submit" name="action" value="Login" />
                     </form>
-                </div>
-            )}
-
-            <p>Try visiting <a href="/examples/auth/protected">the protected page</a></p>
+                )}
+                <p class="example-status">Next, open <a href="/examples/auth/protected">the protected page</a>.</p>
+            </section>
         </main>
     );
 }
@@ -37,24 +31,21 @@ pub fn Page(page: zx.Page, _: void, state: AuthState) zx.Component {
 fn handleAction(page: zx.Page) void {
     if (page.request.method != .POST) return;
 
-    const fd = page.request.form();
-    const action = fd.get("action") orelse return;
+    const form = page.request.form();
+    const action = form.get("action") orelse return;
 
     if (std.mem.eql(u8, action, "Login")) {
-        const username = fd.get("username") orelse return;
-        if (username.len > 0) {
-            page.response.cookies.set("session", username, .{
-                .path = "/",
-                .max_age = .fromSeconds(60 * 60),
-            });
-        }
+        const username = std.mem.trim(u8, form.get("username") orelse "", " ");
+        if (username.len > 0) page.response.cookies.set("session", username, .{
+            .path = "/",
+            .max_age = .fromSeconds(60 * 60),
+        });
     } else if (std.mem.eql(u8, action, "Logout")) {
         page.response.cookies.delete("session", .{ .path = "/" });
     }
 
-    // Redirect back to GET to avoid form resubmission
-    page.response.headers.set("Location", "/examples/auth");
-    page.response.setStatus(.found);
+    // Redirect so a reload doesn't resubmit the form.
+    page.response.redirect("/examples/auth", .found);
 }
 
 const AuthState = @import("proxy.zig").AuthState;

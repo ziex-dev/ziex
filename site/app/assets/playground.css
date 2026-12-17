@@ -144,7 +144,7 @@ body {
 .pg-nav-btn:hover {
     border-color: var(--zx-primary);
     color: var(--zx-primary);
-    background: rgba(0, 217, 255, 0.06);
+    background: rgba(74, 222, 128, 0.06);
 }
 
 .pg-nav-btn--primary {
@@ -156,7 +156,7 @@ body {
 .pg-nav-btn--primary:hover {
     background: var(--zx-primary-dark);
     border-color: var(--zx-primary-dark);
-    box-shadow: 0 4px 12px rgba(0, 217, 255, 0.3);
+    box-shadow: 0 4px 12px rgba(74, 222, 128, 0.3);
 }
 
 /* Run button loading / disabled state */
@@ -320,7 +320,7 @@ body {
 
 .pg-tab-add:hover {
     color: var(--zx-primary);
-    background: rgba(0, 217, 255, 0.06);
+    background: rgba(74, 222, 128, 0.06);
 }
 
 .pg-code {
@@ -378,7 +378,7 @@ body {
 
 .pg-template-select:hover,
 .pg-template-select:focus {
-    border-color: rgba(0, 217, 255, 0.35);
+    border-color: rgba(74, 222, 128, 0.35);
     outline: none;
 }
 
@@ -404,7 +404,7 @@ body {
 
 .pg-editor-status-btn:hover:not(:disabled) {
     color: var(--zx-primary);
-    background: rgba(0, 217, 255, 0.08);
+    background: rgba(74, 222, 128, 0.08);
 }
 
 .pg-editor-status-btn:disabled {
@@ -414,7 +414,7 @@ body {
 
 .pg-editor-status-btn.is-active {
     color: var(--zx-primary);
-    background: rgba(0, 217, 255, 0.12);
+    background: rgba(74, 222, 128, 0.12);
 }
 
 /* Settings: opens above the editor's status bar, like the output panel but fixed height. */
@@ -491,7 +491,7 @@ body {
 
 .pg-settings-select:hover,
 .pg-settings-select:focus {
-    border-color: rgba(0, 217, 255, 0.35);
+    border-color: rgba(74, 222, 128, 0.35);
     outline: none;
 }
 
@@ -557,8 +557,8 @@ body {
 }
 
 .pg-settings-row input[type="checkbox"]:checked {
-    border-color: var(--zx-primary, #00d9ff);
-    background: var(--zx-primary, #00d9ff);
+    border-color: var(--zx-primary, #4ade80);
+    background: var(--zx-primary, #4ade80);
 }
 
 .pg-settings-row input[type="checkbox"]:checked::before {
@@ -566,7 +566,7 @@ body {
 }
 
 .pg-settings-row input[type="checkbox"]:focus-visible {
-    outline: 1px solid var(--zx-primary, #00d9ff);
+    outline: 1px solid var(--zx-primary, #4ade80);
     outline-offset: 2px;
 }
 
@@ -606,6 +606,8 @@ body {
 .pg-splitter {
     width: 5px;
     cursor: col-resize;
+    /* Touch drags resize instead of scrolling the page. */
+    touch-action: none;
     background: var(--zx-border);
     position: relative;
     flex-shrink: 0;
@@ -818,6 +820,7 @@ body {
 
 /* Same height as the editor's status bar. */
 .pg-terminal-header {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -826,6 +829,22 @@ body {
     background: rgba(16, 18, 23, 0.95);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     flex-shrink: 0;
+}
+
+/* Ziggy walking the bar (components/studio/ziggy.zig), between the tabs and the buttons:
+   clicks pass through but on Ziggy. */
+.pg-bar-ziggy {
+    position: relative;
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    margin: 0 12px;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.pg-bar-ziggy .studio-ziggy {
+    pointer-events: auto;
 }
 
 .pg-terminal-title {
@@ -1155,15 +1174,15 @@ body {
 
 .cm-editor .cm-selectionBackground,
 .cm-editor.cm-focused .cm-selectionBackground {
-    background: rgba(0, 217, 255, 0.18) !important;
+    background: rgba(74, 222, 128, 0.18) !important;
 }
 
 .cm-editor .cm-content ::selection {
-    background: rgba(0, 217, 255, 0.18);
+    background: rgba(74, 222, 128, 0.18);
 }
 
 .cm-editor .cm-line ::selection {
-    background: rgba(0, 217, 255, 0.18);
+    background: rgba(74, 222, 128, 0.18);
 }
 
 .cm-editor .cm-gutters {
@@ -1213,8 +1232,10 @@ body {
     --code-text-color: #eeffff;
 }
 
-.st-comment {
-    color: #7a9aa8;
+/* Also over the HTML highlighting of commented-out markup (`// <p>...</p>`). */
+.st-comment,
+.st-comment * {
+    color: #7a9aa8 !important;
     font-style: italic;
 }
 
@@ -1348,14 +1369,14 @@ body {
 }
 
 .pg-browser-url:focus-within {
-    border-color: rgba(0, 217, 255, 0.4);
+    border-color: rgba(74, 222, 128, 0.4);
 }
 
 .pg-browser-url-lock {
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
-    background: rgba(0, 217, 255, 0.55);
+    background: rgba(74, 222, 128, 0.55);
     flex-shrink: 0;
 }
 
@@ -1526,3 +1547,196 @@ body {
 .pg-terminal-body .ansi-35, .pg-terminal-body .ansi-95 { color: #d2a8ff; }
 .pg-terminal-body .ansi-36, .pg-terminal-body .ansi-96 { color: #56d4dd; }
 .pg-terminal-body .ansi-90 { color: rgba(255, 255, 255, 0.45); }
+
+/* Presentation mode */
+.pg-settings-row--sub {
+    padding-left: 1.75rem;
+}
+
+.pg-terminal-split {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+
+.pg-terminal-split > .pg-terminal-body {
+    min-width: 0;
+}
+
+.pg-terminal-camera {
+    flex-shrink: 0;
+    min-width: 120px;
+    max-width: calc(100% - 120px);
+    background: #000;
+    overflow: hidden;
+}
+
+.pg-vsplitter {
+    width: 5px;
+    cursor: col-resize;
+    background: var(--zx-border);
+    flex-shrink: 0;
+    touch-action: none;
+    transition: background 0.15s ease;
+}
+
+.pg-vsplitter:hover {
+    background: var(--zx-primary);
+}
+
+.pg-camera-pane {
+    flex-shrink: 0;
+    min-width: 160px;
+    background: #000;
+    overflow: hidden;
+}
+
+@media (max-width: 768px) {
+    .pg-camera-pane {
+        width: 100% !important;
+        height: 200px;
+    }
+
+    .pg-camera-splitter {
+        display: none;
+    }
+}
+
+.pg-settings-group {
+    display: contents;
+}
+
+/* The playground fitted to the recording's shape, centered on black. */
+.pg-ide-root.is-framed {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    margin: auto;
+    width: min(100vw, calc(100vh * var(--frame-w) / var(--frame-h)));
+    height: min(100vh, calc(100vw * var(--frame-h) / var(--frame-w)));
+    overflow: hidden;
+    background: var(--zx-code-bg);
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25), 0 0 0 100vmax #000;
+}
+
+.pg-record-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 20px;
+    padding: 0 0.45rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.6);
+    font: inherit;
+    font-size: 0.65rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.pg-record-btn:hover:not(:disabled) {
+    color: #fff;
+    border-color: rgba(255, 90, 90, 0.5);
+}
+
+.pg-record-btn:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.pg-record-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff5a5a;
+}
+
+.pg-record-btn.is-recording {
+    color: #fff;
+    border-color: rgba(255, 90, 90, 0.6);
+    background: rgba(255, 90, 90, 0.12);
+}
+
+.pg-tab-camera {
+    flex: 1;
+    min-width: 0;
+    background: #000;
+}
+
+.pg-browser-run {
+    color: #7ee787;
+}
+
+.pg-record-btn.is-presenting {
+    color: #3fb950;
+    border-color: rgba(63, 185, 80, 0.6);
+    background: rgba(63, 185, 80, 0.12);
+}
+
+.pg-record-btn.is-presenting.is-recording {
+    color: #fff;
+}
+
+/* One share control, like a meeting app's: the main action and a menu for the rest. */
+.pg-share {
+    position: relative;
+    display: inline-flex;
+}
+
+.pg-share .pg-record-btn {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.pg-share-more {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 0.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-left: none;
+    border-radius: 0 4px 4px 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.6);
+    cursor: pointer;
+}
+
+.pg-share-more:hover,
+.pg-share-more[aria-expanded="true"] {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.pg-share-list {
+    left: auto;
+    right: 0;
+}
+
+.pg-share-list .pg-template-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+}
+
+.pg-share-list .pg-template-option[aria-checked="true"] {
+    color: var(--zx-primary);
+}
+
+.pg-share-list kbd {
+    font: inherit;
+    font-size: 0.6rem;
+    padding: 0 0.3rem;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.pg-share-sep {
+    height: 1px;
+    margin: 0.25rem 0.2rem;
+    background: rgba(255, 255, 255, 0.08);
+}

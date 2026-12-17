@@ -37,7 +37,60 @@ pub const Settings = struct {
     run_on_save: bool = false,
     persist: bool = true,
     show_zig: bool = false,
+    presentation: bool = false,
+    hide_nav: bool = true,
+    camera: bool = false,
+    // A camera's `deviceId`; empty for the browser's default.
+    camera_device: []const u8 = "",
+    camera_width: u32 = 360,
+    camera_layout: CameraLayout = .terminal,
+    camera_pane_width: u32 = 320,
+    camera_shape: CameraShape = .rounded,
+    ziggy: ZiggyPlace = .off,
+    bar_ziggy: bool = true,
+    frame: Frame = .free,
+    record_mic: bool = true,
+    auto_zoom: AutoZoom = .off,
+    zoom_smoothness: ZoomSmoothness = .smooth,
+    zoom_follow: ZoomFollow = .balanced,
+    // Seconds without input before the camera fills the frame; 0 never.
+    talk_after_s: u32 = 0,
+    talk_shape: TalkShape = .square,
+    camera_float: CameraFloat = .zoomed,
+    float_corner: FloatCorner = .br,
+    float_size: FloatSize = .medium,
+    float_shape: FloatShape = .same,
+    output_quality: OutputQuality = .qhd,
 };
+
+// Where the camera shows: beside the output, in a tab next to it, or in a pane of its own.
+pub const CameraLayout = enum { terminal, tab, pane };
+
+pub const CameraShape = enum { square, rounded, round, circle };
+
+// Ziggy walks on the camera's top edge or along its bottom.
+pub const ZiggyPlace = enum { off, top, bottom };
+
+// How far recordings zoom in on what you're doing.
+pub const AutoZoom = enum { off, low, high };
+
+pub const ZoomSmoothness = enum { snappy, smooth, cinematic };
+pub const ZoomFollow = enum { close, balanced, loose };
+
+// In recordings and presenting, the camera as a bubble in a corner.
+pub const CameraFloat = enum { off, zoomed, always };
+pub const FloatCorner = enum { br, bl, tr, tl };
+pub const FloatSize = enum { small, medium, large };
+// `same` keeps the camera's own shape.
+pub const FloatShape = enum { same, square, rounded, round, circle };
+// The talking view: full frame, or inset with rounded corners. A circle can't fill a frame.
+pub const TalkShape = enum { square, rounded, round };
+
+// Recording and presenting resolution: 1080p, 1440p or 4K.
+pub const OutputQuality = enum { hd, qhd, uhd };
+
+// The recording's shape.
+pub const Frame = enum { free, landscape, portrait, square, classic };
 
 pub const Session = struct {
     active: []const u8 = "",

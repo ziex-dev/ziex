@@ -8,13 +8,13 @@ const Kv = @import("Kv.zig");
 
 const Allocator = std.mem.Allocator;
 
-pub const cachez = @import("Cache/Mem/cache.zig");
+pub const Mem = @import("Cache/Mem/cache.zig");
 
 backend: Kv = Kv.failing,
 namespace: []const u8 = "default",
 allocator: std.mem.Allocator,
 io: std.Io,
-memory: ?*cachez.Cache(CacheEntry) = null,
+memory: ?*Mem.Cache(Entry) = null,
 
 pub const PutOptions = Kv.PutOptions;
 
@@ -29,10 +29,10 @@ pub const Config = struct {
     shrink_ratio: f32 = 0.2,
 };
 
-const CacheEntry = struct {
+const Entry = struct {
     bytes: []u8,
 
-    pub fn removedFromCache(self: CacheEntry, allocator: std.mem.Allocator) void {
+    pub fn removedFromCache(self: Entry, allocator: std.mem.Allocator) void {
         allocator.free(self.bytes);
     }
 };
@@ -43,16 +43,16 @@ const StoredEntry = struct {
 };
 
 pub fn init(allocator: Allocator, io: std.Io, kv: Kv, config: Config) !Cache {
-    const cachez_config = cachez.Config{
+    const mem_config = Mem.Config{
         .max_size = config.max_size,
         .segment_count = config.segment_count,
         .gets_per_promote = config.gets_per_promote,
         .shrink_ratio = config.shrink_ratio,
     };
 
-    const memory = try allocator.create(cachez.Cache(CacheEntry));
+    const memory = try allocator.create(Mem.Cache(Entry));
     errdefer allocator.destroy(memory);
-    memory.* = try cachez.Cache(CacheEntry).init(io, allocator, cachez_config);
+    memory.* = try Mem.Cache(Entry).init(io, allocator, mem_config);
 
     return .{
         .backend = kv,
@@ -294,11 +294,11 @@ fn putMemoryEntryLocked(self: Cache, scoped_key: []const u8, value: []const u8, 
     errdefer memory.allocator.free(value_copy);
 
     try memory.put(scoped_key, .{ .bytes = value_copy }, .{
-        .ttl = cachezSafeTtl(io, ttl_seconds),
+        .ttl = memSafeTtl(io, ttl_seconds),
     });
 }
 
-fn cachezSafeTtl(io: std.Io, ttl_seconds: ?u32) u32 {
+fn memSafeTtl(io: std.Io, ttl_seconds: ?u32) u32 {
     const current_now = now(io);
     const max_u32 = std.math.maxInt(u32);
     if (current_now >= max_u32) return 0;

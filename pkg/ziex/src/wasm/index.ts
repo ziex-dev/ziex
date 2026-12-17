@@ -492,7 +492,6 @@ function loadWebGlue(wasmUrl: string): Promise<void> {
     const glue = new URL(wasmUrl, location.href);
     if (!glue.pathname.endsWith(".wasm")) return Promise.resolve();
     glue.pathname = glue.pathname.replace(/\.wasm$/, ".web.js");
-    if (typeof __DEV__ !== "undefined" && __DEV__) glue.searchParams.set("t", String(Date.now()));
     return import(/* @vite-ignore */ glue.href).then(
         () => {},
         (error) => console.error(`ziex: failed to load browser bindings from ${glue.href}`, error),
@@ -522,7 +521,7 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
         activeRuntime = null;
     }
 
-    const url = options.url ?? (document.getElementById("__$wasmlink") as HTMLLinkElement | null)?.href;
+    const url = options.url ?? (document.getElementById("__$app-wasm") as HTMLLinkElement | null)?.href;
     if (!url) throw new Error("WASM URL is not set");
     const bridgeRef: [ZxBridge | null] = [null];
     let wasmMemory: WebAssembly.Memory | null = null;

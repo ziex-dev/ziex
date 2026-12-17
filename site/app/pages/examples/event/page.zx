@@ -1,133 +1,75 @@
-// Demonstrates and exercises `zx.client.Event.as(T)` across every case the
-// debug-build type assertion guards:
-//
-//   1. Correct match    - as(PointerEvent) in a click handler          → reads data
-//   2. Correct match    - as(KeyboardEvent) in a keydown handler       → reads data
-//   3. Correct match    - as(InputEvent) in an input handler           → reads data
-//   4. Correct match    - as(SubmitEvent) in a submit handler          → reads data
-//   5. Catch-all        - as(Event) in any handler                     → never asserts
-//   6. Deliberate mismatch - as(KeyboardEvent) in a click handler      → debug panic
-//
-// Open the browser console and interact with each control to watch the typed
-// fields print. In a debug build, clicking "Trigger type mismatch" panics with
-// a descriptive message - that's the guard working.
-
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="Events">Read typed data from clicks, key presses, input and form submits. Open the browser console to see each event.</Header>
+            <Header title="Events">Handlers declare the event type they expect and read its fields as a typed struct.</Header>
             <EventDemo @client />
         </main>
     );
 }
 
 pub fn EventDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
-    return (
-        <div @{allocator}>
-            <section>
-                <p>1. PointerEvent (click)</p>
-                <button onclick={hooks.bind(onClick, .{})}>Click me</button>
-            </section>
+    const log = hooks.state([]const u8, "Click, type or submit to see the events here.");
 
-            <section>
-                <p>2. KeyboardEvent (keydown) + 3. InputEvent (input)</p>
+    return (
+        <section @{allocator}>
+            <h2>Try it</h2>
+            <p>Each control fires a different typed event into the log.</p>
+            <form onsubmit={hooks.bind(onSubmit, .{log})}>
+                <button type="button" onclick={hooks.bind(onClick, .{log})}>Click me</button>
                 <input
                     type="text"
                     placeholder="Type here"
-                    onkeydown={hooks.bind(onKeyDown, .{})}
-                    oninput={hooks.bind(onInput, .{})}
+                    onkeydown={hooks.bind(onKeyDown, .{log})}
+                    oninput={hooks.bind(onInput, .{log})}
                 />
-            </section>
-
-            <section>
-                <p>4. SubmitEvent (submit)</p>
-                <form onsubmit={hooks.bind(onSubmit, .{})}>
-                    <button type="submit">Submit form</button>
-                </form>
-            </section>
-
-            <section>
-                <p>5. Catch-all Event (any type is valid)</p>
-                <button onclick={hooks.bind(onAnyEvent, .{})}>Read as generic Event</button>
-            </section>
-
-            <section>
-                <p>6. Deliberate mismatch (debug build panics)</p>
-                <button onclick={hooks.bind(onMismatch, .{})}>Trigger type mismatch</button>
-            </section>
-        </div>
+                <button type="submit">Submit form</button>
+            </form>
+            <pre class="example-log">{log}</pre>
+        </section>
     );
 }
 
-// 1. Correct: click events are backed by PointerEvent (a superset of MouseEvent).
-fn onClick(ctx: *zx.client.Event) void {
-    const e = ctx.as(zx.event.Pointer, zx.allocator);
-    std.log.info("PointerEvent: kind={f} at ({d},{d}) button={d} pointerType={s} on <{s}>", .{
-        ctx.kind(),
-        e.client_x,
-        e.client_y,
-        e.button,
-        e.pointer_type,
-        if (e.target) |t| t.tag_name else "unknown",
-    });
+fn onClick(e: zx.client.Event.Pointer, log: *zx.State([]const u8)) void {
+    write(log, "click    {s} at ({d}, {d}), button {d}", .{ e.dom.pointer_type, e.dom.client_x, e.dom.client_y, e.dom.button });
 }
 
-// 2. Correct: keydown events are backed by KeyboardEvent.
-fn onKeyDown(ctx: *zx.client.Event) void {
-    const e = ctx.as(zx.event.Keyboard, zx.allocator);
-    std.log.info("KeyboardEvent: key={s} code={s} ctrl={any} shift={any} repeat={any}", .{
-        e.key,
-        e.code,
-        e.ctrl_key,
-        e.shift_key,
-        e.repeat,
-    });
+fn onKeyDown(e: zx.client.Event.Keyboard, log: *zx.State([]const u8)) void {
+    write(log, "keydown  key \"{s}\", code {s}, shift {}, ctrl {}", .{ e.dom.key, e.dom.code, e.dom.shift_key, e.dom.ctrl_key });
 }
 
-// 3. Correct: input events are backed by InputEvent.
-fn onInput(ctx: *zx.client.Event) void {
-    const e = ctx.as(zx.event.Input, zx.allocator);
-    std.log.info("InputEvent: kind={f} inputType={s} data={s} value={s}", .{
-        ctx.kind(),
-        e.input_type,
-        e.data orelse "",
-        ctx.value() orelse "",
-    });
+fn onInput(e: zx.client.Event.Input, log: *zx.State([]const u8)) void {
+    write(log, "input    {s}, data \"{s}\"", .{ e.dom.input_type, e.dom.data orelse "" });
 }
 
-// 4. Correct: submit events are backed by SubmitEvent.
-fn onSubmit(ctx: *zx.client.Event) void {
-    ctx.preventDefault();
-    const e = ctx.as(zx.event.Submit, zx.allocator);
-    std.log.info("SubmitEvent: kind={f} bubbles={any} cancelable={any}", .{
-        ctx.kind(),
-        e.bubbles,
-        e.cancelable,
-    });
+fn onSubmit(e: *zx.client.Event, log: *zx.State([]const u8)) void {
+    e.preventDefault();
+    const submit = e.as(zx.event.Submit, zx.allocator);
+    write(log, "submit   cancelable {}, trusted {}", .{ submit.cancelable, submit.is_trusted });
 }
 
-// 5. Catch-all: `Event` is valid for every event type, so the guard is skipped.
-fn onAnyEvent(ctx: *zx.client.Event) void {
-    const e = ctx.as(zx.event.Base, zx.allocator);
-    std.log.info("Event (catch-all): kind={f} bubbles={any} isTrusted={any}", .{
-        ctx.kind(),
-        e.bubbles,
-        e.is_trusted,
-    });
-}
+// The newest lines, kept in fixed buffers; the state alternates between two outputs.
+const max_lines = 8;
+var lines: [max_lines][128]u8 = undefined;
+var lens: [max_lines]usize = @splat(0);
+var total: usize = 0;
+var out: [2][max_lines * 129]u8 = undefined;
+var flip: u1 = 0;
 
-// 6. Mismatch: a click is NOT a KeyboardEvent. In a debug build the assertion
-// in `as()` panics with a message naming the requested vs. actual type. This is
-// the bug the guard exists to catch.
-fn onMismatch(ctx: *zx.client.Event) void {
-    std.log.info("About to request KeyboardEvent for a click - expect a debug panic.", .{});
-    const e = ctx.as(zx.event.Keyboard, zx.allocator);
-    std.log.info("Unreachable in debug builds: {s}", .{e.key});
-}
+fn write(log: *zx.State([]const u8), comptime fmt: []const u8, args: anytype) void {
+    const slot = total % max_lines;
+    lens[slot] = if (std.fmt.bufPrint(&lines[slot], fmt, args)) |line| line.len else |_| lines[slot].len;
+    total += 1;
 
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};
+    flip +%= 1;
+    var w: std.Io.Writer = .fixed(&out[flip]);
+    var i = total;
+    while (i > total -| max_lines) : (i -= 1) {
+        const s = (i - 1) % max_lines;
+        w.writeAll(lines[s][0..lens[s]]) catch break;
+        w.writeByte('\n') catch break;
+    }
+    log.set(w.buffered());
+}
 
 const zx = @import("zx");
 const std = @import("std");

@@ -1,61 +1,69 @@
 pub fn Page(page: zx.Page) zx.Component {
-    const allocator = page.arena;
     const form = page.request.form();
-
     const name = form.get("name");
     const picture = form.part("picture");
-    const pic_file = if (picture) |pd| pd.filename else null;
-    const pic_too_large = if (picture) |pd| pd.data.len > max_file_bytes else false;
-    const pic_src = if (pic_too_large) null else formatImageSrc(page);
+    const too_large = if (picture) |p| p.data.len > max_bytes else false;
+    const preview = if (picture) |p| (if (too_large) null else dataUrl(page.arena, p.filename orelse "", p.data)) else null;
 
     return (
-        <main @{allocator} class="example-page">
-            <Header title="File Upload">Send a name and an image to the server and see them shown back. Images up to 1 MB.</Header>
-            <p>{name}</p>
-            <p>{pic_file}</p>
+        <main @allocator={page.arena} class="example-page">
+            <Header title="File Upload">A multipart form posted to the page itself. The server reads the fields and shows the image back. Up to 1 MB.</Header>
 
-            {if (pic_too_large) (<p>File too large. Max size is 1 MB.</p>)}
-            {if (pic_src) |src| (<img src={src} height={100} width={100} />)}
-            <form method="post" enctype="multipart/form-data">
-                <input type="text" name="name" />
-                <input type="file" name="picture" />
-                <button type="submit">Submit</button>
-            </form>
+            <section>
+                <form method="post" enctype="multipart/form-data">
+                    <label>
+                        Name
+                        <input type="text" name="name" required />
+                    </label>
+                    <label>
+                        Image
+                        <input type="file" name="picture" accept="image/*" required />
+                    </label>
+                    <button type="submit">Submit</button>
+                </form>
+            </section>
+
+            {if (picture) |p| (
+                <section>
+                    <h2>Received</h2>
+                    {if (name) |n| (<p class="example-status">Name: <strong>{n}</strong></p>)}
+                    <p class="example-status">File: <strong>{p.filename orelse "unnamed"}</strong> ({p.data.len} bytes)</p>
+                    {if (too_large) (<p class="example-status example-error">File too large. The limit is 1 MB.</p>)}
+                    {if (preview) |src| (<img src={src} alt="Uploaded image" width={120} height={120} class="example-preview" />)}
+                </section>
+            )}
         </main>
     );
 }
 
-fn formatImageSrc(page: zx.Page) ?[]const u8 {
-    const picture = page.request.form().part("picture");
-    const pic_data = if (picture) |p| p.data else null;
-    const pic_file = if (picture) |p| p.filename else null;
+fn dataUrl(arena: zx.Allocator, filename: []const u8, data: []const u8) ?[]const u8 {
+    const ext = std.Io.Dir.path.extension(filename);
+    const mime = for (mime_types) |m| {
+        if (std.ascii.eqlIgnoreCase(ext, m[0])) break m[1];
+    } else "image/png";
 
-    const pic_src = if (pic_data) |pd| b: {
-        if (pd.len > max_file_bytes) break :b null;
-        const mime = if (pic_file) |f| m: {
-            if (std.ascii.eqlIgnoreCase(std.Io.Dir.path.extension(f), ".jpg") or std.ascii.eqlIgnoreCase(std.Io.Dir.path.extension(f), ".jpeg")) break :m "image/jpeg";
-            if (std.ascii.eqlIgnoreCase(std.Io.Dir.path.extension(f), ".gif")) break :m "image/gif";
-            if (std.ascii.eqlIgnoreCase(std.Io.Dir.path.extension(f), ".webp")) break :m "image/webp";
-            if (std.ascii.eqlIgnoreCase(std.Io.Dir.path.extension(f), ".svg")) break :m "image/svg+xml";
-            break :m "image/png";
-        } else "image/png";
-
-        const prefix = page.arena.print("data:{s};base64,", .{mime}) catch break :b null;
-        const encoded_len = std.base64.standard.Encoder.calcSize(pd.len);
-        const out = page.arena.alloc(u8, prefix.len + encoded_len) catch break :b null;
-        @memcpy(out[0..prefix.len], prefix);
-        _ = std.base64.standard.Encoder.encode(out[prefix.len..], pd);
-        break :b out;
-    } else null;
-
-    return pic_src;
+    const enc = std.base64.standard.Encoder;
+    const prefix = arena.print("data:{s};base64,", .{mime}) catch return null;
+    const out = arena.alloc(u8, prefix.len + enc.calcSize(data.len)) catch return null;
+    @memcpy(out[0..prefix.len], prefix);
+    _ = enc.encode(out[prefix.len..], data);
+    return out;
 }
+
+const mime_types = [_][2][]const u8{
+    .{ ".jpg", "image/jpeg" },
+    .{ ".jpeg", "image/jpeg" },
+    .{ ".gif", "image/gif" },
+    .{ ".webp", "image/webp" },
+    .{ ".svg", "image/svg+xml" },
+};
+
+// Leaves room for the rest of the multipart body under the 1 MB request limit.
+const max_bytes: usize = 1_048_576 - 10 * 1024;
 
 pub const options = zx.Page.Options{
     .methods = &.{ .GET, .POST },
 };
-
-const max_file_bytes: usize = 1_048_576 - (1024 * 10);
 
 const zx = @import("zx");
 const std = @import("std");

@@ -265,6 +265,7 @@ fn pruneStaleOutdir(
         switch (entry.kind) {
             .file => {
                 if (std.mem.eql(u8, entry.path, "app.zig") or std.mem.eql(u8, entry.path, tree_fingerprint_name)) continue;
+                if (std.mem.startsWith(u8, entry.path, WorkerName.app_prefix)) continue;
 
                 if (std.mem.endsWith(u8, entry.path, ".zxcache")) {
                     const zig_rel = entry.path[0 .. entry.path.len - ".zxcache".len];
@@ -1383,7 +1384,19 @@ fn writeWorkers(io: std.Io, allocator: std.mem.Allocator, writer: *std.Io.Writer
     try writer.writeAll("pub const workers = struct {\n");
     for (rels.items) |rel| {
         var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
-        try writer.print("    pub const @\"{s}\" = @import(\"{s}\");\n", .{ WorkerName.typeNameFromPath(&buf, rel), rel });
+        const type_name = WorkerName.typeNameFromPath(&buf, rel);
+        const decl = try allocator.print("    pub const @\"{s}\" = @import(\"{s}\");\n", .{ type_name, rel });
+        defer allocator.free(decl);
+        try writer.writeAll(decl);
+
+        var asset_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+        const file = try WorkerName.appFile(allocator, WorkerName.asset(&asset_buf, type_name));
+        defer allocator.free(file);
+        const path = try std.Io.Dir.path.join(allocator, &.{ output_dir, file });
+        defer allocator.free(path);
+        const src = try std.mem.concat(allocator, u8, &.{ "pub const workers = struct {\n", decl, "};\n" });
+        defer allocator.free(src);
+        try writeFile(io, path, src);
     }
     try writer.writeAll("};\n\n");
 }

@@ -431,7 +431,7 @@ const Upload = struct {
     upload_id: ?[]const u8 = null,
     etags: std.ArrayList([]const u8) = .empty,
 
-    const vtable: Bucket.Upload.UploadVTable = .{ .part = part, .finish = finish, .abort = abort };
+    const vtable: Bucket.Upload.VTable = .{ .part = part, .finish = finish, .abort = abort };
 
     fn from(u: *Bucket.Upload) *Upload {
         return @fieldParentPtr("upload", u);

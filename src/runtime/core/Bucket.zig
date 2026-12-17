@@ -189,12 +189,12 @@ pub const Reader = struct {
 // frees the upload. `writer.flush` is a no-op.
 pub const Upload = struct {
     writer: std.Io.Writer,
-    vtable: *const UploadVTable,
+    vtable: *const Upload.VTable,
     arena: *std.heap.ArenaAllocator,
     // The first failure while writing; `finish` returns it.
     err: ?Error = null,
 
-    pub const UploadVTable = struct {
+    pub const VTable = struct {
         // A full buffer; the slice is reused after this returns.
         part: *const fn (u: *Upload, bytes: []const u8) Error!void,
         // Whatever is left buffered, possibly empty.
@@ -202,7 +202,7 @@ pub const Upload = struct {
         abort: *const fn (u: *Upload) void,
     };
 
-    pub fn init(buffer: []u8, vtable: *const UploadVTable, arena: *std.heap.ArenaAllocator) Upload {
+    pub fn init(buffer: []u8, vtable: *const Upload.VTable, arena: *std.heap.ArenaAllocator) Upload {
         return .{
             .writer = .{ .vtable = &.{ .drain = drain, .flush = noFlush }, .buffer = buffer },
             .vtable = vtable,

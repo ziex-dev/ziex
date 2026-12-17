@@ -9,11 +9,8 @@
 ///   <blank line>
 ///   [error: the following command failed ...]   (on failure)
 ///
-/// The "success" vs "cached" suffix in the tree is the ground truth for whether
-/// an install step actually produced new output. We restart the running app iff
-/// the tree contains an `install server <name> success` or
-/// `install client <name> success` line. Anything else (all cached, transitive
-/// failure, etc.) is a no-op.
+/// A cycle ends at the blank line after the summary tree; what changed is
+/// decided by the caller from the installed outputs, not from the tree.
 const Cli = @This();
 
 const std = @import("std");
@@ -25,7 +22,6 @@ const log = std.log.scoped(.builder_cli);
 const Event = Builder.Event;
 const Diagnostic = Builder.Diagnostic;
 const DiagKind = Builder.DiagKind;
-const StepStatus = Builder.StepStatus;
 const InitOptions = Builder.InitOptions;
 
 allocator: std.mem.Allocator,
@@ -125,7 +121,6 @@ fn cleanLineInPlace(raw: []u8) []const u8 {
 fn freeEvent(allocator: std.mem.Allocator, event: *Event) void {
     switch (event.*) {
         .errors => |*r| r.deinit(),
-        .assets_installed => |*a| a.deinit(),
         else => {},
     }
     _ = allocator;
@@ -136,16 +131,12 @@ pub const Progress = struct {
     os_tag: std.Target.Os.Tag,
     first_build_done: bool,
     first_cycle_done: bool,
-    previous_had_errors: bool,
 
     diagnostics: std.ArrayList(Diagnostic),
     pending_has_errors: bool,
     max_duration_ms: u64,
     in_summary_tree: bool,
-    server_status: ?StepStatus,
-    client_status: ?StepStatus,
-    user_assets_changed: bool,
-    pending_asset_paths: std.ArrayList([]const u8),
+    summary_failed: bool,
     skip_next_build_cmd: bool,
     /// `change_detected` was already emitted for the current cycle.
     cycle_announced: bool,
@@ -159,15 +150,11 @@ pub const Progress = struct {
             .os_tag = builtin.os.tag,
             .first_build_done = false,
             .first_cycle_done = false,
-            .previous_had_errors = false,
             .diagnostics = std.ArrayList(Diagnostic).empty,
             .pending_has_errors = false,
             .max_duration_ms = 0,
             .in_summary_tree = false,
-            .server_status = null,
-            .client_status = null,
-            .user_assets_changed = false,
-            .pending_asset_paths = std.ArrayList([]const u8).empty,
+            .summary_failed = false,
             .skip_next_build_cmd = false,
             .cycle_announced = false,
             .verbose_steps_seen = 0,
@@ -179,8 +166,6 @@ pub const Progress = struct {
         if (self.pending_event) |*event| freeEvent(self.allocator, event);
         freeDiagnostics(self.allocator, &self.diagnostics);
         self.diagnostics.deinit(self.allocator);
-        self.clearPendingAssets();
-        self.pending_asset_paths.deinit(self.allocator);
     }
 
     pub fn takePending(self: *Progress) ?Event {
@@ -214,16 +199,8 @@ pub const Progress = struct {
             if (line.len == 0) {
                 return self.finalizeCycle();
             }
-            self.parseTreeLine(line);
             accumulateDuration(line, &self.max_duration_ms);
             return null;
-        }
-
-        if (parseUserAssetInstall(line)) |asset| {
-            const web_path = self.allocator.print("/{s}", .{asset.web_path}) catch null;
-            if (web_path) |wp| {
-                self.pending_asset_paths.append(self.allocator, wp) catch self.allocator.free(wp);
-            }
         }
 
         accumulateDuration(line, &self.max_duration_ms);
@@ -251,6 +228,7 @@ pub const Progress = struct {
 
         if (std.mem.find(u8, line, "Build Summary:") != null) {
             self.in_summary_tree = true;
+            self.summary_failed = std.mem.find(u8, line, "failed") != null;
             return null;
         }
 
@@ -315,49 +293,9 @@ pub const Progress = struct {
             return self.flushPendingErrors();
         }
 
-        const had_failure = (self.server_status orelse .cached) == .failure or
-            (self.client_status orelse .cached) == .failure;
-        if (had_failure) {
-            self.previous_had_errors = true;
-            return null;
-        }
-
-        const restart = (self.server_status orelse .cached) == .success or
-            (self.client_status orelse .cached) == .success;
-
-        if (!self.first_build_done) {
-            self.first_build_done = true;
-            self.previous_had_errors = false;
-            return .{ .should_restart = self.max_duration_ms };
-        }
-
-        if (restart) {
-            const was_in_error = self.previous_had_errors;
-            self.previous_had_errors = false;
-            _ = was_in_error;
-            return .{ .should_restart = self.max_duration_ms };
-        }
-
-        if (self.user_assets_changed and self.pending_asset_paths.items.len > 0) {
-            const files = self.pending_asset_paths.toOwnedSlice(self.allocator) catch blk: {
-                self.clearPendingAssets();
-                break :blk &.{};
-            };
-            const duration = self.max_duration_ms;
-            if (self.previous_had_errors) self.previous_had_errors = false;
-            return .{ .assets_installed = .{
-                .allocator = self.allocator,
-                .files = files,
-                .build_duration_ms = duration,
-            } };
-        }
-
-        if (self.previous_had_errors) {
-            self.previous_had_errors = false;
-            return .resolved;
-        }
-
-        return .{ .build_complete_no_change = self.max_duration_ms };
+        if (self.summary_failed) return null;
+        self.first_build_done = true;
+        return .{ .built = self.max_duration_ms };
     }
 
     fn resetForNewCycle(self: *Progress) ?Event {
@@ -370,69 +308,8 @@ pub const Progress = struct {
         self.pending_has_errors = false;
         self.max_duration_ms = 0;
         self.in_summary_tree = false;
-        self.server_status = null;
-        self.client_status = null;
-        self.user_assets_changed = false;
-        self.clearPendingAssets();
+        self.summary_failed = false;
         return event;
-    }
-
-    fn parseTreeLine(self: *Progress, line: []const u8) void {
-        // Strip leading tree decoration (│├└─| +-) and any whitespace. Each
-        // platform/zig version draws the tree slightly differently:
-        //   0.16 macOS/Linux: "│  └─ install server ..."
-        //   0.16 windows:     "|  +- install server ..."
-        const content = stripTreePrefix(line);
-        if (content.len == 0) return;
-
-        // The summary may include ANSI dim codes for the install role even
-        // when colour is "off" - e.g. "install \x1b[2mserver\x1b[0m ziex_app
-        // success" or its escape-stripped variant "install [2mserver[0m ...".
-        var stack_buf: [512]u8 = undefined;
-        var heap_buf: ?[]u8 = null;
-        defer if (heap_buf) |h| self.allocator.free(h);
-        const mutable: []u8 = if (content.len <= stack_buf.len) blk: {
-            @memcpy(stack_buf[0..content.len], content);
-            break :blk stack_buf[0..content.len];
-        } else blk: {
-            heap_buf = self.allocator.dupe(u8, content) catch return;
-            break :blk heap_buf.?;
-        };
-        const cleaned = stripAnsiInPlace(mutable);
-
-        if (parseInstallStatus(cleaned, "server")) |status| {
-            self.server_status = mergeStatus(self.server_status, status);
-            return;
-        }
-        if (parseInstallStatus(cleaned, "client")) |status| {
-            self.client_status = mergeStatus(self.client_status, status);
-            return;
-        }
-
-        // Pre-0.16 trees: the role was inferred from the line below, where the
-        // leaf says `compile exe <name> Debug native` (server) vs
-        // `compile exe <name> Debug wasm32-freestanding-none` (client). To
-        // keep the new parser simple we also accept the wasm leaf as proof
-        // that the client step status applied to it.
-        if (parseCompileStatus(cleaned, "native")) |status| {
-            // A `compile exe <name> Debug native success` line in the OUTER
-            // install branch (without a sibling install client line) means
-            // server. We can't always disambiguate; conservatively treat it
-            // as the server unless a client_status is already set higher.
-            if (self.server_status == null) self.server_status = status;
-            return;
-        }
-        if (parseCompileStatus(cleaned, "wasm32-freestanding-none")) |status| {
-            if (self.client_status == null) self.client_status = status;
-            return;
-        }
-
-        // User-asset directory installs (`install app/assets/ success`,
-        // `install app/public/ cached`).
-        if (parseAssetDirStatus(cleaned)) |status| {
-            if (status == .success) self.user_assets_changed = true;
-            return;
-        }
     }
 
     fn flushPendingErrors(self: *Progress) ?Event {
@@ -442,7 +319,6 @@ pub const Progress = struct {
         }
         const owned = self.diagnostics.toOwnedSlice(self.allocator) catch return null;
         self.pending_has_errors = false;
-        self.previous_had_errors = true;
         // A failing cycle never makes it to a clean tree finalize; ensure we
         // don't carry stale tree state into the next cycle.
         self.in_summary_tree = false;
@@ -453,21 +329,7 @@ pub const Progress = struct {
         } };
     }
 
-    fn clearPendingAssets(self: *Progress) void {
-        for (self.pending_asset_paths.items) |p| self.allocator.free(p);
-        self.pending_asset_paths.clearRetainingCapacity();
-    }
 };
-
-/// If both status observations differ, the "more successful" one wins. A
-/// build tree may show both `install server X success` and a transitive
-/// `install server X cached` on different branches; we want `success`.
-fn mergeStatus(prev: ?StepStatus, next: StepStatus) StepStatus {
-    const p = prev orelse return next;
-    if (p == .success or next == .success) return .success;
-    if (p == .failure or next == .failure) return .failure;
-    return .cached;
-}
 
 pub fn stripTreePrefix(line: []const u8) []const u8 {
     var i: usize = 0;
@@ -529,88 +391,6 @@ pub fn stripAnsiInPlace(line: []u8) []u8 {
         i += 1;
     }
     return line[0..out_len];
-}
-
-/// Match `install <role> <name> <status>` (status is the final word, possibly
-/// followed by timing info we ignore). Returns the status or null.
-pub fn parseInstallStatus(content: []const u8, role: []const u8) ?StepStatus {
-    const prefix = "install ";
-    if (!std.mem.startsWith(u8, content, prefix)) return null;
-    var rest = content[prefix.len..];
-
-    if (!std.mem.startsWith(u8, rest, role)) return null;
-    rest = rest[role.len..];
-    if (rest.len == 0 or rest[0] != ' ') return null;
-    rest = std.mem.trimStart(u8, rest, " ");
-
-    // Skip the `<name>` token.
-    const space = std.mem.findScalar(u8, rest, ' ') orelse return null;
-    rest = std.mem.trimStart(u8, rest[space..], " ");
-    return parseStatusWord(rest);
-}
-
-/// Match `compile <kind> <name> Debug <target> <status>`, e.g.
-/// `compile exe main Debug wasm32-freestanding-none success`.
-fn parseCompileStatus(content: []const u8, target_marker: []const u8) ?StepStatus {
-    const prefix = "compile ";
-    if (!std.mem.startsWith(u8, content, prefix)) return null;
-    const marker_idx = std.mem.find(u8, content, target_marker) orelse return null;
-    var rest = content[marker_idx + target_marker.len ..];
-    rest = std.mem.trimStart(u8, rest, " ");
-    return parseStatusWord(rest);
-}
-
-/// Match `install <something>/ <status>` for asset directories.
-pub fn parseAssetDirStatus(content: []const u8) ?StepStatus {
-    const prefix = "install ";
-    if (!std.mem.startsWith(u8, content, prefix)) return null;
-    var rest = content[prefix.len..];
-    const space = std.mem.findScalar(u8, rest, ' ') orelse return null;
-    const path = rest[0..space];
-    if (path.len < 2 or path[path.len - 1] != '/') return null;
-    rest = std.mem.trimStart(u8, rest[space..], " ");
-    return parseStatusWord(rest);
-}
-
-/// The first token of `rest` is the status word. We ignore "(reused)" entirely
-/// (it represents a downstream dependency dedupe, not a real install outcome).
-pub fn parseStatusWord(rest: []const u8) ?StepStatus {
-    if (rest.len == 0) return null;
-    const end = std.mem.findAny(u8, rest, " \t") orelse rest.len;
-    const word = rest[0..end];
-    if (std.mem.eql(u8, word, "success")) return .success;
-    if (std.mem.eql(u8, word, "cached")) return .cached;
-    // "1 errors", "2 errors", "transitive failure" - all mean failed.
-    if (std.mem.endsWith(u8, rest, " errors") or
-        std.mem.find(u8, rest, "transitive failure") != null or
-        std.mem.find(u8, rest, "failure") != null)
-    {
-        return .failure;
-    }
-    return null;
-}
-
-const AssetInstall = struct {
-    web_path: []const u8,
-};
-
-/// Parse `install -C <src> <dst>` for genuine user assets (anything under
-/// `/static/` whose source is in `public/` or `assets/`). Returns the web path
-/// (e.g. "favicon.ico" or "assets/style.css"). Built artifacts in
-/// `.zig-cache` / package cache are filtered out.
-pub fn parseUserAssetInstall(line: []const u8) ?AssetInstall {
-    const trimmed = std.mem.trimStart(u8, line, " \t");
-    if (!std.mem.startsWith(u8, trimmed, "install ")) return null;
-    if (std.mem.find(u8, trimmed, ".zig-cache") != null) return null;
-    if (std.mem.find(u8, trimmed, "/zig/p/") != null) return null;
-    if (std.mem.find(u8, trimmed, "/public/") == null and
-        std.mem.find(u8, trimmed, "/assets/") == null) return null;
-
-    const static_marker = "/static/";
-    const last_static_pos = std.mem.findLast(u8, trimmed, static_marker) orelse return null;
-    const start = last_static_pos + static_marker.len;
-    if (start >= trimmed.len) return null;
-    return .{ .web_path = trimmed[start..] };
 }
 
 fn freeDiagnostics(allocator: std.mem.Allocator, diagnostics: *std.ArrayList(Diagnostic)) void {

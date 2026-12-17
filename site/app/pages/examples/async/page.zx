@@ -20,18 +20,16 @@ pub fn AsyncDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
 
     return (
         <section @{allocator}>
-            <div class="example-actions">
-                <button onclick={startTimeout}>setTimeout (2s)</button>
-                <button onclick={toggleInterval}>
+            <form>
+                <button type="button" onclick={startTimeout}>setTimeout (2s)</button>
+                <button type="button" onclick={toggleInterval}>
                     {if (interval != null) "Stop Interval" else "Start Interval (1s)"}
                 </button>
-                <button onclick={doFetch}>Fetch API</button>
-            </div>
-            <div class="example-actions">
-                <button onclick={reset}>Reset</button>
-            </div>
-            <p>Status: <strong>{status}</strong></p>
-            <p>Interval ticks: <strong>{interval_count}</strong></p>
+                <button type="button" onclick={doFetch}>Fetch API</button>
+                <button type="button" onclick={reset}>Reset</button>
+            </form>
+            <p class="example-status">Status: <strong>{status}</strong></p>
+            <p class="example-status">Interval ticks: <strong>{interval_count}</strong></p>
         </section>
     );
 }

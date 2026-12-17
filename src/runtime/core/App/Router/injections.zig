@@ -81,7 +81,7 @@ fn collectSlot(comptime parent: Build.AddElementOptions.Parent, comptime positio
         pieces[i] = .{
             .html = renderComponent(comp),
             .pathname = inj.pathname,
-            .navigation = std.mem.eql(u8, inj.id orelse "", Build.AddElementOptions.Id.navigation),
+            .navigation = Build.AddElementOptions.Id.of(inj) == .router,
         };
     }
     const final: [match_count]SlotPiece = pieces;

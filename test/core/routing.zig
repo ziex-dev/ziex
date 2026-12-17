@@ -195,8 +195,7 @@ test "meta > layout injects app/state positional values" {
     var state = StateCtx{ .count = 7 };
     const child = zx.Component{ .text = "child" };
 
-    const out = layout_fn(ctx, child, @ptrCast(&app), @ptrCast(&state));
-    _ = out;
+    _ = try layout_fn(ctx, child, @ptrCast(&app), @ptrCast(&state));
 
     try std.testing.expectEqual(@as(u16, 9000), seen_layout_app_port);
     try std.testing.expectEqual(@as(i32, 7), seen_layout_state_count);

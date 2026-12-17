@@ -8,14 +8,14 @@ const Response = @import("../core/http/Response.zig");
 const navigation = @import("../core/App/Router/navigation.zig");
 
 const Allocator = std.mem.Allocator;
-const cachez = zx.Cache.cachez;
+const Mem = zx.Cache.Mem;
 const ServerApp = zx.server.App;
 const log = std.log.scoped(.page_cache);
 
 userdata: ?*anyopaque = null,
 vtable: *const VTable,
 io: std.Io,
-config: AppConfig.CacheConfig,
+config: AppConfig.Cache,
 allocator: Allocator,
 
 pub const Status = enum {
@@ -57,19 +57,19 @@ pub const Stored = struct {
     content_type: ?[]const u8 = null,
 };
 
-/// In-memory page cache backed by `cachez` (native server).
-pub fn initCachez(io: std.Io, allocator: Allocator, config: AppConfig.CacheConfig) !PageCache {
-    const state = try allocator.create(Cachez);
+/// In-memory page cache backed by `Cache.Mem` (native server).
+pub fn initMem(io: std.Io, allocator: Allocator, config: AppConfig.Cache) !PageCache {
+    const state = try allocator.create(MemState);
     errdefer allocator.destroy(state);
     state.* = .{
         .allocator = allocator,
-        .cache = try cachez.Cache(Entry).init(io, allocator, .{
+        .cache = try Mem.Cache(Entry).init(io, allocator, .{
             .max_size = config.max_size,
         }),
     };
     return .{
         .userdata = state,
-        .vtable = &cachez_vtable,
+        .vtable = &mem_vtable,
         .io = io,
         .config = config,
         .allocator = allocator,
@@ -77,7 +77,7 @@ pub fn initCachez(io: std.Io, allocator: Allocator, config: AppConfig.CacheConfi
 }
 
 /// Persistent/edge page cache backed by `zx.Kv` (WASM / Workers KV, etc.).
-pub fn initKv(io: std.Io, allocator: Allocator, kv: zx.Kv, config: AppConfig.CacheConfig) !PageCache {
+pub fn initKv(io: std.Io, allocator: Allocator, kv: zx.Kv, config: AppConfig.Cache) !PageCache {
     const state = try allocator.create(Kv);
     errdefer allocator.destroy(state);
     state.* = .{
@@ -174,7 +174,7 @@ fn setCacheHeaders(res: Response, etag: []const u8, arena: Allocator, ttl: u32, 
     }
 }
 
-pub const CacheError = error{
+pub const Error = error{
     Disabled,
     MissingRouteData,
     NotConfigured,
@@ -196,7 +196,7 @@ pub fn effectiveStatus(cache_status: Status, http_status: u16) Status {
     return cache_status;
 }
 
-fn statusFromError(err: CacheError) Status {
+fn statusFromError(err: Error) Status {
     return switch (err) {
         error.Disabled => .disabled,
         error.MissingRouteData => .skip,
@@ -225,10 +225,10 @@ pub fn routeTtl(route: *const ServerApp.Route) error{ NotConfigured, ZeroTtl }!u
 
 /// Validate whether a request/response may be cached. Returns the route TTL when a request is provided.
 fn checkCacheable(
-    config: ?AppConfig.CacheConfig,
+    config: ?AppConfig.Cache,
     req: ?Request,
     response: ?ResponseCheck,
-) CacheError!u32 {
+) Error!u32 {
     if (config) |cfg| {
         if (cfg.max_size == 0) return error.Disabled;
     }
@@ -267,27 +267,27 @@ pub fn delPath(self: *PageCache, path_prefix: []const u8) usize {
     return self.vtable.delPrefix(self.userdata, path_prefix);
 }
 
-// --- cachez backend --- //
+// --- Cache.Mem backend --- //
 
-const Cachez = struct {
+const MemState = struct {
     allocator: Allocator,
-    cache: cachez.Cache(Entry),
+    cache: Mem.Cache(Entry),
 };
 
-const cachez_vtable = VTable{
-    .get = &cachezGet,
-    .put = &cachezPut,
-    .del = &cachezDel,
-    .delPrefix = &cachezDelPrefix,
-    .deinit = &cachezDeinit,
+const mem_vtable = VTable{
+    .get = &memGet,
+    .put = &memPut,
+    .del = &memDel,
+    .delPrefix = &memDelPrefix,
+    .deinit = &memDeinit,
 };
 
-fn cachezState(userdata: ?*anyopaque) *Cachez {
+fn memState(userdata: ?*anyopaque) *MemState {
     return @ptrCast(@alignCast(userdata.?));
 }
 
-fn cachezGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?Entry {
-    const state = cachezState(userdata);
+fn memGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?Entry {
+    const state = memState(userdata);
     const entry = state.cache.get(key) orelse return null;
     defer entry.release();
     return .{
@@ -298,22 +298,22 @@ fn cachezGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyer
     };
 }
 
-fn cachezPut(userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerror!void {
-    const state = cachezState(userdata);
+fn memPut(userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerror!void {
+    const state = memState(userdata);
     errdefer value.deinit(state.allocator);
     try state.cache.put(key, value, .{ .ttl = ttl });
 }
 
-fn cachezDel(userdata: ?*anyopaque, key: []const u8) bool {
-    return cachezState(userdata).cache.del(key);
+fn memDel(userdata: ?*anyopaque, key: []const u8) bool {
+    return memState(userdata).cache.del(key);
 }
 
-fn cachezDelPrefix(userdata: ?*anyopaque, prefix: []const u8) usize {
-    return cachezState(userdata).cache.delPrefix(prefix) catch 0;
+fn memDelPrefix(userdata: ?*anyopaque, prefix: []const u8) usize {
+    return memState(userdata).cache.delPrefix(prefix) catch 0;
 }
 
-fn cachezDeinit(userdata: ?*anyopaque) void {
-    const state = cachezState(userdata);
+fn memDeinit(userdata: ?*anyopaque) void {
+    const state = memState(userdata);
     const allocator = state.allocator;
     state.cache.deinit();
     allocator.destroy(state);

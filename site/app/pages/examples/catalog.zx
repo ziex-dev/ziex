@@ -1,36 +1,37 @@
 const SidebarProps = @import("../components/sidebar.zx").SidebarProps;
 const experimental = @import("../components/experimental.zx");
 
-pub const components = [_]SidebarProps.Section{
+pub const fundamentals = [_]SidebarProps.Section{
     .{ .title = "Counter", .href = "/examples/counter", .tags = &.{ "zx.State", "State.bind" } },
-    .{ .title = "Todo", .href = "/examples/todo", .tags = &.{ "zx.State", "zx.client.Event" } },
-    .{ .title = "Hydration", .href = "/examples/hydration", .tags = &.{ "zx.State", "typed props" } },
-    .{ .title = "Streaming", .href = "/examples/streaming", .tags = &.{ "@async={.stream}", "@fallback" } },
-    .{ .title = "Events", .href = "/examples/event", .tags = &.{ "zx.client.Event.as", "zx.event" } },
-    // .{ .title = "Progress", .href = "/examples/progress" },
-    // .{ .title = "React Integration", .href = "/examples/react" },
-    // .{ .title = "MDZX", .href = "/examples/mdzx" },
-    // .{ .title = "Markdown", .href = "/examples/md" },
+    .{ .title = "Todo List", .href = "/examples/todo", .tags = &.{ "zx.State", "hooks.bind" } },
+    .{ .title = "Events", .href = "/examples/event", .tags = &.{ "zx.client.Event", "zx.event" } },
+    .{ .title = "Hydration", .href = "/examples/hydration", .tags = &.{ "@client", "typed props" } },
+    .{ .title = "Streaming", .href = "/examples/streaming", .tags = &.{ "@async", "@fallback" } },
+    .{ .title = "Routing", .href = "/examples/routing", .tags = &.{ "[param]", "zx.Layout", "options.static" } },
 };
 
-pub const browser = [_]SidebarProps.Section{
-    .{ .title = "Timers & Fetch", .href = "/examples/async", .tags = &.{ "zx.client.web", "fetchThen", "zx.State" } },
-    .{ .title = "std.Io", .href = "/examples/io", .tags = &.{ "io.sleep", "io.concurrent", "std.Io.Dir" } },
-    .{ .title = "Web APIs", .href = "/examples/web", .tags = &.{ "zx.client.web", "canvas", "drag and drop" } },
-    .{ .title = "WebGPU", .href = "/examples/webgpu", .tags = &.{ "zx.client.web", "@embedFile", "WGSL" } },
+pub const forms_and_actions = [_]SidebarProps.Section{
+    .{ .title = "Forms", .href = "/examples/form", .tags = &.{ "request.query", "zx.kv" } },
+    .{ .title = "File Upload", .href = "/examples/form/file", .tags = &.{ "request.form", "multipart" } },
+    .{ .title = "Auth", .href = "/examples/auth", .tags = &.{ "zx.Proxy", "cookies" } },
+    .{ .title = "Client Actions", .href = "/examples/client-action", .tags = &.{ "zx.client.Action", "Action.form" } },
+    .{ .title = "Server Actions", .href = "/examples/server-form", .tags = &.{ "zx.server.Action", "zx.server.Event", experimental.label } },
+    .{ .title = "Validation", .href = "/examples/server-form-validation", .tags = &.{ "zx.server.Action", "zx.State", experimental.label } },
 };
 
 pub const data = [_]SidebarProps.Section{
     .{ .title = "SQLite", .href = "/examples/sqlite/client", .tags = &.{ "zx.Db.Sqlite", "zx.worker" } },
-    .{ .title = "KV", .href = "/examples/kv", .tags = &.{ "zx.kv", "zx.State" } },
-    .{ .title = "CRUD", .href = "/examples/crud", .tags = &.{ "zx.db", "zx.server.Event", experimental.label } },
-    .{ .title = "Flags", .href = "/examples/flag", .tags = &.{ "zx.flag", "OpenFeature" } },
-    // .{ .title = "Telemetry", .href = "/examples/telemetry", .tags = &.{ "ctx.trace", "zx.db.traced", "OpenTelemetry" } },
-    // .{ .title = "Database", .href = "/examples/db", .tags = &.{ "zx.db", "zx.db.row" } },
-    // .{ .title = "DB (server)", .href = "/examples/sqlite/server", .tags = &.{ "zx.Db.Wasm", "D1", "zx.server.Event" } },
-    // .{ .title = "Db.Postgres", .href = "/examples/postgres", .tags = &.{ "zx.Db.Postgres", "zx.server.Event" } },
-    // .{ .title = "Db.Mysql", .href = "/examples/mysql", .tags = &.{ "zx.Db.Mysql", "zx.server.Event" } },
-    // .{ .title = "API Routes", .href = "/examples/api-route" },
+    .{ .title = "KV", .href = "/examples/kv", .tags = &.{ "zx.kv", "Kv.putAs" } },
+    .{ .title = "CRUD", .href = "/examples/crud", .tags = &.{ "zx.db", "zx.server.Action", experimental.label } },
+    .{ .title = "Feature Flags", .href = "/examples/flag", .tags = &.{ "zx.flag", "OpenFeature" } },
+};
+
+pub const browser = [_]SidebarProps.Section{
+    .{ .title = "Timers & Fetch", .href = "/examples/async", .tags = &.{ "zx.client.web", "fetchThen" } },
+    .{ .title = "std.Io", .href = "/examples/io", .tags = &.{ "io.sleep", "io.concurrent", "std.Io.Dir" } },
+    .{ .title = "Web Workers", .href = "/examples/worker", .tags = &.{ "zx.worker", "OPFS" } },
+    .{ .title = "Web APIs", .href = "/examples/web", .tags = &.{ "zx.client.web", "canvas", "drag and drop" } },
+    .{ .title = "WebGPU", .href = "/examples/webgpu", .tags = &.{ "zx.client.web", "@embedFile", "WGSL" } },
 };
 
 pub const realtime_and_ai = [_]SidebarProps.Section{
@@ -38,20 +39,13 @@ pub const realtime_and_ai = [_]SidebarProps.Section{
     .{ .title = "AI Chat", .href = "/examples/ai", .tags = &.{ "zx.ai.gen.text", "zx.ai.gen.image" } },
 };
 
-pub const forms_and_actions = [_]SidebarProps.Section{
-    .{ .title = "Forms", .href = "/examples/form", .tags = &.{ "queries", "request handler" } },
-    .{ .title = "File Upload", .href = "/examples/form/file", .tags = &.{"form"} },
-    .{ .title = "Validation", .href = "/examples/server-form-validation", .tags = &.{ "zx.server.Action", "zx.State", experimental.label } },
-    .{ .title = "Auth", .href = "/examples/auth", .tags = &.{ "cookies", "AuthState", "formData" } },
-    .{ .title = "Client Actions", .href = "/examples/client-action", .tags = &.{ "zx.client.Action", "zx.client.Event" } },
-    .{ .title = "Server Actions", .href = "/examples/server-action", .tags = &.{ "zx.server.Action", "hooks.bind", experimental.label } },
-    .{ .title = "Server Forms", .href = "/examples/server-form", .tags = &.{ "zx.server.Action", "zx.State", experimental.label } },
-};
-
+// Unlisted routes kept as e2e fixtures or works in progress: server-action, counter-list,
+// list-insert, progress, react, md, mdzx, telemetry, db, sqlite/server, postgres, mysql,
+// virtual-list, leak, overview, comptime, streaming/native.
 pub const categories = [_]SidebarProps.Category{
-    .{ .title = "Components", .sections = &components },
-    .{ .title = "Browser", .sections = &browser },
-    .{ .title = "Data", .sections = &data },
-    .{ .title = "Realtime & AI", .sections = &realtime_and_ai },
+    .{ .title = "Fundamentals", .sections = &fundamentals },
     .{ .title = "Forms & Actions", .sections = &forms_and_actions },
+    .{ .title = "Data", .sections = &data },
+    .{ .title = "Browser", .sections = &browser },
+    .{ .title = "Realtime & AI", .sections = &realtime_and_ai },
 };

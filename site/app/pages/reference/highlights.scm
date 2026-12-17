@@ -1,11 +1,12 @@
 ; ZX
 (zx_tag_name) @tag
 (zx_attribute_name) @attribute
+; Only literal values: `{expr}` values keep their Zig highlighting.
 [
-  "\""
-  "'"
-  (zx_attribute_value)
+  (zx_string_literal)
+  (zx_template_content)
 ] @string
+(zx_template_string "`" @string)
 (comment) @comment
 
 "=" @punctuation.delimiter.html

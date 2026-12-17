@@ -67,29 +67,10 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const wasm_optimize = client.wasm.optimize orelse optimize;
 
     const zx_module = zx_dep.module("zx");
-    const zx_wasm_module: ?*std.Build.Module = if (build_client_wasm) blk: {
-        const zx_wasm_dep = b.dependencyFromBuildZig(build_zig, .{
-            .optimize = wasm_optimize,
-            .target = wasm_target,
-
-            .lsp = false,
-            .@"is-client" = true,
-            .@"feature-sqlite" = if (features.sqlite) |s| s.client != null else false,
-        });
-        break :blk zx_wasm_dep.module("zx");
-    } else null;
-    // `zx.worker` wasm: sqlite here doesn't reach the page's wasm.
-    const zx_worker_module: ?*std.Build.Module = if (build_client_wasm) blk: {
-        const zx_worker_dep = b.dependencyFromBuildZig(build_zig, .{
-            .optimize = wasm_optimize,
-            .target = wasm_target,
-
-            .lsp = false,
-            .@"is-client" = true,
-            .@"feature-sqlite" = if (features.sqlite) |s| s.client != null or s.worker != null else false,
-        });
-        break :blk zx_worker_dep.module("zx");
-    } else null;
+    const zx_wasm_module: ?*std.Build.Module = if (build_client_wasm)
+        zxWasmModule(b, wasm_target, wasm_optimize, if (features.sqlite) |s| s.client != null else false)
+    else
+        null;
 
     const ziex_js_root: LazyPath = blk: {
         const from_source = client.bindings.build != null or is_pre_release;
@@ -268,60 +249,25 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
                 bindings_href
             else
                 html_util.prefixPathWithBasePath(b.allocator, opts.base_path, bindings_href);
-            injections.add(b, .{
-                .parent = .head,
-                .position = .ending,
-                .id = AddElementOptions.Id.jsglue,
-                .element = .{
-                    .tag = .script,
-                    .attributes = &.{
-                        .{ .name = "defer" },
-                        .{ .name = "src", .value = b.fmt("{s}", .{href}) },
-                    },
-                },
-            });
+            injections.add(b, try AddElementOptions.managed(b.allocator, .app_js, href));
         } else if (use_stable_assets and build_client_wasm) {
-            injections.add(b, .{
-                .parent = .head,
-                .position = .ending,
-                .id = AddElementOptions.Id.jsglue,
-                .element = .{
-                    .tag = .script,
-                    .attributes = &.{
-                        .{ .name = "defer" },
-                        .{ .name = "src", .value = b.fmt("{s}.js", .{client_asset_href_stem}) },
-                    },
-                },
-            });
+            injections.add(b, try AddElementOptions.managed(b.allocator, .app_js, b.fmt("{s}.js", .{client_asset_href_stem})));
         }
     }
 
     // The `.segment` client router, installed like app.js; a hashed name is only
     // known once installed, so release builds add it to the manifest then.
-    const segment_src = opts.ziex_js_root.path(b, "navigation/segment.js");
-    const segment_href_stem = html_util.prefixPathWithBasePath(b.allocator, opts.base_path, "/assets/_/segment");
+    const router_src = opts.ziex_js_root.path(b, "navigation/segment.js");
+    const router_stem = if (is_dev_build) "router.dev" else "router";
+    const router_href_stem = html_util.prefixPathWithBasePath(b.allocator, opts.base_path, b.fmt("/assets/_/{s}", .{router_stem}));
     if (link_client_bindings and use_stable_assets) {
-        injections.add(b, try AddElementOptions.navigationScript(b.allocator, b.fmt("{s}.js", .{segment_href_stem})));
-        const run = addStaticAssetCopy(b, zx_cli, opts, segment_src, "segment", ".js", false, true, "navigation");
+        injections.add(b, try AddElementOptions.managed(b.allocator, .router, b.fmt("{s}.js", .{router_href_stem})));
+        const run = addStaticAssetCopy(b, zx_cli, opts, router_src, router_stem, ".js", false, true, .router);
         run.setName("install client router");
     }
 
     if (build_client_wasm and use_stable_assets) {
-        injections.add(b, .{
-            .parent = .head,
-            .position = .ending,
-            .id = AddElementOptions.Id.wasmlink,
-            .element = .{
-                .tag = .link,
-                .attributes = &.{
-                    .{ .name = "id", .value = "__$wasmlink" },
-                    .{ .name = "rel", .value = "preload" },
-                    .{ .name = "as", .value = "fetch" },
-                    .{ .name = "href", .value = b.fmt("{s}.wasm", .{client_asset_href_stem}) },
-                    .{ .name = "crossorigin" },
-                },
-            },
-        });
+        injections.add(b, try AddElementOptions.managed(b.allocator, .app_wasm, b.fmt("{s}.wasm", .{client_asset_href_stem})));
     }
 
     const manifest_seed = try injections.seedBuildInjections(b);
@@ -496,46 +442,51 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         wasm_exe.step.dependOn(&transpile_cmd.step);
         client_root = wasm_exe.root_module;
 
-        // Workers get their own zx and app modules, from a zx built with worker-only features.
+        // Each worker is its own platform, with its own zx and an app module that imports only
+        // that worker, so editing a page rebuilds no worker that doesn't import it.
         // Their URLs reach `zx.worker` in the page's wasm through `zx_worker_assets`.
         const worker_paths = workerPaths(b, opts.site_path);
         const worker_assets = b.addWriteFiles();
         var worker_entries: std.ArrayList(u8) = .empty;
         if (worker_paths.len > 0) {
-            const zx_worker = zx_worker_module.?;
-            var worker_imports: std.ArrayList(std.Build.Module.Import) = .empty;
-            var it = zx_worker.import_table.iterator();
-            while (it.next()) |entry| try worker_imports.append(b.allocator, .{ .name = entry.key_ptr.*, .module = entry.value_ptr.* });
-            const worker_zx = b.createModule(.{
-                .root_source_file = zx_worker.root_source_file,
-                .target = wasm_target,
-                .optimize = zx_worker.optimize,
-                .imports = worker_imports.items,
-            });
-            var worker_app_imports: std.ArrayList(std.Build.Module.Import) = .empty;
-            try worker_app_imports.append(b.allocator, .{ .name = "zx", .module = worker_zx });
-            const worker_app = b.createModule(.{
-                .root_source_file = transpile_store.path(b, "app.zig"),
-                .imports = worker_app_imports.items,
-            });
-            worker_zx.addImport("app", worker_app);
-            worker_zx.addOptions("app_opts", wasm_app_opts);
-            try platforms.append(b.allocator, .{
-                .kind = .worker,
-                .build = b,
-                .target = wasm_target,
-                .optimize = wasm_optimize orelse .debug,
-                .modules = try b.allocator.dupe(*std.Build.Module, &.{ worker_app, worker_zx }),
-                .retarget = Retarget.create(b, zx_module, worker_zx, wasm_target, wasm_optimize),
-                .libc = addWasmLibc(b, zx_dep, wasm_target, wasm_optimize orelse .debug),
-            });
+            const worker_libc = addWasmLibc(b, zx_dep, wasm_target, wasm_optimize orelse .debug);
+            // Any worker can use `zx.Db.Sqlite`; it's a static library, so only those that do link it.
+            const sqlite = features.sqlite != null;
+            const zx_worker = zxWasmModule(b, wasm_target, wasm_optimize, sqlite);
             for (worker_paths, 0..) |rel, i| {
-                const worker = addWorker(b, rel, wasm_target, wasm_optimize, worker_zx, worker_app);
+                var worker_imports: std.ArrayList(std.Build.Module.Import) = .empty;
+                var it = zx_worker.import_table.iterator();
+                while (it.next()) |entry| try worker_imports.append(b.allocator, .{ .name = entry.key_ptr.*, .module = entry.value_ptr.* });
+                const worker_zx = b.createModule(.{
+                    .root_source_file = zx_worker.root_source_file,
+                    .target = wasm_target,
+                    .optimize = zx_worker.optimize,
+                    .imports = worker_imports.items,
+                });
+                const type_name = WorkerName.typeNameFromPath(b.allocator.alloc(u8, rel.len) catch @panic("OOM"), rel);
+                const asset = WorkerName.asset(b.allocator.alloc(u8, type_name.len) catch @panic("OOM"), type_name);
+                const worker_app = b.createModule(.{
+                    .root_source_file = transpile_store.path(b, try WorkerName.appFile(b.allocator, asset)),
+                    .imports = &.{.{ .name = "zx", .module = worker_zx }},
+                });
+                worker_zx.addImport("app", worker_app);
+                worker_zx.addOptions("app_opts", wasm_app_opts);
+                try platforms.append(b.allocator, .{
+                    .kind = .worker,
+                    .name = workerDir(rel),
+                    .build = b,
+                    .target = wasm_target,
+                    .optimize = wasm_optimize orelse .debug,
+                    .modules = try b.allocator.dupe(*std.Build.Module, &.{ worker_app, worker_zx }),
+                    .retarget = Retarget.create(b, zx_module, worker_zx, wasm_target, wasm_optimize),
+                    .libc = worker_libc,
+                });
+
+                const worker = addWorker(b, type_name, asset, wasm_target, wasm_optimize, worker_zx, worker_app);
                 worker.root_module.strip = !is_dev_build;
                 worker.step.dependOn(&transpile_cmd.step);
                 const href = addWorkerAsset(b, zx_cli, opts, worker, rel, is_dev_build, use_stable_assets);
                 _ = worker_assets.addCopyFile(href, b.fmt("{d}.href", .{i}));
-                const type_name = WorkerName.typeNameFromPath(b.allocator.alloc(u8, rel.len) catch @panic("OOM"), rel);
                 worker_entries.print(b.allocator, "    .{{ \"{s}\", @embedFile(\"{d}.href\") }},\n", .{ type_name, i }) catch @panic("OOM");
             }
         }
@@ -560,15 +511,15 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
         if (use_stable_assets) {
             if (uses_local_bindings and link_client_bindings) {
-                const js_asset = addStaticAssetCopy(b, zx_cli, opts, zxjs_path, client_asset_stem, ".js", true, true, "script");
+                const js_asset = addStaticAssetCopy(b, zx_cli, opts, zxjs_path, client_asset_stem, ".js", true, true, .app_js);
                 js_asset.addArg("--wasm");
                 js_asset.addFileArg(wasm_binpath);
                 js_asset.setName("install client bindings");
                 b.getInstallStep().dependOn(&js_asset.step);
             }
 
-            const wasm_asset = addStaticAssetCopy(b, zx_cli, opts, wasm_binpath, client_asset_stem, ".wasm", !uses_local_bindings, true, "wasmlink");
-            wasm_asset.setName("install client wasm");
+            const wasm_asset = addStaticAssetCopy(b, zx_cli, opts, wasm_binpath, client_asset_stem, ".wasm", !uses_local_bindings, true, .app_wasm);
+            // wasm_asset.setName("install client wasm");
             wasm_asset.step.dependOn(&wasm_exe.step);
             b.getInstallStep().dependOn(&wasm_asset.step);
 
@@ -578,7 +529,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         var wasm_manifest_in = base_manifest_path;
         var js_run: ?*std.Build.Step.Run = null;
         if (uses_local_bindings and link_client_bindings) {
-            const js_asset = addStaticAssetRun(b, zx_cli, opts, base_manifest_path, zxjs_path, client_asset_href_stem, client_asset_stem, ".js", "script", true, false);
+            const js_asset = addStaticAssetRun(b, zx_cli, opts, base_manifest_path, zxjs_path, client_asset_href_stem, client_asset_stem, ".js", .app_js, true, false);
             js_asset.run.addArg("--wasm");
             js_asset.run.addFileArg(wasm_binpath);
             js_asset.run.setName("install client bindings");
@@ -596,11 +547,11 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
             client_asset_href_stem,
             client_asset_stem,
             ".wasm",
-            "wasmlink",
+            .app_wasm,
             !uses_local_bindings,
             false,
         );
-        wasm_asset_run.run.setName("install client wasm");
+        // wasm_asset_run.run.setName("install client wasm");
         wasm_asset_run.run.step.dependOn(&wasm_exe.step);
         if (js_run) |js| wasm_asset_run.run.step.dependOn(&js.step);
         b.getInstallStep().dependOn(&wasm_asset_run.run.step);
@@ -610,11 +561,11 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     } else base_manifest_path;
 
     const manifest_path = if (link_client_bindings and !use_stable_assets) blk: {
-        const segment = addStaticAssetRun(b, zx_cli, opts, assets_manifest_path, segment_src, segment_href_stem, "segment", ".js", "navigation", false, false);
-        segment.run.setName("install client router");
-        b.getInstallStep().dependOn(&segment.run.step);
-        exe.step.dependOn(&segment.run.step);
-        break :blk segment.manifest_out;
+        const router = addStaticAssetRun(b, zx_cli, opts, assets_manifest_path, router_src, router_href_stem, router_stem, ".js", .router, false, false);
+        router.run.setName("install client router");
+        b.getInstallStep().dependOn(&router.run.step);
+        exe.step.dependOn(&router.run.step);
+        break :blk router.manifest_out;
     } else assets_manifest_path;
 
     const manifest_mod = b.createModule(.{ .root_source_file = manifest_path });
@@ -1120,17 +1071,32 @@ fn workerPaths(b: *std.Build, site_path: std.Build.LazyPath) []const []const u8 
     return rels.items;
 }
 
+// `pages/notes/worker.zig` -> `pages/notes`, the name `Build.worker` takes.
+fn workerDir(rel: []const u8) []const u8 {
+    return std.Io.Dir.path.dirname(rel) orelse "";
+}
+
+fn zxWasmModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: ?std.lang.Optimize, sqlite: bool) *std.Build.Module {
+    return b.dependencyFromBuildZig(build_zig, .{
+        .optimize = optimize,
+        .target = target,
+
+        .lsp = false,
+        .@"is-client" = true,
+        .@"feature-sqlite" = sqlite,
+    }).module("zx");
+}
+
 // One wasm per `worker.zig`, at `assets/_/workers/<name>.wasm` where `zx.worker` looks for it.
 fn addWorker(
     b: *std.Build,
-    rel: []const u8,
+    type_name: []const u8,
+    asset: []const u8,
     target: std.Build.ResolvedTarget,
     optimize: ?std.lang.Optimize,
     zx_module: *std.Build.Module,
     app_module: *std.Build.Module,
 ) *std.Build.Step.Compile {
-    const type_name = WorkerName.typeNameFromPath(b.allocator.alloc(u8, rel.len) catch @panic("OOM"), rel);
-    const asset = WorkerName.asset(b.allocator.alloc(u8, type_name.len) catch @panic("OOM"), type_name);
     const root = b.addWriteFiles().add("worker_root.zig", b.fmt(
         \\const zx = @import("zx");
         \\const app = @import("app");
@@ -1189,10 +1155,11 @@ fn addWorkerAsset(
     run.addArg("--outdir");
     const out = run.addOutputDirectoryArg2("asset", .{});
     run.addArgs(&.{ "--file-stem", stem, "--ext", ".wasm", "--clean" });
-    run.addArgs(&.{ "--href-stem", html_util.prefixPathWithBasePath(b.allocator, opts.base_path, b.fmt("/assets/{s}/{s}", .{ sub, stem })) });
+    const href_stem = html_util.prefixPathWithBasePath(b.allocator, opts.base_path, b.fmt("/assets/{s}/{s}", .{ sub, stem }));
+    run.addArgs(&.{ "--href-stem", href_stem });
     if (stable) run.addArg("--no-hash");
     run.addArg("--href-out");
-    const href = run.addOutputFileArg2("href", .{});
+    const href = hrefFile(b, run.addOutputFileArg2("href", .{}), stable, href_stem, ".wasm");
     run.expectExitCode(0);
 
     const install = b.addInstallDirectory(.{
@@ -1203,6 +1170,14 @@ fn addWorkerAsset(
     install.step.dependOn(&run.step);
     b.getInstallStep().dependOn(&install.step);
     return href;
+}
+
+// An asset's URL file. Unhashed, the URL is known now: a file written here keeps its path
+// when the asset changes, so modules that embed the URL stay cached. Hashed, it's the
+// run's own output.
+fn hrefFile(b: *std.Build, out: LazyPath, stable: bool, href_stem: []const u8, ext: []const u8) LazyPath {
+    if (!stable) return out;
+    return b.addWriteFiles().add("href", b.fmt("{s}{s}", .{ href_stem, ext }));
 }
 
 fn appCacheKey(b: *std.Build, site_path: std.Build.LazyPath) []const u8 {
@@ -1319,7 +1294,7 @@ fn addStaticAssetCopy(
     file_ext: []const u8,
     clean_dest: bool,
     no_hash: bool,
-    injection_kind: []const u8,
+    kind: AddElementOptions.Id,
 ) *std.Build.Step.Run {
     const run = cliRun(b, zx_exe, opts);
     run.addArgs(&.{ "app", "asset" });
@@ -1336,12 +1311,13 @@ fn addStaticAssetCopy(
         .install_dir = .{ .custom = "static/assets/" },
         .install_subdir = "_",
     });
-    install_static_assets.step.name = if (std.mem.eql(u8, injection_kind, "wasmlink"))
-        "install client wasm assets"
-    else if (std.mem.eql(u8, injection_kind, "script"))
-        "install client js assets"
-    else
-        b.fmt("install client {s} assets", .{injection_kind});
+    _ = kind;
+    // install_static_assets.step.name = if (kind == .app_wasm)
+    //     "install client wasm assets"
+    // else if (kind == .app_js)
+    //     "install client js assets"
+    // else
+    //     b.fmt("install client {s} assets", .{@tagName(kind)});
     install_static_assets.step.dependOn(&run.step);
     b.getInstallStep().dependOn(&install_static_assets.step);
 
@@ -1357,7 +1333,7 @@ fn addStaticAssetRun(
     href_stem: []const u8,
     file_stem: []const u8,
     file_ext: []const u8,
-    injection_kind: []const u8,
+    kind: AddElementOptions.Id,
     clean_dest: bool,
     no_hash: bool,
 ) struct {
@@ -1375,7 +1351,7 @@ fn addStaticAssetRun(
     run.addFileArg(manifest_in);
     run.addArg("--manifest-out");
     const manifest_out = run.addOutputFileArg2("app.zon", .{});
-    run.addArgs(&.{ "--file-stem", file_stem, "--ext", file_ext, "--kind", injection_kind });
+    run.addArgs(&.{ "--file-stem", file_stem, "--ext", file_ext, "--kind", @tagName(kind) });
     if (clean_dest) run.addArg("--clean");
     if (no_hash) run.addArg("--no-hash");
     run.expectExitCode(0);
@@ -1386,12 +1362,12 @@ fn addStaticAssetRun(
         .install_dir = .{ .custom = "static/assets/" },
         .install_subdir = "_",
     });
-    install_static_assets.step.name = if (std.mem.eql(u8, injection_kind, "wasmlink"))
-        "install client wasm assets"
-    else if (std.mem.eql(u8, injection_kind, "script"))
-        "install client js assets"
-    else
-        b.fmt("install client {s} assets", .{injection_kind});
+    // install_static_assets.step.name = if (kind == .app_wasm)
+    //     "install client wasm assets"
+    // else if (kind == .app_js)
+    //     "install client js assets"
+    // else
+    //     b.fmt("install client {s} assets", .{@tagName(kind)});
     install_static_assets.step.dependOn(&run.step);
     b.getInstallStep().dependOn(&install_static_assets.step);
 
@@ -1491,6 +1467,8 @@ pub const Build = struct {
         pub const Kind = enum { server, client, worker };
 
         kind: Kind,
+        /// A worker's directory under the app, e.g. `pages/notes`; null on server and client.
+        name: ?[]const u8 = null,
         build: *std.Build,
         target: std.Build.ResolvedTarget,
         optimize: std.lang.Optimize,
@@ -1542,8 +1520,17 @@ pub const Build = struct {
     };
 
     /// The platform of `kind`, or null when this build doesn't compile it.
+    /// Each worker is its own platform: use `worker` for one by name.
     pub fn platform(self: Build, kind: Platform.Kind) ?Platform {
         for (self.platforms) |p| if (p.kind == kind) return p;
+        return null;
+    }
+
+    /// The worker at `name`, its directory under the app (`pages/notes` for
+    /// `app/pages/notes/worker.zig`), or null when the client wasm isn't built.
+    pub fn worker(self: Build, name: []const u8) ?Platform {
+        for (self.platforms) |p| if (p.kind == .worker and std.mem.eql(u8, p.name.?, name)) return p;
+        if (self.platform(.client) != null) std.debug.panic("zx.worker: no worker.zig in app/{s}", .{name});
         return null;
     }
 

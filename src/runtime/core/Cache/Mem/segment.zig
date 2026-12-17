@@ -128,7 +128,7 @@ pub fn Segment(comptime T: type) type {
             return entry;
         }
 
-        pub fn put(self: *Self, allocator: Allocator, key: []const u8, value: T, config: cache.PutConfig) !*Entry {
+        pub fn put(self: *Self, allocator: Allocator, key: []const u8, value: T, config: cache.PutOptions) !*Entry {
             const io = self.io;
             const entry_size = if (is_sized) T.size(value) else config.size;
             const expires = @as(u32, @intCast(std.Io.Timestamp.now(io, .real).toSeconds())) + config.ttl;
@@ -222,7 +222,7 @@ pub fn Segment(comptime T: type) type {
         }
 
         // TOOD: singleflight
-        pub fn fetch(self: *Self, comptime S: type, allocator: Allocator, key: []const u8, loader: *const fn (state: S, key: []const u8) anyerror!?T, state: S, config: cache.PutConfig) !?*Entry {
+        pub fn fetch(self: *Self, comptime S: type, allocator: Allocator, key: []const u8, loader: *const fn (state: S, key: []const u8) anyerror!?T, state: S, config: cache.PutOptions) !?*Entry {
             if (self.get(key)) |v| {
                 return v;
             }

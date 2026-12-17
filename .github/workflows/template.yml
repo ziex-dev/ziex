@@ -69,12 +69,10 @@ jobs:
 
       - name: Update ziex dependency to current commit
         run: |
-          cd templates/_base
-          zig fetch --save "git+https://github.com/ziex-dev/ziex#${{ github.sha }}"
+          bash tools/fetchziex "${{ github.sha }}" templates/_base
           # If this template tracks its own build.zig.zon, update it too
           if git ls-files --error-unmatch "templates/${{ matrix.template }}/build.zig.zon" 2>/dev/null; then
-            cd "$OLDPWD/templates/${{ matrix.template }}"
-            zig fetch --save "git+https://github.com/ziex-dev/ziex#${{ github.sha }}"
+            bash tools/fetchziex "${{ github.sha }}" "templates/${{ matrix.template }}"
           fi
 
       - name: Populate template
@@ -111,8 +109,7 @@ jobs:
 
       - name: Update ziex dependency to current commit
         run: |
-          cd templates/_base
-          zig fetch --save "git+https://github.com/ziex-dev/ziex#${{ github.sha }}"
+          bash tools/fetchziex "${{ github.sha }}" templates/_base
 
       - name: Install E2E Dependencies
         working-directory: test
@@ -164,12 +161,10 @@ jobs:
 
       - name: Update ziex dependency to current commit
         run: |
-          cd templates/_base
-          zig fetch --save "git+https://github.com/ziex-dev/ziex#${{ github.sha }}"
+          bash tools/fetchziex "${{ github.sha }}" templates/_base
           # If this template tracks its own build.zig.zon, update it too
           if git ls-files --error-unmatch "templates/${{ matrix.template }}/build.zig.zon" 2>/dev/null; then
-            cd "$OLDPWD/templates/${{ matrix.template }}"
-            zig fetch --save "git+https://github.com/ziex-dev/ziex#${{ github.sha }}"
+            bash tools/fetchziex "${{ github.sha }}" "templates/${{ matrix.template }}"
           fi
 
       - name: Populate and Sync

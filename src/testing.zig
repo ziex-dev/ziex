@@ -70,10 +70,10 @@ pub const Harness = struct {
     };
 
     pub const StartOptions = struct {
-        workers: zx.App.Config.ServerConfig.Worker = .{ .count = 1, .min_conn = 1, .max_conn = 8 },
-        thread_pool: zx.App.Config.ServerConfig.ThreadPool = .{ .count = 1 },
-        timeout: zx.App.Config.ServerConfig.Timeout = .{ .keepalive = .fromSeconds(2) },
-        request: zx.App.Config.ServerConfig.Request = .{},
+        workers: zx.App.Config.Server.Worker = .{ .count = 1, .min_conn = 1, .max_conn = 8 },
+        thread_pool: zx.App.Config.Server.ThreadPool = .{ .count = 1 },
+        timeout: zx.App.Config.Server.Timeout = .{ .keepalive = .fromSeconds(2) },
+        request: zx.App.Config.Server.Request = .{},
     };
 
     pub fn start(backend: Backend, io: std.Io, allocator: Allocator, opts: StartOptions) !Harness {

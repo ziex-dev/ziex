@@ -1,42 +1,36 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="Client Actions">A button and a form handled entirely in the browser. Each submit is logged to the console.</Header>
-            <EventForm @client />
+            <Header title="Client Actions">A form handled entirely in the browser: the action reads the fields into a struct, with no request to the server.</Header>
+            <MessageForm @client />
         </main>
     );
 }
 
-pub fn EventForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
-    const count = hooks.state(i32, 1);
+pub fn MessageForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const last = hooks.state([]const u8, "");
+    const sent = hooks.state(i32, 0);
+
     return (
-        <div @{allocator}>
-            <button onclick={hooks.bind(onclick, .{count})}>
-                Click Me {count}
-            </button>
-            <form action={hooks.bind(handleSubmit, .{count})}>
-                <input type="text" name="message" value="hello" />
-                <button type="submit">Submit</button>
+        <section @{allocator}>
+            <form action={hooks.bind(send, .{ last, sent })}>
+                <label>
+                    Message
+                    <input type="text" name="message" value="hello" required />
+                </label>
+                <button type="submit">Send</button>
             </form>
-        </div>
+            <p class="example-status">Sent: <strong>{sent}</strong></p>
+            {if (last.get().len > 0) (<p class="example-status">Last message: <strong>{last}</strong></p>)}
+        </section>
     );
 }
 
-fn onclick(c: *zx.State(i32)) void {
-    c.set(c.get() + 1);
-    std.log.info("Count> {d}. \n", .{c.get()});
+fn send(a: *zx.client.Action, last: *zx.State([]const u8), sent: *zx.State(i32)) void {
+    const data = a.form(struct { message: []const u8 });
+    last.set(data.message);
+    sent.set(sent.get() + 1);
 }
-
-fn handleSubmit(ctx: *zx.client.Action, count: *zx.State(i32)) void {
-    const data = ctx.form(struct { message: []const u8 });
-    count.set(count.get() + 1);
-    std.log.info("Client action message: {s}, count: {d}\n", .{ data.message, count.get() });
-}
-
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};
 
 const zx = @import("zx");
-const std = @import("std");
 const Header = @import("../header.zx").Header;

@@ -10,7 +10,7 @@ const Allocator = std.mem.Allocator;
 const Component = zx.Component;
 const ElementAttribute = zx.Element.Attribute;
 const reactivity = zx.client.reactivity;
-pub const ComponentClientOptions = struct {
+pub const ClientOptions = struct {
     name: []const u8,
     id: []const u8,
 };
@@ -23,7 +23,7 @@ const Options = struct {
     async: ?zx.attr.Async = .sync,
     fallback: ?*const Component = null,
     caching: ?zx.attr.Caching = null,
-    client: ?ComponentClientOptions = null,
+    client: ?ClientOptions = null,
     /// Real tag name when `tag == .custom` (web components).
     custom_tag: ?[:0]const u8 = null,
     /// The component's display name (e.g. "FeatureCard"), emitted by the
@@ -34,6 +34,7 @@ const Options = struct {
 
 pub const ComptimeOptions = struct {
     src: ?std.lang.SourceLocation = null,
+    client: bool = false,
 };
 
 pub const InitOptions = struct {
@@ -576,7 +577,7 @@ fn ContextType(comptime static: ?InitOptions) type {
 
         pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Component {
             if (@TypeOf(func) == type) return self.cmp(StructComponent(func).call, copts, options, props);
-            if (comptime isComptimeComponent(func)) return cmpComptime(self, func, copts, options, props);
+            if (comptime isComptimeComponent(func)) return cmpComptime(self, func, copts, props);
             if (@inComptime()) @compileError(std.fmt.comptimePrint(
                 "comptime components can only render elements and other comptime components, found runtime component `{s}`{s}",
                 .{ @typeName(@TypeOf(func)), callSite(copts) },
@@ -708,7 +709,7 @@ fn isComptimeComponent(comptime func: anytype) bool {
 
 // #231: the tree is built at compile time; no box, no call at render time.
 // Runtime `Component.Slot` props are holes filled per render.
-fn cmpComptime(self: anytype, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Component {
+fn cmpComptime(self: anytype, comptime func: anytype, comptime copts: ComptimeOptions, props: anytype) Component {
     const Props = @TypeOf(props);
     const params = @typeInfo(@TypeOf(func)).@"fn".param_types;
     const P = if (params.len == 0) struct {} else params[0].?;
@@ -717,7 +718,10 @@ fn cmpComptime(self: anytype, comptime func: anytype, comptime copts: ComptimeOp
             "make it a `zx.Component.Slot` if it's markup{s}",
         .{ field, @typeName(@TypeOf(func)), callSite(copts) },
     ));
-    if (options.client != null) @panic("comptime components can't be @client islands");
+    if (copts.client) @compileError(std.fmt.comptimePrint(
+        "`{s}` is a comptime component and can't be a @client island{s}",
+        .{ @typeName(@TypeOf(func)), callSite(copts) },
+    ));
 
     const slots = comptime runtimeSlots(P, Props);
     if (slots.len == 0) {

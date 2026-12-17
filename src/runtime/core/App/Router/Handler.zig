@@ -149,7 +149,7 @@ pub fn handlePage(
         proxy_state_ptr,
         if (comptime options.is_dev) &used_layout else null,
         if (mode == .segment) &outlets else null,
-    );
+    ) catch |err| return .{ .page_error = err };
 
     injections.inject(arena, pagectx.io, &page_component, request.pathname, mode == .segment);
 
@@ -222,9 +222,10 @@ pub fn renderNotFound(
     response: Response,
     allocator: Allocator,
     io: std.Io,
+    app_ctx: ?*anyopaque,
     matched_route: ?*const Route,
 ) ?Component {
-    return Router.renderNotFoundComponent(allocator, request, response, io, pathname, matched_route);
+    return Router.renderNotFoundComponent(allocator, request, response, io, app_ctx, pathname, matched_route);
 }
 
 /// Render an error page with layout hierarchy.
@@ -235,9 +236,10 @@ pub fn renderError(
     response: Response,
     allocator: Allocator,
     io: std.Io,
+    app_ctx: ?*anyopaque,
     err: anyerror,
 ) ?Component {
-    return Router.renderErrorComponent(allocator, request, response, io, pathname, err);
+    return Router.renderErrorComponent(allocator, request, response, io, app_ctx, pathname, err);
 }
 
 /// Set 404 status/content-type and build the notfound component (if any).
@@ -249,11 +251,12 @@ pub fn prepareNotFound(
     response: Response,
     allocator: Allocator,
     io: std.Io,
+    app_ctx: ?*anyopaque,
     matched_route: ?*const Route,
 ) ?Component {
     http.resSetStatus(404);
     http.resHeaderSet("Content-Type", "text/html");
-    if (renderNotFound(pathname, request, response, allocator, io, matched_route)) |cmp| {
+    if (renderNotFound(pathname, request, response, allocator, io, app_ctx, matched_route)) |cmp| {
         var page = cmp;
         injections.inject(allocator, io, &page, pathname, false);
         return page;
@@ -271,6 +274,7 @@ pub fn prepareError(
     response: Response,
     allocator: Allocator,
     io: std.Io,
+    app_ctx: ?*anyopaque,
     err: anyerror,
 ) ?Component {
     std.log.err("handler error at {s}: {t}", .{ pathname, err });
@@ -282,7 +286,7 @@ pub fn prepareError(
     }
     http.resSetStatus(500);
     http.resHeaderSet("Content-Type", "text/html");
-    if (renderError(pathname, request, response, allocator, io, err)) |cmp| {
+    if (renderError(pathname, request, response, allocator, io, app_ctx, err)) |cmp| {
         var page = cmp;
         injections.inject(allocator, io, &page, pathname, false);
         return page;

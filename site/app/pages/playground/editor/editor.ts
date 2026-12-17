@@ -188,6 +188,8 @@ function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: ()
     if (/\.(zx|zig|zon)$/.test(name)) {
         // The server knows Zig and zx; Lezer's HTML tag suggestions would only get in the way.
         extensions.push(client.plugin(`file:///${name}`, "zig"), semanticTokens, autocompletion({ override: [serverCompletionSource] }));
+        // Comment toggling uses Zig's `//`, ahead of the HTML language's `<!-- -->`.
+        extensions.push(Prec.highest(EditorState.languageData.of(() => [{ commentTokens: { line: "//" } }])));
     }
     return extensions;
 }

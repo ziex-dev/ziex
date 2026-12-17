@@ -61,7 +61,7 @@ pub const Clipboard = Of(zx.event.Clipboard);
 pub const Composition = Of(zx.event.Composition);
 
 /// Whether `P` is `Event`, an `Event.Of(T)` or a pointer to either.
-pub fn isEvent(comptime P: type) bool {
+pub fn is(comptime P: type) bool {
     const E = if (@typeInfo(P) == .pointer and @typeInfo(P).pointer.size == .one) @typeInfo(P).pointer.child else P;
     if (E == Event) return true;
     if (@typeInfo(E) != .@"struct" or !@hasDecl(E, "Interface") or @TypeOf(E.Interface) != type) return false;

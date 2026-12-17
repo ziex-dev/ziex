@@ -1,46 +1,52 @@
 pub fn Page(page: zx.Page) zx.Component {
-    const allocator = page.arena;
-    const request_info = handler.handleRequest(page);
+    const result = handler.handle(page);
 
     return (
-        <main @{allocator} class="example-page">
-            <Header title="Forms">Add, search and delete users with plain HTML forms handled on the server.</Header>
-            <Form />
+        <main @allocator={page.arena} class="example-page">
+            <Header title="Forms">Plain HTML forms handled on the server: no client code, and it works with JavaScript turned off.</Header>
 
-            {if (request_info.is_reset) (<p>Reset successful</p>) else (<p> </p>)}
-            {if (request_info.is_delete) (<p>User deleted</p>) else (<p> </p>)}
-            {if (request_info.is_add) (<p>User added</p>) else (<p> </p>)}
+            <section>
+                <form method="get">
+                    <label>
+                        Name
+                        <input type="text" name="name" placeholder="Grace Hopper" required />
+                    </label>
+                    <button type="submit">Add User</button>
+                </form>
+            </section>
 
-            <p>User count: {request_info.users.items.len}</p>
-            <div>
-                {for (request_info.filtered_users.items) |user| (
-                    <form method="get">
-                        {user.id}: {user.name} - <button name="delete" value={allocator.print("{d}", .{user.id}) catch @panic("OOM")}>Delete</button>
-                    </form>
-                )}
-            </div>
-            <form method="get"><button type="submit" name="reset" value="true">Reset</button></form>
+            <section>
+                <form method="get">
+                    <label>
+                        Search users
+                        <input type="search" name="search" value={result.search} placeholder="Filter by name" />
+                    </label>
+                    <button type="submit">Search</button>
+                    <button class="example-secondary" type="submit" name="reset" value="true">Remove all</button>
+                </form>
+
+                <p class="example-status">{result.users.len} of {result.total} users</p>
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Name</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        {for (result.users) |user| (
+                            <tr>
+                                <td>{user.id}</td>
+                                <td>{user.name}</td>
+                                <td class="example-table-actions">
+                                    <form method="get"><button class="example-secondary" type="submit" name="delete" value={user.id}>Delete</button></form>
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </section>
         </main>
     );
 }
 
-pub fn Form(allocator: zx.Allocator) zx.Component {
-    return (
-        <div @{allocator}>
-            <form method="get">
-                <input type="text" name="search" placeholder="Search users..." />
-                <button>Search</button>
-            </form>
-
-            <form method="get">
-                <input type="text" name="name" placeholder="Name" />
-                <button>Add User</button>
-            </form>
-        </div>
-    );
-}
-
 const zx = @import("zx");
-const std = @import("std");
 const handler = @import("handler.zig");
 const Header = @import("../header.zx").Header;

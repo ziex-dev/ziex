@@ -4,6 +4,7 @@ const zx = @import("zx");
 
 const web = zx.client.web;
 const js = zx.client.js;
+const canvas = @import("../home/canvas.zig");
 const gpa = zx.allocator;
 
 const max_slides = 32;
@@ -51,8 +52,10 @@ fn onKey(args: []const js.Value) void {
     defer gpa.free(key);
 
     const eql = std.mem.eql;
-    if (eql(u8, key, "ArrowRight") or eql(u8, key, "PageDown") or eql(u8, key, " ")) {
+    if (eql(u8, key, "ArrowRight") or eql(u8, key, "PageDown")) {
         go(current + 1);
+    } else if (eql(u8, key, " ")) {
+        replay();
     } else if (eql(u8, key, "ArrowLeft") or eql(u8, key, "PageUp")) {
         if (current > 0) go(current - 1);
     } else if (eql(u8, key, "Home")) {
@@ -66,6 +69,20 @@ fn onKey(args: []const js.Value) void {
 }
 
 // Leave keys alone while a field (or radio tab) has focus.
+// Animations play once; Space restarts the current slide's canvases and CSS animations.
+fn replay() void {
+    if (current >= n_slides) return;
+    const slide = slides[current];
+    canvas.replay(slide);
+    const anims = slide.getAnimations(.{ .subtree = true });
+    for (0..anims.len()) |i| {
+        const a: web.Animation = .{ .h = anims.at(i) };
+        defer a.deinit();
+        a.cancel();
+        a.play();
+    }
+}
+
 fn isTyping() bool {
     const doc = web.document();
     defer doc.deinit();

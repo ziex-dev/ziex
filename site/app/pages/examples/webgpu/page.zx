@@ -5,7 +5,7 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="WebGPU">A WebGPU shader drawn on every frame, set up and driven from Zig.</Header>
+            <Header title="WebGPU">An aurora field shaded every frame on the GPU, set up and driven from Zig.</Header>
             <WebGpuDemo @client />
         </main>
     );
@@ -17,9 +17,9 @@ pub fn WebGpuDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
         hooks.onUnmount(stop);
     }
     return (
-        <section @{allocator} class="example-test">
-            <canvas id="webgpu-canvas" width="480" height="320" style="width: 100%; max-width: 480px; aspect-ratio: 3 / 2; border-radius: 8px; background: #0a0a0d;"></canvas>
-            <p><output id="webgpu-status">Starting WebGPU…</output></p>
+        <section @{allocator} class="example-card">
+            <canvas id="webgpu-canvas" width="720" height="420" class="webgpu-canvas"></canvas>
+            <p class="example-status"><output id="webgpu-status">Starting WebGPU…</output></p>
         </section>
     );
 }
@@ -40,6 +40,8 @@ var pipeline: web.GPURenderPipeline = undefined;
 var uniforms: web.GPUBuffer = undefined;
 var bind_group: web.GPUBindGroup = undefined;
 var aspect: f32 = 1.5;
+var canvas_w: f32 = 720;
+var canvas_h: f32 = 420;
 var frames: u32 = 0;
 
 fn status(text: []const u8) void {
@@ -99,7 +101,9 @@ fn onDevice(args: []const js.Value) void {
     const canvas = doc.getElementById("webgpu-canvas") orelse return;
     defer canvas.deinit();
     const el = canvas.as(web.HTMLCanvasElement);
-    aspect = @as(f32, @floatFromInt(el.width())) / @as(f32, @floatFromInt(el.height()));
+    canvas_w = @floatFromInt(el.width());
+    canvas_h = @floatFromInt(el.height());
+    aspect = canvas_w / canvas_h;
     context = web.contextWebgpu(el) orelse return status("Could not get a WebGPU canvas context.");
 
     const format = gpu.getPreferredCanvasFormat();
@@ -140,7 +144,7 @@ fn frame(args: []const js.Value) void {
         return;
     }
     const ms = if (args.len > 0) args[0].float() catch 0 else 0;
-    const data = [4]f32{ @floatCast(ms / 1000), aspect, 0, 0 };
+    const data = [4]f32{ @floatCast(ms / 1000), aspect, canvas_w, canvas_h };
     queue.writeBuffer(uniforms, 0, &data, null, null);
 
     const encoder = device.createCommandEncoder(null);

@@ -3,11 +3,12 @@
 pub fn DeckScripts(allocator: zx.Allocator) zx.Component {
     if (zx.platform.role == .client and !ready) {
         ready = true;
-        canvas.setupWith(&scenes.scenes);
+        canvas.setupOnce(&scenes.scenes);
         ui.setup();
         mascots.setup();
         install_os.setup();
         deck.setup();
+        studio.setup();
     }
     return (<span @{allocator} hidden="true"></span>);
 }
@@ -15,6 +16,7 @@ pub fn DeckScripts(allocator: zx.Allocator) zx.Component {
 var ready = false;
 
 const deck = @import("deck.zig");
+const studio = @import("studio.zig");
 const scenes = @import("scenes.zig");
 const canvas = @import("../home/canvas.zig");
 const ui = @import("../home/ui.zig");

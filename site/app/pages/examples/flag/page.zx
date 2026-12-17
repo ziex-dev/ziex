@@ -9,15 +9,21 @@ pub fn Page(page: zx.Page) !zx.Component {
 
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="Flags">Turn features on or off per user with <code>zx.flag</code>. Enter a user to see how each flag evaluates.</Header>
+            <Header title="Feature Flags">Turn features on or off per user with <code>zx.flag</code>. Enter a user to see how each flag evaluates.</Header>
 
-            <section class="example-section">
+            <section>
                 <form method="get">
-                    <input type="text" name="user" value={user} placeholder="Targeting key" />
-                    <button name="checkout" value="on">Enable new checkout</button>
-                    <button name="checkout" value="off">Disable new checkout</button>
+                    <label>
+                        User
+                        <input type="text" name="user" value={user} placeholder="Targeting key" />
+                    </label>
+                    <button type="submit">Evaluate</button>
+                    <button class="example-secondary" type="submit" name="checkout" value="on">Enable new checkout</button>
+                    <button class="example-secondary" type="submit" name="checkout" value="off">Disable new checkout</button>
                 </form>
+            </section>
 
+            <section>
                 <table>
                     <thead>
                         <tr><th>Flag</th><th>Value</th><th>Variant</th><th>Reason</th><th>Error</th></tr>
@@ -28,7 +34,7 @@ pub fn Page(page: zx.Page) !zx.Component {
                     </tbody>
                 </table>
 
-                {if (checkout.value) (<p><strong>New checkout</strong> is on for {user}.</p>) else (<p>Classic checkout for {user}.</p>)}
+                {if (checkout.value) (<p class="example-status"><strong>New checkout</strong> is on for {user}.</p>) else (<p class="example-status">Classic checkout for {user}.</p>)}
             </section>
         </main>
     );

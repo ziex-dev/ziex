@@ -1,116 +1,48 @@
 pub fn Page(page: zx.Page) !zx.Component {
-    const prev = try zx.kv.as(page.arena, "c", u64);
-    const count = if (prev) |s| s + 1 else 1;
-    try zx.kv.putAs(page.arena, "c", count, .{});
+    const visits = (try store().as(page.arena, "visits", u64) orelse 0) + 1;
+    try store().putAs(page.arena, "visits", visits, .{});
 
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="KV">Two counters saved with <code>zx.kv</code>: page visits stored on the server, and clicks stored in your browser.</Header>
-            <p>Visit count: {count}</p>
-            <ClientCounter @client />
+            <Header title="KV">Two counters saved with <code>zx.kv</code>: one on the server, one in your browser.</Header>
+
+            <section>
+                <h2>Server</h2>
+                <p>Incremented on every request to this page. Reload to see it grow.</p>
+                <p class="example-status">Visit count: <strong>{visits}</strong></p>
+            </section>
+
+            <BrowserCounter @client />
         </main>
     );
 }
 
-var initialized: bool = false;
-pub fn ClientCounter(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
-    const count = hooks.state(u64, 0);
-    init(count) catch {};
+pub fn BrowserCounter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const clicks = hooks.state(u64, 0);
+    const loaded = hooks.state(bool, false);
+    if (zx.platform.isClient() and !loaded.value) {
+        loaded.value = true;
+        clicks.value = store().as(zx.allocator, "clicks", u64) catch null orelse 0;
+    }
 
     return (
-        <div @{allocator}>
-            <button onclick={hooks.bind(onclick, .{count})}>
-                Client count: {if (count.get() == 0) ("...") else (<>{count}</>)}
-            </button>
-            <div style="margin-top: 1rem;">
-                <input
-                    type="text"
-                    placeholder="Type here to test generated events"
-                    onfocus={hooks.bind(onfocus, .{})}
-                    oninput={hooks.bind(oninput, .{})}
-                    onkeydown={hooks.bind(onkeydown, .{})}
-                />
-                <form onsubmit={hooks.bind(onsubmit, .{})} style="margin-top: 0.75rem;">
-                    <button type="submit">Submit Test Form</button>
-                </form>
-            </div>
-        </div>
+        <section @{allocator}>
+            <h2>Browser</h2>
+            <p>The same API in the browser stores to local storage, so clicks survive a reload.</p>
+            <button class="example-primary" onclick={hooks.bind(record, .{clicks})}>Count a click</button>
+            <p class="example-status">Clicks: <strong>{if (loaded.get()) (<>{clicks}</>) else ("…")}</strong></p>
+        </section>
     );
 }
 
-fn onclick(ctx: *zx.client.Event, count: *zx.State(u64)) void {
-    std.log.info("counter click\n", .{});
-
-    const data = ctx.as(zx.event.Pointer, zx.allocator);
-    std.log.info("event: kind={f} at ({d},{d}) on <{s}>", .{
-        ctx.kind(),
-        data.client_x,
-        data.client_y,
-        if (data.target) |target| target.tag_name else "unknown",
-    });
-
-    tryonclick(count) catch |e| {
-        std.log.err("Error in onclick handler: {s}", .{@errorName(e)});
-    };
+fn record(clicks: *zx.State(u64)) void {
+    const next = clicks.get() + 1;
+    store().putAs(zx.allocator, "clicks", next, .{}) catch |err| return std.log.err("kv: {t}", .{err});
+    clicks.set(next);
 }
 
-fn onfocus(ctx: *zx.client.Event) void {
-    const data = ctx.as(zx.event.Focus, zx.allocator);
-    std.log.info("focus: kind={f} relatedTarget?={any}", .{
-        ctx.kind(),
-        data.related_target != null,
-    });
-}
-
-fn oninput(ctx: *zx.client.Event) void {
-    const data = ctx.as(zx.event.Input, zx.allocator);
-    std.log.info("input: kind={f} value={s} bubbles={any}", .{
-        ctx.kind(),
-        ctx.value() orelse "",
-        data.bubbles,
-    });
-}
-
-fn onkeydown(ctx: *zx.client.Event) void {
-    const data = ctx.as(zx.event.Keyboard, zx.allocator);
-    std.log.info("keydown: key={s} code={s} ctrl={any} shift={any}", .{
-        data.key,
-        data.code,
-        data.ctrl_key,
-        data.shift_key,
-    });
-}
-
-fn onsubmit(ctx: *zx.client.Event) void {
-    ctx.preventDefault();
-    const data = ctx.as(zx.event.Submit, zx.allocator);
-    std.log.info("submit: kind={f} bubbles={any} cancelable={any}", .{
-        ctx.kind(),
-        data.bubbles,
-        data.cancelable,
-    });
-}
-
-fn init(count: *zx.State(u64)) !void {
-    if (zx.platform.role != .client or initialized)
-        return;
-
-    initialized = true;
-    const prev = try zx.kv.as(zx.allocator, "c", u64);
-    const count_value = if (prev) |s| s else 0;
-    std.log.info("Initializing count: {d}\n", .{count_value});
-    count.set(count_value);
-}
-
-fn tryonclick(count_state: *zx.State(u64)) !void {
-    std.log.info("counter click inner\n", .{});
-
-    const prev = try zx.kv.as(zx.allocator, "c", u64);
-    const count = if (prev) |s| s + 1 else 1;
-    try zx.kv.putAs(zx.allocator, "c", count, .{});
-    count_state.set(count);
-
-    std.log.info("Button clicked: pc: {d}, count: {d}", .{ prev orelse 0, count });
+fn store() zx.Kv {
+    return zx.kv.scoped(.@"examples/kv");
 }
 
 const zx = @import("zx");

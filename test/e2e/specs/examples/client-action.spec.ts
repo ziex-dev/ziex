@@ -2,35 +2,20 @@ import { test, expect } from '@playwright/test';
 import { waitForIslands } from '../../helpers/islands';
 
 test.describe('Client Action Example', () => {
-  test('click increments stateful counter', async ({ page }) => {
+  test('form action reads fields and updates state in the browser', async ({ page }) => {
     await page.goto('/examples/client-action');
     await waitForIslands(page);
-   
 
-    const button = page.getByRole('button', { name: /Click Me \d+/ });
-    await expect(button).toBeVisible();
-    await expect(button).toHaveText(/Click Me 1/);
+    const message = page.getByRole('textbox', { name: 'Message' });
+    await expect(message).toHaveValue('hello');
+    await expect(page.getByText(/Sent:\s*0/)).toBeVisible();
 
-    await button.click();
-    await expect(button).toHaveText(/Click Me 2/);
+    await message.fill('from-e2e');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText(/Sent:\s*1/)).toBeVisible();
+    await expect(page.getByText(/Last message:\s*from-e2e/)).toBeVisible();
 
-    await button.click();
-    await expect(button).toHaveText(/Click Me 3/);
-  });
-
-  test('client form action increments counter from shared state', async ({ page }) => {
-    await page.goto('/examples/client-action');
-    await waitForIslands(page);
-   
-    
-    const button = page.getByRole('button', { name: /Click Me \d+/ });
-    await expect(button).toHaveText(/Click Me 1/);
-
-    const input = page.locator('input[name="message"]');
-    await expect(input).toHaveValue('hello');
-    await input.fill('from-e2e');
-
-    await page.getByRole('button', { name: 'Submit' }).click();
-    await expect(button).toHaveText(/Click Me 2/);
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText(/Sent:\s*2/)).toBeVisible();
   });
 });

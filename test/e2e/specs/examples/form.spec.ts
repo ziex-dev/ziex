@@ -12,7 +12,7 @@ test.describe('Form Example (expanded)', () => {
     await page.getByRole('button', { name: 'Add User' }).click();
     await expect(page.getByText(unique)).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole('textbox', { name: /Search users/ }).fill(unique);
+    await page.getByRole('searchbox', { name: /Search users/ }).fill(unique);
     await page.getByRole('button', { name: 'Search' }).click();
     await expect(page.getByText(unique)).toBeVisible({ timeout: 10_000 });
   });

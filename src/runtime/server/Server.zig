@@ -1,6 +1,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
-const app = @import("app");
+const app_module = @import("app");
 
 const zx = @import("../../root.zig");
 const constants = @import("../core/constants.zig");
@@ -40,14 +40,14 @@ pub const AppMeta = struct {
         rendering: Opts = .{},
     };
     pub const Config = struct {
-        server: AppConfig.ServerConfig,
+        server: AppConfig.Server,
     };
 
     routes: []const Route,
     config: AppMeta.Config,
     version: []const u8,
 
-    pub fn init(allocator: std.mem.Allocator, meta: *ServerApp, config: AppConfig.ServerConfig) !AppMeta {
+    pub fn init(allocator: std.mem.Allocator, meta: *App, config: AppConfig.Server) !AppMeta {
         var routes = try allocator.alloc(Route, meta.routes.len);
 
         for (meta.routes, 0..) |route, i| {
@@ -160,7 +160,7 @@ pub const AppMeta = struct {
         return out;
     }
 
-    fn getRouteKindAndMethods(allocator: std.mem.Allocator, route: ServerApp.Route) !struct { []const u8, []const []const u8 } {
+    fn getRouteKindAndMethods(allocator: std.mem.Allocator, route: App.Route) !struct { []const u8, []const []const u8 } {
         var methods = std.ArrayList([]const u8).empty;
         defer methods.deinit(allocator);
 
@@ -212,7 +212,7 @@ fn notFoundOptions(comptime path: []const u8, comptime T: type) ?zx.Page.Options
     return o;
 }
 
-pub const ServerApp = struct {
+pub const App = struct {
     pub const StdInput = struct {
         const Header = struct {
             name: []const u8,
@@ -471,12 +471,12 @@ pub const ServerApp = struct {
         }.wrapper;
     }
 
-    fn injectApp(comptime AppType: type, app_ptr: ?*const anyopaque) AppType {
+    fn injectApp(comptime AppType: type, app_ptr: ?*const anyopaque) error{MissingAppContext}!AppType {
         if (AppType == void) return {};
 
         if (app_ptr == null) {
             if (comptime @typeInfo(AppType) == .optional) return null;
-            @panic("Missing app context for non-optional app parameter");
+            return error.MissingAppContext;
         }
         const ptr = app_ptr.?;
 
@@ -490,12 +490,12 @@ pub const ServerApp = struct {
         }
     }
 
-    fn injectState(comptime StateType: type, state_ptr: ?*const anyopaque) StateType {
+    fn injectState(comptime StateType: type, state_ptr: ?*const anyopaque) error{MissingProxyState}!StateType {
         if (StateType == void) return {};
 
         if (state_ptr == null) {
             if (comptime @typeInfo(StateType) == .optional) return null;
-            if (comptime @typeInfo(StateType) == .pointer) @panic("Missing proxy state for non-optional state parameter");
+            if (comptime @typeInfo(StateType) == .pointer) return error.MissingProxyState;
             return std.mem.zeroes(StateType);
         }
         const ptr = state_ptr.?;
@@ -528,13 +528,13 @@ pub const ServerApp = struct {
                     return;
                 }
                 if (n_params == 2) {
-                    const app_with_ctx = injectApp(fn_info.params[1].type.?, app_ptr);
+                    const app_with_ctx = try injectApp(fn_info.params[1].type.?, app_ptr);
                     if (R == void) routeFn(ctx, app_with_ctx) else try routeFn(ctx, app_with_ctx);
                     return;
                 }
                 if (n_params == 3) {
-                    const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
-                    const state = injectState(fn_info.param_types[2].?, state_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
+                    const state = try injectState(fn_info.param_types[2].?, state_ptr);
                     if (R == void) routeFn(ctx, app_with_ctx, state) else try routeFn(ctx, app_with_ctx, state);
                     return;
                 }
@@ -588,7 +588,7 @@ pub const ServerApp = struct {
     pub const PageHandler = *const fn (ctx: zx.Page, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component;
 
     /// Layout handler function type
-    pub const LayoutHandler = *const fn (ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component;
+    pub const LayoutHandler = *const fn (ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component;
 
     /// Comptime function to wrap a page module's Page function.
     /// The app context and state are read from type-erased pointers in ctx and cast to the appropriate types.
@@ -604,12 +604,12 @@ pub const ServerApp = struct {
             fn wrapper(ctx: zx.Page, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
                 if (n_params <= 1) return routing.callPage(pageFn, ctx);
                 if (n_params == 2) {
-                    const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
                     if (R == Component) return pageFn(ctx, app_with_ctx) else return try pageFn(ctx, app_with_ctx);
                 }
                 if (n_params == 3) {
-                    const app_with_ctx = injectApp(fn_info.param_types[1].?, app_ptr);
-                    const state = injectState(fn_info.param_types[2].?, state_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
+                    const state = try injectState(fn_info.param_types[2].?, state_ptr);
                     if (R == Component) return pageFn(ctx, app_with_ctx, state) else return try pageFn(ctx, app_with_ctx, state);
                 }
                 @compileError("Page function must have 0-3 parameters: () for a comptime page, or (ctx, app?, state?)");
@@ -626,15 +626,15 @@ pub const ServerApp = struct {
         const n_params = fn_info.param_types.len;
 
         return struct {
-            fn wrapper(ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) Component {
+            fn wrapper(ctx: zx.Layout, component: Component, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!Component {
                 if (n_params <= 2) return routing.callLayout(layoutFn, ctx, component);
                 if (n_params == 3) {
-                    const app_with_ctx = injectApp(fn_info.param_types[2].?, app_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[2].?, app_ptr);
                     return layoutFn(ctx, component, app_with_ctx);
                 }
                 if (n_params == 4) {
-                    const app_with_ctx = injectApp(fn_info.param_types[2].?, app_ptr);
-                    const state = injectState(fn_info.param_types[3].?, state_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[2].?, app_ptr);
+                    const state = try injectState(fn_info.param_types[3].?, state_ptr);
                     return layoutFn(ctx, component, app_with_ctx, state);
                 }
                 @compileError("Layout function must have 1-4 parameters: (children) for a comptime layout, or (ctx, children, app?, state?)");
@@ -715,32 +715,32 @@ pub const ServerApp = struct {
 };
 
 const server_routes = blk: {
-    var routes: [app.routes.len]ServerApp.Route = undefined;
-    for (app.routes, 0..) |route, i| {
+    var routes: [app_module.routes.len]App.Route = undefined;
+    for (app_module.routes, 0..) |route, i| {
         validateRoute(route);
         const rendering = resolveRendering(route.path, route);
         // Served from the static dir: drop the handlers (and all they pull in).
         const omit = @import("app_opts").omit_prerendered and rendering.prerender;
-        routes[i] = ServerApp.Route{
+        routes[i] = App.Route{
             .path = route.path,
 
-            .page = if (omit) null else if (route.page) |page| ServerApp.page(page) else null,
-            .layout = if (route.layout) |layout| ServerApp.layout(layout) else null,
-            .notfound = if (route.notfound) |notfound| ServerApp.notfound(notfound) else null,
-            .@"error" = if (route.@"error") |err| ServerApp.@"error"(err) else null,
-            .route = if (omit) null else if (route.route) |rt| ServerApp.route(rt, if (route.page) |page| page else null) else null,
+            .page = if (omit) null else if (route.page) |page| App.page(page) else null,
+            .layout = if (route.layout) |layout| App.layout(layout) else null,
+            .notfound = if (route.notfound) |notfound| App.notfound(notfound) else null,
+            .@"error" = if (route.@"error") |err| App.@"error"(err) else null,
+            .route = if (omit) null else if (route.route) |rt| App.route(rt, if (route.page) |page| page else null) else null,
 
             .route_opts = if (route.route) |o| withoutStatic(getOptions(o, zx.Route.Options), omit) else null,
             .page_opts = if (route.page) |o| withoutStatic(getOptions(o, zx.Page.Options), omit) else null,
             .layout_opts = if (route.layout) |o| getOptions(o, zx.Layout.Options) else null,
             .notfound_opts = if (route.notfound) |o| notFoundOptions(route.path, o) else null,
 
-            .proxy = if (route.proxy) |proxy| ServerApp.proxy(proxy) else null,
-            .page_proxy = if (route.proxy) |proxy| ServerApp.pageProxy(proxy) else null,
-            .route_proxy = if (route.proxy) |proxy| ServerApp.routeProxy(proxy) else null,
+            .proxy = if (route.proxy) |proxy| App.proxy(proxy) else null,
+            .page_proxy = if (route.proxy) |proxy| App.pageProxy(proxy) else null,
+            .route_proxy = if (route.proxy) |proxy| App.routeProxy(proxy) else null,
             .proxies = proxyChain(route.path, null),
-            .page_proxies = proxyChain(route.path, if (route.proxy) |proxy| ServerApp.pageProxy(proxy) else null),
-            .route_proxies = proxyChain(route.path, if (route.proxy) |proxy| ServerApp.routeProxy(proxy) else null),
+            .page_proxies = proxyChain(route.path, if (route.proxy) |proxy| App.pageProxy(proxy) else null),
+            .route_proxies = proxyChain(route.path, if (route.proxy) |proxy| App.routeProxy(proxy) else null),
             .rendering = rendering,
             .navigation = resolveNavigation(route.path, route),
         };
@@ -757,7 +757,7 @@ fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.Page
 
     var best: ?zx.Page.Options.Navigation = null;
     var best_len: usize = 0;
-    for (app.routes) |ancestor| {
+    for (app_module.routes) |ancestor| {
         const layout = ancestor.layout orelse continue;
         const lo = getOptions(layout, zx.Layout.Options) orelse continue;
         const n = lo.navigation orelse continue;
@@ -795,7 +795,7 @@ fn resolveRendering(comptime path: []const u8, comptime route: anytype) zx.Page.
 
         var best: ?zx.Page.Options.Rendering = null;
         var best_len: usize = 0;
-        for (app.routes) |ancestor| {
+        for (app_module.routes) |ancestor| {
             const layout = ancestor.layout orelse continue;
             const lo = getOptions(layout, zx.Layout.Options) orelse continue;
             const r = lo.rendering orelse continue;
@@ -821,22 +821,22 @@ fn checkRendering(comptime path: []const u8, comptime r: zx.Page.Options.Renderi
 
 /// Whether `ancestor` is `path` or one of its parent paths, on segment boundaries.
 // Ancestor `Proxy` handlers of `path` ordered root first, then `local`.
-fn proxyChain(comptime path: []const u8, comptime local: ?ServerApp.ProxyHandler) []const ServerApp.ProxyHandler {
+fn proxyChain(comptime path: []const u8, comptime local: ?App.ProxyHandler) []const App.ProxyHandler {
     comptime {
         @setEvalBranchQuota(100_000);
         var lens: []const usize = &.{};
-        var chain: []const ServerApp.ProxyHandler = &.{};
-        for (app.routes) |r| {
+        var chain: []const App.ProxyHandler = &.{};
+        for (app_module.routes) |r| {
             const m = r.proxy orelse continue;
-            const handler = ServerApp.proxy(m) orelse continue;
+            const handler = App.proxy(m) orelse continue;
             if (!isPathAncestor(r.path, path)) continue;
             // Insert sorted by depth, keeping file order for equal paths.
             var at = lens.len;
             while (at > 0 and lens[at - 1] > r.path.len) at -= 1;
             lens = lens[0..at] ++ [_]usize{r.path.len} ++ lens[at..];
-            chain = chain[0..at] ++ [_]ServerApp.ProxyHandler{handler} ++ chain[at..];
+            chain = chain[0..at] ++ [_]App.ProxyHandler{handler} ++ chain[at..];
         }
-        if (local) |l| chain = chain ++ [_]ServerApp.ProxyHandler{l};
+        if (local) |l| chain = chain ++ [_]App.ProxyHandler{l};
         const out = chain[0..chain.len].*;
         return &out;
     }
@@ -848,6 +848,6 @@ fn isPathAncestor(comptime ancestor: []const u8, comptime path: []const u8) bool
     return path.len == ancestor.len or path[ancestor.len] == '/';
 }
 
-pub const server_app = ServerApp{
+pub const app = App{
     .routes = &server_routes,
 };

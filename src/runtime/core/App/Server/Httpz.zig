@@ -89,8 +89,8 @@ pub const token = "ziex/httpz";
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
 const Socket = zx.websocket.Socket;
-const ServerApp = server_meta.ServerApp;
-const server_app = server_meta.server_app;
+const ServerApp = server_meta.App;
+const server_app = server_meta.app;
 const log = std.log.scoped(.app);
 
 /// httpz ↔ std.http conversions.
@@ -621,7 +621,7 @@ pub fn Backend(comptime H: type) type {
 }
 
 /// Comptime-map any struct into a target struct type by matching field names.
-/// Used to convert our AppConfig.ServerConfig into httpz.Config without manually
+/// Used to convert our AppConfig.Server into httpz.Config without manually
 /// listing each field. Only fields present in both are copied; nested structs
 /// recurse. This keeps AppConfig decoupled from httpz (so wasm/wasi builds work).
 pub fn mapStruct(comptime T: type, src: anytype) T {
@@ -646,7 +646,7 @@ pub fn mapStruct(comptime T: type, src: anytype) T {
     return out;
 }
 
-fn mapServerAddress(src: AppConfig.ServerConfig) httpz.Config.Address {
+fn mapServerAddress(src: AppConfig.Server) httpz.Config.Address {
     if (src.unix_path) |unix_path| return .{ .unix = unix_path };
     const port = src.port orelse Pipeline.defaults.port;
     const address = src.address orelse Pipeline.defaults.address;
@@ -699,7 +699,7 @@ fn Handler(comptime Ctx: type) type {
                 .meta = meta,
                 .config = config,
                 .allocator = allocator,
-                .page_cache = if (feat_cache) try PageCache.initCachez(io, allocator, cache_config) else {},
+                .page_cache = if (feat_cache) try PageCache.initMem(io, allocator, cache_config) else {},
                 .app_ctx = app_ctx,
                 .io = io,
             };
@@ -764,20 +764,21 @@ fn Handler(comptime Ctx: type) type {
                 res: zx.server.Response,
                 arena: std.mem.Allocator,
                 io: std.Io,
+                app_ctx: ?*anyopaque,
                 route: ?*const ServerApp.Route,
                 component: ?Component = null,
 
                 fn call(ptr: *anyopaque, _: *zx.Proxy) void {
                     const nf: *@This() = @ptrCast(@alignCast(ptr));
-                    nf.component = core_handler.prepareNotFound(nf.http, nf.path, nf.req, nf.res, nf.arena, nf.io, nf.route);
+                    nf.component = core_handler.prepareNotFound(nf.http, nf.path, nf.req, nf.res, nf.arena, nf.io, nf.app_ctx, nf.route);
                 }
             };
-            var nf: NotFound = .{ .http = http, .path = path, .req = abstract_req, .res = abstract_res, .arena = req.arena, .io = self.io, .route = matched_route };
+            var nf: NotFound = .{ .http = http, .path = path, .req = abstract_req, .res = abstract_res, .arena = req.arena, .io = self.io, .app_ctx = @ptrCast(self.app_ctx), .route = matched_route };
             const proxy_result = core_handler.executeNotFoundProxy(path, .{ .userdata = &nf, .call = &NotFound.call }, abstract_req, abstract_res, req.arena, self.io);
             if (requestSpan(req)) |s| s.set("zx.proxy", Pipeline.proxyOf(proxy_result));
 
             if (proxy_result.err) |err| {
-                const component = core_handler.prepareError(http, path, abstract_req, abstract_res, req.arena, self.io, err);
+                const component = core_handler.prepareError(http, path, abstract_req, abstract_res, req.arena, self.io, @ptrCast(self.app_ctx), err);
                 return self.emitHtmlOrPlain(req, res, component);
             }
             if (proxy_result.aborted) return;
@@ -790,7 +791,7 @@ fn Handler(comptime Ctx: type) type {
             const abstract_res = createResponse(&hctx, req.arena);
             const http = hctx.http();
 
-            const component = core_handler.prepareError(http, req.url.path, abstract_req, abstract_res, req.arena, self.io, err);
+            const component = core_handler.prepareError(http, req.url.path, abstract_req, abstract_res, req.arena, self.io, @ptrCast(self.app_ctx), err);
             self.emitHtmlOrPlain(req, res, component) catch {
                 res.body = "500 Internal Server Error";
             };
@@ -1016,7 +1017,7 @@ fn Handler(comptime Ctx: type) type {
             res.content_type = httpz.ContentType.forFile(req.url.path);
             if (file.gzip) res.header("Content-Encoding", "gzip");
             if (file.varies) res.header("Vary", "Accept-Encoding");
-            if (file.immutable) res.header("Cache-Control", Pipeline.Static.cache_forever);
+            if (file.cache_control) |cache| res.header("Cache-Control", cache);
         }
 
         /// Context passed when upgrading to WebSocket
@@ -1051,7 +1052,7 @@ fn Handler(comptime Ctx: type) type {
                     .ws_allocator = ctx.allocator,
                     .io = ctx.io,
                     .upgrade_data = ctx.upgrade_data,
-                    .subscriber = PubSub.Subscriber.init(ctx.allocator, ctx.io, conn, onPublish),
+                    .subscriber = try PubSub.Subscriber.init(ctx.allocator, ctx.io, conn, onPublish),
                 };
             }
 

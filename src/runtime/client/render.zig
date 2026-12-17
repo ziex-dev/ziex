@@ -20,7 +20,7 @@ pub const Options = struct {
     hydrate: bool = false,
 };
 
-pub const VDOMTree = vdom;
+pub const VTree = vdom;
 pub const VNode = vdom.VNode;
 pub const VElement = vdom.VElement;
 pub const PatchType = vdom.PatchType;

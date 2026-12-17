@@ -13,16 +13,16 @@ const vtree_mod = @import("render.zig");
 const dom_cmd = @import("dom_cmd.zig");
 const core_vdom = @import("../core/vdom.zig");
 const reactivity = @import("reactivity.zig");
-const RenderArena = @import("RenderArena.zig");
 const Marker = @import("Marker.zig");
 const js = @import("js.zig");
-const SlabAllocator = @import("SlabAllocator.zig");
 const handlers = @import("../server/handlers.zig");
+const BlockArena = zx.heap.BlockArena;
+const SlabAllocator = zx.heap.SlabAllocator;
 
 const is_dev = App.mode == .dev;
 const is_debug = builtin.optimize == .debug;
 
-const VDOMTree = vtree_mod.VDOMTree;
+const VTree = vtree_mod.VTree;
 const areComponentsSameType = vtree_mod.areComponentsSameType;
 
 pub const delegation = @import("delegation.zig");
@@ -71,12 +71,12 @@ const InitOptions = struct {};
 
 allocator: std.mem.Allocator,
 components: []const ComponentMeta,
-vtrees: std.StringHashMap(VDOMTree),
+vtrees: std.StringHashMap(VTree),
 id_to_velement: std.HashMap(u64, *vtree_mod.VElement, IdContext, std.hash_map.default_max_load_percentage),
 /// Reused across renders to retain DomCmd capacity.
 dom_cmds: dom_cmd.Buffer,
 /// Diff patches and their payloads; reset after each render, capacity kept.
-scratch: RenderArena,
+scratch: BlockArena,
 /// Backs every vtree: vnodes, child lists, instance ids.
 vnodes: SlabAllocator,
 // Mounted islands, keyed like `vtrees`.
@@ -84,14 +84,17 @@ instances: std.StringHashMap(*Instance),
 // Removals leave tombstones that std.HashMap never clears; see `compactMaps`.
 removed_since_rehash: usize = 0,
 
+// One 1MiB `wasm_allocator` class, less its per-block word.
+const render_block_len = (1 << 20) - 16;
+
 // Component trees live in one arena per render. The vtree keeps pointing into the
 // previous render's output until the next diff, so two arenas alternate.
 const RenderArenas = struct {
-    arenas: [2]RenderArena,
+    arenas: [2]BlockArena,
     cur: u1 = 0,
 
     fn init(backing: std.mem.Allocator) RenderArenas {
-        return .{ .arenas = .{ .init(backing), .init(backing) } };
+        return .{ .arenas = .{ .init(backing, render_block_len), .init(backing, render_block_len) } };
     }
 
     fn next(self: *RenderArenas) std.mem.Allocator {
@@ -103,7 +106,7 @@ const RenderArenas = struct {
     // State created this render may point into the current arena (e.g. an initial
     // list built with ctx.allocator), so keep it alive and start a fresh one.
     fn pinCurrent(self: *RenderArenas) void {
-        self.arenas[self.cur] = .init(self.arenas[self.cur].backing);
+        self.arenas[self.cur] = .init(self.arenas[self.cur].child, render_block_len);
     }
 
     fn deinit(self: *RenderArenas) void {
@@ -133,7 +136,7 @@ const max_dirty_passes = 16;
 var dispatch_depth: u32 = 0;
 
 /// Set in `renderAll`; host callbacks reach the client through it.
-pub var global_client: ?*Client = null;
+pub var instance: ?*Client = null;
 
 var kv_wasm: if (app_opts.feat_kv_client) zx.Kv.Wasm else void = if (app_opts.feat_kv_client) .{} else {};
 var clnt = init(zx.allocator, .{});
@@ -142,10 +145,10 @@ pub fn init(allocator: std.mem.Allocator, _: InitOptions) Client {
     return .{
         .allocator = allocator,
         .components = &app.components,
-        .vtrees = std.StringHashMap(VDOMTree).init(allocator),
+        .vtrees = std.StringHashMap(VTree).init(allocator),
         .id_to_velement = .init(allocator),
         .dom_cmds = dom_cmd.Buffer.init(allocator),
-        .scratch = .init(allocator),
+        .scratch = .init(allocator, render_block_len),
         .vnodes = .init(allocator),
         .instances = std.StringHashMap(*Instance).init(allocator),
     };
@@ -175,7 +178,7 @@ pub fn main() callconv(.c) void {
         zx.kv = kv_wasm.kv();
     }
     if (comptime app_opts.feat_sqlite_client) {
-        zx.db = zx.Db.Sqlite.open(zx.allocator, zx.io.Web.io(), std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
+        zx.db = zx.Db.Sqlite.open(zx.allocator, zx.io.Web.io(), comptime std.Uri.parse("sqlite:db/default.db") catch unreachable, .{}) catch |err| blk: {
             report(&.{"zx.db"}, err);
             break :blk zx.db;
         };
@@ -195,7 +198,7 @@ fn info() void {
 }
 
 pub fn renderAll(self: *Client) void {
-    global_client = self;
+    instance = self;
     const found = Marker.scan(self.allocator, self.components, false);
     defer self.allocator.free(found);
     // By component, then document order: an island rendered in a loop repeats its
@@ -214,7 +217,7 @@ pub fn renderAll(self: *Client) void {
 /// Host entry point (`__zx_sync`), run after each client navigation: unmounts islands
 /// whose markers left the document and mounts the ones that arrived.
 pub fn sync() callconv(.c) void {
-    const self = global_client orelse return;
+    const self = instance orelse return;
     const prev_cmds = dom_cmd.activate(&self.dom_cmds);
     self.unmountDetached();
     self.dom_cmds.flush();
@@ -370,7 +373,7 @@ pub fn beginBatch() void {
 pub fn endBatch() void {
     batch_depth -= 1;
     if (batch_depth > 0) return;
-    const self = global_client orelse return;
+    const self = instance orelse return;
     var it = self.instances.iterator();
     // `renderMounted` picks up the other dirty islands itself.
     while (it.next()) |e| if (e.value_ptr.*.dirty) return self.renderMounted(e.key_ptr.*, e.value_ptr.*) catch {};
@@ -422,14 +425,20 @@ fn renderMountedOnce(self: *Client, key: []const u8, inst: *Instance) !void {
 
     // First render adopts the server HTML.
     if (!gop.found_existing) {
-        gop.value_ptr.* = VDOMTree.init(allocator, component);
+        gop.value_ptr.* = VTree.init(allocator, component) catch |err| {
+            self.vtrees.removeByPtr(gop.key_ptr);
+            return err;
+        };
         return inst.marker.hydrate(allocator, gop.value_ptr.vtree, self);
     }
 
     // The root changed type: rebuild and swap the marker's content.
     self.unregisterVElement(gop.value_ptr.vtree, true);
     gop.value_ptr.deinit(allocator);
-    gop.value_ptr.* = VDOMTree.init(allocator, component);
+    gop.value_ptr.* = VTree.init(allocator, component) catch |err| {
+        self.vtrees.removeByPtr(gop.key_ptr);
+        return err;
+    };
     _ = try vtree_mod.createPlatformNodes(allocator, gop.value_ptr.vtree, self, .{});
     inst.marker.clear();
     vtree_mod.eachDomRoot(gop.value_ptr.vtree, inst.marker, Marker.insert);
@@ -469,7 +478,7 @@ pub fn getVElementById(self: *Client, id: u64) ?*vtree_mod.VElement {
 /// Runs the handler `velement_id`'s current render gave it for `event_type`, if any.
 /// `event_ref` is a JS handle to the event object.
 pub fn dispatchEvent(velement_id: u64, event_type: delegation.Event, event_ref: u32) void {
-    const self = global_client orelse return;
+    const self = instance orelse return;
     const vnode = self.getVElementById(velement_id) orelse return;
     if (vnode.component != .element) return;
     const found = vtree_mod.handlerFor(vnode.component.element, event_type) orelse return;

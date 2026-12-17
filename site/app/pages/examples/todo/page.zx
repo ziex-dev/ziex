@@ -1,7 +1,7 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="Todo">Add, check off and remove items. The list lives in the browser with <code>zx.State</code>.</Header>
+            <Header title="Todo List">Add, check off and remove items. The list lives in the browser with <code>zx.State</code>.</Header>
             <TodoApp @client />
         </main>
     );
@@ -21,18 +21,21 @@ pub fn TodoApp(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
     const todos_list = todos_state.get();
 
     return (
-        <div @{allocator} class="todo-app">
-            <form class="demo-row demo-row-mobile-stack todo-form" onsubmit={hooks.bind(addTodo, .{ todos_state, next_id })}>
-                <input type="text" class="demo-input" id="todo-input" placeholder="Add a new todo" required />
-                <button class="demo-button demo-button-primary" type="submit">Add</button>
+        <section @{allocator} class="todo-app">
+            <form class="todo-form" onsubmit={hooks.bind(addTodo, .{ todos_state, next_id })}>
+                <label>
+                    Todo
+                    <input type="text" id="todo-input" placeholder="Add a new todo" required />
+                </label>
+                <button type="submit">Add</button>
             </form>
 
             <div class="demo-row todo-stats">
                 <span>{todos_list.items.len} total · {countCompleted(todos_list)} done · {todos_list.items.len - countCompleted(todos_list)} left</span>
-                <button class="demo-button" onclick={hooks.bind(clearTodos, .{todos_state})}>Clear All</button>
+                <button type="button" onclick={hooks.bind(clearTodos, .{todos_state})}>Clear All</button>
             </div>
 
-            <ul class="todo-list" style="max-width: 100%;">
+            <ul class="todo-list">
                 {for (todos_list.items) |todo| (
                     <TodoItem
                         id={todo.id}
@@ -43,7 +46,7 @@ pub fn TodoApp(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
                     />
                 )}
             </ul>
-        </div>
+        </section>
     );
 }
 
@@ -53,11 +56,11 @@ fn TodoItem(allocator: zx.Allocator, props: struct { id: u32, text: []const u8, 
 
     return (
         <li @{allocator} {class} {key}>
-            <button class="todo-checkbox" aria-label="Toggle todo" onclick={props.onToggle}>
+            <button class="todo-checkbox" type="button" aria-label="Toggle todo" onclick={props.onToggle}>
                 {if (props.completed) "✓" else ""}
             </button>
-            <span> {props.text} </span>
-            <button class="demo-icon-button todo-delete-btn" onclick={props.onDelete}>×</button>
+            <span>{props.text}</span>
+            <button class="todo-delete-btn" type="button" aria-label="Delete todo" onclick={props.onDelete}>×</button>
         </li>
     );
 }

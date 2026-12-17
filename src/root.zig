@@ -41,6 +41,7 @@ pub const server = @import("runtime/server.zig");
 /// Typed DOM event data and `Kind`, shared by `zx.client.Event` and `zx.server.Event`.
 pub const event = @import("runtime/core/event.zig");
 pub const util = @import("util.zig");
+pub const heap = @import("heap.zig");
 
 // --- Reactivity --- //
 pub const EventHandler = @import("runtime/core/EventHandler.zig");

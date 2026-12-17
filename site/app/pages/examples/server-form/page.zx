@@ -1,52 +1,50 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <main @allocator={page.arena} class="example-page">
-            <Header title="Server Forms">Submit a form to the server and get a greeting back without reloading the page.</Header>
-            <LoginForm @client />
-            <EventForm @client />
+            <Header title="Server Actions">Forms and buttons whose handlers run on the server and send the updated state back to the page.</Header>
+            <GreetingForm @client />
+            <ServerCounter @client />
         </main>
     );
 }
 
-pub fn LoginForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
-    const msg = hooks.state([]const u8, "Please log in");
+pub fn GreetingForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const greeting = hooks.state([]const u8, "");
     return (
-        <form @{allocator} action={hooks.bind(handleSubmit, .{msg})}>
-            <p>{msg}</p>
-            <input placeholder="Enter name" name="name" defaultValue="John Doe" required />
-            <input placeholder="Enter ID" name="id" defaultValue="123" required />
-            <input placeholder="Photo" type="file" name="file" />
-
-            <button>Submit</button>
-        </form>
+        <section @{allocator}>
+            <h2>Form action</h2>
+            <p>The server reads the fields into a typed struct and sets the greeting.</p>
+            <form action={hooks.bind(greet, .{greeting})}>
+                <label>
+                    Name
+                    <input name="name" placeholder="Ada Lovelace" required />
+                </label>
+                <button type="submit">Send</button>
+            </form>
+            {if (greeting.get().len > 0) (<p class="example-status example-success">{greeting}</p>)}
+        </section>
     );
 }
 
-const LoginInput = struct { name: []const u8, id: i32, file: []const u8 };
-
-pub fn handleLogin(data: LoginInput) void {
-    std.log.info("\n\nName: {s}\nID: {d}\nFile: {s}\n", .{ data.name, data.id, data.file });
+pub fn greet(a: zx.server.Action, greeting: *zx.State([]const u8)) void {
+    const data = a.form(struct { name: []const u8 });
+    greeting.set(a.arena.print("Hello, {s}!", .{data.name}) catch return);
 }
 
-pub fn handleSubmit(ctx: zx.server.Action, msg: *zx.State([]const u8)) void {
-    const data = ctx.form(LoginInput);
-    msg.set(ctx.arena.print("Hello, {s}!", .{data.name}) catch "Err");
-    std.log.info("\n\nName: {s}\nID: {d}\nFile: {s}\n", .{ data.name, data.id, data.file });
-}
-
-pub fn EventForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
-    const count = hooks.state(i32, 1);
+pub fn ServerCounter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
     return (
-        <button @{allocator} onclick={hooks.bind(onclick, .{count})}>
-            Click Me {count}
-        </button>
+        <section @{allocator}>
+            <h2>Event handler</h2>
+            <p>The click runs on the server with the current count and returns the new one.</p>
+            <button onclick={hooks.bind(increment, .{count})}>Increment on server</button>
+            <p class="example-status">Count: <strong>{count}</strong></p>
+        </section>
     );
 }
 
-pub fn onclick(_: *zx.server.Event, c: *zx.State(i32)) void {
-    c.set(c.get() + 1);
-
-    std.log.info("{d} \n\n", .{c.get()});
+pub fn increment(_: *zx.server.Event, count: *zx.State(i32)) void {
+    count.set(count.get() + 1);
 }
 
 pub const options: zx.Page.Options = .{
@@ -54,5 +52,4 @@ pub const options: zx.Page.Options = .{
 };
 
 const zx = @import("zx");
-const std = @import("std");
 const Header = @import("../header.zx").Header;

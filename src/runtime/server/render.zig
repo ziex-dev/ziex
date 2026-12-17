@@ -14,14 +14,14 @@ pub const AsyncComponent = struct {
     id: u32,
     component: zx.Component,
 
-    pub fn renderScript(self: AsyncComponent, io: std.Io, allocator: std.mem.Allocator) ![]const u8 {
-        return script(io, allocator, self.id, self.component, null, false);
+    pub fn script(self: AsyncComponent, io: std.Io, allocator: std.mem.Allocator) ![]const u8 {
+        return templateScript(io, allocator, self.id, self.component, null, false);
     }
 };
 
 // `<template for="sN">`; a partial one re-opens the range for the next update.
 // The trailing comment tells a streaming reader the template is complete.
-fn script(io: std.Io, allocator: std.mem.Allocator, id: u32, component: zx.Component, section: ?*Section, partial: bool) ![]const u8 {
+fn templateScript(io: std.Io, allocator: std.mem.Allocator, id: u32, component: zx.Component, section: ?*Section, partial: bool) ![]const u8 {
     var out = std.Io.Writer.Allocating.init(allocator);
     errdefer out.deinit();
     try out.writer.print("<template for=\"s{d}\">", .{id});
@@ -94,7 +94,7 @@ pub const Section = struct {
 
         var arena: std.heap.ArenaAllocator = .init(s.out.allocator);
         defer arena.deinit();
-        s.out.send(script(s.out.io, arena.allocator(), s.id, component, null, true) catch return);
+        s.out.send(templateScript(s.out.io, arena.allocator(), s.id, component, null, true) catch return);
     }
 };
 
@@ -103,7 +103,7 @@ fn renderSection(out: *Out, component: AsyncComponent) void {
     // The app allocator, unlike page_allocator, doesn't mmap per arena chunk.
     var arena: std.heap.ArenaAllocator = .init(out.allocator);
     defer arena.deinit();
-    const bytes = script(out.io, arena.allocator(), component.id, component.component, &section, false) catch |err| {
+    const bytes = templateScript(out.io, arena.allocator(), component.id, component.component, &section, false) catch |err| {
         std.log.err("rendering async component {d}: {}", .{ component.id, err });
         return;
     };
@@ -142,226 +142,208 @@ pub const Options = struct {
     io: ?std.Io = null,
 };
 
-pub fn render(self: zx.Component, writer: *std.Io.Writer, options: Options) !void {
+// `render` recurses once per level of the tree, so its own frame holds no more than
+// walking needs: whatever takes stack (formatting, cache keys, attributes) is in
+// `noinline` helpers that return before it recurses. On an 8 KiB task stack, as on
+// an ESP32, a frame of over 1 KiB per level overflowed into the heap.
+pub fn render(self: zx.Component, writer: *std.Io.Writer, options: Options) anyerror!void {
     switch (self) {
-        .none => {
-            // Render nothing
-        },
-        .text => |text| {
-            if (options.escaping == .none) {
-                try writer.writeAll(text);
-            } else {
-                try html_util.escapeText(writer, text);
-            }
-        },
+        .none => {},
+        .text => |text| try renderText(text, writer, options),
         .@"fn" => |func| {
-            // Client island: emit hydration markers + SSR children
-            if (func.island) |island| {
-                try writer.writeAll("<!--$");
-                try writer.writeAll(island.id);
-                if (island.props) |hp| {
-                    try writer.writeAll(" ");
-                    try writer.writeAll(hp);
-                }
-                try writer.writeAll("-->");
-
-                // SSR runs here, not at construction, so the component gets the render's `io`.
-                try render(try func.callIn(options.section, options.io), writer, options);
-
-                try writer.writeAll("<!--/$");
-                try writer.writeAll(island.id);
-                try writer.writeAll("-->");
-                return;
-            }
-
-            // Check for component-level caching
-            if (func.caching) |caching| {
-                const cmp_cache = zx.cache.scoped(.cmp);
-
-                if (caching.ttl.nanoseconds > 0) {
-                    // A custom key is used as-is (documented as `cmp:<key>`, for invalidation);
-                    // otherwise the call site's id (stable across builds) and props.
-                    var key_buf: [128]u8 = undefined;
-                    const generated_key = if (caching.key) |custom_key|
-                        try std.mem.print(&key_buf, "cmp:{s}", .{custom_key})
-                    else
-                        try std.mem.print(&key_buf, "cmp:{x}:{x}", .{
-                            if (func.id != .undef) func.id.asU64() else @intFromPtr(func.vtable.call),
-                            @intFromPtr(func.data),
-                        });
-
-                    // Try to get from cache
-                    const cached = cmp_cache.get(func.allocator, generated_key) catch |err| switch (err) {
-                        error.Unavailable => null,
-                        else => return err,
-                    };
-                    if (cached) |cached_html| {
-                        defer func.allocator.free(cached_html);
-                        try writer.writeAll(cached_html);
-                        return;
-                    }
-
-                    // Render to buffer for caching
-                    var buf_writer = std.Io.Writer.Allocating.init(func.allocator);
-                    const component = try func.callIn(options.section, options.io);
-                    try render(component, &buf_writer.writer, options);
-
-                    const rendered = buf_writer.written();
-                    cmp_cache.put(generated_key, rendered, .{ .ttl = caching.ttl }) catch |err| switch (err) {
-                        error.Unavailable => {},
-                        else => return err,
-                    };
-
-                    try writer.writeAll(rendered);
-                    return;
-                }
-            }
-
-            // No caching or cache miss - render directly
-            const component = try func.callIn(options.section, options.io);
-            try render(component, writer, options);
+            if (func.island != null) return renderIsland(func, writer, options);
+            if (func.caching) |caching| if (caching.ttl.nanoseconds > 0) return renderCached(func, writer, options);
+            try render(try call(func, options), writer, options);
         },
         .element => |elem| {
-            // Check if this element is async and we're collecting async components
-            if (options.async_components != null and elem.async == .stream) {
-                const async_id = options.async_counter.?.*;
-                options.async_counter.?.* += 1;
-
-                // Range the section's `<template for="sN">` replaces, holding the fallback.
-                try writer.print("<?start name=\"s{d}\">", .{async_id});
-                if (elem.fallback) |fallback| {
-                    try render(fallback.*, writer, .{
-                        .escaping = options.escaping,
-                    });
-                }
-                try writer.writeAll("<?end>");
-
-                // Collect for async rendering
-                const collector = options.async_components.?;
-                try collector.list.append(collector.allocator, .{
-                    .id = async_id,
-                    .component = self,
-                });
-                return;
-            }
-
+            if (options.async_components != null and elem.async == .stream) return renderStreamed(self, writer, options);
             if (elem.baked) |baked| if (baked.fits(options.base_path)) return writer.writeAll(baked.markup);
 
             // <><div>...</div></> => <div>...</div>
-            if (elem.tag == .fragment) {
-                if (elem.children) |children| {
-                    const child_options = Options{
-                        .escaping = elem.escaping orelse options.escaping,
-                        .async_components = options.async_components,
-                        .async_counter = options.async_counter,
-                        .base_path = options.base_path,
-                        .section = options.section,
-                        .io = options.io,
-                    };
-                    for (children) |child| {
-                        try render(child, writer, child_options);
-                    }
-                }
-                return;
-            }
-
-            // Otherwise, render normally
-            // Opening tag
-            if (elem.tag == .custom) {
-                try writer.writeAll("<");
-                try writer.writeAll(elem.tagName());
-            } else try writer.writeAll(elem.tag.open());
-
-            const is_self_closing = elem.tag.isSelf();
-            const is_no_closing = elem.tag.isVoid();
-
-            // Handle attributes
-            var has_action_handler = false;
-            var action_id: u64 = 0;
-            const base_path_normalized = if (options.base_path) |bp|
-                html_util.normalizeBasePathForPrefixing(bp)
-            else
-                null;
-            if (elem.attributes) |attributes| {
-                var has_method = false;
-
-                for (attributes) |attribute| {
-                    if (attribute.handler) |handler| {
-                        // Server actions are dispatched by their static registry id.
-                        if (handler.action_fn != null) {
-                            action_id = handler.handler_id;
-                            has_action_handler = true;
-                        }
-                    } else {
-                        if (std.mem.eql(u8, attribute.name, "method")) {
-                            has_method = true;
-                        }
-                        // defaultValue is a DOM property; the HTML attribute equivalent is "value"
-                        const attr_name = if (std.mem.eql(u8, attribute.name, "defaultValue")) "value" else attribute.name;
-                        try writer.writeAll(" ");
-                        try writer.writeAll(attr_name);
-                    }
-                    if (attribute.value) |value| {
-                        try writer.writeAll("=\"");
-                        // Prefix href/src/action attributes with base_path when applicable
-                        if (base_path_normalized) |nb| {
-                            const name = attribute.name;
-                            const is_prefixable = std.mem.eql(u8, name, "href") or
-                                std.mem.eql(u8, name, "src") or
-                                std.mem.eql(u8, name, "action");
-                            if (is_prefixable and html_util.shouldPrefixPathWithBasePath(nb, value)) {
-                                try writer.writeAll(nb);
-                            }
-                        }
-                        try html_util.escapeAttr(writer, value);
-                        try writer.writeAll("\"");
-                    }
-                }
-
-                // Auto-inject method="post" enctype="multipart/form-data"
-                // on form elements with an action handler
-                if (elem.tag == .form and has_action_handler and !has_method) {
-                    try writer.writeAll(" method=\"post\" enctype=\"multipart/form-data\"");
-                }
-            }
-
-            // Closing bracket
-            if (!is_self_closing or is_no_closing) {
-                try writer.writeAll(">");
-            } else {
-                try writer.writeAll(" />");
-            }
-
-            // Inject hidden field so no-JS form submissions can be identified as action requests
-            if (elem.tag == .form and has_action_handler) {
-                try writer.writeAll("<input type=\"hidden\" name=\"" ++ zx.EventHandler.Constants.handler_id_field ++ "\" value=\"");
-                try writer.writeAll(&zx.server.handlers.idString(action_id));
-                try writer.writeAll("\">");
-            }
-
-            // Render children
+            const fragment = elem.tag == .fragment;
+            if (!fragment) try openTag(&elem, writer, options);
             if (elem.children) |children| {
-                const child_options = Options{
-                    .escaping = elem.escaping orelse options.escaping,
-                    .async_components = options.async_components,
-                    .async_counter = options.async_counter,
-                    .base_path = options.base_path,
-                    .section = options.section,
-                    .io = options.io,
-                };
-                for (children) |child| {
-                    try render(child, writer, child_options);
-                }
+                var child_options = options;
+                child_options.escaping = elem.escaping orelse options.escaping;
+                for (children) |child| try render(child, writer, child_options);
             }
-
-            // Closing tag
-            if (!is_self_closing and !is_no_closing) {
-                if (elem.tag == .custom) {
-                    try writer.writeAll("</");
-                    try writer.writeAll(elem.tagName());
-                    try writer.writeAll(">");
-                } else try writer.writeAll(elem.tag.close());
-            }
+            if (!fragment) try closeTag(&elem, writer);
         },
     }
+}
+
+noinline fn renderText(text: []const u8, writer: *std.Io.Writer, options: Options) anyerror!void {
+    if (options.escaping == .none) {
+        try writer.writeAll(text);
+    } else {
+        try html_util.escapeText(writer, text);
+    }
+}
+
+// SSR runs here, not at construction, so the component gets the render's `io`.
+noinline fn call(func: *const zx.Component.Fn, options: Options) anyerror!zx.Component {
+    return func.callIn(options.section, options.io);
+}
+
+// Client island: hydration markers around the SSR children.
+noinline fn renderIsland(func: *const zx.Component.Fn, writer: *std.Io.Writer, options: Options) anyerror!void {
+    const island = func.island.?;
+    try writer.writeAll("<!--$");
+    try writer.writeAll(island.id);
+    if (island.props) |hp| {
+        try writer.writeAll(" ");
+        try writer.writeAll(hp);
+    }
+    try writer.writeAll("-->");
+
+    try render(try call(func, options), writer, options);
+
+    try writer.writeAll("<!--/$");
+    try writer.writeAll(island.id);
+    try writer.writeAll("-->");
+}
+
+// Component-level caching.
+noinline fn renderCached(func: *const zx.Component.Fn, writer: *std.Io.Writer, options: Options) anyerror!void {
+    const caching = func.caching.?;
+    const cmp_cache = zx.cache.scoped(.cmp);
+
+    // A custom key is used as-is (documented as `cmp:<key>`, for invalidation);
+    // otherwise the call site's id (stable across builds) and props.
+    var key_buf: [128]u8 = undefined;
+    const generated_key = if (caching.key) |custom_key|
+        try std.mem.print(&key_buf, "cmp:{s}", .{custom_key})
+    else
+        try std.mem.print(&key_buf, "cmp:{x}:{x}", .{
+            if (func.id != .undef) func.id.asU64() else @intFromPtr(func.vtable.call),
+            @intFromPtr(func.data),
+        });
+
+    const cached = cmp_cache.get(func.allocator, generated_key) catch |err| switch (err) {
+        error.Unavailable => null,
+        else => return err,
+    };
+    if (cached) |cached_html| {
+        defer func.allocator.free(cached_html);
+        try writer.writeAll(cached_html);
+        return;
+    }
+
+    // Render to buffer for caching
+    var buf_writer = std.Io.Writer.Allocating.init(func.allocator);
+    try render(try call(func, options), &buf_writer.writer, options);
+
+    const rendered = buf_writer.written();
+    cmp_cache.put(generated_key, rendered, .{ .ttl = caching.ttl }) catch |err| switch (err) {
+        error.Unavailable => {},
+        else => return err,
+    };
+
+    try writer.writeAll(rendered);
+}
+
+// An `@async={.stream}` element: its fallback now, and the element collected to
+// render in a section of its own.
+noinline fn renderStreamed(self: zx.Component, writer: *std.Io.Writer, options: Options) anyerror!void {
+    const elem = self.element;
+    const async_id = options.async_counter.?.*;
+    options.async_counter.?.* += 1;
+
+    // Range the section's `<template for="sN">` replaces, holding the fallback.
+    try writer.print("<?start name=\"s{d}\">", .{async_id});
+    if (elem.fallback) |fallback| {
+        try render(fallback.*, writer, .{
+            .escaping = options.escaping,
+        });
+    }
+    try writer.writeAll("<?end>");
+
+    const collector = options.async_components.?;
+    try collector.list.append(collector.allocator, .{
+        .id = async_id,
+        .component = self,
+    });
+}
+
+// The opening tag and its attributes.
+noinline fn openTag(elem: *const zx.Element, writer: *std.Io.Writer, options: Options) anyerror!void {
+    if (elem.tag == .custom) {
+        try writer.writeAll("<");
+        try writer.writeAll(elem.tagName());
+    } else try writer.writeAll(elem.tag.open());
+
+    const is_self_closing = elem.tag.isSelf();
+    const is_no_closing = elem.tag.isVoid();
+
+    var has_action_handler = false;
+    var action_id: u64 = 0;
+    const base_path_normalized = if (options.base_path) |bp|
+        html_util.normalizeBasePathForPrefixing(bp)
+    else
+        null;
+    if (elem.attributes) |attributes| {
+        var has_method = false;
+
+        for (attributes) |attribute| {
+            if (attribute.handler) |handler| {
+                // Server actions are dispatched by their static registry id.
+                if (handler.action_fn != null) {
+                    action_id = handler.handler_id;
+                    has_action_handler = true;
+                }
+            } else {
+                if (std.mem.eql(u8, attribute.name, "method")) {
+                    has_method = true;
+                }
+                // defaultValue is a DOM property; the HTML attribute equivalent is "value"
+                const attr_name = if (std.mem.eql(u8, attribute.name, "defaultValue")) "value" else attribute.name;
+                try writer.writeAll(" ");
+                try writer.writeAll(attr_name);
+            }
+            if (attribute.value) |value| {
+                try writer.writeAll("=\"");
+                // Prefix href/src/action attributes with base_path when applicable
+                if (base_path_normalized) |nb| {
+                    const name = attribute.name;
+                    const is_prefixable = std.mem.eql(u8, name, "href") or
+                        std.mem.eql(u8, name, "src") or
+                        std.mem.eql(u8, name, "action");
+                    if (is_prefixable and html_util.shouldPrefixPathWithBasePath(nb, value)) {
+                        try writer.writeAll(nb);
+                    }
+                }
+                try html_util.escapeAttr(writer, value);
+                try writer.writeAll("\"");
+            }
+        }
+
+        // Auto-inject method="post" enctype="multipart/form-data"
+        // on form elements with an action handler
+        if (elem.tag == .form and has_action_handler and !has_method) {
+            try writer.writeAll(" method=\"post\" enctype=\"multipart/form-data\"");
+        }
+    }
+
+    // Closing bracket
+    if (!is_self_closing or is_no_closing) {
+        try writer.writeAll(">");
+    } else {
+        try writer.writeAll(" />");
+    }
+
+    // Inject hidden field so no-JS form submissions can be identified as action requests
+    if (elem.tag == .form and has_action_handler) {
+        try writer.writeAll("<input type=\"hidden\" name=\"" ++ zx.EventHandler.Constants.handler_id_field ++ "\" value=\"");
+        try writer.writeAll(&zx.server.handlers.idString(action_id));
+        try writer.writeAll("\">");
+    }
+}
+
+noinline fn closeTag(elem: *const zx.Element, writer: *std.Io.Writer) anyerror!void {
+    if (elem.tag.isSelf() or elem.tag.isVoid()) return;
+    if (elem.tag == .custom) {
+        try writer.writeAll("</");
+        try writer.writeAll(elem.tagName());
+        try writer.writeAll(">");
+    } else try writer.writeAll(elem.tag.close());
 }
