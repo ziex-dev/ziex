@@ -52,7 +52,7 @@ pub fn setup() void {
 
 // --- Runners ---
 
-const mascot_src = "/assets/mascot.svg";
+const mascot_src = asset.url("/assets/mascot.svg");
 const slow_px_per_sec = 55.0;
 const flee_px_per_sec = 420.0;
 const runner_width = 72.0;
@@ -427,7 +427,7 @@ fn playSound(kind: Sound) void {
 
 // --- Ziggy ---
 
-const ziggy_src = "/assets/branding/mascots/ziggy/ziggy-animated.svg";
+const ziggy_src = asset.url("/assets/branding/mascots/ziggy/ziggy-animated.svg");
 // Ziggy walks the line above the Control Flow box; the section and footer runners cover the rest of the page.
 const ziggy_targets = ".feature-example:has(#control-flow-tabs)";
 const style_id = "ziggy-crawler-style";
@@ -792,3 +792,4 @@ fn ziggyFrame(c: *Crawler, args: []const js.Value) void {
     c.tick(if (args.len > 0) args[0].float() catch now() else now());
     _ = web.window().requestAnimationFrame(.bind(c, ziggyFrame, .{ .once = true }));
 }
+const asset = @import("../asset.zig");

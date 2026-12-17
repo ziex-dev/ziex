@@ -4,8 +4,8 @@
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <div @allocator={page.arena} class="pg-ide" id="playground-ide">
-            <link rel="stylesheet" href="/assets/playground.css" />
-            <link rel="stylesheet" href="/assets/studio.css" />
+            <link rel="stylesheet" href={asset.url("/assets/playground.css")} />
+            <link rel="stylesheet" href={asset.url("/assets/studio.css")} />
             <Ide @client />
             <script type="module" src={"/assets/playground/editor.js?v=" ++ assets.zx_version}></script>
             <script type="module" src={"/assets/playground/preview.js?v=" ++ assets.zx_version}></script>
@@ -2616,7 +2616,7 @@ fn previewDocument(path: []const u8, html: []const u8) ![]const u8 {
     // The server adds the client runtime (`init.js`, the wasm preload) to `<head>`; a page
     // without a layout has none, so it goes here instead.
     const wasm_id = comptime zx.Build.AddElementOptions.Id.app_wasm.domId();
-    const runtime = if (std.mem.find(u8, html, wasm_id) != null) "" else try gpa.print("<script defer src=\"/assets/playground/init.js\"></script><link id=\"" ++ wasm_id ++ "\" rel=\"preload\" as=\"fetch\" href=\"{s}\" crossorigin>", .{l.client_url});
+    const runtime = if (std.mem.find(u8, html, wasm_id) != null) "" else try gpa.print("<script defer src=\"/assets/playground/init.js?v={s}\"></script><link id=\"" ++ wasm_id ++ "\" rel=\"preload\" as=\"fetch\" href=\"{s}\" crossorigin>", .{ assets.zx_version, l.client_url });
     defer if (runtime.len > 0) gpa.free(runtime);
     const head_extra = try gpa.print("<base href=\"{s}/\"><script>{s}</script><script src=\"/assets/playground/bridge.js?v={s}\"></script>{s}", .{ origin, l.glue, assets.zx_version, runtime });
     defer gpa.free(head_extra);
@@ -3093,3 +3093,4 @@ const studio = @import("../components/studio/studio.zig");
 const ansi = @import("ansi.zig");
 
 const assets = @import("playground_assets");
+const asset = @import("../asset.zig");

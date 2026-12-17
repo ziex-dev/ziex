@@ -108,7 +108,7 @@ fn cssHref(layout: zx.Layout) []const u8 {
     else if (std.mem.eql(u8, req_path, "/bench"))
         ""
     else
-        "/assets/docs.css";
+        asset.url("/assets/docs.css");
 }
 
 const domain = zx.info.homepage;
@@ -164,3 +164,4 @@ const ui = @import("ui");
 const app = @import("app");
 const zx = @import("zx");
 const std = @import("std");
+const asset = @import("./asset.zig");

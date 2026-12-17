@@ -5,9 +5,10 @@ pub fn Page(page: zx.Page) zx.Component {
     return (
         <fragment @allocator={page.arena}>
             <div id="main"></div>
-            <script type="module" src="/assets/bench/react.js"></script>
+            <script type="module" src={asset.url("/assets/bench/react.js")}></script>
         </fragment>
     );
 }
 
 const zx = @import("zx");
+const asset = @import("../../asset.zig");

@@ -111,7 +111,7 @@ pub const deploy = [_]DeployTarget{
     .{ .name = "Docker", .artifact = "binary", .logo = logos.docker, .color = "#2496ed" },
     .{ .name = "Railway", .artifact = "binary", .logo = logos.railway },
     .{ .name = "Render", .artifact = "binary", .logo = logos.render },
-    .{ .name = "Cloudflare", .artifact = "wasi", .logo = logos.cloudflare, .color = "#f38020" },
+    .{ .name = "Cloudflare", .artifact = "wasi", .logo = logos.cloudflare },
     .{ .name = "Vercel", .artifact = "wasi", .logo = logos.vercel },
     .{ .name = "GitHub Pages", .artifact = "static", .logo = logos.github_pages },
     .{ .name = "Netlify", .artifact = "static", .logo = logos.netlify, .color = "#00c7b7" },

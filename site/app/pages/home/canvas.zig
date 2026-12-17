@@ -14,13 +14,15 @@ pub const pi = std.math.pi;
 // The site's theme (home.css): primary, secondary, accent and its grays.
 pub const GREEN = "#4ade80";
 pub const green_light = "#86efac";
+pub const green_dark = "#22c55e";
 pub const ORANGE = "#ff6b35";
 pub const YELLOW = "#ffd23f";
 pub const RED = "#ff5f57";
 pub const SILVER = "#b0b8c1";
 
-// Brand colors for what a scene shows: Zig/native, WebAssembly, HTML.
+// Brand colors for what a scene shows: Zig, native binary, WebAssembly, HTML.
 pub const ZIG = "#f7a41d";
+pub const NATIVE = SILVER;
 pub const WASM = "#8070f5"; // #654ff0, lifted for contrast on dark
 pub const HTML = "#e34f26";
 
@@ -676,6 +678,7 @@ fn branchStroke(c: C, on: bool, flow: f64) void {
     }
 }
 
+// Keywords (if/for/switch) take the syntax-highlight purple; green marks the branch that runs.
 fn drawControlFlow(c: C, t: f64) void {
     const cf = data.control_flow;
     const tabs = cf.scenes;
@@ -723,9 +726,9 @@ fn drawControlFlow(c: C, t: f64) void {
         c.save();
         c.translate(cx, dy);
         c.rotate(pi / 4.0);
-        panel(c, -22, -22, 44, 44, .{ .r = 6, .fill = withAlpha(GREEN, 0.1), .stroke = withAlpha(GREEN, 0.7) });
+        panel(c, -22, -22, 44, 44, .{ .r = 6, .fill = withAlpha(SYN.keyword, 0.1), .stroke = withAlpha(SYN.keyword, 0.7) });
         c.restore();
-        text(c, "if", cx, dy + 4, .{ .font = "600 12px " ++ MONO, .color = GREEN, .alignment = .center });
+        text(c, "if", cx, dy + 4, .{ .font = "600 12px " ++ MONO, .color = SYN.keyword, .alignment = .center });
 
         const arm_y = top + 120;
         for (cf.if_arms, 0..) |label, i| {
@@ -747,18 +750,18 @@ fn drawControlFlow(c: C, t: f64) void {
         const ly = top + 20;
         const r: f64 = 22.0;
         c.save();
-        c.setStrokeStyle(withAlpha(GREEN, 0.75));
+        c.setStrokeStyle(withAlpha(SYN.keyword, 0.75));
         c.setLineWidth(1.5);
         const spin = t * 2.4;
         c.beginPath();
         c.arc(cx, ly, r, spin, spin + pi * 1.6, null);
         c.stroke();
-        c.setFillStyle(GREEN);
+        c.setFillStyle(SYN.keyword);
         c.beginPath();
         c.arc(cx + @cos(spin + pi * 1.6) * r, ly + @sin(spin + pi * 1.6) * r, 2.5, 0, pi * 2, null);
         c.fill(null);
         c.restore();
-        text(c, "for", cx, ly + 4, .{ .font = "600 12px " ++ MONO, .color = GREEN, .alignment = .center });
+        text(c, "for", cx, ly + 4, .{ .font = "600 12px " ++ MONO, .color = SYN.keyword, .alignment = .center });
 
         const n_rows: usize = @max(1, cf.for_count);
         const row_w: f64 = 220.0;
@@ -786,7 +789,7 @@ fn drawControlFlow(c: C, t: f64) void {
         c.setGlobalAlpha(fade);
     } else {
         const sy = top + 20;
-        _ = node(c, cf.switch_title, cx, sy, true, GREEN, 0);
+        _ = node(c, cf.switch_title, cx, sy, true, SYN.keyword, 0);
         const arms = cf.switch_arms;
         const active = floorUsize(local / 1.1) % @max(arms.len, 1);
         const arm_y = top + 120;
@@ -1086,7 +1089,7 @@ fn drawTooling(c: C, t: f64) void {
 fn artifactColor(id: []const u8) []const u8 {
     if (std.mem.eql(u8, id, "wasi")) return WASM;
     if (std.mem.eql(u8, id, "static")) return HTML;
-    return ZIG;
+    return NATIVE;
 }
 
 fn drawDeploy(c: C, t: f64) void {
@@ -1104,7 +1107,7 @@ fn drawDeploy(c: C, t: f64) void {
     const src_color = artifactColor(active.id);
     panel(c, 0, src_y, src_w, src_h, .{ .stroke = withAlpha(src_color, 0.4) });
     c.setGlobalAlpha(beatAlpha(local, BEAT, 0.2));
-    segs(c, 14, src_y + 24, &.{ .{ .s = "$ ", .color = src_color }, .{ .s = active.command, .color = WHITE, .weight = "600" } });
+    segs(c, 14, src_y + 24, &.{ .{ .s = "$ ", .color = GREEN }, .{ .s = active.command, .color = WHITE, .weight = "600" } });
     text(c, active.flag, 14, src_y + 42, .{ .font = "11px " ++ MONO, .color = MUTED });
     c.setGlobalAlpha(1);
 
@@ -1216,9 +1219,9 @@ fn drawMemory(c: C, t: f64) void {
         const on = i == active_line;
         if (on) {
             rr(c, 8, y - 15, W - 16, 21, 4);
-            c.setFillStyle(withAlpha(if (freed) RED else GREEN, 0.1));
+            c.setFillStyle(withAlpha(GREEN, 0.1));
             c.fill(null);
-            c.setFillStyle(if (freed) RED else GREEN);
+            c.setFillStyle(GREEN);
             c.fillRect(8, y - 11, 2, 13);
         }
         _ = codeLine(c, src, 20, y, .{ .size = 11, .dim = !on });
@@ -1232,7 +1235,8 @@ fn drawMemory(c: C, t: f64) void {
     const inner = W - 12;
     var x: f64 = 6;
     var used: f64 = 0;
-    const colors = [_][]const u8{ GREEN, ORANGE, SILVER, YELLOW };
+    // One arena, one hue: shades of green per allocation.
+    const colors = [_][]const u8{ GREEN, green_light, green_dark };
     for (allocs, 0..) |a, i| {
         const size: f64 = @floatFromInt(a.size);
         const w = (size / cap) * inner;
@@ -1262,12 +1266,13 @@ fn drawMemory(c: C, t: f64) void {
         }
         x += w;
     }
+    // Resetting the arena is the happy path: a brief green flash, not an error.
     if (freed) {
         const fp = progress(local, deinit_at, 0.6);
         if (fp < 1) {
             c.save();
             c.setGlobalAlpha(1 - fp);
-            c.setStrokeStyle(RED);
+            c.setStrokeStyle(GREEN);
             c.setLineWidth(1.5);
             rr(c, 0.5, sy + 0.5, W - 1, sh - 1, 8);
             c.stroke();
@@ -1280,7 +1285,7 @@ fn drawMemory(c: C, t: f64) void {
     text(c, fmt("{d} / {d} B", .{ @round(used), mem.capacity }), 0, my, .{ .font = "12px " ++ MONO, .color = TEXT });
     text(c, if (freed) "response sent, arena reset" else if (allocated > 0) "no hidden allocations" else "request started", W, my, .{
         .font = "12px " ++ SANS,
-        .color = if (freed) RED else MUTED,
+        .color = if (freed) green_light else MUTED,
         .alignment = .right,
     });
     rr(c, 0, my + 12, W, 4, 2);
@@ -1307,7 +1312,7 @@ const scenes = [_]Scene{
     .{ .id = "control-flow", .w = 440, .h = 340, .draw = drawControlFlow },
     .{ .id = "hybrid", .w = 460, .h = 345, .accent = WASM, .hold = beats(3, 3.0, 0.3), .draw = drawHybrid },
     .{ .id = "tooling", .w = 460, .h = 348, .hold = 6.9, .draw = drawTooling },
-    .{ .id = "deploy", .w = 460, .h = 335, .accent = ZIG, .hold = beats(data.deploy_artifacts.len, 2.8, 0.3), .draw = drawDeploy },
+    .{ .id = "deploy", .w = 460, .h = 335, .accent = NATIVE, .hold = beats(data.deploy_artifacts.len, 2.8, 0.3), .draw = drawDeploy },
     .{ .id = "memory", .w = 440, .h = 310, .draw = drawMemory },
 };
 

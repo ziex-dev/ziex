@@ -416,7 +416,7 @@ pub fn Page(page: zx.Page) zx.Component {
                     <div class="footer-runner">
                         <div class="footer-runner-wrap">
                             <div class="footer-runner-bubble">catch me!</div>
-                            <img class="footer-runner-mascot" src="/assets/mascot.svg" alt="Running Ziguana" />
+                            <img class="footer-runner-mascot" src={asset.url("/assets/mascot.svg")} alt="Running Ziguana" />
                         </div>
                     </div>
                     <div class="footer-frame">
@@ -531,7 +531,7 @@ pub fn Page(page: zx.Page) zx.Component {
                 <div class="footer-runner">
                     <div class="footer-runner-wrap">
                         <div class="footer-runner-bubble">catch me!</div>
-                        <img class="footer-runner-mascot" src="/assets/mascot.svg" alt="Running Ziguana" />
+                        <img class="footer-runner-mascot" src={asset.url("/assets/mascot.svg")} alt="Running Ziguana" />
                     </div>
                 </div>
                 <p>Copyright © {current_year} {" ziex.dev"}</p>
@@ -564,7 +564,7 @@ fn HeroRedesign(allocator: zx.Allocator, props: HeroProps) zx.Component {
                     {props.children}
                 </div>
                 <div class="hero-art">
-                    <img class="hero-art-img" src="/assets/branding/mascots/ziex-ziguana/ziex-ziguana-ascii.svg" alt="Ziguana Mascot" />
+                    <img class="hero-art-img" src={asset.url("/assets/branding/mascots/ziex-ziguana/ziex-ziguana-ascii.svg")} alt="Ziguana Mascot" />
                 </div>
             </div>
         </section>
@@ -596,7 +596,7 @@ fn HeroClassic(allocator: zx.Allocator, props: HeroProps) zx.Component {
 
                 <div class="hero-mascot">
                     <div class="hero-mascot-glow"></div>
-                    <img src="/assets/branding/compressed/ziex-ziguana-animated.svg" alt="Ziguana Mascot" />
+                    <img src={asset.url("/assets/branding/compressed/ziex-ziguana-animated.svg")} alt="Ziguana Mascot" />
                 </div>
             </div>
         </section>
@@ -1103,3 +1103,4 @@ const util = @import("./reference/util.zig");
 
 const std = @import("std");
 const zx = @import("zx");
+const asset = @import("./asset.zig");

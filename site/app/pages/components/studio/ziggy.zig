@@ -12,7 +12,7 @@ pub const Place = enum { top, bottom, bar };
 pub const Which = enum { camera, bar };
 pub const Mood = enum { building, success, failure, crash };
 
-const src = "/assets/branding/mascots/ziggy/ziggy-animated.svg";
+const src = asset.url("/assets/branding/mascots/ziggy/ziggy-animated.svg");
 // Ziggy's artboard is 379 × 316; the feet touch the ground around (171, 294).
 const aspect = 316.0 / 379.0;
 const foot_x = 0.45;
@@ -712,3 +712,4 @@ fn onText(args: []const js.Value) void {
     svg_text = args[0].string(gpa) catch return;
     for (&slots.values) |*slot| if (slot.on) start(&slot.z);
 }
+const asset = @import("../../asset.zig");

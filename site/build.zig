@@ -213,6 +213,18 @@ pub fn build(b: *std.Build) !void {
             \\
         , .{ playground_zig_version, ziex.info.version, id })),
     }));
+    // Mirror of what's served under /assets, so asset.zig can @embedFile any of it and
+    // hash the bytes at comptime for its `?v=`. Generated files are added below.
+    const assets_mirror = b.addWriteFiles();
+    _ = assets_mirror.addCopyDirectory(b.path("app/assets"), ".", .{});
+    zx.addImport("static_assets", b.createModule(.{
+        .root_source_file = assets_mirror.add("static_assets.zig",
+            \\pub fn bytes(comptime path: []const u8) []const u8 {
+            \\    return @embedFile(path);
+            \\}
+            \\
+        ),
+    }));
     const site_opts = b.addOptions();
     site_opts.addOption(bool, "use_dusty", server_backend == .dusty);
     zx.addImport("site_opts", site_opts.createModule());
@@ -366,17 +378,20 @@ pub fn build(b: *std.Build) !void {
             .install_subdir = entry[1],
         });
         install_react_bench.step.name = "install react bench";
+        _ = assets_mirror.addCopyDirectory(react_bench.dir, entry[1]["static/assets/".len..], .{});
         b.default_step.dependOn(&install_react_bench.step);
     }
 
     if (true) {
         const branding_dep = b.dependency("branding", .{});
+        const branding_exts: []const []const u8 = &.{ "webp", "svg", "png", "gif" };
         const install_branding = b.addInstallDirectory(.{
             .source_dir = branding_dep.path("."),
             .install_dir = .prefix,
             .install_subdir = "static/assets/branding",
-            .include_extensions = &.{ "webp", "svg", "png", "gif" },
+            .include_extensions = branding_exts,
         });
+        _ = assets_mirror.addCopyDirectory(branding_dep.path("."), "branding", .{ .include_extensions = branding_exts });
         install_branding.step.name = "install branding";
         b.default_step.dependOn(&install_branding.step);
     }

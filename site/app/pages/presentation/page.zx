@@ -28,8 +28,8 @@ pub fn Page(page: zx.Page) zx.Component {
 
     return (
         <div @{allocator} class="deck">
-            <link rel="stylesheet" href="/assets/presentation.css" />
-            <link rel="stylesheet" href="/assets/studio.css" />
+            <link rel="stylesheet" href={asset.url("/assets/presentation.css")} />
+            <link rel="stylesheet" href={asset.url("/assets/studio.css")} />
 
             <Slide n={1} class="slide--hero">
                 <home.Hero>
@@ -277,3 +277,4 @@ const versions = @import("../components/version.zx").versions;
 
 const std = @import("std");
 const zx = @import("zx");
+const asset = @import("../asset.zig");

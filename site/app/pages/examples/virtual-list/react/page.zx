@@ -3,11 +3,12 @@ pub fn Page(page: zx.Page) zx.Component {
         <main @allocator={page.arena} class="example-page">
             <Header title="Virtual List (React)"><a href="/examples/virtual-list">See the Ziex version</a>.</Header>
             <div id="vg-root"></div>
-            <script type="module" src="/assets/examples/virtual-list/index.js"></script>
-            <link rel="stylesheet" href="/assets/grid.css" />
+            <script type="module" src={asset.url("/assets/examples/virtual-list/index.js")}></script>
+            <link rel="stylesheet" href={asset.url("/assets/grid.css")} />
         </main>
     );
 }
 
 const zx = @import("zx");
 const Header = @import("../../header.zx").Header;
+const asset = @import("../../../asset.zig");

@@ -84,7 +84,7 @@ pub fn Page(page: zx.Page) zx.Component {
     if (maybe_framework == null) {
         return (
             <main @{allocator} class="vs-framework-page">
-                <link rel="stylesheet" href="/assets/vs.css" />
+                <link rel="stylesheet" href={asset.url("/assets/vs.css")} />
                 <h1>Framework not found</h1>
                 <p>No comparison data exists for <strong>{slug}</strong> yet.</p>
                 <p>Available frameworks:</p>
@@ -101,7 +101,7 @@ pub fn Page(page: zx.Page) zx.Component {
 
     return (
         <main @{allocator} class="vs-main">
-            <link rel="stylesheet" href="/assets/vs.css" />
+            <link rel="stylesheet" href={asset.url("/assets/vs.css")} />
             <section class="vs-framework-hero">
                 <div class="vs-framework-eyebrow">Framework Comparison</div>
                 <h1 class="vs-framework-title">Ziex vs {framework.name}</h1>
@@ -216,3 +216,4 @@ fn staticParams(ctx: *zx.Static) !void {
         try ctx.params.add(.{ .framework = framework.slug });
     }
 }
+const asset = @import("../../asset.zig");

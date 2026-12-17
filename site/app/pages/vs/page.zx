@@ -26,7 +26,7 @@ pub fn Page(page: zx.Page) zx.Component {
 
     return (
         <main @{allocator} class="vs-main">
-            <link rel="stylesheet" href="/assets/vs.css" />
+            <link rel="stylesheet" href={asset.url("/assets/vs.css")} />
             <section class="vs-hero">
                 <span class="vs-badge">Comparison</span>
                 <h1 class="vs-title">Ziex vs Modern Web Frameworks</h1>
@@ -293,3 +293,4 @@ fn topByRequests() [bench_len]BenchEntry {
 
 const std = @import("std");
 const zx = @import("zx");
+const asset = @import("../asset.zig");
