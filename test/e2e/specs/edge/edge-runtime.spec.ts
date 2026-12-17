@@ -27,7 +27,7 @@ const siteOut = join(import.meta.dirname, '../../../../site/zig-out');
 const runner = join(import.meta.dirname, '../../helpers/edge-runner.mjs');
 
 const pages: Record<string, { status: number; marker: string }> = {
-  '/': { status: 200, marker: 'hero-title-main' },
+  '/': { status: 200, marker: 'class="hero"' },
   '/learn': { status: 200, marker: '<h1>Quick Start' },
   '/reference': { status: 200, marker: '<h1>API Reference' },
   '/examples/counter': { status: 200, marker: '<h1>Counter' },
