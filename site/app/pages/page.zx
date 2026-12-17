@@ -564,7 +564,7 @@ fn HeroRedesign(allocator: zx.Allocator, props: HeroProps) zx.Component {
                     {props.children}
                 </div>
                 <div class="hero-art">
-                    <img class="hero-art-img" src="/assets/mascot-ascii.svg" alt="Ziguana Mascot" />
+                    <img class="hero-art-img" src="/assets/branding/mascots/ziex-ziguana/ziex-ziguana-ascii.svg" alt="Ziguana Mascot" />
                 </div>
             </div>
         </section>
