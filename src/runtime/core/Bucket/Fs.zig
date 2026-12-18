@@ -349,13 +349,13 @@ const Upload = struct {
     const vtable: Bucket.Upload.VTable = .{ .part = part, .finish = finish, .abort = abort };
 
     fn part(u: *Bucket.Upload, bytes: []const u8) Bucket.Error!void {
-        const up: *Upload = @fieldParentPtr("upload", u);
+        const up: *Upload = @alignCast(@fieldParentPtr("upload", u));
         up.file.file.writeStreamingAll(up.fs.io, bytes) catch return error.StorageFailed;
         up.md5.update(bytes);
     }
 
     fn finish(u: *Bucket.Upload, rest: []const u8) Bucket.Error!void {
-        const up: *Upload = @fieldParentPtr("upload", u);
+        const up: *Upload = @alignCast(@fieldParentPtr("upload", u));
         try part(u, rest);
         var digest: [Md5.digest_length]u8 = undefined;
         up.md5.final(&digest);
@@ -366,7 +366,7 @@ const Upload = struct {
     }
 
     fn abort(u: *Bucket.Upload) void {
-        const up: *Upload = @fieldParentPtr("upload", u);
+        const up: *Upload = @alignCast(@fieldParentPtr("upload", u));
         if (!up.closed) up.file.deinit(up.fs.io);
     }
 };
