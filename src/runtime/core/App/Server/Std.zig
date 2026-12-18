@@ -470,39 +470,29 @@ pub fn Backend(comptime H: type) type {
                 try body.end();
             }
 
-            fn static(
-                ptr: *anyopaque,
-                pathname: []const u8,
-                accept_encoding: []const u8,
-            ) anyerror!bool {
+            fn static(ptr: *anyopaque, sreq: Pipeline.Static.Request) anyerror!?u16 {
                 const req = of(ptr);
                 const backend = req.backend;
                 const staticdir = backend.config.staticdir orelse Pipeline.defaults.staticdir;
-                const file = try Pipeline.Static.find(
-                    backend.io,
-                    req.arena,
-                    staticdir,
-                    pathname,
-                    accept_encoding,
-                ) orelse return false;
+                const res = try Pipeline.Static.serve(backend.io, req.arena, staticdir, sreq) orelse return null;
+                defer res.deinit(backend.io);
 
-                const Header = std.http.Header;
-                var buffer: [5]Header = undefined;
-                var headers: std.ArrayList(Header) = .initBuffer(&buffer);
-                headers.appendAssumeCapacity(.{ .name = "Server", .value = token });
-                const mime = Pipeline.web.mime(pathname);
-                headers.appendAssumeCapacity(.{ .name = "Content-Type", .value = mime });
-                if (file.gzip) {
-                    headers.appendAssumeCapacity(.{ .name = "Content-Encoding", .value = "gzip" });
+                const headers = try req.arena.alloc(std.http.Header, res.headers.len + 1);
+                headers[0] = .{ .name = "Server", .value = token };
+                @memcpy(headers[1..], res.headers);
+                var buf: [16 * 1024]u8 = undefined;
+                var body = try req.http.respondStreaming(&buf, .{
+                    .content_length = res.length,
+                    .respond_options = .{ .status = res.status, .extra_headers = headers },
+                });
+                // HEAD and 304 declare a length but send nothing.
+                if (res.body == .none) {
+                    try req.http.server.out.flush();
+                } else {
+                    try res.write(backend.io, &body.writer);
+                    try body.end();
                 }
-                if (file.varies) {
-                    headers.appendAssumeCapacity(.{ .name = "Vary", .value = "Accept-Encoding" });
-                }
-                if (file.cache_control) |cache| {
-                    headers.appendAssumeCapacity(.{ .name = "Cache-Control", .value = cache });
-                }
-                try req.http.respond(file.data, .{ .status = .ok, .extra_headers = headers.items });
-                return true;
+                return @backingInt(res.status);
             }
 
             fn upgrade(

@@ -107,8 +107,9 @@ pub const AppOptions = struct {
         /// Sent straight from the binary, without a copy.
         embed: bool = false,
         /// Compresses static files at build time, for clients that accept it: `name.gz`
-        /// beside each file on disk, or the embedded copy when `embed` is set.
-        compress: ?Compression = null,
+        /// beside each file on disk, or the embedded copy when `embed` is set. In order
+        /// of preference: a client gets the first one it accepts.
+        compress: []const Compression = &.{},
 
         pub const Compression = enum { gzip };
     };

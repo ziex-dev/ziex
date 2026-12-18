@@ -7,6 +7,7 @@ pub const Wasm = @import("Server/Wasm.zig");
 pub const Httpz = @import("Server/Httpz.zig");
 
 pub const Pipeline = @import("Server/Pipeline.zig");
+pub const Static = Pipeline.Static;
 pub const PubSub = Pipeline.PubSub;
 pub const AccessLog = @import("Server/AccessLog.zig");
 pub const Devtool = @import("Server/Devtool.zig");

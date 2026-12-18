@@ -454,7 +454,9 @@ pub fn Backend(comptime H: type) type {
 
             // Static assets
             router.get("/assets/*", HandlerType.static, .{});
+            router.head("/assets/*", HandlerType.static, .{});
             router.get("/*", HandlerType.static, .{});
+            router.head("/*", HandlerType.static, .{});
 
             // Routes
             inline for (server_app.routes) |*route| {
@@ -1009,16 +1011,58 @@ fn Handler(comptime Ctx: type) type {
 
         pub fn static(self: *Self, req: *httpz.Request, res: *httpz.Response) !void {
             const staticdir = self.config.staticdir orelse Pipeline.defaults.staticdir;
-            const file = Pipeline.Static.find(self.io, res.arena, staticdir, req.url.path, req.header("accept-encoding") orelse "") catch |err| {
+            const file = Pipeline.Static.serve(self.io, res.arena, staticdir, .{
+                .method = conv.method(req.method),
+                .path = req.url.path,
+                .accept_encoding = req.header("accept-encoding"),
+                .if_none_match = req.header("if-none-match"),
+                .if_modified_since = req.header("if-modified-since"),
+                .range = req.header("range"),
+                .if_range = req.header("if-range"),
+            }) catch |err| {
                 return self.uncaughtError(req, res, err);
             } orelse return self.notFound(req, res);
+            defer file.deinit(self.io);
 
-            res.body = file.data;
-            res.content_type = httpz.ContentType.forFile(req.url.path);
-            if (file.gzip) res.header("Content-Encoding", "gzip");
-            if (file.varies) res.header("Vary", "Accept-Encoding");
-            if (file.cache_control) |cache| res.header("Cache-Control", cache);
+            res.status = @backingInt(file.status);
+            for (file.headers) |h| res.header(h.name, h.value);
+            switch (file.body) {
+                .bytes => |b| res.body = b,
+                // HEAD and 304 declare a length but send nothing.
+                .none => res.header("Content-Length", try res.arena.print("{d}", .{file.length})),
+                // Streamed past httpz's buffered body, as `res.chunk` does.
+                .file => {
+                    res.header("Content-Length", try res.arena.print("{d}", .{file.length}));
+                    try res.writeHeader();
+                    var w = ConnWriter{ .conn = res.conn, .interface = .{ .buffer = try res.arena.alloc(u8, 16 * 1024), .vtable = &.{ .drain = ConnWriter.drain } } };
+                    try file.write(self.io, &w.interface);
+                    try w.interface.flush();
+                    res.written = true;
+                },
+            }
         }
+
+        const ConnWriter = struct {
+            conn: @FieldType(httpz.Response, "conn"),
+            interface: std.Io.Writer,
+
+            fn drain(w: *std.Io.Writer, data: []const []const u8, splat: usize) std.Io.Writer.Error!usize {
+                const self: *ConnWriter = @alignCast(@fieldParentPtr("interface", w));
+                self.conn.writeAll(w.buffered()) catch return error.WriteFailed;
+                w.end = 0;
+                var n: usize = 0;
+                for (data[0 .. data.len - 1]) |bytes| {
+                    self.conn.writeAll(bytes) catch return error.WriteFailed;
+                    n += bytes.len;
+                }
+                const pattern = data[data.len - 1];
+                for (0..splat) |_| {
+                    self.conn.writeAll(pattern) catch return error.WriteFailed;
+                    n += pattern.len;
+                }
+                return n;
+            }
+        };
 
         /// Context passed when upgrading to WebSocket
         /// Contains the socket handler functions and allocator

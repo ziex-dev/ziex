@@ -94,7 +94,8 @@ pub const Transport = struct {
         shell: []const u8,
         async_components: []render.AsyncComponent,
     ) anyerror!void,
-    static: *const fn (ptr: *anyopaque, pathname: []const u8, accept_encoding: []const u8) anyerror!bool,
+    /// Serve a static file, returning its status, or null when there is none.
+    static: *const fn (ptr: *anyopaque, req: Static.Request) anyerror!?u16,
     /// Run WebSocket handshake + open/message/close. Null → bad request on upgrade.
     upgrade: ?*const fn (
         ptr: *anyopaque,
@@ -243,8 +244,8 @@ fn runOutcome(
         },
 
         .not_found => |nf| {
-            if (try transport.static(transport.ptr, pathname, http.reqHeaderGet("Accept-Encoding") orelse "")) {
-                backend.status = 200;
+            if (try transport.static(transport.ptr, staticRequest(http, req_obj.method, pathname))) |status| {
+                backend.status = status;
                 return .{};
             }
             if (nf.component) |cmp| {
@@ -468,6 +469,18 @@ pub const net = struct {
     }
 };
 
+pub fn staticRequest(http: zx.http.Transport, method: std.http.Method, pathname: []const u8) Static.Request {
+    return .{
+        .method = method,
+        .path = pathname,
+        .accept_encoding = http.reqHeaderGet("Accept-Encoding"),
+        .if_none_match = http.reqHeaderGet("If-None-Match"),
+        .if_modified_since = http.reqHeaderGet("If-Modified-Since"),
+        .range = http.reqHeaderGet("Range"),
+        .if_range = http.reqHeaderGet("If-Range"),
+    };
+}
+
 /// Request / response / content helpers.
 pub const web = struct {
     pub fn status(code: u16) std.http.Status {
@@ -489,20 +502,6 @@ pub const web = struct {
             if (std.ascii.eqlIgnoreCase(e.name, "cookie")) cookie = e.value;
         }
         return .{ .content_type = content_type, .cookie = cookie };
-    }
-
-    pub fn mime(path: []const u8) []const u8 {
-        const ext = std.Io.Dir.path.extension(path);
-        if (std.mem.eql(u8, ext, ".html")) return "text/html";
-        if (std.mem.eql(u8, ext, ".css")) return "text/css";
-        if (std.mem.eql(u8, ext, ".js")) return "text/javascript";
-        if (std.mem.eql(u8, ext, ".png")) return "image/png";
-        if (std.mem.eql(u8, ext, ".svg")) return "image/svg+xml";
-        if (std.mem.eql(u8, ext, ".json")) return "application/json";
-        if (std.mem.eql(u8, ext, ".wasm")) return "application/wasm";
-        if (std.mem.eql(u8, ext, ".ico")) return "image/x-icon";
-        if (std.mem.eql(u8, ext, ".woff2")) return "font/woff2";
-        return "application/octet-stream";
     }
 };
 

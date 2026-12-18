@@ -246,7 +246,7 @@ pub fn Backend(comptime H: type) type {
                 const data = try Pipeline.web.staticFile(ctx.server.io, ctx.arena, staticdir, pathname) orelse return false;
 
                 try ctx.res.header("Server", token);
-                try ctx.res.header("Content-Type", Pipeline.web.mime(pathname));
+                try ctx.res.header("Content-Type", Pipeline.Static.mime(pathname));
                 ctx.res.status = .ok;
                 ctx.res.body = data;
                 return true;

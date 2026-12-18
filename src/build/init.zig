@@ -713,9 +713,9 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     };
 }
 
-// Gives the server `zx_static`: the static dir built in, or a stub saying whether
-// `name.gz` files sit beside it. The tool reads what the static installs read, so it
-// reruns only when one of those files changes.
+// Gives the server `zx_static`: the static dir built in, or a stub naming the encodings
+// whose `name.gz`-style files sit beside it. The tool reads what the static installs
+// read, so it reruns only when one of those files changes.
 fn addStatic(
     b: *std.Build,
     zx_dep: *std.Build.Dependency,
@@ -724,8 +724,10 @@ fn addStatic(
     o: Options.AppOptions.Static,
 ) void {
     const stub = b.addWriteFiles();
-    if (!o.embed and o.compress == null) {
-        zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = stub.add("static.zig", static_tool.stub(false)) }));
+    var names: std.ArrayList([]const u8) = .empty;
+    for (o.compress) |c| names.append(b.allocator, @tagName(c)) catch @panic("OOM");
+    if (!o.embed and o.compress.len == 0) {
+        zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = stub.add("static.zig", static_tool.stub(b.allocator, &.{})) }));
         return;
     }
     const tool = b.addExecutable(.{ .name = "zx-static", .root_module = b.createModule(.{
@@ -735,7 +737,7 @@ fn addStatic(
     }) });
     const run = b.addRunArtifact(tool);
     run.setName("zx-static");
-    if (o.compress != null) run.addArg("--gzip");
+    for (names.items) |name| run.addArgs(&.{ "--compress", name });
     if (o.embed) run.addArg("--embed");
     const out = run.addOutputDirectoryArg("static");
     for ([_][]const *std.Build.Step{ b.getInstallStep().dependencies.items, exe.step.dependencies.items }) |deps| {
@@ -744,9 +746,9 @@ fn addStatic(
     if (o.embed) {
         zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = out.path(b, "static.zig") }));
     } else {
-        zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = stub.add("static.zig", static_tool.stub(true)) }));
+        zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = stub.add("static.zig", static_tool.stub(b.allocator, names.items)) }));
         const install = b.addInstallDirectory(.{ .source_dir = out, .install_dir = .prefix, .install_subdir = "static" });
-        install.step.name = "install static .gz";
+        install.step.name = "install compressed static";
         b.getInstallStep().dependOn(&install.step);
     }
 }

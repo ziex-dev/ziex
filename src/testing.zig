@@ -74,6 +74,7 @@ pub const Harness = struct {
         thread_pool: zx.App.Config.Server.ThreadPool = .{ .count = 1 },
         timeout: zx.App.Config.Server.Timeout = .{ .keepalive = .fromSeconds(2) },
         request: zx.App.Config.Server.Request = .{},
+        staticdir: ?[]const u8 = null,
     };
 
     pub fn start(backend: Backend, io: std.Io, allocator: Allocator, opts: StartOptions) !Harness {
@@ -98,6 +99,7 @@ pub const Harness = struct {
                 .timeout = opts.timeout,
                 .request = opts.request,
             },
+            .staticdir = opts.staticdir,
         };
 
         var tcp: Tcp = .{
