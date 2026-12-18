@@ -280,10 +280,24 @@ pub const ClientOptions = struct {
         pub const default: WasmOptions = .{ .link = true };
         pub const disabled: WasmOptions = .{ .link = false };
 
+        /// simd128: Chrome 91, Firefox 89, Safari 16.4.
+        pub const default_cpu_features = std.Target.wasm.featureSet(&.{.simd128});
+
         /// Optimize mode for the client wasm module and executable.
         ///
         /// When `null`, inherits the app executable's optimize mode.
         optimize: ?std.lang.Optimize = null,
+        /// CPU of the client and web worker wasm, as in `std.Target.Query`.
+        ///
+        /// When `null`, the wasm32 default (`generic`).
+        cpu_model: ?std.Target.Query.CpuModel = null,
+        /// Features added to `cpu_model`, from `std.Target.wasm.featureSet`.
+        ///
+        /// When `null`, `default_cpu_features`; when set, replaces them.
+        cpu_features_add: ?std.Target.Cpu.Feature.Set = null,
+        /// Features removed after `cpu_features_add`, e.g.
+        /// `std.Target.wasm.featureSet(&.{.simd128})` for browsers without wasm SIMD.
+        cpu_features_sub: std.Target.Cpu.Feature.Set = .empty,
         link: bool = true,
     };
     /// Client-side JS bindings (`ziex` / wasm init script).

@@ -13,8 +13,6 @@ const AddElementOptions = @import("../Build.zig").AddElementOptions;
 pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Build {
     const target = exe.root_module.resolved_target;
     const optimize = exe.root_module.optimize;
-    const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding, .abi = .none });
-
     const ziex_lsp = b.option(bool, "ziex-lsp", "Enable `zig build zx -- lsp`, used by code editors whenz `zx` cli is not in PATH") orelse false;
     const zig_path = options.cli.zig_path orelse b.graph.zig_exe;
 
@@ -43,6 +41,14 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const is_pre_release = ziex_version.pre != null;
 
     const client = if (options.app) |app| app.client else Options.ClientOptions.default;
+    const wasm_target = b.resolveTargetQuery(.{
+        .cpu_arch = .wasm32,
+        .os_tag = .freestanding,
+        .abi = .none,
+        .cpu_model = client.wasm.cpu_model orelse .determined_by_arch_os,
+        .cpu_features_add = client.wasm.cpu_features_add orelse Options.ClientOptions.WasmOptions.default_cpu_features,
+        .cpu_features_sub = client.wasm.cpu_features_sub,
+    });
     const features = if (options.app) |app| app.features else Options.AppOptions.FeatureOptions.default;
 
     // Prefer a matching `zx` on PATH so we don't compile the CLI from source on

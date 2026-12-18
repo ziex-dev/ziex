@@ -1,4 +1,5 @@
 const std = @import("std");
+const scan = @import("scan.zig");
 
 // Entity per byte, built at comptime; null bytes are written as-is.
 fn entities(comptime attr: bool) [256]?[]const u8 {
@@ -18,21 +19,7 @@ const attr_entities = entities(true);
 
 // Index of the first byte at or after `start` that needs an entity.
 fn special(value: []const u8, start: usize, comptime attr: bool) ?usize {
-    var i = start;
-    if (!@inComptime()) if (std.simd.suggestVectorLength(u8)) |n| {
-        const V = @Vector(n, u8);
-        while (i + n <= value.len) : (i += n) {
-            const v: V = value[i..][0..n].*;
-            var hit = (v == @as(V, @splat('&'))) | (v == @as(V, @splat('<'))) | (v == @as(V, @splat('>')));
-            if (attr) hit = hit | (v == @as(V, @splat('"'))) | (v == @as(V, @splat('\'')));
-            if (std.simd.firstTrue(hit)) |j| return i + j;
-        }
-    };
-    const table = if (attr) &attr_entities else &text_entities;
-    for (value[i..], i..) |c, j| {
-        if (table[c] != null) return j;
-    }
-    return null;
+    return scan.findAny(value, start, if (attr) "&<>\"'" else "&<>", 0);
 }
 
 /// Escape a string for use inside an HTML attribute value.

@@ -8,6 +8,7 @@
 const zxon = @This();
 
 const std = @import("std");
+const scan = @import("scan.zig");
 
 /// Options for serialize/parse - reserved for future use.
 pub const Options = struct {};
@@ -86,19 +87,21 @@ fn writeValue(comptime T: type, value: T, w: *std.Io.Writer) anyerror!void {
     }
 }
 
+// Writes safe runs whole, one escape per special byte.
 fn writeStr(w: *std.Io.Writer, bytes: []const u8) !void {
     try w.writeByte('"');
-    for (bytes) |c| try escapeByte(w, c);
+    var start: usize = 0;
+    while (scan.findAny(bytes, start, "\"\\<>", 0x20)) |i| {
+        if (i > start) try w.writeAll(bytes[start..i]);
+        try escapeByte(w, bytes[i]);
+        start = i + 1;
+    }
+    if (start < bytes.len) try w.writeAll(bytes[start..]);
     try w.writeByte('"');
 }
 
 fn writeStrLiteral(w: *std.Io.Writer, value: anytype) !void {
-    try w.writeByte('"');
-    for (value) |c| {
-        if (c == 0) break;
-        try escapeByte(w, c);
-    }
-    try w.writeByte('"');
+    try writeStr(w, std.mem.sliceTo(value, 0));
 }
 
 inline fn escapeByte(w: *std.Io.Writer, c: u8) !void {
@@ -264,9 +267,8 @@ fn readRaw(d: []const u8, p: *usize) !Raw {
         p.* += 1;
         switch (c) {
             '"' => {
-                while (p.* < d.len and d[p.*] != '"') p.* += if (d[p.*] == '\\') 2 else 1;
-                if (p.* >= d.len) return error.UnexpectedEnd;
-                p.* += 1;
+                var escapes = false;
+                p.* = (strEnd(d, p.*, &escapes) orelse return error.UnexpectedEnd) + 1;
             },
             '[' => depth += 1,
             ']' => depth -= 1,
@@ -285,19 +287,8 @@ fn readStr(allocator: std.mem.Allocator, d: []const u8, p: *usize) ![]u8 {
 
     const start = p.*;
     var has_escapes = false;
-
-    while (p.* < d.len and d[p.*] != '"') {
-        if (d[p.*] == '\\') {
-            has_escapes = true;
-            // A trailing backslash must not step past the end.
-            p.* = @min(p.* + 2, d.len);
-        } else {
-            p.* += 1;
-        }
-    }
-
-    const end = p.*;
-    if (p.* < d.len) p.* += 1; // closing quote
+    const end = strEnd(d, start, &has_escapes) orelse d.len;
+    p.* = if (end < d.len) end + 1 else d.len; // past the closing quote
 
     if (!has_escapes) return allocator.dupe(u8, d[start..end]);
 
@@ -305,10 +296,13 @@ fn readStr(allocator: std.mem.Allocator, d: []const u8, p: *usize) ![]u8 {
     errdefer out.deinit(allocator);
     var i = start;
     while (i < end) {
-        if (d[i] != '\\' or i + 1 >= end) {
-            out.appendAssumeCapacity(d[i]);
-            i += 1;
-            continue;
+        const bs = std.mem.findScalarPos(u8, d[0..end], i, '\\') orelse end;
+        out.appendSliceAssumeCapacity(d[i..bs]);
+        i = bs;
+        if (i >= end) break;
+        if (i + 1 >= end) {
+            out.appendAssumeCapacity('\\');
+            break;
         }
         const e = d[i + 1];
         i += 2;
@@ -337,6 +331,18 @@ fn readStr(allocator: std.mem.Allocator, d: []const u8, p: *usize) ![]u8 {
         });
     }
     return out.toOwnedSlice(allocator);
+}
+
+// Index of the quote closing a string whose body starts at `from`.
+fn strEnd(d: []const u8, from: usize, escapes: *bool) ?usize {
+    var i = from;
+    while (scan.findAny(d, i, "\"\\", 0)) |j| {
+        if (d[j] == '"') return j;
+        escapes.* = true;
+        // A trailing backslash must not step past the end.
+        i = @min(j + 2, d.len);
+    }
+    return null;
 }
 
 fn hex4(d: []const u8, at: usize, end: usize) !u21 {

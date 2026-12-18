@@ -186,7 +186,11 @@ pub fn build(b: *std.Build) !void {
         // to zig-out/test/client.wasm before the node tests run; `zig build client-fixture`
         // builds it alone.
         {
-            const client_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+            const client_target = b.resolveTargetQuery(.{
+                .cpu_arch = .wasm32,
+                .os_tag = .freestanding,
+                .cpu_features_add = std.Target.wasm.featureSet(&.{.simd128}),
+            });
             // What ships, so the perf tests' numbers mean something.
             const client_optimize: std.lang.Optimize = .small;
             const client_zx = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = client_target, .optimize = client_optimize });
