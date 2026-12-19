@@ -1000,7 +1000,9 @@ pub fn Backend(Db: type) type {
             return switch (rc) {
                 c.SQLITE_BUSY, c.SQLITE_BUSY_RECOVERY, c.SQLITE_BUSY_SNAPSHOT, c.SQLITE_BUSY_TIMEOUT => Db.Error.Busy,
                 c.SQLITE_MISUSE => Db.Error.InvalidState,
-                c.SQLITE_NOTADB, c.SQLITE_CANTOPEN => Db.Error.InvalidQuery,
+                // Not query errors: the file isn't a database, or couldn't be opened.
+                c.SQLITE_NOTADB => error.NotADB,
+                c.SQLITE_CANTOPEN => error.CantOpen,
                 c.SQLITE_RANGE => Db.Error.InvalidBindings,
                 else => sqliteErrorFromCode(rc),
             };

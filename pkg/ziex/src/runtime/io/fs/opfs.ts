@@ -109,6 +109,19 @@ interface FileSystemSyncAccessHandle {
 
 type SyncFileHandle = FileSystemFileHandle & { createSyncAccessHandle(): Promise<FileSystemSyncAccessHandle> };
 
+// A file takes one sync handle at a time. A reloading page's worker can still hold it
+// for a moment, so a busy file is retried for about 3s before giving up.
+async function syncAccess(handle: SyncFileHandle): Promise<FileSystemSyncAccessHandle> {
+    for (let wait = 50; ; wait *= 2) {
+        try {
+            return await handle.createSyncAccessHandle();
+        } catch (err) {
+            if ((err as DOMException)?.name !== "NoModificationAllowedError" || wait > 1600) throw err;
+            await new Promise((resolve) => setTimeout(resolve, wait));
+        }
+    }
+}
+
 type OpenFile = {
     access: FileSystemSyncAccessHandle;
     refs: number;
@@ -204,7 +217,7 @@ export class OpfsFs implements FileSystem {
                 const handle = (existing
                     ? existing.handle
                     : await (await this.dir(parent(path))).getFileHandle(basename(path), { create: true })) as SyncFileHandle;
-                file = { access: await handle.createSyncAccessHandle(), refs: 0, unlinked: false };
+                file = { access: await syncAccess(handle), refs: 0, unlinked: false };
                 this.openFiles.set(path, file);
             }
             file.refs += 1;

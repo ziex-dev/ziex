@@ -99,7 +99,9 @@ pub const Store = struct {
 };
 
 // `id` is the provider's stable account id; `name` is for display and may change.
-pub const Account = struct { provider: []const u8, id: []const u8, name: []const u8 };
+// `email` is the provider-verified address at sign-in, empty when there was none;
+// sessions needn't keep it.
+pub const Account = struct { provider: []const u8, id: []const u8, name: []const u8, email: []const u8 = "" };
 
 // A passkey belongs to the provider account that registered it, and signs in only
 // while `authorize` still accepts that account.
@@ -346,7 +348,7 @@ pub fn finishOAuth(auth: Auth, arena: std.mem.Allocator, provider_id: []const u8
         log.warn("{s} sign-in failed: {t}", .{ p.id, err });
         return error.ProviderFailed;
     };
-    const owner: Account = .{ .provider = p.id, .id = identity.id, .name = identity.name };
+    const owner: Account = .{ .provider = p.id, .id = identity.id, .name = identity.name, .email = identity.email orelse "" };
     try auth.checkAuthorized(arena, owner);
     try auth.startSession(arena, owner);
     return auth.safeNext(flow.next);
@@ -445,9 +447,18 @@ fn resolve(auth: Auth, arena: std.mem.Allocator, provider_id: []const u8) !struc
 
 fn exchange(auth: Auth, arena: std.mem.Allocator, p: Oauth.Provider, cfg: Oauth.Config, code: []const u8, verifier: []const u8) !Oauth.Identity {
     const token = try auth.http.vtable.fetch(auth.http.userdata, arena, try Oauth.tokenRequest(arena, p, cfg, code, try auth.callbackUrl(arena, p), verifier));
-    const user = try auth.http.vtable.fetch(auth.http.userdata, arena, try Oauth.userRequest(arena, p, try Oauth.accessToken(arena, token)));
-    const identity = try p.parseUser(arena, user);
+    const access_token = try Oauth.accessToken(arena, token);
+    const user = try auth.http.vtable.fetch(auth.http.userdata, arena, try Oauth.userRequest(arena, p, access_token));
+    var identity = try p.parseUser(arena, user);
     if (identity.id.len == 0) return error.MissingAccountId;
+    // Signing in doesn't depend on it: without an email, the account just has none.
+    if (identity.email == null) if (p.email_url) |email_url| if (p.parseEmail) |parse| {
+        var req = try Oauth.userRequest(arena, p, access_token);
+        req.url = email_url;
+        if (auth.http.vtable.fetch(auth.http.userdata, arena, req)) |body| {
+            identity.email = parse(arena, body) catch null;
+        } else |err| log.warn("{s} email lookup failed: {t}", .{ p.id, err });
+    };
     return identity;
 }
 

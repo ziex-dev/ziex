@@ -1,6 +1,7 @@
 const std = @import("std");
 
-pub const Identity = struct { id: []const u8, name: []const u8 };
+// `email` is set only when the provider says it is verified.
+pub const Identity = struct { id: []const u8, name: []const u8, email: ?[]const u8 = null };
 
 pub const Provider = struct {
     id: []const u8,
@@ -15,6 +16,10 @@ pub const Provider = struct {
     client_auth: enum { post, basic } = .post,
     // Reads a stable account id and a display name from the user-info response.
     parseUser: *const fn (std.mem.Allocator, []const u8) anyerror!Identity,
+    // For providers whose user info has no verified email: a second request, made
+    // with the same token when `parseUser` gave none.
+    email_url: ?[]const u8 = null,
+    parseEmail: ?*const fn (std.mem.Allocator, []const u8) anyerror!?[]const u8 = null,
 };
 
 // Common providers. Each one's account id is the provider's stable, non-reassignable
@@ -47,8 +52,10 @@ pub const providers = struct {
         .authorize_url = "https://github.com/login/oauth/authorize",
         .token_url = "https://github.com/login/oauth/access_token",
         .user_url = "https://api.github.com/user",
-        .scope = "read:user",
+        .scope = "read:user user:email",
         .parseUser = parseGitHubUser,
+        .email_url = "https://api.github.com/user/emails",
+        .parseEmail = parseGitHubEmail,
     };
 
     pub const gitlab: Provider = .{
@@ -143,14 +150,30 @@ pub fn parseOidcUser(arena: std.mem.Allocator, body: []const u8) !Identity {
         preferred_username: ?[]const u8 = null,
         name: ?[]const u8 = null,
         email: ?[]const u8 = null,
+        email_verified: ?bool = null,
     }, arena, body, .{ .ignore_unknown_fields = true });
-    return .{ .id = user.sub, .name = firstSet(&.{ user.preferred_username, user.name, user.email }) orelse user.sub };
+    return .{
+        .id = user.sub,
+        .name = firstSet(&.{ user.preferred_username, user.name, user.email }) orelse user.sub,
+        .email = if (user.email_verified orelse false) user.email else null,
+    };
 }
 
 // Numeric ids are stable; logins can be renamed and re-registered by someone else.
 fn parseGitHubUser(arena: std.mem.Allocator, body: []const u8) !Identity {
     const user = try std.json.parseFromSliceLeaky(struct { id: u64, login: []const u8 }, arena, body, .{ .ignore_unknown_fields = true });
     return .{ .id = try arena.print("{d}", .{user.id}), .name = user.login };
+}
+
+// `GET /user/emails`: the primary address, if verified.
+fn parseGitHubEmail(arena: std.mem.Allocator, body: []const u8) !?[]const u8 {
+    const emails = try std.json.parseFromSliceLeaky([]const struct {
+        email: []const u8,
+        primary: bool = false,
+        verified: bool = false,
+    }, arena, body, .{ .ignore_unknown_fields = true });
+    for (emails) |e| if (e.primary and e.verified) return e.email;
+    return null;
 }
 
 fn parseGitLabUser(arena: std.mem.Allocator, body: []const u8) !Identity {

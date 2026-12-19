@@ -1,5 +1,6 @@
 pub const Client = @import("websocket/Client.zig");
 pub const Socket = @import("websocket/Socket.zig");
+pub const broadcast = @import("websocket/broadcast.zig").broadcast;
 
 pub const Message = Client.Message;
 pub const MessageEvent = Client.MessageEvent;

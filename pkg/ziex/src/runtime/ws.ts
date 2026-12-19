@@ -17,7 +17,42 @@ export type WsState = {
     publish?: (topic: string, data: Uint8Array) => number;
     isSubscribed?: (topic: string) => boolean;
     setPublishToSelf?: (value: boolean) => void;
+    /**
+     * `zx.websocket.broadcast` from any handler: to the sockets upgraded at `path`.
+     * Set by `run` (forwarded to the sticky handler) and by sticky handlers themselves.
+     */
+    broadcast?: (path: string, topic: string, data: Uint8Array) => number | Promise<number>;
 };
+
+/** Marks a request to a sticky handler as a broadcast, carrying the (URI-encoded) topic. */
+export const BROADCAST_HEADER = "x-ziex-broadcast";
+
+/** Minimal sticky namespace shape (e.g. a Cloudflare Durable Object binding). */
+type StickyStubs = {
+    idFromName(name: string): unknown;
+    get(id: any): { fetch(request: Request): Promise<Response> };
+};
+
+/**
+ * Broadcasts through the sticky handler that holds the sockets upgraded at `path`
+ * (upgrades are routed there by `idFromName(pathname)`). Resolves to how many it reached.
+ */
+export function stickyBroadcast(sticky: StickyStubs) {
+    return async (path: string, topic: string, data: Uint8Array): Promise<number> => {
+        try {
+            const stub = sticky.get(sticky.idFromName(path));
+            const res = await stub.fetch(new Request(`https://ziex.internal${path}`, {
+                method: "POST",
+                headers: { [BROADCAST_HEADER]: encodeURIComponent(topic) },
+                body: data as Uint8Array<ArrayBuffer>,
+            }));
+            return res.ok ? Number(await res.text()) || 0 : 0;
+        } catch (e) {
+            console.error("[ziex] broadcast failed:", e);
+            return 0;
+        }
+    };
+}
 
 export function newWsState(): WsState {
     return {
@@ -99,6 +134,9 @@ export function createWsHandlers(mem: () => WebAssembly.Memory, ws: WsState): Ha
         ws_publish: (topic_ptr, topic_len, data_ptr, data_len) =>
             ws.publish?.(readStr(topic_ptr, topic_len), readBytes(data_ptr, data_len).slice()) ?? 0,
         ws_is_subscribed: (ptr, len) => ws.isSubscribed?.(readStr(ptr, len)) ? 1 : 0,
+        // Read before any await: the guest's memory may move while it waits.
+        ws_broadcast: (path_ptr, path_len, topic_ptr, topic_len, data_ptr, data_len) =>
+            ws.broadcast?.(readStr(path_ptr, path_len), readStr(topic_ptr, topic_len), readBytes(data_ptr, data_len).slice()) ?? 0,
         ws_set_publish_to_self: (value) => { ws.setPublishToSelf?.(value !== 0); },
     };
 }

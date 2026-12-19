@@ -1,5 +1,5 @@
 import { newHttpState, toResponse, type HttpState } from "./http";
-import { newWsState } from "./ws";
+import { newWsState, type WsState } from "./ws";
 import { instantiate, isProcExit, type Bindings } from "./instance";
 
 const MAX_IDLE_INSTANCES = 4;
@@ -11,6 +11,7 @@ type ReusableInstance = {
     setRequest: (request: Request, stdin?: Uint8Array) => void;
     memory: () => WebAssembly.Memory;
     http: HttpState;
+    ws: WsState;
     // Read live by the imports; swapped per request.
     bindings: Pick<Bindings, "kv" | "db" | "email" | "bucket" | "env">;
     served: number;
@@ -20,6 +21,7 @@ export type ServeOptions = Bindings & {
     module: WebAssembly.Module;
     request: Request;
     stdinData?: Uint8Array;
+    broadcast?: WsState["broadcast"];
 };
 
 const reuseSupport = new WeakMap<WebAssembly.Module, boolean>();
@@ -47,6 +49,7 @@ export async function serveReused(opts: ServeOptions): Promise<Response> {
     replaceEntries(inst.bindings.email!, opts.email ?? {});
     replaceEntries(inst.bindings.bucket!, opts.bucket ?? {});
     inst.bindings.env = opts.env;
+    inst.ws.broadcast = opts.broadcast;
 
     const done = inst.serve().then(
         () => {
@@ -68,6 +71,7 @@ function isHealthy(inst: ReusableInstance): boolean {
 
 async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
     const http = newHttpState();
+    const ws = newWsState();
     const bindings: ReusableInstance["bindings"] = { kv: { ...opts.kv }, db: { ...opts.db }, email: { ...opts.email }, bucket: { ...opts.bucket }, env: opts.env };
 
     let onPark!: () => void;
@@ -76,7 +80,7 @@ async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
         ...opts,
         ...bindings,
         http,
-        ws: newWsState(),
+        ws,
         extraArgs: ["--zx-reuse"],
         onPark,
         getEnv: () => bindings.env,
@@ -92,6 +96,7 @@ async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
         setRequest,
         memory,
         http,
+        ws,
         bindings,
         served: 0,
     };

@@ -109,7 +109,11 @@ fn xOpen(_: [*c]c.sqlite3_vfs, name: [*c]const u8, f: [*c]c.sqlite3_file, flags:
         cwd.createFile(io, path, .{ .read = true, .truncate = false, .exclusive = flags & c.SQLITE_OPEN_EXCLUSIVE != 0 })
     else
         cwd.openFile(io, path, .{ .mode = if (read_only) .read_only else .read_write });
-    const file = opened catch return c.SQLITE_CANTOPEN;
+    const file = opened catch |err| return switch (err) {
+        // Another tab or worker holds the file (OPFS allows one sync handle per file).
+        error.FileBusy, error.DeviceBusy => c.SQLITE_BUSY,
+        else => c.SQLITE_CANTOPEN,
+    };
     w.* = .{
         .base = .{ .pMethods = &io_methods },
         .fd = file.handle,

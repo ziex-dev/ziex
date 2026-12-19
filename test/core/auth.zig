@@ -363,7 +363,7 @@ test "oauth > authorizeUrl" {
     const flow: Oauth.Flow = .{ .state = @splat('s'), .verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".*, .provider = "github", .next = "" };
     const url = try Oauth.authorizeUrl(arena_state.allocator(), Oauth.providers.github, .{ .client_id = "id 1", .client_secret = "" }, "https://x.test/cb", flow);
     try expectEqualStrings(
-        "https://github.com/login/oauth/authorize?response_type=code&client_id=id%201&redirect_uri=https%3A%2F%2Fx.test%2Fcb&scope=read%3Auser" ++
+        "https://github.com/login/oauth/authorize?response_type=code&client_id=id%201&redirect_uri=https%3A%2F%2Fx.test%2Fcb&scope=read%3Auser%20user%3Aemail" ++
             "&state=ssssssssssssssssssssssssssssssss&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256",
         url,
     );
@@ -407,6 +407,24 @@ test "oauth > providers parse a stable id and a display name" {
     }
     // An email alone never stands in for the id.
     try expectError(error.MissingField, p.google.parseUser(arena, "{\"email\":\"a@example.com\"}"));
+}
+
+test "oauth > only a verified email is kept" {
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const p = Oauth.providers;
+    const verified = try p.google.parseUser(arena, "{\"sub\":\"1\",\"email\":\"ada@example.com\",\"email_verified\":true}");
+    try expectEqualStrings("ada@example.com", verified.email.?);
+    try expect((try p.google.parseUser(arena, "{\"sub\":\"1\",\"email\":\"ada@example.com\"}")).email == null);
+    try expect((try p.github.parseUser(arena, "{\"id\":1,\"login\":\"octo\",\"email\":\"o@example.com\"}")).email == null);
+
+    const parse = p.github.parseEmail.?;
+    const list =
+        \\[{"email":"old@example.com","primary":false,"verified":true},{"email":"main@example.com","primary":true,"verified":true}]
+    ;
+    try expectEqualStrings("main@example.com", (try parse(arena, list)).?);
+    try expect(try parse(arena, "[{\"email\":\"main@example.com\",\"primary\":true,\"verified\":false}]") == null);
 }
 
 test "oauth > every built-in provider is https and distinct" {

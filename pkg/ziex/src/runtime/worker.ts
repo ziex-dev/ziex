@@ -13,6 +13,8 @@ import { memoryIO } from "../wasm/mem";
 type Request = { id: number; fn: number; args: ArrayBuffer };
 type Reply = { id: number; reply?: ArrayBuffer; error?: string };
 type Init = { init: string };
+// Sent once when the wasm couldn't start, right before the Worker closes itself.
+type Dead = { dead: string };
 
 class WorkerClient {
     private worker: Worker;
@@ -20,12 +22,19 @@ class WorkerClient {
     private pending = new Map<number, (reply: Uint8Array | number) => void>();
     private nextId = 1;
 
-    constructor(scriptUrl: string, wasmUrl: string) {
+    constructor(scriptUrl: string, wasmUrl: string, onDead: () => void) {
         // A blob entry lets the bindings come from another origin; they start `runWorker` themselves.
         const source = `importScripts(${JSON.stringify(scriptUrl)});`;
         this.entry = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
         this.worker = new Worker(this.entry);
-        this.worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+        this.worker.onmessage = ({ data }: MessageEvent<Reply | Dead>) => {
+            // Its init failed and it closed, letting go of what it held (OPFS files):
+            // the next call starts a new one.
+            if ("dead" in data) {
+                this.terminate();
+                onDead();
+                return;
+            }
             const resolve = this.pending.get(data.id);
             if (!resolve) return;
             this.pending.delete(data.id);
@@ -76,7 +85,10 @@ export function createWorkerHandlers(
         const url = new URL(decoder.decode(new Uint8Array(getMemory().buffer, urlPtr >>> 0, urlLen >>> 0)), location.href).href;
         let client = workers.get(url);
         if (!client) {
-            client = new WorkerClient(scriptUrl, url);
+            const created: WorkerClient = new WorkerClient(scriptUrl, url, () => {
+                if (workers.get(url) === created) workers.delete(url);
+            });
+            client = created;
             workers.set(url, client);
         }
         return client;
@@ -120,7 +132,8 @@ type WorkerExports = {
 // Worker side: instantiate the wasm from the first message, then serve calls in order.
 type WorkerScope = {
     onmessage: ((event: MessageEvent<Init | Request>) => void) | null;
-    postMessage(message: Reply, transfer?: Transferable[]): void;
+    postMessage(message: Reply | Dead, transfer?: Transferable[]): void;
+    close(): void;
 };
 
 export function runWorker(scope: WorkerScope): void {
@@ -130,7 +143,15 @@ export function runWorker(scope: WorkerScope): void {
     scope.onmessage = ({ data }: MessageEvent<Init | Request>) => {
         if ("init" in data) {
             ready = start(data.init);
-            ready.catch((err) => setTimeout(() => { throw err; }));
+            ready.catch((err) => {
+                setTimeout(() => { throw err; });
+                // A failed init can leave files open (its database); closing frees them.
+                // Calls already queued answer with the error first.
+                queue = queue.then(() => {
+                    scope.postMessage({ dead: String(err) } satisfies Dead);
+                    scope.close();
+                });
+            });
             return;
         }
         const request = data;

@@ -1,5 +1,5 @@
 import { newHttpState } from "../../runtime/http";
-import { acceptWebSocketPair, deliverToWasm, newWsState, waitForUpgrade, type WsState } from "../../runtime/ws";
+import { acceptWebSocketPair, BROADCAST_HEADER, deliverToWasm, newWsState, waitForUpgrade, type WsState } from "../../runtime/ws";
 import { defaultKV, instantiate, isProcExit, type ImportsFactory } from "../../runtime/instance";
 import { hasJspi } from "../../runtime/jspi";
 import type { KVNamespace } from "../../runtime/kv";
@@ -33,6 +33,18 @@ function send(sock: WebSocket, payload: string | Uint8Array): boolean {
     }
 }
 
+/** Sends to every connection subscribed to `topic`, except `skip`. */
+function fanOut(connections: Map<WebSocket, ConnState>, topic: string, data: Uint8Array, skip: ConnState | null): number {
+    if (topic.length === 0 || topic.length > 256) return 0;
+    const payload = frameFor(data);
+    let count = 0;
+    for (const [sock, other] of connections) {
+        if (!other.topics.has(topic) || other === skip) continue;
+        if (send(sock, payload)) count++;
+    }
+    return count;
+}
+
 function newConnection(connections: Map<WebSocket, ConnState>): ConnState {
     const conn: ConnState = {
         ...newWsState(),
@@ -51,25 +63,18 @@ function newConnection(connections: Map<WebSocket, ConnState>): ConnState {
             conn.publishToSelf = value;
         },
         publish: (topic, data) => {
-            if (topic.length === 0 || topic.length > 256) return 0;
-
-            let count = 0;
-            const payload = frameFor(data);
-
-            for (const [sock, other] of connections) {
-                if (!other.topics.has(topic)) continue;
-                if (other === conn && !conn.publishToSelf) continue;
-                if (send(sock, payload)) count++;
-            }
+            let count = fanOut(connections, topic, data, conn.publishToSelf ? null : conn);
 
             // Pre-attach (`socket_open`): this conn is not in `connections` yet.
             if (!conn.server && conn.publishToSelf && conn.topics.has(topic)) {
-                conn.pendingWrites.push(payload);
+                conn.pendingWrites.push(frameFor(data));
                 count++;
             }
 
             return count;
         },
+        // Already where the sockets are.
+        broadcast: (_path, topic, data) => fanOut(connections, topic, data, null),
     };
     return conn;
 }
@@ -111,11 +116,20 @@ export function createStatefulFetch(
         }
 
         async fetch(request: Request): Promise<Response> {
+            const isUpgrade = request.headers.get("upgrade")?.toLowerCase() === "websocket";
+
+            // `zx.websocket.broadcast` from a request elsewhere. Only the binding reaches
+            // this handler with anything but an upgrade (`run` forwards upgrades alone).
+            const broadcastTopic = request.headers.get(BROADCAST_HEADER);
+            if (broadcastTopic !== null && !isUpgrade) {
+                const data = new Uint8Array(await request.arrayBuffer());
+                return new Response(String(fanOut(this.connections, decodeURIComponent(broadcastTopic), data, null)));
+            }
+
             if (!hasJspi) {
                 return new Response("Sticky WebSocket fetch requires WebAssembly JSPI", { status: 501 });
             }
 
-            const isUpgrade = request.headers.get("upgrade")?.toLowerCase() === "websocket";
             const stdinData = !isUpgrade && request.body
                 ? new Uint8Array(await request.arrayBuffer())
                 : undefined;

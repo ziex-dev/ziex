@@ -76,6 +76,7 @@ export const ops = [
     "db_session_bookmark",
     "db_session_close",
     "secret_get",
+    "ws_broadcast",
 ] as const;
 
 export type Op = (typeof ops)[number];

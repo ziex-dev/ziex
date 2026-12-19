@@ -365,8 +365,11 @@ pub fn Server(comptime M: type) type {
         pub fn init() callconv(.c) i32 {
             if (@hasDecl(M, "init")) {
                 const result = M.init();
-                // JS reports the failure.
-                if (@typeInfo(@TypeOf(result)) == .error_union) _ = result catch return -1;
+                // JS reports the failure; the error name is only known here.
+                if (@typeInfo(@TypeOf(result)) == .error_union) _ = result catch |err| {
+                    std.log.err("worker init: {t}", .{err});
+                    return -1;
+                };
             }
             return 0;
         }

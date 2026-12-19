@@ -40,6 +40,12 @@ pub const ws = struct {
         return if (zx.platform.isWasm()) @intCast(@max(0, host.call(.ws_publish, .{ topic, data }))) else 0;
     }
 
+    // From any handler, to the sockets upgraded at `path` (on Cloudflare, the
+    // Durable Object that holds them). May suspend while the host delivers it.
+    pub fn broadcast(path: []const u8, topic: []const u8, data: []const u8) usize {
+        return if (zx.platform.isWasm()) @intCast(@max(0, host.wait(.ws_broadcast, .{ path, topic, data }))) else 0;
+    }
+
     pub fn isSubscribed(topic: []const u8) bool {
         if (!zx.platform.isWasm()) return false;
         return host.call(.ws_is_subscribed, .{topic}) > 0;

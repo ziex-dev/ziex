@@ -304,6 +304,8 @@ pub fn Backend(comptime H: type) type {
             while (!conn.closed and !self.stopping.load(.acquire)) {
                 if (self.park(conn)) return;
                 if (!socket.readMessages()) break;
+                // A large message grew the read buffer; give it back once it's handled.
+                conn.shrink();
             }
             self.close(conn);
         }
@@ -312,9 +314,14 @@ pub fn Backend(comptime H: type) type {
             return self.config.server.request.max_body_size;
         }
 
+        // The largest WebSocket frame taken: `websocket.max_message_size`, else `maxBody`.
+        fn maxMessage(self: *Self) usize {
+            return self.config.server.websocket.max_message_size orelse self.maxBody();
+        }
+
         // Leaves `conn` to the reader until there is work for a worker on it.
         fn park(self: *Self, conn: *Connection) bool {
-            return conn.awaitsMore(self.maxBody()) and self.connections.watch(self.io, conn);
+            return conn.awaitsMore(self.maxBody(), self.maxMessage()) and self.connections.watch(self.io, conn);
         }
 
         fn serveRequest(
@@ -719,13 +726,14 @@ const Connection = struct {
     }
 
     // Nothing for a worker to do until more arrives: no whole HTTP request, or no
-    // whole WebSocket frame. A body may grow the read buffer up to `max_body`.
-    fn awaitsMore(conn: *Connection, max_body: usize) bool {
+    // whole WebSocket frame. A body may grow the read buffer up to `max_body`, a frame
+    // up to `max_message`; past those the worker takes it and refuses it.
+    fn awaitsMore(conn: *Connection, max_body: usize, max_message: usize) bool {
         if (conn.closed) return false;
         const bytes = conn.reader.buffered();
         if (conn.socket != null) {
-            const partial = bytes.len == 0 or !framesComplete(bytes, conn.reader.buffer.len);
-            return partial and conn.makeRoom(conn.base.len);
+            const partial = bytes.len == 0 or !framesComplete(bytes, max_message);
+            return partial and conn.makeRoom(@max(max_message, conn.base.len));
         }
 
         var parser: std.http.HeadParser = .{};
@@ -1119,9 +1127,12 @@ const WebSocket = struct {
         defer arena.deinit();
         while (true) {
             const message = self.ws.readSmallMessage() catch |err| {
-                // Echoes a normal closure (1000).
-                if (err == error.ConnectionClose) {
-                    self.write(&.{ 0x03, 0xe8 }, .connection_close) catch {};
+                switch (err) {
+                    // Echoes a normal closure (1000).
+                    error.ConnectionClose => self.write(&.{ 0x03, 0xe8 }, .connection_close) catch {},
+                    // Past `websocket.max_message_size`: says so (1009) rather than just dropping it.
+                    error.MessageOversize => self.write(&.{ 0x03, 0xf1 }, .connection_close) catch {},
+                    else => {},
                 }
                 return false;
             };

@@ -1,5 +1,5 @@
 import { newHttpState, toResponse } from "./http";
-import { attachWebSocket, deliverToWasm, newWsState, waitForUpgrade, type WsState } from "./ws";
+import { attachWebSocket, deliverToWasm, newWsState, stickyBroadcast, waitForUpgrade, type WsState } from "./ws";
 import { defaultKV, instantiate, isProcExit, type ImportsFactory, type Instance } from "./instance";
 import { serveReused, supportsReuse } from "./reuse";
 import { hasJspi } from "./jspi";
@@ -88,13 +88,16 @@ export async function run({
     const stdinData = request.body
         ? new Uint8Array(await request.arrayBuffer())
         : undefined;
+    // `zx.websocket.broadcast` reaches the sockets through the sticky handler that holds them.
+    const broadcast = sticky ? stickyBroadcast(sticky) : undefined;
 
     if (reuse && hasJspi && !isUpgrade && supportsReuse(module)) {
-        return serveReused({ module, request, stdinData, env, kv, db, email, bucket, imports, wasi });
+        return serveReused({ module, request, stdinData, env, kv, db, email, bucket, imports, wasi, broadcast });
     }
 
     const http = newHttpState();
     const ws = newWsState();
+    ws.broadcast = broadcast;
     const inst = instantiate({ module, request, stdinData, env, kv, db, email, bucket, imports, wasi, http, ws });
     const done = start(inst, ws);
 
