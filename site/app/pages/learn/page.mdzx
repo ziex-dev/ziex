@@ -676,6 +676,14 @@ It uses a two-stage Alpine build that compiles your app and ships only the final
 
 <CodeBlock code="docker build -t myapp ." />
 
+<CodeBlock code="docker run -p 3000:3000 myapp" />
+
+Then check that the container serves a nested page and a static asset, not just the binary. A missing `static/` directory still lets the binary start:
+
+<CodeBlock code="curl -s -o /dev/null -w '%{http_code} %{content_type}\\n' http://localhost:3000/form\ncurl -s -o /dev/null -w '%{http_code} %{content_type}\\n' http://localhost:3000/assets/style.css" />
+
+Both should return `200`, and the stylesheet should come back as `text/css`.
+
 #### Railway {#deployment-railway}
 
 Scaffold a Railway project with the `railway` template, or deploy the starter template in one click:
