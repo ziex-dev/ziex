@@ -28,6 +28,8 @@ pub const EventFn = *const fn (Env, body: []const u8) error{InvalidPayload}!?[]u
 
 /// What an event handler runs with, besides its request body.
 pub const Env = struct {
+    request: zx.server.Request,
+    response: zx.server.Response,
     allocator: std.mem.Allocator,
     arena: std.mem.Allocator,
     io: std.Io,
@@ -67,7 +69,7 @@ fn parseHex(digits: *const [8]u8) ?u32 {
     return value;
 }
 
-// `.{ .{ "path.zig", module, has_client_components }, ... }`, generated into `app.zig`.
+// `.{ .{ "path.zig", module, has_client_components }, ... }`, generated into `__$app.zig`.
 const modules = if (@hasDecl(app, "modules")) app.modules else .{};
 
 const components = if (@hasDecl(app, "components")) app.components else .{};
@@ -207,7 +209,15 @@ pub fn eventFn(comptime handler: anytype) EventFn {
     return &struct {
         fn w(env: Env, body: []const u8) error{InvalidPayload}!?[]u8 {
             const payload = zxon.parse(EventHandler.Payload(@FieldType(E, "dom")), env.arena, body, .{}) catch return error.InvalidPayload;
-            const ev: E = .{ .allocator = env.allocator, .arena = env.arena, .io = env.io, .kind = payload.kind, .dom = payload.dom };
+            const ev: E = .{
+                .request = env.request,
+                .response = env.response,
+                .allocator = env.allocator,
+                .arena = env.arena,
+                .io = env.io,
+                .kind = payload.kind,
+                .dom = payload.dom,
+            };
             if (comptime P == E) return bound.call(h, ev, env.arena, payload.states) else {
                 var ptr = ev;
                 return bound.call(h, &ptr, env.arena, payload.states);
@@ -234,20 +244,49 @@ fn Key(comptime f: anytype) type {
 // Always evaluated at comptime by its callers. The signature is part of the key,
 // so a changed handler contract gets a new id even within one build.
 fn hash(comptime path: []const u8, comptime name: []const u8, comptime F: type) u32 {
-    @setEvalBranchQuota(100_000);
+    @setEvalBranchQuota(1_000_000);
     var h: std.hash.Fnv1a_32 = .init();
     h.update(path ++ ":" ++ name);
     for (@typeInfo(FnOf(F)).@"fn".param_types) |P| {
-        // Form and event data by shape; contexts by name.
-        if (isFormData(P.?)) {
-            h.update(&std.mem.toBytes(zxon.schema(P.?).hash));
-        } else if (Event.is(P.?)) {
-            const E = if (@typeInfo(P.?) == .pointer) @typeInfo(P.?).pointer.child else P.?;
-            h.update(if (E == P.?) "Event" else "*Event");
-            h.update(&std.mem.toBytes(zxon.schema(@FieldType(E, "dom")).hash));
+        const A = P.?;
+        if (A == Action or A == *Action) {
+            h.update(if (A == Action) "Action" else "*Action");
+        } else if (Event.is(A)) {
+            const E = if (@typeInfo(A) == .pointer) @typeInfo(A).pointer.child else A;
+            h.update((if (E == A) "Event" else "*Event") ++ shape(@FieldType(E, "dom")));
         } else {
-            h.update(@typeName(P.?));
+            h.update(shape(A));
         }
     }
     return h.final();
+}
+
+/// What a value of `T` looks like on the wire. Type names are no good for ids: the browser and
+/// server builds can name one type differently, by which instance of a generic they saw first.
+pub fn shape(comptime T: type) []const u8 {
+    return comptime shapeWithin(T, &.{});
+}
+
+fn shapeWithin(comptime T: type, comptime outer: []const type) []const u8 {
+    if (bound.StateValue(T)) |V| return "*State(" ++ shapeWithin(V, outer) ++ ")";
+    if (bound.SetterValue(T)) |V| return "Setter(" ++ shapeWithin(V, outer) ++ ")";
+    for (outer, 0..) |O, i| if (O == T) return std.fmt.comptimePrint("^{d}", .{i});
+    const within = outer ++ .{T};
+    return switch (@typeInfo(T)) {
+        .int, .float, .bool, .void => @typeName(T),
+        .optional => |o| "?" ++ shapeWithin(o.child, within),
+        .pointer => |p| (if (p.size == .slice) "[]" else "*") ++ shapeWithin(p.child, within),
+        .array => |a| std.fmt.comptimePrint("[{d}]", .{a.len}) ++ shapeWithin(a.child, within),
+        .@"enum" => |e| fields: {
+            var out: []const u8 = "enum{";
+            for (e.field_names) |n| out = out ++ n ++ ",";
+            break :fields out ++ "}";
+        },
+        inline .@"struct", .@"union" => |c, tag| fields: {
+            var out: []const u8 = @tagName(tag) ++ "{";
+            for (c.field_names, c.field_types) |n, C| out = out ++ n ++ ":" ++ shapeWithin(C, within) ++ ",";
+            break :fields out ++ "}";
+        },
+        else => @tagName(@typeInfo(T)),
+    };
 }

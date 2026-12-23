@@ -22,16 +22,7 @@ pub fn build(b: *std.Build) !void {
 
     var zx = try ziex.init(b, app_exe, .{
         .cli = .{ .optimize = .debug },
-        .app = .{
-            .features = .{
-                // .sqlite = .enabled,
-            },
-            .client = .{
-                .bindings = .{
-                    .build = .enabled,
-                },
-            },
-        },
+        .app = .{},
     });
 
     const bench_opts = b.addOptions();

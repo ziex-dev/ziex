@@ -62,6 +62,19 @@ pub fn State(comptime T: type) type {
             reactivity.scheduleRender(self.component_id);
         }
 
+        /// A handler param that sets the state but can't read it. Bound to a server
+        /// handler, the value stays in the browser.
+        pub const Setter = struct {
+            state: *Self,
+            // Tells the server which states to send back.
+            is_set: ?*bool = null,
+
+            pub fn set(self: Setter, new_value: T) void {
+                if (self.is_set) |is_set| is_set.* = true;
+                self.state.set(new_value);
+            }
+        };
+
         /// Create an event handler that updates the state using a transform function.
         pub fn bind(self: *Self, comptime transform: *const fn (T) T) zx.EventHandler {
             return .{

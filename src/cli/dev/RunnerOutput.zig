@@ -378,6 +378,6 @@ fn projectPath(state: *State, file: []const u8, user_only: bool) ?[]u8 {
     defer allocator.free(abs);
     if (abs.len <= state.cwd.len or !std.mem.startsWith(u8, abs, state.cwd) or !std.Io.Dir.path.isSep(abs[state.cwd.len])) return null;
     const rel = abs[state.cwd.len + 1 ..];
-    if (user_only and (std.mem.startsWith(u8, rel, "zig-pkg") or std.mem.startsWith(u8, rel, ".zig-cache"))) return null;
+    if (user_only and (std.mem.startsWith(u8, rel, "zig-pkg") or Diagnostics.cachePath(rel) != null)) return null;
     return allocator.dupe(u8, rel) catch null;
 }

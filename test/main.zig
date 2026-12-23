@@ -5,6 +5,8 @@ test {
     _ = @import("core/chk.zig");
     _ = @import("core/build.zig");
     _ = @import("cli/fmt.zig");
+    _ = @import("cli/styles.zig");
+    _ = @import("cli/transpile.zig");
     _ = @import("cli/cli.zig");
     _ = @import("core/net.zig");
     _ = @import("core/net/http.zig");

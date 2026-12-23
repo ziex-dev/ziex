@@ -68,18 +68,21 @@ pub fn deinit(self: *Manifest) void {
     self.allocator.free(self.path);
 }
 
-pub fn commit(self: *const Manifest, io: std.Io) !void {
-    try self.commitTo(io, self.path);
+// Caller owns the result.
+pub fn render(self: *const Manifest, gpa: Allocator) ![]u8 {
+    var out: std.Io.Writer.Allocating = .init(gpa);
+    defer out.deinit();
+    try std.zon.stringify.serializeArbitraryDepth(self.app(), .{ .whitespace = true }, &out.writer);
+    return out.toOwnedSlice();
 }
 
 pub fn commitTo(self: *const Manifest, io: std.Io, path: []const u8) !void {
-    var aw = std.Io.Writer.Allocating.init(std.heap.page_allocator);
-    defer aw.deinit();
-    try std.zon.stringify.serializeArbitraryDepth(self.app(), .{ .whitespace = true }, &aw.writer);
+    const source = try self.render(self.allocator);
+    defer self.allocator.free(source);
     if (std.Io.Dir.path.dirname(path)) |dir| {
         try std.Io.Dir.cwd().createDirPath(io, dir);
     }
-    try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = path, .data = aw.written() });
+    try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = path, .data = source });
 }
 
 pub fn mergeBuildInjections(self: *Manifest, build_injections: []const AddElementOptions) !void {
@@ -110,17 +113,6 @@ pub fn upsertInjection(self: *Manifest, injection: AddElementOptions) !void {
     self.injections = try injections.toOwnedSlice(self.allocator);
 }
 
-pub fn setRoutes(self: *Manifest, routes: []const RouteEntry) !void {
-    const owned = try self.allocator.alloc(RouteEntry, routes.len);
-    errdefer self.allocator.free(owned);
-
-    for (routes, owned) |route, *out| {
-        out.* = try dupeRoute(self.allocator, route);
-    }
-
-    self.routes = owned;
-}
-
 fn app(self: *const Manifest) App {
     return .{
         .exe_path = self.exe_path,
@@ -132,18 +124,6 @@ fn app(self: *const Manifest) App {
 
 fn dupeOptional(allocator: std.mem.Allocator, value: ?[]const u8) !?[]const u8 {
     return if (value) |v| try allocator.dupe(u8, v) else null;
-}
-
-fn dupeRoute(allocator: std.mem.Allocator, route: RouteEntry) !RouteEntry {
-    return .{
-        .path = try allocator.dupe(u8, route.path),
-        .page_import = try dupeOptional(allocator, route.page_import),
-        .layout_import = try dupeOptional(allocator, route.layout_import),
-        .notfound_import = try dupeOptional(allocator, route.notfound_import),
-        .error_import = try dupeOptional(allocator, route.error_import),
-        .route_import = try dupeOptional(allocator, route.route_import),
-        .proxy_import = try dupeOptional(allocator, route.proxy_import),
-    };
 }
 
 fn dupeInjection(allocator: std.mem.Allocator, injection: AddElementOptions) !AddElementOptions {

@@ -10,9 +10,9 @@ test.describe('Routing Example', () => {
     await expect(page).toHaveURL(/\/examples\/routing\/keyboard$/);
     await expect(page.getByRole('heading', { level: 2, name: 'Keyboard' })).toBeVisible();
 
-    // Active nav state is rendered with the route (soft nav keeps the prior layout tree).
-    await page.goto('/examples/routing/keyboard');
+    // The layout stays mounted, so the client router moves the active state.
     await expect(nav.getByRole('link', { name: 'Keyboard' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'All products' })).not.toHaveAttribute('aria-current');
   });
 
   test('unknown slug renders not found', async ({ page }) => {

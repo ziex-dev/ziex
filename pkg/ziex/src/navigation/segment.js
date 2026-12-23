@@ -122,12 +122,44 @@ const mergeHead = (head) => {
     };
 };
 
+const ISLAND = /^\$/;
+const ISLAND_END = /^\/\$/;
+
+// Links around the range `name`, keyed by `href` and how many before share it. Not those
+// in islands or streamed sections, which update their own; the server skips them too.
+const linksAround = (doc, name) => {
+    const links = new Map(), seen = new Map();
+    const walk = doc.createTreeWalker(doc, SHOW | 1);
+    let skipped = 0;
+    for (let n; (n = walk.nextNode());) {
+        if (n.nodeType !== 1) {
+            const text = markerText(n), m = START.exec(text);
+            if (skipped) skipped += m || ISLAND.test(text) ? 1 : END.test(text) || ISLAND_END.test(text) ? -1 : 0;
+            else if (m ? m[1] === name || !OUTLET.test(m[1]) : ISLAND.test(text)) skipped = 1;
+        } else if (!skipped && n.localName === "a" && n.hasAttribute("href")) {
+            const href = n.getAttribute("href"), nth = seen.get(href) || 0;
+            seen.set(href, nth + 1);
+            links.set(href + "\n" + nth, n);
+        }
+    }
+    return links;
+};
+
+// Layouts stay, so their links take the `aria-current` the server gave them for this page.
+const mark = (name, current) => {
+    for (const [key, a] of linksAround(document, name)) {
+        const value = current.get(key);
+        if (value == null) a.removeAttribute("aria-current");
+        else a.setAttribute("aria-current", value);
+    }
+};
+
 // The page's outlets, as sent in `Prefer`; empty on a page without any.
 let outlets = "";
 const scan = () => (outlets = [...ranges(document).keys()].filter((k) => OUTLET.test(k)).join(" "));
 
-// Swaps the layout range `name` and the head; false when this page lacks the range.
-const swap = async (head, name, content, e) => {
+// Swaps the layout range `name` and the head, and marks the `current` links; false when this page lacks the range.
+const swap = async (head, name, content, current, e) => {
     const target = range(document, name);
     if (!target) return false;
     const merge = mergeHead(head);
@@ -136,6 +168,7 @@ const swap = async (head, name, content, e) => {
     const update = () => {
         merge.commit();
         replace(target, content);
+        mark(name, current);
     };
     if (document.startViewTransition && optedIn()) {
         let vt;
@@ -157,15 +190,17 @@ const swap = async (head, name, content, e) => {
 
 // A full document (no `Preference-Applied`): the deepest layout range both pages have.
 const whole = async (html, e) => {
-    const doc = parse(html), current = ranges(document);
+    const doc = parse(html), have = ranges(document);
     let r = null;
     for (const [n, c] of ranges(doc)) {
-        if (OUTLET.test(n) && current.has(n) && (!r || c.depth > r.depth)) r = c;
+        if (OUTLET.test(n) && have.has(n) && (!r || c.depth > r.depth)) r = c;
     }
     if (!r) return false;
+    const current = new Map();
+    for (const [key, a] of linksAround(doc, r.name)) current.set(key, a.getAttribute("aria-current"));
     const content = document.createDocumentFragment();
     content.append(around(r).extractContents());
-    if (!(await swap(doc.head, r.name, content, e))) return false;
+    if (!(await swap(doc.head, r.name, content, current, e))) return false;
     // Sections a streamed document resolved after its shell.
     let patched = false;
     for (const t of doc.querySelectorAll("template[for]")) patched = patch(t.getAttribute("for"), t.content) || patched;
@@ -173,7 +208,7 @@ const whole = async (html, e) => {
     return true;
 };
 
-// A partial reply, applied as it streams: `h`, then the layout range, then each
+// A partial reply, applied as it streams: `h`, `c`, then the layout range, then each
 // `sN` section. A template is complete once something follows it, so the buffer is
 // parsed again only when one can complete: a new `</template>`, or anything after one
 // that was waiting.
@@ -183,6 +218,7 @@ const stream = async (res, e) => {
     if (!res.headers.has("preference-applied")) return whole(await res.text(), e);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let html = "", scanned = 0, done = false, waiting = false, applied = 0, head = null, swapped = false;
+    const current = new Map();
     while (!done) {
         let chunk;
         try {
@@ -210,9 +246,14 @@ const stream = async (res, e) => {
             }
             const name = t.getAttribute("for");
             if (name === "h") head = t.content;
+            else if (name === "c") {
+                for (const a of t.content.children) {
+                    current.set(a.getAttribute("href") + "\n" + a.dataset.nth, a.getAttribute("aria-current"));
+                }
+            }
             else if (swapped) {
                 if (patch(name, t.content)) sync();
-            } else if (await swap(head, name, t.content, e)) swapped = true;
+            } else if (await swap(head, name, t.content, current, e)) swapped = true;
             else return false;
         }
     }

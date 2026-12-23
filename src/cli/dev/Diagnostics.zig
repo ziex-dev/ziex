@@ -101,14 +101,44 @@ fn moveTo(allocator: std.mem.Allocator, d: *Builder.Diagnostic, file: []u8, line
 /// Inside the build root, excluding dependencies and build-system outputs.
 fn isProjectPath(root: []const u8, file: []const u8) bool {
     if (file.len == 0) return false;
+    // The cache can live anywhere, so classify its files before looking at `root`.
+    if (cachePath(file)) |cached| return cached.kind == .transpiled;
     const rel = if (std.Io.Dir.path.isAbsolute(file)) blk: {
         if (!std.mem.startsWith(u8, file, root) or file.len <= root.len) return false;
         if (file[root.len] != '/' and file[root.len] != '\\') return false;
         break :blk file[root.len + 1 ..];
     } else file;
     if (std.mem.startsWith(u8, rel, "..")) return false;
-    if (std.mem.find(u8, rel, "zig-pkg") != null) return false;
-    return !std.mem.startsWith(u8, rel, ".zig-cache/o/");
+    return std.mem.find(u8, rel, "zig-pkg") == null;
+}
+
+const CachePath = struct {
+    kind: enum { output, transpiled },
+    /// Path below the artifact dir, with its leading separator.
+    rest: []const u8,
+};
+
+/// Recognizes files in a Zig local cache by layout, as the cache dir is configurable:
+/// `o/<digest>/` for build outputs, `ziex/<app key>/tnsn/` for transpiled sources.
+pub fn cachePath(file: []const u8) ?CachePath {
+    var it = std.mem.tokenizeAny(u8, file, "/\\");
+    var before: []const u8 = "";
+    var prev: []const u8 = "";
+    while (it.next()) |part| {
+        if (std.mem.eql(u8, prev, "o") and part.len == 32 and isHex(part))
+            return .{ .kind = .output, .rest = file[it.index..] };
+        if (std.mem.eql(u8, before, CliConstant.ziex_cache_dirname) and isHex(prev) and
+            std.mem.eql(u8, part, CliConstant.transpile_store_dirname))
+            return .{ .kind = .transpiled, .rest = file[it.index..] };
+        before = prev;
+        prev = part;
+    }
+    return null;
+}
+
+fn isHex(text: []const u8) bool {
+    for (text) |c| if (!std.ascii.isHex(c)) return false;
+    return text.len > 0;
 }
 
 const DeclLocation = struct { file: []u8, line: u32, col: u32 };
@@ -175,7 +205,7 @@ pub fn remap(allocator: std.mem.Allocator, diagnostics: []Builder.Diagnostic, op
             log.debug("marked location remap failed for {s}: {s}", .{ d.file, @errorName(err) });
         };
 
-        // Normalize path if it's a generated file in the zig-cache
+        // Shorten a generated file's cache path
         normalizePath(allocator, d) catch |err| {
             log.debug("path normalization failed for {s}: {s}", .{ d.file, @errorName(err) });
         };
@@ -183,13 +213,10 @@ pub fn remap(allocator: std.mem.Allocator, diagnostics: []Builder.Diagnostic, op
 }
 
 fn normalizePath(allocator: std.mem.Allocator, d: *Builder.Diagnostic) !void {
-    const cache_pattern = ".zig-cache";
-    const app_pattern = "/app/";
+    const cached = cachePath(d.file) orelse return;
+    const app_pos = std.mem.find(u8, cached.rest, "/app/") orelse return;
 
-    const cache_pos = std.mem.find(u8, d.file, cache_pattern) orelse return;
-    const app_pos = std.mem.findPos(u8, d.file, cache_pos + cache_pattern.len, app_pattern) orelse return;
-
-    const relative_path = d.file[app_pos + 1 ..]; // "app/..."
+    const relative_path = cached.rest[app_pos + 1 ..]; // "app/..."
     const new_file = try allocator.dupe(u8, relative_path);
     allocator.free(d.file);
     d.file = new_file;
@@ -258,7 +285,7 @@ pub const RemappedLocation = struct {
 pub const RemapOptions = struct {
     io: std.Io,
     require_mapping: bool = true,
-    transpile_dir: []const u8 = CliConstant.default_transpile_dir,
+    transpile_dir: []const u8 = "",
 };
 
 /// Remap a generated `.zig` path/line/col to the original `.zx` using the inlined
@@ -330,7 +357,8 @@ fn zigPathCandidates(allocator: std.mem.Allocator, file: []const u8, transpile_d
 
     const trimmed = std.mem.trimStart(u8, file, "./");
     if (transpile_dir.len > 0 and
-        std.mem.find(u8, trimmed, ".zig-cache") == null and
+        !std.Io.Dir.path.isAbsolute(file) and
+        cachePath(file) == null and
         std.mem.endsWith(u8, trimmed, ".zig"))
     {
         try list.append(allocator, try std.Io.Dir.path.join(allocator, &.{ transpile_dir, trimmed }));

@@ -43,10 +43,6 @@ pub fn submit(a: *zx.server.Action, result: *zx.State(Result)) void {
     result.set(.{ .ok = true, .message = a.arena.print("Seat {d} reserved for {s}.", .{ data.seat, name }) catch return });
 }
 
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};
-
 const zx = @import("zx");
 const std = @import("std");
 const Header = @import("../header.zx").Header;

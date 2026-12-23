@@ -1361,13 +1361,18 @@ pub fn onSaveForm(form: struct { title: []const u8 }, saved: *zx.State(bool)) vo
 
 // --- Signature: server events ---
 pub fn onRefresh(e: *zx.server.Event) void {
-    _ = e;
+    _ = e.request.cookies.get("session") orelse return;
 }
 
 pub fn onRefreshBound(e: *zx.server.Event, count: *zx.State(i32), id: u32) void {
     _ = e;
     _ = id;
     count.set(count.get() + 1);
+}
+
+pub fn onReplace(e: *zx.server.Event, count: zx.State(i32).Setter) void {
+    _ = e;
+    count.set(0);
 }
 
 pub fn onShortcut(e: zx.server.Event.Keyboard, count: *zx.State(i32)) void {
@@ -1406,6 +1411,7 @@ pub fn SignatureCheck(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
             <form action={hooks.action(onSaveForm, .{saved}, .{ .reset = .on_success })}></form>
             <button onclick={onRefresh}>Refresh</button>
             <button onclick={hooks.bind(onRefreshBound, .{ count, 7 })}>Refresh</button>
+            <button onclick={hooks.bind(onReplace, .{count})}>Replace</button>
             <input onkeydown={hooks.bind(onShortcut, .{count})} />
             <div ondrop={onDrop}>Drop</div>
         </div>

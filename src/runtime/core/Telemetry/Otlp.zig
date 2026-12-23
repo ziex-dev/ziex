@@ -9,6 +9,7 @@
 const Otlp = @This();
 
 const std = @import("std");
+const app_opts = @import("app_opts");
 const zx = @import("../../../root.zig");
 const Telemetry = @import("../Telemetry.zig");
 const HttpClient = @import("../http/Client.zig");
@@ -55,11 +56,13 @@ pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !*Otlp {
     self.* = .{ .allocator = allocator, .io = io, .options = options, .client = .{ .io = io, .allocator = allocator } };
     switch (options.target) {
         .http => |endpoint| {
+            if (!app_opts.feat_telemetry_http) return error.TransportDisabled;
             self.url = try allocator.print("{s}/v1/traces", .{std.mem.trimEnd(u8, endpoint, "/")});
             errdefer allocator.free(self.url);
             self.headers = try parseHeaders(allocator, options.headers);
         },
         .file => |path| {
+            if (!app_opts.feat_telemetry_file) return error.TransportDisabled;
             if (std.Io.Dir.path.dirname(path)) |dir| std.Io.Dir.cwd().createDirPath(io, dir) catch {};
             self.file = try std.Io.Dir.cwd().createFile(io, path, .{ .truncate = true });
         },
@@ -140,6 +143,7 @@ pub fn flush(self: *Otlp) void {
         return;
     }
 
+    if (!app_opts.feat_telemetry_http) return;
     const res = self.client.fetch(.{
         .url = self.url,
         .method = .POST,

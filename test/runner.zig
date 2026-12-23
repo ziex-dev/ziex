@@ -266,7 +266,7 @@ pub fn main(init: std.process.Init) !void {
     try slowest.display();
     failures.display();
     Printer.fmt("\n", .{});
-    std.process.exit(if (fail == 0) 0 else 1);
+    std.process.exit(if (fail == 0 and leak == 0) 0 else 1);
 }
 
 const Printer = struct {

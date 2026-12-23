@@ -21,7 +21,10 @@ pub fn formatStepProgress(buf: []u8, label: []const u8, progress: Builder.StepPr
 fn writeStepProgress(w: *std.Io.Writer, label: []const u8, progress: Builder.StepProgress, columns: ?usize) std.Io.Writer.Error!void {
     var counts_buf: [64]u8 = undefined;
     var counts = countsText(&counts_buf, progress, true);
-    const step = if (progress.step) |s| stepLabel(s) else null;
+    var step_buf: [std.Progress.Node.max_name_len + prerender_step.len + 1]u8 = undefined;
+    const step = if (prerenderedPage(progress)) |page|
+        std.fmt.bufPrint(&step_buf, "{s} {s}", .{ prerender_step, page }) catch prerender_step
+    else if (progress.step) |s| stepLabel(s) else null;
 
     // label, space, step, space, counts
     var step_columns: usize = max_step_columns;
@@ -55,6 +58,10 @@ fn countsText(buf: []u8, progress: Builder.StepProgress, with_phase: bool) []con
 fn writeCounts(w: *std.Io.Writer, progress: Builder.StepProgress, with_phase: bool) std.Io.Writer.Error!void {
     try w.print("[{d}/{d}", .{ progress.completed, progress.total });
     if (with_phase) if (progress.phase) |phase| {
+        if (prerenderedPage(progress) != null) {
+            if (phase.total > 0) try w.print(" · {d}/{d}", .{ phase.completed, phase.total });
+            return w.writeByte(']');
+        }
         const name = truncate(phaseLabel(phase.name), max_phase_columns);
         try w.print(" · {s}{s}", .{ name.text, name.ellipsis });
         if (phase.total > 0) {
@@ -64,6 +71,15 @@ fn writeCounts(w: *std.Io.Writer, progress: Builder.StepProgress, with_phase: bo
         }
     };
     try w.writeByte(']');
+}
+
+// Named in `init.zig`; `static.zig` reports the page as its phase.
+const prerender_step = "prerender";
+
+/// The page a running prerender step is on.
+pub fn prerenderedPage(progress: Builder.StepProgress) ?[]const u8 {
+    if (!std.mem.eql(u8, progress.step orelse return null, prerender_step)) return null;
+    return if (progress.phase) |phase| phase.name else null;
 }
 
 const phase_labels: std.StaticStringMap([]const u8) = .initComptime(.{
@@ -160,5 +176,31 @@ test formatStepProgress {
     try std.testing.expectEqualStrings(
         style ++ dim ++ "[153/169]" ++ Colors.reset,
         formatStepProgress(&buf, "Rebuilding", progress, 20),
+    );
+}
+
+test "formatStepProgress: names the page being prerendered" {
+    var buf: [256]u8 = undefined;
+    const style = Colors.cyan ++ Colors.bold ++ "Building" ++ Colors.reset;
+    const dim = " " ++ Colors.dim;
+    var progress: Builder.StepProgress = .{
+        .step = "prerender",
+        .completed = 9,
+        .total = 10,
+        .phase = .{ .name = "/docs", .completed = 0, .total = 0 },
+    };
+    try std.testing.expectEqualStrings(
+        style ++ " prerender /docs" ++ dim ++ "[9/10]" ++ Colors.reset,
+        formatStepProgress(&buf, "Building", progress, null),
+    );
+    progress.phase = .{ .name = "/posts/intro", .completed = 2, .total = 9 };
+    try std.testing.expectEqualStrings(
+        style ++ " prerender /posts/intro" ++ dim ++ "[9/10 · 2/9]" ++ Colors.reset,
+        formatStepProgress(&buf, "Building", progress, null),
+    );
+    progress.phase = null;
+    try std.testing.expectEqualStrings(
+        style ++ " prerender" ++ dim ++ "[9/10]" ++ Colors.reset,
+        formatStepProgress(&buf, "Building", progress, null),
     );
 }

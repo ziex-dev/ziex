@@ -47,9 +47,5 @@ pub fn increment(_: *zx.server.Event, count: *zx.State(i32)) void {
     count.set(count.get() + 1);
 }
 
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};
-
 const zx = @import("zx");
 const Header = @import("../header.zx").Header;

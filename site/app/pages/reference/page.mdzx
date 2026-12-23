@@ -488,13 +488,13 @@ Handler signatures. States bound with `hooks.bind()` or `hooks.action()` are sen
 
 <CodeBlock code={signatures(ctx, "Signature: server actions")} />
 
-Server action and event handlers must be `pub` functions in a `.zx` file; they are registered at compile time and reachable from any route. Re-export handlers declared in `.zig` files: `pub const save = handlers.save;`. A handler bound inside a `@client` component must be declared or re-exported in that component's own `.zx` file.
+Server action and event handlers must be `pub` functions in a `.zx` file; they are registered at compile time and reachable from any page, so a handler that needs a signed-in user checks `request` itself. The page needs no `.POST` in its `methods`. Re-export handlers declared in `.zig` files: `pub const save = handlers.save;`. A handler bound inside a `@client` component must be declared or re-exported in that component's own `.zx` file.
 
 Supported `form(T)` field types include `[]const u8`, integers, floats, bools, optionals, `[]const []const u8` for multi-value fields, and on the server `zx.http.File` / `?zx.http.File` for multipart uploads.
 
 ### Server Events <Experimental /> {#server-events}
 
-Point a DOM event at a handler that runs on the server. A `zx.server.Event` handler receives the element's value via `e.value()`. For more of the event, take `zx.server.Event.Of(T)` or an alias such as `zx.server.Event.Keyboard`: the browser reads `T` from the DOM event, sends only those fields, and the handler gets them as `e.dom`. Every server event also gets `e.kind`, the `zx.event.Kind` it ran for (`.{ .custom = "name" }` for events outside the DOM's list), so one handler can serve several events. Client and server use the same names, so `zx.client.Event.Keyboard` and `zx.server.Event.Keyboard` carry the same `dom`. Bound states round-trip like for server actions; other bound values are sent to the server only:
+Point a DOM event at a handler that runs on the server. A `zx.server.Event` handler receives the element's value via `e.value()`. For more of the event, take `zx.server.Event.Of(T)` or an alias such as `zx.server.Event.Keyboard`: the browser reads `T` from the DOM event, sends only those fields, and the handler gets them as `e.dom`. Every server event also gets `e.kind`, the `zx.event.Kind` it ran for (`.{ .custom = "name" }` for events outside the DOM's list), so one handler can serve several events. Like actions, events expose `request`, `response`, `arena` and `io`. Client and server use the same names, so `zx.client.Event.Keyboard` and `zx.server.Event.Keyboard` carry the same `dom`. Bound states round-trip like for server actions; other bound values are sent to the server only. To set a state without sending its value, such as rows the server replaces anyway, take a `zx.State(T).Setter` param and bind the state as usual:
 
 <CodeBlock code={signatures(ctx, "Signature: server events")} />
 
@@ -522,6 +522,8 @@ Layouts wrap pages with common UI elements like headers, footers, or navigation.
 - Be exported as `pub fn Layout`
 
 <ExampleBlock id="layout" files={layoutFiles(ctx)} html_code={layoutHtml(ctx)} />
+
+To highlight the link to the current page or section, set `aria-current` from `request.pathname` and style it with `a[aria-current]`. It also follows `.segment` navigation: layouts stay mounted, and the client router updates `aria-current` on their links to what the server rendered for the new page. Links inside `@client` components are left to the component, and a class would not be updated.
 
 ### Context {#page-context}
 

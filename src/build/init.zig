@@ -165,15 +165,12 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     transpile_cmd.addDirectoryArg2(transpile_store, .{});
     transpile_cmd.addArg("--dep-file");
     _ = transpile_cmd.addDepFileOutputArg2("transpile.d", .{});
-    if (opts.base_path) |bp| {
-        transpile_cmd.addArgs(&.{ "--base-path", bp });
-    }
     // Always generate inlined position maps so dev mode can remap errors to .zx files
     transpile_cmd.addArgs(&.{ "--map", "inline" });
-    // Persistent transpile cache (mtime + Transpile.shape); survives zig-cache invalidation.
-    transpile_cmd.addArgs(&.{"--cache-dir"});
-    transpile_cmd.addDirectoryArg2(transpile_store, .{});
+    transpile_cmd.addArg("--prune");
     transpile_cmd.expectExitCode(0);
+    // The store holds the last run's output, so a cache hit on older inputs would leave it stale.
+    transpile_cmd.has_side_effects = true;
     // Imports are tracked by the dep file; the route list covers added/removed routes.
     transpile_cmd.addArg("--roots");
     transpile_cmd.addFileArg(b.addWriteFiles().add("routes", routeRoots(b, opts.site_path)));
@@ -181,7 +178,8 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const app_version = options.version orelse projectVersion(b);
     const build_seed = std.hash.Fnv1a_32.hash(b.fmt("{s}:{s}", .{ build_zon.version, app_version }));
     transpile_cmd.addArgs(&.{ "--build-id", b.fmt("{x:0>8}", .{build_seed}) });
-    if (options.skew == .source) transpile_cmd.addArg("--hash-sources");
+    // In debug builds any edit would then rebuild the client too, and `zx dev` reloads pages anyway.
+    if (options.skew == .source and optimize != .debug) transpile_cmd.addArg("--hash-sources");
 
     const uses_local_bindings = opts.client.bindings.href == null;
     const use_stable_assets = is_dev_build or optimize == .debug;
@@ -265,9 +263,20 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const router_href_stem = html_util.prefixPathWithBasePath(b.allocator, opts.base_path, b.fmt("/assets/_/{s}", .{router_stem}));
     if (link_client_bindings and use_stable_assets) {
         injections.add(b, try AddElementOptions.managed(b.allocator, .router, b.fmt("{s}.js", .{router_href_stem})));
-        const run = addStaticAssetCopy(b, zx_cli, opts, router_src, router_stem, ".js", false, true, .router);
-        run.setName("install client router");
+        installAsset(b, router_src, "_", b.fmt("{s}.js", .{router_stem}));
     }
+
+    const zx_styles = b.createModule(.{ .root_source_file = zx_dep.path("src/style/host.zig") });
+    const styles_stem = if (is_dev_build) "styles.dev" else "styles";
+    const styles_href_stem = html_util.prefixPathWithBasePath(b.allocator, opts.base_path, b.fmt("/assets/_/{s}", .{styles_stem}));
+    const app_styles_css: ?LazyPath = if (hasStyles(b, opts.site_path)) addStylesheet(b, zx_dep, zx_styles, "app", b.createModule(.{
+        .root_source_file = transpile_store.path(b, CliConstant.styles_filename),
+        .imports = &.{.{ .name = "zx", .module = zx_styles }},
+    }), &transpile_cmd.step) else null;
+    if (use_stable_assets) if (app_styles_css) |css| {
+        injections.add(b, try AddElementOptions.managed(b.allocator, .styles, b.fmt("{s}.css", .{styles_href_stem})));
+        installAsset(b, css, "_", b.fmt("{s}.css", .{styles_stem}));
+    };
 
     if (build_client_wasm and use_stable_assets) {
         injections.add(b, try AddElementOptions.managed(b.allocator, .app_wasm, b.fmt("{s}.wasm", .{client_asset_href_stem})));
@@ -303,7 +312,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         }
     }
 
-    // Build imports for the "app" module (app.zig needs access to zx and all other imports)
+    // Build imports for the "app" module (`__$app.zig` needs access to zx and all other imports)
     var meta_imports: std.ArrayList(std.Build.Module.Import) = .empty;
     for (imports.items) |import| {
         try meta_imports.append(b.allocator, import);
@@ -312,7 +321,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
     // Inject the real generated app module into zx and directly into the user's root module
     const app_module = b.createModule(.{
-        .root_source_file = transpile_store.path(b, "app.zig"),
+        .root_source_file = transpile_store.path(b, CliConstant.app_filename),
         .imports = meta_imports.items,
     });
     app_module.addImport("app", app_module);
@@ -346,6 +355,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const fs_client = (if (opts.features.fs) |f| f.client != null else false) or
         (if (opts.features.sqlite) |s| s.client != null else false);
     var client_root: ?*std.Build.Module = null;
+    var client_zx: ?*std.Build.Module = null;
     const clients: ?*Clients = if (build_client_wasm) try b.allocator.create(Clients) else null;
     var platforms: std.ArrayList(Build.Platform) = .empty;
     try platforms.append(b.allocator, .{
@@ -405,7 +415,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         try wasm_app_imports.append(b.allocator, .{ .name = "zx", .module = wasm_app_module });
 
         const wasm_meta_module = b.createModule(.{
-            .root_source_file = transpile_store.path(b, "app.zig"),
+            .root_source_file = transpile_store.path(b, CliConstant.client_app_filename),
             .imports = wasm_app_imports.items,
         });
         wasm_app_module.addImport("app", wasm_meta_module);
@@ -442,6 +452,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         wasm_exe.root_module.addImport("zx", wasm_app_module);
         wasm_exe.step.dependOn(&transpile_cmd.step);
         client_root = wasm_exe.root_module;
+        client_zx = wasm_app_module;
 
         // Each worker is its own platform, with its own zx and an app module that imports only
         // that worker, so editing a page rebuilds no worker that doesn't import it.
@@ -511,18 +522,23 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         const zxjs_path = opts.ziex_js_root.path(b, if (is_dev_build) "wasm/init.dev.js" else "wasm/init.js");
 
         if (use_stable_assets) {
+            const wasm_name = b.fmt("{s}.wasm", .{client_asset_stem});
             if (uses_local_bindings and link_client_bindings) {
-                const js_asset = addStaticAssetCopy(b, zx_cli, opts, zxjs_path, client_asset_stem, ".js", true, true, .app_js);
-                js_asset.addArg("--wasm");
-                js_asset.addFileArg(wasm_binpath);
-                js_asset.setName("install client bindings");
-                b.getInstallStep().dependOn(&js_asset.step);
+                const js_name = b.fmt("{s}.js", .{client_asset_stem});
+                const bindings = addAsset(b, zx_cli, opts, zxjs_path, client_asset_stem, ".js");
+                bindings.run.addArgs(&.{ "--no-hash", "--wasm" });
+                bindings.run.addFileArg(wasm_binpath);
+                bindings.run.setName("generate client bindings");
+                installAsset(b, bindings.dir.path(b, js_name), "_", js_name);
+            } else {
+                // Bindings from elsewhere load the wasm's own part of them from beside it.
+                const glue_name = b.fmt("{s}.web.js", .{client_asset_stem});
+                const glue = addAsset(b, zx_cli, opts, wasm_binpath, client_asset_stem, ".wasm");
+                glue.run.addArg("--no-hash");
+                glue.run.setName("generate client bindings");
+                installAsset(b, glue.dir.path(b, glue_name), "_", glue_name);
             }
-
-            const wasm_asset = addStaticAssetCopy(b, zx_cli, opts, wasm_binpath, client_asset_stem, ".wasm", !uses_local_bindings, true, .app_wasm);
-            // wasm_asset.setName("install client wasm");
-            wasm_asset.step.dependOn(&wasm_exe.step);
-            b.getInstallStep().dependOn(&wasm_asset.step);
+            installAsset(b, wasm_binpath, "_", wasm_name);
 
             break :blk base_manifest_path;
         }
@@ -530,11 +546,10 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         var wasm_manifest_in = base_manifest_path;
         var js_run: ?*std.Build.Step.Run = null;
         if (uses_local_bindings and link_client_bindings) {
-            const js_asset = addStaticAssetRun(b, zx_cli, opts, base_manifest_path, zxjs_path, client_asset_href_stem, client_asset_stem, ".js", .app_js, true, false);
+            const js_asset = addStaticAssetRun(b, zx_cli, opts, base_manifest_path, zxjs_path, client_asset_href_stem, client_asset_stem, ".js", .app_js);
             js_asset.run.addArg("--wasm");
             js_asset.run.addFileArg(wasm_binpath);
-            js_asset.run.setName("install client bindings");
-            b.getInstallStep().dependOn(&js_asset.run.step);
+            js_asset.run.setName("generate client bindings");
             js_run = js_asset.run;
             wasm_manifest_in = js_asset.manifest_out;
         }
@@ -549,30 +564,40 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
             client_asset_stem,
             ".wasm",
             .app_wasm,
-            !uses_local_bindings,
-            false,
         );
-        // wasm_asset_run.run.setName("install client wasm");
+        wasm_asset_run.run.setName("hash client wasm");
         wasm_asset_run.run.step.dependOn(&wasm_exe.step);
         if (js_run) |js| wasm_asset_run.run.step.dependOn(&js.step);
-        b.getInstallStep().dependOn(&wasm_asset_run.run.step);
         exe.step.dependOn(&wasm_asset_run.run.step);
 
         break :blk wasm_asset_run.manifest_out;
     } else base_manifest_path;
 
-    const manifest_path = if (link_client_bindings and !use_stable_assets) blk: {
-        const router = addStaticAssetRun(b, zx_cli, opts, assets_manifest_path, router_src, router_href_stem, router_stem, ".js", .router, false, false);
-        router.run.setName("install client router");
-        b.getInstallStep().dependOn(&router.run.step);
+    const router_manifest_path = if (link_client_bindings and !use_stable_assets) blk: {
+        const router = addStaticAssetRun(b, zx_cli, opts, assets_manifest_path, router_src, router_href_stem, router_stem, ".js", .router);
+        router.run.setName("hash client router");
         exe.step.dependOn(&router.run.step);
         break :blk router.manifest_out;
     } else assets_manifest_path;
 
-    const manifest_mod = b.createModule(.{ .root_source_file = manifest_path });
+    const manifest_path = if (app_styles_css != null and !use_stable_assets) blk: {
+        const styles = addStaticAssetRun(b, zx_cli, opts, router_manifest_path, app_styles_css.?, styles_href_stem, styles_stem, ".css", .styles);
+        styles.run.setName("hash styles");
+        exe.step.dependOn(&styles.run.step);
+        break :blk styles.manifest_out;
+    } else router_manifest_path;
+
+    const style_assets = b.createModule(.{ .root_source_file = libraryStyles(b, zx_dep, zx_cli, opts, zx_styles, if (options.app) |app| app.styles else &.{}, is_dev_build, use_stable_assets) });
+    zx_module.addImport("zx_styles", style_assets);
+    if (client_zx) |zx| zx.addImport("zx_styles", style_assets);
+
+    // Without hashed assets the transpiler's manifest is final; the store's copy keeps its time while it is the same.
+    const final_manifest = if (use_stable_assets) transpile_store.path(b, CliConstant.manifest_filename) else manifest_path;
+    const manifest_mod = b.createModule(.{ .root_source_file = final_manifest });
     zx_module.addImport("manifest", manifest_mod);
 
-    const install_manifest = b.addInstallFileWithDir(manifest_path, .prefix, "manifest/app.zon");
+    const install_manifest = b.addInstallFileWithDir(final_manifest, .prefix, "manifest/app.zon");
+    install_manifest.step.dependOn(&transpile_cmd.step);
     install_manifest.step.name = "install app manifest";
     b.default_step.dependOn(&install_manifest.step);
 
@@ -742,7 +767,14 @@ fn addStatic(
     if (o.embed) run.addArg("--embed");
     const out = run.addOutputDirectoryArg("static");
     for ([_][]const *std.Build.Step{ b.getInstallStep().dependencies.items, exe.step.dependencies.items }) |deps| {
-        for (deps) |step| if (step.cast(std.Build.Step.InstallDir)) |install| addStaticInput(b, run, install);
+        for (deps) |step| {
+            if (step.cast(std.Build.Step.InstallDir)) |install| addStaticInput(b, run, install);
+            if (step.cast(std.Build.Step.InstallFile)) |install| {
+                if (install.dir != .custom or !std.mem.eql(u8, install.dir.custom, "static")) continue;
+                run.addArgs(&.{ "--file", install.dest_rel_path });
+                run.addFileArg(install.source);
+            }
+        }
     }
     if (o.embed) {
         zx_module.addImport("zx_static", b.createModule(.{ .root_source_file = out.path(b, "static.zig") }));
@@ -806,7 +838,7 @@ const Clients = struct {
         self.added.put(b.allocator, mod, {}) catch @panic("OOM");
         self.app.addImport(name, mod);
         self.wasm_app.addImport(name, self.retarget.get(mod));
-        _ = self.zons.addCopyFile(root.dirname().path(b, "__zx_client.zon"), b.fmt("{s}.zon", .{name}));
+        _ = self.zons.addCopyFile(root.dirname().path(b, "__$app.client.zon"), b.fmt("{s}.zon", .{name}));
     }
 };
 
@@ -984,6 +1016,9 @@ fn addAppOpts(b: *std.Build, params: AppOptsParams) *std.Build.Step.Options {
     const bucket: Options.AppOptions.FeatureOptions.BucketOptions.BucketServerOptions = if (params.features.bucket) |o| o.server orelse .{} else .{};
     app_opts.addOption(bool, "feat_bucket_server", if (params.features.bucket) |o| o.server != null else false);
     app_opts.addOption(?[]const u8, "bucket_provider", if (bucket.provider) |p| @tagName(p) else null);
+    const telemetry = if (params.features.telemetry) |t| t.server else null;
+    app_opts.addOption(bool, "feat_telemetry_file", if (telemetry) |t| t.file else false);
+    app_opts.addOption(bool, "feat_telemetry_http", if (telemetry) |t| t.http else false);
     return app_opts;
 }
 
@@ -1050,6 +1085,18 @@ fn sourceZigFiles(b: *std.Build, site_path: std.Build.LazyPath) []const std.Buil
         else => {},
     };
     return paths.items;
+}
+
+fn hasStyles(b: *std.Build, site_path: std.Build.LazyPath) bool {
+    for (sourceZigFiles(b, site_path)) |path| {
+        const sub_path = path.src_path.sub_path;
+        if (!std.mem.eql(u8, std.Io.Dir.path.basename(sub_path), "style.zig")) continue;
+        b.dependOnFileContents(path);
+        const root = path.src_path.owner.root;
+        const source = root.root_dir.handle.readFileAlloc(b.graph.io, b.pathJoin(&.{ root.sub_path, sub_path }), b.allocator, .unlimited) catch continue;
+        if (CliConstant.isStylesheet(source)) return true;
+    }
+    return false;
 }
 
 fn workerPaths(b: *std.Build, site_path: std.Build.LazyPath) []const []const u8 {
@@ -1134,6 +1181,82 @@ fn addWorker(
 
 // Installs a worker's wasm like the app's: `assets/_/<route>/worker.dev.wasm` in dev,
 // `worker.<hash>.wasm` otherwise. Returns a file holding its URL.
+// The program that writes the CSS of the `style.zig` files in `styles`.
+fn addStylesheet(
+    b: *std.Build,
+    zx_dep: *std.Build.Dependency,
+    zx: *std.Build.Module,
+    name: []const u8,
+    styles: *std.Build.Module,
+    after: ?*std.Build.Step,
+) LazyPath {
+    const exe = b.addExecutable(.{ .name = "zx-styles", .root_module = b.createModule(.{
+        .root_source_file = zx_dep.path("src/build/styles.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+        .imports = &.{ .{ .name = "zx", .module = zx }, .{ .name = "styles", .module = styles } },
+    }) });
+    if (after) |step| exe.step.dependOn(step);
+    const run = b.addRunArtifact(exe);
+    run.setName(b.fmt("write {s} styles", .{name}));
+    return run.addOutputFileArg("styles.css");
+}
+
+// Installs each library's stylesheet and returns the `zx_styles` module that names their URLs.
+fn libraryStyles(
+    b: *std.Build,
+    zx_dep: *std.Build.Dependency,
+    zx_cli: ?*std.Build.Step.Compile,
+    opts: Resolved,
+    zx: *std.Build.Module,
+    libraries: []const std.Build.Module.Import,
+    is_dev_build: bool,
+    stable: bool,
+) LazyPath {
+    const assets = b.addWriteFiles();
+    var entries: std.ArrayList(u8) = .empty;
+    for (libraries) |library| {
+        library.module.addImport("zx", zx);
+        const css = addStylesheet(b, zx_dep, zx, library.name, b.createModule(.{
+            .root_source_file = b.addWriteFiles().add("styles.zig",
+                \\pub const files = .{@import("style")};
+                \\comptime {
+                \\    if (!@hasDecl(files[0], "prefix")) @compileError("a library's styles need a `pub const prefix`");
+                \\}
+                \\
+            ),
+            .imports = &.{.{ .name = "style", .module = library.module }},
+        }), null);
+
+        const stem = if (is_dev_build) b.fmt("{s}.dev", .{library.name}) else library.name;
+        const href_stem = html_util.prefixPathWithBasePath(b.allocator, opts.base_path, b.fmt("/assets/_/{s}", .{stem}));
+        const href = if (stable) href: {
+            installAsset(b, css, "_", b.fmt("{s}.css", .{stem}));
+            break :href b.addWriteFiles().add("href", b.fmt("{s}.css", .{href_stem}));
+        } else href: {
+            const asset = addAsset(b, zx_cli, opts, css, stem, ".css");
+            asset.run.setName(b.fmt("hash {s} styles", .{library.name}));
+            installAssets(b, asset.dir, "_");
+            asset.run.addArgs(&.{ "--href-stem", href_stem, "--href-out" });
+            break :href asset.run.addOutputFileArg2("href", .{});
+        };
+        _ = assets.addCopyFile(href, b.fmt("{s}.href", .{library.name}));
+        entries.print(b.allocator, "    .{{ \"{0s}\", @embedFile(\"{0s}.href\") }},\n", .{library.name}) catch @panic("OOM");
+    }
+    return assets.add("styles.zig", b.fmt(
+        \\pub fn href(comptime name: []const u8) []const u8 {{
+        \\    inline for (entries) |entry| {{
+        \\        if (comptime @import("std").mem.eql(u8, entry[0], name)) return entry[1];
+        \\    }}
+        \\    @compileError("zx.style.href: " ++ name ++ " is not in the build's `app.styles`");
+        \\}}
+        \\
+        \\const entries = .{{
+        \\{s}}};
+        \\
+    , .{entries.items}));
+}
+
 fn addWorkerAsset(
     b: *std.Build,
     zx_cli: ?*std.Build.Step.Compile,
@@ -1149,36 +1272,22 @@ fn addWorkerAsset(
     const sub = if (route.len == 0) "_" else b.fmt("_/{s}", .{route});
     const stem = if (is_dev_build) "worker.dev" else "worker";
 
-    const run = cliRun(b, zx_cli, opts);
-    run.setName(b.fmt("install worker {s}", .{rel}));
-    run.addArgs(&.{ "app", "asset" });
-    run.addFileArg(exe.getEmittedBin());
-    run.addArg("--outdir");
-    const out = run.addOutputDirectoryArg2("asset", .{});
-    run.addArgs(&.{ "--file-stem", stem, "--ext", ".wasm", "--clean" });
     const href_stem = html_util.prefixPathWithBasePath(b.allocator, opts.base_path, b.fmt("/assets/{s}/{s}", .{ sub, stem }));
-    run.addArgs(&.{ "--href-stem", href_stem });
-    if (stable) run.addArg("--no-hash");
-    run.addArg("--href-out");
-    const href = hrefFile(b, run.addOutputFileArg2("href", .{}), stable, href_stem, ".wasm");
-    run.expectExitCode(0);
 
-    const install = b.addInstallDirectory(.{
-        .source_dir = out,
-        .install_dir = .{ .custom = "static/assets/" },
-        .install_subdir = sub,
-    });
-    install.step.dependOn(&run.step);
-    b.getInstallStep().dependOn(&install.step);
-    return href;
-}
-
-// An asset's URL file. Unhashed, the URL is known now: a file written here keeps its path
-// when the asset changes, so modules that embed the URL stay cached. Hashed, it's the
-// run's own output.
-fn hrefFile(b: *std.Build, out: LazyPath, stable: bool, href_stem: []const u8, ext: []const u8) LazyPath {
-    if (!stable) return out;
-    return b.addWriteFiles().add("href", b.fmt("{s}{s}", .{ href_stem, ext }));
+    const asset = addAsset(b, zx_cli, opts, exe.getEmittedBin(), stem, ".wasm");
+    asset.run.setName(b.fmt("generate {s} bindings", .{rel}));
+    if (stable) {
+        asset.run.addArg("--no-hash");
+        // Written here, the URL keeps its path when the worker changes, so modules that embed it stay cached.
+        for ([_][]const u8{ "wasm", "web.js" }) |ext| {
+            const name = b.fmt("{s}.{s}", .{ stem, ext });
+            installAsset(b, asset.dir.path(b, name), sub, name);
+        }
+        return b.addWriteFiles().add("href", b.fmt("{s}.wasm", .{href_stem}));
+    }
+    installAssets(b, asset.dir, sub);
+    asset.run.addArgs(&.{ "--href-stem", href_stem, "--href-out" });
+    return asset.run.addOutputFileArg2("href", .{});
 }
 
 fn appCacheKey(b: *std.Build, site_path: std.Build.LazyPath) []const u8 {
@@ -1286,45 +1395,41 @@ fn findZxInPath(b: *std.Build, expected_version: std.SemanticVersion) ?[]const u
     return zx_path;
 }
 
-fn addStaticAssetCopy(
+// Runs `zx app asset` on `src`; `dir` gets `<stem><ext>`, or `<stem>.<hash><ext>` without `--no-hash`.
+fn addAsset(
     b: *std.Build,
     zx_exe: ?*std.Build.Step.Compile,
     opts: Resolved,
     src: LazyPath,
-    file_stem: []const u8,
-    file_ext: []const u8,
-    clean_dest: bool,
-    no_hash: bool,
-    kind: AddElementOptions.Id,
-) *std.Build.Step.Run {
+    stem: []const u8,
+    ext: []const u8,
+) struct { run: *std.Build.Step.Run, dir: LazyPath } {
     const run = cliRun(b, zx_exe, opts);
     run.addArgs(&.{ "app", "asset" });
     run.addFileArg(src);
     run.addArg("--outdir");
-    const asset_output_dir = run.addOutputDirectoryArg2("asset", .{});
-    run.addArgs(&.{ "--file-stem", file_stem, "--ext", file_ext });
-    if (clean_dest) run.addArg("--clean");
-    if (no_hash) run.addArg("--no-hash");
+    const dir = run.addOutputDirectoryArg2("asset", .{});
+    run.addArgs(&.{ "--file-stem", stem, "--ext", ext, "--clean" });
     run.expectExitCode(0);
-
-    const install_static_assets = b.addInstallDirectory(.{
-        .source_dir = asset_output_dir,
-        .install_dir = .{ .custom = "static/assets/" },
-        .install_subdir = "_",
-    });
-    _ = kind;
-    // install_static_assets.step.name = if (kind == .app_wasm)
-    //     "install client wasm assets"
-    // else if (kind == .app_js)
-    //     "install client js assets"
-    // else
-    //     b.fmt("install client {s} assets", .{@tagName(kind)});
-    install_static_assets.step.dependOn(&run.step);
-    b.getInstallStep().dependOn(&install_static_assets.step);
-
-    return run;
+    return .{ .run = run, .dir = dir };
 }
 
+fn installAsset(b: *std.Build, src: LazyPath, subdir: []const u8, name: []const u8) void {
+    const install = b.addInstallFileWithDir(src, .{ .custom = "static" }, b.fmt("assets/{s}/{s}", .{ subdir, name }));
+    b.getInstallStep().dependOn(&install.step);
+}
+
+// For hashed names, which are only known once the assets are built.
+fn installAssets(b: *std.Build, dir: LazyPath, subdir: []const u8) void {
+    const install = b.addInstallDirectory(.{
+        .source_dir = dir,
+        .install_dir = .{ .custom = "static/assets" },
+        .install_subdir = subdir,
+    });
+    b.getInstallStep().dependOn(&install.step);
+}
+
+// A hashed asset whose URL goes into the manifest.
 fn addStaticAssetRun(
     b: *std.Build,
     zx_exe: ?*std.Build.Step.Compile,
@@ -1335,44 +1440,14 @@ fn addStaticAssetRun(
     file_stem: []const u8,
     file_ext: []const u8,
     kind: AddElementOptions.Id,
-    clean_dest: bool,
-    no_hash: bool,
-) struct {
-    run: *std.Build.Step.Run,
-    manifest_out: LazyPath,
-} {
-    const run = cliRun(b, zx_exe, opts);
-    run.addArgs(&.{ "app", "asset" });
-    run.addFileArg(src);
-    run.addArg("--outdir");
-    const asset_output_dir = run.addOutputDirectoryArg2("asset", .{});
-    run.addArg("--href-stem");
-    run.addArg(href_stem);
-    run.addArg("--manifest");
-    run.addFileArg(manifest_in);
-    run.addArg("--manifest-out");
-    const manifest_out = run.addOutputFileArg2("app.zon", .{});
-    run.addArgs(&.{ "--file-stem", file_stem, "--ext", file_ext, "--kind", @tagName(kind) });
-    if (clean_dest) run.addArg("--clean");
-    if (no_hash) run.addArg("--no-hash");
-    run.expectExitCode(0);
-
-    // Install the static assets directory
-    const install_static_assets = b.addInstallDirectory(.{
-        .source_dir = asset_output_dir,
-        .install_dir = .{ .custom = "static/assets/" },
-        .install_subdir = "_",
-    });
-    // install_static_assets.step.name = if (kind == .app_wasm)
-    //     "install client wasm assets"
-    // else if (kind == .app_js)
-    //     "install client js assets"
-    // else
-    //     b.fmt("install client {s} assets", .{@tagName(kind)});
-    install_static_assets.step.dependOn(&run.step);
-    b.getInstallStep().dependOn(&install_static_assets.step);
-
-    return .{ .run = run, .manifest_out = manifest_out };
+) struct { run: *std.Build.Step.Run, manifest_out: LazyPath } {
+    const asset = addAsset(b, zx_exe, opts, src, file_stem, file_ext);
+    asset.run.addArgs(&.{ "--href-stem", href_stem, "--kind", @tagName(kind), "--manifest" });
+    asset.run.addFileArg(manifest_in);
+    asset.run.addArg("--manifest-out");
+    const manifest_out = asset.run.addOutputFileArg2("app.zon", .{});
+    installAssets(b, asset.dir, "_");
+    return .{ .run = asset.run, .manifest_out = manifest_out };
 }
 
 const Injections = struct {

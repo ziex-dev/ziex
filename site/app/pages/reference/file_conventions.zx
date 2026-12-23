@@ -6,7 +6,7 @@ pub fn Page(page: zx.Page) zx.Component {
     return (<h1 @allocator={page.arena}>Home</h1>);
 }
 
-pub const options = zx.Page.Options{ .methods = &.{ .GET, .POST } };
+pub const options = zx.Page.Options{ .caching = .{ .ttl = .fromSeconds(300) } };
 
 // --- layout.zx ---
 pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {

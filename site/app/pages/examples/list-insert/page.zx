@@ -64,9 +64,5 @@ fn save(a: *zx.client.Action, saved: *zx.State(Saved)) void {
     saved.set(.{ .key = cur.key + 1, .last = zx.allocator.dupe(u8, text) catch "" });
 }
 
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};
-
 const std = @import("std");
 const zx = @import("zx");

@@ -148,7 +148,7 @@ const Checker = struct {
     }
 
     // What the compiler requires, checked within the file: `@client` components are imported
-    // by the generated `app.zig`, and server handlers are registered from `pub` declarations.
+    // by the generated `__$app.zig`, and server handlers are registered from `pub` declarations.
     fn checkVisibility(c: *Checker) Error!void {
         const root = c.tree.root;
         const ast = &root.ast;

@@ -17,7 +17,7 @@ pub const root = struct {
         proxy.next();
         trace(proxy.response, proxy.arena, "<root");
         // The handler's status is visible after next().
-        proxy.response.headers.set("x-seen-status", try proxy.arena.print("{d}", .{@intFromEnum(proxy.response.status())}));
+        proxy.response.headers.set("x-seen-status", try proxy.arena.print("{d}", .{@backingInt(proxy.response.status())}));
     }
 
     pub fn GET(route: zx.Route) void {
@@ -99,6 +99,19 @@ pub const after = struct {
     pub fn GET(route: zx.Route) void {
         trace(route.response, route.arena, "handler");
         route.response.text("original");
+    }
+};
+
+// /actions/guarded: a page and a route in one folder, where only the page needs a cookie.
+pub const members = struct {
+    pub fn PageProxy(proxy: *zx.Proxy) void {
+        if (proxy.request.cookies.get("visitor") != null) return;
+        proxy.response.setStatus(.unauthorized);
+        proxy.abort();
+    }
+
+    pub fn POST(route: zx.Route) void {
+        route.response.text("route");
     }
 };
 

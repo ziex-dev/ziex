@@ -79,20 +79,22 @@ const Cycle = struct {
 };
 
 pub fn init(self: *Bsp, io: Io, options: InitOptions) !void {
-    var argv = try std.ArrayList([]const u8).initCapacity(options.allocator, options.argv.len + 2);
-    defer argv.deinit(options.allocator);
-    try argv.appendSlice(options.allocator, options.argv);
-    if (argv.items.len == 0 or !std.mem.eql(u8, argv.items[argv.items.len - 1], "--listen=-")) {
-        try argv.append(options.allocator, "--listen=-");
-    }
-
-    log.debug("bsp cmd: {f}", .{std.zig.SubprocessCommand{ .argv = argv.items }});
-
     var progress_pty: ?ProgressPty = ProgressPty.open(io) catch |err| pty: {
         log.debug("progress pty unavailable: {t}", .{err});
         break :pty null;
     };
     errdefer if (progress_pty) |*pty| pty.deinit(io, options.allocator);
+
+    var argv = try std.ArrayList([]const u8).initCapacity(options.allocator, options.argv.len + 3);
+    defer argv.deinit(options.allocator);
+    try argv.appendSlice(options.allocator, options.argv);
+    // The runner draws no progress under NO_COLOR, which `zig build zx` sets when piped.
+    if (progress_pty != null) try argv.appendSlice(options.allocator, &.{ "--color", "on" });
+    if (argv.items.len == 0 or !std.mem.eql(u8, argv.items[argv.items.len - 1], "--listen=-")) {
+        try argv.append(options.allocator, "--listen=-");
+    }
+
+    log.debug("bsp cmd: {f}", .{std.zig.SubprocessCommand{ .argv = argv.items }});
 
     var child_process = try std.process.spawn(io, .{
         .argv = argv.items,

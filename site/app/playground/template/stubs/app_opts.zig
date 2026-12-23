@@ -19,3 +19,5 @@ pub const feat_email_server: bool = false;
 pub const email_provider: []const u8 = "resend";
 pub const feat_bucket_server: bool = false;
 pub const bucket_provider: ?[]const u8 = null;
+pub const feat_telemetry_file: bool = false;
+pub const feat_telemetry_http: bool = false;

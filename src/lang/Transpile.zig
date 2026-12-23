@@ -15,9 +15,6 @@ const Element = Parse.Element;
 const Child = Parse.Child;
 const Attribute = Parse.Attribute;
 
-// Changes when the format of the transpiled output does.
-pub const shape: []const u8 = "0.1.4";
-
 arena: Allocator,
 tree: *const Parse,
 out: std.ArrayList(u8) = .empty,

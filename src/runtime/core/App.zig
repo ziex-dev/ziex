@@ -589,10 +589,10 @@ fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, datadir: ?[]
         Tel.otlp_http = otlp;
         Tel.exporters[n] = otlp.telemetry();
         n += 1;
-    } else |err| std.log.warn("zx.telemetry: otlp exporter not started ({t})", .{err});
+    } else |err| warnTelemetry(o.target, err);
 
     const file_path: ?[]const u8 = t.file orelse telemetryEnv(alloc, 3, "ZIEX_TELEMETRY_FILE") orelse blk: {
-        if (mode != .dev or wasi) break :blk null;
+        if (mode != .dev or wasi or !app_opts.feat_telemetry_file) break :blk null;
         const dir = datadir orelse break :blk null;
         Tel.default_file = std.Io.Dir.path.join(alloc, &.{ dir, "telemetry", "traces.jsonl" }) catch null;
         break :blk Tel.default_file;
@@ -604,7 +604,7 @@ fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, datadir: ?[]
             Tel.exporters[n] = otlp.telemetry();
             n += 1;
             Devtool.telemetry_file = path;
-        } else |err| std.log.warn("zx.telemetry: {s} not opened ({t})", .{ path, err });
+        } else |err| warnTelemetry(.{ .file = path }, err);
     }
 
     if (n == 1) {
@@ -613,6 +613,17 @@ fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, datadir: ?[]
     }
     Tel.fanout = .{ .exporters = Tel.exporters[0..n] };
     zx.telemetry = Tel.fanout.telemetry();
+}
+
+fn warnTelemetry(target: zx.Telemetry.Otlp.Target, err: anyerror) void {
+    const to = switch (target) {
+        inline else => |to| to,
+    };
+    if (err == error.TransportDisabled) {
+        std.log.warn("zx.telemetry: exporting to {s} needs `.features.telemetry.server.{t}` in build.zig", .{ to, target });
+    } else {
+        std.log.warn("zx.telemetry: not exporting to {s} ({t})", .{ to, err });
+    }
 }
 
 fn telemetryEnv(alloc: std.mem.Allocator, slot: usize, name: []const u8) ?[]const u8 {

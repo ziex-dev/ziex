@@ -177,7 +177,3 @@ pub fn onDirect(data: ProfileInput) void {
     calls.direct += 1;
     calls.record(data);
 }
-
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};

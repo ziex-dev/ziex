@@ -120,6 +120,18 @@ test "event > setting the same value is no change" {
     }.run);
 }
 
+test "event > a setter replies without being sent the value" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const id = idStr(arena, events.onSetter);
+            const set = try postJson(h, arena, "/events", id, try eventBody(arena, "new", &.{ "4", "null", "0" }));
+            try expectChanges(arena, set.body, &.{ .{ 1, "\"new\"" }, .{ 2, "5" } });
+            const kept = try postJson(h, arena, "/events", id, try eventBody(arena, "none", &.{ "4", "null", "0" }));
+            try expectChanges(arena, kept.body, &.{.{ 2, "5" }});
+        }
+    }.run);
+}
+
 test "event > repeated dispatch" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
@@ -193,6 +205,23 @@ test "event > ids dispatch from any page route" {
     }.run);
 }
 
+test "event > request and response" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const headers: []const Header = &.{.{ .name = "Cookie", .value = "visitor=ada" }};
+            const body = try eventBody(arena, null, &.{"\"\""});
+            const res = try postWith(h, arena, "/events/other", idStr(arena, events.onVisitor), headers, body);
+            try expectEqual(@as(u16, 200), res.status);
+            try expectChanges(arena, res.body, &.{.{ 0, "\"ada\"" }});
+            try expectEqualStrings("/events/other", res.header("x-path").?);
+
+            const key: zx.event.Keyboard = .{ .key = "a" };
+            const typed = try postWith(h, arena, "/events", idStr(arena, events.onVisitorKey), headers, try domBody(arena, .keydown, key, &.{"\"\""}));
+            try expectChanges(arena, typed.body, &.{.{ 0, "\"ada\"" }});
+        }
+    }.run);
+}
+
 test "event > handler re-exported from a .zig file" {
     // Bound through its original module, it resolves to the re-export's id.
     comptime std.debug.assert(zx.server.handlers.id(events.shared.onShared) == zx.server.handlers.id(events.onShared));
@@ -252,6 +281,26 @@ test "registry > lookup by kind and id" {
     try expect(handlers.event(handlers.key(actions.onProfile)) == null);
     try expect(handlers.event(handlers.key(events.onInc)) != null);
     try expect(handlers.action(0) == null and handlers.event(0) == null);
+}
+
+test "registry > ids follow the shape of args, not their type names" {
+    const a = struct {
+        const Kind = enum { search, page };
+        const Control = struct { kind: Kind, column: usize = 0 };
+    };
+    const b = struct {
+        const Other = enum { search, page };
+        const Named = struct { kind: Other, column: usize = 1 };
+        const Fewer = struct { kind: enum { search }, column: usize };
+        const Node = struct { label: []const u8, children: []const @This() };
+    };
+    try expectEqualStrings(handlers.shape(a.Control), handlers.shape(b.Named));
+    try expectEqualStrings(handlers.shape(zx.States(struct { c: ?a.Control = null })), handlers.shape(zx.States(struct { c: ?b.Named = null })));
+    try expect(!std.mem.eql(u8, handlers.shape(a.Control), handlers.shape(b.Fewer)));
+    try expect(!std.mem.eql(u8, handlers.shape(*zx.State(u32)), handlers.shape(u32)));
+    try expect(!std.mem.eql(u8, handlers.shape(*zx.State(u32)), handlers.shape(zx.State(u32).Setter)));
+    // A type inside itself ends there.
+    try expectEqualStrings("struct{label:[]u8,children:[]^0,}", handlers.shape(b.Node));
 }
 
 test "event > no header renders page" {
@@ -439,6 +488,41 @@ test "action > states in a JSON body" {
     }.run);
 }
 
+test "action > no POST in the page's methods" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            // A post that names no handler is still not the page's.
+            const plain = try postMultipart(h, arena, "/actions", null, &.{.{ "name", "Ada" }});
+            try expectEqual(@as(u16, 404), plain.status);
+            try expectNoActionCalls();
+
+            const event = try postJson(h, arena, "/actions", idStr(arena, events.onPing), try eventBody(arena, null, &.{}));
+            try expectEqual(@as(u16, 204), event.status);
+        }
+    }.run);
+}
+
+test "action > runs behind the page's proxies" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const path = "/actions/guarded";
+            const id = idStr(arena, actions.onProfile);
+            const native = try postMultipart(h, arena, path, null, &.{ .{ "__$handler-id", id }, .{ "name", "Ada" } });
+            try expectEqual(@as(u16, 401), native.status);
+            const progressive = try postMultipart(h, arena, path, id, &.{.{ "name", "Ada" }});
+            try expectEqual(@as(u16, 401), progressive.status);
+            try expectNoActionCalls();
+
+            const cookie: []const Header = &.{.{ .name = "Cookie", .value = "visitor=ada" }};
+            const event = try postWith(h, arena, path, idStr(arena, events.onPing), cookie, try eventBody(arena, null, &.{}));
+            try expectEqual(@as(u16, 204), event.status);
+
+            const route = try postMultipart(h, arena, path, null, &.{.{ "name", "Ada" }});
+            try expectEqualStrings("route", route.body);
+        }
+    }.run);
+}
+
 test "action > stale native post redirects to the page" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
@@ -528,13 +612,18 @@ fn statesJson(arena: Allocator, states: []const []const u8) ![]const u8 {
 }
 
 fn postJson(h: *Harness, arena: Allocator, path: []const u8, handler_id: []const u8, body: []const u8) !FetchResult {
+    return postWith(h, arena, path, handler_id, &.{}, body);
+}
+
+fn postWith(h: *Harness, arena: Allocator, path: []const u8, handler_id: []const u8, headers: []const Header, body: []const u8) !FetchResult {
+    const own: []const Header = &.{
+        .{ .name = "Content-Type", .value = "application/json" },
+        .{ .name = "handler-id", .value = handler_id },
+    };
     return h.fetch(arena, .{
         .method = .POST,
         .path = path,
-        .headers = &.{
-            .{ .name = "Content-Type", .value = "application/json" },
-            .{ .name = "handler-id", .value = handler_id },
-        },
+        .headers = try std.mem.concat(arena, Header, &.{ own, headers }),
         .body = body,
     });
 }

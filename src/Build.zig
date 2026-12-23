@@ -23,6 +23,8 @@ pub const AddElementOptions = struct {
         app_wasm,
         /// The `.segment` client router script.
         router,
+        /// The stylesheet of the app's `style.zig` files.
+        styles,
 
         pub fn of(injection: AddElementOptions) ?Id {
             return std.meta.stringToEnum(Id, injection.id orelse return null);
@@ -57,6 +59,10 @@ pub const AddElementOptions = struct {
                 .{ .name = "type", .value = "module" },
                 .{ .name = "src", .value = href },
             },
+            .styles => &.{
+                .{ .name = "rel", .value = "stylesheet" },
+                .{ .name = "href", .value = href },
+            },
         };
         return .{
             .parent = .head,
@@ -65,7 +71,7 @@ pub const AddElementOptions = struct {
             .element = .{
                 .tag = switch (id) {
                     .app_js, .router => .script,
-                    .app_wasm => .link,
+                    .app_wasm, .styles => .link,
                 },
                 .attributes = try allocator.dupe(ElementDef.Attribute, attributes),
             },

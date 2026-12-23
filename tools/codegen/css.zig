@@ -1,24 +1,34 @@
 const std = @import("std");
 const astgen = @import("astgen.zig");
-const helper = @import("helper.zig");
+const core = @import("style_core");
 
-const TypeMap = std.array_hash_map.String([]const u8);
+const Syntaxes = std.array_hash_map.String([]const u8);
+const Names = std.array_hash_map.String(void);
+const Prose = std.StringHashMap([]const u8);
 
-const UnitSupport = struct {
-    length: bool = false,
-    angle: bool = false,
-    time: bool = false,
-    percentage: bool = false,
-    color: bool = false,
-    shorthand: bool = false,
-};
+const Kind = enum { length, percentage, number, color, angle, time, flex };
+const Kinds = std.EnumSet(Kind);
+
+const constructors = std.enums.EnumArray(Kind, []const []const u8).init(.{
+    .length = &.{ "px", "px2", "px4", "em", "em2", "rem", "rem2", "vh", "vw", "dvh", "vmin", "vmax" },
+    .percentage = &.{ "percent", "percent2" },
+    .number = &.{"number"},
+    .color = &.{ "hex", "rgb", "rgba" },
+    .angle = &.{ "deg", "turn" },
+    .time = &.{ "s", "ms" },
+    .flex = &.{"fr"},
+});
+const common_constructors = [_][]const u8{ "raw", "variable", "unit", "join", "list" };
 
 const PropMeta = struct {
     keywords: std.array_hash_map.String([]const u8),
-    units: UnitSupport,
+    kinds: Kinds,
     href: []const u8,
-    prose: []const u8 = "",
+    prose: []const u8,
+    longhands: usize,
 };
+
+const breakpoints = .{ .{ "sm", 640 }, .{ "md", 768 }, .{ "lg", 1024 }, .{ "xl", 1280 } };
 
 // css <webref_dir>
 pub fn main(init: std.process.Init) !void {
@@ -26,8 +36,8 @@ pub fn main(init: std.process.Init) !void {
     if (args.len != 2) return error.Usage;
     var webref = try std.Io.Dir.cwd().openDir(init.io, args[1], .{});
     defer webref.close(init.io);
-    try writeFile(init.io, init.gpa, webref, "src/style/generated.zig");
-    std.debug.print("Successfully generated src/style/generated.zig using AST-Driven engine.\n", .{});
+    try writeFile(init.io, init.gpa, webref, "src/style/properties.zig");
+    std.debug.print("Successfully generated src/style/properties.zig.\n", .{});
 }
 
 pub fn writeFile(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir, path: []const u8) !void {
@@ -59,13 +69,13 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     const types_json = root.get("types").?.array;
     const selectors = root.get("selectors").?.array;
 
-    var type_map: TypeMap = .empty;
-    defer type_map.deinit(a);
+    var types: Syntaxes = .empty;
     for (types_json.items) |t| {
-        const name = t.object.get("name").?.string;
-        const syntax = if (t.object.get("syntax")) |s| s.string else "";
-        try type_map.put(a, name, syntax);
+        const syntax = t.object.get("syntax") orelse continue;
+        try types.put(a, t.object.get("name").?.string, syntax.string);
     }
+    var by_name: std.array_hash_map.String(std.json.ObjectMap) = .empty;
+    for (properties.items) |prop| try by_name.put(a, prop.object.get("name").?.string, prop.object);
 
     var prose_map = std.StringHashMap([]const u8).init(a);
     defer prose_map.deinit();
@@ -100,177 +110,124 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     }
 
     var prop_data: std.array_hash_map.String(PropMeta) = .empty;
-    defer prop_data.deinit(a);
-    for (properties.items) |prop| {
-        const name = prop.object.get("name").?.string;
-        const syntax = if (prop.object.get("syntax")) |s| s.string else "";
-        const href = if (prop.object.get("href")) |h| h.string else "";
-        var keywords: std.array_hash_map.String([]const u8) = .empty;
-        try keywords.put(a, "none", "");
-        const globals = [_][]const u8{ "inherit", "initial", "revert", "revert-layer", "unset" };
-        for (globals) |g| {
-            if (!keywords.contains(g)) try keywords.put(a, g, "");
+    for (by_name.keys(), by_name.values()) |name, prop| {
+        var meta: PropMeta = .{
+            .keywords = .empty,
+            .kinds = .empty,
+            .href = if (prop.get("href")) |h| h.string else "",
+            .prose = prose_map.get(name) orelse "",
+            .longhands = countLonghands(name, &by_name),
+        };
+        for ([_][]const u8{ "inherit", "initial", "revert", "revert-layer", "unset" }) |keyword| {
+            try meta.keywords.put(a, keyword, "");
         }
-        var units = UnitSupport{};
-        try resolveMetaEnriched(a, syntax, &type_map, &keywords, &units, 0, kw_prose_map.get(name));
-        try prop_data.put(a, name, .{ .keywords = keywords, .units = units, .href = href, .prose = prose_map.get(name) orelse "" });
+        var resolver: Resolver = .{ .arena = a, .types = &types, .props = &by_name, .prose = kw_prose_map.get(name), .meta = &meta };
+        if (prop.get("syntax")) |syntax| try resolver.resolve(syntax.string) else meta.kinds = .full;
+        try prop_data.put(a, name, meta);
     }
+    // A shorthand resets what it covers, so it's written before those.
+    const BroadestFirst = struct {
+        metas: []const PropMeta,
+        pub fn lessThan(ctx: @This(), i: usize, j: usize) bool {
+            return ctx.metas[i].longhands > ctx.metas[j].longhands;
+        }
+    };
+    prop_data.sort(BroadestFirst{ .metas = prop_data.values() });
 
     var file = astgen.File.init(allocator);
     defer file.deinit();
     const fa = file.arena.allocator();
 
-    try file.addRaw("//! Generated from @webref/css (W3C Specifications)\n//! Do not edit manually.");
+    try file.addRaw("//! Generated by tools/codegen/css.zig from webref - do not edit.\n//! Run `zig build gen -- css` to regenerate.");
     try file.addImport("std", "std");
     try file.addImport("core", "core.zig");
-    try file.addRaw(try helper.calcExprSource(fa));
-    _ = try file.addConst("CssColor", "", "core.Color");
 
-    var prop_it = prop_data.iterator();
-    while (prop_it.next()) |entry| {
-        const prop_name = entry.key_ptr.*;
-        const data = entry.value_ptr.*;
-        const type_name_raw = try cleanName(a, prop_name, .pascal);
-        const final_type_name = if (std.mem.eql(u8, type_name_raw, "Color")) "CssColor" else type_name_raw;
+    for (prop_data.keys(), prop_data.values()) |name, meta| {
+        const type_name = try cleanName(a, name, .pascal);
+        const value = try file.addStruct(type_name);
+        try value.setDoc(fa, try docText(fa, name, meta.prose, meta.href));
+        try value.addField(fa, "", "value", "core.Value", null);
 
-        if (std.mem.eql(u8, final_type_name, "CssColor")) continue;
+        var methods: Names = .empty;
+        for (common_constructors) |method| try methods.put(a, method, {});
+        var kinds = meta.kinds.iterator();
+        while (kinds.next()) |kind| for (constructors.get(kind)) |method| try methods.put(a, method, {});
+        const has_calc = meta.kinds.contains(.length) or meta.kinds.contains(.percentage);
+        if (has_calc) try methods.put(a, "calc", {});
 
-        const prop_doc = try docText(fa, prop_name, data.prose, data.href);
-        const prop_union = try file.addUnion(final_type_name, "enum");
-        try prop_union.setDoc(fa, prop_doc);
-
-        var tags: std.array_hash_map.String(void) = .empty;
-        var k_it = data.keywords.iterator();
-        while (k_it.next()) |k_entry| {
-            const clean_kw = try cleanName(a, k_entry.key_ptr.*, .snake);
-            if (clean_kw.len > 0 and !tags.contains(clean_kw)) {
-                const kw_doc = if (k_entry.value_ptr.*.len > 0) try docText(fa, null, k_entry.value_ptr.*, null) else "";
-                try prop_union.addField(fa, kw_doc, clean_kw, "", null);
-                try tags.put(a, clean_kw, {});
-            }
+        try methods.put(a, "format", {});
+        try methods.put(a, "value", {});
+        for (meta.keywords.keys(), meta.keywords.values()) |keyword, prose| {
+            const clean = try cleanName(a, keyword, .snake);
+            const decl = if (methods.contains(clean)) try a.print("{s}_", .{clean}) else clean;
+            const doc = if (prose.len > 0) try docText(fa, null, prose, null) else "";
+            try value.addConst(fa, doc, decl, type_name, try a.print(".{{ .value = .{{ .raw = \"{s}\" }} }}", .{keyword}));
         }
-
-        if (data.units.length) {
-            try prop_union.addField(fa, "", "px_", "[4]f32", null);
-            try prop_union.addField(fa, "", "em_", "[4]f32", null);
-            try prop_union.addField(fa, "", "rem_", "[4]f32", null);
-            try prop_union.addField(fa, "", "vh_", "f32", null);
-            try prop_union.addField(fa, "", "vw_", "f32", null);
-            try prop_union.addField(fa, "", "vmin_", "f32", null);
-            try prop_union.addField(fa, "", "vmax_", "f32", null);
+        for (methods.keys()[0 .. methods.count() - 2]) |method| {
+            try value.addConst(fa, "", method, "", try a.print("core.Constructors({s}).{s}", .{ type_name, method }));
         }
-        if (data.units.percentage) try prop_union.addField(fa, "", "percent_", "[4]f32", null);
-        if (data.units.color) try prop_union.addField(fa, "", "hex_", "u32", null);
-        const has_calc = data.units.length or data.units.percentage or data.units.angle or data.units.time;
-        if (has_calc) {
-            try prop_union.addField(fa, "", "calc_", "CalcExpr", null);
-            const calc_sig = try fa.print("(expr: CalcExpr) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "calc", calc_sig, "return .{ .calc_ = expr };");
-        }
-
-        if (data.units.length) {
-            const px_sig = try fa.print("(v: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "px", px_sig, "return .{ .px_ = .{ v, v, v, v } };");
-
-            const px2_sig = try fa.print("(v1: f32, v2: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "px2", px2_sig, "return .{ .px_ = .{ v1, v2, v1, v2 } };");
-
-            const px4_sig = try fa.print("(v1: f32, v2: f32, v3: f32, v4: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "px4", px4_sig, "return .{ .px_ = .{ v1, v2, v3, v4 } };");
-
-            const em_sig = try fa.print("(v: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "em", em_sig, "return .{ .em_ = .{ v, v, v, v } };");
-
-            const em2_sig = try fa.print("(v1: f32, v2: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "em2", em2_sig, "return .{ .em_ = .{ v1, v2, v1, v2 } };");
-
-            const rem_sig = try fa.print("(v: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "rem", rem_sig, "return .{ .rem_ = .{ v, v, v, v } };");
-
-            const rem2_sig = try fa.print("(v1: f32, v2: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "rem2", rem2_sig, "return .{ .rem_ = .{ v1, v2, v1, v2 } };");
-
-            const vh_sig = try fa.print("(v: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "vh", vh_sig, "return .{ .vh_ = v };");
-
-            const vw_sig = try fa.print("(v: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "vw", vw_sig, "return .{ .vw_ = v };");
-
-            const vmin_sig = try fa.print("(v: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "vmin", vmin_sig, "return .{ .vmin_ = v };");
-
-            const vmax_sig = try fa.print("(v: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "vmax", vmax_sig, "return .{ .vmax_ = v };");
-        }
-        if (data.units.percentage) {
-            const pct_sig = try fa.print("(v: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "percent", pct_sig, "return .{ .percent_ = .{ v, v, v, v } };");
-
-            const pct2_sig = try fa.print("(v1: f32, v2: f32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "percent2", pct2_sig, "return .{ .percent_ = .{ v1, v2, v1, v2 } };");
-        }
-        if (data.units.color) {
-            const hex_sig = try fa.print("(v: u32) {s}", .{final_type_name});
-            _ = try prop_union.addMethod(fa, "", "hex", hex_sig, "return .{ .hex_ = v };");
-        }
-
-        const format_sig = try fa.print("(self: {s}, w: anytype) std.Io.Writer.Error!void", .{final_type_name});
-        _ = try prop_union.addMethod(fa, "", "format", format_sig, "return core.formatValue(self, w);");
+        const signature = try a.print("(self: {s}, w: *std.Io.Writer) std.Io.Writer.Error!void", .{type_name});
+        _ = try value.addMethod(fa, "", "format", signature, "return self.value.format(w);");
     }
 
     const style_struct = try file.addStruct("Style");
-    for (properties.items) |prop| {
-        const name = prop.object.get("name").?.string;
-        const type_name_raw = try cleanName(a, name, .pascal);
-        const final_type_name = if (std.mem.eql(u8, type_name_raw, "Color")) "CssColor" else type_name_raw;
-        const clean_p = try cleanName(a, name, .snake);
-        if (clean_p.len == 0) continue;
-        try style_struct.addField(fa, "", clean_p, final_type_name, ".none");
+    try style_struct.addField(fa, "Custom properties, named without their leading dashes.", "vars", "[]const core.Variable", "&.{}");
+    var fields: Names = .empty;
+    for (prop_data.keys()) |name| {
+        const field = try cleanName(a, name, .snake);
+        try expectRoundTrip(field, name);
+        try fields.put(a, field, {});
+        try style_struct.addField(fa, "", field, try a.print("?{s}", .{try cleanName(a, name, .pascal)}), "null");
     }
+    try style_struct.addField(fa, "Declarations written as they are.", "extra", "?[]const u8", "null");
 
-    var selector_tags: std.array_hash_map.String(void) = .empty;
-    defer selector_tags.deinit(a);
-    for (selectors.items) |sel| {
-        const name = sel.object.get("name").?.string;
-        if (std.mem.find(u8, name, "(") != null) continue;
-        const clean_s = try cleanName(a, name, .snake);
-        if (clean_s.len == 0) continue;
-        if (selector_tags.contains(clean_s)) continue;
-
-        var is_duplicate = false;
-        var p_it = prop_data.iterator();
-        while (p_it.next()) |p_entry| {
-            const p_clean = try cleanName(a, p_entry.key_ptr.*, .snake);
-            if (std.mem.eql(u8, p_clean, clean_s)) {
-                is_duplicate = true;
-                break;
-            }
+    var table: std.Io.Writer.Allocating = .init(a);
+    try table.writer.writeAll(".{\n");
+    // `::before` before `:before`, its legacy spelling.
+    for ([_][]const u8{ "::", ":" }) |colons| {
+        for (selectors.items) |sel| {
+            const name = sel.object.get("name").?.string;
+            if (std.mem.findScalar(u8, name, '(') != null) continue;
+            if (std.mem.startsWith(u8, name, "::") != (colons.len == 2)) continue;
+            var field = try cleanName(a, name, .snake);
+            if (field.len == 0) continue;
+            if (colons.len == 1 and fields.contains(field) and std.mem.find(u8, table.written(), try a.print("\"&::{s}\"", .{name[1..]})) != null) continue;
+            if (fields.contains(field)) field = try a.print("{s}_", .{field});
+            try fields.put(a, field, {});
+            try style_struct.addField(fa, "", field, "?*const Style", "null");
+            try table.writer.print("    .{s} = \"&{s}\",\n", .{ field, name });
         }
-        if (is_duplicate) continue;
-
-        try selector_tags.put(a, clean_s, {});
-        try style_struct.addField(fa, "", clean_s, "?*const Style", "null");
     }
+    try style_struct.addField(fa, "Other nested rules: `.{ \"> svg\", .{ … } }` or `.{ \"@media print\", .{ … } }`.", "nest", "[]const Nested", "&.{}");
+    inline for (breakpoints) |breakpoint| {
+        try style_struct.addField(fa, std.fmt.comptimePrint("At least {d}px wide.", .{breakpoint[1]}), breakpoint[0], "?*const Style", "null");
+        try table.writer.print("    .{s} = \"@media (min-width: {d}px)\",\n", breakpoint);
+    }
+    try table.writer.writeByte('}');
 
-    try style_struct.addField(fa, "", "sm", "?*const Style", "null");
-    try style_struct.addField(fa, "", "md", "?*const Style", "null");
-    try style_struct.addField(fa, "", "lg", "?*const Style", "null");
-    try style_struct.addField(fa, "", "xl", "?*const Style", "null");
-    try style_struct.addField(fa, "", "extra", "?[]const u8", "null");
-
-    _ = try style_struct.addMethod(fa, "", "format", "(self: Style, w: anytype) std.Io.Writer.Error!void",
-        \\inline for (@typeInfo(Style).@"struct".field_names) |field_name| {
-        \\    try @import("core.zig").formatProperty(field_name, @field(self, field_name), w);
-        \\}
-    );
-
-    // Compatibility exports
-    _ = try file.addConst("Calc", "", "CalcExpr");
-    _ = try file.addConst("StyleUnit", "", "core.Unit");
-    _ = try file.addConst("StyleDimension", "", "core.Dimension");
-    _ = try file.addConst("StyleColor", "", "core.Color");
+    _ = try style_struct.addMethod(fa, "", "format", "(self: Style, w: *std.Io.Writer) std.Io.Writer.Error!void", "return core.formatStyle(self, selectors, w);");
+    _ = try file.addConst("Nested", "", "struct { []const u8, Style }");
+    _ = try file.addConst("selectors", "", table.written());
 
     return try file.finish();
+}
+
+fn countLonghands(name: []const u8, props: *const std.array_hash_map.String(std.json.ObjectMap)) usize {
+    if (std.mem.eql(u8, name, "all")) return std.math.maxInt(usize);
+    const prop = props.get(name) orelse return 1;
+    const longhands = prop.get("longhands") orelse return 1;
+    var count: usize = 0;
+    for (longhands.array.items) |longhand| count += countLonghands(longhand.string, props);
+    return count;
+}
+
+fn expectRoundTrip(name: []const u8, css_name: []const u8) !void {
+    var buffer: [256]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buffer);
+    try core.formatName(name, &w);
+    if (std.ascii.eqlIgnoreCase(w.buffered(), css_name)) return;
+    std.log.err("{s} would be written as {s}, not {s}", .{ name, w.buffered(), css_name });
+    return error.NameMismatch;
 }
 
 fn cleanName(allocator: std.mem.Allocator, name: []const u8, case: enum { pascal, camel, snake }) ![]const u8 {
@@ -298,7 +255,7 @@ fn cleanName(allocator: std.mem.Allocator, name: []const u8, case: enum { pascal
                 try list.append(allocator, std.ascii.toUpper(c));
                 next_upper = false;
             } else {
-                try list.append(allocator, c);
+                try list.append(allocator, if (case == .snake) std.ascii.toLower(c) else c);
             }
         }
     }
@@ -306,77 +263,87 @@ fn cleanName(allocator: std.mem.Allocator, name: []const u8, case: enum { pascal
     if (std.ascii.isDigit(result[0])) {
         return try std.mem.concat(allocator, u8, &.{ "_", result });
     }
-    if (isZigKeyword(result) or std.mem.eql(u8, result, "add") or std.mem.eql(u8, result, "sub") or std.mem.eql(u8, result, "mul") or std.mem.eql(u8, result, "div")) {
+    if (isZigKeyword(result)) {
         return try std.mem.concat(allocator, u8, &.{ result, "_" });
     }
     return result;
 }
 
-fn resolveMetaEnriched(allocator: std.mem.Allocator, syntax: []const u8, type_map: *TypeMap, keywords: *std.array_hash_map.String([]const u8), units: *UnitSupport, depth: usize, kprose: ?std.StringHashMap([]const u8)) !void {
-    if (depth > 10) return;
+// Collects the keywords and kinds of value a grammar allows, following the types and
+// properties it refers to.
+const Resolver = struct {
+    arena: std.mem.Allocator,
+    types: *const Syntaxes,
+    props: *const std.array_hash_map.String(std.json.ObjectMap),
+    prose: ?Prose,
+    meta: *PropMeta,
+    seen: Names = .empty,
 
-    const is_shorthand = std.mem.find(u8, syntax, "{1,4}") != null or std.mem.find(u8, syntax, "{1,2}") != null;
-    if (is_shorthand) units.shorthand = true;
-
-    var it = std.mem.tokenizeAny(u8, syntax, " |[]\t\r\n&");
-    while (it.next()) |token| {
-        if (token.len == 0) continue;
-        var cleaned = token;
-        if (std.mem.findAny(u8, cleaned, "+*?#{")) |idx| cleaned = cleaned[0..idx];
-        if (cleaned.len == 0) continue;
-
-        if (std.mem.startsWith(u8, cleaned, "<'")) {
-            const ref_name = cleaned[2 .. cleaned.len - 2];
-            if (std.mem.find(u8, ref_name, "padding") != null or
-                std.mem.find(u8, ref_name, "margin") != null or
-                std.mem.find(u8, ref_name, "border") != null)
-            {
-                units.length = true;
-            }
-            continue;
-        }
-
-        if (std.mem.startsWith(u8, cleaned, "<")) {
-            var type_name = cleaned[1..];
-            if (std.mem.findAny(u8, type_name, ">[ ")) |idx| type_name = type_name[0..idx];
-            if (std.mem.endsWith(u8, type_name, ">")) type_name = type_name[0 .. type_name.len - 1];
-
-            const is_length = std.mem.find(u8, type_name, "length") != null;
-            const is_percent = std.mem.find(u8, type_name, "percentage") != null;
-
-            if (is_length) units.length = true;
-            if (is_percent) units.percentage = true;
-            if (std.mem.find(u8, type_name, "angle") != null) units.angle = true;
-            if (std.mem.find(u8, type_name, "time") != null) units.time = true;
-            if (std.mem.find(u8, type_name, "color") != null) units.color = true;
-
-            if (type_map.get(type_name)) |sub_syntax| try resolveMetaEnriched(allocator, sub_syntax, type_map, keywords, units, depth + 1, kprose);
-            continue;
-        }
-
-        var is_valid = true;
-        if (!std.ascii.isAlphabetic(cleaned[0]) and cleaned[0] != '-' and cleaned[0] != '_') {
-            if (cleaned.len == 1 and std.ascii.isDigit(cleaned[0])) {} else is_valid = false;
-        }
-        if (is_valid) {
-            for (cleaned) |c| {
-                if (!std.ascii.isAlphanumeric(c) and c != '-' and c != '_') {
-                    is_valid = false;
-                    break;
-                }
-            }
-        }
-        if (is_valid and cleaned.len > 0 and !keywords.contains(cleaned)) {
-            const pr = blk: {
-                if (kprose) |kp| if (kp.get(cleaned)) |p| break :blk p;
-                if (std.mem.eql(u8, cleaned, "inherit")) break :blk "The inherit CSS keyword causes the element to take the computed value of the property from its parent element.";
-                if (std.mem.eql(u8, cleaned, "initial")) break :blk "The initial CSS keyword applies the initial (or default) value of a property to an element.";
-                if (std.mem.eql(u8, cleaned, "unset")) break :blk "The unset CSS keyword resets a property to its inherited value if the property naturally inherits from its parent, and to its initial value otherwise.";
-                break :blk "";
+    fn resolve(self: *Resolver, syntax: []const u8) std.mem.Allocator.Error!void {
+        var i: usize = 0;
+        while (i < syntax.len) {
+            const rest = syntax[i..];
+            const len = switch (rest[0]) {
+                '<' => (std.mem.findScalar(u8, rest, '>') orelse rest.len - 1) + 1,
+                '{' => (std.mem.findScalar(u8, rest, '}') orelse rest.len - 1) + 1,
+                'a'...'z', 'A'...'Z', '0'...'9', '-' => std.mem.findNone(u8, rest, word_chars) orelse rest.len,
+                else => 1,
             };
-            try keywords.put(allocator, try allocator.dupe(u8, cleaned), try allocator.dupe(u8, pr));
+            i += len;
+            if (rest[0] == '<') {
+                const name = rest[1 .. len - 1];
+                try self.reference(name[0 .. std.mem.findScalar(u8, name, ' ') orelse name.len]);
+            } else if (len == rest.len or rest[len] != '(') {
+                if (isKeyword(rest[0..len])) try self.keyword(rest[0..len]);
+            }
         }
     }
+
+    fn reference(self: *Resolver, name: []const u8) !void {
+        if ((try self.seen.getOrPut(self.arena, name)).found_existing) return;
+        if (name.len > 2 and name[0] == '\'') {
+            const prop = self.props.get(std.mem.trim(u8, name, "'")) orelse return;
+            if (prop.get("syntax")) |syntax| try self.resolve(syntax.string);
+            return;
+        }
+        for (kindsOf(name)) |kind| self.meta.kinds.insert(kind);
+        if (self.types.get(name)) |syntax| try self.resolve(syntax);
+        // Webref's `<paint>` leaves out the colors that SVG allows.
+        if (std.mem.eql(u8, name, "paint")) try self.reference("color");
+    }
+
+    fn keyword(self: *Resolver, word: []const u8) !void {
+        const entry = try self.meta.keywords.getOrPut(self.arena, word);
+        if (entry.found_existing) return;
+        const prose = if (self.prose) |prose| prose.get(word) else null;
+        entry.value_ptr.* = try self.arena.dupe(u8, prose orelse "");
+    }
+};
+
+fn kindsOf(type_name: []const u8) []const Kind {
+    const map: std.StaticStringMap([]const Kind) = .initComptime(.{
+        .{ "length", &.{.length} },
+        .{ "percentage", &.{.percentage} },
+        .{ "length-percentage", &.{ .length, .percentage } },
+        .{ "number", &.{.number} },
+        .{ "integer", &.{.number} },
+        .{ "number-percentage", &.{ .number, .percentage } },
+        .{ "color", &.{.color} },
+        .{ "angle", &.{.angle} },
+        .{ "angle-percentage", &.{ .angle, .percentage } },
+        .{ "time", &.{.time} },
+        .{ "time-percentage", &.{ .time, .percentage } },
+        .{ "flex", &.{.flex} },
+    });
+    return map.get(type_name) orelse &.{};
+}
+
+const word_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
+
+fn isKeyword(word: []const u8) bool {
+    if (word.len == 1) return std.ascii.isAlphanumeric(word[0]);
+    const start = if (word[0] == '-') word[1..] else word;
+    return start.len > 1 and std.ascii.isAlphabetic(start[0]);
 }
 
 fn docText(allocator: std.mem.Allocator, title: ?[]const u8, prose: []const u8, href: ?[]const u8) ![]const u8 {

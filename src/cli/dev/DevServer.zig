@@ -15,7 +15,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 const Manifest = @import("../../build/Manifest.zig");
-const CliConstant = @import("../shared/constant.zig");
+const util = @import("../shared/util.zig");
 const con = @import("../../util/conn.zig");
 
 const http = std.http;
@@ -103,6 +103,8 @@ env_map: *const std.process.Environ.Map,
 address: std.Io.net.IpAddress,
 inner_port: u16,
 install_prefix: []const u8,
+manifest_path: []const u8,
+/// Overrides the manifest's `transpile_dir`.
 transpile_dir: []const u8,
 tcp_server: ?std.Io.net.Server,
 serve_thread: ?std.Thread,
@@ -132,7 +134,8 @@ pub const Options = struct {
     /// Port the app binary will listen on.
     inner_port: u16,
     install_prefix: []const u8 = "",
-    transpile_dir: []const u8 = CliConstant.default_transpile_dir,
+    manifest_path: []const u8 = "",
+    transpile_dir: []const u8 = "",
 };
 
 pub fn init(opts: Options) DevServer {
@@ -143,6 +146,7 @@ pub fn init(opts: Options) DevServer {
         .address = opts.address,
         .inner_port = opts.inner_port,
         .install_prefix = opts.install_prefix,
+        .manifest_path = opts.manifest_path,
         .transpile_dir = opts.transpile_dir,
         .tcp_server = null,
         .serve_thread = null,
@@ -1189,10 +1193,16 @@ fn handleOpenInEditor(ds: *DevServer, target: []const u8) !void {
         var remapped_owned: ?[]u8 = null;
         defer if (remapped_owned) |p| ds.gpa.free(p);
 
+        const manifest_dir: ?[]const u8 = if (ds.transpile_dir.len == 0)
+            util.resolveTranspileDir(ds.io, ds.gpa, ds.manifest_path) catch null
+        else
+            null;
+        defer if (manifest_dir) |dir| ds.gpa.free(dir);
+
         if (Diagnostics.remapLocation(ds.gpa, decoded_file, l_num, c_num, .{
             .io = ds.io,
             .require_mapping = false,
-            .transpile_dir = ds.transpile_dir,
+            .transpile_dir = manifest_dir orelse ds.transpile_dir,
         })) |maybe| {
             if (maybe) |remapped| {
                 remapped_owned = remapped.file;

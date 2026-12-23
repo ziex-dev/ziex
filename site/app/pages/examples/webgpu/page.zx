@@ -173,10 +173,6 @@ fn frame(args: []const js.Value) void {
     _ = web.window().requestAnimationFrame(.fromFn(frame, .{ .once = true }));
 }
 
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};
-
 const zx = @import("zx");
 const std = @import("std");
 const Header = @import("../header.zx").Header;

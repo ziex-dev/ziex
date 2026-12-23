@@ -116,6 +116,7 @@ pub fn build(b: *std.Build) !void {
             .app = b.path("test/server/app.zig"),
             .manifest = b.path("test/server/manifest.zon"),
             .cache = true,
+            .telemetry_http = true,
         });
 
         const server_httpz = b.dependency("server_httpz", .{ .target = target, .optimize = optimize }).module("server_httpz");
@@ -136,8 +137,15 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "builder", .module = b.createModule(.{
                     .root_source_file = b.path("src/cli/dev/Builder.zig"),
                 }) },
+                .{ .name = "cli_styles", .module = b.createModule(.{
+                    .root_source_file = b.path("src/cli/styles.zig"),
+                }) },
             },
         });
+
+        const cli_path = b.addOptions();
+        cli_path.addOptionPath("zx", exe.getEmittedBin());
+        testing_mod.addOptions("cli_path", cli_path);
 
         const html_hover_mod = b.createModule(.{
             .root_source_file = b.path("src/lsp/root.zig"),

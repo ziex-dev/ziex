@@ -15,12 +15,26 @@ const log = std.log.scoped(.cli);
 
 /// Builds the app for the host, runs it and crawls every route into `args.outdir`.
 pub fn buildStatic(ctx: Invocation, args: anytype) !void {
+    exportSite(ctx, args) catch |err| switch (err) {
+        // Already reported.
+        error.ExportFailed => std.process.exit(1),
+        else => |e| return e,
+    };
+}
+
+fn exportSite(ctx: Invocation, args: anytype) !void {
     const app = ctx.app;
     const io = app.io;
     const outdir = args.outdir;
     const prerendered_only = args.@"prerendered-only";
 
-    var temp_dir = try util.TempDir.init(io, ctx.allocator);
+    // Under `zx build --prerender` this output is hidden; the page goes to that build's status line.
+    const progress: std.Progress.Node = if (prerendered_only) std.Progress.start(io, .{ .disable_printing = true }) else .none;
+    defer progress.end();
+    const page_node = progress.start("app", 0);
+    defer page_node.end();
+
+    var temp_dir = try util.TempDir.init(io, ctx.allocator, util.localCacheDir(app.environ_map, args.@"build-args"));
     defer temp_dir.deinit(io, ctx.allocator);
     const install_prefix = temp_dir.path;
 
@@ -44,11 +58,11 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
     switch (try build_proc.wait(io)) {
         .exited => |code| if (code != 0) {
             try ctx.writer.print("Failed to build the app for static export (exit {d})!\n", .{code});
-            return;
+            return error.ExportFailed;
         },
         else => {
             try ctx.writer.print("Failed to build the app for static export!\n", .{});
-            return;
+            return error.ExportFailed;
         },
     }
 
@@ -58,7 +72,7 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
 
     const manifest_source = std.Io.Dir.cwd().readFileAlloc(io, manifest_path, ctx.allocator, .unlimited) catch |err| {
         std.log.err("Failed to read manifest at {s}: {}\n", .{ manifest_path, err });
-        return;
+        return error.ExportFailed;
     };
     defer ctx.allocator.free(manifest_source);
 
@@ -76,13 +90,13 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
         .ignore_unknown_fields = true,
     }) catch |err| {
         std.log.err("Failed to parse manifest at {s}: {}\n", .{ manifest_path, err });
-        return;
+        return error.ExportFailed;
     };
 
     const binpath_flag = args.@"bin-path";
     const exe_path = util.resolveExePath(io, ctx.allocator, install_prefix, binpath_flag) catch {
         std.log.err("Run \x1b[34mzig build\x1b[0m to build the app first!\n", .{});
-        return;
+        return error.ExportFailed;
     };
     defer ctx.allocator.free(exe_path);
 
@@ -111,6 +125,8 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
 
     printer.header("{s} Exporting static site!", .{tui.Printer.emoji("○")});
     printer.info("{s}", .{outdir});
+
+    const start_ts = std.Io.Timestamp.now(io, .awake);
     // delete the outdir if it exists
     // std.Io.Dir.cwd().deleteTree(outdir) catch |err| switch (err) {
     //     else => {},
@@ -126,7 +142,9 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
 
     var connection_retries: u32 = 0;
 
+    var exported: usize = 0;
     process_block: while (true) {
+        exported = 0;
         for (manifest.routes) |entry| {
             const route = Server.AppMeta.Route{
                 .path = entry.path,
@@ -135,6 +153,12 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
             };
 
             log.debug("Export route {s} dynamic={} notfound={}", .{ route.path, route.is_dynamic, route.has_notfound });
+
+            const route_display = try formatRouteDisplayPath(ctx.allocator, route.path);
+            defer ctx.allocator.free(route_display);
+            page_node.setName(route.path);
+            page_node.setCompletedItems(0);
+            page_node.setEstimatedTotalItems(0);
 
             if (route.is_dynamic) {
                 log.debug("Fetching static params for {s}", .{route.path});
@@ -151,49 +175,52 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
 
                 log.debug("Static params for {s}: {d} paths", .{ route.path, static_params.items.len });
 
-                const route_display = try formatRouteDisplayPath(ctx.allocator, route.path);
-                defer ctx.allocator.free(route_display);
                 if (static_params.items.len > 0) {
-                    printer.filepathKind(route_display, .param_route);
-                    for (static_params.items) |expanded_path| {
+                    const route_count = try ctx.allocator.print("{s} [{d}]", .{ route_display, static_params.items.len });
+                    defer ctx.allocator.free(route_count);
+                    printer.filepathKind(route_count, .param_route);
+                    page_node.setEstimatedTotalItems(static_params.items.len);
+                    for (static_params.items, 1..) |expanded_path, page_number| {
+                        page_node.setName(expanded_path);
+                        page_node.setCompletedItems(page_number);
                         const expanded_route = Server.AppMeta.Route{
                             .path = expanded_path,
                             .has_notfound = route.has_notfound,
                             .is_dynamic = false,
                         };
-                        processRoute(io, ctx.allocator, host, port, expanded_route, outdir, &printer, .page, .param_child, prerendered_only) catch |err| {
+                        exported += @intFromBool(processRoute(io, ctx.allocator, host, port, expanded_route, outdir, &printer, .page, .param_child, prerendered_only) catch |err| {
                             if (err == error.ConnectionRefused) {
                                 try waitForServerRetry(io, &connection_retries, expanded_route.path, "page", &app_child);
                                 continue :process_block;
                             }
                             return err;
-                        };
+                        });
                     }
                 } else {
                     log.debug("No static params for dynamic route: {s}", .{route.path});
                     printer.filepathKind(route_display, .dynamic);
                 }
             } else {
-                processRoute(io, ctx.allocator, host, port, route, outdir, &printer, .page, .static, prerendered_only) catch |err| {
+                exported += @intFromBool(processRoute(io, ctx.allocator, host, port, route, outdir, &printer, .page, .static, prerendered_only) catch |err| {
                     if (err == error.ConnectionRefused) {
                         try waitForServerRetry(io, &connection_retries, route.path, "page", &app_child);
                         continue :process_block;
                     }
                     return err;
-                };
+                });
             }
             connection_retries = 0;
 
             // Also export 404.html for routes that have notfound handler
             // 404 pages are only exported for full static sites; servers render their own.
             if (route.has_notfound and !prerendered_only) {
-                processRoute(io, ctx.allocator, host, port, route, outdir, &printer, .notfound, .static, false) catch |err| {
+                exported += @intFromBool(processRoute(io, ctx.allocator, host, port, route, outdir, &printer, .notfound, .static, false) catch |err| {
                     if (err == error.ConnectionRefused) {
                         try waitForServerRetry(io, &connection_retries, route.path, "notfound", &app_child);
                         continue :process_block;
                     }
                     return err;
-                };
+                });
             }
         }
         break;
@@ -205,6 +232,10 @@ pub fn buildStatic(ctx: Invocation, args: anytype) !void {
         std.log.err("Failed to copy public directory: {any}", .{err});
         return err;
     };
+
+    const elapsed_ms: f64 = @floatFromInt(start_ts.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds());
+    try ctx.writer.print("{s}✔ Exported {d} page{s} {s}({d:.2}s){s}\n", .{ tui.Colors.green, exported, if (exported == 1) "" else "s", tui.Colors.gray, elapsed_ms / 1000, tui.Colors.reset });
+    try ctx.writer.flush();
 }
 
 const max_connection_retries: u32 = 3_000;
@@ -305,6 +336,7 @@ const StaticParamsResult = struct {
     }
 };
 
+/// Whether the route was written; dynamic pages are left to the server.
 fn processRoute(
     io: std.Io,
     allocator: std.mem.Allocator,
@@ -316,7 +348,7 @@ fn processRoute(
     export_type: ExportType,
     print_as: tui.Printer.FilePathKind,
     prerendered_only: bool,
-) !void {
+) !bool {
     var client = std.http.Client{ .allocator = allocator, .io = io };
     defer client.deinit();
 
@@ -375,7 +407,7 @@ fn processRoute(
         log.debug("Skipping route: {s} dynamic={} status={}", .{ route.path, is_dynamic, response.head.status });
         _ = body_reader.discardRemaining() catch {};
         printer.filepathKind(export_path.path, .dynamic);
-        return;
+        return false;
     }
 
     _ = body_reader.streamRemaining(&aw.writer) catch |err| switch (err) {
@@ -400,6 +432,7 @@ fn processRoute(
     });
 
     printer.filepathKind(export_path.path, print_as);
+    return true;
 }
 
 /// Format a route pattern for display: strip leading `/`, `:param` -> `[param]`, `*` -> `[..]`.

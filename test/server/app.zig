@@ -54,9 +54,13 @@ pub const routes = [_]zx.App.Route{
     .{ .path = "/pipeline/referrer", .route = pipeline.referrer },
     .{ .path = "/pipeline/data", .route = pipeline.data },
     .{ .path = "/assets/routed/*", .route = pipeline.routed },
+    .{ .path = "/nav", .layout = pipeline.nav, .page = pipeline.nav_page },
+    .{ .path = "/nav/a", .page = pipeline.nav_page },
+    .{ .path = "/nav/b", .page = pipeline.nav_page },
     .{ .path = "/events", .page = pages.events },
     .{ .path = "/events/other", .page = pages.events },
     .{ .path = "/actions", .page = pages.actions },
+    .{ .path = "/actions/guarded", .page = pages.actions, .route = proxy.members, .proxy = proxy.members },
 };
 
 pub const RoutePaths = enum {
@@ -97,9 +101,13 @@ pub const RoutePaths = enum {
     @"/pipeline/referrer",
     @"/pipeline/data",
     @"/assets/routed/*",
+    @"/nav",
+    @"/nav/a",
+    @"/nav/b",
     @"/events",
     @"/events/other",
     @"/actions",
+    @"/actions/guarded",
 };
 
 pub const components = [_]zx.client.ComponentMeta{};

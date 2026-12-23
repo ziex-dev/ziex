@@ -229,6 +229,7 @@ const ImportDecl = struct {
 };
 
 const ConstDecl = struct {
+    doc: []const u8 = "",
     name: []const u8,
     type_expr: []const u8,
     value_expr: []const u8,
@@ -258,6 +259,16 @@ pub const ContainerDecl = struct {
     tag_type: []const u8,
     fields: std.ArrayList(Field),
     methods: std.ArrayList(*FnDecl),
+    consts: std.ArrayList(ConstDecl) = .empty,
+
+    pub fn addConst(self: *ContainerDecl, allocator: std.mem.Allocator, doc: []const u8, name: []const u8, type_expr: []const u8, value_expr: []const u8) !void {
+        try self.consts.append(allocator, .{
+            .doc = try allocator.dupe(u8, doc),
+            .name = try allocator.dupe(u8, name),
+            .type_expr = try allocator.dupe(u8, type_expr),
+            .value_expr = try allocator.dupe(u8, value_expr),
+        });
+    }
 
     pub fn addField(self: *ContainerDecl, allocator: std.mem.Allocator, doc: []const u8, name: []const u8, type_expr: []const u8, default_expr: ?[]const u8) !void {
         try self.fields.append(allocator, .{
@@ -300,6 +311,13 @@ pub const ContainerDecl = struct {
             try w.print("    {s}: {s}", .{ field.name, field.type_expr });
             if (field.default_expr) |d| try w.print(" = {s}", .{d});
             try w.writeAll(",\n");
+        }
+        if (self.consts.items.len > 0) try w.writeByte('\n');
+        for (self.consts.items) |const_decl| {
+            if (const_decl.doc.len > 0) try emitDoc(w, const_decl.doc, "    ");
+            try w.writeAll("    ");
+            try const_decl.render(w);
+            try w.writeByte('\n');
         }
         if (self.methods.items.len > 0 and self.fields.items.len > 0) try w.writeByte('\n');
         for (self.methods.items) |method| {

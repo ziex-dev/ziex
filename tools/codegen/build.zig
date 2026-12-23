@@ -19,6 +19,9 @@ pub fn build(b: *std.Build) void {
     }) |g| {
         const run = addGenerator(b, g[0], g[1], g[2], g[3], root, all);
         run.addDirectoryArg2(webref.path(""), .{});
+        if (comptime std.mem.eql(u8, g[0], "css")) {
+            run.producer.?.root_module.addAnonymousImport("style_core", .{ .root_source_file = root.path(b, "src/style/core.zig") });
+        }
     }
 
     _ = addGenerator(b, "html", "html_docs.zig", "HTML element/attribute docs for the LSP (network)", .debug, root, all);

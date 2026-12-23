@@ -61,19 +61,66 @@ test "in component" {
     try std.testing.expect(found_style);
 }
 
-test "pseudo-states" {
-    const style: S = .{
-        .background_color = .hex(0x0000ff),
-        .hover = &S{
-            .background_color = .hex(0xff0000),
+fn expectCss(expected: []const u8, style: S) !void {
+    var buffer: [1024]u8 = undefined;
+    try std.testing.expectEqualStrings(expected, try std.fmt.bufPrint(&buffer, "{f}", .{style}));
+}
+
+test "nested rules" {
+    try expectCss("color: red; &:hover { color: blue; } ", .{ .color = .red, .hover = &.{ .color = .blue } });
+    try expectCss("&::before { content: \"\"; } ", .{ .before = &.{ .content = .raw("\"\"") } });
+    try expectCss("> svg { &:hover { opacity: 0.5; } } @media print { display: none; } @media (min-width: 768px) { display: flex; } ", .{
+        .md = &.{ .display = .flex },
+        .nest = &.{
+            .{ "> svg", .{ .hover = &.{ .opacity = .number(0.5) } } },
+            .{ "@media print", .{ .display = .none } },
         },
+    });
+}
+
+test "none is a value, and unset properties are skipped" {
+    try expectCss("display: none; ", .{ .display = .none });
+    try expectCss("", .{});
+}
+
+test "values" {
+    try expectCss("border: 1px solid var(--border); ", .{ .border = .join(&.{ .px(1), .solid, .variable("border") }) });
+    try expectCss("transition: opacity 200ms ease, color 1s; ", .{ .transition = .list(&.{
+        .join(&.{ .raw("opacity"), .ms(200), .ease }),
+        .join(&.{ .raw("color"), .s(1) }),
+    }) });
+    try expectCss("grid-template-columns: 1fr min-content; ", .{ .grid_template_columns = .join(&.{ .fr(1), .min_content }) });
+    try expectCss("margin: 0px auto; ", .{ .margin = .join(&.{ .px(0), .auto }) });
+    try expectCss("color: rgba(0, 0, 0, 0.16); ", .{ .color = .rgba(0, 0, 0, 0.16) });
+    try expectCss("color: currentColor; ", .{ .color = .currentcolor });
+    try expectCss("width: 40cqw; ", .{ .width = .unit(40, .cqw) });
+    try expectCss("-webkit-box-flex: 1; ", .{ .webkit_box_flex = .number(1) });
+}
+
+test "custom properties" {
+    try expectCss("--tone: var(--success); --gap: 4px; color: var(--tone); ", .{
+        .vars = &.{ .{ "tone", .variable("success") }, .{ "gap", .px(4) } },
+        .color = .variable("tone"),
+    });
+}
+
+test "a shorthand comes before what it resets" {
+    try expectCss("inset: 0px; bottom: 4px; ", .{ .bottom = .px(4), .inset = .px(0) });
+    try expectCss("border: none; border-color: red; border-bottom-color: blue; ", .{
+        .border_bottom_color = .blue,
+        .border_color = .red,
+        .border = .none,
+    });
+}
+
+test "at comptime" {
+    const css = comptime css: {
+        @setEvalBranchQuota(100_000);
+        var buffer: [256]u8 = undefined;
+        const style: S = .{ .width = .calc(.sub(.percent(100), .px(48))), .hover = &.{ .display = .none } };
+        break :css (std.fmt.bufPrint(&buffer, "{f}", .{style}) catch unreachable)[0..].*;
     };
-
-    const result = try std.testing.allocator.print("{f}", .{style});
-    defer std.testing.allocator.free(result);
-
-    try std.testing.expect(std.mem.find(u8, result, "background-color: #0000ff;") != null);
-    try std.testing.expect(std.mem.find(u8, result, "hover { background-color: #ff0000; }") != null);
+    try std.testing.expectEqualStrings("width: calc(100% - 48px); &:hover { display: none; } ", &css);
 }
 
 test "shorthands" {
@@ -102,5 +149,53 @@ test "viewport units and calc" {
 
     try std.testing.expect(std.mem.find(u8, result, "min-height: 60vh;") != null);
     try std.testing.expect(std.mem.find(u8, result, "width: 100vw;") != null);
-    try std.testing.expect(std.mem.find(u8, result, "max-width: calc((960px - 48px));") != null);
+    try std.testing.expect(std.mem.find(u8, result, "max-width: calc(912px);") != null);
+}
+
+const sheet = struct {
+    pub const prefix = "kit-";
+    pub const base: []const zx.style.Nested = &.{
+        .{ "body", .{ .margin = .px(0) } },
+        .{ "@keyframes spin", .{ .nest = &.{.{ "to", .{ .rotate = .raw("1turn") } }} } },
+        .{ "@font-face", .{ .extra = "font-family: Inter; src: url(/inter.woff2); " } },
+    };
+    pub const btn_primary: zx.Style = .{
+        .hover = &.{ .opacity = .number(0.9) },
+        .display = .flex,
+        .nest = &.{
+            .{ "&:focus, > :is(a, b)", .{ .color = .red } },
+            .{ "@media print", .{ .display = .none, .hover = &.{ .color = .red } } },
+        },
+        .md = &.{ .display = .grid },
+    };
+};
+
+test "a stylesheet has every rule in full" {
+    var css: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer css.deinit();
+    try zx.style.sheet.write(std.testing.allocator, sheet, &css.writer);
+    try std.testing.expectEqualStrings(
+        \\body { margin: 0px; }
+        \\@keyframes spin {
+        \\to { rotate: 1turn; }
+        \\}
+        \\@font-face {
+        \\font-family: Inter; src: url(/inter.woff2);}
+        \\.kit-btn-primary { display: flex; }
+        \\.kit-btn-primary:hover { opacity: 0.9; }
+        \\.kit-btn-primary:focus, .kit-btn-primary > :is(a, b) { color: red; }
+        \\@media print {
+        \\.kit-btn-primary { display: none; }
+        \\.kit-btn-primary:hover { color: red; }
+        \\}
+        \\@media (min-width: 768px) {
+        \\.kit-btn-primary { display: grid; }
+        \\}
+        \\
+    , css.written());
+}
+
+test "css gives a declaration's class" {
+    try std.testing.expectEqualStrings("kit-btn-primary", zx.css(sheet).btn_primary);
+    try std.testing.expect(!@hasField(@TypeOf(zx.css(sheet)), "prefix"));
 }

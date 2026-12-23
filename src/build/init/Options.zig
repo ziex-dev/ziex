@@ -236,6 +236,22 @@ pub const AppOptions = struct {
             server: ?BucketServerOptions = null,
         };
 
+        /// Where the spans of `zx.telemetry` can be sent. A transport that is off isn't compiled in.
+        pub const TelemetryOptions = struct {
+            pub const TelemetryServerOptions = struct {
+                pub const enabled: TelemetryServerOptions = .{};
+
+                /// OTLP JSON lines, which the devtool reads. On by default in `zx dev`, else set
+                /// `ZIEX_TELEMETRY_FILE`.
+                file: bool = true,
+                /// OTLP over HTTP, to `OTEL_EXPORTER_OTLP_ENDPOINT`.
+                http: bool = false,
+            };
+            pub const enabled: TelemetryOptions = .{ .server = .enabled };
+
+            server: ?TelemetryServerOptions = null,
+        };
+
         pub const default = FeatureOptions{};
 
         sqlite: ?SqliteOptions = null,
@@ -248,6 +264,7 @@ pub const AppOptions = struct {
         flag: ?FlagOptions = null,
         email: ?EmailOptions = null,
         bucket: ?BucketOptions = null,
+        telemetry: ?TelemetryOptions = .enabled,
     };
 
     /// Path to the Ziex app source directory.
@@ -267,6 +284,12 @@ pub const AppOptions = struct {
 
     /// How the server sends the static dir (`public/`, `assets/` and the client build).
     static: Static = .{},
+
+    /// Stylesheets of libraries: modules like an app's `style.zig`, with a
+    /// `pub const prefix`. Link one with `zx.style.href(name)`.
+    ///
+    /// The app's own `style.zig` files need no option.
+    styles: []const std.Build.Module.Import = &.{},
 
     /// Features that can be optionally enabled
     features: FeatureOptions = .default,
@@ -380,7 +403,7 @@ version: ?[]const u8 = null,
 skew: Skew = .source,
 
 pub const Skew = enum {
-    /// Any change to the app's sources, Ziex or `version`.
+    /// Any change to the app's sources, Ziex or `version`. In debug builds, the same as `version`.
     source,
     /// Only a change of Ziex or `version`.
     version,

@@ -7,6 +7,8 @@ pub const Options = struct {
     manifest: std.Build.LazyPath,
     // `zx.cache` and the page cache.
     cache: bool = false,
+    // OTLP over HTTP.
+    telemetry_http: bool = false,
     cli_command: []const u8 = "serve",
     base_path: ?[]const u8 = null,
     server_port: ?u16 = null,
@@ -36,6 +38,8 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.B
     app_opts.addOption([]const u8, "email_provider", "resend");
     app_opts.addOption(bool, "feat_bucket_server", false);
     app_opts.addOption(?[]const u8, "bucket_provider", null);
+    app_opts.addOption(bool, "feat_telemetry_file", true);
+    app_opts.addOption(bool, "feat_telemetry_http", opts.telemetry_http);
     zx_mod.addOptions("app_opts", app_opts);
 
     const app_mod = b.createModule(.{

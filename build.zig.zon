@@ -41,5 +41,6 @@
         "templates/Template.zig",
         "templates/_base",
         "templates/_docker",
+        "test/runner.zig",
     },
 }

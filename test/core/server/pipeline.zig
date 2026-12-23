@@ -56,6 +56,28 @@ test "pipeline: a file under /assets/ wins over a catch-all route" {
     }.run);
 }
 
+test "pipeline: a partial reply lists the layout's current links" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const full = try h.fetch(arena, .{ .path = "/nav/a" });
+            const marker = "<?start name=\"";
+            const start = std.mem.find(u8, full.body, marker ++ "o").? + marker.len;
+            const outlet = full.body[start..][0..9];
+
+            const prefer = try arena.print("return=minimal; outlets=\"{s}\"", .{outlet});
+            const partial = try h.fetch(arena, .{ .path = "/nav/b", .headers = &.{.{ .name = "Prefer", .value = prefer }} });
+            try expectEqualStrings("return=minimal", partial.header("preference-applied").?);
+            // Links in the page itself arrive with it.
+            try expect(std.mem.find(u8, partial.body, "<template for=\"c\">" ++
+                "<a href=\"/nav/a\" aria-current=\"true\" data-nth=\"0\"></a>" ++
+                "<a href=\"/nav/b\" aria-current=\"page\" data-nth=\"0\"></a></template>") != null);
+
+            const back = try h.fetch(arena, .{ .path = "/nav/a", .headers = &.{.{ .name = "Prefer", .value = prefer }} });
+            try expect(std.mem.find(u8, back.body, "<a href=\"/nav/a\" aria-current=\"page\" data-nth=\"1\"></a></template>") != null);
+        }
+    }.run);
+}
+
 test "pipeline: referrer comes from the Referer header" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {

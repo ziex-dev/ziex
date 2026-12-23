@@ -201,10 +201,6 @@ fn onEnter(_: *zx.client.Event) void {
     setText("web-hovered", "Entered");
 }
 
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};
-
 const zx = @import("zx");
 const std = @import("std");
 const Header = @import("../header.zx").Header;

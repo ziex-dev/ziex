@@ -185,7 +185,7 @@ fn runNative(ctx: Invocation, args: anytype) !void {
 
     const manifest_path = try util.resolveManifestPath(allocator, install_prefix, args.manifest);
     defer allocator.free(manifest_path);
-    const transpile_dir = if (args.@"transpile-dir".len > 0)
+    var transpile_dir = if (args.@"transpile-dir".len > 0)
         try allocator.dupe(u8, args.@"transpile-dir")
     else
         try util.resolveTranspileDir(io, allocator, manifest_path);
@@ -201,7 +201,8 @@ fn runNative(ctx: Invocation, args: anytype) !void {
         .address = try std.Io.net.IpAddress.parse("0.0.0.0", preferred_port),
         .inner_port = 0,
         .install_prefix = install_prefix,
-        .transpile_dir = transpile_dir,
+        .manifest_path = manifest_path,
+        .transpile_dir = args.@"transpile-dir",
         .io = io,
     });
     var dev_server_active = true;
@@ -448,6 +449,13 @@ fn runNative(ctx: Invocation, args: anytype) !void {
                 }
                 _ = waitUntilPortFree(io, inner_port, 2000);
 
+                // The manifest may not have existed before the first build.
+                if (args.@"transpile-dir".len == 0) {
+                    const resolved = try util.resolveTranspileDir(io, allocator, manifest_path);
+                    allocator.free(transpile_dir);
+                    transpile_dir = resolved;
+                }
+
                 if (runnable_path_owned) |p| {
                     allocator.free(p);
                     runnable_path_owned = null;
@@ -458,7 +466,7 @@ fn runNative(ctx: Invocation, args: anytype) !void {
                 }
 
                 const runnable_path = blk: {
-                    runner_temp = try util.TempDir.init(io, allocator);
+                    runner_temp = try util.TempDir.init(io, allocator, util.localCacheDir(env_map, build_args_str));
                     errdefer {
                         runner_temp.?.deinit(io, allocator);
                         runner_temp = null;

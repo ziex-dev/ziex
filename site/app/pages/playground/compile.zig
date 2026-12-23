@@ -77,8 +77,8 @@ fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File) !struct { s
     // Transpiled sources land next to the app's own; the manifest stands in for the build's.
     try mergeGenerated(out, app_dir);
     if (out.readPath("app.zon")) |manifest| try project.writePath("stubs/manifest.zon", manifest);
-    if (project.readPath("app/app.zig") == null) {
-        try w.writeAll(failed ++ "Transpile did not produce app/app.zig\n");
+    if (project.readPath("app/__$app.zig") == null) {
+        try w.writeAll(failed ++ "Transpile did not produce app/__$app.zig\n");
         return error.BuildFailed;
     }
     try w.print(done, .{timer.lap()});
@@ -118,7 +118,7 @@ fn appArgs(comptime side: Side) []const []const u8 {
         "-Mroot=app/main.zig", "--dep",                                         "zx_info",                       "--dep",
         "app",                 "--dep",                                         "app_opts",                      "--dep",
         "manifest",            "-Mzx=zx/src/root.zig",                          "-Mzx_info=stubs/zx_info.zig",   "--dep",
-        "zx",                  "-Mapp=app/app.zig",                             "-Mapp_opts=stubs/app_opts.zig", "-Mmanifest=stubs/manifest.zon",
+        "zx",                  "-Mapp=app/__$app.zig",                             "-Mapp_opts=stubs/app_opts.zig", "-Mmanifest=stubs/manifest.zon",
         "--name",              if (side == .ssr) "ziex_ssr" else "ziex_client", "libcompiler_rt.a",              "-fno-compiler-rt",
         "--export-memory",     "-rdynamic",
     };

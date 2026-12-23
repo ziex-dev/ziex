@@ -183,10 +183,6 @@ pub fn handleDelete(_: *zx.server.Event, task_state: *zx.State(Task)) void {
     task_state.set(task);
 }
 
-pub const options: zx.Page.Options = .{
-    .methods = &.{ .GET, .POST },
-};
-
 const std = @import("std");
 const zx = @import("zx");
 const Header = @import("../header.zx").Header;

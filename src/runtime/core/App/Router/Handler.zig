@@ -65,7 +65,12 @@ pub fn executeNotFoundProxy(
     return Router.runProxies(Router.notFoundProxies(pathname), terminal, request, response, arena, io);
 }
 
-pub fn pageMethodAllowed(route: *const Route, method: Request.Method) bool {
+/// Whether the page answers the request: by its `methods`, or because it runs a server action or event.
+pub fn pageAnswers(route: *const Route, request: Request) bool {
+    return pageMethodAllowed(route, request.method) or server_dispatch.isTriggered(request);
+}
+
+fn pageMethodAllowed(route: *const Route, method: Request.Method) bool {
     if (method == .GET) return true;
 
     const methods = if (route.page_opts) |opts| opts.methods else &[_]zx.Page.Options.Method{.GET};
@@ -125,7 +130,7 @@ pub fn handlePage(
         .stale_native => return .stale_native,
     }
 
-    if (!pageMethodAllowed(route, request.method)) return .not_found;
+    if (!pageAnswers(route, request)) return .not_found;
 
     // -- Render page --
     var page_component = page_fn(pagectx, app_ptr, proxy_state_ptr) catch |err| {

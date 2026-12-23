@@ -97,7 +97,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
                 if (spinner.interactive) {
                     try spinner.updateMessage("{s}", .{msg});
                 } else {
-                    const step = progress.step orelse "";
+                    const step = build_status.prerenderedPage(progress) orelse progress.step orelse "";
                     const changed = last_listed_step == null or !std.mem.eql(u8, last_listed_step.?, step);
                     if (changed) {
                         if (last_listed_step) |s| allocator.free(s);

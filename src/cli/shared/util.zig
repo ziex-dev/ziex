@@ -183,17 +183,17 @@ pub fn resolveManifestPath(
     return try std.Io.Dir.path.join(allocator, &.{ install_prefix, CliConstant.default_manifest_relpath });
 }
 
-/// Read `transpile_dir` from an app manifest, falling back to the CLI default.
+/// Read `transpile_dir` from an app manifest; empty when unknown (e.g. not built yet).
 pub fn resolveTranspileDir(
     io: std.Io,
     allocator: std.mem.Allocator,
     manifest_path: []const u8,
 ) ![]const u8 {
     const source = std.Io.Dir.cwd().readFileAlloc(io, manifest_path, allocator, .unlimited) catch {
-        return try allocator.dupe(u8, CliConstant.default_transpile_dir);
+        return try allocator.dupe(u8, "");
     };
     defer allocator.free(source);
-    if (source.len == 0) return try allocator.dupe(u8, CliConstant.default_transpile_dir);
+    if (source.len == 0) return try allocator.dupe(u8, "");
 
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
@@ -208,13 +208,13 @@ pub fn resolveTranspileDir(
         .diagnostics = &diagnostics,
         .ignore_unknown_fields = true,
     }) catch {
-        return try allocator.dupe(u8, CliConstant.default_transpile_dir);
+        return try allocator.dupe(u8, "");
     };
 
     if (manifest.transpile_dir) |dir| {
         if (dir.len > 0) return try allocator.dupe(u8, dir);
     }
-    return try allocator.dupe(u8, CliConstant.default_transpile_dir);
+    return try allocator.dupe(u8, "");
 }
 
 /// Resolve the installed app executable from `manifest/app.zon`, or `--bin-path`.
@@ -376,16 +376,25 @@ pub fn randInt(io: std.Io, comptime T: type) T {
     return x;
 }
 
+/// The local cache dir a nested `zig build` uses: `--cache-dir`, ZIG_LOCAL_CACHE_DIR, then Zig's default.
+pub fn localCacheDir(environ_map: *const std.process.Environ.Map, build_args: []const u8) []const u8 {
+    var dir = environ_map.get("ZIG_LOCAL_CACHE_DIR") orelse "";
+    var it = std.mem.tokenizeScalar(u8, build_args, ' ');
+    while (it.next()) |arg| {
+        if (std.mem.eql(u8, arg, "--")) break;
+        if (std.mem.eql(u8, arg, "--cache-dir")) dir = it.next() orelse break;
+    }
+    return if (dir.len > 0) dir else CliConstant.default_local_cache_dir;
+}
+
 pub const TempDir = struct {
-    const temp_dir = std.Io.Dir.path.fmtJoin(&.{ ".zig-cache", "ziex", "tmp" });
     path: []const u8,
 
-    pub fn init(io: std.Io, allocator: std.mem.Allocator) !TempDir {
+    pub fn init(io: std.Io, allocator: std.mem.Allocator, cache_dir: []const u8) !TempDir {
+        var name_buf: [8]u8 = undefined;
+        const name = std.mem.print(&name_buf, "{x}", .{randInt(io, u32)}) catch unreachable;
         return .{
-            .path = try allocator.print(
-                "{f}{s}{x}",
-                .{ temp_dir, std.Io.Dir.path.sep_str, randInt(io, u32) },
-            ),
+            .path = try std.Io.Dir.path.join(allocator, &.{ cache_dir, CliConstant.ziex_cache_dirname, "tmp", name }),
         };
     }
 

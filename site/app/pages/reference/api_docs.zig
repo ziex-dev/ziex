@@ -35,7 +35,7 @@ pub const socket_context = fields(zx.SocketMessage(void), .{
 });
 
 pub const page_options = fields(zx.Page.Options, .{
-    .methods = "HTTP methods the page answers. Add `.POST` for pages that handle form actions.",
+    .methods = "HTTP methods the page answers. Server actions and events work without `.POST`; add it for forms the page reads itself with `page.request.form()`.",
     .navigation = "How links into the page load: `.native` leaves them to the browser; `.{ .speculative = .{} }` loads full pages sped up with Speculation Rules (`.prefetch` and `.prerender` rules, each with an `eagerness`; null turns one off); `.segment` swaps only the content below the layouts both pages share. Inherits from the nearest layout, else `.native`.",
 });
 pub const layout_options = fields(zx.Layout.Options, .{

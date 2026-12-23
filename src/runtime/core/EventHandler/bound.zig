@@ -1,7 +1,7 @@
 //! Values bound to a handler with `hooks.bind(f, .{...})`, passed after the event.
 //!
 //! On the wire each bound arg takes one slot, a `zx.States(T)` one per field.
-//! States travel both ways; other values only to the server.
+//! States travel both ways, a `zx.State(T).Setter` only back; other values only to the server.
 
 const std = @import("std");
 const zx = @import("../../../root.zig");
@@ -22,6 +22,13 @@ pub fn StateValue(comptime A: type) ?type {
     return if (A == *zx.State(T)) T else null;
 }
 
+/// `T` when `A` is `zx.State(T).Setter`.
+pub fn SetterValue(comptime A: type) ?type {
+    if (@typeInfo(A) != .@"struct" or !@hasField(A, "state")) return null;
+    const T = StateValue(@FieldType(A, "state")) orelse return null;
+    return if (A == zx.State(T).Setter) T else null;
+}
+
 /// Whether `A` is a `zx.States(T)`: a struct of `*zx.State` fields.
 pub fn isStates(comptime A: type) bool {
     const s = switch (@typeInfo(A)) {
@@ -35,7 +42,7 @@ pub fn isStates(comptime A: type) bool {
 
 /// Whether `A` holds state, so a server handler can change it.
 pub fn isStateArg(comptime A: type) bool {
-    return StateValue(A) != null or isStates(A);
+    return StateValue(A) != null or SetterValue(A) != null or isStates(A);
 }
 
 /// The params of `F` from `start` on, as a tuple.
@@ -55,7 +62,10 @@ pub fn pack(alloc: Allocator, comptime R: type, comptime Handler_: type, args: a
         .{ @typeName(Handler_), n, given },
     ));
     const r = alloc.create(R) catch @panic("OOM");
-    inline for (0..n) |i| r[i] = args[i];
+    inline for (@typeInfo(R).@"struct".field_types, 0..) |A, i| {
+        // A state is bound as itself; the handler's param makes it a setter.
+        r[i] = if (comptime SetterValue(A) != null and @TypeOf(args[i]) != A) .{ .state = args[i] } else args[i];
+    }
     return r;
 }
 
@@ -73,6 +83,10 @@ pub fn collect(alloc: Allocator, comptime R: type, rest: *const R) []const Event
     inline for (types, 0..) |A, i| {
         if (comptime StateValue(A) != null) {
             out[k] = stateBound(rest[i]);
+            k += 1;
+        } else if (comptime SetterValue(A) != null) {
+            out[k] = stateBound(rest[i].state);
+            out[k].encode = &encodeNothing;
             k += 1;
         } else if (comptime isStates(A)) {
             inline for (@typeInfo(A).@"struct".field_names) |name| {
@@ -95,6 +109,10 @@ fn width(comptime A: type) usize {
 fn stateBound(s: anytype) EventHandler.Bound {
     const S = @typeInfo(@TypeOf(s)).pointer.child;
     return .{ .ptr = @ptrCast(s), .encode = &S.encode, .apply = &S.apply };
+}
+
+fn encodeNothing(_: Allocator, _: *anyopaque) []const u8 {
+    return "null";
 }
 
 fn Encode(comptime A: type) type {
@@ -136,6 +154,14 @@ fn decode(comptime A: type, arena: Allocator, inputs: []const zxon.Raw, slot: *u
         cell.* = .init(parse(T, arena, inputs, slot), "");
         return cell;
     }
+    if (comptime SetterValue(A)) |T| {
+        slot.* += 1;
+        const cell = arena.create(zx.State(T)) catch @panic("OOM");
+        cell.* = .init(undefined, "");
+        const is_set = arena.create(bool) catch @panic("OOM");
+        is_set.* = false;
+        return .{ .state = cell, .is_set = is_set };
+    }
     if (comptime isStates(A)) {
         var s: A = undefined;
         inline for (@typeInfo(A).@"struct".field_names, @typeInfo(A).@"struct".field_types) |name, F|
@@ -168,6 +194,13 @@ fn diff(
         var aw = std.Io.Writer.Allocating.init(arena);
         try zxon.serialize(a.value, &aw.writer, .{});
         if (i < inputs.len and std.mem.eql(u8, aw.written(), inputs[i].bytes)) return;
+        try changes.append(arena, .{ .index = @intCast(i), .value = .{ .bytes = aw.written() } });
+    } else if (comptime SetterValue(A) != null) {
+        const i = slot.*;
+        slot.* += 1;
+        if (!a.is_set.?.*) return;
+        var aw = std.Io.Writer.Allocating.init(arena);
+        try zxon.serialize(a.state.value, &aw.writer, .{});
         try changes.append(arena, .{ .index = @intCast(i), .value = .{ .bytes = aw.written() } });
     } else if (comptime isStates(A)) {
         inline for (@typeInfo(A).@"struct".field_names, @typeInfo(A).@"struct".field_types) |name, F|

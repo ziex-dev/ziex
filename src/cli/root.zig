@@ -233,19 +233,15 @@ pub const transpile: Command = .{
             .hidden = true,
             .help = "Write a Make-format dependency file listing all transpiled input files",
         }),
-        Argument.init(.@"cache-dir", []const u8, .{
-            .default_value = "",
+        Argument.init(.prune, bool, .{
+            .default_value = false,
             .hidden = true,
-            .help = "Persistent transpile cache directory (mtime + Transpile.shape; survives zig-cache invalidation)",
+            .help = "Delete files in the output directory that this run didn't make",
         }),
         Argument.init(.roots, []const u8, .{
             .default_value = "",
             .hidden = true,
             .help = "File listing route files (one per line, relative to the path) to transpile from; default: scan pages/ and routes/",
-        }),
-        Argument.init(.@"base-path", []const u8, .{
-            .default_value = "",
-            .help = "Base path for the application (e.g., /test)",
         }),
         Argument.init(.@"build-id", []const u8, .{
             .default_value = "",

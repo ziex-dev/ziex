@@ -76,8 +76,8 @@ pub fn runProxies(
 
 /// Proxies for a request to `route`: the page chain when the page serves it,
 /// else the API chain.
-pub fn routeProxies(route: *const Route, method: zx.server.Request.Method) []const ServerApp.ProxyHandler {
-    if (route.page != null and (route.route == null or core_handler.pageMethodAllowed(route, method))) return route.page_proxies;
+pub fn routeProxies(route: *const Route, request: zx.server.Request) []const ServerApp.ProxyHandler {
+    if (route.page != null and (route.route == null or core_handler.pageAnswers(route, request))) return route.page_proxies;
     if (route.route != null) return route.route_proxies;
     return route.proxies;
 }
@@ -500,7 +500,7 @@ pub const HandleResult = struct {
 
 pub fn handle(comptime options: core_handler.Options, opts: HandleOptions) !HandleResult {
     const matched_route = findRoute(opts.pathname, .{ .match = .exact });
-    const proxies = if (matched_route) |route| routeProxies(route, opts.method) else notFoundProxies(opts.pathname);
+    const proxies = if (matched_route) |route| routeProxies(route, opts.request) else notFoundProxies(opts.pathname);
 
     // Fast path: no proxy wraps this request.
     if (proxies.len == 0) return .{ .outcome = try dispatch(options, opts, matched_route, null) };

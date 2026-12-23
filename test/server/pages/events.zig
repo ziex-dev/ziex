@@ -157,6 +157,23 @@ pub fn onLabel(e: *zx.server.Event, _: *zx.State(i32), text: *zx.State([]const u
     text.set(e.value() orelse "");
 }
 
+// Answers with what only the request knows.
+pub fn onVisitor(e: *zx.server.Event, text: *zx.State([]const u8)) void {
+    text.set(e.request.cookies.get("visitor") orelse "nobody");
+    e.response.headers.set("X-Path", e.request.pathname);
+}
+
+pub fn onVisitorKey(e: zx.server.Event.Keyboard, text: *zx.State([]const u8)) void {
+    text.set(e.request.cookies.get("visitor") orelse "nobody");
+}
+
+// Sets a state without being sent its value; "none" leaves it alone.
+pub fn onSetter(e: *zx.server.Event, count: u32, text: zx.State([]const u8).Setter, total: *zx.State(u32)) void {
+    const value = e.value() orelse "";
+    if (!std.mem.eql(u8, value, "none")) text.set(value);
+    total.set(count + 1);
+}
+
 pub const options: zx.Page.Options = .{
     .methods = &.{ .GET, .POST },
 };

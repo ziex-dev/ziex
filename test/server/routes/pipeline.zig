@@ -41,6 +41,44 @@ pub const referrer = struct {
     }
 };
 
+// /nav/*: one layout whose links follow the page, `Docs` for the section and the rest for the page.
+pub const nav = struct {
+    pub const options: zx.Layout.Options = .{ .navigation = .segment };
+
+    pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
+        var _zx = zx.x.allocInit(ctx.arena, .{ .src = @src() });
+        const path = ctx.request.pathname;
+        return _zx.ele(.html, .{ .allocator = ctx.arena, .children = _zx.chs(.{
+            _zx.ele(.head, .{ .children = _zx.chs(.{_zx.ele(.title, .{ .children = _zx.chs(.{_zx.txt("Nav")}) })}) }),
+            _zx.ele(.body, .{ .children = _zx.chs(.{
+                _zx.cmp(Link, .{ .src = @src() }, .{ .name = "Link" }, .{ .href = "/nav/a", .current = "true" }),
+                _zx.cmp(Link, .{ .src = @src() }, .{ .name = "Link" }, .{ .href = "/nav/a", .current = pageIf(path, "/nav/a") }),
+                _zx.cmp(Link, .{ .src = @src() }, .{ .name = "Link" }, .{ .href = "/nav/b", .current = pageIf(path, "/nav/b") }),
+                children,
+            }) }),
+        }) });
+    }
+
+    fn Link(allocator: zx.Allocator, props: struct { href: []const u8, current: ?[]const u8 }) zx.Component {
+        var _zx = zx.x.allocInit(allocator, .{ .src = @src() });
+        return _zx.ele(.a, .{ .allocator = allocator, .attributes = _zx.attrs(.{
+            _zx.attr(@src(), "href", props.href),
+            _zx.attr(@src(), "aria-current", props.current),
+        }) });
+    }
+
+    fn pageIf(path: []const u8, href: []const u8) ?[]const u8 {
+        return if (std.mem.eql(u8, path, href)) "page" else null;
+    }
+};
+
+pub const nav_page = struct {
+    pub fn Page(ctx: zx.Page) zx.Component {
+        var _zx = zx.x.allocInit(ctx.arena, .{ .src = @src() });
+        return _zx.cmp(nav.Link, .{ .src = @src() }, .{ .name = "Link" }, .{ .href = "/in-page", .current = "page" });
+    }
+};
+
 pub const routed = struct {
     pub fn GET(route: zx.Route) void {
         route.response.text("route");

@@ -3,8 +3,13 @@ const Event = @This();
 const std = @import("std");
 const zx = @import("../../root.zig");
 
+const Request = @import("../core/http/Request.zig");
+const Response = @import("../core/http/Response.zig");
+
 const Allocator = zx.Allocator;
 
+request: Request = undefined,
+response: Response = undefined,
 allocator: Allocator = undefined,
 arena: Allocator = undefined,
 io: std.Io = undefined,
@@ -33,6 +38,8 @@ pub fn format(self: Event, w: *std.Io.Writer) std.Io.Writer.Error!void {
 /// `T` takes the fields `zx.client.Event.as` can read, as the `zx.event` structs have them.
 pub fn Of(comptime T: type) type {
     return struct {
+        request: Request = undefined,
+        response: Response = undefined,
         allocator: Allocator = undefined,
         arena: Allocator = undefined,
         io: std.Io = undefined,
