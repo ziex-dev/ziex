@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { csrBenchPath } from '../../helpers/env';
+import { waitForIslands } from '../../helpers/islands';
 import {
   type BenchResult,
   type Framework,
@@ -204,6 +205,7 @@ async function openBench(page: Page, path: string): Promise<void> {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: /Client-Side keyed/i })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('#runlots')).toBeVisible();
+  await waitForIslands(page);
   await settle(page);
 }
 
