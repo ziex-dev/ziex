@@ -54,10 +54,10 @@ pub const features = [_]Feature{
 };
 
 const benchmark_cwv_rows = [_]BenchmarkRow{
-    .{ .label = "Ziex", .value = 98, .display = "98%", .url = "" },
-    .{ .label = "Next.js", .value = 44, .display = "44%", .url = "https://nextjs.org" },
-    .{ .label = "Nuxt", .value = 42, .display = "42%", .url = "https://nuxt.com" },
-    .{ .label = "Leptos", .value = 27, .display = "27%", .url = "https://leptos.dev" },
+    .{ .label = "Ziex", .value = 98, .display = "98%", .framework = .{ .url = "" } },
+    .{ .label = "Next.js", .value = 44, .display = "44%", .framework = .{ .url = "https://nextjs.org" } },
+    .{ .label = "Nuxt", .value = 42, .display = "42%", .framework = .{ .url = "https://nuxt.com" } },
+    .{ .label = "Leptos", .value = 27, .display = "27%", .framework = .{ .url = "https://leptos.dev" } },
 };
 
 const bench_data = @import("bench.zon");
@@ -66,13 +66,21 @@ const bench_run = bench_data.run;
 const bench_results = bench_data.results;
 const bench_len = @typeInfo(@TypeOf(bench_results)).@"struct".field_types.len;
 
-fn getFrameworkUrl(comptime id: []const u8) []const u8 {
-    if (std.mem.eql(u8, id, "jetzig")) return "https://jetzig.dev";
-    if (std.mem.eql(u8, id, "leptos")) return "https://leptos.dev";
-    if (std.mem.eql(u8, id, "solidjs")) return "https://start.solidjs.com";
-    if (std.mem.eql(u8, id, "dioxus")) return "https://dioxuslabs.com";
-    if (std.mem.eql(u8, id, "nextjs")) return "https://nextjs.org";
-    return "";
+const Framework = struct {
+    url: []const u8 = "",
+    icon_fn: ?*const fn (allocator: zx.Allocator) zx.Component = null,
+    color: []const u8 = "",
+};
+
+fn framework(comptime id: []const u8) Framework {
+    const known = .{
+        .jetzig = Framework{ .url = "https://jetzig.dev", .icon_fn = &icons.JetzigLogo, .color = "#f7941d" },
+        .leptos = Framework{ .url = "https://leptos.dev", .icon_fn = &icons.LeptosLogo, .color = "#ef3939" },
+        .solidjs = Framework{ .url = "https://start.solidjs.com", .icon_fn = &icons.SolidLogo, .color = "#76b3e1" },
+        .dioxus = Framework{ .url = "https://dioxuslabs.com", .icon_fn = &icons.DioxusLogo, .color = "#00a8d6" },
+        .nextjs = Framework{ .url = "https://nextjs.org", .icon_fn = &icons.NextLogo, .color = "#ffffff" },
+    };
+    return if (@hasField(@TypeOf(known), id)) @field(known, id) else .{};
 }
 
 fn sortRows(rows: []BenchmarkRow, comptime lower_is_better: bool) void {
@@ -83,184 +91,112 @@ fn sortRows(rows: []BenchmarkRow, comptime lower_is_better: bool) void {
     }.lessThan);
 }
 
-fn buildSsrRows() [bench_len]BenchmarkRow {
-    @setEvalBranchQuota(10000);
+const RowMetric = struct {
+    label: []const u8,
+    field: []const u8,
+    format: fn (f64) []const u8,
+};
+
+/// One row per framework, best first. `primary` is the charted value, `details` the rest of the tooltip.
+fn buildRows(comptime primary: RowMetric, comptime display: fn (f64) []const u8, comptime lower_is_better: bool, comptime details: []const RowMetric) [bench_len]BenchmarkRow {
+    @setEvalBranchQuota(100000);
     var rows: [bench_len]BenchmarkRow = undefined;
-    const field_names = @typeInfo(@TypeOf(bench_results)).@"struct".field_names;
-    inline for (field_names, 0..) |field_name, i| {
+    for (@typeInfo(@TypeOf(bench_results)).@"struct".field_names, 0..) |field_name, i| {
         const d = @field(bench_results, field_name);
+        var metrics: [details.len + 1]TooltipMetric = undefined;
+        for ([_]RowMetric{primary} ++ details, 0..) |metric, m| {
+            metrics[m] = .{ .label = metric.label, .value = metric.format(@field(d, metric.field)) };
+        }
+        const tooltip_metrics = metrics;
+        const value: f64 = @field(d, primary.field);
         rows[i] = .{
             .label = d.label,
-            .value = d.requests_per_sec,
-            .display = util.formatLargeNumber(d.requests_per_sec),
-            .url = getFrameworkUrl(d.id),
-            .tooltip_metrics = &[_]TooltipMetric{
-                .{ .label = "Framework", .value = d.label },
-                .{ .label = "Requests/sec", .value = util.formatRequests(d.requests_per_sec) },
-                .{ .label = "P50 Latency", .value = util.formatLatency(d.p50_latency_ms) },
-                .{ .label = "P99 Latency", .value = util.formatLatency(d.p99_latency_ms) },
-            },
+            .value = value,
+            .display = display(value),
+            .framework = framework(d.id),
+            .tooltip_metrics = &tooltip_metrics,
         };
     }
-    sortRows(&rows, false);
+    sortRows(&rows, lower_is_better);
+    const best = rows[0].value;
+    const sorted = rows;
+    for (&rows, 0..) |*row, i| {
+        row.ratio = util.formatRatio(row.value / best);
+        var versus: [bench_len - 1]Versus = undefined;
+        var n: usize = 0;
+        for (sorted, 0..) |other, j| {
+            if (i == j) continue;
+            const gain = if (lower_is_better) other.value / row.value else row.value / other.value;
+            versus[n] = .init(other.label, other.framework, gain);
+            n += 1;
+        }
+        const final = versus;
+        row.versus = &final;
+    }
     return rows;
 }
 
-fn buildMemoryRows() [bench_len]BenchmarkRow {
-    @setEvalBranchQuota(10000);
-    var rows: [bench_len]BenchmarkRow = undefined;
-    const field_names = @typeInfo(@TypeOf(bench_results)).@"struct".field_names;
-    inline for (field_names, 0..) |field_name, i| {
-        const d = @field(bench_results, field_name);
-        rows[i] = .{
-            .label = d.label,
-            .value = d.peak_memory_mb,
-            .display = util.formatMemory(d.peak_memory_mb),
-            .url = getFrameworkUrl(d.id),
-            .tooltip_metrics = &[_]TooltipMetric{
-                .{ .label = "Framework", .value = d.label },
-                .{ .label = "Idle Memory", .value = util.formatMemory(d.idle_memory_mb) },
-                .{ .label = "Peak Memory", .value = util.formatMemory(d.peak_memory_mb) },
-            },
-        };
-    }
-    sortRows(&rows, true);
-    return rows;
-}
+const m_rps: RowMetric = .{ .label = "Requests/sec", .field = "requests_per_sec", .format = util.formatRequests };
+const m_spread: RowMetric = .{ .label = "Spread between runs", .field = "rps_spread_pct", .format = util.formatSpread };
+const m_response: RowMetric = .{ .label = "Response size", .field = "response_bytes", .format = util.formatBytes };
+const m_p50: RowMetric = .{ .label = "P50 latency", .field = "p50_latency_ms", .format = util.formatLatency };
+const m_p99: RowMetric = .{ .label = "P99 latency", .field = "p99_latency_ms", .format = util.formatLatency };
+const m_cpu_req: RowMetric = .{ .label = "CPU per request", .field = "cpu_us_per_req", .format = util.formatMicros };
+const m_cpu_avg: RowMetric = .{ .label = "CPU used of 2 cores", .field = "cpu_avg_pct", .format = util.formatCpuPeak };
+const m_syscalls: RowMetric = .{ .label = "Syscalls per request", .field = "syscalls_per_req", .format = util.formatCount };
+const m_idle: RowMetric = .{ .label = "Idle memory", .field = "idle_memory_mb", .format = util.formatMemory };
+const m_peak: RowMetric = .{ .label = "Peak memory", .field = "peak_memory_mb", .format = util.formatMemory };
+const m_cold: RowMetric = .{ .label = "Cold start", .field = "cold_start_ms", .format = util.formatColdStart };
+const m_image: RowMetric = .{ .label = "Image size", .field = "image_mb", .format = util.formatImageSize };
+const m_binary: RowMetric = .{ .label = "Binary size", .field = "binary_mb", .format = util.formatBinarySize };
 
-fn buildBuildTimeRows() [bench_len]BenchmarkRow {
-    @setEvalBranchQuota(10000);
-    var rows: [bench_len]BenchmarkRow = undefined;
-    const field_names = @typeInfo(@TypeOf(bench_results)).@"struct".field_names;
-    inline for (field_names, 0..) |field_name, i| {
-        const d = @field(bench_results, field_name);
-        rows[i] = .{
-            .label = d.label,
-            .value = d.build_time_s,
-            .display = util.formatBuildTime(d.build_time_s),
-            .url = getFrameworkUrl(d.id),
-            .tooltip_metrics = &[_]TooltipMetric{
-                .{ .label = "Framework", .value = d.label },
-                .{ .label = "Build Time", .value = util.formatBuildTime(d.build_time_s) },
-            },
-        };
-    }
-    sortRows(&rows, true);
-    return rows;
-}
-
-fn buildColdStartRows() [bench_len]BenchmarkRow {
-    @setEvalBranchQuota(10000);
-    var rows: [bench_len]BenchmarkRow = undefined;
-    const field_names = @typeInfo(@TypeOf(bench_results)).@"struct".field_names;
-    inline for (field_names, 0..) |field_name, i| {
-        const d = @field(bench_results, field_name);
-        rows[i] = .{
-            .label = d.label,
-            .value = d.cold_start_ms,
-            .display = util.formatColdStart(d.cold_start_ms),
-            .url = getFrameworkUrl(d.id),
-            .tooltip_metrics = &[_]TooltipMetric{
-                .{ .label = "Framework", .value = d.label },
-                .{ .label = "Cold Start", .value = util.formatColdStart(d.cold_start_ms) },
-                .{ .label = "Image Size", .value = util.formatImageSize(d.image_mb) },
-            },
-        };
-    }
-    sortRows(&rows, true);
-    return rows;
-}
-
-fn buildImageSizeRows() [bench_len]BenchmarkRow {
-    @setEvalBranchQuota(10000);
-    var rows: [bench_len]BenchmarkRow = undefined;
-    const field_names = @typeInfo(@TypeOf(bench_results)).@"struct".field_names;
-    inline for (field_names, 0..) |field_name, i| {
-        const d = @field(bench_results, field_name);
-        rows[i] = .{
-            .label = d.label,
-            .value = d.image_mb,
-            .display = util.formatImageSize(d.image_mb),
-            .url = getFrameworkUrl(d.id),
-            .tooltip_metrics = &[_]TooltipMetric{
-                .{ .label = "Framework", .value = d.label },
-                .{ .label = "Image Size", .value = util.formatImageSize(d.image_mb) },
-                .{ .label = "Binary Size", .value = util.formatBinarySize(d.binary_mb) },
-            },
-        };
-    }
-    sortRows(&rows, true);
-    return rows;
-}
-
-fn buildCpuUsageRows() [bench_len]BenchmarkRow {
-    @setEvalBranchQuota(10000);
-    var rows: [bench_len]BenchmarkRow = undefined;
-    const field_names = @typeInfo(@TypeOf(bench_results)).@"struct".field_names;
-    inline for (field_names, 0..) |field_name, i| {
-        const d = @field(bench_results, field_name);
-        rows[i] = .{
-            .label = d.label,
-            .value = d.cpu_avg_pct,
-            .display = util.formatCpuPeak(d.cpu_avg_pct),
-            .url = getFrameworkUrl(d.id),
-            .tooltip_metrics = &[_]TooltipMetric{
-                .{ .label = "Framework", .value = d.label },
-                .{ .label = "Avg CPU", .value = util.formatCpuPeak(d.cpu_avg_pct) },
-                .{ .label = "Peak CPU", .value = util.formatCpuPeak(d.cpu_peak_pct) },
-                .{ .label = "Requests/sec", .value = util.formatRequests(d.requests_per_sec) },
-            },
-        };
-    }
-    sortRows(&rows, true);
-    return rows;
-}
-
-const benchmark_ssr_rows = buildSsrRows();
-const benchmark_memory_rows = buildMemoryRows();
-const benchmark_build_time_rows = buildBuildTimeRows();
-const benchmark_cold_start_rows = buildColdStartRows();
-const benchmark_image_size_rows = buildImageSizeRows();
-const benchmark_cpu_usage_rows = buildCpuUsageRows();
+const benchmark_ssr_rows = buildRows(m_rps, util.formatLargeNumber, false, &.{ m_spread, m_response });
+const benchmark_latency_rows = buildRows(m_p99, util.formatLatency, true, &.{ m_p50, m_rps });
+const benchmark_efficiency_rows = buildRows(m_cpu_req, util.formatMicros, true, &.{ m_syscalls, m_cpu_avg });
+const benchmark_memory_rows = buildRows(m_peak, util.formatMemory, true, &.{m_idle});
+const benchmark_cold_start_rows = buildRows(m_cold, util.formatColdStart, true, &.{m_image});
+const benchmark_image_size_rows = buildRows(m_image, util.formatImageSize, true, &.{m_binary});
 
 pub const benchmark_tabs = [_]BenchmarkTab{
     // .{
     //     .id = "bench-tab-cwv",
     //     .label = "Core Web Vitals",
-    //     .metric = "% of real-world sites with good Core Web Vitals",
-    //     .footnote = "Full report. Benchmarked against Next.js and Leptos using real-world Core Web Vitals.",
+    //     .unit = "% of real-world sites with good Core Web Vitals",
+    //     .detail = "Full report. Benchmarked against Next.js and Leptos using real-world Core Web Vitals.",
     //     .rows = benchmark_cwv_rows[0..],
     //     .checked = true,
     // },
     .{
         .id = "bench-tab-ssr",
-        .label = "SSR",
-        .metric = "Requests per second (higher is better)",
-        .footnote = std.fmt.comptimePrint(
-            "Dockerized SSR endpoint under load from {d} concurrent connections for {d} seconds, median of {d} runs.",
-            .{
-                benchfig.concurrency,
-                benchfig.duration_s,
-                benchfig.runs,
-            },
-        ),
+        .label = "Throughput",
+        .unit = "req/s",
+        .detail = "Server-rendered pages per second",
         .rows = benchmark_ssr_rows[0..],
         .checked = true,
     },
     .{
+        .id = "bench-tab-latency",
+        .label = "Latency",
+        .unit = "p99",
+        .detail = "99% of responses were at least this fast at full load",
+        .rows = benchmark_latency_rows[0..],
+        .checked = false,
+        .lower_is_better = true,
+    },
+    .{
         .id = "bench-tab-cpu",
-        .label = "CPU",
-        .metric = "Average CPU usage during load (lower is better)",
-        .footnote = "Average CPU utilization during the load test via cgroup cpu.stat. Hover for peak CPU.",
-        .rows = benchmark_cpu_usage_rows[0..],
+        .label = "Efficiency",
+        .unit = "CPU / req",
+        .detail = "CPU time spent on each request, across all threads",
+        .rows = benchmark_efficiency_rows[0..],
         .checked = false,
         .lower_is_better = true,
     },
     .{
         .id = "bench-tab-memory",
         .label = "Memory",
-        .metric = "Peak memory under load (lower is better)",
-        .footnote = "Peak container RSS during load test. Lower is better. Hover for idle memory.",
+        .unit = "peak RSS",
+        .detail = "Highest resident memory of the server under load",
         .rows = benchmark_memory_rows[0..],
         .checked = false,
         .lower_is_better = true,
@@ -268,28 +204,31 @@ pub const benchmark_tabs = [_]BenchmarkTab{
     .{
         .id = "bench-tab-cold-start",
         .label = "Cold Start",
-        .metric = "Cold start time in milliseconds (lower is better)",
-        .footnote = "Time for the container to start and become ready to serve requests. Lower is better.",
+        .unit = "first response",
+        .detail = "From starting the container to its first rendered page",
         .rows = benchmark_cold_start_rows[0..],
         .checked = false,
         .lower_is_better = true,
+        .under_load = false,
     },
     .{
         .id = "bench-tab-image-size",
         .label = "Size",
-        .metric = "Docker image size (lower is better)",
-        .footnote = "Size of the final Docker image. Smaller images are faster to deploy and use less storage.",
+        .unit = "compressed",
+        .detail = "Docker image, including its Debian or Bun base image",
         .rows = benchmark_image_size_rows[0..],
         .checked = false,
         .lower_is_better = true,
+        .under_load = false,
+        .repeated = false,
     },
     // TODO: currently it is hard to auto calc build time from inside docker build
     // .{
     //     .id = "bench-tab-build",
     //     .label = "Build Time",
-    //     .metric = "Docker image build time in seconds (lower is better)",
-    //     .footnote = "Time to build each framework's Docker image from scratch on the host machine. Lower is better.",
-    //     .rows = benchmark_build_time_rows[0..],
+    //     .unit = "Docker image build time in seconds (lower is better)",
+    //     .detail = "Time to build each framework's Docker image from scratch on the host machine. Lower is better.",
+    //     .rows = buildRows(build_time_s)[0..],
     //     .checked = false,
     //     .lower_is_better = true,
     // },
@@ -394,7 +333,7 @@ pub fn Page(page: zx.Page) zx.Component {
                             </div>
                         </div>
                     </section>
-                    <BenchmarksSection eyebrow="Benchmarks" title="Measured against the frameworks you know." subtitle=`Each framework runs in a Docker container limited to 2 CPU cores and 2 GB RAM. <a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>View methodology</a>` tabs={benchmark_tabs[0..]} run_url={bench_run.url} run_date={bench_run.date} />
+                    <BenchmarksSection eyebrow="Benchmarks" title="Measured against the frameworks you know." subtitle=`Each framework runs in a Docker container limited to 2 CPU cores and 2 GB RAM. <a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>View methodology</a>` tabs={benchmark_tabs[0..]} run_url={bench_run.url} run_date={bench_run.date} run_cpu={bench_run.cpu} />
                     <section class="feature-examples">
                         <div class="feature-examples-header section-head">
                             <span class="section-eyebrow">Code examples</span>
@@ -507,7 +446,7 @@ pub fn Page(page: zx.Page) zx.Component {
                         </div>
                     </div>
                 </section>
-                <BenchmarksSection eyebrow="" title="Performance" subtitle=`<a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>View benchmark →</a> <br/> Each framework runs in a Docker container limited to 2 CPU cores and 2 GB RAM.` tabs={benchmark_tabs[0..]} run_url={bench_run.url} run_date={bench_run.date} />
+                <BenchmarksSection eyebrow="" title="Performance" subtitle=`<a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>View benchmark →</a> <br/> Each framework runs in a Docker container limited to 2 CPU cores and 2 GB RAM.` tabs={benchmark_tabs[0..]} run_url={bench_run.url} run_date={bench_run.date} run_cpu={bench_run.cpu} />
                 <section class="feature-examples">
                     <div class="feature-examples-header">
                         <h2 class="section-title">Code Examples</h2>
@@ -718,27 +657,50 @@ const TooltipMetric = struct {
     value: []const u8,
 };
 
+/// How the current framework compares to another one.
+const Versus = struct {
+    label: []const u8,
+    framework: Framework,
+    text: []const u8,
+    /// Spoken form of `text`, whose better/worse is only a color and an arrow.
+    spoken: []const u8,
+    result: []const u8,
+
+    fn init(label: []const u8, other: Framework, gain: f64) Versus {
+        const factor = @max(gain, 1 / gain);
+        if (factor < 1.05) return .{ .label = label, .framework = other, .text = "≈ 1×", .spoken = "about the same", .result = "same" };
+        const ratio = util.formatRatio(factor);
+        if (gain > 1) return .{ .label = label, .framework = other, .text = "▲ " ++ ratio, .spoken = ratio ++ " better", .result = "better" };
+        return .{ .label = label, .framework = other, .text = "▼ " ++ ratio, .spoken = ratio ++ " worse", .result = "worse" };
+    }
+};
+
 const BenchmarkRow = struct {
     label: []const u8,
     value: f64,
     display: []const u8,
-    url: []const u8,
+    ratio: []const u8 = "",
+    versus: []const Versus = &.{},
+    framework: Framework = .{},
     tooltip_metrics: []const TooltipMetric = &[_]TooltipMetric{},
 };
 
 const BenchmarkRowViewProps = struct {
     row: BenchmarkRow,
     normalized_value: f64,
+    finder: bool = false,
 };
 
 const BenchmarkTab = struct {
     id: []const u8,
     label: []const u8,
-    metric: []const u8,
-    footnote: []const u8,
+    unit: []const u8,
+    detail: []const u8,
     rows: []const BenchmarkRow,
     checked: bool,
     lower_is_better: bool = false,
+    under_load: bool = true,
+    repeated: bool = true,
 };
 
 const BenchmarksSectionProps = struct {
@@ -748,6 +710,7 @@ const BenchmarksSectionProps = struct {
     tabs: []const BenchmarkTab,
     run_url: []const u8 = "",
     run_date: []const u8 = "",
+    run_cpu: []const u8 = "",
 };
 
 fn buildBenchTabStyles(allocator: zx.Allocator, container_id: []const u8, tabs: []const BenchmarkTab) []const u8 {
@@ -778,19 +741,47 @@ fn buildBenchTabStyles(allocator: zx.Allocator, container_id: []const u8, tabs: 
 const active_tab_redesign = "\"] { color: #ffffff; background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.12); box-shadow: none; }\n";
 const active_tab_classic = "\"] { color: #0c0f14; background: #4ade80; border-color: transparent; box-shadow: 0 8px 20px rgba(74, 222, 128, 0.25); }\n";
 
+fn FrameworkLogo(allocator: zx.Allocator, props: struct { framework: Framework }) zx.Component {
+    const icon_fn = props.framework.icon_fn orelse
+        return (<img @{allocator} class="bench-logo" src="/favicon.svg" alt="" width="16" height="15" />);
+    return (
+        <span @{allocator} class="bench-logo" style={allocator.print("--brand: {s};", .{props.framework.color}) catch unreachable} aria-hidden="true">{icon_fn(allocator)}</span>
+    );
+}
+
 fn BenchmarkRowView(allocator: zx.Allocator, props: BenchmarkRowViewProps) zx.Component {
     const style_value = allocator.print("--value: {d:.3};", .{props.normalized_value}) catch unreachable;
     return (
-        <div @{allocator} class="bench-row" style={style_value} data-self={if (props.row.url.len == 0) "true" else "false"}>
+        <div @{allocator} class="bench-row" tabindex="0" style={style_value} data-self={if (props.row.framework.url.len == 0) "true" else "false"}>
             <div class="bench-label">
-                {if (props.row.url.len > 0) (
-                    <a href={props.row.url} target="_blank" rel="noopener noreferrer" class="bench-label-link">{props.row.label}</a>
+                <FrameworkLogo framework={props.row.framework} />
+                {if (props.row.framework.url.len > 0) (
+                    <a href={props.row.framework.url} target="_blank" rel="noopener noreferrer" class="bench-label-link">{props.row.label}</a>
                 ) else (
                     <span>{props.row.label}</span>
                 )}
             </div>
-            <div class="bench-bar"><span class="bench-bar-fill"></span></div>
+            <div class="bench-bar">
+                <span class="bench-bar-fill"></span>
+                {if (props.finder) (<BarFinder />)}
+            </div>
             <div class="bench-value">{props.row.display}</div>
+            <div class="bench-ratio" tabindex="0">
+                {props.row.ratio}
+                <div class="bench-tooltip bench-tooltip--versus">
+                    <div class="bench-versus-head">
+                        <FrameworkLogo framework={props.row.framework} />
+                        <strong>{props.row.label}</strong>
+                        <span>compared to</span>
+                    </div>
+                    {for (props.row.versus) |versus| (
+                        <div class="bench-tooltip-row">
+                            <span class="bench-tooltip-label"><FrameworkLogo framework={versus.framework} />{versus.label}</span>
+                            <span class="bench-tooltip-value" data-result={versus.result} role="img" aria-label={versus.spoken}>{versus.text}</span>
+                        </div>
+                    )}
+                </div>
+            </div>
             <div class="bench-tooltip">
                 {for (props.row.tooltip_metrics) |metric| (
                     <div class="bench-tooltip-row">
@@ -802,6 +793,42 @@ fn BenchmarkRowView(allocator: zx.Allocator, props: BenchmarkRowViewProps) zx.Co
         </div>
     );
 }
+
+/// Ziguana searching the slowest framework's track for its bar.
+fn BarFinder(allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class="bench-finder" aria-hidden="true">
+            <div class="bench-finder-body">
+                <div class="bench-finder-gait">
+                    <img class="bench-finder-mascot" src={asset.url("/assets/mascot.svg")} alt="" width="44" height="38" loading="lazy" />
+                    <span class="bench-finder-lens"></span>
+                </div>
+            </div>
+            <span class="bench-finder-says bench-finder-says--lost">where did it go?</span>
+            <span class="bench-finder-says bench-finder-says--found">found it!</span>
+            <span class="bench-finder-says bench-finder-says--busy">shh, counting pixels</span>
+        </div>
+    );
+}
+
+const BenchFactProps = struct {
+    icon_fn: *const fn (allocator: zx.Allocator) zx.Component,
+    text: []const u8,
+    tip: []const u8,
+};
+
+fn BenchFact(allocator: zx.Allocator, props: BenchFactProps) zx.Component {
+    return (
+        <span @{allocator} class="bench-fact" tabindex="0" role="note" aria-label={props.tip} data-tooltip={props.tip}>
+            {props.icon_fn(allocator)}
+            <span>{props.text}</span>
+        </span>
+    );
+}
+
+const tip_connections = std.fmt.comptimePrint("{d} concurrent connections", .{benchfig.concurrency});
+const tip_duration = std.fmt.comptimePrint("{d} seconds of load per run, after a {d} second warm-up", .{ benchfig.duration_s, benchfig.warmup_s });
+const tip_runs = std.fmt.comptimePrint("Median of {d} runs", .{benchfig.runs});
 
 fn normalizeValue(value: f64, rows: []const BenchmarkRow) f64 {
     if (rows.len == 0) return 0;
@@ -815,21 +842,37 @@ fn normalizeValue(value: f64, rows: []const BenchmarkRow) f64 {
     return value / max_value;
 }
 
-fn BenchmarksPanel(allocator: zx.Allocator, tab: BenchmarkTab, run_url: []const u8, run_date: []const u8) zx.Component {
-    const panel_id = allocator.print("panel-{s}", .{tab.id}) catch unreachable;
-    const tab_id = allocator.print("tab-{s}", .{tab.id}) catch unreachable;
+const BenchmarksPanelProps = struct {
+    tab: BenchmarkTab,
+    run_url: []const u8,
+    run_date: []const u8,
+    run_cpu: []const u8,
+};
+
+fn BenchmarksPanel(allocator: zx.Allocator, props: BenchmarksPanelProps) zx.Component {
+    const tab = props.tab;
+    const direction_tip = allocator.print("{s}. {s} is better.", .{ tab.detail, if (tab.lower_is_better) "Lower" else "Higher" }) catch unreachable;
     return (
-        <div @{allocator} class="benchmarks-panel" data-tab={tab.id} data-lower-is-better={if (tab.lower_is_better) "true" else "false"} role="tabpanel" id={panel_id} aria-labelledby={tab_id}>
-            // <div class="benchmarks-metric">{tab.metric}</div>
+        <div @{allocator} class="benchmarks-panel" data-tab={tab.id} data-lower-is-better={if (tab.lower_is_better) "true" else "false"}>
             <div class="benchmarks-chart">
-                {for (tab.rows) |row| (
-                    <BenchmarkRowView row={row} normalized_value={normalizeValue(row.value, tab.rows)} />
+                {for (tab.rows, 0..) |row, i| (
+                    <BenchmarkRowView row={row} normalized_value={normalizeValue(row.value, tab.rows)} finder={!tab.lower_is_better and i + 1 == tab.rows.len} />
                 )}
             </div>
             <div class="benchmarks-footnote">
-                <span>{tab.footnote}</span>
-                {if (run_url.len > 0) (
-                    <a href={run_url} target="_blank" rel="noopener noreferrer" class="benchmarks-run-link" data-tooltip={allocator.print("Last benchmarked on {s}", .{run_date}) catch unreachable}>View CI run</a>
+                <div class="bench-facts">
+                    <BenchFact icon_fn={if (tab.lower_is_better) &icons.ArrowDownIcon else &icons.ArrowUpIcon} text={tab.unit} tip={direction_tip} />
+                    {if (tab.under_load) (<BenchFact icon_fn={icons.Layers} text="50" tip="50 components rendered per page" />)}
+                    {if (tab.under_load) (<BenchFact icon_fn={icons.PlugIcon} text={std.fmt.comptimePrint("{d}", .{benchfig.concurrency})} tip={tip_connections} />)}
+                    {if (tab.under_load) (<BenchFact icon_fn={icons.ClockIcon} text={std.fmt.comptimePrint("{d}s", .{benchfig.duration_s})} tip={tip_duration} />)}
+                    {if (tab.repeated) (<BenchFact icon_fn={icons.RepeatIcon} text={std.fmt.comptimePrint("×{d}", .{benchfig.runs})} tip={tip_runs} />)}
+                </div>
+                {if (props.run_url.len > 0) (
+                    <div class="bench-facts bench-facts--run">
+                        {if (props.run_cpu.len > 0) (<BenchFact icon_fn={icons.CpuIcon} text={props.run_cpu} tip="CPU of the GitHub Actions runner" />)}
+                        <BenchFact icon_fn={icons.CalendarIcon} text={props.run_date} tip="Date of the last benchmark" />
+                        <a href={props.run_url} target="_blank" rel="noopener noreferrer" class="benchmarks-run-link">View CI run</a>
+                    </div>
                 )}
             </div>
         </div>
@@ -847,20 +890,22 @@ pub fn BenchmarksSection(allocator: zx.Allocator, props: BenchmarksSectionProps)
             </div>
             <div id="benchmarks-tabs" class="benchmarks-card">
                 <style @escaping={.none}>{tab_styles}</style>
-                <div class="benchmarks-tabs" role="tablist" aria-label="Benchmark categories">
+                <div class="benchmarks-tabs" role="radiogroup" aria-label="Benchmark category">
                     {for (props.tabs) |tab| (
                         <>
                             {if (tab.checked) (
-                                <input type="radio" id={tab.id} name="bench-tabs" class="benchmarks-tab-radio" checked="true" aria-hidden="true" tabindex="-1" />
+                                <input type="radio" id={tab.id} name="bench-tabs" class="benchmarks-tab-radio" checked="true" />
                             ) else (
-                                <input type="radio" id={tab.id} name="bench-tabs" class="benchmarks-tab-radio" aria-hidden="true" tabindex="-1" />
+                                <input type="radio" id={tab.id} name="bench-tabs" class="benchmarks-tab-radio" />
                             )}
-                            <label for={tab.id} class="benchmarks-tab-label" role="tab" id={allocator.print("tab-{s}", .{tab.id}) catch unreachable} aria-selected={if (tab.checked) "true" else "false"} aria-controls={allocator.print("panel-{s}", .{tab.id}) catch unreachable} tabindex={if (tab.checked) "0" else "-1"}>{tab.label}</label>
+                            <label for={tab.id} class="benchmarks-tab-label">{tab.label}</label>
                         </>
                     )}
                 </div>
                 <div class="benchmarks-panels">
-                    {for (props.tabs) |tab| (BenchmarksPanel(allocator, tab, props.run_url, props.run_date))}
+                    {for (props.tabs) |tab| (
+                        <BenchmarksPanel tab={tab} run_url={props.run_url} run_date={props.run_date} run_cpu={props.run_cpu} />
+                    )}
                 </div>
             </div>
         </section>

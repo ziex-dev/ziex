@@ -37,10 +37,10 @@ const bench_len = @typeInfo(@TypeOf(bench.results)).@"struct".field_types.len;
 fn formatLargeNumber(n: f64) []const u8 {
     if (n >= 1000) {
         const k = n / 1000;
-        if (k >= 10) return std.fmt.comptimePrint("{d}k", .{@as(u32, @intFromFloat(k))});
+        if (k >= 10) return std.fmt.comptimePrint("{d:.0}k", .{k});
         return std.fmt.comptimePrint("{d:.1}k", .{k});
     }
-    return std.fmt.comptimePrint("{d}", .{@as(u32, @intFromFloat(n))});
+    return std.fmt.comptimePrint("{d:.0}", .{n});
 }
 
 pub const routing = [_]RoutingScene{

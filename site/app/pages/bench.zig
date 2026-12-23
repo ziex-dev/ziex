@@ -44,7 +44,7 @@ pub fn main(init: std.process.Init) !void {
                 .date = "",
                 .commit = "",
             };
-            break :zon try csvToZon(arena, csv, run_info);
+            break :zon try csvToZon(arena, csv, run_info, "");
         }
 
         const run_info = if (first_arg) |id|
@@ -54,7 +54,7 @@ pub fn main(init: std.process.Init) !void {
         std.log.info("benchmark run: {s} ({s})", .{ run_info.url, run_info.date });
 
         const csv = try downloadResults(arena, io, run_info);
-        break :zon try csvToZon(arena, csv, run_info);
+        break :zon try csvToZon(arena, csv, run_info, try cpuModel(arena, io, run_info.id));
     };
 
     std.Io.Dir.cwd().writeFile(io, .{ .sub_path = zon_path, .data = zon }) catch |err| {
@@ -166,11 +166,26 @@ fn getLabel(id: []const u8) []const u8 {
     return id;
 }
 
+/// CPU model from the environment.txt next to result.csv, "" if there is none.
+fn cpuModel(arena: std.mem.Allocator, io: std.Io, run_id: []const u8) ![]const u8 {
+    const path = try arena.print("/tmp/ziex-bench-results-{s}/environment.txt", .{run_id});
+    const env = std.Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(1 << 20)) catch return "";
+    var lines = std.mem.tokenizeScalar(u8, env, '\n');
+    while (lines.next()) |line| {
+        const prefix = "Model name:";
+        if (!std.mem.startsWith(u8, line, prefix)) continue;
+        const model = std.mem.trim(u8, line[prefix.len..], " \r");
+        // "AMD EPYC 9V74 80-Core Processor": the host's core count, not the runner's
+        const suffix = "-Core Processor";
+        if (!std.mem.endsWith(u8, model, suffix)) return model;
+        const end = std.mem.lastIndexOfScalar(u8, model[0 .. model.len - suffix.len], ' ') orelse return model;
+        return model[0..end];
+    }
+    return "";
+}
+
 /// Converts the result.csv contents into the bench.zon structure.
-///
-/// CSV columns: framework,idle_mb,peak_mb,build_time_s,image_mb,binary_mb,
-///              cold_start_ms,cpu_avg_pct,cpu_peak_pct,rps,p50_ms,p99_ms
-fn csvToZon(arena: std.mem.Allocator, csv: []const u8, run_info: RunInfo) ![]u8 {
+fn csvToZon(arena: std.mem.Allocator, csv: []const u8, run_info: RunInfo, cpu: []const u8) ![]u8 {
     var out: std.Io.Writer.Allocating = .init(arena);
     const w = &out.writer;
 
@@ -181,32 +196,49 @@ fn csvToZon(arena: std.mem.Allocator, csv: []const u8, run_info: RunInfo) ![]u8 
         \\        .url = "{s}",
         \\        .date = "{s}",
         \\        .commit = "{s}",
+        \\        .cpu = "{s}",
         \\    }},
         \\    .results = .{{
         \\
-    , .{ run_info.url, run_info.date, run_info.commit });
+    , .{ run_info.url, run_info.date, run_info.commit, cpu });
 
-    const zon_fields = [_][]const u8{
-        "idle_memory_mb", "peak_memory_mb", "build_time_s",
-        "image_mb",       "binary_mb",      "cold_start_ms",
-        "cpu_avg_pct",    "cpu_peak_pct",   "requests_per_sec",
-        "p50_latency_ms", "p99_latency_ms",
+    // .{ zon field, csv column }
+    const fields = [_][2][]const u8{
+        .{ "idle_memory_mb", "idle_mb" },
+        .{ "peak_memory_mb", "peak_mb" },
+        .{ "build_time_s", "build_time_s" },
+        .{ "image_mb", "image_mb" },
+        .{ "binary_mb", "binary_mb" },
+        .{ "cold_start_ms", "cold_start_ms" },
+        .{ "cpu_avg_pct", "cpu_avg_pct" },
+        .{ "cpu_peak_pct", "cpu_peak_pct" },
+        .{ "requests_per_sec", "rps" },
+        .{ "p50_latency_ms", "p50_ms" },
+        .{ "p99_latency_ms", "p99_ms" },
+        .{ "cpu_us_per_req", "cpu_us_req" },
+        .{ "syscalls_per_req", "syscalls_req" },
+        .{ "rps_spread_pct", "rps_spread_pct" },
+        .{ "response_bytes", "resp_bytes" },
     };
 
-    var rows: usize = 0;
-    var lines = std.mem.tokenizeScalar(u8, csv, '\n');
-    _ = lines.next() orelse return error.EmptyCsv; // header
-    while (lines.next()) |raw_line| {
-        const line = std.mem.trim(u8, raw_line, " \r");
-        if (line.len == 0) continue;
+    var lines = std.mem.tokenizeAny(u8, csv, "\r\n");
+    const header = lines.next() orelse return error.EmptyCsv;
+    var columns: [fields.len]usize = undefined;
+    for (fields, &columns) |field, *column| {
+        column.* = columnIndex(header, field[1]) orelse {
+            std.log.err("result.csv has no '{s}' column, the run predates it", .{field[1]});
+            return error.MissingColumn;
+        };
+    }
 
-        var cols = std.mem.splitScalar(u8, line, ',');
-        const id = cols.next() orelse return error.MalformedCsv;
+    var rows: usize = 0;
+    while (lines.next()) |line| {
+        const id = cell(line, 0) orelse return error.MalformedCsv;
         try w.print("        .{{\n            .id = \"{s}\",\n            .label = \"{s}\",\n", .{ id, getLabel(id) });
-        for (zon_fields) |field| {
-            const value = cols.next() orelse return error.MalformedCsv;
+        for (fields, columns) |field, column| {
+            const value = cell(line, column) orelse return error.MalformedCsv;
             _ = std.fmt.parseFloat(f64, value) catch return error.MalformedCsv;
-            try w.print("            .{s} = {s},\n", .{ field, value });
+            try w.print("            .{s} = {s},\n", .{ field[0], value });
         }
         try w.writeAll("        },\n");
         rows += 1;
@@ -221,4 +253,19 @@ fn csvToZon(arena: std.mem.Allocator, csv: []const u8, run_info: RunInfo) ![]u8 
 
     std.log.info("parsed {d} framework results", .{rows});
     return out.written();
+}
+
+fn columnIndex(header: []const u8, name: []const u8) ?usize {
+    var cols = std.mem.splitScalar(u8, header, ',');
+    var i: usize = 0;
+    while (cols.next()) |col| : (i += 1) {
+        if (std.mem.eql(u8, col, name)) return i;
+    }
+    return null;
+}
+
+fn cell(line: []const u8, index: usize) ?[]const u8 {
+    var cols = std.mem.splitScalar(u8, line, ',');
+    for (0..index) |_| _ = cols.next() orelse return null;
+    return cols.next();
 }

@@ -466,12 +466,12 @@ pub fn formatLargeNumber(n: f64) []const u8 {
     if (n >= 1000) {
         const k = n / 1000;
         if (k >= 10) {
-            return std.fmt.comptimePrint("{d}k", .{@as(u32, @intFromFloat(k))});
+            return std.fmt.comptimePrint("{d:.0}k", .{k});
         } else {
             return std.fmt.comptimePrint("{d:.1}k", .{k});
         }
     }
-    return std.fmt.comptimePrint("{d}", .{@as(u32, @intFromFloat(n))});
+    return std.fmt.comptimePrint("{d:.0}", .{n});
 }
 
 pub fn formatMemory(mb: f64) []const u8 {
@@ -479,22 +479,39 @@ pub fn formatMemory(mb: f64) []const u8 {
 }
 
 pub fn formatRequests(n: f64) []const u8 {
-    const int_val = @as(u32, @intFromFloat(n));
-    if (int_val >= 10000) {
-        const thousands = int_val / 1000;
-        const remainder = int_val % 1000;
-        return std.fmt.comptimePrint("{d},{d:0>3}", .{ thousands, remainder });
-    }
+    const int_val = @as(u32, @intFromFloat(@round(n)));
     if (int_val >= 1000) {
-        const thousands = int_val / 1000;
-        const remainder = int_val % 1000;
-        return std.fmt.comptimePrint("{d},{d}", .{ thousands, remainder });
+        return std.fmt.comptimePrint("{d},{d:0>3}", .{ int_val / 1000, int_val % 1000 });
     }
     return std.fmt.comptimePrint("{d}", .{int_val});
 }
 
 pub fn formatLatency(ms: f64) []const u8 {
     return std.fmt.comptimePrint("{d:.2} ms", .{ms});
+}
+
+pub fn formatMicros(us: f64) []const u8 {
+    return formatRequests(us) ++ " µs";
+}
+
+pub fn formatCount(n: f64) []const u8 {
+    return std.fmt.comptimePrint("{d:.1}", .{n});
+}
+
+pub fn formatSpread(pct: f64) []const u8 {
+    return std.fmt.comptimePrint("{d:.1}%", .{pct});
+}
+
+pub fn formatBytes(bytes: f64) []const u8 {
+    return std.fmt.comptimePrint("{d:.1} KB", .{bytes / 1000});
+}
+
+/// A value relative to the best one: "1×", "0.68×", "1.5×", "41×".
+pub fn formatRatio(ratio: f64) []const u8 {
+    if (ratio == 1) return "1×";
+    if (ratio < 1) return std.fmt.comptimePrint("{d:.2}×", .{ratio});
+    if (ratio >= 10) return std.fmt.comptimePrint("{d:.0}×", .{ratio});
+    return std.fmt.comptimePrint("{d:.1}×", .{ratio});
 }
 
 pub fn formatBuildTime(s: f64) []const u8 {

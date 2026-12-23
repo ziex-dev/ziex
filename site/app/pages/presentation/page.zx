@@ -88,7 +88,7 @@ pub fn Page(page: zx.Page) zx.Component {
             <FeatureSlide n={9} id="tooling" />
 
             <Slide n={10} class="slide--flush">
-                <home.BenchmarksSection eyebrow="" title="Competitive performance and efficiency" subtitle=`<a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>Methodology →</a>` tabs={home.benchmark_tabs[0..]} run_url={bench.run.url} run_date={bench.run.date} />
+                <home.BenchmarksSection eyebrow="" title="Competitive performance and efficiency" subtitle=`<a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>Methodology →</a>` tabs={home.benchmark_tabs[0..]} run_url={bench.run.url} run_date={bench.run.date} run_cpu={bench.run.cpu} />
             </Slide>
 
             <FeatureSlide n={11} id="deploy" />

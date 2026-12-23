@@ -10,7 +10,7 @@ pub fn Page(page: zx.Page) zx.Component {
         .{
             .label = "Fastest Throughput",
             .value = allocator.print("{s} · {s} req/s", .{ fastest.label, formatRequests(allocator, fastest.requests_per_sec) }) catch unreachable,
-            .note = "Measured with Dockerized SSR benchmark at 50 concurrent connections.",
+            .note = std.fmt.comptimePrint("Measured with Dockerized SSR benchmark at {d} concurrent connections.", .{benchfig.concurrency}),
         },
         .{
             .label = "Fastest Cold Start",
@@ -162,6 +162,7 @@ const related_projects = [_]RelatedProject{
 
 
 const bench_data = @import("../bench.zon");
+const benchfig = @import("../benchfig.zon");
 const bench_results = bench_data.results;
 const bench_len = @typeInfo(@TypeOf(bench_results)).@"struct".field_names.len;
 const BenchEntry = struct {

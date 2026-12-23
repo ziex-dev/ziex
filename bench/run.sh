@@ -226,7 +226,7 @@ agg() {
 }
 exceeds() { awk -v a="$1" -v b="$2" 'BEGIN {exit !(a > b)}'; }
 
-# site/app/pages/bench.zig reads the first 12 columns by position: only append.
+# site/app/pages/bench.zig reads these columns by name.
 echo "framework,idle_mb,peak_mb,build_time_s,image_mb,binary_mb,cold_start_ms,cpu_avg_pct,cpu_peak_pct,rps,p50_ms,p99_ms,cpu_us_req,syscalls_req,rps_spread_pct,resp_bytes,load_cpu_pct" > "$RESULTS_FILE"
 WARNINGS=()
 for fw in "${FRAMEWORKS[@]}"; do

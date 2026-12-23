@@ -1802,6 +1802,11 @@ body {
     background: #ffffff0a;
 }
 
+.benchmarks-tab-radio:focus-visible + .benchmarks-tab-label {
+    outline: 2px solid var(--zx-primary);
+    outline-offset: 2px;
+}
+
 .benchmarks-panel {
     display: none;
 }
@@ -1812,7 +1817,7 @@ body {
 }
 
 .bench-row {
-    grid-template-columns: 140px 1fr 80px;
+    grid-template-columns: 140px 1fr 80px 3rem;
     align-items: center;
     gap: 1rem;
     display: grid;
@@ -1841,7 +1846,23 @@ body {
 
 .bench-label {
     color: #ffffffd9;
+    align-items: center;
+    gap: .6rem;
     font-weight: 600;
+    display: flex;
+}
+
+.bench-logo {
+    color: #ffffff80;
+    flex-shrink: 0;
+    width: 16px;
+    transition: color .2s;
+    display: flex;
+}
+
+.bench-row:hover .bench-logo,
+.bench-row:focus-within .bench-logo {
+    color: var(--brand);
 }
 
 .bench-label-link {
@@ -1883,39 +1904,173 @@ body {
     background: linear-gradient(90deg, #4ade804d, var(--zx-primary));
 }
 
-.benchmarks-panel[data-tab="bench-tab-ssr"] .bench-row:last-child .bench-bar {
+.bench-row:has(.bench-finder) .bench-bar {
     overflow: visible;
 }
 
-.benchmarks-panel[data-tab="bench-tab-ssr"] .bench-row:last-child .bench-bar:before {
-    content: "";
-    width: 34px;
-    height: 34px;
-    top: 50%;
-    left: calc(var(--value) * 100%);
-    pointer-events: none;
+/* Ziguana looks for the slowest bar: --at is where the bar ends, --far where the search turns around. */
+.bench-finder {
+    --at: calc(var(--value) * 100%);
+    --far: min(var(--at) + 100px, 100% - 60px);
+    left: var(--at);
     z-index: 2;
-    background: radial-gradient(circle, #ffffff2e 0%, #0000 55%), linear-gradient(90deg, #4ade80 0%, #86efac 48%, #ffffff0f 48% 100%);
-    border-radius: 50%;
+    width: 58px;
+    height: 38px;
     position: absolute;
-    transform: translate(-50%, -50%);
-    box-shadow: inset 0 0 0 3px #dce6f0d9, inset 0 2px 6px #ffffff59, inset 0 -3px 8px #00000059, 0 3px 8px #00000073;
+    bottom: -2px;
 }
 
-.benchmarks-panel[data-tab="bench-tab-ssr"] .bench-row:last-child .bench-bar:after {
-    content: "";
-    width: 16px;
-    height: 4px;
-    top: 50%;
-    left: calc(var(--value) * 100%);
-    transform-origin: 0;
-    pointer-events: none;
-    z-index: 1;
-    background: linear-gradient(#dce6f0f2, #96a5b4f2);
-    border-radius: 2px;
+.bench-finder-body,
+.bench-finder-gait {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.bench-finder-body {
+    transform: scaleX(var(--face, 1));
+}
+
+.bench-finder-gait {
+    transform-origin: 60% 100%;
+}
+
+.bench-finder-mascot {
+    width: 44px;
+    height: auto;
     position: absolute;
-    transform: translate(8px, 9px) rotate(45deg);
-    box-shadow: 0 1px 2px #00000080;
+    bottom: 0;
+    right: 0;
+    transform: scaleX(-1);
+}
+
+.bench-finder-lens {
+    background: radial-gradient(circle at 35% 30%, #ffffff40 0%, #0000 55%), #0b0c0fb3;
+    border: 3px solid #dce6f0;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    transition: transform .25s cubic-bezier(.3, 1.8, .5, 1);
+    position: absolute;
+    bottom: -6px;
+    left: -13px;
+    box-shadow: 0 3px 8px #00000073;
+}
+
+/* The bar, enlarged. Fades out while the glass is elsewhere. */
+.bench-finder-lens:before {
+    content: "";
+    background: var(--zx-primary);
+    border-radius: 0 3px 3px 0;
+    width: 55%;
+    height: 11px;
+    position: absolute;
+    top: 50%;
+    left: 0;
+    opacity: var(--found, 1);
+    transition: opacity .2s;
+    transform: translateY(-50%);
+}
+
+.bench-finder-lens:after {
+    content: "";
+    transform-origin: 0;
+    background: linear-gradient(#dce6f0, #96a5b4);
+    border-radius: 2px;
+    width: 15px;
+    height: 4px;
+    position: absolute;
+    top: 7px;
+    left: 20px;
+    transform: rotate(-25deg);
+}
+
+.bench-finder-says {
+    color: #0b0c0f;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    background: #fff;
+    border-radius: 9px 9px 9px 2px;
+    padding: .2rem .5rem;
+    font-size: .7rem;
+    font-weight: 600;
+    line-height: 1.3;
+    position: absolute;
+    bottom: 24px;
+    left: calc(100% + 4px);
+}
+
+.bench-finder-says--found {
+    opacity: var(--found, 1);
+}
+
+.bench-finder-says--lost {
+    opacity: var(--lost, 0);
+}
+
+.bench-row:hover .bench-finder-says,
+.bench-row:focus-visible .bench-finder-says {
+    visibility: hidden;
+}
+
+.bench-row:hover .bench-finder-says--busy,
+.bench-row:focus-visible .bench-finder-says--busy {
+    visibility: visible;
+    opacity: 1;
+}
+
+.bench-row:hover .bench-finder-lens,
+.bench-row:focus-visible .bench-finder-lens {
+    transform: scale(1.45);
+}
+
+/* One 9s loop: peer at the bar, stroll off, look around, stroll back. A single animation sets the
+   position and every part's state, so pausing it on hover cannot leave them out of step. */
+@media (prefers-reduced-motion: no-preference) {
+    .bench-finder {
+        animation: bench-finder-search 9s linear infinite;
+    }
+
+    .bench-finder-gait {
+        animation: bench-finder-step .42s ease-in-out infinite;
+    }
+
+    .bench-row:hover .bench-finder,
+    .bench-row:focus-visible .bench-finder {
+        animation-play-state: paused;
+    }
+
+    .bench-row:hover .bench-finder-gait,
+    .bench-row:focus-visible .bench-finder-gait {
+        animation: bench-finder-jump .5s ease-out 1;
+    }
+}
+
+/* The variables switch rather than blend, hence the .01% pairs. --hop and --tilt make him bob only while walking. */
+@keyframes bench-finder-search {
+    0%, 28% { left: var(--at); --face: 1; --found: 1; --lost: 0; --hop: 0px; --tilt: 0deg; }
+    28.01% { left: var(--at); --face: -1; --found: 0; --lost: 1; --hop: -3px; --tilt: 4deg; }
+    54% { left: var(--far); --hop: -3px; --tilt: 4deg; }
+    54.01% { --hop: 0px; --tilt: 0deg; }
+    61% { --face: -1; }
+    61.01% { --face: 1; }
+    68% { left: var(--far); --hop: 0px; --tilt: 0deg; }
+    68.01% { --hop: -3px; --tilt: 4deg; }
+    94% { left: var(--at); --face: 1; --found: 0; --lost: 1; --hop: -3px; --tilt: 4deg; }
+    94.01%, 100% { left: var(--at); --face: 1; --found: 1; --lost: 0; --hop: 0px; --tilt: 0deg; }
+}
+
+/* Mascot and glass move as one */
+@keyframes bench-finder-step {
+    0%, 100% { transform: none; }
+    50% { transform: translateY(var(--hop, 0px)) rotate(var(--tilt, 0deg)); }
+}
+
+@keyframes bench-finder-jump {
+    0%, 100% { transform: none; }
+    35% { transform: translateY(-12px) rotate(8deg); }
+    70% { transform: scale(1.08, .88); }
 }
 
 .benchmarks-panel[data-lower-is-better="true"] .bench-bar-fill {
@@ -1945,6 +2100,33 @@ body {
     color: var(--zx-primary-light);
 }
 
+.bench-ratio {
+    font-variant-numeric: tabular-nums;
+    color: #ffffff80;
+    text-align: right;
+    white-space: nowrap;
+    cursor: help;
+    border-radius: 4px;
+    font-size: .8rem;
+    position: relative;
+}
+
+.bench-ratio:hover,
+.bench-ratio:focus-visible {
+    color: #ffffffd9;
+}
+
+.bench-ratio:focus-visible {
+    outline: 2px solid var(--zx-primary);
+    outline-offset: 3px;
+}
+
+.bench-row:focus-visible {
+    outline: 2px solid var(--zx-primary);
+    outline-offset: 4px;
+    border-radius: 6px;
+}
+
 .bench-tooltip {
     z-index: 1000;
     opacity: 0;
@@ -1964,7 +2146,8 @@ body {
     box-shadow: 0 12px 32px #00000080;
 }
 
-.bench-row:hover .bench-tooltip {
+.bench-row:hover .bench-tooltip,
+.bench-row:focus-visible .bench-tooltip {
     opacity: 1;
     pointer-events: auto;
     transform: translateX(-50%) scale(1);
@@ -1997,6 +2180,80 @@ body {
     font-weight: 600;
 }
 
+/* The ratio has its own tooltip, shown instead of the row's */
+.bench-row .bench-tooltip--versus,
+.bench-row:hover .bench-tooltip--versus,
+.bench-row:focus-visible .bench-tooltip--versus {
+    opacity: 0;
+    pointer-events: none;
+    left: auto;
+    right: 0;
+    transform: scale(.95);
+}
+
+/* Top rows open downward, clear of the sticky section head */
+.bench-row:nth-child(-n + 3) .bench-tooltip--versus {
+    top: calc(100% + 12px);
+    bottom: auto;
+}
+
+.bench-row .bench-ratio:hover .bench-tooltip--versus,
+.bench-row .bench-ratio:focus .bench-tooltip--versus {
+    opacity: 1;
+    transform: none;
+}
+
+.bench-row:has(.bench-ratio:hover) > .bench-tooltip {
+    opacity: 0;
+}
+
+.bench-row .bench-ratio .bench-tooltip--versus {
+    cursor: default;
+    padding: 0 .85rem .35rem;
+}
+
+.bench-versus-head {
+    color: #ffffff80;
+    background: #ffffff0a;
+    border-bottom: 1px solid var(--zx-border);
+    border-radius: 6px 6px 0 0;
+    align-items: center;
+    gap: .5rem;
+    margin: 0 -.85rem .25rem;
+    padding: .6rem .85rem;
+    font-size: .8rem;
+    display: flex;
+}
+
+.bench-versus-head strong {
+    color: var(--zx-white);
+    font-size: .95rem;
+    font-weight: 700;
+}
+
+.bench-ratio .bench-tooltip--versus .bench-tooltip-label {
+    color: #ffffffbf;
+    letter-spacing: normal;
+    text-transform: none;
+    align-items: center;
+    gap: .5rem;
+    font-family: inherit;
+    font-size: .82rem;
+    display: flex;
+}
+
+.bench-ratio .bench-tooltip--versus [data-result="better"] {
+    color: var(--zx-primary);
+}
+
+.bench-ratio .bench-tooltip--versus [data-result="worse"] {
+    color: #ff8fa3;
+}
+
+.bench-ratio .bench-tooltip--versus [data-result="same"] {
+    color: #ffffff80;
+}
+
 .benchmarks-footnote {
     color: #ffffff80;
     display: flex;
@@ -2013,44 +2270,83 @@ body {
     font-weight: 500;
     text-decoration: none;
     white-space: nowrap;
+}
+
+.bench-facts {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem 1.1rem;
+    display: flex;
+}
+
+.bench-fact {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: help;
+    border-radius: 4px;
+    align-items: center;
+    gap: .35rem;
+    display: inline-flex;
     position: relative;
+}
+
+.bench-fact svg {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+}
+
+.bench-fact:first-child svg {
+    color: var(--zx-primary);
+}
+
+.bench-facts--run .bench-fact:first-child svg {
+    color: inherit;
+}
+
+.bench-fact:hover,
+.bench-fact:focus-visible {
+    color: #ffffffd9;
+}
+
+.bench-fact:focus-visible {
+    outline: 2px solid var(--zx-primary);
+    outline-offset: 3px;
+}
+
+.bench-fact:after {
+    content: attr(data-tooltip);
+    z-index: 10;
+    color: #ffffffcc;
+    white-space: normal;
+    opacity: 0;
+    pointer-events: none;
+    background: #0b0c0f;
+    border: 1px solid #ffffff1f;
+    border-radius: 6px;
+    width: max-content;
+    max-width: min(260px, 60vw);
+    padding: .4rem .65rem;
+    font-size: .75rem;
+    line-height: 1.4;
+    transition: opacity .15s;
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+}
+
+.bench-facts--run .bench-fact:after {
+    left: auto;
+    right: 0;
+}
+
+.bench-fact:hover:after,
+.bench-fact:focus:after {
+    opacity: 1;
 }
 
 .benchmarks-run-link:hover {
     text-decoration: underline;
-}
-
-.benchmarks-run-link[data-tooltip]:after {
-    content: attr(data-tooltip);
-    position: absolute;
-    bottom: calc(100% + 8px);
-    right: 0;
-    padding: .375rem .625rem;
-    border: 1px solid #ffffff1f;
-    border-radius: 8px;
-    background: #0c1016fa;
-    box-shadow: 0 8px 24px #00000080;
-    color: #ffffffcc;
-    font-size: .75rem;
-    font-weight: 400;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(2px);
-    transition: opacity .15s, transform .15s;
-}
-
-.benchmarks-run-link[data-tooltip]:hover:after,
-.benchmarks-run-link[data-tooltip]:focus-visible:after {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-@media (max-width: 640px) {
-    .benchmarks-run-link[data-tooltip]:after {
-        left: 0;
-        right: auto;
-    }
 }
 
 @media (max-width: 768px) {
@@ -2124,8 +2420,17 @@ body {
     }
 
     .bench-row {
-        grid-template-columns: 100px 1fr 56px;
+        grid-template-columns: 108px 1fr 72px 2.5rem;
         gap: .75rem;
+    }
+
+    .bench-finder-says {
+        display: none;
+    }
+
+    .bench-facts--run .bench-fact:after {
+        left: 0;
+        right: auto;
     }
 
     .code-example pre {
@@ -2206,12 +2511,12 @@ body {
     }
 
     .bench-row {
-        grid-template-columns: 1fr;
-        gap: .5rem;
+        grid-template-columns: 1fr auto 2.5rem;
+        gap: .35rem .5rem;
     }
 
-    .bench-value {
-        text-align: left;
+    .bench-bar {
+        grid-area: 2 / 1 / auto / -1;
     }
 }
 
@@ -2766,8 +3071,7 @@ body {
 }
 
 /* Benchmark tooltips: flat panel, mono labels, like the rest of the framed layout. */
-.home .bench-tooltip,
-.home .benchmarks-run-link[data-tooltip]:after {
+.home .bench-tooltip {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: #0b0c0f;
@@ -2786,8 +3090,7 @@ body {
     padding: .4rem 0;
 }
 
-.home .bench-tooltip-label,
-.home .benchmarks-run-link[data-tooltip]:after {
+.home .bench-tooltip-label {
     color: #ffffff80;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -2801,10 +3104,6 @@ body {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: .78rem;
     font-weight: 500;
-}
-
-.home .benchmarks-run-link[data-tooltip]:after {
-    padding: .4rem .65rem;
 }
 
 .home .footer-copy a {
