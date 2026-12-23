@@ -1,0 +1,19 @@
+.{
+    .name = .server_dusty,
+    .version = "0.1.0",
+    .fingerprint = 0x62cdb754019968cc,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .dusty = .{
+            .url = "git+https://github.com/lalinsky/dusty#6f7544f99ec2540e93b0e864d618f8b9f771a414",
+            .hash = "dusty-0.3.1-Qdw7RkH1IQBOa3m2yEhRHPW8J-q--UWYwobluQpxqM8q",
+            .lazy = true,
+        },
+        .zio = .{
+            .url = "git+https://github.com/lalinsky/zio?ref=main#e7180c7ef4e15e8f7b80a808ecbb2a9c7b342cac",
+            .hash = "zio-0.20.1-xHbVVO4XMAAQvF7lyz8sHZEcxO8pCNE7pww-qKHNFUOX",
+            .lazy = true,
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "README.md", "LICENSE" },
+}

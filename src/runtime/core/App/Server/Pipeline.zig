@@ -1,6 +1,9 @@
+/// Serves requests for every server backend: tracing, devtool, static files, page cache,
+/// routing and rendering. A backend parses requests, calls `serve`, and sends the result.
 const Pipeline = @This();
 
 const std = @import("std");
+const app_opts = @import("app_opts");
 
 const zx = @import("../../../../root.zig");
 const App = @import("../../App.zig");
@@ -18,85 +21,67 @@ pub const Config = AppConfig;
 pub const Conn = zx.http.Conn;
 pub const Component = zx.Component;
 pub const HeaderEntry = Conn.HeaderEntry;
+pub const PageCache = @import("../../../server/PageCache.zig");
 pub const PubSub = @import("PubSub.zig");
 pub const Static = @import("Static.zig");
 pub const Socket = zx.websocket.Socket;
 pub const RouteHandlers = server_meta.App.RouteHandlers;
 pub const Meta = server_meta.App;
 
-/// App route metadata used by dispatch / devtool.
+const is_dev = App.mode == .dev;
+const is_static = App.mode == .static;
+const feat_cache = app_opts.feat_cache_server;
+
+// Route metadata, for the devtool.
 var app_meta: Meta = server_meta.app;
 
-pub fn meta() *Meta {
-    return &app_meta;
-}
-
-pub const Opts = struct {
-    is_dev: bool,
-    is_static: bool = false,
-    base_path: ?[]const u8 = null,
+/// What a backend shares with every request it serves.
+pub const Ctx = struct {
+    // Lives until the response is sent.
+    arena: std.mem.Allocator,
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    config: Config,
+    app_ctx: ?*anyopaque = null,
+    // From `pageCache`.
+    page_cache: ?*PageCache = null,
 };
 
-/// Default pipeline options from the current App mode / base path.
-pub const opts: Opts = .{
-    .is_dev = App.mode == .dev,
-    .is_static = App.mode == .static,
-    .base_path = App.base_path,
+pub const Incoming = struct {
+    method: std.http.Method,
+    // As sent, for a method `std.http.Method` can't name.
+    method_name: ?[]const u8 = null,
+    url: []const u8,
+    headers: []const HeaderEntry,
+    body: []const u8 = "",
+    // The `Server` response header.
+    server: []const u8,
 };
-
-pub const renderHtml = core_handler.renderHtmlDocument;
 
 pub const Result = struct {
     /// When false, the HTTP connection must not accept further requests (WebSocket upgrade).
     keep_http: bool = true,
 };
 
-pub const Ctx = struct {
-    arena: std.mem.Allocator,
-    allocator: std.mem.Allocator,
-    io: std.Io,
-    meta: *Meta,
-    server_config: Config.Server,
-    app_ctx: ?*anyopaque,
-};
-
-/// Build a `Ctx` with shared app metadata.
-pub fn context(
-    comptime _: Opts,
-    arena: std.mem.Allocator,
-    allocator: std.mem.Allocator,
-    io: std.Io,
-    server_config: Config.Server,
-    app_ctx: ?*anyopaque,
-) Ctx {
-    return .{
-        .arena = arena,
-        .allocator = allocator,
-        .io = io,
-        .meta = meta(),
-        .server_config = server_config,
-        .app_ctx = app_ctx,
-    };
-}
-
-/// Transport hooks. Implementations must not free arena-owned response bytes
-/// before the transport has finished sending them (Dusty writes after return).
+/// How a backend sends a response. Status and headers are on the `Conn`. A backend that
+/// sends after `serve` returns must keep the arena until then.
 pub const Transport = struct {
     ptr: *anyopaque,
 
-    flush: *const fn (ptr: *anyopaque, backend: *Conn) anyerror!void,
-    write: *const fn (ptr: *anyopaque, backend: *Conn, body: []const u8) anyerror!void,
-    html: *const fn (ptr: *anyopaque, backend: *Conn, component: *Component) anyerror!void,
+    write: *const fn (ptr: *anyopaque, conn: *Conn, body: []const u8) anyerror!void,
     /// Stream DOCTYPE + shell + optional async bootstrap/scripts.
     ssr: *const fn (
         ptr: *anyopaque,
-        backend: *Conn,
+        conn: *Conn,
         shell: []const u8,
         async_components: []render.AsyncComponent,
     ) anyerror!void,
-    /// Serve a static file, returning its status, or null when there is none.
-    static: *const fn (ptr: *anyopaque, req: Static.Request) anyerror!?u16,
-    /// Run WebSocket handshake + open/message/close. Null → bad request on upgrade.
+    /// Send a static file: `length` bytes, or only that Content-Length when its body is `.none`.
+    file: *const fn (ptr: *anyopaque, conn: *Conn, file: Static.Response) anyerror!void,
+    /// Render straight to the connection. Used on bare metal only, where a page may not
+    /// fit in memory; null elsewhere.
+    html: ?*const fn (ptr: *anyopaque, conn: *Conn, component: *Component) anyerror!void = null,
+    /// Run WebSocket handshake + open/message/close. Null → 501 on upgrade.
     upgrade: ?*const fn (
         ptr: *anyopaque,
         handlers: RouteHandlers,
@@ -104,292 +89,295 @@ pub const Transport = struct {
     ) anyerror!void = null,
 };
 
-/// Parse headers/url/body into a Conn and run the full request pipeline.
-pub fn serve(
-    comptime o: Opts,
-    ctx: Ctx,
-    method: std.http.Method,
-    url: []const u8,
-    headers: []const HeaderEntry,
-    body: []const u8,
-    transport: Transport,
-    comptime token: []const u8,
-) !Result {
-    const parts = web.target(url);
-    const hints = web.headers(headers);
-    var backend = Conn.init(ctx.arena);
-    backend.headers = headers;
-    backend.search = parts.search;
-    backend.body = body;
-    backend.content_type = hints.content_type;
-    backend.cookie_header = hints.cookie;
-    backend.route_match = Router.matchRoute(parts.path, .{ .match = .exact });
-    backend.http().resHeaderSet("Server", token);
-    return dispatch(o, ctx, &backend, method, parts.path, url, transport);
+/// The cache for pages with `caching`, or null when the app doesn't enable the feature.
+/// The backend owns it, and passes it in each `Ctx`.
+pub fn pageCache(io: std.Io, allocator: std.mem.Allocator, config: Config) !?PageCache {
+    if (comptime !feat_cache) return null;
+    return try PageCache.initMem(io, allocator, config.cache);
 }
 
-/// Full request dispatch after the transport has filled `backend` (headers/body/search/route_match).
-pub fn dispatch(
-    comptime o: Opts,
-    ctx: Ctx,
-    backend: *Conn,
-    method: std.http.Method,
-    pathname: []const u8,
-    url: []const u8,
-    transport: Transport,
-) !Result {
-    const is_devtool_req = o.is_dev and backend.http().reqHeaderGet(Devtool.header_mode) != null;
+/// Handle one request and send its response through `transport`.
+pub fn serve(ctx: Ctx, in: Incoming, transport: Transport) !Result {
+    const target = web.target(in.url);
+    const hints = web.headers(in.headers);
+    var conn = Conn.init(ctx.arena);
+    conn.headers = in.headers;
+    conn.search = target.search;
+    conn.body = in.body;
+    conn.content_type = hints.content_type;
+    conn.cookie_header = hints.cookie;
+    conn.method_name = in.method_name;
+    conn.route_match = Router.matchRoute(target.path, .{ .match = .exact });
+    const http = conn.http();
+    http.resHeaderSet("Server", in.server);
+
+    const is_devtool_req = is_dev and http.reqHeaderGet(Devtool.header_mode) != null;
     const tracer = if (is_devtool_req) zx.Telemetry.Trace.none else zx.telemetry.trace(ctx.io);
     var span = tracer.start("http.server", .server);
-    span.set("http.request.method", @tagName(method));
-    span.set("url.path", pathname);
+    span.set("http.request.method", in.method_name orelse @tagName(in.method));
+    span.set("url.path", target.path);
+    if (comptime is_dev) if (Devtool.serverTiming(ctx.arena, &span)) |v| http.resHeaderSet("Server-Timing", v);
 
-    var req_obj = backend.request(method, pathname, url);
-    req_obj.trace = span.trace();
-    const res_obj = backend.response();
-    const http = backend.http();
-    if (comptime o.is_dev) if (Devtool.serverTiming(ctx.arena, &span)) |v| http.resHeaderSet("Server-Timing", v);
-
-    if (comptime o.is_dev) {
-        if (try handleDevtool(ctx, backend, http, method, transport)) {
-            return .{};
-        }
-    }
-
-    const matched = if (backend.route_match) |m| m.route else null;
-    const handlers = if (matched) |r| r.route else null;
-    const sock = socket(http, handlers);
-
-    if (comptime o.is_static) {
-        if (try handleStaticProbes(ctx, backend, http, pathname, req_obj, res_obj, matched, transport)) {
-            return .{};
-        }
-    }
-
-    const result = try Router.handle(.{ .is_dev = o.is_dev }, .{
+    var request = conn.request(in.method, target.path, in.url);
+    request.trace = span.trace();
+    var exchange: Exchange = .{
+        .ctx = ctx,
+        .conn = &conn,
         .http = http,
-        .request = req_obj,
-        .response = res_obj,
-        .pathname = pathname,
-        .method = method,
-        .allocator = ctx.allocator,
-        .arena = ctx.arena,
-        .io = ctx.io,
-        .base_path = o.base_path,
-        .app_ctx = ctx.app_ctx,
-        .socket = sock,
-    });
-    span.set("zx.proxy", proxyOf(result.proxy));
-
-    const out = try runOutcome(o, ctx, backend, http, pathname, req_obj, res_obj, matched, handlers, result.outcome, transport);
-
-    span.set("http.response.status_code", backend.status);
-    span.end();
-    return out;
-}
-
-fn runOutcome(
-    comptime o: Opts,
-    ctx: Ctx,
-    backend: *Conn,
-    http: zx.http.Transport,
-    pathname: []const u8,
-    req_obj: zx.http.Request,
-    res_obj: zx.http.Response,
-    matched: ?*const Meta.Route,
-    handlers: ?RouteHandlers,
-    outcome: Router.Outcome,
-    transport: Transport,
-) !Result {
-    switch (outcome) {
-        .response_ready => {
-            try transport.flush(transport.ptr, backend);
-            return .{};
-        },
-
-        .component => |c| {
-            var component = c.component;
-            if (comptime o.is_dev) {
-                if (Devtool.isComponentsMode(http.reqHeaderGet(Devtool.header_mode))) {
-                    try respondDevtoolComponents(ctx, backend, http, &component, transport);
-                    return .{};
-                }
-            }
-            if (http.resHeaderGet("Content-Type") == null) backend.setContentTypeStr("text/html");
-            if (c.streaming) {
-                try streamComponentSsr(o, ctx, backend, component, http, pathname, req_obj, res_obj, matched, transport);
-            } else {
-                try transport.html(transport.ptr, backend, &component);
-            }
-            return .{};
-        },
-
-        .ws_upgraded => {
-            if (!backend.upgraded) {
-                try transport.flush(transport.ptr, backend);
-                return .{};
-            }
-            const hs = handlers orelse {
-                backend.status = 400;
-                try transport.write(transport.ptr, backend, "Invalid WebSocket handshake");
-                return .{};
-            };
-            if (transport.upgrade) |upgrade| {
-                try upgrade(transport.ptr, hs, backend.upgradeData());
-                return .{ .keep_http = false };
-            }
-            backend.status = 501;
-            try transport.write(transport.ptr, backend, "WebSocket not supported");
-            return .{};
-        },
-
-        .not_found => |nf| {
-            if (try transport.static(transport.ptr, staticRequest(http, req_obj.method, pathname))) |status| {
-                backend.status = status;
-                return .{};
-            }
-            if (nf.component) |cmp| {
-                var page = cmp;
-                if (http.resHeaderGet("Content-Type") == null) backend.setContentTypeStr("text/html");
-                try transport.html(transport.ptr, backend, &page);
-            } else {
-                try transport.flush(transport.ptr, backend);
-            }
-            return .{};
-        },
-    }
-}
-
-fn streamComponentSsr(
-    comptime o: Opts,
-    ctx: Ctx,
-    backend: *Conn,
-    component: Component,
-    http: zx.http.Transport,
-    pathname: []const u8,
-    req_obj: zx.http.Request,
-    res_obj: zx.http.Response,
-    matched: ?*const Meta.Route,
-    transport: Transport,
-) !void {
-    var shell_writer = std.Io.Writer.Allocating.init(ctx.arena);
-    const async_components = Router.streamComponent(ctx.io, component, ctx.arena, &shell_writer.writer, o.base_path) catch |stream_err| {
-        var page = component;
-        switch (stream_err) {
-            error.NotFound => {
-                if (core_handler.prepareNotFound(http, pathname, req_obj, res_obj, ctx.arena, ctx.io, ctx.app_ctx, matched)) |c| {
-                    page = c;
-                    backend.setContentTypeStr("text/html");
-                } else {
-                    try transport.flush(transport.ptr, backend);
-                    return;
-                }
-            },
-            else => {},
-        }
-        try transport.html(transport.ptr, backend, &page);
-        return;
+        .request = request,
+        .response = conn.response(),
+        .path = target.path,
+        .route = if (conn.route_match) |m| m.route else null,
+        .transport = transport,
     };
-
-    try transport.ssr(transport.ptr, backend, shell_writer.written(), async_components);
-}
-
-fn handleDevtool(
-    ctx: Ctx,
-    backend: *Conn,
-    http: zx.http.Transport,
-    method: std.http.Method,
-    transport: Transport,
-) !bool {
-    const action = Devtool.early(http.reqHeaderGet(Devtool.header_mode), method == .OPTIONS);
-    if (action == .none) return false;
-    Devtool.applyCors(http);
-
-    switch (action) {
-        .none => unreachable,
-        .empty => {
-            try transport.flush(transport.ptr, backend);
-            return true;
-        },
-        .meta, .info => {
-            var aw: std.Io.Writer.Allocating = .init(ctx.arena);
-            if (action == .meta)
-                try Devtool.writeMeta(ctx.arena, ctx.meta, ctx.server_config, &aw.writer)
-            else
-                try Devtool.writeInfo(ctx.arena, ctx.meta, ctx.server_config, &aw.writer);
-            backend.setContentTypeStr("application/json");
-            try transport.write(transport.ptr, backend, aw.written());
-            return true;
-        },
-        .telemetry => {
-            const result = try Devtool.telemetry(ctx.arena, ctx.io, http.reqHeaderGet(Devtool.header_trace), Devtool.since(http.reqHeaderGet(Devtool.header_since)));
-            http.resHeaderSet(Devtool.header_offset, try ctx.arena.print("{d}", .{result.offset}));
-            backend.setContentTypeStr("application/json");
-            try transport.write(transport.ptr, backend, result.body);
-            return true;
-        },
-        .continue_render => return false,
+    defer {
+        span.set("http.response.status_code", conn.status);
+        span.set("zx.cache.status", exchange.cache_status);
+        span.set("zx.proxy", exchange.proxy);
+        span.end();
     }
+    return exchange.run(is_devtool_req);
 }
 
-fn respondDevtoolComponents(
+const Exchange = struct {
     ctx: Ctx,
-    backend: *Conn,
+    conn: *Conn,
     http: zx.http.Transport,
-    component: *Component,
+    request: zx.http.Request,
+    response: zx.http.Response,
+    path: []const u8,
+    route: ?*const Meta.Route,
     transport: Transport,
-) !void {
-    Devtool.applyCors(http);
-    var aw: std.Io.Writer.Allocating = .init(ctx.arena);
-    try Devtool.writeComponents(component.*, Devtool.componentOptions(http, ctx.io), &aw.writer);
-    backend.setContentTypeStr("application/json");
-    try transport.write(transport.ptr, backend, aw.written());
-}
+    cache_status: PageCache.Status = .disabled,
+    proxy: AccessLog.Proxy = .none,
 
-fn handleStaticProbes(
-    ctx: Ctx,
-    backend: *Conn,
-    http: zx.http.Transport,
-    pathname: []const u8,
-    req_obj: zx.http.Request,
-    res_obj: zx.http.Response,
-    matched: ?*const Meta.Route,
-    transport: Transport,
-) !bool {
-    if (http.reqHeaderHas("x-zx-static-notfound")) {
-        if (core_handler.prepareNotFound(http, pathname, req_obj, res_obj, ctx.arena, ctx.io, ctx.app_ctx, matched)) |cmp| {
-            var page = cmp;
-            if (http.resHeaderGet("Content-Type") == null) backend.setContentTypeStr("text/html");
-            try transport.html(transport.ptr, backend, &page);
-        } else {
-            backend.status = 404;
-            try transport.write(transport.ptr, backend, "404 Not Found");
+    fn run(x: *Exchange, is_devtool_req: bool) !Result {
+        if (comptime is_dev) if (try x.devtool()) return .{};
+        if (comptime is_static) if (try x.staticProbes()) return .{};
+
+        // Files come first where no route matches, and under /assets/ even before a
+        // catch-all route. Proxies don't run for them.
+        const files_first = x.route == null or std.mem.startsWith(u8, x.path, "/assets/");
+        if (files_first) if (try x.staticFile()) return .{};
+
+        if (comptime feat_cache) if (!is_devtool_req) if (x.ctx.page_cache) |cache| {
+            x.cache_status = cache.tryServe(x.request, x.response);
+            if (x.cache_status == .hit) {
+                try x.flush();
+                return .{};
+            }
+        };
+
+        const handlers = if (x.route) |r| r.route else null;
+        const result = Router.handle(.{ .is_dev = is_dev }, .{
+            .http = x.http,
+            .request = x.request,
+            .response = x.response,
+            .pathname = x.path,
+            .method = x.request.method,
+            .allocator = x.ctx.allocator,
+            .arena = x.ctx.arena,
+            .io = x.ctx.io,
+            .base_path = App.base_path,
+            .app_ctx = x.ctx.app_ctx,
+            .socket = if (handlers != null and handlers.?.socket != null) .{ .transport = x.http, .attached = true } else .{},
+        }) catch |err| {
+            try x.fail(err);
+            return .{};
+        };
+        x.proxy = proxyOf(result.proxy);
+
+        switch (result.outcome) {
+            .response_ready => {
+                x.store(x.conn.bodySlice());
+                try x.flush();
+            },
+            .component => |c| {
+                if (comptime is_dev) {
+                    if (Devtool.isComponentsMode(x.http.reqHeaderGet(Devtool.header_mode))) {
+                        try x.devtoolComponents(c.component);
+                        return .{};
+                    }
+                }
+                if (x.http.resHeaderGet("Content-Type") == null) x.conn.setContentTypeStr("text/html");
+                if (c.streaming) try x.stream(c.component) else try x.page(c.component);
+            },
+            .ws_upgraded => return x.upgrade(handlers),
+            .not_found => |nf| {
+                if (!files_first) if (try x.staticFile()) return .{};
+                try x.fallback(nf.component);
+            },
+        }
+        return .{};
+    }
+
+    fn write(x: *Exchange, body: []const u8) !void {
+        try x.transport.write(x.transport.ptr, x.conn, body);
+    }
+
+    fn flush(x: *Exchange) !void {
+        try x.write(x.conn.bodySlice());
+    }
+
+    fn html(x: *Exchange, component: Component) ![]const u8 {
+        var out: std.Io.Writer.Allocating = try .initCapacity(x.ctx.arena, 16 * 1024);
+        var c = component;
+        try renderHtml(x.ctx.io, &out.writer, &c, App.base_path);
+        return out.written();
+    }
+
+    // True when the backend rendered `component` to the connection itself.
+    fn direct(x: *Exchange, component: Component) !bool {
+        if (comptime !zx.platform.isBareMetal()) return false;
+        const send = x.transport.html orelse return false;
+        var c = component;
+        try send(x.transport.ptr, x.conn, &c);
+        return true;
+    }
+
+    fn page(x: *Exchange, component: Component) !void {
+        if (try x.direct(component)) return;
+        const body = x.html(component) catch |err| return x.fail(err);
+        x.store(body);
+        try x.write(body);
+    }
+
+    // Not cached: the page is never whole in memory.
+    fn stream(x: *Exchange, component: Component) !void {
+        var shell: std.Io.Writer.Allocating = .init(x.ctx.arena);
+        const async_components = Router.streamComponent(x.ctx.io, component, x.ctx.arena, &shell.writer, App.base_path) catch |err| return x.fail(err);
+        try x.transport.ssr(x.transport.ptr, x.conn, shell.written(), async_components);
+    }
+
+    // `error.NotFound` answers with the not-found page, anything else with the error page.
+    fn fail(x: *Exchange, err: anyerror) !void {
+        const c = x.ctx;
+        try x.fallback(if (err == error.NotFound)
+            core_handler.prepareNotFound(x.http, x.path, x.request, x.response, c.arena, c.io, c.app_ctx, x.route)
+        else
+            core_handler.prepareError(x.http, x.path, x.request, x.response, c.arena, c.io, c.app_ctx, err));
+    }
+
+    // A not-found or error page; without one, the plain text body already set.
+    fn fallback(x: *Exchange, component: ?Component) !void {
+        const c = component orelse return x.flush();
+        if (try x.direct(c)) return;
+        const body = x.html(c) catch |err| {
+            std.log.err("rendering the {d} page of {s}: {t}", .{ x.conn.status, x.path, err });
+            return x.write(if (x.conn.status == 404) "404 Not Found" else "500 Internal Server Error");
+        };
+        try x.write(body);
+    }
+
+    fn store(x: *Exchange, body: []const u8) void {
+        if (comptime !feat_cache) return;
+        if (x.cache_status != .miss) return;
+        x.ctx.page_cache.?.store(x.request, x.response, .{
+            .status = x.conn.status,
+            .body = body,
+            .content_type = x.http.resHeaderGet("Content-Type"),
+        });
+    }
+
+    fn staticFile(x: *Exchange) !bool {
+        const dir = x.ctx.config.staticdir orelse defaults.staticdir;
+        const found = Static.serve(x.ctx.io, x.ctx.arena, dir, .{
+            .method = x.request.method,
+            .path = x.path,
+            .accept_encoding = x.http.reqHeaderGet("Accept-Encoding"),
+            .if_none_match = x.http.reqHeaderGet("If-None-Match"),
+            .if_modified_since = x.http.reqHeaderGet("If-Modified-Since"),
+            .range = x.http.reqHeaderGet("Range"),
+            .if_range = x.http.reqHeaderGet("If-Range"),
+        }) catch |err| {
+            try x.fail(err);
+            return true;
+        };
+        const file = found orelse return false;
+        defer file.deinit(x.ctx.io);
+        x.conn.status = @backingInt(file.status);
+        for (file.headers) |h| x.http.resHeaderSet(h.name, h.value);
+        try x.transport.file(x.transport.ptr, x.conn, file);
+        return true;
+    }
+
+    fn upgrade(x: *Exchange, handlers: ?RouteHandlers) !Result {
+        if (!x.conn.upgraded) {
+            try x.flush();
+            return .{};
+        }
+        const run_socket = x.transport.upgrade orelse {
+            x.conn.status = 501;
+            try x.write("WebSocket not supported");
+            return .{};
+        };
+        try run_socket(x.transport.ptr, handlers.?, x.conn.upgrade_data);
+        return .{ .keep_http = false };
+    }
+
+    fn devtool(x: *Exchange) !bool {
+        const http = x.http;
+        const arena = x.ctx.arena;
+        const action = Devtool.early(http.reqHeaderGet(Devtool.header_mode), x.request.method == .OPTIONS);
+        if (action == .none) return false;
+        Devtool.applyCors(http);
+
+        switch (action) {
+            .none => unreachable,
+            .empty => try x.flush(),
+            .meta, .info => {
+                var out: std.Io.Writer.Allocating = .init(arena);
+                if (action == .meta)
+                    try Devtool.writeMeta(arena, &app_meta, x.ctx.config.server, &out.writer)
+                else
+                    try Devtool.writeInfo(arena, &app_meta, x.ctx.config.server, &out.writer);
+                x.conn.setContentTypeStr("application/json");
+                try x.write(out.written());
+            },
+            .telemetry => {
+                const result = try Devtool.telemetry(arena, x.ctx.io, http.reqHeaderGet(Devtool.header_trace), Devtool.since(http.reqHeaderGet(Devtool.header_since)));
+                http.resHeaderSet(Devtool.header_offset, try arena.print("{d}", .{result.offset}));
+                x.conn.setContentTypeStr("application/json");
+                try x.write(result.body);
+            },
+            .continue_render => return false,
         }
         return true;
     }
 
-    if (matched) |route| {
-        if (http.reqHeaderHas("x-zx-static-data")) {
-            if (try route.resolveStaticParams(ctx.arena, ctx.io)) |params| {
-                var aw: std.Io.Writer.Allocating = .init(ctx.arena);
-                try std.zon.stringify.serialize(params, .{ .whitespace = true }, &aw.writer);
-                try transport.write(transport.ptr, backend, aw.written());
-            } else {
-                try transport.write(transport.ptr, backend, "");
-            }
+    fn devtoolComponents(x: *Exchange, component: Component) !void {
+        Devtool.applyCors(x.http);
+        var out: std.Io.Writer.Allocating = .init(x.ctx.arena);
+        try Devtool.writeComponents(component, Devtool.componentOptions(x.http, x.ctx.io), &out.writer);
+        x.conn.setContentTypeStr("application/json");
+        try x.write(out.written());
+    }
+
+    // What `zx build --static` asks for besides pages.
+    fn staticProbes(x: *Exchange) !bool {
+        const http = x.http;
+        const c = x.ctx;
+        if (http.reqHeaderHas("x-zx-static-notfound")) {
+            try x.fallback(core_handler.prepareNotFound(http, x.path, x.request, x.response, c.arena, c.io, c.app_ctx, x.route));
             return true;
         }
 
-        if (route.skipsStatic(http.reqHeaderHas("x-zx-prerendered-only"))) {
+        const route = x.route orelse return false;
+        var out: std.Io.Writer.Allocating = .init(c.arena);
+        if (http.reqHeaderHas("x-zx-static-data")) {
+            if (try route.resolveStaticParams(c.arena, c.io)) |params| {
+                try std.zon.stringify.serialize(params, .{ .whitespace = true }, &out.writer);
+            }
+        } else if (route.skipsStatic(http.reqHeaderHas("x-zx-prerendered-only"))) {
             http.resHeaderSet("x-zx-dynamic", "true");
-            var aw: std.Io.Writer.Allocating = .init(ctx.arena);
-            try std.zon.stringify.serialize(.{ .dynamic = true }, .{ .whitespace = true }, &aw.writer);
-            try transport.write(transport.ptr, backend, aw.written());
-            return true;
-        }
+            try std.zon.stringify.serialize(.{ .dynamic = true }, .{ .whitespace = true }, &out.writer);
+        } else return false;
+        try x.write(out.written());
+        return true;
     }
-    return false;
-}
+};
+
+pub const renderHtml = core_handler.renderHtmlDocument;
 
 // --- Shared helpers --- //
 
@@ -404,12 +392,18 @@ pub const colors = struct {
     pub const dim = "\x1b[2m";
     pub const red = "\x1b[31m";
     pub const reset = "\x1b[0m";
-    pub const move_up = "\x1b[1A";
-    pub const strikethrough = "\x1b[9m";
 };
 
 /// Listen / bind / console helpers.
 pub const net = struct {
+    /// Where to listen: the app's config, else what it was built with, else the defaults.
+    pub fn listen(config: Config.Server) struct { host: []const u8, port: u16 } {
+        return .{
+            .host = config.address orelse app_opts.server_address orelse defaults.address,
+            .port = config.port orelse app_opts.server_port orelse defaults.port,
+        };
+    }
+
     pub const Port = enum {
         inner,
         outer,
@@ -469,18 +463,6 @@ pub const net = struct {
     }
 };
 
-pub fn staticRequest(http: zx.http.Transport, method: std.http.Method, pathname: []const u8) Static.Request {
-    return .{
-        .method = method,
-        .path = pathname,
-        .accept_encoding = http.reqHeaderGet("Accept-Encoding"),
-        .if_none_match = http.reqHeaderGet("If-None-Match"),
-        .if_modified_since = http.reqHeaderGet("If-Modified-Since"),
-        .range = http.reqHeaderGet("Range"),
-        .if_range = http.reqHeaderGet("If-Range"),
-    };
-}
-
 /// Request / response / content helpers.
 pub const web = struct {
     pub fn status(code: u16) std.http.Status {
@@ -505,15 +487,8 @@ pub const web = struct {
     }
 };
 
-pub fn proxyOf(proxy: Router.ProxyResult) AccessLog.Proxy {
+fn proxyOf(proxy: Router.ProxyResult) AccessLog.Proxy {
     return if (proxy.aborted) .aborted else if (proxy.ran) .ran else .none;
-}
-
-pub fn socket(h: zx.http.Transport, handlers: ?RouteHandlers) zx.websocket.Socket {
-    if (handlers != null and handlers.?.socket != null) {
-        return .{ .transport = h, .attached = true };
-    }
-    return .{};
 }
 
 /// Streaming bootstrap script for SSR shells.

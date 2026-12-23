@@ -8,7 +8,7 @@ const io = std.testing.io;
 const gpa = std.testing.allocator;
 
 fn withServer(comptime case: fn (base: []const u8) anyerror!void) !void {
-    var harness = try Harness.start(.std, io, gpa, .{});
+    var harness = try Harness.start(.default, io, gpa, .{});
     defer harness.stop();
 
     var buf: [64]u8 = undefined;

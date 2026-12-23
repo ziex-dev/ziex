@@ -36,6 +36,7 @@ pub const Server = struct {
     port: ?u16 = null,
     /// Deprecated: This needs to be configured via the `HOST` env variable. Will be removed in a future release.
     address: ?[]const u8 = null,
+    /// `server_httpz` only.
     unix_path: ?[]const u8 = null,
     workers: Worker = .{},
     request: Request = .{},
@@ -82,9 +83,8 @@ pub const Server = struct {
     };
 
     pub const Timeout = struct {
-        /// Whole seconds are used; httpz has no finer resolution. On std, how long a
-        /// request may take to arrive, and the longest wait on one read or write of a
-        /// connection. Null on std: 10 s.
+        /// How long a request may take to arrive, and the longest wait on one read or
+        /// write of a connection. Null on std: 10 s.
         request: ?std.Io.Duration = null,
         /// On std, idle keep-alive connections are closed after this long. Null on std: 10 s.
         keepalive: ?std.Io.Duration = null,
@@ -100,6 +100,7 @@ pub const Server = struct {
         small_buffer_pool: ?usize = null,
         large_buffer_size: ?usize = null,
         large_buffer_pool: ?u16 = null,
+        /// `server_httpz` only: accept compressed messages. Sent ones are never compressed.
         compression: bool = false,
         compression_retain_writer: bool = true,
         compression_write_treshold: ?usize = null,

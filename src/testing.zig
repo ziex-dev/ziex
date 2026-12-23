@@ -6,17 +6,28 @@ const Allocator = std.mem.Allocator;
 const Conn = zx.http.Conn;
 const Router = zx.Router;
 
-pub const Backend = enum {
-    httpz,
-    std,
-    wasm,
+/// A server to run the same tests against.
+pub const Backend = struct {
+    name: []const u8,
+    /// Null for `wasm`, which has no socket: requests go straight to the router.
+    create: ?*const fn (io: std.Io, allocator: Allocator, config: zx.App.Config) anyerror!zx.App.Server = null,
 
-    pub fn name(self: Backend) []const u8 {
-        return @tagName(self);
+    /// What an app gets without choosing one.
+    pub const default: Backend = .of("std", zx.App.Server.Std);
+    pub const wasm: Backend = .{ .name = "wasm" };
+
+    /// `Adapter` is `zx.App.Server.Std` or a package such as `server_httpz`.
+    pub fn of(comptime name: []const u8, comptime Adapter: type) Backend {
+        return .{ .name = name, .create = struct {
+            fn create(io: std.Io, allocator: Allocator, config: zx.App.Config) anyerror!zx.App.Server {
+                const instance = try Adapter.Backend(void).init(io, allocator, config, {}, {});
+                return instance.server();
+            }
+        }.create };
     }
 
     pub fn isTcp(self: Backend) bool {
-        return self != .wasm;
+        return self.create != null;
     }
 };
 
@@ -61,10 +72,7 @@ pub const Harness = struct {
     tcp: ?Tcp = null,
 
     const Tcp = struct {
-        kind: enum { httpz, std },
-        httpz: ?*zx.App.Server.Httpz.Backend(void) = null,
-        std: ?*zx.App.Server.Std.Backend(void) = null,
-        transport: zx.App.Server,
+        server: zx.App.Server,
         thread: std.Thread,
         port: u16,
     };
@@ -83,11 +91,7 @@ pub const Harness = struct {
             .io = io,
             .allocator = allocator,
         };
-        if (!backend.isTcp()) return harness;
-
-        if (backend == .httpz and !app_opts.enable_httpz) {
-            return error.HttpzBackendDisabled;
-        }
+        const create = backend.create orelse return harness;
 
         const listen_port = next_harness_port.fetchAdd(1, .monotonic);
         const config: zx.App.Config = .{
@@ -102,52 +106,30 @@ pub const Harness = struct {
             .staticdir = opts.staticdir,
         };
 
-        var tcp: Tcp = .{
-            .kind = if (backend == .httpz) .httpz else .std,
-            .transport = undefined,
-            .thread = undefined,
-            .port = listen_port,
-        };
-
-        const transport: zx.App.Server = switch (backend) {
-            .httpz => blk: {
-                const b = try zx.App.Server.Httpz.Backend(void).init(io, allocator, config, {}, {});
-                tcp.httpz = b;
-                break :blk b.server();
-            },
-            .std => blk: {
-                const b = try zx.App.Server.Std.Backend(void).init(io, allocator, config, {}, {});
-                tcp.std = b;
-                break :blk b.server();
-            },
-            .wasm => unreachable,
-        };
-        tcp.transport = transport;
-
-        tcp.thread = try std.Thread.spawn(.{}, struct {
+        var server = try create(io, allocator, config);
+        errdefer server.deinit();
+        const thread = try std.Thread.spawn(.{}, struct {
             fn run(s: zx.App.Server) void {
                 s.start() catch {};
             }
-        }.run, .{transport});
+        }.run, .{server});
         errdefer {
-            transport.stop();
-            tcp.thread.join();
-            deinitTcp(&tcp, allocator);
+            server.stop();
+            thread.join();
         }
 
         try waitUntilListening(io, listen_port);
-        harness.tcp = tcp;
+        harness.tcp = .{ .server = server, .thread = thread, .port = listen_port };
         return harness;
     }
 
     pub fn stop(self: *Harness) void {
         if (self.tcp) |*tcp| {
-            if (tcp.kind == .httpz) {
-                self.io.sleep(.fromMilliseconds(50), .awake) catch {};
-            }
-            tcp.transport.stop();
+            // httpz can crash when stopped while it still closes connections.
+            if (std.mem.eql(u8, self.backend.name, "httpz")) self.io.sleep(.fromMilliseconds(50), .awake) catch {};
+            tcp.server.stop();
             tcp.thread.join();
-            deinitTcp(tcp, self.allocator);
+            tcp.server.deinit();
             self.tcp = null;
         }
     }
@@ -158,10 +140,7 @@ pub const Harness = struct {
     }
 
     pub fn fetch(self: *Harness, arena: Allocator, opts: FetchOptions) !FetchResult {
-        return switch (self.backend) {
-            .httpz, .std => self.fetchTcp(arena, opts),
-            .wasm => fetchWasm(self.io, arena, opts),
-        };
+        return if (self.backend.isTcp()) self.fetchTcp(arena, opts) else fetchWasm(self.io, arena, opts);
     }
 
     fn fetchTcp(self: *Harness, arena: Allocator, opts: FetchOptions) !FetchResult {
@@ -186,18 +165,6 @@ pub const Harness = struct {
         return try parseHttpResponse(arena, raw_buf.written());
     }
 };
-
-fn deinitTcp(tcp: *Harness.Tcp, allocator: Allocator) void {
-    if (tcp.httpz) |b| {
-        b.deinit();
-        tcp.httpz = null;
-    }
-    if (tcp.std) |b| {
-        b.deinit();
-        tcp.std = null;
-    }
-    _ = allocator;
-}
 
 fn writeRequest(w: *std.Io.Writer, opts: FetchOptions) !void {
     var connection: []const u8 = "close";

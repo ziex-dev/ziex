@@ -179,8 +179,7 @@ pub fn findRoute(path: []const u8, opts: FindRouteOptions) ?*const Route {
     return if (matchRoute(path, opts)) |m| m.route else null;
 }
 
-/// Score a route pattern for match priority. Static segments outrank params and globs,
-/// matching httpz router behavior where literal path parts win over :param/* branches.
+/// Score a route pattern for match priority: literal path parts win over :param/* branches.
 pub fn patternMatchScore(pattern: []const u8) usize {
     var score: usize = 0;
     var pat = pattern;
@@ -214,7 +213,7 @@ pub fn patternMatchScore(pattern: []const u8) usize {
 pub fn tryExtractParams(pattern: []const u8, path: []const u8, match: *RouteMatch) bool {
     match.param_count = 0;
 
-    // Paths ending in '*' are catch-alls (httpz glob_all), e.g. "/*" or "/:*".
+    // Paths ending in '*' are catch-alls, e.g. "/*" or "/:*".
     const glob_all = pattern.len > 0 and pattern[pattern.len - 1] == '*';
 
     var pat = pattern;

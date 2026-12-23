@@ -10,7 +10,7 @@ const expectEqual = std.testing.expectEqual;
 const expectEqualStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
-const backends = [_]Backend{ .httpz, .std, .wasm };
+const backends = @import("backends.zig").all;
 
 test "proxy > before and after the handler" {
     try forEachBackend(struct {
@@ -130,7 +130,7 @@ test "proxy > unmatched paths run the closest ancestor's proxies" {
 fn forEachBackend(comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
     inline for (backends) |backend| {
         run(backend, body) catch |err| {
-            std.debug.print("backend={s} failed: {s}\n", .{ backend.name(), @errorName(err) });
+            std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
             return err;
         };
     }

@@ -14,7 +14,7 @@ const config: zx.App.Config = .{
 pub fn main(init: zx.Init) !void {
     if (comptime site_opts.use_dusty and zx.platform.isServer() and zx.platform.os != .wasi) {
         const zio = @import("zio");
-        const Dusty = @import("server/Dusty.zig");
+        const Dusty = @import("server_dusty");
 
         const rt = try zio.Runtime.init(zx.allocator, .{});
         defer rt.deinit();
@@ -26,7 +26,6 @@ pub fn main(init: zx.Init) !void {
         defer app.deinit();
 
         const dusty_server = try Dusty.Backend(Context).init(io, zx.allocator, app.config, context, init);
-        dusty_server.info();
         app.server = dusty_server.server();
         try app.start();
         return;

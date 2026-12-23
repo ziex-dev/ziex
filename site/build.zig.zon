@@ -38,16 +38,7 @@
             .hash = "N-V-__8AAC0wLwsc69gvTRq_9HRPPPrTrNegJ2Ow5ODcQvBE",
             .lazy = true,
         },
-        .dusty = .{
-            .url = "git+https://github.com/lalinsky/dusty#6f7544f99ec2540e93b0e864d618f8b9f771a414",
-            .hash = "dusty-0.3.1-Qdw7RkH1IQBOa3m2yEhRHPW8J-q--UWYwobluQpxqM8q",
-            .lazy = true,
-        },
-        .zio = .{
-            .url = "git+https://github.com/lalinsky/zio?ref=main#e7180c7ef4e15e8f7b80a808ecbb2a9c7b342cac",
-            .hash = "zio-0.20.1-xHbVVO4XMAAQvF7lyz8sHZEcxO8pCNE7pww-qKHNFUOX",
-            .lazy = true,
-        },
+        .server_dusty = .{ .path = "../pkg/server-dusty", .lazy = true },
         .tree_sitter = .{
             .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=ziex#05faec41f255149e2ad106f30968f7a1ed5fe83d",
             .hash = "tree_sitter-0.26.0-8heIf_HEAQDneRiLr0jnBWMRc5aFEBdSXpYZb_iG7xo1",

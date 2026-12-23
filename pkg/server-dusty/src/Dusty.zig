@@ -1,3 +1,4 @@
+/// dusty as a ziex server backend.
 const Dusty = @This();
 
 const std = @import("std");
@@ -34,13 +35,13 @@ pub fn Backend(comptime H: type) type {
         listen_cfg: [1]dusty.Listener = undefined,
         stop_event: std.Io.Event = .unset,
         serve_err: ?anyerror = null,
+        page_cache: ?Pipeline.PageCache = null,
 
-        pub fn init(io: std.Io, allocator: std.mem.Allocator, config: Pipeline.Config, app_ctx: H, inita: zx.Init) !*Self {
+        pub fn init(io: std.Io, allocator: std.mem.Allocator, config: Pipeline.Config, app_ctx: H, inita: anytype) !*Self {
             const self = try allocator.create(Self);
             errdefer allocator.destroy(self);
 
-            const port_num: u16 = config.server.port orelse Pipeline.defaults.port;
-            const host = config.server.address orelse Pipeline.defaults.address;
+            const listen = Pipeline.net.listen(config.server);
 
             self.* = .{
                 .allocator = allocator,
@@ -48,13 +49,14 @@ pub fn Backend(comptime H: type) type {
                 .config = config,
                 .app_ctx = app_ctx,
                 .app_ctx_ptr = if (H == void) undefined else if (@typeInfo(H) == .pointer) app_ctx else &self.app_ctx,
-                .address = Pipeline.net.address(host, port_num),
-                .port = port_num,
+                .address = Pipeline.net.address(listen.host, listen.port),
+                .port = listen.port,
                 .inner_port = Pipeline.net.port(allocator, inita, .inner),
                 .outer_port = Pipeline.net.port(allocator, inita, .outer),
+                .page_cache = try Pipeline.pageCache(io, allocator, config),
             };
 
-            self.inner = Inner.init(allocator, io, .{}, self);
+            self.inner = Inner.init(allocator, io, serverConfig(config.server), self);
             self.inner.router.any("/", handle);
             self.inner.router.any("/*path", handle);
 
@@ -64,6 +66,7 @@ pub fn Backend(comptime H: type) type {
         pub fn deinit(self: *Self) void {
             self.stop();
             self.inner.deinit();
+            if (self.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
 
@@ -157,16 +160,20 @@ pub fn Backend(comptime H: type) type {
                 .arena = arena,
             };
 
-            _ = try Pipeline.serve(
-                Pipeline.opts,
-                Pipeline.context(Pipeline.opts, arena, self.allocator, self.io, self.config.server, @ptrCast(self.app_ctx_ptr)),
-                method,
-                url,
-                headers.items,
-                body,
-                request.transport(),
-                token,
-            );
+            _ = try Pipeline.serve(.{
+                .arena = arena,
+                .allocator = self.allocator,
+                .io = self.io,
+                .config = self.config,
+                .app_ctx = @ptrCast(self.app_ctx_ptr),
+                .page_cache = if (self.page_cache) |*cache| cache else null,
+            }, .{
+                .method = method,
+                .url = url,
+                .headers = headers.items,
+                .body = body,
+                .server = token,
+            }, request.transport());
         }
 
         const Request = struct {
@@ -176,41 +183,15 @@ pub fn Backend(comptime H: type) type {
             arena: std.mem.Allocator,
 
             fn transport(self: *Request) Pipeline.Transport {
-                return .{
-                    .ptr = self,
-                    .flush = &flush,
-                    .write = &write,
-                    .html = &html,
-                    .ssr = &ssr,
-                    .static = &static,
-                    .upgrade = &upgrade,
-                };
+                return .{ .ptr = self, .write = &write, .ssr = &ssr, .file = &file, .upgrade = &upgrade };
             }
 
             fn of(ptr: *anyopaque) *Request {
                 return @ptrCast(@alignCast(ptr));
             }
 
-            fn flush(ptr: *anyopaque, backend: *Pipeline.Conn) anyerror!void {
-                try http.apply(of(ptr).res, backend, backend.bodySlice());
-            }
-
             fn write(ptr: *anyopaque, backend: *Pipeline.Conn, body: []const u8) anyerror!void {
                 try http.apply(of(ptr).res, backend, body);
-            }
-
-            fn html(ptr: *anyopaque, backend: *Pipeline.Conn, component: *Pipeline.Component) anyerror!void {
-                const ctx = of(ptr);
-                try http.copyHeaders(ctx.res, backend);
-                ctx.res.status = http.status(backend.status);
-
-                var chunk_buf: [16 * 1024]u8 = undefined;
-                var body = try ctx.res.stream(&chunk_buf);
-                Pipeline.renderHtml(ctx.server.io, &body.interface, component, Pipeline.opts.base_path) catch {
-                    try body.end();
-                    return;
-                };
-                try body.end();
             }
 
             fn ssr(
@@ -225,31 +206,32 @@ pub fn Backend(comptime H: type) type {
 
                 var chunk_buf: [16 * 1024]u8 = undefined;
                 var body = try ctx.res.stream(&chunk_buf);
-                try body.interface.writeAll("<!DOCTYPE html>\n");
-                try body.interface.writeAll(shell);
-                try body.interface.flush();
+                try chunk(&body, "<!DOCTYPE html>\n");
+                try chunk(&body, shell);
                 if (async_components.len > 0) {
-                    try body.interface.writeAll(Pipeline.ssr_bootstrap);
-                    try body.interface.flush();
-                    for (async_components) |async_comp| {
-                        const script = async_comp.script(ctx.server.io, ctx.arena) catch continue;
-                        try body.interface.writeAll(script);
-                        try body.interface.flush();
-                    }
+                    try chunk(&body, Pipeline.ssr_bootstrap);
+                    Pipeline.streamAsync(ctx.server.io, ctx.server.allocator, async_components, &body, chunk);
                 }
                 try body.end();
             }
 
-            fn static(ptr: *anyopaque, pathname: []const u8) anyerror!bool {
-                const ctx = of(ptr);
-                const staticdir = ctx.server.config.staticdir orelse Pipeline.defaults.staticdir;
-                const data = try Pipeline.web.staticFile(ctx.server.io, ctx.arena, staticdir, pathname) orelse return false;
+            fn chunk(body: *dusty.StreamingBodyWriter, bytes: []const u8) anyerror!void {
+                try body.interface.writeAll(bytes);
+                try body.interface.flush();
+            }
 
-                try ctx.res.header("Server", token);
-                try ctx.res.header("Content-Type", Pipeline.Static.mime(pathname));
-                ctx.res.status = .ok;
-                ctx.res.body = data;
-                return true;
+            fn file(ptr: *anyopaque, backend: *Pipeline.Conn, found: Pipeline.Static.Response) anyerror!void {
+                const ctx = of(ptr);
+                try http.copyHeaders(ctx.res, backend);
+                ctx.res.status = http.status(backend.status);
+                try ctx.res.header("Content-Length", try ctx.arena.print("{d}", .{found.length}));
+                // HEAD and 304 declare a length but send nothing.
+                if (found.body == .none) return;
+
+                var buf: [16 * 1024]u8 = undefined;
+                var body = try ctx.res.stream(&buf);
+                try found.write(ctx.server.io, &body.interface);
+                try body.end();
             }
 
             fn upgrade(ptr: *anyopaque, handlers: Pipeline.RouteHandlers, upgrade_data: ?[]const u8) anyerror!void {
@@ -304,6 +286,17 @@ pub fn Backend(comptime H: type) type {
             }
         };
     };
+}
+
+fn serverConfig(config: Pipeline.Config.Server) dusty.ServerConfig {
+    var out: dusty.ServerConfig = .{ .max_connections = config.workers.max_conn };
+    out.request.max_body_size = config.request.max_body_size;
+    out.request.max_header_count = config.request.max_header_count;
+    if (config.request.buffer_size) |size| out.request.buffer_size = size;
+    if (config.timeout.request) |t| out.timeout.request = t;
+    if (config.timeout.keepalive) |t| out.timeout.keepalive = t;
+    out.timeout.request_count = config.timeout.request_count;
+    return out;
 }
 
 const Ws = struct {
@@ -377,7 +370,7 @@ const http = struct {
 
     fn copyHeaders(res: *dusty.Response, backend: *Pipeline.Conn) !void {
         for (backend.resp_headers.items) |entry| {
-            res.header(entry.name, entry.value) catch {};
+            try res.header(entry.name, entry.value);
         }
     }
 

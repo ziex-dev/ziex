@@ -373,7 +373,7 @@ test "fs > presign is unavailable" {
 // --- S3, against the fake in `test/server/routes/bucket/s3.zig` --- //
 
 fn withS3(comptime bucket_name: []const u8, comptime case: fn (s3: *S3) anyerror!void) !void {
-    var harness = try Harness.start(.std, io, gpa, .{ .request = .{ .max_body_size = 8 * 1024 * 1024 } });
+    var harness = try Harness.start(.default, io, gpa, .{ .request = .{ .max_body_size = 8 * 1024 * 1024 } });
     defer harness.stop();
 
     var buf: [64]u8 = undefined;

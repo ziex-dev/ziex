@@ -857,7 +857,7 @@ fn cookiePair(arena: std.mem.Allocator, res: zx.testing.FetchResult, name: []con
 }
 
 test "http > sign in through a provider, guard a route, sign out" {
-    var harness = try Harness.start(.std, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
     @import("app").auth_app.port = harness.tcp.?.port;
 
@@ -930,7 +930,7 @@ test "http > sign in through a provider, guard a route, sign out" {
 }
 
 test "http > handle routes, methods and results" {
-    var harness = try Harness.start(.std, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
     @import("app").auth_app.port = harness.tcp.?.port;
 

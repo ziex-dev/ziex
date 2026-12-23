@@ -5,7 +5,6 @@ const build_zon = @import("build.zig.zon");
 
 const ServerBackend = enum {
     std,
-    auto,
     dusty,
 };
 
@@ -22,7 +21,7 @@ pub fn build(b: *std.Build) !void {
     const optimize = b.standardOptimizeOption(.{});
     const id = assetId(b, optimize);
     const log_level = b.option(std.log.Level, "log-level", "Log level: debug, info, warn, error") orelse .info;
-    const server_backend = b.option(ServerBackend, "transport", "Server backend: std, auto, dusty") orelse .auto;
+    const server_backend = b.option(ServerBackend, "transport", "Server backend: std (default), dusty") orelse .std;
     const build_zig = b.option(bool, "build-zig", "Build zig/compiler_rt wasm from source") orelse false;
 
     const app_features: ziex.InitOptions.AppOptions.FeatureOptions = .{
@@ -184,12 +183,6 @@ pub fn build(b: *std.Build) !void {
             // .base_path = "/test",
             .features = app_features,
             .client = app_client,
-            .server = .{
-                .transport = switch (server_backend) {
-                    .std => .std,
-                    .auto, .dusty => .auto,
-                },
-            },
         },
         .cli = .{ .build = .enabled, .optimize = .debug, .log_level = log_level },
     });
@@ -241,11 +234,11 @@ pub fn build(b: *std.Build) !void {
     if (target.result.os.tag != .freestanding)
         server.addImport("lunasvg", b.dependency("lunasvg", .{ .optimize = optimize, .target = target }).module("lunasvg"));
     if (!target.result.cpu.arch.isWasm() and server_backend == .dusty) {
-        const dusty_mod = b.dependency("dusty", .{ .target = target, .optimize = optimize, .use_tls = false }).module("dusty");
-        const zio_mod = b.dependency("zio", .{ .target = target, .optimize = optimize }).module("zio");
-        dusty_mod.addImport("zio", zio_mod);
-        server.addImport("zio", zio_mod);
-        server.addImport("dusty", dusty_mod);
+        const dusty_dep = b.dependency("server_dusty", .{ .target = target, .optimize = optimize, .zio = true });
+        const dusty_mod = dusty_dep.module("server_dusty");
+        dusty_mod.addImport("zx", zx.zx_module);
+        server.addImport("server_dusty", dusty_mod);
+        server.addImport("zio", dusty_dep.module("zio"));
     }
 
     // --- ZX Components --- //
