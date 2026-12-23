@@ -1136,86 +1136,55 @@ code.hljs {
     padding: 0;
 }
 
-.attribute {
-    color: #953800;
-}
-
-.constant,
-.constant.builtin {
-    color: #0550ae;
-}
-
-.function {
-    color: #8250df;
-}
-
-.comment {
+.hl-comment {
     color: var(--syn-comment);
     font-style: italic;
 }
 
-.punctuation {
+.hl-punctuation {
     color: var(--syn-punctuation);
 }
 
-.keyword,
-.keyword.function,
-.keyword.return,
-.keyword.operator,
-.keyword.modifier,
-.keyword.type,
-.keyword.conditional,
-.keyword.repeat,
-.keyword.import,
-.keyword.exception,
-.keyword.coroutine {
+.hl-keyword {
     color: var(--syn-keyword);
     font-weight: 500;
 }
 
-.string,
-.string.special,
-.string.escape {
+.hl-property {
+    color: var(--syn-keyword);
+}
+
+.hl-string {
     color: var(--syn-string);
 }
 
-.function,
-.function.builtin,
-.constructor,
-.module,
-.label {
+.hl-function,
+.hl-builtin,
+.hl-label {
     color: var(--syn-function);
 }
 
-.number,
-.number.float,
-.boolean,
-.constant,
-.constant.builtin {
+.hl-number,
+.hl-literal,
+.hl-constant,
+.hl-escape {
     color: var(--syn-number);
 }
 
-.operator {
+.hl-operator {
     color: var(--syn-operator);
 }
 
-.type,
-.type.builtin,
-.attribute {
+.hl-type,
+.hl-component,
+.hl-attribute {
     color: var(--syn-type);
 }
 
-.variable,
-.variable.builtin,
-.variable.parameter,
-.variable.member,
-.tag {
+.hl-variable,
+.hl-parameter,
+.hl-tag {
     color: var(--syn-variable);
-}
-
-.property,
-.property.builtin {
-    color: var(--syn-keyword);
 }
 
 pre[class*="language-"] {

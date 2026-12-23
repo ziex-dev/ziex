@@ -84,6 +84,28 @@ jobs:
       run: ./zig-out/bin/zx --help
       shell: bash
 
+  # For editors; nothing in the main build uses the grammars.
+  grammar:
+    name: Test (${{ matrix.grammar }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        grammar: [ tree-sitter-zx, tree-sitter-mdzx ]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Zig
+      uses: ./.github/actions/setup-zig
+      with:
+        cache-key: ${{ matrix.grammar }}
+
+    - name: Test
+      working-directory: pkg/${{ matrix.grammar }}
+      run: zig build test
+
   create-ziex:
     name: Build (create-ziex)
     runs-on: ubuntu-latest

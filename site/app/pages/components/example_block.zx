@@ -43,7 +43,7 @@ pub fn ExampleBlock(allocator: zx.Allocator, props: ExampleBlockProps) zx.Compon
     const files: []const File = blk: {
         const result = allocator.alloc(File, input_files.len) catch unreachable;
         for (input_files, 0..) |file, i| {
-            // Skip highlighting for empty or very large files (tree-sitter limit)
+            // Skip highlighting for empty or very large files
             const highlighted = if (file.code.len > 0 and file.code.len < 100_000)
                 util.highlightZx(allocator, file.code) catch file.code
             else

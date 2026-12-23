@@ -14,33 +14,76 @@ const mdzx = @import("mdzx.zig");
 pub const Zls = @import("Handler/Zls.zig");
 pub const Checker = @import("Handler/Checker.zig");
 
-const ByteRange = struct {
-    start: usize,
-    end: usize,
-};
+const Mapped = lang.Markdown.Mapped;
+const Range = lsp.types.flat.Range;
+const Position = lsp.types.flat.Position;
 
 const Document = struct {
-    zig_uri: []const u8,
-    source: []const u8,
-    zx_block_ranges: []const ByteRange,
-    /// `.mdzx` only: the transpiled ZX that ZLS sees, with its source segments.
-    mdzx: ?lang.Markdown.Mapped = null,
+    source: [:0]const u8,
+    // `.mdzx` only: the ZX that `source` becomes, and where each part of it is from.
+    mapped: ?Mapped,
+    // Of `mapped` if there is one, else of `source`.
+    tree: lang.Parse,
 
-    fn deinit(self: *Document, allocator: std.mem.Allocator) void {
-        allocator.free(self.zig_uri);
-        allocator.free(self.source);
-        allocator.free(self.zx_block_ranges);
-        if (self.mdzx) |*m| m.deinit(allocator);
+    fn init(allocator: std.mem.Allocator, uri: []const u8, text_source: []const u8) !Document {
+        const source = try allocator.dupeSentinel(u8, text_source, 0);
+        errdefer allocator.free(source);
+        var mapped: ?Mapped = if (mdzx.isMdzxUri(uri))
+            lang.Markdown.transpileMapped(allocator, source, .{}) catch |err| switch (err) {
+                error.UserDeclaredRender => mdzx.declares_render,
+                else => |e| return e,
+            }
+        else
+            null;
+        errdefer if (mapped) |*m| m.deinit(allocator);
+        return .{
+            .source = source,
+            .mapped = mapped,
+            .tree = try .parse(allocator, if (mapped) |m| m.source else source, .zx),
+        };
+    }
+
+    fn deinit(doc: *Document, allocator: std.mem.Allocator) void {
+        doc.tree.deinit(allocator);
+        if (doc.mapped) |*m| m.deinit(allocator);
+        allocator.free(doc.source);
+    }
+
+    fn asMdzx(doc: *const Document, encoding: lsp.offsets.Encoding) ?mdzx.Doc {
+        return .{ .source = doc.source, .mapped = doc.mapped orelse return null, .encoding = encoding };
+    }
+
+    // Offset in `tree`; null in the prose of an `.mdzx` file.
+    fn offsetAt(doc: *const Document, position: Position, encoding: lsp.offsets.Encoding) ?u32 {
+        const offset = text.positionToOffset(doc.source, position, encoding);
+        return @intCast(if (doc.mapped) |m| m.toOut(offset) orelse return null else offset);
+    }
+
+    // Whether ZLS sees what is at `offset` of `tree`: code, or the name of a component.
+    fn isZig(doc: *const Document, offset: u32) bool {
+        if (doc.tree.codeAt(offset) != null) return true;
+        const element = doc.tree.elementAt(offset) orelse return false;
+        if (!lang.Ast.check.elements.isComponent(doc.tree.text(element.name))) return false;
+        return element.name.touches(offset) or if (element.close) |close| close.name.touches(offset) else false;
+    }
+
+    // Editor range of a span of `tree`.
+    fn rangeOf(doc: *const Document, span: lang.Parse.Span, encoding: lsp.offsets.Encoding) ?Range {
+        if (doc.asMdzx(encoding)) |m| return m.sourceRangeOfView(span.start, span.end);
+        return .{
+            .start = text.offsetToPosition(doc.source, span.start, encoding),
+            .end = text.offsetToPosition(doc.source, span.end, encoding),
+        };
     }
 };
 
-/// Type-erased backing language server (typically ZLS).
-/// ZX-specific features live on `Handler`; Zig IDE features go through this vtable.
+// Type-erased backing language server (typically ZLS).
+// ZX-specific features live on `Handler`; Zig IDE features go through this vtable.
 pub const VTable = struct {
     destroy: *const fn (ptr: *anyopaque) void,
 
-    /// Handle an LSP request. Write the result into `result` (typed as `lsp.ResultType(method)`).
-    /// Noop implementations leave `result` untouched (caller pre-fills a null/empty default).
+    // Handle an LSP request. Write the result into `result` (typed as `lsp.ResultType(method)`).
+    // Noop implementations leave `result` untouched (caller pre-fills a null/empty default).
     request: *const fn (
         ptr: *anyopaque,
         arena: std.mem.Allocator,
@@ -49,7 +92,7 @@ pub const VTable = struct {
         result: *anyopaque,
     ) anyerror!void,
 
-    /// Handle an LSP notification.
+    // Handle an LSP notification.
     notification: *const fn (
         ptr: *anyopaque,
         arena: std.mem.Allocator,
@@ -57,7 +100,7 @@ pub const VTable = struct {
         params: *const anyopaque,
     ) anyerror!void,
 
-    /// Forward a JSON-RPC response from the client (e.g. workspace/configuration).
+    // Forward a JSON-RPC response from the client (e.g. workspace/configuration).
     onResponse: *const fn (
         ptr: *anyopaque,
         arena: std.mem.Allocator,
@@ -95,14 +138,14 @@ pub const noop_vtable: VTable = .{
     .onResponse = onResponseNoop,
 };
 
-/// Sentinel backing used when no Zig language server is attached.
+// Sentinel backing used when no Zig language server is attached.
 pub const noop_ptr: *anyopaque = @ptrFromInt(std.math.maxInt(usize));
 
 allocator: std.mem.Allocator,
 transport: *lsp.Transport,
 io: std.Io,
 offset_encoding: lsp.offsets.Encoding,
-zx_files: std.StringHashMap(Document),
+documents: std.StringHashMap(Document),
 checker: Checker,
 ptr: *anyopaque,
 vtable: *const VTable,
@@ -117,14 +160,14 @@ pub fn init(
         .transport = transport,
         .io = io,
         .offset_encoding = .@"utf-16",
-        .zx_files = std.StringHashMap(Document).init(allocator),
+        .documents = std.StringHashMap(Document).init(allocator),
         .checker = .init(allocator, io, transport),
         .ptr = noop_ptr,
         .vtable = &noop_vtable,
     };
 }
 
-/// Attach a backing LSP (e.g. ZLS). Replaces any previous backing.
+// Attach a backing LSP (e.g. ZLS). Replaces any previous backing.
 pub fn setBacking(handler: *Handler, ptr: *anyopaque, vtable: *const VTable) void {
     if (handler.ptr != noop_ptr) {
         handler.vtable.destroy(handler.ptr);
@@ -135,12 +178,12 @@ pub fn setBacking(handler: *Handler, ptr: *anyopaque, vtable: *const VTable) voi
 
 pub fn deinit(handler: *Handler) void {
     handler.checker.deinit();
-    var it = handler.zx_files.iterator();
+    var it = handler.documents.iterator();
     while (it.next()) |entry| {
         handler.allocator.free(entry.key_ptr.*);
         entry.value_ptr.deinit(handler.allocator);
     }
-    handler.zx_files.deinit();
+    handler.documents.deinit();
     if (handler.ptr != noop_ptr) {
         handler.vtable.destroy(handler.ptr);
     }
@@ -156,18 +199,19 @@ fn emptyResult(comptime T: type) T {
     };
 }
 
-fn sendRequestSync(
+fn request(
     handler: *Handler,
     arena: std.mem.Allocator,
     comptime method: []const u8,
     params: lsp.ParamsType(method),
-) !lsp.ResultType(method) {
-    var result: lsp.ResultType(method) = emptyResult(lsp.ResultType(method));
-    try handler.vtable.request(handler.ptr, arena, method, @ptrCast(&params), @ptrCast(&result));
+) lsp.ResultType(method) {
+    const Result = lsp.ResultType(method);
+    var result: Result = emptyResult(Result);
+    handler.vtable.request(handler.ptr, arena, method, @ptrCast(&params), @ptrCast(&result)) catch return emptyResult(Result);
     return result;
 }
 
-fn sendNotificationSync(
+fn notify(
     handler: *Handler,
     arena: std.mem.Allocator,
     comptime method: []const u8,
@@ -180,335 +224,122 @@ fn isZxUri(uri: []const u8) bool {
     return std.mem.endsWith(u8, uri, ".zx") or mdzx.isMdzxUri(uri);
 }
 
-/// The open `.mdzx` document at `uri`, when it transpiled.
-fn mdzxDoc(handler: *Handler, uri: []const u8) ?mdzx.Doc {
-    if (!mdzx.isMdzxUri(uri)) return null;
-    const state = handler.zx_files.get(uri) orelse return null;
-    return .{ .source = state.source, .mapped = state.mdzx orelse return null, .encoding = handler.offset_encoding };
-}
-
-/// The text ZLS gets for a `.zx`/`.mdzx` document.
-fn backingText(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, source: []const u8) ![]const u8 {
-    if (mdzx.isMdzxUri(uri)) {
-        const doc = handler.mdzxDoc(uri) orelse return "";
-        return text.zlsView(arena, doc.view());
-    }
-    return text.zlsView(arena, source);
-}
-
-fn toZigUri(allocator: std.mem.Allocator, zx_uri: []const u8) ![]const u8 {
-    return allocator.dupe(u8, zx_uri);
-}
-
-fn getZlsUri(handler: *Handler, uri: []const u8) []const u8 {
-    _ = handler;
-    return uri;
-}
-
-fn getEditorUri(handler: *Handler, uri: []const u8) []const u8 {
-    _ = handler;
-    return uri;
-}
-
-fn isByteSlice(comptime T: type) bool {
-    return switch (@typeInfo(T)) {
-        .pointer => |pointer| pointer.size == .slice and pointer.child == u8 and pointer.attrs.@"const",
-        else => false,
-    };
-}
-
-fn fieldLooksLikeUri(comptime name: []const u8) bool {
-    return std.mem.eql(u8, name, "uri") or std.mem.find(u8, name, "Uri") != null;
-}
-
-fn remapUrisInValue(handler: *Handler, value: anytype) void {
-    const T = @TypeOf(value.*);
-    switch (@typeInfo(T)) {
-        .@"struct" => |info| inline for (info.field_names, info.field_types) |field_name, field_type| {
-            const field_ptr = &@field(value.*, field_name);
-            if (comptime fieldLooksLikeUri(field_name) and isByteSlice(field_type)) {
-                @constCast(field_ptr).* = handler.getEditorUri(field_ptr.*);
-            } else {
-                handler.remapUrisInValue(field_ptr);
-            }
-        },
-        .@"union" => |info| {
-            if (info.tag_type) |Tag| {
-                switch (value.*) {
-                    inline else => |*payload, tag| {
-                        _ = @as(Tag, tag);
-                        handler.remapUrisInValue(payload);
-                    },
-                }
-            }
-        },
-        .optional => {
-            if (value.*) |*payload| handler.remapUrisInValue(payload);
-        },
-        .pointer => |pointer| switch (pointer.size) {
-            .slice => {
-                if (pointer.child == u8) return;
-                for (value.*) |*item| handler.remapUrisInValue(item);
-            },
-            else => {},
-        },
-        else => {},
-    }
-}
-
-fn remapResponseUris(handler: *Handler, result: anytype) @TypeOf(result) {
-    var remapped = result;
-    handler.remapUrisInValue(&remapped);
-    return remapped;
-}
-
 fn uriToPath(uri: []const u8) ?[]const u8 {
-    if (std.mem.startsWith(u8, uri, "file://")) return uri[7..];
-    return null;
+    return std.mem.cutPrefix(u8, uri, "file://");
 }
 
-/// For each @import("*.zx") in source, ensure the referenced .zx file is opened in the backing LSP.
-fn openZxImportsInBacking(handler: *Handler, arena: std.mem.Allocator, document_uri: []const u8, source: []const u8) void {
-    const doc_path = uriToPath(document_uri) orelse return;
-    const doc_dir = std.Io.Dir.path.dirname(doc_path) orelse return;
+// Stores and diagnoses the document, opens the `.zx` files it imports in ZLS, and returns
+// what ZLS should see of it.
+fn update(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, source: []const u8) lang.Markdown.Error![]const u8 {
+    var doc: Document = try .init(handler.allocator, uri, source);
+    errdefer doc.deinit(handler.allocator);
+    const view = try text.zlsView(arena, &doc.tree);
 
-    const needle = "@import(\"";
-    var pos: usize = 0;
-    while (std.mem.findPos(u8, source, pos, needle)) |start| {
-        const path_start = start + needle.len;
-        if (std.mem.findPos(u8, source, path_start, "\")")) |path_end| {
-            const import_path = source[path_start..path_end];
-            if (std.mem.endsWith(u8, import_path, ".zx") or std.mem.endsWith(u8, import_path, ".mdzx")) {
-                handler.ensureZxFileOpenInBacking(arena, doc_dir, import_path);
-            }
-            pos = path_end + 2;
-        } else break;
+    if (handler.documents.getPtr(uri)) |old| {
+        old.deinit(handler.allocator);
+        old.* = doc;
+    } else {
+        const key = try handler.allocator.dupe(u8, uri);
+        errdefer handler.allocator.free(key);
+        try handler.documents.put(key, doc);
+    }
+
+    handler.diagnose(uri, &doc) catch |err| std.log.warn("could not diagnose {s}: {t}", .{ uri, err });
+    handler.openImports(arena, uri, doc.tree.source);
+    return view;
+}
+
+fn openImports(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, source: []const u8) void {
+    const path = uriToPath(uri) orelse return;
+    const dir = std.Io.Dir.path.dirname(path) orelse return;
+
+    var rest = source;
+    while (std.mem.cut(u8, rest, "@import(\"")) |import| {
+        const name, rest = std.mem.cut(u8, import[1], "\")") orelse return;
+        if (isZxUri(name)) handler.openImport(arena, dir, name);
     }
 }
 
-fn ensureZxFileOpenInBacking(handler: *Handler, arena: std.mem.Allocator, doc_dir: []const u8, rel_path: []const u8) void {
-    const joined = std.Io.Dir.path.join(handler.allocator, &.{ doc_dir, rel_path }) catch return;
-    defer handler.allocator.free(joined);
-
-    const resolved_path = switch (builtin.os.tag) {
-        .wasi, .freestanding => handler.allocator.dupe(u8, joined) catch return,
-        else => std.Io.Dir.cwd().realPathFileAlloc(handler.io, joined, handler.allocator) catch return,
+fn openImport(handler: *Handler, arena: std.mem.Allocator, dir: []const u8, name: []const u8) void {
+    const joined = std.Io.Dir.path.join(arena, &.{ dir, name }) catch return;
+    const path = switch (builtin.os.tag) {
+        .wasi, .freestanding => joined,
+        else => std.Io.Dir.cwd().realPathFileAlloc(handler.io, joined, arena) catch return,
     };
-    defer handler.allocator.free(resolved_path);
+    const uri = arena.print("file://{s}", .{path}) catch return;
+    if (handler.documents.contains(uri)) return;
 
-    const zx_uri = handler.allocator.print("file://{s}", .{resolved_path}) catch return;
-    defer handler.allocator.free(zx_uri);
-
-    if (handler.zx_files.contains(zx_uri)) return;
-
-    const content = std.Io.Dir.cwd().readFileAlloc(handler.io, resolved_path, handler.allocator, .limited(4 * 1024 * 1024)) catch return;
-    defer handler.allocator.free(content);
-
-    handler.storeAndDiagnose(zx_uri, content);
-
-    const zig_uri = handler.getZlsUri(zx_uri);
-
-    const source_z = handler.allocator.dupeSentinel(u8, content, 0) catch return;
-    defer handler.allocator.free(source_z);
-
-    const import_lang: lang.Parse.Language = if (mdzx.isMdzxUri(zx_uri)) .mdzx else .zx;
-    var parse_result = lang.Ast.parse(handler.allocator, source_z, .{ .lang = import_lang }) catch null;
-    defer if (parse_result) |*r| r.deinit(handler.allocator);
-
-    const backing_text: []const u8 = if (parse_result) |r| r.zig_source else content;
-
-    handler.openZxImportsInBacking(arena, zx_uri, content);
-
-    handler.sendNotificationSync(arena, "textDocument/didOpen", .{
-        .textDocument = .{
-            .uri = zig_uri,
-            .languageId = .{ .custom_value = "zig" },
-            .version = @as(i32, 0),
-            .text = backing_text,
-        },
-    });
+    const source = std.Io.Dir.cwd().readFileAlloc(handler.io, path, arena, .limited(4 << 20)) catch return;
+    handler.notify(arena, "textDocument/didOpen", .{ .textDocument = .{
+        .uri = uri,
+        .languageId = .{ .custom_value = "zig" },
+        .version = 0,
+        .text = handler.update(arena, uri, source) catch return,
+    } });
 }
 
-fn storeAndDiagnose(handler: *Handler, uri: []const u8, source: []const u8) void {
-    if (mdzx.isMdzxUri(uri)) return handler.storeAndDiagnoseMdzx(uri, source);
-    const source_z = handler.allocator.dupeSentinel(u8, source, 0) catch return;
-    defer handler.allocator.free(source_z);
+fn diagnose(handler: *Handler, uri: []const u8, doc: *const Document) !void {
+    var arena_instance: std.heap.ArenaAllocator = .init(handler.allocator);
+    defer arena_instance.deinit();
+    const arena = arena_instance.allocator();
 
-    var result = lang.Ast.parse(handler.allocator, source_z, .{ .map = .inlined }) catch return;
-    defer result.deinit(handler.allocator);
-
-    handler.publishZxDiagnostics(uri, source, &result) catch {};
-
-    const zx_block_ranges = handler.collectZxBlockRanges(source) catch (handler.allocator.alloc(ByteRange, 0) catch return);
-
-    const zig_uri = toZigUri(handler.allocator, uri) catch return;
-    const uri_key = handler.allocator.dupe(u8, uri) catch {
-        handler.allocator.free(zx_block_ranges);
-        handler.allocator.free(zig_uri);
-        return;
-    };
-    const source_owned = handler.allocator.dupe(u8, source) catch {
-        handler.allocator.free(zx_block_ranges);
-        handler.allocator.free(zig_uri);
-        handler.allocator.free(uri_key);
-        return;
-    };
-
-    handler.putState(uri, .{
-        .zig_uri = zig_uri,
-        .source = source_owned,
-        .zx_block_ranges = zx_block_ranges,
-    }, uri_key);
-}
-
-fn putState(handler: *Handler, uri: []const u8, state: Document, uri_key: []const u8) void {
-    if (handler.zx_files.fetchRemove(uri)) |old| {
-        handler.allocator.free(old.key);
-        var old_state = old.value;
-        old_state.deinit(handler.allocator);
-    }
-    handler.zx_files.put(uri_key, state) catch {
-        var s = state;
-        s.deinit(handler.allocator);
-        handler.allocator.free(uri_key);
-    };
-}
-
-/// Diagnoses an `.mdzx` document: block syntax errors, transpile errors, then
-/// ZX and AstGen errors of its view that land in the source.
-fn storeAndDiagnoseMdzx(handler: *Handler, uri: []const u8, source: []const u8) void {
-    var aa = std.heap.ArenaAllocator.init(handler.allocator);
-    defer aa.deinit();
-    const arena = aa.allocator();
-    const encoding = handler.offset_encoding;
-
-    var diags = std.ArrayList(lsp.types.flat.Diagnostic).empty;
-
-    if (lang.Markdown.syntaxErrors(arena, source)) |errors| {
-        for (errors) |e| {
-            const line_end = std.mem.findScalarPos(u8, source, e.start, '\n') orelse source.len;
-            diags.append(arena, .{
-                .range = .{
-                    .start = text.offsetToPosition(source, e.start, encoding),
-                    .end = text.offsetToPosition(source, @max(e.start, @min(e.end, line_end)), encoding),
-                },
-                .severity = .Error,
-                .source = "mdzx",
-                .message = .{ .string = "Invalid MDZX syntax. A line that starts with an element is ZX; wrap prose that starts with one in <p>...</p>." },
-            }) catch {};
-        }
-    } else |_| {}
-
-    var mapped: ?lang.Markdown.Mapped = lang.Markdown.transpileMapped(handler.allocator, source, .{}) catch |err| blk: {
-        const message = switch (err) {
-            error.UserDeclaredRender => "MDZX files must not declare `render`; the markdown body becomes `render`.",
-            else => "Could not transpile this MDZX file.",
-        };
-        diags.append(arena, .{
-            .range = .{ .start = .{ .line = 0, .character = 0 }, .end = .{ .line = 0, .character = 3 } },
+    var out: std.ArrayList(lsp.types.flat.Diagnostic) = .empty;
+    const markdown_errors = if (doc.mapped) |m| m.errors else &.{};
+    for (markdown_errors) |e| {
+        const line_end = std.mem.findScalarPos(u8, doc.source, e.span.start, '\n') orelse doc.source.len;
+        try out.append(arena, .{
+            .range = .{
+                .start = text.offsetToPosition(doc.source, e.span.start, handler.offset_encoding),
+                .end = text.offsetToPosition(doc.source, @min(e.span.end, line_end), handler.offset_encoding),
+            },
             .severity = .Error,
             .source = "mdzx",
-            .message = .{ .string = message },
-        }) catch {};
-        break :blk null;
-    };
-
-    if (mapped) |m| {
-        const doc: mdzx.Doc = .{ .source = source, .mapped = m, .encoding = encoding };
-        if (arena.dupeSentinel(u8, m.source, 0)) |view_z| {
-            if (lang.Ast.parse(handler.allocator, view_z, .{ .map = .inlined })) |parsed| {
-                var result = parsed;
-                defer result.deinit(handler.allocator);
-                for (result.diagnostics.items) |d| {
-                    var sd = mdzx.sourceDiagnostic(&doc, d) orelse continue;
-                    // The parse result owns the message and is freed before publishing.
-                    sd.message = arena.dupe(u8, sd.message) catch continue;
-                    diags.append(arena, toLspDiagnostic(source, sd, "zx", encoding)) catch {};
-                }
-                const zig_diags = collectAstCheckDiagnostics(arena, &result) catch &.{};
-                for (zig_diags) |d| {
-                    if (mdzx.sourceDiagnostic(&doc, d)) |sd| diags.append(arena, toLspDiagnostic(source, sd, "zig", encoding)) catch {};
-                }
-            } else |_| {}
-        } else |_| {}
-    }
-
-    handler.checker.publish(uri, diags.items);
-
-    const view: []const u8 = if (mapped) |m| m.source else "";
-    const zx_block_ranges = handler.collectZxBlockRanges(view) catch (handler.allocator.alloc(ByteRange, 0) catch return);
-    const zig_uri = toZigUri(handler.allocator, uri) catch return;
-    const uri_key = handler.allocator.dupe(u8, uri) catch return;
-    const source_owned = handler.allocator.dupe(u8, source) catch return;
-    handler.putState(uri, .{
-        .zig_uri = zig_uri,
-        .source = source_owned,
-        .zx_block_ranges = zx_block_ranges,
-        .mdzx = mapped,
-    }, uri_key);
-    mapped = null;
-}
-
-fn collectZxBlockRanges(handler: *Handler, source: []const u8) ![]const ByteRange {
-    var parse = try lang.Parse.parse(handler.allocator, source, .zx);
-    defer parse.deinit(handler.allocator);
-
-    var ranges = std.ArrayList(ByteRange).empty;
-    defer ranges.deinit(handler.allocator);
-
-    try collectZxBlockRangesNode(parse.tree.rootNode(), &ranges, handler.allocator);
-    return try ranges.toOwnedSlice(handler.allocator);
-}
-
-fn collectZxBlockRangesNode(node: anytype, ranges: *std.ArrayList(ByteRange), allocator: std.mem.Allocator) !void {
-    if (lang.Parse.NodeKind.fromNode(node) == .zx_block) {
-        try ranges.append(allocator, .{
-            .start = node.startByte(),
-            .end = node.endByte(),
+            .message = .{ .string = e.message },
         });
-        return;
     }
-
-    const child_count = node.childCount();
-    var i: u32 = 0;
-    while (i < child_count) : (i += 1) {
-        const child = node.child(i) orelse continue;
-        try collectZxBlockRangesNode(child, ranges, allocator);
+    // Broken Markdown leaves broken ZX.
+    if (markdown_errors.len == 0) {
+        var result = try lang.Ast.transpile(arena, arena, &doc.tree, .{ .map = .inlined });
+        try handler.appendDiagnostics(arena, &out, doc, "zx", result.diagnostics.items);
+        try handler.appendDiagnostics(arena, &out, doc, "zig", collectAstCheckDiagnostics(arena, &result) catch &.{});
+        if (handler.propsResolver(arena, uri, doc)) |resolver| {
+            var r = resolver;
+            try handler.appendDiagnostics(arena, &out, doc, "zx", props.check(arena, &r, &doc.tree) catch &.{});
+        }
     }
+    handler.checker.publish(uri, out.items);
 }
 
-fn offsetInAnyRange(offset: usize, ranges: []const ByteRange) bool {
-    for (ranges) |range| {
-        if (offset >= range.start and offset < range.end) return true;
-    }
-    return false;
-}
-
-fn filterInlayHintsForZxBlocks(
+fn appendDiagnostics(
+    handler: *Handler,
     arena: std.mem.Allocator,
-    hints: []const lsp.types.flat.InlayHint,
-    state: *const Document,
-    encoding: lsp.offsets.Encoding,
-) ![]const lsp.types.flat.InlayHint {
-    if (hints.len == 0 or state.zx_block_ranges.len == 0) return hints;
-
-    var filtered = std.ArrayList(lsp.types.flat.InlayHint).empty;
-    defer filtered.deinit(arena);
-    try filtered.ensureTotalCapacity(arena, hints.len);
-
-    for (hints) |hint| {
-        const offset = text.positionToOffset(state.source, hint.position, encoding);
-
-        if (offsetInAnyRange(offset, state.zx_block_ranges)) continue;
-        try filtered.append(arena, hint);
+    out: *std.ArrayList(lsp.types.flat.Diagnostic),
+    doc: *const Document,
+    origin: []const u8,
+    diagnostics: []const lang.Ast.check.Diagnostic,
+) !void {
+    const encoding = handler.offset_encoding;
+    const mdzx_doc = doc.asMdzx(encoding);
+    for (diagnostics) |diagnostic| {
+        const d = if (mdzx_doc) |*m| mdzx.sourceDiagnostic(m, diagnostic) orelse continue else diagnostic;
+        try out.append(arena, .{
+            .range = .{
+                .start = text.byteColumnToPosition(doc.source, d.start_line, d.start_column, encoding),
+                .end = text.byteColumnToPosition(doc.source, d.end_line, d.end_column, encoding),
+            },
+            .severity = switch (d.severity) {
+                .err => .Error,
+                .warning => .Warning,
+            },
+            .source = origin,
+            .message = .{ .string = d.message },
+        });
     }
-
-    return try filtered.toOwnedSlice(arena);
 }
 
-/// Run AstGen on the transpiled Zig (as `zig ast-check` / ZLS would) and map
-/// its errors (unused locals, redeclarations, ...) back to `.zx` positions.
-/// ZLS only sees raw `.zx` text it cannot parse, so it can't report these itself.
+// Run AstGen on the transpiled Zig (as `zig ast-check` / ZLS would) and map
+// its errors (unused locals, redeclarations, ...) back to `.zx` positions.
+// ZLS only sees raw `.zx` text it cannot parse, so it can't report these itself.
 fn collectAstCheckDiagnostics(arena: std.mem.Allocator, result: *const lang.Ast.ParseResult) ![]const lang.Ast.check.Diagnostic {
     if (result.diagnostics.hasErrors() or result.zig_ast.errors.len != 0) return &.{};
     const map = result.sourcemap orelse return &.{};
@@ -554,120 +385,55 @@ fn collectAstCheckDiagnostics(arena: std.mem.Allocator, result: *const lang.Ast.
     return diags.items;
 }
 
-fn publishZxDiagnostics(handler: *Handler, uri: []const u8, source: []const u8, result: *const lang.Ast.ParseResult) !void {
-    var aa = std.heap.ArenaAllocator.init(handler.allocator);
-    defer aa.deinit();
-    const arena = aa.allocator();
-
-    const zx_diags = result.diagnostics.items;
-    const zig_diags = collectAstCheckDiagnostics(arena, result) catch &.{};
-    const prop_diags: []const lang.Ast.check.Diagnostic = blk: {
-        var r = handler.propsResolver(arena, uri, source) orelse break :blk &.{};
-        break :blk props.check(arena, &r, source) catch &.{};
-    };
-
-    const encoding = handler.offset_encoding;
-    var lsp_diags: std.ArrayList(lsp.types.flat.Diagnostic) = .empty;
-    for (zx_diags) |d| try lsp_diags.append(arena, toLspDiagnostic(source, d, "zx", encoding));
-    for (zig_diags) |d| try lsp_diags.append(arena, toLspDiagnostic(source, d, "zig", encoding));
-    for (prop_diags) |d| try lsp_diags.append(arena, toLspDiagnostic(source, d, "zx", encoding));
-
-    handler.checker.publish(uri, lsp_diags.items);
-}
-
-/// Resolves component props for the `.zx` document at `uri`, reading its imports.
-fn propsResolver(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, source: []const u8) ?props.Resolver {
-    if (mdzx.isMdzxUri(uri)) return null;
-    return props.Resolver.init(arena, uriToPath(uri) orelse "", source, .{ .ctx = handler, .readFn = readImport }) catch null;
+// Resolves component props for `doc`, reading its imports.
+fn propsResolver(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, doc: *const Document) ?props.Resolver {
+    return props.Resolver.init(arena, uriToPath(uri) orelse "", &doc.tree, .{ .ctx = handler, .readFn = readImport }) catch null;
 }
 
 fn readImport(ctx: *anyopaque, arena: std.mem.Allocator, path: []const u8) ?[]const u8 {
     const handler: *Handler = @ptrCast(@alignCast(ctx));
     const uri = arena.print("file://{s}", .{path}) catch return null;
-    if (handler.zx_files.get(uri)) |doc| return doc.source;
+    if (handler.documents.get(uri)) |doc| return doc.source;
     return std.Io.Dir.cwd().readFileAlloc(handler.io, path, arena, .limited(4 << 20)) catch null;
 }
 
-fn toLspDiagnostic(
-    source: []const u8,
-    d: lang.Ast.check.Diagnostic,
-    diag_source: []const u8,
-    encoding: lsp.offsets.Encoding,
-) lsp.types.flat.Diagnostic {
-    return .{
-        .range = .{
-            .start = text.byteColumnToPosition(source, d.start_line, d.start_column, encoding),
-            .end = text.byteColumnToPosition(source, d.end_line, d.end_column, encoding),
-        },
-        .severity = switch (d.severity) {
-            .err => .Error,
-            .warning => .Warning,
-        },
-        .source = diag_source,
-        .message = .{ .string = d.message },
-    };
-}
+// How a result's ranges get back to an `.mdzx` file: all of them, only those with its URI,
+// or like those, with a lookup that ends at a generated `const name = self.name;` going on
+// to the field.
+const Mapping = enum { ranges, locations, lookup };
 
-fn remapUri(handler: *Handler, comptime T: type, params: T) T {
-    if (!isZxUri(params.textDocument.uri)) return params;
-    var new_params = params;
-    new_params.textDocument = .{ .uri = handler.getZlsUri(params.textDocument.uri) };
-    return new_params;
-}
-
-/// `params` at the view position of an `.mdzx` document; null in prose.
-fn viewParams(doc: *const mdzx.Doc, params: anytype) ?@TypeOf(params) {
-    var p = params;
-    p.position = doc.toViewPosition(params.position) orelse return null;
-    return p;
-}
-
-/// A position request on an `.mdzx` document, answered from its view.
-fn mdzxRequest(
+// A request about one position. ZLS has nothing to say about markup.
+fn requestAt(
     handler: *Handler,
     arena: std.mem.Allocator,
     comptime method: []const u8,
-    doc: *const mdzx.Doc,
     params: lsp.ParamsType(method),
-    comptime for_doc: bool,
-) lsp.ResultType(method) {
-    const p = viewParams(doc, params) orelse return emptyResult(lsp.ResultType(method));
-    const result = handler.sendRequestSync(arena, method, p) catch return emptyResult(lsp.ResultType(method));
-    return mdzx.mapResult(arena, doc, params.textDocument.uri, result, for_doc) catch emptyResult(lsp.ResultType(method));
-}
-
-/// Like `mdzxRequest`, but a lookup that lands on a generated field binding
-/// (`const name = self.name;`) continues to the field.
-fn mdzxLookup(
-    handler: *Handler,
-    arena: std.mem.Allocator,
-    comptime method: []const u8,
-    doc: *const mdzx.Doc,
-    params: lsp.ParamsType(method),
+    comptime mapping: Mapping,
 ) lsp.ResultType(method) {
     const uri = params.textDocument.uri;
-    var p = viewParams(doc, params) orelse return emptyResult(lsp.ResultType(method));
-    var result = handler.sendRequestSync(arena, method, p) catch return emptyResult(lsp.ResultType(method));
-    if (mdzx.firstDocRange(result, uri) == null and isEmpty(result)) {
-        if (mdzx.fieldAccessAt(doc, p.position)) |field| {
-            p.position = field;
-            result = handler.sendRequestSync(arena, method, p) catch return emptyResult(lsp.ResultType(method));
-        }
-    }
-    if (mdzx.firstDocRange(result, uri)) |range| {
-        if (mdzx.bindingField(doc, range)) |field| {
-            p.position = field;
-            result = handler.sendRequestSync(arena, method, p) catch return emptyResult(lsp.ResultType(method));
-        }
-    }
-    return mdzx.mapResult(arena, doc, uri, result, true) catch emptyResult(lsp.ResultType(method));
-}
+    const doc = handler.documents.getPtr(uri) orelse return handler.request(arena, method, params);
+    const offset = doc.offsetAt(params.position, handler.offset_encoding) orelse return null;
+    if (!doc.isZig(offset)) return null;
+    const view = doc.asMdzx(handler.offset_encoding) orelse return handler.request(arena, method, params);
 
-fn isEmpty(result: anytype) bool {
-    return switch (@typeInfo(@TypeOf(result))) {
-        .optional => result == null,
-        else => false,
-    };
+    var p = params;
+    p.position = view.toViewPosition(params.position) orelse return null;
+    var result = handler.request(arena, method, p);
+    if (mapping == .lookup) {
+        if (result == null) {
+            if (mdzx.fieldAccessAt(&view, p.position)) |field| {
+                p.position = field;
+                result = handler.request(arena, method, p);
+            }
+        }
+        if (mdzx.firstDocRange(result, uri)) |range| {
+            if (mdzx.bindingField(&view, range)) |field| {
+                p.position = field;
+                result = handler.request(arena, method, p);
+            }
+        }
+    }
+    return mdzx.mapResult(arena, &view, uri, result, mapping != .ranges) catch null;
 }
 
 fn zxServerCapabilities(position_encoding: lsp.types.flat.PositionEncodingKind) lsp.types.flat.ServerCapabilities {
@@ -724,13 +490,13 @@ fn unionStrings(arena: std.mem.Allocator, a: []const []const u8, b: []const []co
 pub fn initialize(
     handler: *Handler,
     arena: std.mem.Allocator,
-    request: lsp.types.flat.InitializeParams,
+    params: lsp.types.flat.InitializeParams,
 ) lsp.types.flat.InitializeResult {
-    const client_encoding = choosePositionEncodingKind(request);
+    const client_encoding = choosePositionEncodingKind(params);
     handler.offset_encoding = toOffsetEncoding(client_encoding);
     handler.checker.encoding = handler.offset_encoding;
 
-    var backing_request = request;
+    var backing_request = params;
     if (backing_request.capabilities.textDocument) |*text_document| {
         text_document.publishDiagnostics = null;
     }
@@ -758,8 +524,8 @@ pub fn initialize(
     return backing_result;
 }
 
-fn choosePositionEncodingKind(request: lsp.types.flat.InitializeParams) lsp.types.flat.PositionEncodingKind {
-    if (request.capabilities.general) |general| {
+fn choosePositionEncodingKind(params: lsp.types.flat.InitializeParams) lsp.types.flat.PositionEncodingKind {
+    if (params.capabilities.general) |general| {
         if (general.positionEncodings) |encodings| {
             for (encodings) |encoding| {
                 if (encoding == .@"utf-16") return .@"utf-16";
@@ -794,7 +560,7 @@ pub fn initialized(
     arena: std.mem.Allocator,
     params: lsp.types.flat.InitializedParams,
 ) void {
-    handler.sendNotificationSync(arena, "initialized", params);
+    handler.notify(arena, "initialized", params);
 }
 
 pub fn shutdown(
@@ -802,7 +568,7 @@ pub fn shutdown(
     arena: std.mem.Allocator,
     _: void,
 ) ?void {
-    return handler.sendRequestSync(arena, "shutdown", {}) catch null;
+    return handler.request(arena, "shutdown", {});
 }
 
 pub fn exit(
@@ -810,7 +576,7 @@ pub fn exit(
     arena: std.mem.Allocator,
     _: void,
 ) void {
-    handler.sendNotificationSync(arena, "exit", {});
+    handler.notify(arena, "exit", {});
 }
 
 // -- Document sync --
@@ -820,23 +586,14 @@ pub fn @"textDocument/didOpen"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.DidOpenTextDocumentParams,
 ) !void {
-    if (isZxUri(params.textDocument.uri)) {
-        handler.storeAndDiagnose(params.textDocument.uri, params.textDocument.text);
-        const zig_uri = handler.getZlsUri(params.textDocument.uri);
-
-        handler.openZxImportsInBacking(arena, params.textDocument.uri, if (handler.mdzxDoc(params.textDocument.uri)) |d| d.view() else params.textDocument.text);
-
-        handler.sendNotificationSync(arena, "textDocument/didOpen", .{
-            .textDocument = .{
-                .uri = zig_uri,
-                .languageId = .{ .custom_value = "zig" },
-                .version = params.textDocument.version,
-                .text = try handler.backingText(arena, params.textDocument.uri, params.textDocument.text),
-            },
-        });
-        return;
-    }
-    handler.sendNotificationSync(arena, "textDocument/didOpen", params);
+    const document = params.textDocument;
+    if (!isZxUri(document.uri)) return handler.notify(arena, "textDocument/didOpen", params);
+    handler.notify(arena, "textDocument/didOpen", .{ .textDocument = .{
+        .uri = document.uri,
+        .languageId = .{ .custom_value = "zig" },
+        .version = document.version,
+        .text = try handler.update(arena, document.uri, document.text),
+    } });
 }
 
 pub fn @"textDocument/didChange"(
@@ -844,54 +601,30 @@ pub fn @"textDocument/didChange"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.DidChangeTextDocumentParams,
 ) !void {
-    if (isZxUri(params.textDocument.uri)) {
-        const current_source = if (handler.zx_files.get(params.textDocument.uri)) |state|
-            state.source
-        else
-            "";
+    const uri = params.textDocument.uri;
+    if (!isZxUri(uri)) return handler.notify(arena, "textDocument/didChange", params);
 
-        var full_text: []const u8 = current_source;
-        var needs_free = false;
-        defer if (needs_free) handler.allocator.free(full_text);
-
-        for (params.contentChanges) |change| {
-            switch (change) {
-                .text_document_content_change_whole_document => |full| {
-                    if (needs_free) handler.allocator.free(full_text);
-                    full_text = full.text;
-                    needs_free = false;
-                },
-                .text_document_content_change_partial => |inc| {
-                    const new_text = text.applyIncrementalChange(
-                        handler.allocator,
-                        full_text,
-                        inc.range,
-                        inc.text,
-                        handler.offset_encoding,
-                    ) catch {
-                        continue;
-                    };
-                    if (needs_free) handler.allocator.free(full_text);
-                    full_text = new_text;
-                    needs_free = true;
-                },
-            }
-        }
-
-        handler.storeAndDiagnose(params.textDocument.uri, full_text);
-        handler.openZxImportsInBacking(arena, params.textDocument.uri, if (handler.mdzxDoc(params.textDocument.uri)) |d| d.view() else full_text);
-
-        const zig_uri = handler.getZlsUri(params.textDocument.uri);
-        handler.sendNotificationSync(arena, "textDocument/didChange", .{
-            .textDocument = .{
-                .uri = zig_uri,
-                .version = params.textDocument.version,
+    var source: []const u8 = if (handler.documents.get(uri)) |doc| doc.source else "";
+    for (params.contentChanges) |change| {
+        source = switch (change) {
+            .text_document_content_change_whole_document => |whole| whole.text,
+            .text_document_content_change_partial => |partial| text.applyIncrementalChange(
+                arena,
+                source,
+                partial.range,
+                partial.text,
+                handler.offset_encoding,
+            ) catch |err| switch (err) {
+                error.InvalidRange => continue,
+                error.OutOfMemory => |e| return e,
             },
-            .contentChanges = &.{.{ .text_document_content_change_whole_document = .{ .text = try handler.backingText(arena, params.textDocument.uri, full_text) } }},
-        });
-        return;
+        };
     }
-    handler.sendNotificationSync(arena, "textDocument/didChange", params);
+    const view = try handler.update(arena, uri, source);
+    handler.notify(arena, "textDocument/didChange", .{
+        .textDocument = params.textDocument,
+        .contentChanges = &.{.{ .text_document_content_change_whole_document = .{ .text = view } }},
+    });
 }
 
 pub fn @"textDocument/didSave"(
@@ -901,14 +634,10 @@ pub fn @"textDocument/didSave"(
 ) !void {
     // Compile errors (route signatures, server handler registration, ...) need a build.
     if (uriToPath(params.textDocument.uri)) |path| handler.checker.request(path);
-    if (isZxUri(params.textDocument.uri)) {
-        handler.sendNotificationSync(arena, "textDocument/didSave", .{
-            .textDocument = .{ .uri = handler.getZlsUri(params.textDocument.uri) },
-            .text = if (mdzx.isMdzxUri(params.textDocument.uri)) null else params.text,
-        });
-        return;
-    }
-    handler.sendNotificationSync(arena, "textDocument/didSave", params);
+    var p = params;
+    // ZLS has its view of the file from `didChange`.
+    if (isZxUri(params.textDocument.uri)) p.text = null;
+    handler.notify(arena, "textDocument/didSave", p);
 }
 
 pub fn @"textDocument/didClose"(
@@ -916,21 +645,13 @@ pub fn @"textDocument/didClose"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.DidCloseTextDocumentParams,
 ) !void {
-    if (isZxUri(params.textDocument.uri)) {
+    if (handler.documents.fetchRemove(params.textDocument.uri)) |removed| {
         handler.checker.close(params.textDocument.uri);
-
-        if (handler.zx_files.fetchRemove(params.textDocument.uri)) |old| {
-            const zig_uri = old.value.zig_uri;
-            handler.sendNotificationSync(arena, "textDocument/didClose", .{
-                .textDocument = .{ .uri = zig_uri },
-            });
-            handler.allocator.free(old.key);
-            var state = old.value;
-            state.deinit(handler.allocator);
-            return;
-        }
+        handler.allocator.free(removed.key);
+        var doc = removed.value;
+        doc.deinit(handler.allocator);
     }
-    handler.sendNotificationSync(arena, "textDocument/didClose", params);
+    handler.notify(arena, "textDocument/didClose", params);
 }
 
 // -- Request handlers --
@@ -940,243 +661,137 @@ pub fn @"textDocument/hover"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.HoverParams,
 ) ?lsp.types.flat.Hover {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| {
-        const offset = text.positionToOffset(doc.source, params.position, handler.offset_encoding);
-        const view_offset = doc.toViewOffset(offset) orelse return null;
-        if (html_hover.hover(arena, doc.view(), @intCast(view_offset)) catch null) |hover| {
-            return .{
-                .contents = .{ .markup_content = .{ .kind = .markdown, .value = hover.markdown } },
-                .range = doc.sourceRangeOfView(hover.start_byte, hover.end_byte),
-            };
-        }
-        var p = viewParams(&doc, params) orelse return null;
-        var result = (handler.sendRequestSync(arena, "textDocument/hover", p) catch null) orelse blk: {
-            p.position = mdzx.fieldAccessAt(&doc, p.position) orelse return null;
-            var field = (handler.sendRequestSync(arena, "textDocument/hover", p) catch null) orelse return null;
-            field.range = null;
-            break :blk field;
+    const uri = params.textDocument.uri;
+    const encoding = handler.offset_encoding;
+    const doc = handler.documents.getPtr(uri) orelse return handler.request(arena, "textDocument/hover", params);
+    const offset = doc.offsetAt(params.position, encoding) orelse return null;
+    if (!doc.isZig(offset)) {
+        const hover = handler.propHover(arena, uri, doc, offset) orelse
+            (html_hover.hover(arena, &doc.tree, offset) catch null) orelse return null;
+        return .{
+            .contents = .{ .markup_content = .{ .kind = .markdown, .value = hover.markdown } },
+            .range = doc.rangeOf(hover.span, encoding),
         };
-        if (result.range) |range| result.range = doc.sourceRangeOfView(
-            text.positionToOffset(doc.view(), range.start, handler.offset_encoding),
-            text.positionToOffset(doc.view(), range.end, handler.offset_encoding),
-        );
-        return result;
-    }
-    if (isZxUri(params.textDocument.uri)) {
-        if (handler.propHover(arena, params)) |hover| return hover;
-        if (handler.htmlHover(arena, params)) |hover| return hover;
-        if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
     }
 
-    const mapped = handler.remapUri(lsp.types.flat.HoverParams, params);
-    return handler.sendRequestSync(arena, "textDocument/hover", mapped) catch null;
-}
-
-/// A `.zx` position in markup outside `{...}`: no Zig there for ZLS to answer about.
-fn inZxMarkup(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, position: lsp.types.flat.Position) bool {
-    if (!isZxUri(uri) or mdzx.isMdzxUri(uri)) return false;
-    const state = handler.zx_files.get(uri) orelse return false;
-    const offset = text.positionToOffset(state.source, position, handler.offset_encoding);
-    return text.inMarkup(arena, state.source, offset);
-}
-
-fn propHover(
-    handler: *Handler,
-    arena: std.mem.Allocator,
-    params: lsp.types.flat.HoverParams,
-) ?lsp.types.flat.Hover {
-    const state = handler.zx_files.get(params.textDocument.uri) orelse return null;
-    const offset = text.positionToOffset(state.source, params.position, handler.offset_encoding);
-    var r = handler.propsResolver(arena, params.textDocument.uri, state.source) orelse return null;
-    const at = props.propAt(arena, &r, state.source, @intCast(offset)) orelse return null;
-    return .{
-        .contents = .{ .markup_content = .{
-            .kind = .markdown,
-            .value = at.component.fieldMarkdown(arena, at.field) catch return null,
-        } },
-        .range = .{
-            .start = text.offsetToPosition(state.source, at.start, handler.offset_encoding),
-            .end = text.offsetToPosition(state.source, at.end, handler.offset_encoding),
-        },
+    const view = doc.asMdzx(encoding) orelse return handler.request(arena, "textDocument/hover", params);
+    var p = params;
+    p.position = view.toViewPosition(params.position) orelse return null;
+    var result = handler.request(arena, "textDocument/hover", p) orelse {
+        p.position = mdzx.fieldAccessAt(&view, p.position) orelse return null;
+        var field = handler.request(arena, "textDocument/hover", p) orelse return null;
+        field.range = null;
+        return field;
     };
+    if (result.range) |range| result.range = view.toSourceRange(range);
+    return result;
 }
 
-fn htmlHover(
-    handler: *Handler,
-    arena: std.mem.Allocator,
-    params: lsp.types.flat.HoverParams,
-) ?lsp.types.flat.Hover {
-    const state = handler.zx_files.get(params.textDocument.uri) orelse return null;
-    const offset = text.positionToOffset(state.source, params.position, handler.offset_encoding);
-
-    const result = html_hover.hover(arena, state.source, @intCast(offset)) catch return null;
-    const hover = result orelse return null;
-
-    return .{
-        .contents = .{
-            .markup_content = .{
-                .kind = .markdown,
-                .value = hover.markdown,
-            },
-        },
-        .range = .{
-            .start = text.offsetToPosition(state.source, hover.start_byte, handler.offset_encoding),
-            .end = text.offsetToPosition(state.source, hover.end_byte, handler.offset_encoding),
-        },
-    };
+fn propHover(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, doc: *const Document, offset: u32) ?html_hover.Hover {
+    var r = handler.propsResolver(arena, uri, doc) orelse return null;
+    const at = props.propAt(&r, &doc.tree, offset) orelse return null;
+    return .{ .markdown = at.component.fieldMarkdown(arena, at.field) catch return null, .span = at.span };
 }
 
 pub fn @"textDocument/completion"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.CompletionParams,
-) error{OutOfMemory}!lsp.ResultType("textDocument/completion") {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| {
-        const uri = params.textDocument.uri;
-        const offset = text.positionToOffset(doc.source, params.position, handler.offset_encoding);
-        const view_offset = doc.toViewOffset(offset) orelse return null;
-        if (html_complete.complete(arena, doc.view(), @intCast(view_offset)) catch null) |html_result| {
-            var result = html_result;
-            mdzx.mapCompletion(&doc, uri, &result);
-            return result;
-        }
-        const p = viewParams(&doc, params) orelse return null;
-        var result = handler.sendRequestSync(arena, "textDocument/completion", p) catch null;
-        mdzx.mapCompletion(&doc, uri, &result);
-        return result;
-    }
-    if (isZxUri(params.textDocument.uri)) {
-        if (handler.htmlComplete(arena, params)) |result| return result;
-        if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    }
+) lsp.ResultType("textDocument/completion") {
+    const uri = params.textDocument.uri;
+    const doc = handler.documents.getPtr(uri) orelse return handler.request(arena, "textDocument/completion", params);
+    const offset = doc.offsetAt(params.position, handler.offset_encoding) orelse return null;
+    var r = handler.propsResolver(arena, uri, doc);
+    if (html_complete.complete(arena, &doc.tree, offset, if (r) |*x| x else null) catch null) |result| return result;
+    if (doc.tree.codeAt(offset) == null) return null;
 
-    const mapped = handler.remapUri(lsp.types.flat.CompletionParams, params);
-    return handler.sendRequestSync(arena, "textDocument/completion", mapped) catch null;
-}
-
-fn htmlComplete(
-    handler: *Handler,
-    arena: std.mem.Allocator,
-    params: lsp.types.flat.CompletionParams,
-) ?lsp.types.completion.Result {
-    const state = handler.zx_files.get(params.textDocument.uri) orelse return null;
-    const offset = text.positionToOffset(state.source, params.position, handler.offset_encoding);
-    var r = handler.propsResolver(arena, params.textDocument.uri, state.source);
-    return html_complete.completeWith(arena, state.source, @intCast(offset), if (r) |*x| x else null) catch null;
+    const view = doc.asMdzx(handler.offset_encoding) orelse return handler.request(arena, "textDocument/completion", params);
+    var p = params;
+    p.position = view.toViewPosition(params.position) orelse return null;
+    var result = handler.request(arena, "textDocument/completion", p);
+    mdzx.mapCompletion(&view, uri, &result);
+    return result;
 }
 
 pub fn @"textDocument/signatureHelp"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.SignatureHelpParams,
-) error{OutOfMemory}!?lsp.types.flat.SignatureHelp {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/signatureHelp", &doc, params, false);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.SignatureHelpParams, params);
-    return handler.sendRequestSync(arena, "textDocument/signatureHelp", mapped) catch null;
+) lsp.ResultType("textDocument/signatureHelp") {
+    return handler.requestAt(arena, "textDocument/signatureHelp", params, .ranges);
 }
 
 pub fn @"textDocument/definition"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.DefinitionParams,
-) error{OutOfMemory}!lsp.ResultType("textDocument/definition") {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxLookup(arena, "textDocument/definition", &doc, params);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.DefinitionParams, params);
-    const result = handler.sendRequestSync(arena, "textDocument/definition", mapped) catch null;
-    return handler.remapResponseUris(result);
+) lsp.ResultType("textDocument/definition") {
+    return handler.requestAt(arena, "textDocument/definition", params, .lookup);
 }
 
 pub fn @"textDocument/typeDefinition"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.TypeDefinitionParams,
-) error{OutOfMemory}!lsp.ResultType("textDocument/typeDefinition") {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxLookup(arena, "textDocument/typeDefinition", &doc, params);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.TypeDefinitionParams, params);
-    const result = handler.sendRequestSync(arena, "textDocument/typeDefinition", mapped) catch null;
-    return handler.remapResponseUris(result);
+) lsp.ResultType("textDocument/typeDefinition") {
+    return handler.requestAt(arena, "textDocument/typeDefinition", params, .lookup);
 }
 
 pub fn @"textDocument/implementation"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.ImplementationParams,
-) error{OutOfMemory}!lsp.ResultType("textDocument/implementation") {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/implementation", &doc, params, true);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.ImplementationParams, params);
-    const result = handler.sendRequestSync(arena, "textDocument/implementation", mapped) catch null;
-    return handler.remapResponseUris(result);
+) lsp.ResultType("textDocument/implementation") {
+    return handler.requestAt(arena, "textDocument/implementation", params, .locations);
 }
 
 pub fn @"textDocument/declaration"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.DeclarationParams,
-) error{OutOfMemory}!lsp.ResultType("textDocument/declaration") {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxLookup(arena, "textDocument/declaration", &doc, params);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.DeclarationParams, params);
-    const result = handler.sendRequestSync(arena, "textDocument/declaration", mapped) catch null;
-    return handler.remapResponseUris(result);
+) lsp.ResultType("textDocument/declaration") {
+    return handler.requestAt(arena, "textDocument/declaration", params, .lookup);
 }
 
 pub fn @"textDocument/prepareRename"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.PrepareRenameParams,
-) ?lsp.types.flat.PrepareRenameResult {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/prepareRename", &doc, params, false);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.PrepareRenameParams, params);
-    return handler.sendRequestSync(arena, "textDocument/prepareRename", mapped) catch null;
+) lsp.ResultType("textDocument/prepareRename") {
+    return handler.requestAt(arena, "textDocument/prepareRename", params, .ranges);
 }
 
 pub fn @"textDocument/rename"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.RenameParams,
-) error{OutOfMemory}!?lsp.types.flat.WorkspaceEdit {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/rename", &doc, params, true);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.RenameParams, params);
-    const result = handler.sendRequestSync(arena, "textDocument/rename", mapped) catch null;
-    return handler.remapResponseUris(result);
+) lsp.ResultType("textDocument/rename") {
+    return handler.requestAt(arena, "textDocument/rename", params, .locations);
 }
 
 pub fn @"textDocument/references"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.ReferenceParams,
-) error{OutOfMemory}!?[]const lsp.types.flat.Location {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/references", &doc, params, true);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.ReferenceParams, params);
-    const result = handler.sendRequestSync(arena, "textDocument/references", mapped) catch null;
-    return handler.remapResponseUris(result);
+) lsp.ResultType("textDocument/references") {
+    return handler.requestAt(arena, "textDocument/references", params, .locations);
 }
 
 pub fn @"textDocument/documentHighlight"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.DocumentHighlightParams,
-) error{OutOfMemory}!?[]const lsp.types.flat.DocumentHighlight {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| return handler.mdzxRequest(arena, "textDocument/documentHighlight", &doc, params, false);
-    if (handler.inZxMarkup(arena, params.textDocument.uri, params.position)) return null;
-    const mapped = handler.remapUri(lsp.types.flat.DocumentHighlightParams, params);
-    return handler.sendRequestSync(arena, "textDocument/documentHighlight", mapped) catch null;
+) lsp.ResultType("textDocument/documentHighlight") {
+    return handler.requestAt(arena, "textDocument/documentHighlight", params, .ranges);
 }
 
 pub fn @"textDocument/willSaveWaitUntil"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.WillSaveTextDocumentParams,
-) error{OutOfMemory}!?[]const lsp.types.flat.TextEdit {
+) ?[]const lsp.types.flat.TextEdit {
     if (mdzx.isMdzxUri(params.textDocument.uri)) return null;
-    return handler.sendRequestSync(arena, "textDocument/willSaveWaitUntil", params) catch null;
+    return handler.request(arena, "textDocument/willSaveWaitUntil", params);
 }
 
 pub fn @"textDocument/semanticTokens/full"(
@@ -1184,31 +799,22 @@ pub fn @"textDocument/semanticTokens/full"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.SemanticTokensParams,
 ) error{OutOfMemory}!?lsp.types.flat.SemanticTokens {
-    if (isZxUri(params.textDocument.uri)) {
-        var new_params = params;
-        new_params.textDocument = .{ .uri = handler.getZlsUri(params.textDocument.uri) };
-        const from_zls = handler.sendRequestSync(arena, "textDocument/semanticTokens/full", new_params) catch null;
-        // ZLS skips markup; add the Zig inside it (`{for ... |c| (`, `onclick={...}`).
-        const state = handler.zx_files.get(params.textDocument.uri) orelse return from_zls;
-        const zls_data: []const u32 = if (from_zls) |t| t.data else &.{};
-        if (mdzx.isMdzxUri(params.textDocument.uri)) {
-            const doc = handler.mdzxDoc(params.textDocument.uri) orelse return null;
-            const merged = markup_tokens.merge(arena, doc.view(), zls_data, handler.offset_encoding) catch return null;
-            return .{ .resultId = null, .data = try mdzx.remapTokens(arena, &doc, merged) };
-        }
-        const data = markup_tokens.merge(arena, state.source, zls_data, handler.offset_encoding) catch return from_zls;
-        return .{ .resultId = if (from_zls) |t| t.resultId else null, .data = data };
+    const from_zls = handler.request(arena, "textDocument/semanticTokens/full", params);
+    const doc = handler.documents.getPtr(params.textDocument.uri) orelse return from_zls;
+    const merged = try markup_tokens.merge(arena, &doc.tree, if (from_zls) |t| t.data else &.{}, handler.offset_encoding);
+    if (doc.asMdzx(handler.offset_encoding)) |view| {
+        return .{ .resultId = null, .data = try mdzx.remapTokens(arena, &view, merged) };
     }
-    return handler.sendRequestSync(arena, "textDocument/semanticTokens/full", params) catch null;
+    return .{ .resultId = if (from_zls) |t| t.resultId else null, .data = merged };
 }
 
 pub fn @"textDocument/semanticTokens/range"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.SemanticTokensRangeParams,
-) error{OutOfMemory}!?lsp.types.flat.SemanticTokens {
+) ?lsp.types.flat.SemanticTokens {
     if (mdzx.isMdzxUri(params.textDocument.uri)) return null;
-    return handler.sendRequestSync(arena, "textDocument/semanticTokens/range", params) catch null;
+    return handler.request(arena, "textDocument/semanticTokens/range", params);
 }
 
 pub fn @"textDocument/inlayHint"(
@@ -1216,105 +822,61 @@ pub fn @"textDocument/inlayHint"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.InlayHintParams,
 ) error{OutOfMemory}!?[]const lsp.types.flat.InlayHint {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| {
-        var p = params;
-        p.range = .{ .start = .{ .line = 0, .character = 0 }, .end = text.offsetToPosition(doc.view(), doc.view().len, handler.offset_encoding) };
-        const hints = (handler.sendRequestSync(arena, "textDocument/inlayHint", p) catch null) orelse return null;
-        const state = handler.zx_files.get(params.textDocument.uri) orelse return null;
-        const outside_markup = try filterInlayHintsForZxBlocks(arena, hints, &.{ .zig_uri = "", .source = doc.view(), .zx_block_ranges = state.zx_block_ranges }, handler.offset_encoding);
-        return try mdzx.keepMapped(arena, &doc, params.textDocument.uri, lsp.types.flat.InlayHint, outside_markup, false);
+    const encoding = handler.offset_encoding;
+    const doc = handler.documents.getPtr(params.textDocument.uri) orelse return handler.request(arena, "textDocument/inlayHint", params);
+    const source = doc.tree.source;
+    var p = params;
+    if (doc.mapped != null) p.range = .{ .start = .{ .line = 0, .character = 0 }, .end = text.offsetToPosition(source, source.len, encoding) };
+
+    var hints: std.ArrayList(lsp.types.flat.InlayHint) = .empty;
+    for (handler.request(arena, "textDocument/inlayHint", p) orelse return null) |hint| {
+        const offset: u32 = @intCast(text.positionToOffset(source, hint.position, encoding));
+        const in_block = for (doc.tree.root.blocks) |block| {
+            if (block.span.contains(offset)) break true;
+        } else false;
+        if (!in_block) try hints.append(arena, hint);
     }
-    if (isZxUri(params.textDocument.uri)) {
-        var new_params = params;
-        new_params.textDocument = .{ .uri = handler.getZlsUri(params.textDocument.uri) };
-        const hints = handler.sendRequestSync(arena, "textDocument/inlayHint", new_params) catch null;
-        if (hints) |backing_hints| {
-            if (handler.zx_files.get(params.textDocument.uri)) |state| {
-                return try filterInlayHintsForZxBlocks(arena, backing_hints, &state, handler.offset_encoding);
-            }
-        }
-        return hints;
-    }
-    return handler.sendRequestSync(arena, "textDocument/inlayHint", params) catch null;
+    const view = doc.asMdzx(encoding) orelse return hints.items;
+    return try mdzx.keepMapped(arena, &view, params.textDocument.uri, lsp.types.flat.InlayHint, hints.items, false);
 }
 
 pub fn @"textDocument/documentSymbol"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.DocumentSymbolParams,
-) error{OutOfMemory}!lsp.ResultType("textDocument/documentSymbol") {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| {
-        const result = handler.sendRequestSync(arena, "textDocument/documentSymbol", params) catch return null;
-        return mdzx.mapResult(arena, &doc, params.textDocument.uri, result, false) catch null;
-    }
-    if (mdzx.isMdzxUri(params.textDocument.uri)) return null;
-    if (isZxUri(params.textDocument.uri)) {
-        var new_params = params;
-        new_params.textDocument = .{ .uri = handler.getZlsUri(params.textDocument.uri) };
-        return handler.sendRequestSync(arena, "textDocument/documentSymbol", new_params) catch null;
-    }
-    return handler.sendRequestSync(arena, "textDocument/documentSymbol", params) catch null;
+) lsp.ResultType("textDocument/documentSymbol") {
+    const result = handler.request(arena, "textDocument/documentSymbol", params);
+    const view = handler.mdzxDoc(params.textDocument.uri) orelse return result;
+    return mdzx.mapResult(arena, &view, params.textDocument.uri, result, false) catch null;
 }
 
+// Of an `.mdzx` file only the frontmatter; its Markdown is left as written.
 pub fn @"textDocument/formatting"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.DocumentFormattingParams,
 ) error{OutOfMemory}!?[]const lsp.types.flat.TextEdit {
-    if (mdzx.isMdzxUri(params.textDocument.uri)) return handler.formatMdzx(arena, params.textDocument.uri);
-    if (isZxUri(params.textDocument.uri)) {
-        if (handler.zx_files.get(params.textDocument.uri)) |state| {
-            const source_z = try handler.allocator.dupeSentinel(u8, state.source, 0);
-            defer handler.allocator.free(source_z);
+    const uri = params.textDocument.uri;
+    const doc = handler.documents.getPtr(uri) orelse return handler.request(arena, "textDocument/formatting", params);
+    const span: lang.Parse.Span = if (doc.mapped == null)
+        .{ .start = 0, .end = @intCast(doc.source.len) }
+    else
+        lang.Markdown.frontmatterSpan(doc.source) orelse return null;
 
-            var format_result = lang.Ast.fmt(handler.allocator, source_z) catch |err| {
-                std.log.err("lang.Ast.fmt failed for {s}: {s}", .{ params.textDocument.uri, @errorName(err) });
-                return null;
-            };
-            defer format_result.deinit(handler.allocator);
-
-            const formatted = format_result.source orelse return null;
-            if (std.mem.eql(u8, formatted, state.source)) {
-                return null;
-            }
-
-            const end = text.offsetToPosition(state.source, state.source.len, handler.offset_encoding);
-            const edits = try arena.alloc(lsp.types.flat.TextEdit, 1);
-            edits[0] = .{
-                .range = .{
-                    .start = .{ .line = 0, .character = 0 },
-                    .end = end,
-                },
-                .newText = try arena.dupe(u8, formatted),
-            };
-            return edits;
-        }
-    }
-    return handler.sendRequestSync(arena, "textDocument/formatting", params) catch null;
-}
-
-/// Formats the frontmatter; the markdown body is left as written.
-fn formatMdzx(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) error{OutOfMemory}!?[]const lsp.types.flat.TextEdit {
-    const state = handler.zx_files.get(uri) orelse return null;
-    const fm = mdzx.frontmatterContent(state.source) orelse return null;
-    const content = state.source[fm.start..fm.end];
-    const content_z = try handler.allocator.dupeSentinel(u8, content, 0);
-    defer handler.allocator.free(content_z);
-
-    var result = lang.Ast.fmt(handler.allocator, content_z) catch return null;
-    defer result.deinit(handler.allocator);
-    const formatted = result.source orelse return null;
-    if (std.mem.eql(u8, formatted, content)) return null;
-
-    const edits = try arena.alloc(lsp.types.flat.TextEdit, 1);
-    edits[0] = .{
-        .range = .{
-            .start = text.offsetToPosition(state.source, fm.start, handler.offset_encoding),
-            .end = text.offsetToPosition(state.source, fm.end, handler.offset_encoding),
-        },
-        .newText = try arena.dupe(u8, formatted),
+    const source = try arena.dupeSentinel(u8, doc.source[span.start..span.end], 0);
+    const result = lang.Ast.fmt(arena, source) catch |err| {
+        std.log.err("could not format {s}: {t}", .{ uri, err });
+        return null;
     };
-    return edits;
+    const formatted = result.source orelse return null;
+    if (std.mem.eql(u8, formatted, source)) return null;
+    return try arena.dupe(lsp.types.flat.TextEdit, &.{.{
+        .range = .{
+            .start = text.offsetToPosition(doc.source, span.start, handler.offset_encoding),
+            .end = text.offsetToPosition(doc.source, span.end, handler.offset_encoding),
+        },
+        .newText = formatted,
+    }});
 }
 
 pub fn @"textDocument/codeAction"(
@@ -1322,30 +884,19 @@ pub fn @"textDocument/codeAction"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.CodeActionParams,
 ) error{OutOfMemory}!lsp.ResultType("textDocument/codeAction") {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| {
-        const uri = params.textDocument.uri;
-        var p = params;
-        var to_view: mdzx.Mapper = .{ .doc = &doc, .uri = uri, .dir = .to_view };
-        to_view.all(&p.range);
-        if (to_view.failed) return null;
-        var diags = std.ArrayList(lsp.types.flat.Diagnostic).empty;
-        for (params.context.diagnostics) |d| {
-            var copy = d;
-            var m: mdzx.Mapper = .{ .doc = &doc, .uri = uri, .dir = .to_view };
-            m.all(&copy.range);
-            if (!m.failed) try diags.append(arena, copy);
-        }
-        p.context.diagnostics = diags.items;
-        const result = handler.sendRequestSync(arena, "textDocument/codeAction", p) catch return null;
-        return mdzx.mapResult(arena, &doc, uri, result, true) catch null;
+    const uri = params.textDocument.uri;
+    const view = handler.mdzxDoc(uri) orelse return handler.request(arena, "textDocument/codeAction", params);
+    var p = params;
+    p.range = view.toViewRange(params.range) orelse return null;
+    var diagnostics: std.ArrayList(lsp.types.flat.Diagnostic) = .empty;
+    for (params.context.diagnostics) |diagnostic| {
+        var d = diagnostic;
+        d.range = view.toViewRange(d.range) orelse continue;
+        try diagnostics.append(arena, d);
     }
-    if (mdzx.isMdzxUri(params.textDocument.uri)) return null;
-    if (isZxUri(params.textDocument.uri)) {
-        var new_params = params;
-        new_params.textDocument = .{ .uri = handler.getZlsUri(params.textDocument.uri) };
-        return handler.sendRequestSync(arena, "textDocument/codeAction", new_params) catch null;
-    }
-    return handler.sendRequestSync(arena, "textDocument/codeAction", params) catch null;
+    p.context.diagnostics = diagnostics.items;
+    const result = handler.request(arena, "textDocument/codeAction", p);
+    return mdzx.mapResult(arena, &view, uri, result, true) catch null;
 }
 
 pub fn @"textDocument/foldingRange"(
@@ -1353,47 +904,40 @@ pub fn @"textDocument/foldingRange"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.FoldingRangeParams,
 ) error{OutOfMemory}!?[]const lsp.types.flat.FoldingRange {
-    if (handler.mdzxDoc(params.textDocument.uri)) |doc| {
-        const ranges = (handler.sendRequestSync(arena, "textDocument/foldingRange", params) catch null) orelse return null;
-        var out = std.ArrayList(lsp.types.flat.FoldingRange).empty;
-        for (ranges) |fold| {
-            const start = viewLineToSource(&doc, fold.startLine) orelse continue;
-            const end = viewLineToSource(&doc, fold.endLine) orelse continue;
-            if (end <= start) continue;
-            var copy = fold;
-            copy.startLine = start;
-            copy.endLine = end;
-            copy.startCharacter = null;
-            copy.endCharacter = null;
-            try out.append(arena, copy);
-        }
-        return out.items;
+    const ranges = handler.request(arena, "textDocument/foldingRange", params) orelse return null;
+    const view = handler.mdzxDoc(params.textDocument.uri) orelse return ranges;
+    var out: std.ArrayList(lsp.types.flat.FoldingRange) = .empty;
+    for (ranges) |range| {
+        var fold = range;
+        fold.startLine = viewLineToSource(&view, range.startLine) orelse continue;
+        fold.endLine = viewLineToSource(&view, range.endLine) orelse continue;
+        fold.startCharacter = null;
+        fold.endCharacter = null;
+        if (fold.endLine > fold.startLine) try out.append(arena, fold);
     }
-    if (mdzx.isMdzxUri(params.textDocument.uri)) return null;
-    if (isZxUri(params.textDocument.uri)) {
-        var new_params = params;
-        new_params.textDocument = .{ .uri = handler.getZlsUri(params.textDocument.uri) };
-        return handler.sendRequestSync(arena, "textDocument/foldingRange", new_params) catch null;
-    }
-    return handler.sendRequestSync(arena, "textDocument/foldingRange", params) catch null;
+    return out.items;
 }
 
-/// Source line of a view line, through its first non-blank byte.
-fn viewLineToSource(doc: *const mdzx.Doc, line: u32) ?u32 {
-    const view = doc.view();
-    var off = mdzx.lineColToOffset(view, line, 0);
-    while (off < view.len and (view[off] == ' ' or view[off] == '\t')) off += 1;
-    const src = doc.mapped.toSrc(off) orelse return null;
-    return mdzx.offsetToLineCol(doc.source, src).line;
+// Goes by the first non-blank byte of the line.
+fn viewLineToSource(view: *const mdzx.Doc, line: u32) ?u32 {
+    const start = text.positionToOffset(view.view(), .{ .line = line, .character = 0 }, .@"utf-8");
+    const offset = std.mem.findNonePos(u8, view.view(), start, " \t") orelse return null;
+    const source_offset = view.mapped.toSrc(offset) orelse return null;
+    return text.offsetToPosition(view.source, source_offset, .@"utf-8").line;
+}
+
+fn mdzxDoc(handler: *Handler, uri: []const u8) ?mdzx.Doc {
+    const doc = handler.documents.getPtr(uri) orelse return null;
+    return doc.asMdzx(handler.offset_encoding);
 }
 
 pub fn @"textDocument/selectionRange"(
     handler: *Handler,
     arena: std.mem.Allocator,
     params: lsp.types.flat.SelectionRangeParams,
-) error{OutOfMemory}!?[]const lsp.types.flat.SelectionRange {
+) ?[]const lsp.types.flat.SelectionRange {
     if (mdzx.isMdzxUri(params.textDocument.uri)) return null;
-    return handler.sendRequestSync(arena, "textDocument/selectionRange", params) catch null;
+    return handler.request(arena, "textDocument/selectionRange", params);
 }
 
 pub fn @"workspace/didChangeWatchedFiles"(
@@ -1401,7 +945,7 @@ pub fn @"workspace/didChangeWatchedFiles"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.DidChangeWatchedFilesParams,
 ) !void {
-    handler.sendNotificationSync(arena, "workspace/didChangeWatchedFiles", params);
+    handler.notify(arena, "workspace/didChangeWatchedFiles", params);
 }
 
 pub fn @"workspace/didChangeWorkspaceFolders"(
@@ -1409,7 +953,7 @@ pub fn @"workspace/didChangeWorkspaceFolders"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.DidChangeWorkspaceFoldersParams,
 ) !void {
-    handler.sendNotificationSync(arena, "workspace/didChangeWorkspaceFolders", params);
+    handler.notify(arena, "workspace/didChangeWorkspaceFolders", params);
 }
 
 pub fn @"workspace/didChangeConfiguration"(
@@ -1417,7 +961,7 @@ pub fn @"workspace/didChangeConfiguration"(
     arena: std.mem.Allocator,
     params: lsp.types.flat.DidChangeConfigurationParams,
 ) !void {
-    handler.sendNotificationSync(arena, "workspace/didChangeConfiguration", params);
+    handler.notify(arena, "workspace/didChangeConfiguration", params);
 }
 
 pub fn onResponse(

@@ -1,5 +1,3 @@
-//! `.mdzx` documents. ZLS and the ZX features work on the transpiled ZX (the
-//! view); its segments move positions between the view and the editor text.
 const std = @import("std");
 const lsp = @import("lsp");
 const lang = @import("lang");
@@ -13,7 +11,8 @@ pub fn isMdzxUri(uri: []const u8) bool {
     return std.mem.endsWith(u8, uri, ".mdzx");
 }
 
-/// The editor text and its transpiled view.
+// The editor text of an `.mdzx` document and what it transpiles to, the view, which is what
+// ZLS and the ZX features work on.
 pub const Doc = struct {
     source: []const u8,
     mapped: lang.Markdown.Mapped,
@@ -21,10 +20,6 @@ pub const Doc = struct {
 
     pub fn view(self: Doc) []const u8 {
         return self.mapped.source;
-    }
-
-    pub fn toViewOffset(self: Doc, offset: usize) ?usize {
-        return self.mapped.toOut(offset);
     }
 
     pub fn toViewPosition(self: Doc, pos: Position) ?Position {
@@ -37,7 +32,7 @@ pub const Doc = struct {
         return text.offsetToPosition(self.source, off, self.encoding);
     }
 
-    /// Source range of view bytes `start..end`, when both ends land in one segment.
+    // Source range of view bytes `start..end`, when both ends land in one segment.
     pub fn sourceRangeOfView(self: Doc, start: usize, end: usize) ?Range {
         const s = self.mapped.toSrc(start) orelse return null;
         if (s + (end - start) > self.source.len) return null;
@@ -49,44 +44,53 @@ pub const Doc = struct {
         };
     }
 
-    fn mapRange(self: Doc, r: Range, dir: Direction) ?Range {
-        const from = if (dir == .to_view) self.source else self.view();
-        const s = text.positionToOffset(from, r.start, self.encoding);
-        const e = text.positionToOffset(from, r.end, self.encoding);
-        if (dir == .to_src) return self.sourceRangeOfView(s, e);
-        const vs = self.mapped.toOut(s) orelse return null;
-        const ve = self.mapped.toOut(e) orelse return null;
-        if (ve < vs or ve - vs != e - s) return null;
-        return .{
-            .start = text.offsetToPosition(self.view(), vs, self.encoding),
-            .end = text.offsetToPosition(self.view(), ve, self.encoding),
-        };
+    pub fn toSourceRange(self: Doc, range: Range) ?Range {
+        return self.sourceRangeOfView(
+            text.positionToOffset(self.view(), range.start, self.encoding),
+            text.positionToOffset(self.view(), range.end, self.encoding),
+        );
     }
 
-    fn mapPosition(self: Doc, p: Position, dir: Direction) ?Position {
-        return if (dir == .to_view) self.toViewPosition(p) else self.toSourcePosition(p);
+    pub fn toViewRange(self: Doc, range: Range) ?Range {
+        const start = text.positionToOffset(self.source, range.start, self.encoding);
+        const end = text.positionToOffset(self.source, range.end, self.encoding);
+        const view_start = self.mapped.toOut(start) orelse return null;
+        const view_end = self.mapped.toOut(end) orelse return null;
+        if (view_end < view_start or view_end - view_start != end - start) return null;
+        return .{
+            .start = text.offsetToPosition(self.view(), view_start, self.encoding),
+            .end = text.offsetToPosition(self.view(), view_end, self.encoding),
+        };
     }
 };
 
-pub const Direction = enum { to_view, to_src };
+// Stands in for a document that cannot be transpiled because it has its own `render`.
+pub const declares_render: lang.Markdown.Mapped = .{
+    .source = "",
+    .segments = &.{},
+    .errors = &.{.{
+        .span = .{ .start = 0, .end = 3 },
+        .message = "MDZX files must not declare `render`; the markdown body becomes `render`.",
+    }},
+    .arena = .{},
+};
 
-/// Moves every `Range` and `Position` in an LSP value between view and source.
-/// `failed` is set when one has no counterpart; it is then left as is.
+// Moves every `Range` and `Position` in an LSP value from the view to the source.
+// `failed` is set when one has no counterpart; it is then left as is.
 pub const Mapper = struct {
     doc: *const Doc,
     uri: []const u8,
-    dir: Direction,
     failed: bool = false,
 
-    /// Every range and position in `v`.
+    // Every range and position in `v`.
     pub fn all(m: *Mapper, v: anytype) void {
         const T = @TypeOf(v.*);
         if (T == Range) {
-            if (m.doc.mapRange(v.*, m.dir)) |r| v.* = r else m.failed = true;
+            if (m.doc.toSourceRange(v.*)) |r| v.* = r else m.failed = true;
             return;
         }
         if (T == Position) {
-            if (m.doc.mapPosition(v.*, m.dir)) |p| v.* = p else m.failed = true;
+            if (m.doc.toSourcePosition(v.*)) |p| v.* = p else m.failed = true;
             return;
         }
         switch (@typeInfo(T)) {
@@ -102,8 +106,8 @@ pub const Mapper = struct {
         }
     }
 
-    /// Only the ranges that belong to this document (by `uri`, `targetUri` or
-    /// `textDocument.uri`); locations in other files stay as they are.
+    // Only the ranges that belong to this document (by `uri`, `targetUri` or
+    // `textDocument.uri`); locations in other files stay as they are.
     pub fn forDoc(m: *Mapper, v: anytype) void {
         const T = @TypeOf(v.*);
         switch (@typeInfo(T)) {
@@ -152,20 +156,20 @@ pub const Mapper = struct {
     }
 };
 
-/// Copies of `items` mapped to the source, dropping those that don't map.
+// Copies of `items` mapped to the source, dropping those that don't map.
 pub fn keepMapped(arena: std.mem.Allocator, doc: *const Doc, uri: []const u8, comptime T: type, items: []const T, comptime for_doc: bool) ![]const T {
     var out = try std.ArrayList(T).initCapacity(arena, items.len);
     for (items) |item| {
         var copy = item;
-        var m: Mapper = .{ .doc = doc, .uri = uri, .dir = .to_src };
+        var m: Mapper = .{ .doc = doc, .uri = uri };
         if (for_doc) m.forDoc(&copy) else m.all(&copy);
         if (!m.failed) out.appendAssumeCapacity(copy);
     }
     return out.items;
 }
 
-/// Re-encodes semantic tokens of the view at their source positions, dropping
-/// tokens of generated code.
+// Re-encodes semantic tokens of the view at their source positions, dropping
+// tokens of generated code.
 pub fn remapTokens(arena: std.mem.Allocator, doc: *const Doc, data: []const u32) ![]const u32 {
     var out = try std.ArrayList(u32).initCapacity(arena, data.len);
     var line: u32 = 0;
@@ -196,61 +200,26 @@ pub fn remapTokens(arena: std.mem.Allocator, doc: *const Doc, data: []const u32)
     return out.items;
 }
 
-/// Byte offset of a `line`/byte `column` pair in `s`, clamped to the line.
-pub fn lineColToOffset(s: []const u8, line: u32, column: u32) usize {
-    var l: u32 = 0;
-    var i: usize = 0;
-    while (l < line) : (l += 1) {
-        i = (std.mem.findScalarPos(u8, s, i, '\n') orelse return s.len) + 1;
-    }
-    const line_end = std.mem.findScalarPos(u8, s, i, '\n') orelse s.len;
-    return @min(i + column, line_end);
-}
-
-/// `line`/byte `column` of offset `off` in `s`.
-pub fn offsetToLineCol(s: []const u8, off: usize) struct { line: u32, column: u32 } {
-    const o = @min(off, s.len);
-    const line = std.mem.countScalar(u8, s[0..o], '\n');
-    const line_start = if (std.mem.findScalarLast(u8, s[0..o], '\n')) |nl| nl + 1 else 0;
-    return .{ .line = @intCast(line), .column = @intCast(o - line_start) };
-}
-
-/// Moves a diagnostic of the view to the source; null when it is in generated code.
+// Moves a diagnostic of the view to the source; null when it is in generated code.
 pub fn sourceDiagnostic(doc: *const Doc, d: lang.Ast.check.Diagnostic) ?lang.Ast.check.Diagnostic {
-    const view = doc.view();
-    const vs = lineColToOffset(view, d.start_line, d.start_column);
-    const ve = @max(vs, lineColToOffset(view, d.end_line, d.end_column));
-    const s = doc.mapped.toSrc(vs) orelse return null;
-    const e = doc.mapped.toSrc(ve) orelse s;
-    const start = offsetToLineCol(doc.source, s);
-    const end = offsetToLineCol(doc.source, @max(s, e));
-    var out = d;
-    out.start_line = start.line;
-    out.start_column = start.column;
-    out.end_line = end.line;
-    out.end_column = end.column;
-    return out;
+    const view_start = text.positionToOffset(doc.view(), .{ .line = d.start_line, .character = d.start_column }, .@"utf-8");
+    const view_end = text.positionToOffset(doc.view(), .{ .line = d.end_line, .character = d.end_column }, .@"utf-8");
+    const start_offset = doc.mapped.toSrc(view_start) orelse return null;
+    const end_offset = doc.mapped.toSrc(view_end) orelse start_offset;
+    const start = text.offsetToPosition(doc.source, start_offset, .@"utf-8");
+    const end = text.offsetToPosition(doc.source, @max(start_offset, end_offset), .@"utf-8");
+    return .{
+        .message = d.message,
+        .start_line = start.line,
+        .start_column = start.character,
+        .end_line = end.line,
+        .end_column = end.character,
+        .severity = d.severity,
+    };
 }
 
-/// Byte range of the frontmatter's content (between the `---` lines).
-pub fn frontmatterContent(source: []const u8) ?struct { start: usize, end: usize } {
-    if (!std.mem.startsWith(u8, source, "---")) return null;
-    const first_nl = std.mem.findScalar(u8, source, '\n') orelse return null;
-    if (std.mem.trim(u8, source[3..first_nl], " \t\r").len != 0) return null;
-    var i = first_nl + 1;
-    while (i <= source.len) {
-        const nl = std.mem.findScalarPos(u8, source, i, '\n') orelse source.len;
-        if (std.mem.eql(u8, std.mem.trimEnd(u8, source[i..nl], " \t\r"), "---")) {
-            return .{ .start = first_nl + 1, .end = i };
-        }
-        if (nl == source.len) break;
-        i = nl + 1;
-    }
-    return null;
-}
-
-/// `value` mapped to the source. Slices drop items that don't map; a single
-/// value that doesn't map is `error.Unmapped`, and an optional becomes null.
+// `value` mapped to the source. Slices drop items that don't map; a single
+// value that doesn't map is `error.Unmapped`, and an optional becomes null.
 pub fn mapResult(arena: std.mem.Allocator, doc: *const Doc, uri: []const u8, value: anytype, comptime for_doc: bool) error{ OutOfMemory, Unmapped }!@TypeOf(value) {
     const T = @TypeOf(value);
     switch (@typeInfo(T)) {
@@ -270,13 +239,13 @@ pub fn mapResult(arena: std.mem.Allocator, doc: *const Doc, uri: []const u8, val
         else => {},
     }
     var copy = value;
-    var m: Mapper = .{ .doc = doc, .uri = uri, .dir = .to_src };
+    var m: Mapper = .{ .doc = doc, .uri = uri };
     if (for_doc) m.forDoc(&copy) else m.all(&copy);
     if (m.failed) return error.Unmapped;
     return copy;
 }
 
-/// Completion items keep their label when their edits don't map.
+// Completion items keep their label when their edits don't map.
 pub fn mapCompletion(doc: *const Doc, uri: []const u8, v: anytype) void {
     const T = @TypeOf(v.*);
     switch (@typeInfo(T)) {
@@ -284,7 +253,7 @@ pub fn mapCompletion(doc: *const Doc, uri: []const u8, v: anytype) void {
             if (comptime @hasField(T, "label") and @hasField(T, "textEdit")) {
                 inline for (.{ "textEdit", "additionalTextEdits" }) |name| {
                     if (comptime @hasField(T, name)) {
-                        var m: Mapper = .{ .doc = doc, .uri = uri, .dir = .to_src };
+                        var m: Mapper = .{ .doc = doc, .uri = uri };
                         m.all(&@field(v.*, name));
                         if (m.failed) @field(v.*, name) = null;
                     }
@@ -304,7 +273,7 @@ pub fn mapCompletion(doc: *const Doc, uri: []const u8, v: anytype) void {
     }
 }
 
-/// The first range in `v` that belongs to this document, in view coordinates.
+// The first range in `v` that belongs to this document, in view coordinates.
 pub fn firstDocRange(v: anytype, uri: []const u8) ?Range {
     const T = @TypeOf(v);
     switch (@typeInfo(T)) {
@@ -329,8 +298,8 @@ pub fn firstDocRange(v: anytype, uri: []const u8) ?Range {
     }
 }
 
-/// When `r` is the name in a generated `const name = self.name;` binding, the
-/// view position of the field access, so a lookup can continue to the field.
+// When `r` is the name in a generated `const name = self.name;` binding, the
+// view position of the field access, so a lookup can continue to the field.
 pub fn bindingField(doc: *const Doc, r: Range) ?Position {
     const view = doc.view();
     const start = text.positionToOffset(view, r.start, doc.encoding);
@@ -345,8 +314,8 @@ pub fn bindingField(doc: *const Doc, r: Range) ?Position {
     return text.offsetToPosition(view, field_off, doc.encoding);
 }
 
-/// When the identifier at view position `pos` is a field the body binds
-/// (`const name = self.name;`), the view position of that field access.
+// When the identifier at view position `pos` is a field the body binds
+// (`const name = self.name;`), the view position of that field access.
 pub fn fieldAccessAt(doc: *const Doc, pos: Position) ?Position {
     const view = doc.view();
     const at = text.positionToOffset(view, pos, doc.encoding);

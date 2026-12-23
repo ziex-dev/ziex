@@ -48,9 +48,6 @@ pub fn build(b: *std.Build) !void {
 
     // --- Deps --- //
     const ziex_dep = b.dependency("ziex", .{ .optimize = optimize, .target = target });
-    const tree_sitter_dep = ziex_dep.builder.dependency("tree_sitter", .{ .optimize = optimize, .target = target });
-    const tree_sitter_zx_dep = ziex_dep.builder.dependency("tree_sitter_zx", .{ .optimize = optimize, .target = target, .@"build-shared" = false });
-    // const tree_sitter_mdzx_dep = ziex_dep.builder.dependency("tree_sitter_mdzx", .{ .optimize = optimize, .target = target, .@"build-shared" = false });
     const ziex_js_dep = b.dependency("ziex_js", .{
         .optimize = optimize,
         .target = target,
@@ -231,11 +228,10 @@ pub fn build(b: *std.Build) !void {
 
     // Server only: C libraries and the server runtime.
     const server = zx.platform(.server).?;
-    server.addImport("tree_sitter", tree_sitter_dep.module("tree_sitter"));
-    server.addImport("tree_sitter_zx", tree_sitter_zx_dep.module("tree_sitter_zx"));
+    server.addImport("lang", ziex_dep.module("lang"));
     // The SQL studio tokenizes in a Web Worker (app/pages/examples/DbStudio/worker.zig).
     if (zx.worker("pages/examples/DbStudio")) |worker| {
-        const ts_mod = ziex_dep.builder.dependency("tree_sitter", .{ .target = worker.target, .optimize = worker.optimize }).module("tree_sitter");
+        const ts_mod = b.dependency("tree_sitter", .{ .target = worker.target, .optimize = worker.optimize }).module("tree_sitter");
         const sql_mod = addTreeSitterSqlModule(b, worker.target, worker.optimize);
         worker.linkLibc(ts_mod);
         worker.linkLibc(sql_mod);

@@ -379,7 +379,6 @@ pub fn readHighlightedSourceContext(
     file_path: []const u8,
     target_line: u32,
     context_lines: u32,
-    highlightFn: fn (std.Io, std.mem.Allocator, []const u8) anyerror![]u8,
 ) !?[]u8 {
     const source = std.Io.Dir.cwd().readFileAlloc(io, file_path, allocator, .limited(10 * 1024 * 1024)) catch return null;
     defer allocator.free(source);
@@ -408,7 +407,7 @@ pub fn readHighlightedSourceContext(
         try snippet.appendSlice(allocator, line);
     }
 
-    const highlighted = highlightFn(io, allocator, snippet.items) catch try escapeHtmlAlloc(allocator, snippet.items);
+    const highlighted = lang.Highlight.html(allocator, snippet.items) catch try escapeHtmlAlloc(allocator, snippet.items);
     defer allocator.free(highlighted);
 
     return try wrapHighlightedLines(allocator, highlighted, start_line, target_line);

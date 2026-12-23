@@ -5,6 +5,19 @@ const html = @import("html_hover");
 const html_hover = html.hover;
 const html_complete = html.complete;
 
+fn parse(arena: std.mem.Allocator, src: []const u8) !lang.Parse {
+    return .parse(arena, try arena.dupeSentinel(u8, src, 0), .zx);
+}
+
+fn hoverMarkdown(arena: std.mem.Allocator, src: []const u8, offset: u32) !?[]const u8 {
+    const hover = try html_hover.hover(arena, &try parse(arena, src), offset) orelse return null;
+    return hover.markdown;
+}
+
+fn completeAt(arena: std.mem.Allocator, src: []const u8, offset: u32) !?html_complete.CompletionResult {
+    return html_complete.complete(arena, &try parse(arena, src), offset, null);
+}
+
 fn offsetOf(src: []const u8, needle: []const u8, into: u32) u32 {
     const idx = std.mem.find(u8, src, needle).?;
     return @intCast(idx + into);
@@ -22,7 +35,7 @@ test "hover > element tag name" {
     ;
     // Point at the "div" in the start tag.
     const off = offsetOf(src, "<div", 1);
-    const md = (try html_hover.hoverMarkdown(arena, src, off)) orelse return error.NoHover;
+    const md = (try hoverMarkdown(arena, src, off)) orelse return error.NoHover;
     try testing.expect(std.mem.find(u8, md, "<div>") != null);
     try testing.expect(std.mem.find(u8, md, "no special meaning") != null);
     try testing.expect(std.mem.find(u8, md, "MDN Reference") != null);
@@ -39,7 +52,7 @@ test "hover > global attribute name" {
         \\}
     ;
     const off = offsetOf(src, "class=", 1);
-    const md = (try html_hover.hoverMarkdown(arena, src, off)) orelse return error.NoHover;
+    const md = (try hoverMarkdown(arena, src, off)) orelse return error.NoHover;
     try testing.expect(std.mem.find(u8, md, "class") != null);
     try testing.expect(std.mem.find(u8, md, "space-separated list of the classes") != null);
 }
@@ -55,7 +68,7 @@ test "hover > element-specific attribute name" {
         \\}
     ;
     const off = offsetOf(src, "href=", 1);
-    const md = (try html_hover.hoverMarkdown(arena, src, off)) orelse return error.NoHover;
+    const md = (try hoverMarkdown(arena, src, off)) orelse return error.NoHover;
     try testing.expect(std.mem.find(u8, md, "href") != null);
     try testing.expect(std.mem.find(u8, md, "hyperlink points to") != null);
     // The enclosing tag should be reflected.
@@ -73,7 +86,7 @@ test "hover > unknown element returns null" {
         \\}
     ;
     const off = offsetOf(src, "<Foo", 1);
-    try testing.expect((try html_hover.hoverMarkdown(arena, src, off)) == null);
+    try testing.expect((try hoverMarkdown(arena, src, off)) == null);
 }
 
 test "hover > cursor outside tag returns null" {
@@ -87,7 +100,7 @@ test "hover > cursor outside tag returns null" {
         \\}
     ;
     const off = offsetOf(src, "Page", 1);
-    try testing.expect((try html_hover.hoverMarkdown(arena, src, off)) == null);
+    try testing.expect((try hoverMarkdown(arena, src, off)) == null);
 }
 
 test "hover > void element self-closing tag" {
@@ -101,7 +114,7 @@ test "hover > void element self-closing tag" {
         \\}
     ;
     const off = offsetOf(src, "<br", 1);
-    const md = (try html_hover.hoverMarkdown(arena, src, off)) orelse return error.NoHover;
+    const md = (try hoverMarkdown(arena, src, off)) orelse return error.NoHover;
     try testing.expect(std.mem.find(u8, md, "<br>") != null);
 }
 
@@ -116,7 +129,7 @@ test "hover > builtin attribute @allocator" {
         \\}
     ;
     const off = offsetOf(src, "@allocator", 1);
-    const md = (try html_hover.hoverMarkdown(arena, src, off)) orelse return error.NoHover;
+    const md = (try hoverMarkdown(arena, src, off)) orelse return error.NoHover;
     try testing.expect(std.mem.find(u8, md, "@allocator") != null);
     try testing.expect(std.mem.find(u8, md, "builtin") != null);
 }
@@ -132,7 +145,7 @@ test "hover > builtin shorthand @{allocator}" {
         \\}
     ;
     const off = offsetOf(src, "@{allocator}", 2);
-    const md = (try html_hover.hoverMarkdown(arena, src, off)) orelse return error.NoHover;
+    const md = (try hoverMarkdown(arena, src, off)) orelse return error.NoHover;
     try testing.expect(std.mem.find(u8, md, "@allocator") != null);
 }
 
@@ -147,7 +160,7 @@ test "hover > attribute shorthand {class}" {
         \\}
     ;
     const off = offsetOf(src, "{class}", 1);
-    const md = (try html_hover.hoverMarkdown(arena, src, off)) orelse return error.NoHover;
+    const md = (try hoverMarkdown(arena, src, off)) orelse return error.NoHover;
     try testing.expect(std.mem.find(u8, md, "class") != null);
 }
 
@@ -161,7 +174,7 @@ test "completion > tag name after <" {
         \\    return (<di
     ;
     const off: u32 = @intCast(src.len);
-    const result = (try html_complete.complete(arena, src, off)) orelse return error.NoCompletion;
+    const result = (try completeAt(arena, src, off)) orelse return error.NoCompletion;
     const items = switch (result) {
         .completion_list => |list| list.items,
         .completion_items => |items| items,
@@ -183,7 +196,7 @@ test "completion > builtin attribute after @" {
         \\    return (<div @
     ;
     const off: u32 = @intCast(src.len);
-    const result = (try html_complete.complete(arena, src, off)) orelse return error.NoCompletion;
+    const result = (try completeAt(arena, src, off)) orelse return error.NoCompletion;
     const items = switch (result) {
         .completion_list => |list| list.items,
         .completion_items => |items| items,
@@ -205,7 +218,7 @@ test "completion > outside zx block returns null" {
         \\    const x = a < b;
     ;
     const off = offsetOf(src, "a < b", 2);
-    try testing.expect((try html_complete.complete(arena, src, off)) == null);
+    try testing.expect((try completeAt(arena, src, off)) == null);
 }
 
 test "completion > tag snippet wraps with end tag" {
@@ -218,7 +231,7 @@ test "completion > tag snippet wraps with end tag" {
         \\    return (<di
     ;
     const off: u32 = @intCast(src.len);
-    const result = (try html_complete.complete(arena, src, off)) orelse return error.NoCompletion;
+    const result = (try completeAt(arena, src, off)) orelse return error.NoCompletion;
     const items = switch (result) {
         .completion_list => |list| list.items,
         .completion_items => |items| items,
@@ -243,7 +256,7 @@ test "completion > void tag completes without end tag" {
         \\    return (<br
     ;
     const off: u32 = @intCast(src.len);
-    const result = (try html_complete.complete(arena, src, off)) orelse return error.NoCompletion;
+    const result = (try completeAt(arena, src, off)) orelse return error.NoCompletion;
     const items = switch (result) {
         .completion_list => |list| list.items,
         .completion_items => |items| items,
@@ -268,7 +281,7 @@ test "hover > custom component does not use html element docs" {
         \\}
     ;
     const off = offsetOf(src, "<Button", 1);
-    try testing.expect((try html_hover.hoverMarkdown(arena, src, off)) == null);
+    try testing.expect((try hoverMarkdown(arena, src, off)) == null);
 }
 
 test "completion > custom component does not suggest html attributes" {
@@ -281,7 +294,7 @@ test "completion > custom component does not suggest html attributes" {
         \\    return (<Button 
     ;
     const off: u32 = @intCast(src.len);
-    const result = try html_complete.complete(arena, src, off);
+    const result = try completeAt(arena, src, off);
     if (result) |r| {
         const items = switch (r) {
             .completion_list => |list| list.items,
@@ -305,12 +318,12 @@ test "hover > lowercase button still shows html docs" {
         \\}
     ;
     const off = offsetOf(src, "<button", 1);
-    const md = (try html_hover.hoverMarkdown(arena, src, off)) orelse return error.NoHover;
+    const md = (try hoverMarkdown(arena, src, off)) orelse return error.NoHover;
     try testing.expect(std.mem.find(u8, md, "<button>") != null);
 }
 
 fn completionLabels(arena: std.mem.Allocator, src: []const u8, offset: u32) ![]const []const u8 {
-    const result = (try html_complete.complete(arena, src, offset)) orelse return &.{};
+    const result = (try completeAt(arena, src, offset)) orelse return &.{};
     const items = switch (result) {
         .completion_list => |list| list.items,
         .completion_items => |items| items,
@@ -422,7 +435,7 @@ test "completion > zig less-than after markup stays null" {
         \\fn lt(x: usize, y: usize) bool {
         \\    return x <y
     ;
-    try testing.expect((try html_complete.complete(arena, src, @intCast(src.len))) == null);
+    try testing.expect((try completeAt(arena, src, @intCast(src.len))) == null);
 }
 
 test "completion > zig less-than inside expression block stays null" {
@@ -434,7 +447,7 @@ test "completion > zig less-than inside expression block stays null" {
         \\pub fn Page(a: zx.Allocator) zx.Component {
         \\    return (<p @allocator={a}>{if (x <y
     ;
-    try testing.expect((try html_complete.complete(arena, src, @intCast(src.len))) == null);
+    try testing.expect((try completeAt(arena, src, @intCast(src.len))) == null);
 }
 
 const lsp_text = html.text;
@@ -545,7 +558,7 @@ test "text > diagnostic columns are re-encoded" {
     const d = result.diagnostics.items[0];
     try testing.expect(std.mem.find(u8, d.message, "blnk") != null);
 
-    // tree-sitter columns count bytes; `é` makes them one ahead of utf-16.
+    // Columns count bytes; `é` makes them one ahead of utf-16.
     const tag_col: u32 = @intCast(std.mem.find(u8, src, "blnk").? - (std.mem.find(u8, src, "\n").? + 1));
     try testing.expectEqual(tag_col, d.start_column);
 
@@ -614,40 +627,50 @@ test "text > incremental change rejects an inverted range" {
     ));
 }
 
-test "zlsView keeps template attributes from hiding the rest of a .zx file from ZLS" {
-    const a = std.testing.allocator;
+fn zlsView(arena: std.mem.Allocator, src: []const u8) ![]const u8 {
+    return html.text.zlsView(arena, &try parse(arena, src));
+}
+
+test "zlsView of a half-typed tag still shows its code to ZLS" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
     const cases = [_][2][]const u8{
-        .{ "<p id=`i{i}` style=`{card}{if (d == i) \"x\" else \"\"}`>", "<p id=\"i{i}\" style=\"{card}{if (d == i)  x  else   }\">" },
+        .{ "const c = (<p id=`i{i}` style=`{card}{if (d) \"x\" else y}`>);", "const c = (.{       i,          card, if (d) \"x\" else y,   }" },
+        .{ "fn a() C {\n    return (<p>{pro\n}\nfn b() void {}", "fn a() C {\n    return (.{  pro\n}\nfn b() void {}" },
         .{ "const s = \"a`b`c\"; // `x`", "const s = \"a`b`c\"; // `x`" },
-        .{ "const c = '`'; <p>don't `{t}`</p>", "const c = '`'; <p>don't \"{t}\"</p>" },
-        .{ "<p a=`x\ny`>", "<p a=`x\ny`>" },
     };
     for (cases) |c| {
-        const got = try html.text.zlsView(a, c[0]);
-        defer a.free(got);
-        try std.testing.expectEqual(c[0].len, got.len);
-        try std.testing.expectEqualStrings(c[1], got);
+        try std.testing.expectEqual(c[0].len, c[1].len);
+        try std.testing.expectEqualStrings(c[1], try zlsView(arena, c[0]));
     }
 }
 
 test "zlsView turns markup blocks into tuples of their Zig code" {
-    const a = std.testing.allocator;
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
     const cases = [_][2][]const u8{
         .{ "const c = (<p a={x}>{y}</p>);", "const c = (.{    x,  y,   });" },
         .{ "const c = (<div @{allocator} {class} {..rest}>hi</div>);", "const c = (.{     allocator,  class,    rest,        });" },
-        .{ "const c = (<A n=`i{t}` />);", "const c = (.{      t,   });" },
+        .{ "const c = (<A n=`i{t}` />);", "const c = ( A{     t,   });" },
         .{ "const c = (<ul>{for (xs) |x| (<li>{x}</li>)}</ul>);", "const c = (.{   for (xs) |x| (.{   x,    }),    });" },
+        .{ "const c = (<A/>);", "const c = ( A{});" },
+        .{ "const c = (<p><A\nb={x}/><ui.Card>{y}</ui.Card></p>);", "const c = (.{  A\n,  x,   ui.Card, y,  ui.Card,   });" },
+        .{ "const c = (<\nA />);", "const c = ( \nA{ });" },
+        .{ "const c = (<A>{x}</A>);", "const c = ( A{ x,  A});" },
         .{ "const c = (<p>\n  a\n</p>);", "const c = (.{ \n   \n   });" },
     };
     for (cases) |c| {
-        const got = try html.text.zlsView(a, c[0]);
-        defer a.free(got);
+        const got = try zlsView(arena, c[0]);
         try std.testing.expectEqualStrings(c[1], got);
     }
 }
 
 test "zlsView of a component parses as Zig" {
-    const a = std.testing.allocator;
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
     const src =
         \\pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: CounterProps) ?zx.Component {
         \\    const count = hooks.state(i32, props.initial);
@@ -665,18 +688,17 @@ test "zlsView of a component parses as Zig" {
         \\    return (<main @allocator={allocator}><ul>{for (products) |product| (<li>{product}</li>)}</ul></main>);
         \\}
     ;
-    const got = try html.text.zlsView(a, src);
-    defer a.free(got);
+    const got = try zlsView(arena, src);
     try std.testing.expectEqual(src.len, got.len);
-    const got_z = try a.dupeSentinel(u8, got, 0);
-    defer a.free(got_z);
-    var tree = try std.zig.Ast.parse(a, got_z, .{});
-    defer tree.deinit(a);
+    const got_z = try arena.dupeSentinel(u8, got, 0);
+    const tree = try std.zig.Ast.parse(arena, got_z, .{});
     try std.testing.expectEqual(0, tree.errors.len);
 }
 
-test "inMarkup separates markup from the Zig inside it" {
-    const a = std.testing.allocator;
+test "codeAt separates markup from the Zig inside it" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
     const src =
         \\pub fn A(allocator: zx.Allocator) zx.Component {
         \\    const count = 1;
@@ -697,15 +719,16 @@ test "inMarkup separates markup from the Zig inside it" {
         .{ "{x}", 1, false },
         .{ "item", 1, true },
     };
+    const tree = try parse(arena, src);
     for (cases) |c| {
         const off = offsetOf(src, c[0], c[1]);
-        std.testing.expectEqual(c[2], html.text.inMarkup(a, src, off)) catch |err| {
+        std.testing.expectEqual(c[2], tree.codeAt(off) == null) catch |err| {
             std.debug.print("at \"{s}\"+{d}\n", .{ c[0], c[1] });
             return err;
         };
     }
     const partial = "const c = (<p>{fo";
-    try std.testing.expect(!html.text.inMarkup(a, partial, partial.len));
+    try std.testing.expect((try parse(arena, partial)).codeAt(partial.len) != null);
 }
 
 test "markup tokens cover the Zig inside .zx markup" {
@@ -717,7 +740,7 @@ test "markup tokens cover the Zig inside .zx markup" {
         \\    return (<ul @allocator={allocator}>{for (items) |t| (<li id=`i{t}`>{t}</li>)}</ul>);
         \\}
     ;
-    const tokens = try html.markup_tokens.markupTokens(arena, src);
+    const tokens = try html.markup_tokens.markupTokens(arena, &try parse(arena, src));
     var seen: std.ArrayList([]const u8) = .empty;
     for (tokens) |t| try seen.append(arena, try arena.print("{s}:{t}", .{ src[t.start..t.end], t.kind }));
     const joined = try std.mem.join(arena, " ", seen.items);
@@ -737,11 +760,11 @@ test "markup tokens mark comments inside .zx markup" {
         \\    </div>
         \\);
     ;
-    const tokens = try html.markup_tokens.markupTokens(arena, src);
+    const tokens = try html.markup_tokens.markupTokens(arena, &try parse(arena, src));
     var seen: std.ArrayList([]const u8) = .empty;
     for (tokens) |t| try seen.append(arena, try arena.print("{s}:{t}", .{ src[t.start..t.end], t.kind }));
     const joined = try std.mem.join(arena, " ", seen.items);
-    try testing.expectEqualStrings("x:variable // <p class=\"x\">{name}</p>:comment", joined);
+    try testing.expectEqualStrings("// <p class=\"x\">{name}</p>:comment x:variable", joined);
 }
 
 const mdzx_lsp = html.mdzx;
@@ -822,9 +845,9 @@ test "mdzx > semantic tokens move to source lines" {
 }
 
 test "mdzx > frontmatter content range" {
-    const fm = mdzx_lsp.frontmatterContent(mdzx_src).?;
+    const fm = lang.Markdown.frontmatterSpan(mdzx_src).?;
     try testing.expectEqualStrings("name: []const u8,\n", mdzx_src[fm.start..fm.end]);
-    try testing.expect(mdzx_lsp.frontmatterContent("# no frontmatter\n") == null);
+    try testing.expect(lang.Markdown.frontmatterSpan("# no frontmatter\n") == null);
 }
 
 // -- Component props --
@@ -862,12 +885,12 @@ fn readUi(_: *anyopaque, _: std.mem.Allocator, path: []const u8) ?[]const u8 {
 }
 
 fn propsResolver(arena: std.mem.Allocator, src: []const u8) !html.props.Resolver {
-    return html.props.Resolver.init(arena, "/app/page.zx", src, .{ .readFn = readUi });
+    return html.props.Resolver.init(arena, "/app/page.zx", &try parse(arena, src), .{ .readFn = readUi });
 }
 
 fn propLabels(arena: std.mem.Allocator, src: []const u8) ![]const []const u8 {
     var r = try propsResolver(arena, src);
-    const result = (try html_complete.completeWith(arena, src, @intCast(src.len), &r)) orelse return &.{};
+    const result = (try html_complete.complete(arena, &try parse(arena, src), @intCast(src.len), &r)) orelse return &.{};
     var labels: std.ArrayList([]const u8) = .empty;
     for (result.completion_list.items) |item| if (item.kind == .Field) try labels.append(arena, item.label);
     return labels.items;
@@ -894,7 +917,7 @@ test "props > completion reads inline props and imported components" {
 fn propMessages(arena: std.mem.Allocator, markup: []const u8) ![]const []const u8 {
     const src = try std.mem.concat(arena, u8, &.{ props_src, markup, "</main>);\n}\n" });
     var r = try propsResolver(arena, src);
-    const diags = try html.props.check(arena, &r, src);
+    const diags = try html.props.check(arena, &r, &try parse(arena, src));
     const out = try arena.alloc([]const u8, diags.len);
     for (diags, out) |d, *o| o.* = d.message;
     return out;
@@ -930,7 +953,7 @@ test "props > hover shows the prop's type and doc" {
     const arena = arena_state.allocator();
     const src = props_src ++ "<Card title=\"a\">x</Card></main>);\n}\n";
     var r = try propsResolver(arena, src);
-    const at = html.props.propAt(arena, &r, src, offsetOf(src, "title=\"a\"", 1)) orelse return error.NoHover;
+    const at = html.props.propAt(&r, &try parse(arena, src), offsetOf(src, "title=\"a\"", 1)) orelse return error.NoHover;
     const md = try at.component.fieldMarkdown(arena, at.field);
     try testing.expect(std.mem.find(u8, md, "title: []const u8") != null);
     try testing.expect(std.mem.find(u8, md, "Shown in bold.") != null);

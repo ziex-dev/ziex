@@ -27,13 +27,6 @@
         .db_sqlite = .{ .path = "pkg/db-sqlite", .lazy = true },
         .db_postgres = .{ .path = "pkg/db-postgres", .lazy = true },
         .db_mysql = .{ .path = "pkg/db-mysql", .lazy = true },
-        .tree_sitter = .{
-            .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=ziex#05faec41f255149e2ad106f30968f7a1ed5fe83d",
-            .hash = "tree_sitter-0.26.0-8heIf_HEAQDneRiLr0jnBWMRc5aFEBdSXpYZb_iG7xo1",
-            .lazy = true,
-        },
-        .tree_sitter_zx = .{ .path = "pkg/tree-sitter-zx" },
-        .tree_sitter_mdzx = .{ .path = "pkg/tree-sitter-mdzx" },
     },
     .paths = .{
         "README.md",
@@ -43,8 +36,6 @@
         "pkg/db-sqlite",
         "pkg/db-postgres",
         "pkg/db-mysql",
-        "pkg/tree-sitter-zx",
-        "pkg/tree-sitter-mdzx",
         "pkg/ziex",
         "pkg/plugin-esbuild",
         "pkg/plugin-system",

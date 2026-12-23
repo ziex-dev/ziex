@@ -10,7 +10,6 @@ PROJECT_ROOT="$(pwd)"
 SOURCE_DIR="$PROJECT_ROOT/pkg/tree-sitter-zx/queries"
 ZED_DIR="$PROJECT_ROOT/ide/zed/languages/zx"
 NEOVIM_DIR="$PROJECT_ROOT/ide/neovim/queries/zx"
-SITE_PAGES_DIR="$PROJECT_ROOT/site/app/pages/reference"
 
 if [ ! -d "$SOURCE_DIR" ]; then
     echo "error: source directory not found: $SOURCE_DIR" >&2
@@ -20,7 +19,6 @@ fi
 # Ensure destination directories exist
 mkdir -p "$ZED_DIR"
 mkdir -p "$NEOVIM_DIR"
-mkdir -p "$SITE_PAGES_DIR"
 
 # Function to copy files
 copy_files() {
@@ -76,17 +74,9 @@ for q in highlights debugger outline textobjects; do
 done
 echo ""
 
-# Copy highlights.scm to the docs site
-echo "Copying highlights.scm to the docs site..."
-rm -f "$SITE_PAGES_DIR/highlights.scm"
-cp "$SOURCE_DIR/highlights.scm" "$SITE_PAGES_DIR/highlights.scm"
-echo "  Copied: highlights.scm"
-echo ""
-
 echo "Done! All .scm files have been copied."
 echo ""
 echo "Source: $SOURCE_DIR"
 echo "Destinations:"
 echo "  - $ZED_DIR"
 echo "  - $NEOVIM_DIR"
-echo "  - $SITE_PAGES_DIR (highlights.scm only)"

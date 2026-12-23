@@ -3,8 +3,6 @@ const testing = std.testing;
 
 const lang = @import("lang");
 const Markdown = @import("lang").Markdown;
-const ts = @import("tree_sitter");
-const mdzx = @import("tree_sitter_mdzx");
 
 fn transpile(source: []const u8) ![]const u8 {
     return Markdown.transpile(testing.allocator, source);
@@ -274,59 +272,6 @@ test "frontmatter zig decls preserved" {
     try testing.expect(std.mem.find(u8, out, "Body") != null);
 }
 
-test "dual grammar, block leaves opaque inline, inline parses emphasis" {
-    const source = "Hello *world*.\n";
-    const parser = ts.Parser.create();
-    defer parser.destroy();
-
-    parser.setLanguage(ts.Language.fromRaw(mdzx.language())) catch unreachable;
-    const block = parser.parseString(source, null) orelse unreachable;
-    defer block.destroy();
-
-    const root = block.rootNode();
-    try testing.expectEqualStrings("source_file", root.kind());
-
-    var found_inline: ?ts.Node = null;
-    var i: u32 = 0;
-    while (i < root.childCount()) : (i += 1) {
-        const child = root.child(i) orelse continue;
-        if (std.mem.eql(u8, child.kind(), "paragraph")) {
-            var j: u32 = 0;
-            while (j < child.childCount()) : (j += 1) {
-                const gc = child.child(j) orelse continue;
-                if (std.mem.eql(u8, gc.kind(), "inline")) {
-                    found_inline = gc;
-                    break;
-                }
-            }
-        }
-    }
-    const inline_node = found_inline orelse return error.NoInlineNode;
-
-    var has_emphasis_in_block = false;
-    var k: u32 = 0;
-    while (k < inline_node.childCount()) : (k += 1) {
-        const c = inline_node.child(k) orelse continue;
-        if (std.mem.eql(u8, c.kind(), "emphasis")) has_emphasis_in_block = true;
-    }
-    try testing.expect(!has_emphasis_in_block);
-
-    parser.setLanguage(ts.Language.fromRaw(mdzx.inlineLanguage())) catch unreachable;
-    const range = inline_node.range();
-    try parser.setIncludedRanges(&.{range});
-    const inline_tree = parser.parseString(source, null) orelse unreachable;
-    defer inline_tree.destroy();
-
-    const inline_root = inline_tree.rootNode();
-    var saw_emphasis = false;
-    var n: u32 = 0;
-    while (n < inline_root.childCount()) : (n += 1) {
-        const c = inline_root.child(n) orelse continue;
-        if (std.mem.eql(u8, c.kind(), "emphasis")) saw_emphasis = true;
-    }
-    try testing.expect(saw_emphasis);
-}
-
 test "fixture basic.mdzx" {
     const source = try std.Io.Dir.cwd().readFileAlloc(
         std.testing.io,
@@ -573,4 +518,26 @@ test "mapped transpile splits around the injected allocator" {
     try expectMapped(m, src, "<Card title=\"x\" ");
     try expectMapped(m, src, "/>");
     try testing.expect(std.mem.find(u8, m.source, "@allocator={zx_allocator}") != null);
+}
+
+test "an element at the start of a line can be part of a paragraph" {
+    const out = try transpile("<b>Note</b> the rest.\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<p><b>Note</b>") != null);
+}
+
+test "emphasis nests" {
+    const out = try transpile("**a *b* [c](/d)**\n");
+    defer testing.allocator.free(out);
+    try testing.expect(std.mem.find(u8, out, "<strong>{\"a \"}<em>{\"b\"}</em>") != null);
+    try testing.expect(std.mem.find(u8, out, "<a href=\"/d\">{\"c\"}</a></strong>") != null);
+}
+
+test "errors are positioned in the markdown" {
+    const source = "---\nname: []const u8 =\n---\n\n<div>\n";
+    var mapped = try Markdown.transpileMapped(testing.allocator, source, .{});
+    defer mapped.deinit(testing.allocator);
+    try testing.expectEqual(2, mapped.errors.len);
+    try testing.expect(mapped.errors[0].span.start <= std.mem.findLast(u8, source, "---").?);
+    try testing.expectEqualStrings("div", source[mapped.errors[1].span.start..mapped.errors[1].span.end]);
 }

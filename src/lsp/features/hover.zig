@@ -3,22 +3,23 @@ const lang = @import("lang");
 const docs = @import("../data/elements.zig");
 
 const Parse = lang.Parse;
-const NodeKind = Parse.NodeKind;
 const elements = lang.Ast.check.elements;
 
-/// A located hover target: the documentation Markdown plus the byte span of the
-/// token it describes (so the caller can build an LSP range to highlight).
+// Documentation of the name at `span`.
 pub const Hover = struct {
     markdown: []const u8,
-    start_byte: u32,
-    end_byte: u32,
+    span: Parse.Span,
+
+    fn init(markdown: ?[]const u8, span: Parse.Span) ?Hover {
+        return .{ .markdown = markdown orelse return null, .span = span };
+    }
 };
 
 pub const BuiltinAttrDoc = struct {
-    /// Full name including `@` prefix, e.g. `"@client"`.
+    // Full name including `@` prefix, e.g. `"@client"`.
     name: []const u8,
     description: []const u8,
-    /// Optional code snippet illustrating usage (Zig/ZX syntax).
+    // Optional code snippet illustrating usage (Zig/ZX syntax).
     example: []const u8 = "",
 };
 
@@ -103,78 +104,28 @@ pub const builtin_attrs = std.StaticStringMap(BuiltinAttrDoc).initComptime(.{
     },
 });
 
-pub fn hover(arena: std.mem.Allocator, source: []const u8, offset: u32) !?Hover {
-    if (offset > source.len) return null;
-
-    var parse = Parse.parse(arena, source, .zx) catch return null;
-    defer parse.deinit(arena);
-
-    const root = parse.tree.rootNode();
-    const node = root.descendantForByteRange(offset, offset) orelse return null;
-
-    return hoverForNode(arena, &parse, node, source);
-}
-
-pub fn hoverMarkdown(arena: std.mem.Allocator, source: []const u8, offset: u32) !?[]const u8 {
-    const h = try hover(arena, source, offset);
-    return if (h) |x| x.markdown else null;
-}
-
-fn hoverForNode(arena: std.mem.Allocator, parse: *Parse, node: anytype, source: []const u8) !?Hover {
-    const kind = NodeKind.fromNode(node);
-    switch (kind) {
-        .zx_tag_name => {
-            const name = nodeText(node, source);
-            const md = try elementMarkdown(arena, name) orelse return null;
-            return .{ .markdown = md, .start_byte = node.startByte(), .end_byte = node.endByte() };
-        },
-        .zx_attribute_name => {
-            const attr = nodeText(node, source);
-            const tag = enclosingTagName(parse, node, source) orelse "";
-            const md = try attributeMarkdown(arena, tag, attr) orelse return null;
-            return .{ .markdown = md, .start_byte = node.startByte(), .end_byte = node.endByte() };
-        },
-        .zx_builtin_name => {
-            const raw = nodeText(node, source);
-            const md = try builtinAttributeMarkdown(arena, raw) orelse return null;
-            return .{ .markdown = md, .start_byte = node.startByte(), .end_byte = node.endByte() };
-        },
-        .identifier => {
-            // Shorthand forms use a plain identifier: `{class}` / `@{allocator}`.
-            return try hoverForShorthandIdentifier(arena, parse, node, source);
-        },
-        else => return null,
+pub fn hover(arena: std.mem.Allocator, tree: *const Parse, offset: u32) !?Hover {
+    const element = tree.elementAt(offset) orelse return null;
+    const tag = tree.text(element.name);
+    const names = [_]?Parse.Span{ element.name, if (element.close) |close| close.name else null };
+    for (names) |name| {
+        const span = name orelse continue;
+        if (span.touches(offset)) return .init(try elementMarkdown(arena, tag), span);
     }
-}
-
-fn hoverForShorthandIdentifier(
-    arena: std.mem.Allocator,
-    parse: *Parse,
-    node: anytype,
-    source: []const u8,
-) !?Hover {
-    _ = parse;
-    const parent = node.parent() orelse return null;
-    const name = nodeText(node, source);
-    switch (NodeKind.fromNode(parent)) {
-        .zx_shorthand_attribute => {
-            const tag = enclosingTagNameFromAttr(parent, source) orelse "";
-            const md = try attributeMarkdown(arena, tag, name) orelse return null;
-            return .{ .markdown = md, .start_byte = node.startByte(), .end_byte = node.endByte() };
-        },
-        .zx_builtin_shorthand_attribute => {
-            var buf: [64]u8 = undefined;
-            if (name.len + 1 > buf.len) return null;
-            buf[0] = '@';
-            @memcpy(buf[1..][0..name.len], name);
-            const md = try builtinAttributeMarkdown(arena, buf[0 .. name.len + 1]) orelse return null;
-            return .{ .markdown = md, .start_byte = node.startByte(), .end_byte = node.endByte() };
-        },
-        else => return null,
+    for (element.attributes) |attribute| {
+        if (attribute.kind == .spread or !attribute.name.touches(offset)) continue;
+        const name = tree.text(attribute.name);
+        return .init(switch (attribute.kind) {
+            .regular, .shorthand => try attributeMarkdown(arena, tag, name),
+            .builtin => try builtinAttributeMarkdown(arena, name),
+            .builtin_shorthand => try builtinAttributeMarkdown(arena, try arena.print("@{s}", .{name})),
+            .spread => unreachable,
+        }, attribute.name);
     }
+    return null;
 }
 
-/// Build Markdown documentation for an element tag name, or null if unknown.
+// Build Markdown documentation for an element tag name, or null if unknown.
 fn elementMarkdown(arena: std.mem.Allocator, name: []const u8) !?[]const u8 {
     if (elements.isCustomOrComponent(name)) return null;
     const doc = docs.element(name) orelse return null;
@@ -194,7 +145,7 @@ fn elementMarkdown(arena: std.mem.Allocator, name: []const u8) !?[]const u8 {
     return out.written();
 }
 
-/// Build Markdown documentation for an attribute, or null if unknown.
+// Build Markdown documentation for an attribute, or null if unknown.
 fn attributeMarkdown(arena: std.mem.Allocator, tag: []const u8, attr: []const u8) !?[]const u8 {
     if (elements.isCustomOrComponent(tag)) return null;
     const doc = docs.attribute(tag, attr) orelse return null;
@@ -217,8 +168,8 @@ fn attributeMarkdown(arena: std.mem.Allocator, tag: []const u8, attr: []const u8
     return out.written();
 }
 
-/// Build Markdown documentation for a ZX builtin attribute, or null if unknown.
-/// `name` must include the `@` prefix (e.g. `"@client"`).
+// Build Markdown documentation for a ZX builtin attribute, or null if unknown.
+// `name` must include the `@` prefix (e.g. `"@client"`).
 pub fn builtinAttributeMarkdown(arena: std.mem.Allocator, name: []const u8) !?[]const u8 {
     const doc = builtin_attrs.get(name) orelse return null;
 
@@ -231,45 +182,4 @@ pub fn builtinAttributeMarkdown(arena: std.mem.Allocator, name: []const u8) !?[]
         try w.print("\n```zx\n{s}\n```\n", .{doc.example});
     }
     return out.written();
-}
-
-/// Walk up from an attribute-name node to its enclosing start/self-closing tag
-/// and return that tag's name.
-fn enclosingTagName(parse: *Parse, node: anytype, source: []const u8) ?[]const u8 {
-    _ = parse;
-    var current = node.parent();
-    while (current) |n| : (current = n.parent()) {
-        switch (NodeKind.fromNode(n)) {
-            .zx_start_tag, .zx_self_closing_element => {
-                const name_node = n.childByFieldName("name") orelse return null;
-                return nodeText(name_node, source);
-            },
-            // Stop once we leave the tag entirely.
-            .zx_element, .zx_child => return null,
-            else => {},
-        }
-    }
-    return null;
-}
-
-fn enclosingTagNameFromAttr(attr_node: anytype, source: []const u8) ?[]const u8 {
-    var current = attr_node.parent();
-    while (current) |n| : (current = n.parent()) {
-        switch (NodeKind.fromNode(n)) {
-            .zx_start_tag, .zx_self_closing_element => {
-                const name_node = n.childByFieldName("name") orelse return null;
-                return nodeText(name_node, source);
-            },
-            .zx_element, .zx_child => return null,
-            else => {},
-        }
-    }
-    return null;
-}
-
-fn nodeText(node: anytype, source: []const u8) []const u8 {
-    const start = node.startByte();
-    const end = node.endByte();
-    if (start < end and end <= source.len) return source[start..end];
-    return "";
 }

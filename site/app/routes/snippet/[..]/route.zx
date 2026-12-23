@@ -74,9 +74,9 @@ const rules =
     \\text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:14px;white-space:pre;fill:var(--variable)}
     \\.name,.comment{fill:var(--comment)}.comment{font-style:italic}
     \\.keyword{fill:var(--keyword);font-weight:500}.property{fill:var(--keyword)}
-    \\.string{fill:var(--string)}.function,.module,.label{fill:var(--function)}
-    \\.number,.boolean,.constant{fill:var(--number)}.operator{fill:var(--operator)}
-    \\.type,.attribute{fill:var(--type)}.punctuation{fill:var(--punctuation)}
+    \\.string{fill:var(--string)}.function,.builtin,.label{fill:var(--function)}
+    \\.number,.literal,.constant,.escape{fill:var(--number)}.operator{fill:var(--operator)}
+    \\.type,.component,.attribute{fill:var(--type)}.punctuation{fill:var(--punctuation)}
 ;
 
 // The highlighted source as lines of segments; a token spanning lines is cut at each newline.
@@ -88,7 +88,7 @@ fn layout(arena: std.mem.Allocator, file: tpl.File, theme: Theme) !SnippetProps 
     var last: usize = 0;
     for (tokens) |t| {
         if (t.start > last) try segments.append(arena, .{ .text = source[last..t.start], .class = "plain" });
-        try segments.append(arena, .{ .text = source[t.start..t.end], .class = class(t.kind) });
+        try segments.append(arena, .{ .text = source[t.start..t.end], .class = @tagName(t.kind) });
         last = t.end;
     }
     if (last < source.len) try segments.append(arena, .{ .text = source[last..], .class = "plain" });
@@ -129,14 +129,6 @@ fn layout(arena: std.mem.Allocator, file: tpl.File, theme: Theme) !SnippetProps 
 // Baseline of line `n`.
 fn lineY(n: usize) usize {
     return header + n * line_height + font_size;
-}
-
-// A token's CSS class: the capture's first segment (`keyword.function` is `keyword`).
-fn class(kind: []const u8) []const u8 {
-    const head = kind[0 .. std.mem.findScalar(u8, kind, '.') orelse kind.len];
-    const known = [_][]const u8{ "comment", "keyword", "property", "string", "function", "module", "label", "number", "boolean", "constant", "operator", "type", "attribute", "punctuation" };
-    for (known) |k| if (std.mem.eql(u8, head, k)) return k;
-    return "plain";
 }
 
 fn staticParams(ctx: *zx.Static) !void {

@@ -4,4 +4,5 @@ test {
     _ = @import("fuzz/wire.zig");
     _ = @import("fuzz/text.zig");
     _ = @import("fuzz/data.zig");
+    _ = @import("fuzz/lang.zig");
 }

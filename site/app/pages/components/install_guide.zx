@@ -20,32 +20,32 @@ pub fn InstallCLI(allocator: zx.Allocator, props: struct { show_init: bool = fal
                 <div class="install-tab-content" id="content-unix">
                     <div class="install-code">
                         <span class="install-prompt" aria-hidden="true">$ </span>
-                        <span class="function">curl</span>
-                        <span class="operator"> -fsSL </span>
-                        <span class="string">{zx.info.homepage}/install</span>
-                        <span class="operator"> | </span>
-                        <span class="function">bash</span>
+                        <span class="hl-function">curl</span>
+                        <span class="hl-operator"> -fsSL </span>
+                        <span class="hl-string">{zx.info.homepage}/install</span>
+                        <span class="hl-operator"> | </span>
+                        <span class="hl-function">bash</span>
                     </div>
                     {if (props.show_init) (
                         <div class="install-code">
                             <span class="install-prompt" aria-hidden="true">$ </span>
-                            <span class="function">zx</span>
-                            <span class="operator"> init</span>
+                            <span class="hl-function">zx</span>
+                            <span class="hl-operator"> init</span>
                         </div>
                     )}
                 </div>
                 <div class="install-tab-content" id="content-windows">
                     <div class="install-code">
                         <span class="install-prompt" aria-hidden="true">{"> "}</span>
-                        <span class="function">powershell</span>
-                        <span class="operator"> -c </span>
-                        <span class="string">"irm {zx.info.homepage["https://".len..]}/install.ps1 | iex"</span>
+                        <span class="hl-function">powershell</span>
+                        <span class="hl-operator"> -c </span>
+                        <span class="hl-string">"irm {zx.info.homepage["https://".len..]}/install.ps1 | iex"</span>
                     </div>
                     {if (props.show_init) (
                         <div class="install-code">
                             <span class="install-prompt" aria-hidden="true">{"> "}</span>
-                            <span class="function">zx</span>
-                            <span class="operator"> init</span>
+                            <span class="hl-function">zx</span>
+                            <span class="hl-operator"> init</span>
                         </div>
                     )}
                 </div>
@@ -53,16 +53,16 @@ pub fn InstallCLI(allocator: zx.Allocator, props: struct { show_init: bool = fal
                     <div class="install-tab-content" id="content-node">
                         <div class="install-code">
                             <span class="install-prompt" aria-hidden="true">$ </span>
-                            <span class="function">npm</span>
-                            <span class="operator"> create </span>
-                            <span class="variable">ziex</span>
-                            <span class="comment" aria-hidden="true" style="user-select: none; -webkit-user-select: none;"> # or </span>
+                            <span class="hl-function">npm</span>
+                            <span class="hl-operator"> create </span>
+                            <span class="hl-variable">ziex</span>
+                            <span class="hl-comment" aria-hidden="true" style="user-select: none; -webkit-user-select: none;"> # or </span>
                         </div>
                         <div class="install-code">
                             <span class="install-prompt" aria-hidden="true">$ </span>
-                            <span class="function">bun</span>
-                            <span class="operator"> create </span>
-                            <span class="variable">ziex</span>
+                            <span class="hl-function">bun</span>
+                            <span class="hl-operator"> create </span>
+                            <span class="hl-variable">ziex</span>
                         </div>
                     </div>
                 )}
@@ -71,20 +71,20 @@ pub fn InstallCLI(allocator: zx.Allocator, props: struct { show_init: bool = fal
                         <div class="install-code install-code-multiline">
                             <div class="install-code">
                                 <span class="install-prompt" aria-hidden="true">$ </span>
-                                <span class="function">git</span>
-                                <span class="operator"> clone </span>
-                                <span class="variable">{ziex_org_url}/template-starter </span>
-                                <span class="variable">my-app</span>
+                                <span class="hl-function">git</span>
+                                <span class="hl-operator"> clone </span>
+                                <span class="hl-variable">{ziex_org_url}/template-starter </span>
+                                <span class="hl-variable">my-app</span>
                             </div>
                             <div>
                                 <span class="install-prompt" aria-hidden="true">$ </span>
-                                <span class="function">cd</span>
-                                <span class="operator"> </span>
-                                <span class="variable"> my-app</span>
-                                <span class="operator"> && </span>
-                                <span class="function">zig</span>
-                                <span class="operator"> build </span>
-                                <span class="variable">dev</span>
+                                <span class="hl-function">cd</span>
+                                <span class="hl-operator"> </span>
+                                <span class="hl-variable"> my-app</span>
+                                <span class="hl-operator"> && </span>
+                                <span class="hl-function">zig</span>
+                                <span class="hl-operator"> build </span>
+                                <span class="hl-variable">dev</span>
                             </div>
                         </div>
                     </div>
@@ -111,17 +111,17 @@ pub fn InstallZig(allocator: zx.Allocator) zx.Component {
                 <div class="install-tab-content" id="content-zig-mac">
                     <div class="install-code" translate="no">
                         <span class="install-prompt">$ </span>
-                        <span class="function">brew</span>
-                        <span class="operator"> install </span>
-                        <span class="variable">zig</span>
+                        <span class="hl-function">brew</span>
+                        <span class="hl-operator"> install </span>
+                        <span class="hl-variable">zig</span>
                     </div>
                 </div>
                 <div class="install-tab-content" id="content-zig-win">
                     <div class="install-code" translate="no">
                         <span class="install-prompt">{"> "}</span>
-                        <span class="function">winget</span>
-                        <span class="operator"> install -e --id </span>
-                        <span class="variable">zig.zig</span>
+                        <span class="hl-function">winget</span>
+                        <span class="hl-operator"> install -e --id </span>
+                        <span class="hl-variable">zig.zig</span>
                     </div>
                 </div>
                 <div class="install-tab-content" id="content-zig-other">

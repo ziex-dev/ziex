@@ -1,6 +1,6 @@
-//! The playground's editor services, in their own Web Worker so they answer while a
-//! build runs in `../worker.zig`: the zx language server (tree-sitter highlighting,
-//! ZLS completion, hover, diagnostics) and formatting.
+// The playground's editor services, in their own Web Worker so they answer while a
+// build runs in `../worker.zig`: the zx language server (highlighting,
+// ZLS completion, hover, diagnostics) and formatting.
 const std = @import("std");
 const zx = @import("zx");
 const wasi = @import("../wasi.zig");
@@ -58,7 +58,7 @@ pub fn transpile(a: std.mem.Allocator, name: []const u8, content: []const u8) !F
     return .{ .ok = true, .text = try a.dupe(u8, p.stdout()) };
 }
 
-/// Sends one JSON-RPC message to the zx language server (tree-sitter + ZLS, inside
+/// Sends one JSON-RPC message to the zx language server (with ZLS, inside
 /// `zx.wasm`) and returns what it answers: responses, diagnostics, logs.
 pub fn lsp(a: std.mem.Allocator, message: []const u8) ![]const []const u8 {
     const s = try languageServer();

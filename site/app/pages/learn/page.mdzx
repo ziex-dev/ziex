@@ -140,9 +140,9 @@ Pick the setup that fits your workflow:
             <div class="install-box-content">
                 <div class="install-code" style="min-height: 28px; margin-top: 5px;">
                     <span class="install-prompt">$ </span>
-                    <span class="function">zx</span>
-                    <span class="operator"> init </span>
-                    <span class="variable">my-app</span>
+                    <span class="hl-function">zx</span>
+                    <span class="hl-operator"> init </span>
+                    <span class="hl-variable">my-app</span>
                 </div>
             </div>
         </div>
@@ -151,8 +151,8 @@ Pick the setup that fits your workflow:
         <div class="install-box install-box-simple">
             <div class="install-box-content">
                 <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="function">cd </span><span class="variable">my-app</span></div>
-                    <div><span class="install-prompt">$ </span><span class="function">zig </span><span class="operator">build </span><span class="variable">dev</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">cd </span><span class="hl-variable">my-app</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">zig </span><span class="hl-operator">build </span><span class="hl-variable">dev</span></div>
                 </div>
             </div>
         </div>
@@ -164,8 +164,8 @@ Pick the setup that fits your workflow:
         <div class="install-box install-box-simple">
             <div class="install-box-content">
                 <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="function">git </span><span class="operator">clone </span><span class="variable">{ziex_org_url}/template-starter </span><span class="variable">my-app</span></div>
-                    <div><span class="install-prompt">$ </span><span class="function">cd </span><span class="variable">my-app</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">git </span><span class="hl-operator">clone </span><span class="hl-variable">{ziex_org_url}/template-starter </span><span class="hl-variable">my-app</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">cd </span><span class="hl-variable">my-app</span></div>
                 </div>
             </div>
         </div>
@@ -175,9 +175,9 @@ Pick the setup that fits your workflow:
             <div class="install-box-content">
                 <div class="install-code">
                     <span class="install-prompt">$ </span>
-                    <span class="function">zig </span>
-                    <span class="operator">build </span>
-                    <span class="variable">dev</span>
+                    <span class="hl-function">zig </span>
+                    <span class="hl-operator">build </span>
+                    <span class="hl-variable">dev</span>
                 </div>
             </div>
         </div>
@@ -190,8 +190,8 @@ Pick the setup that fits your workflow:
             <div class="install-box-content">
                 <div class="install-code">
                     <span class="install-prompt">$ </span>
-                    <span class="function">zig</span>
-                    <span class="operator"> init</span>
+                    <span class="hl-function">zig</span>
+                    <span class="hl-operator"> init</span>
                 </div>
             </div>
         </div>
@@ -201,10 +201,10 @@ Pick the setup that fits your workflow:
             <div class="install-box-content">
                 <div class="install-code">
                     <span class="install-prompt">$ </span>
-                    <span class="function">zig</span>
-                    <span class="operator"> fetch </span>
-                    <span class="operator">--save </span>
-                    <span class="variable">git+{zx.info.repository}</span>
+                    <span class="hl-function">zig</span>
+                    <span class="hl-operator"> fetch </span>
+                    <span class="hl-operator">--save </span>
+                    <span class="hl-variable">git+{zx.info.repository}</span>
                 </div>
             </div>
         </div>
@@ -217,12 +217,12 @@ Pick the setup that fits your workflow:
             <div class="install-box-content">
                 <div class="install-code">
                     <span class="install-prompt">$ </span>
-                    <span class="function">zig</span>
-                    <span class="operator"> build </span>
-                    <span class="variable">zx</span>
-                    <span class="operator"> -- </span>
-                    <span class="function">init</span>
-                    <span class="operator"> --existing</span>
+                    <span class="hl-function">zig</span>
+                    <span class="hl-operator"> build </span>
+                    <span class="hl-variable">zx</span>
+                    <span class="hl-operator"> -- </span>
+                    <span class="hl-function">init</span>
+                    <span class="hl-operator"> --existing</span>
                 </div>
             </div>
         </div>
@@ -231,7 +231,7 @@ Pick the setup that fits your workflow:
         <div class="install-box install-box-simple">
             <div class="install-box-content">
                 <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="function">zig </span><span class="operator">build </span><span class="variable">dev</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">zig </span><span class="hl-operator">build </span><span class="hl-variable">dev</span></div>
                 </div>
             </div>
         </div>
@@ -244,9 +244,9 @@ Pick the setup that fits your workflow:
             <div class="install-box-content">
                 <div class="install-code">
                     <span class="install-prompt">$ </span>
-                    <span class="function">npm</span>
-                    <span class="operator"> init </span>
-                    <span class="variable">ziex</span>
+                    <span class="hl-function">npm</span>
+                    <span class="hl-operator"> init </span>
+                    <span class="hl-variable">ziex</span>
                 </div>
             </div>
         </div>
@@ -255,8 +255,8 @@ Pick the setup that fits your workflow:
         <div class="install-box install-box-simple">
             <div class="install-box-content">
                 <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="function">cd </span><span class="variable">my-app</span></div>
-                    <div><span class="install-prompt">$ </span><span class="function">zig </span><span class="operator">build </span><span class="variable">dev</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">cd </span><span class="hl-variable">my-app</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">zig </span><span class="hl-operator">build </span><span class="hl-variable">dev</span></div>
                 </div>
             </div>
         </div>
@@ -265,8 +265,8 @@ Pick the setup that fits your workflow:
         <div class="install-box install-box-simple">
             <div class="install-box-content">
                 <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="function">npm </span><span class="operator">install</span></div>
-                    <div><span class="install-prompt">$ </span><span class="function">npm </span><span class="operator">run </span><span class="variable">dev</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">npm </span><span class="hl-operator">install</span></div>
+                    <div><span class="install-prompt">$ </span><span class="hl-function">npm </span><span class="hl-operator">run </span><span class="hl-variable">dev</span></div>
                 </div>
             </div>
         </div>

@@ -43,13 +43,13 @@ test {
     _ = @import("core/stream.zig");
     _ = @import("core/style.zig");
     _ = @import("core/mdzx.zig");
+    _ = @import("core/parse.zig");
     _ = @import("core/pubsub.zig");
     _ = @import("core/websocket.zig");
     _ = @import("cli/lsp.zig");
     _ = @import("cli/dev.zig");
     _ = @import("util/sig.zig");
     _ = @import("core/whitespace.zig");
-    _ = @import("fuzz/lang.zig");
 }
 
 pub const std_options = std.Options{

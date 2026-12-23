@@ -95,8 +95,12 @@ class TabsClient implements Client {
     private calls: BroadcastChannel | null = null;
     private stop = new AbortController();
     private release: () => void = () => {};
+    private scriptUrl: string;
+    private wasmUrl: string;
 
-    constructor(private scriptUrl: string, private wasmUrl: string) {
+    constructor(scriptUrl: string, wasmUrl: string) {
+        this.scriptUrl = scriptUrl;
+        this.wasmUrl = wasmUrl;
         this.base = `zx:worker:${wasmUrl}`;
         this.news = new BroadcastChannel(this.base);
         this.news.onmessage = ({ data }: MessageEvent<TabNews>) => {

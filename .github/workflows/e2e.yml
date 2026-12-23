@@ -9,8 +9,6 @@ on:
       - 'test/package.json'
       - 'test/package-lock.json'
       - 'pkg/adapters/**'
-      - 'pkg/tree-sitter-zx/**'
-      - 'pkg/tree-sitter-mdzx/**'
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/e2e.yml'

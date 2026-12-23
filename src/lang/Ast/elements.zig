@@ -122,11 +122,12 @@ pub fn isFragment(name: []const u8) bool {
 /// uppercase letter are ZX components, dotted names (`ns.Component`) are
 /// namespaced components, and `<fragment>` is a ZX built-in. None of these
 /// should be validated against the known HTML-element set.
+// `Card`, `ui.Card`
+pub fn isComponent(name: []const u8) bool {
+    if (name.len == 0 or std.mem.findScalar(u8, name, '-') != null) return false;
+    return std.ascii.isUpper(name[0]) or std.mem.findScalar(u8, name, '.') != null;
+}
+
 pub fn isCustomOrComponent(name: []const u8) bool {
-    if (name.len == 0) return false;
-    if (std.ascii.isUpper(name[0])) return true; // ZX component
-    if (std.mem.findScalar(u8, name, '-') != null) return true; // custom element
-    if (std.mem.findScalar(u8, name, '.') != null) return true; // namespaced component
-    if (isFragment(name)) return true; // ZX fragment built-in
-    return false;
+    return isComponent(name) or std.mem.findScalar(u8, name, '-') != null or isFragment(name);
 }

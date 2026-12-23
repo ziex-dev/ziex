@@ -6,214 +6,60 @@ const html_hover = @import("hover.zig");
 const props = @import("props.zig");
 
 const Parse = lang.Parse;
-const NodeKind = Parse.NodeKind;
 const builtins = lang.Ast.check.builtins;
 
 const CompletionItem = lsp.types.completion.Item;
-const CompletionResult = lsp.types.completion.Result;
+pub const CompletionResult = lsp.types.completion.Result;
 
-const ContextKind = enum { tag_name, attribute };
-
-const Context = struct {
-    kind: ContextKind,
-    prefix: []const u8 = "",
-    tag: []const u8 = "",
-    closing: bool = false,
-    has_at: bool = false,
+const Context = union(enum) {
+    tag: struct { prefix: []const u8, is_closing: bool },
+    attribute: struct { prefix: []const u8, tag: []const u8 },
 };
 
-/// Return HTML/ZX completion items for `offset` in `source`, or null when the
-/// cursor is outside ZX markup (so the caller can fall back to ZLS).
-pub fn complete(
-    arena: std.mem.Allocator,
-    source: []const u8,
-    offset: u32,
-) !?CompletionResult {
-    return completeWith(arena, source, offset, null);
-}
-
-/// `complete`, plus a component's props when `resolver` can read them.
-pub fn completeWith(
-    arena: std.mem.Allocator,
-    source: []const u8,
-    offset: u32,
-    resolver: ?*props.Resolver,
-) !?CompletionResult {
-    if (offset > source.len) return null;
-    const ctx = detectContext(arena, source, offset) orelse return null;
-
+// HTML and ZX completions, with a component's props when `resolver` can read them. Null
+// outside of tags, where ZLS may know more.
+pub fn complete(arena: std.mem.Allocator, tree: *const Parse, offset: u32, resolver: ?*props.Resolver) !?CompletionResult {
     var items: std.ArrayList(CompletionItem) = .empty;
-
-    switch (ctx.kind) {
-        .tag_name => try appendTagCompletions(arena, &items, ctx.prefix, ctx.closing),
-        .attribute => {
-            try appendBuiltinCompletions(arena, &items, ctx.prefix, ctx.has_at);
-            try appendAttributeCompletions(arena, &items, ctx.tag, ctx.prefix, ctx.has_at);
-            if (resolver) |r| try appendPropCompletions(arena, &items, r, ctx.tag, ctx.prefix, ctx.has_at);
+    switch (contextAt(tree, offset) orelse return null) {
+        .tag => |tag| try appendTagCompletions(arena, &items, tag.prefix, tag.is_closing),
+        .attribute => |attribute| {
+            const bare = std.mem.cutPrefix(u8, attribute.prefix, "@");
+            try appendBuiltinCompletions(arena, &items, bare orelse attribute.prefix, bare != null);
+            if (bare == null) {
+                try appendAttributeCompletions(arena, &items, attribute.tag, attribute.prefix);
+                if (resolver) |r| try appendPropCompletions(arena, &items, r, attribute.tag, attribute.prefix);
+            }
         },
     }
-
     if (items.items.len == 0) return null;
-    return .{
-        .completion_list = .{
-            .isIncomplete = false,
-            .items = try items.toOwnedSlice(arena),
-        },
-    };
+    return .{ .completion_list = .{ .isIncomplete = false, .items = items.items } };
 }
 
-fn detectContext(arena: std.mem.Allocator, source: []const u8, offset: u32) ?Context {
-    if (detectFromParse(arena, source, offset)) |ctx| return ctx;
-    return detectFromText(source, offset, false);
-}
-
-fn detectFromParse(arena: std.mem.Allocator, source: []const u8, offset: u32) ?Context {
-    var parse = Parse.parse(arena, source, .zx) catch return null;
-    defer parse.deinit(arena);
-
-    const root = parse.tree.rootNode();
-    const in_markup = parseSaysMarkupLt(root, source, offset);
-    const node = root.descendantForByteRange(offset, offset) orelse {
-        return detectFromText(source, offset, in_markup);
-    };
-
-    if (!inZxMarkup(node)) return detectFromText(source, offset, in_markup);
-
-    var current: ?@TypeOf(node) = node;
-    while (current) |n| : (current = n.parent()) {
-        switch (NodeKind.fromNode(n)) {
-            .zx_tag_name => {
-                const text = nodeText(n, source);
-                return .{
-                    .kind = .tag_name,
-                    .prefix = prefixOf(text, n.startByte(), offset),
-                    .closing = isClosingTag(source, n.startByte()),
-                };
-            },
-            .zx_attribute_name, .zx_builtin_name => {
-                const text = nodeText(n, source);
-                const has_at = text.len > 0 and text[0] == '@';
-                const prefix = if (has_at)
-                    prefixOf(text[1..], n.startByte() + 1, offset)
-                else
-                    prefixOf(text, n.startByte(), offset);
-                return .{
-                    .kind = .attribute,
-                    .prefix = prefix,
-                    .tag = enclosingTagName(n, source) orelse "",
-                    .has_at = has_at,
-                };
-            },
-            .zx_start_tag, .zx_self_closing_element => {
-                const tag = blk: {
-                    const name_node = n.childByFieldName("name") orelse break :blk "";
-                    break :blk nodeText(name_node, source);
-                };
-                const line_ctx = attributePrefixAt(source, offset);
-                return .{
-                    .kind = .attribute,
-                    .prefix = line_ctx.prefix,
-                    .tag = tag,
-                    .has_at = line_ctx.has_at,
-                };
-            },
-            else => {},
+fn contextAt(tree: *const Parse, offset: u32) ?Context {
+    const element = tree.elementAt(offset) orelse return null;
+    if (offset == element.span.start) return null;
+    if (offset <= element.name.end) {
+        return .{ .tag = .{ .prefix = textBefore(tree, element.name, offset), .is_closing = false } };
+    }
+    if (element.close) |close| {
+        if (offset > close.span.start + 1 and offset <= close.name.end) {
+            return .{ .tag = .{ .prefix = textBefore(tree, close.name, offset), .is_closing = true } };
         }
     }
+    if (offset > element.open_end or (offset == element.open_end and element.is_tag_closed)) return null;
 
-    return detectFromText(source, offset, in_markup);
-}
-
-/// True when the parser places the `<` nearest before `offset` inside ZX
-/// markup. A tag that is still being typed lands under an `ERROR` node, so the
-/// tag itself carries no context, but the token *before* the `<` is still
-/// classified - and that is enough to tell markup apart from a Zig `<`.
-fn parseSaysMarkupLt(root: anytype, source: []const u8, offset: u32) bool {
-    if (offset == 0 or offset > source.len) return false;
-    const lt = std.mem.findScalarLast(u8, source[0..offset], '<') orelse return false;
-    if (lt == 0) return false;
-    const prev = root.descendantForByteRange(@intCast(lt - 1), @intCast(lt)) orelse return false;
-    return inZxMarkup(prev);
-}
-
-fn detectFromText(source: []const u8, offset: u32, in_markup: bool) ?Context {
-    if (offset == 0) return null;
-    const before = source[0..offset];
-
-    const lt = std.mem.findScalarLast(u8, before, '<') orelse return null;
-    const after_lt = before[lt + 1 ..];
-    if (!in_markup and !looksLikeMarkupLt(source, lt)) return null;
-    if (std.mem.findScalar(u8, after_lt, '>') != null) return null;
-
-    const closing = after_lt.len > 0 and after_lt[0] == '/';
-    const name_start: usize = if (closing) 1 else 0;
-    const rest = after_lt[name_start..];
-
-    if (isTagNameOnly(rest)) {
-        return .{ .kind = .tag_name, .prefix = rest, .closing = closing };
+    const tag = tree.text(element.name);
+    for (element.attributes) |attribute| {
+        if (!attribute.span.touches(offset) or offset == attribute.span.start) continue;
+        const is_named = attribute.kind == .regular or attribute.kind == .builtin;
+        if (!is_named or !attribute.name.touches(offset)) return null;
+        return .{ .attribute = .{ .prefix = textBefore(tree, attribute.name, offset), .tag = tag } };
     }
-
-    const tag_end = indexOfTagNameEnd(rest) orelse return null;
-    const tag = rest[0..tag_end];
-    const attr_part = rest[tag_end..];
-    if (attr_part.len == 0 or !std.ascii.isWhitespace(attr_part[0])) return null;
-
-    const line_ctx = attributePrefixFrom(attr_part);
-    return .{
-        .kind = .attribute,
-        .prefix = line_ctx.prefix,
-        .tag = tag,
-        .has_at = line_ctx.has_at,
-    };
+    return .{ .attribute = .{ .prefix = "", .tag = tag } };
 }
 
-/// Text-only fallback for when the parse tree cannot classify the `<`:
-/// markup children always start right after `(` or a preceding `>`.
-fn looksLikeMarkupLt(source: []const u8, lt: usize) bool {
-    var i = lt;
-    while (i > 0) {
-        i -= 1;
-        const c = source[i];
-        if (std.ascii.isWhitespace(c)) continue;
-        if (c == '(' or c == '>') return true;
-        break;
-    }
-    return false;
-}
-
-fn isTagNameOnly(rest: []const u8) bool {
-    for (rest) |c| {
-        if (!(std.ascii.isAlphanumeric(c) or c == '_' or c == '-' or c == '.')) return false;
-    }
-    return true;
-}
-
-fn indexOfTagNameEnd(rest: []const u8) ?usize {
-    if (rest.len == 0) return null;
-    if (!(std.ascii.isAlphabetic(rest[0]) or rest[0] == '_')) return null;
-    var i: usize = 1;
-    while (i < rest.len) : (i += 1) {
-        const c = rest[i];
-        if (std.ascii.isAlphanumeric(c) or c == '_' or c == '-' or c == '.') continue;
-        return i;
-    }
-    return null;
-}
-
-const AttrPrefix = struct { prefix: []const u8, has_at: bool };
-
-fn attributePrefixAt(source: []const u8, offset: u32) AttrPrefix {
-    return attributePrefixFrom(source[0..offset]);
-}
-
-fn attributePrefixFrom(text: []const u8) AttrPrefix {
-    var i = text.len;
-    while (i > 0 and !std.ascii.isWhitespace(text[i - 1]) and text[i - 1] != '<' and text[i - 1] != '/') : (i -= 1) {}
-    const token = text[i..];
-    if (token.len > 0 and token[0] == '@') {
-        return .{ .prefix = token[1..], .has_at = true };
-    }
-    return .{ .prefix = token, .has_at = false };
+fn textBefore(tree: *const Parse, name: Parse.Span, offset: u32) []const u8 {
+    return tree.source[@min(name.start, offset)..offset];
 }
 
 fn appendTagCompletions(
@@ -279,9 +125,7 @@ fn appendAttributeCompletions(
     items: *std.ArrayList(CompletionItem),
     tag: []const u8,
     prefix: []const u8,
-    has_at: bool,
 ) !void {
-    if (has_at) return;
     // Custom / ZX components don't take standard HTML attributes.
     if (lang.Ast.check.elements.isCustomOrComponent(tag)) return;
 
@@ -311,9 +155,8 @@ fn appendPropCompletions(
     r: *props.Resolver,
     tag: []const u8,
     prefix: []const u8,
-    has_at: bool,
 ) !void {
-    if (has_at or !props.isComponentTag(tag)) return;
+    if (!lang.Ast.check.elements.isComponent(tag)) return;
     const c = r.component(tag) orelse return;
     for (c.fields) |f| {
         if (!prefixMatches(prefix, f.name)) continue;
@@ -414,63 +257,4 @@ fn prefixMatches(prefix: []const u8, candidate: []const u8) bool {
 fn truncate(text: []const u8, max: usize) []const u8 {
     if (text.len <= max) return text;
     return text[0..max];
-}
-
-fn prefixOf(text: []const u8, start: u32, offset: u32) []const u8 {
-    if (offset <= start) return "";
-    const len = @min(text.len, offset - start);
-    return text[0..len];
-}
-
-fn isClosingTag(source: []const u8, tag_name_start: u32) bool {
-    if (tag_name_start == 0) return false;
-    var i = tag_name_start;
-    while (i > 0) {
-        i -= 1;
-        const c = source[i];
-        if (std.ascii.isWhitespace(c)) continue;
-        return c == '/';
-    }
-    return false;
-}
-
-fn inZxMarkup(node: anytype) bool {
-    var current: ?@TypeOf(node) = node;
-    while (current) |n| : (current = n.parent()) {
-        switch (NodeKind.fromNode(n)) {
-            .zx_block,
-            .zx_element,
-            .zx_self_closing_element,
-            .zx_fragment,
-            .zx_start_tag,
-            .zx_end_tag,
-            .zx_child,
-            .zx_text,
-            => return true,
-            else => {},
-        }
-    }
-    return false;
-}
-
-fn enclosingTagName(node: anytype, source: []const u8) ?[]const u8 {
-    var current = node.parent();
-    while (current) |n| : (current = n.parent()) {
-        switch (NodeKind.fromNode(n)) {
-            .zx_start_tag, .zx_self_closing_element => {
-                const name_node = n.childByFieldName("name") orelse return null;
-                return nodeText(name_node, source);
-            },
-            .zx_element, .zx_child => return null,
-            else => {},
-        }
-    }
-    return null;
-}
-
-fn nodeText(node: anytype, source: []const u8) []const u8 {
-    const start = node.startByte();
-    const end = node.endByte();
-    if (start < end and end <= source.len) return source[start..end];
-    return "";
 }

@@ -1,32 +1,36 @@
-pub fn fmt(allocator: std.mem.Allocator, source: [:0]const u8) !FmtResult {
-    var aa = std.heap.ArenaAllocator.init(allocator);
-    defer aa.deinit();
-    const arena = aa.allocator();
+const std = @import("std");
+const Allocator = std.mem.Allocator;
 
-    var parser_result = try Parser.parse(arena, source, .zx);
-    defer parser_result.deinit(arena);
+const Parse = @import("Parse.zig");
+const Render = @import("Render.zig");
+const Transpile = @import("Transpile.zig");
+const sourcemap = @import("sourcemap.zig");
 
-    var diagnostics = try check.validate(allocator, &parser_result);
+pub const check = @import("Ast/check.zig");
+pub const ClientComponentMetadata = Transpile.ClientComponentMetadata;
+pub const PositionMap = sourcemap.PositionMap;
+pub const SourceMap = PositionMap;
+
+pub fn fmt(gpa: Allocator, source: [:0]const u8) !FmtResult {
+    var tree = try Parse.parse(gpa, source, .zx);
+    defer tree.deinit(gpa);
+
+    var diagnostics = try check.validate(gpa, &tree);
     errdefer diagnostics.deinit();
 
-    if (diagnostics.hasErrors()) {
-        return FmtResult{ .source = null, .diagnostics = diagnostics };
-    }
-
-    const render_result = try parser_result.renderAlloc(arena, .{ .mode = .zx, .sourcemap = false, .path = null });
-    const formatted_sourcez = try allocator.dupeSentinel(u8, render_result.source, 0);
-
-    return FmtResult{ .source = formatted_sourcez, .diagnostics = diagnostics };
+    return .{
+        .source = if (diagnostics.hasErrors()) null else try Render.renderAlloc(gpa, &tree),
+        .diagnostics = diagnostics,
+    };
 }
 
 pub const FmtResult = struct {
-    /// Formatted source, or `null` when `diagnostics` contains errors.
+    // Null when `diagnostics` contains errors.
     source: ?[:0]const u8,
-    /// Populated when the source has syntax errors; empty otherwise.
     diagnostics: check.DiagnosticList,
 
-    pub fn deinit(self: *FmtResult, allocator: std.mem.Allocator) void {
-        if (self.source) |s| allocator.free(s);
+    pub fn deinit(self: *FmtResult, gpa: Allocator) void {
+        if (self.source) |source| gpa.free(source);
         self.diagnostics.deinit();
     }
 };
@@ -36,67 +40,49 @@ pub const ParseOptions = struct {
         none,
         file: []const u8,
         inlined,
-
-        pub fn enabled(self: MapMode) bool {
-            return switch (self) {
-                .none => false,
-                .file => true,
-                .inlined => true,
-            };
-        }
     };
 
     path: ?[]const u8 = null,
     map: MapMode = .none,
-    lang: Parser.Language = .zx,
+    lang: Parse.Language = .zx,
 };
 
-pub fn parse(gpa: std.mem.Allocator, zx_source: [:0]const u8, options: ParseOptions) !ParseResult {
-    var aa = std.heap.ArenaAllocator.init(gpa);
-    defer aa.deinit();
-    const arena = aa.allocator();
+pub fn parse(gpa: Allocator, source: [:0]const u8, options: ParseOptions) !ParseResult {
+    var arena_instance: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_instance.deinit();
+    const arena = arena_instance.allocator();
 
-    var parse_result = try Parser.parseWithOptions(arena, zx_source, .{
-        .lang = options.lang,
-        .path = options.path,
-    });
-    defer parse_result.deinit(arena);
+    const tree = try Parse.parse(arena, source, options.lang);
+    return transpile(gpa, arena, &tree, options);
+}
 
-    var diagnostics = try check.validate(gpa, &parse_result);
+// `arena` holds what the result doesn't need.
+pub fn transpile(gpa: Allocator, arena: Allocator, tree: *const Parse, options: ParseOptions) !ParseResult {
+    var diagnostics = try check.validate(gpa, tree);
     errdefer diagnostics.deinit();
 
-    const maps_enabled = options.map.enabled();
-    const render_result = try parse_result.renderAlloc(arena, .{ .mode = .zig, .sourcemap = maps_enabled, .path = options.path });
-    const zx_sourcez = try gpa.dupeSentinel(u8, render_result.source, 0);
-    var zig_ast = try std.zig.Ast.parse(gpa, zx_sourcez, .{ .mode = .zig });
-    const zig_sourcez = try arena.dupeSentinel(u8, if (!maps_enabled and zig_ast.errors.len == 0)
-        try zig_ast.renderAlloc(arena)
-    else
-        render_result.source, 0);
+    const has_map = options.map != .none;
+    const transpiled = try Transpile.transpile(arena, tree, .{ .sourcemap = has_map, .path = options.path });
+    const zx_source = try gpa.dupeSentinel(u8, transpiled.source, 0);
+    const zig_ast: std.zig.Ast = try .parse(gpa, zx_source, .{ .mode = .zig });
+    const zig_source = if (has_map or zig_ast.errors.len > 0) zx_source else try zig_ast.renderAlloc(arena);
 
-    var components = std.ArrayList(ClientComponentMetadata).empty;
-    try components.ensureTotalCapacity(gpa, render_result.client_components.len);
-
-    for (render_result.client_components) |component| {
+    var components: std.ArrayList(ClientComponentMetadata) = .empty;
+    for (transpiled.client_components) |component| {
         try components.append(gpa, .{
+            .type = component.type,
             .name = try gpa.dupe(u8, component.name),
             .path = try gpa.dupe(u8, component.path),
             .id = try gpa.dupe(u8, component.id),
-            .type = component.type,
         });
     }
 
-    const result_sourcemap: ?sourcemap.PositionMap = if (render_result.sourcemap) |sm|
-        try sm.dupe(gpa)
-    else
-        null;
-
-    return ParseResult{
+    return .{
         .zig_ast = zig_ast,
-        .zx_source = zx_sourcez,
-        .zig_source = try gpa.dupeSentinel(u8, zig_sourcez, 0),
+        .zx_source = zx_source,
+        .zig_source = try gpa.dupeSentinel(u8, zig_source, 0),
         .client_components = components,
-        .sourcemap = result_sourcemap,
+        .sourcemap = if (transpiled.sourcemap) |map| try map.dupe(gpa) else null,
         .diagnostics = diagnostics,
     };
 }
@@ -106,33 +92,20 @@ pub const ParseResult = struct {
     zx_source: [:0]const u8,
     zig_source: [:0]const u8,
     client_components: std.ArrayList(ClientComponentMetadata),
-    sourcemap: ?sourcemap.PositionMap = null,
+    sourcemap: ?PositionMap = null,
     diagnostics: check.DiagnosticList,
 
-    pub fn deinit(self: *ParseResult, allocator: std.mem.Allocator) void {
-        self.zig_ast.deinit(allocator);
-        allocator.free(self.zx_source);
-        allocator.free(self.zig_source);
-        for (self.client_components.items) |*component| {
-            allocator.free(component.name);
-            allocator.free(component.path);
-            allocator.free(component.id);
+    pub fn deinit(self: *ParseResult, gpa: Allocator) void {
+        self.zig_ast.deinit(gpa);
+        gpa.free(self.zx_source);
+        gpa.free(self.zig_source);
+        for (self.client_components.items) |component| {
+            gpa.free(component.name);
+            gpa.free(component.path);
+            gpa.free(component.id);
         }
-        self.client_components.deinit(allocator);
-        if (self.sourcemap) |*sm| {
-            sm.deinit();
-        }
+        self.client_components.deinit(gpa);
+        if (self.sourcemap) |*map| map.deinit();
         self.diagnostics.deinit();
     }
 };
-
-pub const ClientComponentMetadata = Parser.ClientComponentMetadata;
-pub const SourceMap = sourcemap.PositionMap;
-pub const PositionMap = sourcemap.PositionMap;
-pub const check = @import("Ast/check.zig");
-
-const log = std.log.scoped(.ast);
-
-const std = @import("std");
-const Parser = @import("Parse.zig");
-const sourcemap = @import("sourcemap.zig");

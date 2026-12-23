@@ -182,7 +182,7 @@ function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: ()
             }
         }),
     ];
-    // Lezer gives instant highlighting; semantic tokens from the zx server (tree-sitter) refine it.
+    // Lezer gives instant highlighting; semantic tokens from the zx server refine it.
     if (name.endsWith(".zx")) extensions.push(html());
     if (name.endsWith(".css")) extensions.push(css());
     if (/\.(zx|zig|zon)$/.test(name)) {

@@ -728,19 +728,19 @@ body {
     height: 0;
 }
 
-.hero-install .install-code .function {
+.hero-install .install-code .hl-function {
     color: #82aaff;
 }
 
-.hero-install .install-code .operator {
+.hero-install .install-code .hl-operator {
     color: #89ddff;
 }
 
-.hero-install .install-code .string {
+.hero-install .install-code .hl-string {
     color: #f78c6c;
 }
 
-.hero-install .install-code .variable {
+.hero-install .install-code .hl-variable {
     color: #c792ea;
 }
 
@@ -1738,127 +1738,41 @@ body {
     color: #e6edf3;
 }
 
-.code-example .attribute,
-.feature-syntax .attribute {
-    color: #f78c6c;
-}
-
-.code-example .comment,
-.feature-syntax .comment,
-.install-code .comment {
+:is(.code-example, .feature-syntax, .install-code) .hl-comment {
     color: #7a9aa8;
     font-style: italic;
 }
 
-.code-example .constant,
-.code-example .constant.builtin,
-.feature-syntax .constant,
-.feature-syntax .constant.builtin {
-    color: #89ddff;
-}
-
-.code-example .function,
-.code-example .function.builtin,
-.feature-syntax .function,
-.feature-syntax .function.builtin {
-    color: #82aaff;
-}
-
-.code-example .keyword,
-.code-example .keyword.function,
-.code-example .keyword.return,
-.feature-syntax .keyword,
-.feature-syntax .keyword.function,
-.feature-syntax .keyword.return {
+:is(.code-example, .feature-syntax) :is(.hl-keyword, .hl-label) {
     color: #c792ea;
 }
 
-.code-example .keyword.operator,
-.feature-syntax .keyword.operator {
-    color: #89ddff;
-}
-
-.code-example .keyword.modifier,
-.code-example .keyword.type,
-.code-example .keyword.conditional,
-.code-example .keyword.repeat,
-.code-example .keyword.exception,
-.code-example .module,
-.feature-syntax .keyword.modifier,
-.feature-syntax .keyword.type,
-.feature-syntax .keyword.conditional,
-.feature-syntax .keyword.repeat,
-.feature-syntax .keyword.exception,
-.feature-syntax .module {
-    color: #c792ea;
-}
-
-.code-example .number,
-.feature-syntax .number {
-    color: #f78c6c;
-}
-
-.code-example .operator,
-.feature-syntax .operator {
-    color: #89ddff;
-}
-
-.code-example .property,
-.code-example .property.builtin,
-.feature-syntax .property,
-.feature-syntax .property.builtin {
-    color: #f78c6c;
-}
-
-.code-example .punctuation,
-.code-example .punctuation.bracket,
-.code-example .punctuation.delimiter,
-.feature-syntax .punctuation,
-.feature-syntax .punctuation.bracket,
-.feature-syntax .punctuation.delimiter {
-    color: #89ddff;
-}
-
-.code-example .string,
-.feature-syntax .string {
+:is(.code-example, .feature-syntax) .hl-string {
     color: #c3e88d;
 }
 
-.code-example .tag,
-.feature-syntax .tag {
-    color: #f07178;
+:is(.code-example, .feature-syntax) :is(.hl-number, .hl-literal, .hl-parameter, .hl-property, .hl-attribute) {
+    color: #f78c6c;
 }
 
-.code-example .type,
-.code-example .type.builtin,
-.feature-syntax .type,
-.feature-syntax .type.builtin {
-    color: #ffcb6b;
-}
-
-.code-example .variable,
-.feature-syntax .variable {
-    color: #eff;
-}
-
-.code-example .variable.builtin,
-.feature-syntax .variable.builtin {
+:is(.code-example, .feature-syntax) :is(.hl-function, .hl-builtin) {
     color: #82aaff;
 }
 
-.code-example .variable.parameter,
-.feature-syntax .variable.parameter {
-    color: #f78c6c;
+:is(.code-example, .feature-syntax) :is(.hl-type, .hl-component) {
+    color: #ffcb6b;
 }
 
-.code-example .label,
-.feature-syntax .label {
-    color: #c792ea;
+:is(.code-example, .feature-syntax) .hl-tag {
+    color: #f07178;
 }
 
-.code-example .boolean,
-.feature-syntax .boolean {
-    color: #f78c6c;
+:is(.code-example, .feature-syntax) .hl-variable {
+    color: #eff;
+}
+
+:is(.code-example, .feature-syntax) :is(.hl-constant, .hl-escape, .hl-operator, .hl-punctuation) {
+    color: #89ddff;
 }
 
 .performance {

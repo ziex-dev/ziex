@@ -1,15 +1,11 @@
-//! Component props read from source, for prop completion, hover and the checks
-//! `prp.coerce` makes at compile time (a missing required prop), without a build.
-//! `.zx` files are read through `text.zlsView`, which keeps offsets 1:1 and parses as Zig.
 const std = @import("std");
 const lang = @import("lang");
 const text = @import("../text.zig");
 
 const Ast = std.zig.Ast;
 const Parse = lang.Parse;
-const NodeKind = Parse.NodeKind;
 const Diagnostic = lang.Ast.check.Diagnostic;
-const TsNode = @typeInfo(@TypeOf(std.meta.Child(@FieldType(Parse, "tree")).rootNode)).@"fn".return_type.?;
+const isComponent = lang.Ast.check.elements.isComponent;
 
 pub const Field = struct {
     name: []const u8,
@@ -20,7 +16,7 @@ pub const Field = struct {
 
 pub const Component = struct {
     name: []const u8,
-    /// `CardProps`, or `struct` when declared inline.
+    // `CardProps`, or `struct` when declared inline.
     type_name: []const u8,
     fields: []const Field,
 
@@ -29,7 +25,7 @@ pub const Component = struct {
         return null;
     }
 
-    /// `name: type = default` and its doc comment, as hover markdown.
+    // `name: type = default` and its doc comment, as hover markdown.
     pub fn fieldMarkdown(c: Component, arena: std.mem.Allocator, f: Field) ![]const u8 {
         return arena.print("```zig\n{s}: {s}{s}{s}\n```\nProp of `{s}` ({s}){s}{s}", .{
             f.name,
@@ -44,7 +40,7 @@ pub const Component = struct {
     }
 };
 
-/// Reads an `@import`ed file by absolute path: open editor buffers first, then disk.
+// Reads an `@import`ed file by absolute path: open editor buffers first, then disk.
 pub const Reader = struct {
     ctx: *anyopaque = undefined,
     readFn: ?*const fn (ctx: *anyopaque, arena: std.mem.Allocator, path: []const u8) ?[]const u8 = null,
@@ -65,36 +61,42 @@ const Ref = struct {
     node: Ast.Node.Index,
 };
 
-/// Resolves component tags to their props. Holds parsed files for one request.
+// Resolves component tags to their props from source, without a build. Holds the parsed
+// files of one request.
 pub const Resolver = struct {
     arena: std.mem.Allocator,
     reader: Reader,
     files: std.StringHashMapUnmanaged(*const File) = .empty,
     root: *const File,
 
-    /// `source` is the document (`.zx` or `.zig`) at `path`, which may be empty.
-    pub fn init(arena: std.mem.Allocator, path: []const u8, source: []const u8, reader: Reader) !Resolver {
+    // `tree` is the document at `path`, which may be empty.
+    pub fn init(arena: std.mem.Allocator, path: []const u8, tree: *const Parse, reader: Reader) !Resolver {
         var r: Resolver = .{ .arena = arena, .reader = reader, .root = undefined };
-        r.root = try r.addFile(path, source);
+        r.root = try r.addFile(path, try text.zlsView(arena, tree));
         return r;
     }
 
-    fn addFile(r: *Resolver, path: []const u8, source: []const u8) !*const File {
-        const zig = if (std.mem.endsWith(u8, path, ".zig")) source else try text.zlsView(r.arena, source);
+    fn addFile(r: *Resolver, path: []const u8, zig: []const u8) !*const File {
         const f = try r.arena.create(File);
         f.* = .{ .path = path, .tree = try Ast.parse(r.arena, try r.arena.dupeSentinel(u8, zig, 0), .{}) };
         if (path.len > 0) try r.files.put(r.arena, path, f);
         return f;
     }
 
-    fn file(r: *Resolver, path: []const u8) ?*const File {
-        if (r.files.get(path)) |f| return f;
+    fn open(r: *Resolver, path: []const u8) !?*const File {
         const source = r.reader.read(r.arena, path) orelse return null;
-        return r.addFile(path, source) catch null;
+        if (std.mem.endsWith(u8, path, ".zig")) return try r.addFile(path, source);
+        const tree = try Parse.parse(r.arena, try r.arena.dupeSentinel(u8, source, 0), .zx);
+        return try r.addFile(path, try text.zlsView(r.arena, &tree));
     }
 
-    /// The props of the component `tag` (`Card`, `ui.Card`) names in the document;
-    /// null when it isn't a function taking a struct of props this can read.
+    fn file(r: *Resolver, path: []const u8) ?*const File {
+        if (r.files.get(path)) |f| return f;
+        return r.open(path) catch null;
+    }
+
+    // The props of the component `tag` (`Card`, `ui.Card`) names in the document;
+    // null when it isn't a function taking a struct of props this can read.
     pub fn component(r: *Resolver, tag: []const u8) ?Component {
         var parts = std.mem.splitScalar(u8, tag, '.');
         var ref = r.lookup(.{ .file = r.root, .node = .root }, parts.first(), 0) orelse return null;
@@ -144,8 +146,8 @@ pub const Resolver = struct {
         return out.items;
     }
 
-    /// The declaration `name` in the container (file or struct) `scope`, followed
-    /// through aliases (`const Card = ui.Card;`) to a function or container.
+    // The declaration `name` in the container (file or struct) `scope`, followed
+    // through aliases (`const Card = ui.Card;`) to a function or container.
     fn lookup(r: *Resolver, scope: Ref, name: []const u8, depth: u8) ?Ref {
         const tree = &scope.file.tree;
         var buf: [2]Ast.Node.Index = undefined;
@@ -169,7 +171,7 @@ pub const Resolver = struct {
         return null;
     }
 
-    /// The function or container an expression names.
+    // The function or container an expression names.
     fn resolve(r: *Resolver, ref: Ref, depth: u8) ?Ref {
         if (depth > 16) return null;
         const tree = &ref.file.tree;
@@ -232,143 +234,65 @@ fn docComment(arena: std.mem.Allocator, tree: *const Ast, first: Ast.TokenIndex)
     return out.items;
 }
 
-// -- Markup --
+// What `prp.coerce` finds at compile time: a required prop left out (an error) and an
+// attribute that is no prop (a warning: it is dropped).
+pub fn check(arena: std.mem.Allocator, r: *Resolver, tree: *const Parse) ![]const Diagnostic {
+    if (tree.errors.len > 0) return &.{};
+    var out: std.ArrayList(Diagnostic) = .empty;
+    for (tree.elements) |element| {
+        const name = tree.text(element.name);
+        if (!isComponent(name)) continue;
+        const c = r.component(name) orelse continue;
 
-pub fn isComponentTag(name: []const u8) bool {
-    if (name.len == 0 or std.mem.findScalar(u8, name, '-') != null) return false;
-    return std.ascii.isUpper(name[0]) or std.mem.findScalar(u8, name, '.') != null;
-}
-
-/// The attributes of a start tag or self-closing element.
-const Attrs = struct {
-    names: []const Attr,
-    spread: bool,
-};
-const Attr = struct { name: []const u8, node: TsNode };
-
-fn tagAttrs(arena: std.mem.Allocator, tag: TsNode, source: []const u8) !Attrs {
-    var names: std.ArrayList(Attr) = .empty;
-    var spread = false;
-    var i: u32 = 0;
-    while (i < tag.childCount()) : (i += 1) {
-        const child = tag.child(i) orelse continue;
-        if (NodeKind.fromNode(child) != .zx_attribute) continue;
-        const attr = child.child(0) orelse continue;
-        switch (NodeKind.fromNode(attr)) {
-            .zx_regular_attribute, .zx_shorthand_attribute => {
-                const name_node = attr.childByFieldName("name") orelse continue;
-                try names.append(arena, .{ .name = nodeText(name_node, source), .node = name_node });
-            },
-            .zx_spread_attribute => spread = true,
-            else => {},
+        for (element.attributes) |attribute| {
+            if (attribute.kind != .regular and attribute.kind != .shorthand) continue;
+            const prop = tree.text(attribute.name);
+            if (c.field(prop) != null) continue;
+            try out.append(arena, diagnostic(tree, attribute.name, .warning, try arena.print("`{s}` has no prop `{s}`", .{ name, prop })));
+        }
+        for (c.fields) |f| {
+            if (f.default != null or isGiven(tree, element, f.name)) continue;
+            try out.append(arena, diagnostic(tree, element.name, .err, try arena.print("missing required prop `{s}: {s}` of `{s}`", .{ f.name, f.type, name })));
         }
     }
-    return .{ .names = names.items, .spread = spread };
-}
-
-/// Props diagnostics for every component element in `source`: a required prop
-/// left out (an error, as the build reports it) and an attribute that's no prop
-/// (a warning: `coerce` drops it).
-pub fn check(arena: std.mem.Allocator, r: *Resolver, source: []const u8) ![]const Diagnostic {
-    var parse = try Parse.parse(arena, source, .zx);
-    defer parse.deinit(arena);
-    var out: std.ArrayList(Diagnostic) = .empty;
-    try walk(arena, r, parse.tree.rootNode(), source, &out);
     return out.items;
 }
 
-fn walk(arena: std.mem.Allocator, r: *Resolver, node: TsNode, source: []const u8, out: *std.ArrayList(Diagnostic)) !void {
-    switch (NodeKind.fromNode(node)) {
-        .zx_element => if (childOfKind(node, .zx_start_tag)) |start| {
-            try checkElement(arena, r, start, childOfKind(node, .zx_child) != null, source, out);
-        },
-        .zx_self_closing_element => try checkElement(arena, r, node, false, source, out),
-        else => {},
+fn isGiven(tree: *const Parse, element: *const Parse.Element, prop: []const u8) bool {
+    if (element.children.len > 0 and std.mem.eql(u8, prop, "children")) return true;
+    for (element.attributes) |attribute| {
+        // A spread may carry any prop.
+        if (attribute.kind == .spread) return true;
+        if (!attribute.kind.isBuiltin() and std.mem.eql(u8, tree.text(attribute.name), prop)) return true;
     }
-    var i: u32 = 0;
-    while (i < node.childCount()) : (i += 1) {
-        if (node.child(i)) |child| try walk(arena, r, child, source, out);
-    }
+    return false;
 }
 
-fn checkElement(
-    arena: std.mem.Allocator,
-    r: *Resolver,
-    tag: TsNode,
-    has_children: bool,
-    source: []const u8,
-    out: *std.ArrayList(Diagnostic),
-) !void {
-    if (tag.hasError()) return;
-    const name_node = tag.childByFieldName("name") orelse return;
-    const name = nodeText(name_node, source);
-    if (!isComponentTag(name)) return;
-    const c = r.component(name) orelse return;
-    const attrs = try tagAttrs(arena, tag, source);
+pub const PropAt = struct { component: Component, field: Field, span: Parse.Span };
 
-    for (attrs.names) |a| {
-        if (c.field(a.name) != null) continue;
-        try out.append(arena, diagnostic(a.node, .warning, try arena.print("`{s}` has no prop `{s}`", .{ name, a.name })));
-    }
-    if (attrs.spread) return;
-    for (c.fields) |f| {
-        if (f.default != null) continue;
-        if (has_children and std.mem.eql(u8, f.name, "children")) continue;
-        const given = for (attrs.names) |a| {
-            if (std.mem.eql(u8, a.name, f.name)) break true;
-        } else false;
-        if (given) continue;
-        try out.append(arena, diagnostic(name_node, .err, try arena.print("missing required prop `{s}: {s}` of `{s}`", .{ f.name, f.type, name })));
-    }
-}
-
-/// The prop whose attribute name is at `offset`, for hover.
-pub const PropAt = struct { component: Component, field: Field, start: u32, end: u32 };
-
-pub fn propAt(arena: std.mem.Allocator, r: *Resolver, source: []const u8, offset: u32) ?PropAt {
-    var parse = Parse.parse(arena, source, .zx) catch return null;
-    defer parse.deinit(arena);
-    const node = parse.tree.rootNode().descendantForByteRange(offset, offset) orelse return null;
-    if (NodeKind.fromNode(node) != .zx_attribute_name) return null;
-    var tag = node.parent();
-    while (tag) |t| : (tag = t.parent()) switch (NodeKind.fromNode(t)) {
-        .zx_start_tag, .zx_self_closing_element => break,
-        else => {},
-    };
-    const t = tag orelse return null;
-    const name_node = t.childByFieldName("name") orelse return null;
-    const tag_name = nodeText(name_node, source);
-    if (!isComponentTag(tag_name)) return null;
-    const c = r.component(tag_name) orelse return null;
-    const f = c.field(nodeText(node, source)) orelse return null;
-    return .{ .component = c, .field = f, .start = node.startByte(), .end = node.endByte() };
-}
-
-fn diagnostic(node: TsNode, severity: lang.Ast.check.Severity, message: []const u8) Diagnostic {
-    const s = node.startPoint();
-    const e = node.endPoint();
-    return .{
-        .message = message,
-        .start_line = s.row,
-        .start_column = s.column,
-        .end_line = e.row,
-        .end_column = e.column,
-        .severity = severity,
-    };
-}
-
-fn childOfKind(node: TsNode, kind: NodeKind) ?TsNode {
-    var i: u32 = 0;
-    while (i < node.childCount()) : (i += 1) {
-        const child = node.child(i) orelse continue;
-        if (NodeKind.fromNode(child) == kind) return child;
+// The prop whose attribute name is at `offset`.
+pub fn propAt(r: *Resolver, tree: *const Parse, offset: u32) ?PropAt {
+    const element = tree.elementAt(offset) orelse return null;
+    const tag = tree.text(element.name);
+    if (!isComponent(tag)) return null;
+    for (element.attributes) |attribute| {
+        if (attribute.kind != .regular or !attribute.name.touches(offset)) continue;
+        const c = r.component(tag) orelse return null;
+        const f = c.field(tree.text(attribute.name)) orelse return null;
+        return .{ .component = c, .field = f, .span = attribute.name };
     }
     return null;
 }
 
-fn nodeText(node: TsNode, source: []const u8) []const u8 {
-    const start = node.startByte();
-    const end = node.endByte();
-    if (start < end and end <= source.len) return source[start..end];
-    return "";
+fn diagnostic(tree: *const Parse, span: Parse.Span, severity: lang.Ast.check.Severity, message: []const u8) Diagnostic {
+    const start = tree.position(span.start);
+    const end = tree.position(span.end);
+    return .{
+        .message = message,
+        .start_line = start.line,
+        .start_column = start.column,
+        .end_line = end.line,
+        .end_column = end.column,
+        .severity = severity,
+    };
 }

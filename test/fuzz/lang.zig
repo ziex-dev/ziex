@@ -1,5 +1,3 @@
-// The transpiler links tree-sitter (C), so this runs only under `zig build test`,
-// not coverage-guided `zig build fuzz --fuzz`.
 const std = @import("std");
 const lang = @import("lang");
 const Smith = std.testing.Smith;

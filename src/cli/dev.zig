@@ -10,7 +10,6 @@ const tui = @import("../tui/main.zig");
 const Diagnostics = @import("dev/Diagnostics.zig");
 const DevServer = @import("dev/DevServer.zig");
 const StaticFiles = @import("dev/StaticFiles.zig");
-const Highlight = @import("dev/Highlight.zig");
 const RunnerOutput = @import("dev/RunnerOutput.zig");
 const Process = @import("dev/Process.zig");
 const sig = @import("../util/sig.zig");
@@ -658,7 +657,7 @@ fn buildNotificationDiagnostics(
 
         if (d.kind == .@"error") {
             items[idx].source = Diagnostics.readSourceContext(io, allocator, d.file, d.line, 3);
-            items[idx].source_html = Diagnostics.readHighlightedSourceContext(io, allocator, d.file, d.line, 3, Highlight.zx) catch null;
+            items[idx].source_html = Diagnostics.readHighlightedSourceContext(io, allocator, d.file, d.line, 3) catch null;
         }
     }
 
