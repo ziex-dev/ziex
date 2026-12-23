@@ -1,246 +1,158 @@
 #!/bin/bash
+# Runs inside the bench container, called by run.sh. Measures one server from the outside
+# via host /proc and cgroup counters, so nothing but the server runs on its cores.
+#
+#   oha.sh round <framework> <container-id>      one full round, prints key=value lines
+#   oha.sh syscalls <framework> <container-id>   strace -c table for $SYSCALL_REQUESTS requests
 
-# ─── Config ──────────────────────────────────────────
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+set -euo pipefail
 
-# Locate benchfig.zon: copied next to this script (container), or in the
-# site source tree (host checkout).
-BENCHFIG=""
-for candidate in \
-    "$SCRIPT_DIR/benchfig.zon" \
-    "$SCRIPT_DIR/../site/app/pages/benchfig.zon"; do
-    if [ -f "$candidate" ]; then BENCHFIG="$candidate"; break; fi
-done
+: "${CONCURRENCY:?}" "${WARMUP_S:?}" "${DURATION_S:?}" "${ENDPOINT:?}" "${SERVER_CPUS:?}" "${LOAD_CPUS:?}"
 
-die() { echo -e "\033[31merror:\033[0m $1" >&2; exit 1; }
+MODE=$1
+FW=$2
+CID=$3
+URL="http://$FW:3000/$ENDPOINT"
+URLS="/tmp/urls-$FW.txt"
+READY_TIMEOUT_S=30
 
-[ -n "$BENCHFIG" ] || die "benchfig.zon not found (looked next to oha.sh and in ../site/app/pages/)"
+# oha asks for gzip by default; the benchmark measures rendering, not compression
+OHA=(oha --disable-compression --no-tui --output-format json -c "$CONCURRENCY" --urls-from-file)
 
-# Read a required field from the flat benchfig.zon (.field = value).
-zon_field() {
-    local key="$1" val
-    val=$(grep -oE "\.$key[[:space:]]*=[[:space:]]*[^,]+" "$BENCHFIG" \
-        | head -1 | sed -E "s/.*=[[:space:]]*//; s/^\"//; s/\"$//; s/[[:space:]]*$//")
-    [ -n "$val" ] || die "missing required field '.$key' in $BENCHFIG"
-    echo "$val"
-}
+die() { echo "error: $FW: $*" >&2; exit 1; }
 
-REQUESTS=$(zon_field requests) || exit 1
-CONCURRENCY=$(zon_field concurrency) || exit 1
-RUNS=$(zon_field runs) || exit 1
-ENDPOINT=$(zon_field endpoint) || exit 1
-RESULTS_FILE="result.csv"
+calc() { awk "BEGIN {printf \"$1\", $2}"; }
 
-# Counter values all have the same digit count (e.g. 10000..12999 for 3000
-# requests), so every response from a framework has the same size.
-N_BASE=$((10 ** ${#REQUESTS}))
-
-# oha sends `Accept-Encoding: gzip, ...` by default; the benchmark measures rendering,
-# so ask every framework for uncompressed responses.
-OHA_FLAGS="--disable-compression"
-
-HOST_PREFIX="http://"
-HOST_SUFFIX=""
-
-# ─── Colors ──────────────────────────────────────────
-BOLD='\033[1m'
-DIM='\033[2m'
-GREEN='\033[32m'
-RED='\033[31m'
-NC='\033[0m'
-
-ALL_FRAMEWORKS="ziex jetzig leptos dioxus solidjs nextjs"
-
-# ─── Helpers ─────────────────────────────────────────
-get_port() {
-    case "$1" in
-        ziex)    echo 3000 ;;
-        jetzig)  echo 3000 ;;
-        leptos)  echo 3000 ;;
-        dioxus)  echo 3000 ;;
-        solidjs) echo 3000 ;;
-        nextjs)  echo 3000 ;;
-    esac
-}
-
-get_label() {
-    case "$1" in
-        ziex)    echo "Ziex" ;;
-        jetzig)  echo "Jetzig" ;;
-        leptos)  echo "Leptos" ;;
-        dioxus)  echo "Dioxus" ;;
-        nextjs)  echo "Next.js" ;;
-        *)       echo "$1" ;;
-    esac
-}
-
-# ─── Parse args ──────────────────────────────────────
-
-# Parse args
-IN_CONTAINER=false
-QUIET=false
-ARGS=()
-for arg in "$@"; do
-    if [ "$arg" = "--container" ]; then
-        IN_CONTAINER=true
-    elif [ "$arg" = "--quiet" ]; then
-        QUIET=true
-    else
-        ARGS+=("$arg")
+# Works for both the systemd and the cgroupfs driver
+find_cgroup() {
+  local dir
+  for dir in "/sys/fs/cgroup/system.slice/docker-$CID.scope" "/sys/fs/cgroup/docker/$CID"; do
+    if [ -n "$(cat "$dir/cgroup.procs" 2>/dev/null)" ]; then
+      echo "$dir"
+      return
     fi
-done
+  done
+  return 1
+}
 
-FRAMEWORKS=""
-if [ ${#ARGS[@]} -gt 0 ]; then
-    for arg in "${ARGS[@]}"; do
-        port=$(get_port "$arg" 2>/dev/null)
-        [ -n "$port" ] || die "unknown framework '$arg' (available: $ALL_FRAMEWORKS)"
-        FRAMEWORKS="$FRAMEWORKS $arg"
-    done
-    FRAMEWORKS=$(echo "$FRAMEWORKS" | xargs)
-else
-    FRAMEWORKS="$ALL_FRAMEWORKS"
-fi
+cpu_us() { awk '$1 == "usage_usec" {print $2}' "$1/cpu.stat"; }
 
-command -v oha &>/dev/null || die "oha not installed (cargo install oha)"
+# Sum of a /proc/<pid>/status memory field over the server's processes, in MB
+proc_mem_mb() {
+  local field=$1 pid
+  while read -r pid; do
+    cat "/proc/$pid/status" 2>/dev/null || true
+  done < "$SERVER_CG/cgroup.procs" | awk -v f="$field:" '$1 == f {kb += $2} END {printf "%.1f", kb / 1024}'
+}
 
-echo -e "\n${BOLD}Ziex Benchmark Suite${NC}"
-echo -e "${DIM}───────────────────────────────────────${NC}\n"
+# "<steal> <total>" jiffies of the whole machine
+steal_total() { awk '$1 == "cpu" {for (i = 2; i <= 9; i++) t += $i; print $9, t}' /proc/stat; }
 
-# ─── Build ───────────────────────────────────────────
-if [ "$IN_CONTAINER" = false ]; then
-    echo -ne "Building images..."
-    docker compose build --parallel $FRAMEWORKS &>/dev/null
-    echo -e " ${GREEN}✓${NC}\n"
-fi
+# oha has no counter mode; it picks a random line per request, so every request carries a
+# value the page must render. Equal digit counts keep a framework's responses equal in size.
+write_urls() { seq 10000 19999 | sed "s|^|$URL?n=|" > "$URLS"; }
 
-# ─── Prepare CSV ─────────────────────────────────────
-running_all=false
-[ "$FRAMEWORKS" = "$ALL_FRAMEWORKS" ] && running_all=true
+# Every response of a load run must be a 200
+check_load() {
+  jq -e '(.statusCodeDistribution | keys) == ["200"] and .errorDistribution == {}' "$1" > /dev/null \
+    || die "$2 had failures: $(jq -c '{statusCodeDistribution, errorDistribution}' "$1")"
+}
 
-if [ "$running_all" = true ] || [ ! -f "$RESULTS_FILE" ]; then
-    echo "framework,rps,p50_ms,p99_ms" > "$RESULTS_FILE"
-else
-    # Preserve results for frameworks not being re-benchmarked
-    tmpfile=$(mktemp)
-    head -1 "$RESULTS_FILE" > "$tmpfile"
-    tail -n +2 "$RESULTS_FILE" | while IFS=',' read -r fw rest; do
-        skip=false
-        for target in $FRAMEWORKS; do
-            [ "$fw" = "$target" ] && { skip=true; break; }
-        done
-        $skip || echo "$fw,$rest" >> "$tmpfile"
-    done
-    mv "$tmpfile" "$RESULTS_FILE"
-fi
-
-# ─── Verify ──────────────────────────────────────────
-# Fetches one page through `oha --debug` and checks it rendered all 50 items
-# with the requested value: "SSR <n>-0" .. "SSR <n>-49". Hydration markers
-# (<!-- -->, <!>) that frameworks put between text nodes are stripped first.
+# The page must contain exactly the items "SSR <n>-0" .. "SSR <n>-49". Hydration markers
+# (<!-- -->, <!>) that frameworks put between text nodes are ignored.
 verify() {
-    local name=$1 url=$2
-    local n=$(( N_BASE + (RANDOM * 32768 + RANDOM) % REQUESTS ))
-
-    echo -ne "  Verifying ?n=$n..."
-    local body
-    body=$(oha $OHA_FLAGS --debug "$url?n=$n" 2>&1 | sed -E 's/<!--[^>]*-->//g; s/<!>//g')
-
-    local got expected
-    got=$(grep -oE "SSR $n-[0-9]+" <<< "$body" | sort -u)
-    expected=$(seq 0 49 | sed "s/^/SSR $n-/" | sort -u)
-
-    if ! grep -qE "status: 200" <<< "$body" || [ "$got" != "$expected" ]; then
-        echo -e " ${RED}✗${NC}"
-        echo -e "  ${RED}expected 50 items \"SSR $n-0..49\", got $(grep -c . <<< "$got")${NC}"
-        grep -E "status:|body:" <<< "$body" | cut -c1-300 | sed 's/^/    /'
-        return 1
-    fi
-    echo -e " ${GREEN}✓${NC}"
+  local n=$((10000 + RANDOM % 10000)) body=/tmp/body.html got expected
+  curl -fsS --max-time 5 "$URL?n=$n" -o "$body" || die "verification request failed"
+  got=$(sed -E 's/<!--[^>]*-->//g; s/<!>//g' "$body" | grep -oE ">SSR $n-[0-9]+<" | tr -d '<>' || true)
+  expected=$(seq 0 49 | sed "s/^/SSR $n-/")
+  [ "$got" = "$expected" ] || die "expected 50 items \"SSR $n-0..49\", got $(grep -c . <<< "$got" || true)"
+  echo "resp_bytes=$(stat -c %s "$body")"
 }
 
-# ─── Benchmark ───────────────────────────────────────
-benchmark() {
-    local name=$1
-    local port=$(get_port "$name")
-    local label=$(get_label "$name")
-    local url="$HOST_PREFIX$name$HOST_SUFFIX:$port/$ENDPOINT"
-
-    echo -e "${BOLD}▸ $label${NC} ${DIM}($name:$port)${NC}"
-
-    # oha has no counter mode; it picks a random line per request, so every
-    # request carries a counter value that the page must render.
-    local urls="/tmp/${name}_urls.txt"
-    seq $N_BASE $((N_BASE + REQUESTS - 1)) | sed "s|^|$url?n=|" > "$urls"
-
-    verify "$name" "$url" || return 1
-
-    # Benchmark runs
-    echo -ne "  Benchmarking ×${RUNS}..."
-
-    local total_rps=0 total_p50=0 total_p99=0
-
-    for run in $(seq 1 $RUNS); do
-        local out="/tmp/${name}_oha_${run}.txt"
-        oha $OHA_FLAGS -n $REQUESTS -c $CONCURRENCY --urls-from-file "$urls" --no-tui > "$out" 2>&1
-
-        if ! grep -qE "^\s*\[200\] $REQUESTS responses" "$out" || grep -q "Error distribution" "$out"; then
-            echo -e " ${RED}✗${NC}"
-            echo -e "  ${RED}run $run: expected $REQUESTS × 200 responses${NC}"
-            sed -n '/Status code distribution/,$p' "$out" | sed 's/^/    /'
-            return 1
-        fi
-
-        local rps p50 p99
-        rps=$(grep "Requests/sec" "/tmp/${name}_oha_${run}.txt" | awk '{print $2}')
-        p50=$(grep "50.00%" "/tmp/${name}_oha_${run}.txt" | awk '{print $3}')
-        p99=$(grep "99.00%" "/tmp/${name}_oha_${run}.txt" | awk '{print $3}')
-
-        rps=${rps:-0}; p50=${p50:-0}; p99=${p99:-0}
-
-        total_rps=$(echo "$total_rps + $rps" | bc)
-        total_p50=$(echo "$total_p50 + $p50" | bc)
-        total_p99=$(echo "$total_p99 + $p99" | bc)
-
-        sleep 0.5
-    done
-
-    local avg_rps avg_p50 avg_p99
-    avg_rps=$(printf "%.2f" "$(echo "scale=4; $total_rps / $RUNS" | bc)")
-    avg_p50=$(printf "%.2f" "$(echo "scale=4; $total_p50 / $RUNS" | bc)")
-    avg_p99=$(printf "%.2f" "$(echo "scale=4; $total_p99 / $RUNS" | bc)")
-
-    echo -e " ${GREEN}✓${NC}"
-    printf "  ${GREEN}→${NC} ${BOLD}%.0f req/s${NC} · p50: %sms · p99: %sms\n" \
-        "$avg_rps" "$avg_p50" "$avg_p99"
-
-    echo "$name,$avg_rps,$avg_p50,$avg_p99" >> "$RESULTS_FILE"
+sample_cpu_peak() {
+  local prev_cpu prev_ns cpu ns
+  prev_cpu=$(cpu_us "$SERVER_CG"); prev_ns=$(date +%s%N)
+  while sleep 0.5; do
+    cpu=$(cpu_us "$SERVER_CG"); ns=$(date +%s%N)
+    calc '%.1f\n' "($cpu - $prev_cpu) * 100000 / (($ns - $prev_ns) * $SERVER_CPUS)"
+    prev_cpu=$cpu; prev_ns=$ns
+  done
 }
 
-failed=""
-for fw in $FRAMEWORKS; do
-    benchmark "$fw" || failed="$failed $fw"
-done
+round() {
+  local deadline ready_ns
+  write_urls
 
-# ─── Generate bench.zon ─────────────────────────────
+  # run.sh starts the server once it reads this line
+  echo "waiting"
+  deadline=$((SECONDS + READY_TIMEOUT_S))
+  until SERVER_CG=$(find_cgroup); do
+    [ $SECONDS -lt $deadline ] || die "container did not start"
+    sleep 0.005
+  done
+  until curl -fs --connect-timeout 0.2 --max-time 5 -o /dev/null "$URL?n=10000"; do
+    [ $SECONDS -lt $deadline ] || die "not ready after ${READY_TIMEOUT_S}s"
+    sleep 0.005
+  done
+  ready_ns=$(date +%s%N)
+  echo "ready_ns=$ready_ns"
 
-# docker compose down &>/dev/null (remove auto-down)
+  sleep 2
+  echo "idle_mb=$(proc_mem_mb VmRSS)"
+  verify
 
-# ─── Summary ─────────────────────────────────────────
-if [ "$QUIET" = false ]; then
-    echo -e "${DIM}───────────────────────────────────────${NC}"
-    printf "  ${BOLD}%-12s %9s %10s %10s${NC}\n" "Framework" "Req/s" "P50" "P99"
+  "${OHA[@]}" -z "${WARMUP_S}s" -w "$URLS" > /tmp/warmup.json
+  check_load /tmp/warmup.json "warm-up"
 
-    tail -n +2 "$RESULTS_FILE" | while IFS=',' read -r fw rps p50 p99; do
-        label=$(get_label "$fw")
-        printf "  %-12s %9.0f %8.2f ms %8.2f ms\n" \
-            "$label" "$rps" "$p50" "$p99"
+  local load_cg cpu0 cpu1 load0 load1 ns0 ns1 steal0 total0 steal1 total1 sampler requests
+  load_cg="/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)"
+  sample_cpu_peak > /tmp/cpu_peak.txt &
+  sampler=$!
+  read -r steal0 total0 <<< "$(steal_total)"
+  load0=$(cpu_us "$load_cg"); cpu0=$(cpu_us "$SERVER_CG"); ns0=$(date +%s%N)
+  "${OHA[@]}" -z "${DURATION_S}s" -w "$URLS" > /tmp/load.json
+  ns1=$(date +%s%N); cpu1=$(cpu_us "$SERVER_CG"); load1=$(cpu_us "$load_cg")
+  read -r steal1 total1 <<< "$(steal_total)"
+  kill "$sampler" 2>/dev/null || true
+  wait "$sampler" 2>/dev/null || true
+  check_load /tmp/load.json "load run"
+
+  requests=$(jq '[.statusCodeDistribution[]] | add' /tmp/load.json)
+  jq -r '"rps=\(.summary.requestsPerSec)",
+         "p50_ms=\(.latencyPercentiles.p50 * 1000)",
+         "p99_ms=\(.latencyPercentiles.p99 * 1000)"' /tmp/load.json
+  echo "cpu_avg_pct=$(calc %.1f "($cpu1 - $cpu0) * 100000 / (($ns1 - $ns0) * $SERVER_CPUS)")"
+  echo "cpu_peak_pct=$(sort -rn /tmp/cpu_peak.txt | head -1)"
+  echo "cpu_us_req=$(calc %.2f "($cpu1 - $cpu0) / $requests")"
+  echo "load_cpu_pct=$(calc %.1f "($load1 - $load0) * 100000 / (($ns1 - $ns0) * $LOAD_CPUS)")"
+  echo "steal_pct=$(calc %.2f "($steal1 - $steal0) * 100 / ($total1 - $total0)")"
+  # High-water mark since the container started, tracked by the kernel
+  echo "peak_mb=$(proc_mem_mb VmHWM)"
+}
+
+syscalls() {
+  local pids=() attach=() pid tracer
+  SERVER_CG=$(find_cgroup) || die "not running"
+  mapfile -t pids < "$SERVER_CG/cgroup.procs"
+  for pid in "${pids[@]}"; do attach+=(-p "$pid"); done
+  strace -c -f -o /tmp/strace.txt "${attach[@]}" 2> /tmp/strace.err &
+  tracer=$!
+  for pid in "${pids[@]}"; do
+    until grep -qE '^TracerPid:[[:space:]]+[1-9]' "/proc/$pid/status"; do
+      kill -0 "$tracer" 2>/dev/null || die "strace failed: $(cat /tmp/strace.err)"
+      sleep 0.05
     done
+  done
+  sleep 0.5
+  "${OHA[@]}" -n "${SYSCALL_REQUESTS:?}" "$URLS" > /tmp/strace.json
+  kill -TERM "$tracer"
+  wait "$tracer" || true
+  check_load /tmp/strace.json "strace run"
+  cat /tmp/strace.txt
+}
 
-    echo -e "${DIM}───────────────────────────────────────${NC}"
-    echo -e "  ${DIM}Saved: ${RESULTS_FILE}${NC}"
-    echo -e "  ${DIM}${REQUESTS} req × ${CONCURRENCY} conn × ${RUNS} runs${NC}"
-    echo ""
-fi
-
-[ -z "$failed" ] || die "verification failed:$failed"
+case "$MODE" in
+  round) round ;;
+  syscalls) syscalls ;;
+  *) die "unknown mode '$MODE'" ;;
+esac

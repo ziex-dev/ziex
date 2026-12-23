@@ -1,20 +1,18 @@
-FROM debian:stable
-RUN apt-get update && apt-get install -y wget curl bash bc gnupg
-# Download oha v1.13.0 binary using constructed URL
+FROM debian:trixie-slim
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates curl jq procps strace && \
+    rm -rf /var/lib/apt/lists/*
+
 ARG OHA_VER=1.13.0
-RUN ARCH=$(uname -m); \
-	if [ "$ARCH" = "x86_64" ]; then \
-		OHA_ARCH=amd64; \
-	elif [ "$ARCH" = "aarch64" ]; then \
-		OHA_ARCH=arm64; \
-	else \
-		echo "Unsupported architecture: $ARCH"; exit 1; \
-	fi; \
-	OHA_URL="https://github.com/hatoo/oha/releases/download/v${OHA_VER}/oha-linux-${OHA_ARCH}"; \
-	wget "$OHA_URL" -O /usr/local/bin/oha; \
-	chmod +x /usr/local/bin/oha
+RUN case "$(uname -m)" in \
+      x86_64) arch=amd64 ;; \
+      aarch64) arch=arm64 ;; \
+      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL "https://github.com/hatoo/oha/releases/download/v${OHA_VER}/oha-linux-${arch}" -o /usr/local/bin/oha && \
+    chmod +x /usr/local/bin/oha && \
+    oha --version
+
 WORKDIR /bench
 COPY bench/oha.sh .
-COPY site/app/pages/benchfig.zon .
-ENTRYPOINT ["/bin/bash"]
-CMD ["-c", "tail -f /dev/null"]
+CMD ["sleep", "infinity"]

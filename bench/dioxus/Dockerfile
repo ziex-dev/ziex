@@ -31,8 +31,6 @@ RUN strip /app/dist/server
 
 FROM debian:trixie-slim AS runtime
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /app
 COPY --from=builder /app/dist/server /app/server
 COPY --from=builder /app/dist/public /app/public

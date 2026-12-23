@@ -237,10 +237,10 @@ pub const benchmark_tabs = [_]BenchmarkTab{
         .label = "SSR",
         .metric = "Requests per second (higher is better)",
         .footnote = std.fmt.comptimePrint(
-            "Dockerized SSR endpoint hit with {d} requests at {d} concurrent connections, averaged over {d} runs.",
+            "Dockerized SSR endpoint under load from {d} concurrent connections for {d} seconds, median of {d} runs.",
             .{
-                benchfig.requests,
                 benchfig.concurrency,
+                benchfig.duration_s,
                 benchfig.runs,
             },
         ),

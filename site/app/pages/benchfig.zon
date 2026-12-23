@@ -1,6 +1,7 @@
 .{
-    .runs = 3,
+    .runs = 5,
     .concurrency = 30,
-    .requests = 3000,
+    .warmup_s = 5,
+    .duration_s = 10,
     .endpoint = "ssr",
 }

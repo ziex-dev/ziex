@@ -16,11 +16,14 @@ COPY build.zig build.zig.zon ./
 RUN zig build --fetch
 
 COPY src/ ./src/
-RUN zig build -Doptimize=ReleaseFast -Dcpu=baseline -Dstrip
+# Jetzig's static route step does not compile at this commit; the app has no static routes
+RUN zig build -Doptimize=ReleaseFast -Dcpu=baseline -Dstrip -Denvironment=production -Dbuild_static=false
 
 # Run the app
 FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /build/zig-out/bin/jetzig-demo /app/jetzig-demo
-ENTRYPOINT ["/app/jetzig-demo", "-b", "0.0.0.0", "-p", "3000"]
+# Required in production mode; the benchmark has no sessions to protect
+ENV JETZIG_SECRET=jetzig-benchmark-cookie-secret-0
+# Log errors only: no other framework logs requests
+ENTRYPOINT ["/app/jetzig-demo", "-b", "0.0.0.0", "-p", "3000", "--log-level", "ERROR"]

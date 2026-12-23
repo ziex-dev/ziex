@@ -1,159 +1,65 @@
 name: "ziex_bench"
 
+# run.sh starts one server at a time. No healthchecks: they would run inside the
+# server's cgroup, on its cores, and count towards its CPU and syscalls.
+x-server: &server
+  cpuset: "${SERVER_CPUSET:-0,1}"
+  mem_limit: 2g
+  memswap_limit: 2g
+  networks:
+    - bench-net
+
 services:
   nextjs:
+    <<: *server
     image: ziex_bench-nextjs
     build:
       context: ./nextjs
-      cache_from:
-        - type=gha,scope=nextjs
-      cache_to:
-        - type=gha,mode=max,scope=nextjs
-    environment:
-      - NODE_ENV=production
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/ssr"]
-      interval: 1s
-      timeout: 2s
-      retries: 15
-      start_period: 5s
-    cpuset: "0,1"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-    networks:
-      - bench-net
 
   solidjs:
+    <<: *server
     image: ziex_bench-solidjs
     build:
       context: ./solidjs
-      cache_from:
-        - type=gha,scope=solidjs
-      cache_to:
-        - type=gha,mode=max,scope=solidjs
-    environment:
-      - NODE_ENV=production
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/ssr"]
-      interval: 1s
-      timeout: 2s
-      retries: 15
-      start_period: 5s
-    cpuset: "0,1"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-    networks:
-      - bench-net
 
   leptos:
+    <<: *server
     image: ziex_bench-leptos
     build:
       context: ./leptos
-      cache_from:
-        - type=gha,scope=leptos
-      cache_to:
-        - type=gha,mode=max,scope=leptos
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/ssr"]
-      interval: 1s
-      timeout: 2s
-      retries: 15
-      start_period: 5s
-    cpuset: "0,1"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-    networks:
-      - bench-net
 
   dioxus:
+    <<: *server
     image: ziex_bench-dioxus
     build:
       context: ./dioxus
-      cache_from:
-        - type=gha,scope=dioxus
-      cache_to:
-        - type=gha,mode=max,scope=dioxus
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/ssr"]
-      interval: 1s
-      timeout: 2s
-      retries: 15
-      start_period: 5s
-    cpuset: "0,1"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-    networks:
-      - bench-net
 
   ziex:
+    <<: *server
     image: ziex_bench-ziex
     build:
       context: ../
       dockerfile: bench/ziex/Dockerfile
-      cache_from:
-        - type=gha,scope=ziex
-      cache_to:
-        - type=gha,mode=max,scope=ziex
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/ssr"]
-      interval: 1s
-      timeout: 2s
-      retries: 15
-      start_period: 5s
-    cpuset: "0,1"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-    networks:
-      - bench-net
 
   jetzig:
+    <<: *server
     image: ziex_bench-jetzig
     build:
       context: ./jetzig
-      cache_from:
-        - type=gha,scope=jetzig
-      cache_to:
-        - type=gha,mode=max,scope=jetzig
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/ssr"]
-      interval: 1s
-      timeout: 2s
-      retries: 15
-      start_period: 5s
-    cpuset: "0,1"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-    networks:
-      - bench-net
 
+  # Load generator. Host pid and cgroup namespaces let it read the server's counters
+  # without running anything inside the server's container.
   bench:
     image: ziex_bench-bench
     build:
       context: ../
       dockerfile: bench/Dockerfile.bench
-      cache_from:
-        - type=gha,scope=bench
-      cache_to:
-        - type=gha,mode=max,scope=bench
-    # depends_on removed to allow selective startup
+    pid: host
+    cgroup: host
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp:unconfined
     # All cores not used by servers (set by run.sh)
     cpuset: "${BENCH_CPUSET:-2-3}"
     networks:

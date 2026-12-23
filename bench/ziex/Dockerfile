@@ -24,11 +24,10 @@ COPY ./bench/ziex/build.zig bench/ziex/build.zig.zon ./bench/ziex/
 RUN cd bench/ziex && zig build --fetch
 
 COPY ./bench/ziex/app ./bench/ziex/app
-RUN cd bench/ziex && zig build --release=fast -Dcpu=baseline -Dstrip -Dtarget=$(uname -m)-linux-musl
+RUN cd bench/ziex && zig build --release=fast -Dcpu=baseline -Dstrip -Dtarget=$(uname -m)-linux-gnu
 
 # Run app
 FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY --from=build /build/bench/ziex/zig-out/bin /app

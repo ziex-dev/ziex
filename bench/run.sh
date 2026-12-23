@@ -1,59 +1,62 @@
 #!/bin/bash
-# bench.sh: Orchestrates container lifecycle, memory measurement, and benchmarking from the host.
-# Usage: ./bench.sh [ziex|leptos|solidjs|nextjs|all]
-
+# Benchmarks each framework's server in Docker and writes result.csv. See README.md.
+# Usage: ./run.sh [--no-build] [--build-time] [--no-syscalls] [framework...]
 
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ALL_FRAMEWORKS=(ziex jetzig leptos dioxus solidjs nextjs)
 RESULTS_FILE="result.csv"
-BENCH_CONTAINER="ziex_bench-bench-1"
-BENCHFIG="$SCRIPT_DIR/../site/app/pages/benchfig.zon"
+ROUNDS_FILE="rounds.csv"
+SYSCALLS_FILE="syscalls.txt"
+ENV_FILE="environment.txt"
+BENCHFIG="../site/app/pages/benchfig.zon"
+
+die() { echo "error: $*" >&2; exit 1; }
 
 # Read a required field from the flat benchfig.zon (.field = value).
 zon_field() {
-  local key="$1" val
-  val=$(grep -oE "\.$key[[:space:]]*=[[:space:]]*[^,]+" "$BENCHFIG" \
-    | head -1 | sed -E "s/.*=[[:space:]]*//; s/^\"//; s/\"$//; s/[[:space:]]*$//")
-  [ -n "$val" ] || { echo "error: missing required field '.$key' in $BENCHFIG" >&2; exit 1; }
+  local val
+  val=$(sed -nE "s/^[[:space:]]*\.$1[[:space:]]*=[[:space:]]*\"?([^\",]+)\"?,.*/\1/p" "$BENCHFIG")
+  [ -n "$val" ] || die "missing required field '.$1' in $BENCHFIG"
   echo "$val"
 }
 
-[ -f "$BENCHFIG" ] || { echo "error: benchfig.zon not found at $BENCHFIG" >&2; exit 1; }
-REQUESTS=$(zon_field requests)
+[ -f "$BENCHFIG" ] || die "$BENCHFIG not found"
+# BENCH_* variables shorten local trial runs; published numbers use benchfig.zon.
+RUNS=${BENCH_RUNS:-$(zon_field runs)}
 CONCURRENCY=$(zon_field concurrency)
-RUNS=$(zon_field runs)
+WARMUP_S=${BENCH_WARMUP_S:-$(zon_field warmup_s)}
+DURATION_S=${BENCH_DURATION_S:-$(zon_field duration_s)}
 ENDPOINT=$(zon_field endpoint)
+SYSCALL_REQUESTS=3000
 
-# Servers are pinned to cores 0,1; give the load generator every remaining core.
-DOCKER_NCPU=$(docker info --format '{{.NCPU}}' 2>/dev/null || echo 4)
-if [ "$DOCKER_NCPU" -gt 2 ]; then
-  export BENCH_CPUSET="2-$((DOCKER_NCPU - 1))"
-else
-  echo "warning: only $DOCKER_NCPU CPUs available, load generator will share cores with servers" >&2
-  export BENCH_CPUSET="0-$((DOCKER_NCPU - 1))"
-fi
-
+BUILD=true
 MEASURE_BUILD_TIME=false
 MEASURE_SYSCALLS=true
-ARGS=()
+FRAMEWORKS=()
 for arg in "$@"; do
-  if [ "$arg" = "--build-time" ]; then
-    MEASURE_BUILD_TIME=true
-  elif [ "$arg" = "--no-syscalls" ]; then
-    MEASURE_SYSCALLS=false
-  else
-    ARGS+=("$arg")
-  fi
+  case "$arg" in
+    --no-build) BUILD=false ;;
+    --build-time) MEASURE_BUILD_TIME=true ;;
+    --no-syscalls) MEASURE_SYSCALLS=false ;;
+    -*) die "unknown option '$arg'" ;;
+    *)
+      [[ " ${ALL_FRAMEWORKS[*]} " == *" $arg "* ]] || die "unknown framework '$arg' (available: ${ALL_FRAMEWORKS[*]})"
+      FRAMEWORKS+=("$arg")
+      ;;
+  esac
 done
+[ ${#FRAMEWORKS[@]} -gt 0 ] || FRAMEWORKS=("${ALL_FRAMEWORKS[@]}")
+if [ "$BUILD" = false ] && [ "$MEASURE_BUILD_TIME" = true ]; then die "--build-time needs a build"; fi
 
-if [ ${#ARGS[@]} -gt 0 ]; then
-  FRAMEWORKS=("${ARGS[@]}")
-else
-  FRAMEWORKS=("${ALL_FRAMEWORKS[@]}")
-fi
-
+# Servers get cores 0,1; the load generator gets every other core.
+export SERVER_CPUSET="0,1"
+SERVER_CPUS=2
+NCPU=$(docker info --format '{{.NCPU}}')
+[ "$NCPU" -ge 4 ] || die "needs at least 4 CPUs, Docker has $NCPU: the load generator would compete with the servers"
+export BENCH_CPUSET="2-$((NCPU - 1))"
+LOAD_CPUS=$((NCPU - 2))
 
 get_label() {
   case "$1" in
@@ -67,359 +70,211 @@ get_label() {
   esac
 }
 
-# Helper: current time in milliseconds (cross-platform, no lang deps)
-ms_now() {
-  if command -v gdate &>/dev/null; then
-    echo $(($(gdate +%s%N)/1000000))
-  elif [[ "$OSTYPE" != "darwin"* ]]; then
-    echo $(($(date +%s%N)/1000000))
-  else
-    # macOS without gdate: second precision only
-    echo $(($(date +%s) * 1000))
-  fi
-}
-
-# Helper: read cgroup memory value (bytes → MB) from inside container
-# Uses cgroup v2 (memory.current / memory.peak) with v1 fallback
-cgroup_mem_current_mb() {
-  local cid="$1"
-  local bytes
-  bytes=$(docker exec "$cid" cat /sys/fs/cgroup/memory.current 2>/dev/null \
-    || docker exec "$cid" cat /sys/fs/cgroup/memory/memory.usage_in_bytes 2>/dev/null \
-    || echo 0)
-  awk "BEGIN {printf \"%.1f\", $bytes / 1048576}"
-}
-
-cgroup_mem_peak_mb() {
-  local cid="$1"
-  local bytes
-  bytes=$(docker exec "$cid" cat /sys/fs/cgroup/memory.peak 2>/dev/null \
-    || docker exec "$cid" cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2>/dev/null \
-    || echo 0)
-  awk "BEGIN {printf \"%.1f\", $bytes / 1048576}"
-}
-
-# Helper: reset cgroup peak memory counter before benchmark
-cgroup_mem_peak_reset() {
-  local cid="$1"
-  docker exec "$cid" sh -c 'echo 0 > /sys/fs/cgroup/memory.peak' 2>/dev/null \
-    || docker exec "$cid" sh -c 'echo 0 > /sys/fs/cgroup/memory/memory.max_usage_in_bytes' 2>/dev/null \
-    || true
-}
-
-# Helper: read cgroup CPU usage in microseconds (cgroup v2) or nanoseconds (v1→converted)
-cgroup_cpu_usage_us() {
-  local cid="$1"
-  local val
-  # cgroup v2: cpu.stat has "usage_usec <value>"
-  val=$(docker exec "$cid" sh -c 'grep "^usage_usec" /sys/fs/cgroup/cpu.stat 2>/dev/null | awk "{print \$2}"' 2>/dev/null || true)
-  if [ -n "$val" ] && [ "$val" != "0" ]; then
-    echo "$val"
-    return
-  fi
-  # cgroup v1 fallback: cpuacct.usage is in nanoseconds → convert to microseconds
-  val=$(docker exec "$cid" cat /sys/fs/cgroup/cpuacct/cpuacct.usage 2>/dev/null || echo 0)
-  awk "BEGIN {printf \"%.0f\", $val / 1000}"
-}
-
-# Helper: get binary size in MB for compiled frameworks
-get_binary_size_mb() {
-  local cid="$1"
-  local fw="$2"
-  local bin_path
-  case "$fw" in
-    ziex)    bin_path="/app/ziex_app" ;;
-    jetzig)  bin_path="/app/jetzig-demo" ;;
-    leptos)  bin_path="/app/leptos-ssr" ;;
-    dioxus)  bin_path="/app/server" ;;
-    *)       echo "0"; return ;;
+# Server binary of compiled frameworks
+binary_path() {
+  case "$1" in
+    ziex) echo "/app/ziex_app" ;;
+    jetzig) echo "/app/jetzig-demo" ;;
+    leptos) echo "/app/leptos-ssr" ;;
+    dioxus) echo "/app/server" ;;
   esac
-  local bytes
-  bytes=$(docker exec "$cid" stat -c '%s' "$bin_path" 2>/dev/null \
-    || docker exec "$cid" stat -f '%z' "$bin_path" 2>/dev/null \
-    || echo 0)
-  awk "BEGIN {printf \"%.1f\", $bytes / 1048576}"
 }
 
-echo "framework,idle_mb,peak_mb,build_time_s,image_mb,binary_mb,cold_start_ms,cpu_avg_pct,cpu_peak_pct,rps,p50_ms,p99_ms,cpu_us_req,syscalls_req" > "$RESULTS_FILE"
-SYSCALLS_FILE="syscalls.txt"
+to_mb() { awk -v b="$1" -v f="$2" 'BEGIN {printf f, b / 1048576}'; }
+
+TMP=$(mktemp -d)
+cleanup() {
+  docker compose down --timeout 0 > /dev/null 2>&1 || true
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+bench_exec() {
+  docker exec \
+    -e CONCURRENCY="$CONCURRENCY" -e WARMUP_S="$WARMUP_S" -e DURATION_S="$DURATION_S" \
+    -e ENDPOINT="$ENDPOINT" -e SERVER_CPUS="$SERVER_CPUS" -e LOAD_CPUS="$LOAD_CPUS" \
+    -e SYSCALL_REQUESTS="$SYSCALL_REQUESTS" "$BENCH_CID" "$@"
+}
 
 
-# ─── Config (from benchfig.zon) ───────────────────────────────────────────────
-echo -e "\033[1mBenchmark config\033[0m \033[2m($BENCHFIG)\033[0m"
+echo -e "\033[1mBenchmark config\033[0m"
 echo "  endpoint    : /$ENDPOINT"
-echo "  requests    : $REQUESTS"
 echo "  concurrency : $CONCURRENCY"
-echo "  runs        : $RUNS"
+echo "  rounds      : $RUNS x (${WARMUP_S}s warm-up + ${DURATION_S}s measured)"
+echo "  cores       : servers $SERVER_CPUSET, load generator $BENCH_CPUSET"
 echo "  frameworks  : ${FRAMEWORKS[*]}"
 echo ""
 
 
-# Build
-echo "Building containers..."
-BUILD_TIME_LIST=()
-IMAGE_MB_LIST=()
-docker compose build bench > /dev/null 2>&1
-for fw in "${FRAMEWORKS[@]}"; do
-  echo -n "  Building $fw..."
-  if [ "$MEASURE_BUILD_TIME" = true ]; then
-    # Build each framework individually using BuildKit (--progress=plain) so we can
-    # extract the actual build duration from its output. BuildKit emits lines like:
-    #   #N DONE 45.2s
-    # The maximum DONE timestamp across all steps = wall-clock build time.
-    if [ "$fw" = "ziex" ]; then
-      build_output=$(DOCKER_BUILDKIT=1 docker compose --progress=plain build "$fw" bench)
-    else
-      build_output=$(DOCKER_BUILDKIT=1 docker compose --progress=plain build "$fw")
-    fi
-
-    # Max DONE timestamp from BuildKit plain output = total wall-clock build time
-    build_elapsed=$(echo "$build_output" | awk '
-      /^#[0-9]+ DONE / {
-        val = $3; sub(/s$/, "", val)
-        if (val + 0 > max) max = val + 0
-      }
-      END { printf "%.0f", max }
-    ')
-    build_elapsed=${build_elapsed:-0}
-  else
-    # docker compose build "$fw" > /dev/null 2>&1
-    docker compose build bench > /dev/null 2>&1
-    build_elapsed=0
-  fi
-  BUILD_TIME_LIST+=("$build_elapsed")
-
-  # Image size: docker compose names images as <project>-<service> (project = ziex_bench)
-  img_bytes=$(docker image inspect "ziex_bench-$fw" --format '{{.Size}}' 2>/dev/null || echo 0)
-  img_mb=$(awk "BEGIN {printf \"%.0f\", $img_bytes / 1048576}")
-  IMAGE_MB_LIST+=("${img_mb:-0}")
-
-  echo " done (${build_elapsed}s, ${img_mb} MB)"
-done
-
-
-# ─── Start containers ─────────────────────────────────────────────────────────
-echo "Starting containers..."
-docker compose up -d --wait "${FRAMEWORKS[@]}" bench
-
-
-# Print a DIM line to separate startup logs from benchmark output
-echo -e "\033[2m───────────────────────────────────────────────────────────────────────\033[0m"
-
-
-IDLE_MEM_LIST=()
-echo "▸ Measuring idle memory (cgroup)..."
-for fw in "${FRAMEWORKS[@]}"; do
-  cid=$(docker compose ps -q "$fw")
-  if [ -z "$cid" ]; then
-    echo "  $fw: container not found" >&2
-    IDLE_MEM_LIST+=("0")
-    continue
-  fi
-  idle_mem=$(cgroup_mem_current_mb "$cid")
-  IDLE_MEM_LIST+=("${idle_mem:-0}")
-  echo "  $fw: ${idle_mem} MB"
-done
-echo ""
-
-
-# Binary size (only meaningful for compiled frameworks)
-echo "▸ Measuring binary size..."
-BINARY_MB_LIST=()
-for fw in "${FRAMEWORKS[@]}"; do
-  cid=$(docker compose ps -q "$fw")
-  if [ -z "$cid" ]; then
-    BINARY_MB_LIST+=("0")
-    continue
-  fi
-  bin_mb=$(get_binary_size_mb "$cid" "$fw")
-  BINARY_MB_LIST+=("${bin_mb:-0}")
-  echo "  $fw: ${bin_mb} MB"
-done
-echo ""
-
-
-# Benchmark (req/s + peak memory + CPU via cgroup cpu.stat)
-# Average CPU = delta(usage_usec) / (wall_time_us * num_cpus) * 100
-# Peak CPU = max sampled delta(usage_usec) over short intervals during the benchmark
-echo "▸ Measuring req/s + CPU..."
-PEAK_MEM_LIST=()
-CPU_US_REQ_LIST=()
-CPU_AVG_LIST=()
-CPU_PEAK_LIST=()
-BENCH_RESULTS_LIST=()
-
-# Number of CPUs allocated to containers (from compose resource limits)
-NUM_CPUS=2
-
-for fw in "${FRAMEWORKS[@]}"; do
-  cid=$(docker compose ps -q "$fw")
-
-  # Reset cgroup peak counter before benchmark so we get true peak during the run
-  cgroup_mem_peak_reset "$cid"
-
-  # Record CPU usage before benchmark (cgroup cpu.stat)
-  cpu_before=$(cgroup_cpu_usage_us "$cid")
-  wall_before=$(date +%s%N 2>/dev/null || echo $(($(date +%s) * 1000000000)))
-
-  # Start background CPU peak sampling loop via cgroup cpu.stat
-  CPU_PEAK_TMP=$(mktemp)
-  (
-    prev_cpu=$(cgroup_cpu_usage_us "$cid")
-    prev_wall=$(date +%s%N 2>/dev/null || echo $(($(date +%s) * 1000000000)))
-    while true; do
-      sleep 0.2
-      cur_cpu=$(cgroup_cpu_usage_us "$cid")
-      cur_wall=$(date +%s%N 2>/dev/null || echo $(($(date +%s) * 1000000000)))
-      awk "BEGIN {
-        delta_cpu = $cur_cpu - $prev_cpu;
-        wall_us = ($cur_wall - $prev_wall) / 1000;
-        if (wall_us > 0) printf \"%.1f\\n\", (delta_cpu / (wall_us * $NUM_CPUS)) * 100;
-      }" >> "$CPU_PEAK_TMP"
-      prev_cpu=$cur_cpu
-      prev_wall=$cur_wall
-    done
-  ) &
-  CPU_PEAK_PID=$!
-
-  # Run benchmark for this single framework
-  if ! docker exec -t "$BENCH_CONTAINER" /bench/oha.sh --container --quiet "$fw" 2>&1 | \
-    awk 'NR>=4 {print; fflush()}'; then
-    kill "$CPU_PEAK_PID" 2>/dev/null || true
-    docker compose stop "${FRAMEWORKS[@]}" > /dev/null 2>&1
-    echo "error: $fw failed response verification, aborting" >&2
-    exit 1
-  fi
-  echo ""
-
-  # Record CPU usage after benchmark
-  cpu_after=$(cgroup_cpu_usage_us "$cid")
-  wall_after=$(date +%s%N 2>/dev/null || echo $(($(date +%s) * 1000000000)))
-
-  # Stop CPU peak sampling
-  kill "$CPU_PEAK_PID" 2>/dev/null; wait "$CPU_PEAK_PID" 2>/dev/null || true
-  peak_cpu=$(sort -rn "$CPU_PEAK_TMP" 2>/dev/null | head -1 | grep -o '[0-9.]*' || echo 0)
-  peak_cpu=${peak_cpu:-0}
-  rm -f "$CPU_PEAK_TMP"
-  CPU_PEAK_LIST+=("$peak_cpu")
-
-  # Compute average CPU% = delta_cpu_us / (wall_time_us * num_cpus) * 100
-  cpu_avg=$(awk "BEGIN {
-    delta_cpu = $cpu_after - $cpu_before;
-    wall_us = ($wall_after - $wall_before) / 1000;
-    if (wall_us > 0) printf \"%.1f\", (delta_cpu / (wall_us * $NUM_CPUS)) * 100;
-    else printf \"0\";
-  }")
-  CPU_AVG_LIST+=("${cpu_avg:-0}")
-  CPU_US_REQ_LIST+=("$(awk "BEGIN {printf \"%.1f\", ($cpu_after - $cpu_before) / ($REQUESTS * $RUNS)}")")
-
-  # Read true peak memory from cgroup (kernel-tracked, no sampling needed)
-  if [ -n "$cid" ]; then
-    peak_mem=$(cgroup_mem_peak_mb "$cid")
-    PEAK_MEM_LIST+=("${peak_mem:-0}")
-  else
-    PEAK_MEM_LIST+=("0")
-  fi
-
-  # Extract benchmark result for this framework
-  docker cp "$BENCH_CONTAINER:/bench/result.csv" /tmp/bench_result_${fw}.csv 2>/dev/null
-  result_line=$(tail -1 /tmp/bench_result_${fw}.csv)
-  BENCH_RESULTS_LIST+=("$result_line")
-done
-
-
-# Syscalls per request: separate pass under strace, since tracing slows the server.
-# Attaches to every process in the container's PID namespace.
-SYSCALLS_REQ_LIST=()
-if [ "$MEASURE_SYSCALLS" = true ]; then
-  echo "▸ Measuring syscalls/req (strace, $REQUESTS requests)..."
-  docker build -q -t ziex_bench-strace - > /dev/null <<'EOF'
-FROM debian:stable-slim
-RUN apt-get update && apt-get install -y --no-install-recommends strace
-EOF
-  : > "$SYSCALLS_FILE"
-  for fw in "${FRAMEWORKS[@]}"; do
-    cid=$(docker compose ps -q "$fw")
-    tracer="ziex_bench-strace-$fw"
-    docker rm -f "$tracer" > /dev/null 2>&1 || true
-    docker run -d --name "$tracer" --pid "container:$cid" --cap-add SYS_PTRACE \
-      --security-opt seccomp=unconfined ziex_bench-strace sh -c \
-      'exec strace -c -f $(for p in /proc/[0-9]*; do p=${p#/proc/}; [ "$p" != $$ ] && echo -p $p; done)' > /dev/null
-    sleep 1
-    # Same counter URLs the benchmark pass wrote (oha.sh)
-    docker exec "$BENCH_CONTAINER" oha --disable-compression --no-tui -n "$REQUESTS" -c "$CONCURRENCY" --urls-from-file "/tmp/${fw}_urls.txt" > /dev/null 2>&1
-    docker kill --signal INT "$tracer" > /dev/null
-    docker wait "$tracer" > /dev/null
-    table=$(docker logs "$tracer" 2>&1 | grep -v '^strace: ')
-    docker rm -f "$tracer" > /dev/null
-    total=$(awk '$NF == "total" {print $4}' <<< "$table")
-    per_req=$(awk -v t="${total:-0}" -v n="$REQUESTS" 'BEGIN {printf "%.1f", t / n}')
-    SYSCALLS_REQ_LIST+=("$per_req")
-    echo "  $fw: $per_req syscalls/req"
-    awk -v n="$REQUESTS" '$1 ~ /^[0-9.]+$/ && $NF != "total" {
-      printf "    %-16s %6.2f/req  %5.1f%% time\n", $NF, $4 / n, $1
-    }' <<< "$table" | head -6
-    { echo "## $fw ($REQUESTS requests, $CONCURRENCY connections)"; echo "$table"; echo; } >> "$SYSCALLS_FILE"
-  done
-  echo ""
+# ─── Build ───────────────────────────────────────────
+if [ "$BUILD" = true ]; then
+  echo "▸ Building images..."
+  docker compose build bench > "$TMP/build.log" 2>&1 || { cat "$TMP/build.log" >&2; die "bench image build failed"; }
 fi
-
-
-# Cold start
-# For each framework: stop container → record time → start container → poll
-# from inside the bench container (which shares bench-net) until the /ssr
-# endpoint responds. Time from stop to first successful response = cold start.
-echo "▸ Measuring cold start..."
-COLD_START_LIST=()
 for fw in "${FRAMEWORKS[@]}"; do
-  echo -n "  $fw..."
-  docker compose stop "$fw" > /dev/null 2>&1
+  build_s=0
+  if [ "$BUILD" = true ]; then
+    flags=()
+    [ "$MEASURE_BUILD_TIME" = false ] || flags=(--no-cache)
+    t0=$SECONDS
+    docker compose build ${flags[@]+"${flags[@]}"} "$fw" > "$TMP/build.log" 2>&1 \
+      || { cat "$TMP/build.log" >&2; die "$fw image build failed"; }
+    [ "$MEASURE_BUILD_TIME" = false ] || build_s=$((SECONDS - t0))
+    echo "  $fw done"
+  fi
+  image_bytes=$(docker image inspect "ziex_bench-$fw" --format '{{.Size}}') || die "image ziex_bench-$fw not found"
+  binary_bytes=0
+  if [ -n "$(binary_path "$fw")" ]; then
+    binary_bytes=$(docker run --rm --entrypoint stat "ziex_bench-$fw" -c %s "$(binary_path "$fw")")
+  fi
+  echo "$build_s,$(to_mb "$image_bytes" %.0f),$(to_mb "$binary_bytes" %.1f)" > "$TMP/static-$fw"
+done
 
-  t0=$(ms_now)
-  docker compose start "$fw" > /dev/null 2>&1
 
-  # Poll the /ssr endpoint from inside bench container (shares bench-net)
-  until docker exec "$BENCH_CONTAINER" curl -sf "http://$fw:3000/ssr" > /dev/null 2>&1; do
-    sleep 0.05
+# ─── Rounds ──────────────────────────────────────────
+# Leftovers of an interrupted run would share the servers' cores
+docker compose down --timeout 0 > /dev/null 2>&1 || true
+docker compose up -d --no-build bench > /dev/null 2>&1 || die "could not start the load generator"
+BENCH_CID=$(docker compose ps -q bench)
+
+{
+  echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "commit: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
+  echo "config: $RUNS rounds, ${WARMUP_S}s warm-up, ${DURATION_S}s measured, $CONCURRENCY connections"
+  echo "docker: $(docker version --format '{{.Server.Version}}')"
+  echo "kernel: $(docker exec "$BENCH_CID" uname -srm)"
+  docker exec "$BENCH_CID" lscpu | grep -E '^(Model name|CPU\(s\)|Thread|Core|Socket|L[123]|Hypervisor)' || true
+  docker exec "$BENCH_CID" lscpu -e=CPU,CORE,SOCKET || true
+} > "$ENV_FILE"
+
+METRICS=(idle_mb peak_mb cold_start_ms cpu_avg_pct cpu_peak_pct rps p50_ms p99_ms cpu_us_req resp_bytes load_cpu_pct steal_pct)
+(IFS=,; echo "round,framework,${METRICS[*]}") > "$ROUNDS_FILE"
+: > "$SYSCALLS_FILE"
+
+field() { sed -n "s/^$1=//p" "$2"; }
+
+# Runs one framework alone in a fresh container.
+run_round() {
+  local round=$1 fw=$2 cid out="$TMP/out" fifo="$TMP/fifo" line exec_pid started_ns row key val
+
+  docker compose create --no-build --force-recreate "$fw" > /dev/null 2>&1 || die "could not create $fw"
+  cid=$(docker compose ps -aq "$fw")
+
+  rm -f "$fifo"; mkfifo "$fifo"
+  bench_exec ./oha.sh round "$fw" "$cid" > "$fifo" &
+  exec_pid=$!
+  exec 3< "$fifo"
+  read -r line <&3 || true
+  [ "$line" = "waiting" ] || die "$fw: load generator failed to start"
+  docker start "$cid" > /dev/null
+  cat <&3 > "$out"
+  exec 3<&-
+  if ! wait "$exec_pid"; then
+    docker logs --tail 30 "$cid" >&2 || true
+    die "$fw failed in round $round"
+  fi
+
+  # Container start to first 200, both on the Docker host's clock
+  started_ns=$(docker exec "$BENCH_CID" date -d "$(docker inspect -f '{{.State.StartedAt}}' "$cid")" +%s%N)
+  echo "cold_start_ms=$(( ($(field ready_ns "$out") - started_ns) / 1000000 ))" >> "$out"
+
+  row="$round,$fw"
+  for key in "${METRICS[@]}"; do
+    val=$(field "$key" "$out")
+    [ -n "$val" ] || die "$fw: no value for $key in round $round"
+    row="$row,$val"
   done
-  cold_ms=$(( $(ms_now) - t0 ))
+  echo "$row" >> "$ROUNDS_FILE"
+  printf '  %-10s %9.0f req/s   p99 %7.2f ms   %8.1f us CPU/req   cold %4d ms\n' "$(get_label "$fw")" \
+    "$(field rps "$out")" "$(field p99_ms "$out")" "$(field cpu_us_req "$out")" "$(field cold_start_ms "$out")"
 
-  COLD_START_LIST+=("$cold_ms")
-  echo " ${cold_ms}ms"
+  # Tracing slows the server, so it comes after the last measured load
+  if [ "$round" -eq "$RUNS" ] && [ "$MEASURE_SYSCALLS" = true ]; then
+    bench_exec ./oha.sh syscalls "$fw" "$cid" > "$TMP/strace-$fw" || die "$fw: strace pass failed"
+    { echo "## $fw ($SYSCALL_REQUESTS requests, $CONCURRENCY connections)"; cat "$TMP/strace-$fw"; echo; } >> "$SYSCALLS_FILE"
+    awk -v n="$SYSCALL_REQUESTS" '$NF == "total" {printf "%.1f", $4 / n}' "$TMP/strace-$fw" > "$TMP/syscalls-$fw"
+  fi
+
+  docker rm -f "$cid" > /dev/null
+}
+
+# Interleaved, starting with a different framework each round, so slow drift of the
+# machine and position in the round affect every framework alike.
+for ((round = 1; round <= RUNS; round++)); do
+  echo "▸ Round $round/$RUNS"
+  for ((i = 0; i < ${#FRAMEWORKS[@]}; i++)); do
+    run_round "$round" "${FRAMEWORKS[$(((i + round - 1) % ${#FRAMEWORKS[@]}))]}"
+  done
 done
 echo ""
 
 
-# Write combined results
-for i in "${!FRAMEWORKS[@]}"; do
-  fw="${FRAMEWORKS[$i]}"
-  idle="${IDLE_MEM_LIST[$i]:-0}"
-  peak="${PEAK_MEM_LIST[$i]:-0}"
-  build_time="${BUILD_TIME_LIST[$i]:-0}"
-  img_mb="${IMAGE_MB_LIST[$i]:-0}"
-  bin_mb="${BINARY_MB_LIST[$i]:-0}"
-  cold_ms="${COLD_START_LIST[$i]:-0}"
-  cpu_avg="${CPU_AVG_LIST[$i]:-0}"
-  cpu_peak="${CPU_PEAK_LIST[$i]:-0}"
-  cpu_us_req="${CPU_US_REQ_LIST[$i]:-0}"
-  syscalls_req="${SYSCALLS_REQ_LIST[$i]:-0}"
-  IFS=',' read -r _ rps p50 p99 <<< "${BENCH_RESULTS_LIST[$i]}"
-  echo "$fw,$idle,$peak,$build_time,$img_mb,$bin_mb,$cold_ms,$cpu_avg,$cpu_peak,$rps,$p50,$p99,$cpu_us_req,$syscalls_req" >> "$RESULTS_FILE"
-done
+# ─── Results ─────────────────────────────────────────
+# agg <framework> <metric> median|spread|max   (spread = (max - min) / median, in %)
+agg() {
+  awk -F, -v fw="$1" -v metric="$2" '
+    NR == 1 {for (i = 1; i <= NF; i++) if ($i == metric) col = i; next}
+    $2 == fw {print $col}' "$ROUNDS_FILE" | sort -n | awk -v op="$3" '
+    {v[NR] = $1}
+    END {
+      median = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2
+      if (op == "median") printf "%.2f", median
+      else if (op == "max") printf "%.2f", v[NR]
+      else printf "%.1f", median ? (v[NR] - v[1]) * 100 / median : 0
+    }'
+}
+exceeds() { awk -v a="$1" -v b="$2" 'BEGIN {exit !(a > b)}'; }
 
-# Stop all services
-docker compose stop "${FRAMEWORKS[@]}" > /dev/null 2>&1
+# site/app/pages/bench.zig reads the first 12 columns by position: only append.
+echo "framework,idle_mb,peak_mb,build_time_s,image_mb,binary_mb,cold_start_ms,cpu_avg_pct,cpu_peak_pct,rps,p50_ms,p99_ms,cpu_us_req,syscalls_req,rps_spread_pct,resp_bytes,load_cpu_pct" > "$RESULTS_FILE"
+WARNINGS=()
+for fw in "${FRAMEWORKS[@]}"; do
+  m() { agg "$fw" "$1" median; }
+  IFS=, read -r build_s image_mb binary_mb < "$TMP/static-$fw"
+  syscalls=$(cat "$TMP/syscalls-$fw" 2>/dev/null || true)
+  spread=$(agg "$fw" rps spread)
+  load_cpu=$(m load_cpu_pct)
+  echo "$fw,$(m idle_mb),$(m peak_mb),$build_s,$image_mb,$binary_mb,$(m cold_start_ms),$(m cpu_avg_pct),$(m cpu_peak_pct),$(m rps),$(m p50_ms),$(m p99_ms),$(m cpu_us_req),${syscalls:-0},$spread,$(m resp_bytes),$load_cpu" >> "$RESULTS_FILE"
 
-# Pretty summary output from 
-echo -e "\033[2m───────────────────────────────────────────────────────────────────────\033[0m"
-echo ""
-printf '%-12s %9s %10s %10s %9s %9s %8s %8s %8s %8s %8s %10s %10s %9s\n' \
-  "Framework" "Req/s" "P50" "P99" "Idle" "Peak" "Image" "Binary" "Cold" "AvgCPU" "PkCPU" "Build" "CPU/req" "Sys/req"
-tail -n +2 "$RESULTS_FILE" | while IFS=',' read -r fw idle peak build_time img_mb bin_mb cold_ms cpu_avg cpu_peak rps p50 p99 cpu_us_req syscalls_req; do
   label=$(get_label "$fw")
-  printf '  %-12s %9.0f %8.2f ms %8.2f ms %6s MB %6s MB %6s MB %5s MB %6sms %6s%% %6s%% %8ss %7s us %9s\n' \
-    "$label" "$rps" "$p50" "$p99" "$idle" "$peak" "$img_mb" "$bin_mb" "$cold_ms" "$cpu_avg" "$cpu_peak" "$build_time" "$cpu_us_req" "$syscalls_req"
+  if exceeds "$spread" 10; then WARNINGS+=("$label: req/s varied by $spread% between rounds"); fi
+  if exceeds "$load_cpu" 90; then WARNINGS+=("$label: load generator used $load_cpu% of its CPU, req/s is a lower bound"); fi
+  steal=$(agg "$fw" steal_pct max)
+  if exceeds "$steal" 1; then WARNINGS+=("$label: up to $steal% CPU stolen by other VMs on the host"); fi
 done
 
+# summary.md: also the CI job summary
+{
+  echo "| Framework | Req/s | ± spread | vs fastest | P50 (ms) | P99 (ms) | CPU (us/req) | Avg CPU (%) | Peak CPU (%) | Idle (MB) | Peak (MB) | Cold start (ms) | Image (MB) | Binary (MB) | Build (s) | Syscalls/req | Response (bytes) | Load gen CPU (%) |"
+  echo "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|"
+  best=$(awk -F, 'NR > 1 && $10 > b {b = $10} END {print b}' "$RESULTS_FILE")
+  tail -n +2 "$RESULTS_FILE" | while IFS=, read -r fw idle peak build image binary cold cpu_avg cpu_peak rps p50 p99 cpu_req sys spread bytes load_cpu; do
+    printf '| %s | %.0f | %s%% | %.3fx | %s | %s | %s | %.1f | %.1f | %.1f | %.1f | %.0f | %s | %s | %s | %s | %.0f | %.1f |\n' \
+      "$(get_label "$fw")" "$rps" "$spread" "$(awk -v a="$rps" -v b="$best" 'BEGIN {print a / b}')" "$p50" "$p99" "$cpu_req" \
+      "$cpu_avg" "$cpu_peak" "$idle" "$peak" "$cold" "$image" "$binary" "$build" "$sys" "$bytes" "$load_cpu"
+  done
+  echo ""
+  echo "Median of $RUNS rounds, ${DURATION_S}s each after ${WARMUP_S}s warm-up, $CONCURRENCY connections."
+  if [ ${#WARNINGS[@]} -gt 0 ]; then
+    echo ""
+    for w in "${WARNINGS[@]}"; do echo "- ⚠️ $w"; done
+  fi
+  echo ""
+  echo '```'
+  cat "$ENV_FILE"
+  echo '```'
+} > summary.md
+
+printf '%-11s %9s %8s %9s %9s %10s %7s %8s %8s %7s %8s\n' \
+  "Framework" "Req/s" "Spread" "P50 ms" "P99 ms" "CPU us/rq" "CPU %" "Idle MB" "Peak MB" "Cold ms" "Sys/req"
+tail -n +2 "$RESULTS_FILE" | while IFS=, read -r fw idle peak _ _ _ cold cpu_avg _ rps p50 p99 cpu_req sys spread _; do
+  printf '%-11s %9.0f %7s%% %9.2f %9.2f %10.1f %7.1f %8.1f %8.1f %7.0f %8s\n' \
+    "$(get_label "$fw")" "$rps" "$spread" "$p50" "$p99" "$cpu_req" "$cpu_avg" "$idle" "$peak" "$cold" "$sys"
+done
+if [ ${#WARNINGS[@]} -gt 0 ]; then
+  echo ""
+  for w in "${WARNINGS[@]}"; do echo "warning: $w" >&2; done
+fi
 echo ""
-echo -e "\033[2mResults written to: $RESULTS_FILE\033[0m"
+echo "Results: $RESULTS_FILE, every round: $ROUNDS_FILE, tables: summary.md, $SYSCALLS_FILE, machine: $ENV_FILE"

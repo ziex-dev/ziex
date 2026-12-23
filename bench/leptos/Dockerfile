@@ -16,7 +16,6 @@ RUN cargo leptos build --release -vv
 RUN strip target/release/leptos-ssr
 
 FROM debian:trixie-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY --from=builder /app/target/release/leptos-ssr /app/

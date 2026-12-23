@@ -13,7 +13,6 @@ RUN bun run build
 
 # Nitro bundles the server and its dependencies into .output
 FROM oven/bun:1.4.5-slim AS runner
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY --from=builder --chown=bun:bun /app/.output ./.output

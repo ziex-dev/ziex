@@ -17,6 +17,9 @@ pub fn build(b: *std.Build) !void {
         }),
     });
 
+    // Jetzig defaults to Zig's unoptimized self-hosted backend on x86_64 Linux.
+    exe.use_llvm = true;
+
     // Example Dependency
     // -------------------
     // const iguanas_dep = b.dependency("iguanas", .{ .optimize = optimize, .target = target });

@@ -7,10 +7,20 @@ on:
         description: 'Frameworks to benchmark (space-separated, default: all)'
         required: false
         default: ''
+      runner:
+        description: 'Runner (compare runs only within one runner type and CPU model)'
+        type: choice
+        default: ubuntu-26.04
+        options:
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     strategy:
       matrix:
@@ -37,13 +47,14 @@ jobs:
     steps:
       - name: Check if framework is selected
         id: check
+        env:
+          INPUT: ${{ inputs.frameworks }}
+          FW: ${{ matrix.framework }}
         run: |
-          INPUT="${{ github.event.inputs.frameworks }}"
-          FW="${{ matrix.framework }}"
           if [ -z "$INPUT" ] || [ "$FW" = "bench" ] || echo "$INPUT" | grep -qw "$FW"; then
-            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "skip=false" >> "$GITHUB_OUTPUT"
           else
-            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Checkout repository
@@ -66,8 +77,8 @@ jobs:
           file: ${{ matrix.file }}
           load: true
           tags: ziex_bench-${{ matrix.framework }}:latest
-          cache-from: type=gha,scope=${{ matrix.framework }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.framework }}
+          cache-from: type=gha,scope=${{ matrix.framework }}-${{ runner.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.framework }}-${{ runner.arch }}
 
       - name: Export image as tarball
         if: steps.check.outputs.skip == 'false'
@@ -82,7 +93,7 @@ jobs:
           retention-days: 1
 
   bench:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner }}
     needs: build
     timeout-minutes: 30
     defaults:
@@ -105,53 +116,37 @@ jobs:
             echo "Loading $f"
             docker load < "$f"
           done
+          rm -rf /tmp/images
+
+      # Background jobs of the runner image would compete with the servers
+      - name: Quiet the machine
+        run: |
+          sudo systemctl stop '*.timer' || true
+          sudo systemctl stop unattended-upgrades.service snapd.service snapd.socket || true
+          sync
 
       - name: Run benchmark script
-        id: bench
         working-directory: bench
-        run: |
-          chmod +x run.sh
-          if [ -n "${{ github.event.inputs.frameworks }}" ]; then
-            ./run.sh ${{ github.event.inputs.frameworks }}
-          else
-            ./run.sh
-          fi
         env:
-          DOCKER_BUILDKIT: 1
+          FRAMEWORKS: ${{ inputs.frameworks }}
+        run: |
+          # shellcheck disable=SC2086
+          ./run.sh --no-build $FRAMEWORKS
 
-      - name: Upload result.csv artifact
+      - name: Upload results
         uses: actions/upload-artifact@v4
         with:
           name: bench-results
-          path: bench/result.csv
-
-      - name: Print result.csv to GitHub output
-        id: print-result
-        run: |
-          echo 'Benchmark Results:'
-          cat bench/result.csv
-          echo "results<<EOF" >> $GITHUB_OUTPUT
-          cat bench/result.csv >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          path: |
+            bench/result.csv
+            bench/rounds.csv
+            bench/syscalls.txt
+            bench/environment.txt
 
       - name: Print summary
         run: |
           {
             echo "## Benchmark Results"
             echo ""
-            echo "| Framework | Req/s | P50 (ms) | P99 (ms) | Idle (MB) | Peak (MB) | Image (MB) | Binary (MB) | Cold Start (ms) | Avg CPU (%) | Peak CPU (%) | Build (s) | CPU (us/req) | Syscalls/req |"
-            echo "|-----------|------:|---------:|---------:|----------:|----------:|-----------:|------------:|----------------:|------------:|-------------:|----------:|-------------:|-------------:|"
-            tail -n +2 bench/result.csv | while IFS=',' read -r fw idle peak build_time img_mb bin_mb cold_ms cpu_avg cpu_peak rps p50 p99 cpu_us_req syscalls_req; do
-              case "$fw" in
-                ziex) label="Ziex" ;;
-                jetzig) label="Jetzig" ;;
-                leptos) label="Leptos" ;;
-                dioxus) label="Dioxus" ;;
-                solidjs) label="SolidStart" ;;
-                nextjs) label="Next.js" ;;
-                *) label="$fw" ;;
-              esac
-              printf "| %s | %.0f | %.2f | %.2f | %.1f | %.1f | %.0f | %s | %.0f | %.1f | %.1f | %.0f | %s | %s |\n" \
-                "$label" "$rps" "$p50" "$p99" "$idle" "$peak" "$img_mb" "$bin_mb" "$cold_ms" "$cpu_avg" "$cpu_peak" "$build_time" "${cpu_us_req:-0}" "${syscalls_req:-0}"
-            done
-          } >> $GITHUB_STEP_SUMMARY
+            cat bench/summary.md
+          } | tee -a "$GITHUB_STEP_SUMMARY"
