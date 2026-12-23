@@ -8,6 +8,7 @@ import type { KVNamespace } from "./kv";
 import type { Database } from "./db";
 import type { EmailBinding } from "./email";
 import type { BucketBinding } from "./bucket";
+import type { AssetsFetcher } from "./fetch";
 
 export { createHttpHandlers } from "./http";
 export { createWsHandlers, attachWebSocket } from "./ws";
@@ -33,6 +34,8 @@ export type RunOptions = {
     email?: Record<string, EmailBinding>;
     /** Bucket bindings - `{ default: env.BUCKET }` */
     bucket?: Record<string, BucketBinding>;
+    /** Serves the app's own static files to its fetches - `env.ASSETS` on Cloudflare. */
+    assets?: AssetsFetcher;
     imports?: ImportsFactory;
     wasi?: WASI;
     /**
@@ -71,6 +74,7 @@ export async function run({
     db = {},
     email,
     bucket,
+    assets,
     imports,
     wasi,
     sticky,
@@ -92,13 +96,13 @@ export async function run({
     const broadcast = sticky ? stickyBroadcast(sticky) : undefined;
 
     if (reuse && hasJspi && !isUpgrade && supportsReuse(module)) {
-        return serveReused({ module, request, stdinData, env, kv, db, email, bucket, imports, wasi, broadcast });
+        return serveReused({ module, request, stdinData, env, kv, db, email, bucket, assets, imports, wasi, broadcast });
     }
 
     const http = newHttpState();
     const ws = newWsState();
     ws.broadcast = broadcast;
-    const inst = instantiate({ module, request, stdinData, env, kv, db, email, bucket, imports, wasi, http, ws });
+    const inst = instantiate({ module, request, stdinData, env, kv, db, email, bucket, assets, imports, wasi, http, ws });
     const done = start(inst, ws);
 
     // JSPI may suspend on KV/IO before `ws_upgrade`; wait for the upgrade signal.

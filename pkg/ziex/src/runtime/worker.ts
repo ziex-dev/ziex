@@ -8,7 +8,8 @@ import { memoryIO } from "../wasm/mem";
 
 // `zx.worker(M)` calls: the page sends encoded arguments to a Worker running M's wasm
 // (`zx.Worker.serve`) and suspends until it replies. One Worker per wasm URL, started
-// on first call and shared by every page; the Worker runs this same script.
+// on first call and shared by every page; the Worker runs this same script. With
+// `instances: .one`, one Worker serves every tab of the origin (`TabsClient`).
 
 type Request = { id: number; fn: number; args: ArrayBuffer };
 type Reply = { id: number; reply?: ArrayBuffer; error?: string };
@@ -16,7 +17,12 @@ type Init = { init: string };
 // Sent once when the wasm couldn't start, right before the Worker closes itself.
 type Dead = { dead: string };
 
-class WorkerClient {
+type Client = {
+    call(fn: number, args: Uint8Array): Promise<Uint8Array | number>;
+    terminate(): void;
+};
+
+class WorkerClient implements Client {
     private worker: Worker;
     private entry: string;
     private pending = new Map<number, (reply: Uint8Array | number) => void>();
@@ -69,15 +75,132 @@ class WorkerClient {
     }
 }
 
+// `instances: .one` (`zx.Worker.Options`) across tabs: one worker for the origin, run by
+// the tab that holds a Web Lock. Other tabs send it their calls over BroadcastChannels and
+// it replies on each tab's own channel. Closing that tab frees the lock; the next tab in
+// line starts a Worker, says so, and every tab resends what it's still waiting on.
+type TabCall = { from: string; id: number; fn: number; args: ArrayBuffer };
+type TabReply = { id: number; reply?: ArrayBuffer; failed?: number };
+type TabNews = { leader: string };
+
+class TabsClient implements Client {
+    private tab = crypto.randomUUID();
+    private base: string;
+    private local: WorkerClient | null = null;
+    private leading = false;
+    private pending = new Map<number, { fn: number; args: Uint8Array; resolve: (reply: Uint8Array | number) => void }>();
+    private nextId = 1;
+    private news: BroadcastChannel;
+    private inbox: BroadcastChannel;
+    private calls: BroadcastChannel | null = null;
+    private stop = new AbortController();
+    private release: () => void = () => {};
+
+    constructor(private scriptUrl: string, private wasmUrl: string) {
+        this.base = `zx:worker:${wasmUrl}`;
+        this.news = new BroadcastChannel(this.base);
+        this.news.onmessage = ({ data }: MessageEvent<TabNews>) => {
+            if (!this.leading && data.leader !== this.tab) this.resend();
+        };
+        this.inbox = new BroadcastChannel(`${this.base}:${this.tab}`);
+        this.inbox.onmessage = ({ data }: MessageEvent<TabReply>) =>
+            this.settle(data.id, data.reply ? new Uint8Array(data.reply) : data.failed ?? -1);
+        // Waits in line for the lock; aborted by `terminate`.
+        navigator.locks
+            .request(this.base, { signal: this.stop.signal }, () => this.lead())
+            .catch((err) => {
+                if ((err as DOMException)?.name !== "AbortError") console.error(`zx: worker ${wasmUrl}: lock:`, err);
+            });
+    }
+
+    // Holds the lock until `terminate` (or the tab closes, which frees it).
+    private lead(): Promise<void> {
+        this.leading = true;
+        // Listening before saying so: tabs resend on the news, and nothing must be lost.
+        this.calls = new BroadcastChannel(`${this.base}:calls`);
+        this.calls.onmessage = ({ data }: MessageEvent<TabCall>) => void this.serve(data);
+        this.news.postMessage({ leader: this.tab } satisfies TabNews);
+        // This tab's own calls went to the tab that led before; run them here now.
+        this.resend();
+        return new Promise((resolve) => (this.release = resolve));
+    }
+
+    private worker(): WorkerClient {
+        if (!this.local) {
+            const created: WorkerClient = new WorkerClient(this.scriptUrl, this.wasmUrl, () => {
+                if (this.local === created) this.local = null;
+            });
+            this.local = created;
+        }
+        return this.local;
+    }
+
+    private async serve({ from, id, fn, args }: TabCall): Promise<void> {
+        const reply = await this.worker().call(fn, new Uint8Array(args));
+        // The destination is fixed when posting, so closing right after still delivers.
+        const out = new BroadcastChannel(`${this.base}:${from}`);
+        if (typeof reply === "number") out.postMessage({ id, failed: reply } satisfies TabReply);
+        else out.postMessage({ id, reply: reply.buffer as ArrayBuffer } satisfies TabReply);
+        out.close();
+    }
+
+    private send(id: number, fn: number, args: Uint8Array): void {
+        if (this.leading) {
+            void this.worker().call(fn, args).then((reply) => this.settle(id, reply));
+            return;
+        }
+        // Lost if no tab leads right now; the next leader's news has it sent again.
+        const calls = new BroadcastChannel(`${this.base}:calls`);
+        calls.postMessage({ from: this.tab, id, fn, args: args.slice().buffer } satisfies TabCall);
+        calls.close();
+    }
+
+    private resend(): void {
+        for (const [id, call] of this.pending) this.send(id, call.fn, call.args);
+    }
+
+    private settle(id: number, reply: Uint8Array | number): void {
+        const call = this.pending.get(id);
+        if (!call) return;
+        this.pending.delete(id);
+        call.resolve(reply);
+    }
+
+    call(fn: number, args: Uint8Array): Promise<Uint8Array | number> {
+        const id = this.nextId++;
+        const copy = args.slice();
+        return new Promise((resolve) => {
+            this.pending.set(id, { fn, args: copy, resolve });
+            this.send(id, fn, copy);
+        });
+    }
+
+    terminate(): void {
+        this.stop.abort();
+        this.release();
+        this.leading = false;
+        this.calls?.close();
+        this.news.close();
+        this.inbox.close();
+        this.local?.terminate();
+        this.local = null;
+        for (const call of this.pending.values()) call.resolve(unsupported);
+        this.pending.clear();
+    }
+}
+
+const hasTabLocks = () => typeof navigator !== "undefined" && "locks" in navigator && typeof BroadcastChannel !== "undefined";
+
 /** `dispose` terminates the workers, whose wasm would otherwise outlive the page's instance. */
 export function createWorkerHandlers(
     getMemory: () => WebAssembly.Memory,
     allocRef: WasmAllocRef,
     scriptUrl: string | undefined,
 ): { handlers: Handlers; dispose(): void } {
-    const workers = new Map<string, WorkerClient>();
+    const workers = new Map<string, Client>();
     const decoder = new TextDecoder();
-    const clientFor = (urlPtr: number, urlLen: number): WorkerClient | null => {
+    // `instances` is `zx.Worker.Options.Instances`: 1 shares one worker across tabs.
+    const clientFor = (urlPtr: number, urlLen: number, instances: number): Client | null => {
         if (!scriptUrl) {
             console.error("zx: zx.worker needs the bindings script URL (InitOptions.workerScript)");
             return null;
@@ -85,27 +208,31 @@ export function createWorkerHandlers(
         const url = new URL(decoder.decode(new Uint8Array(getMemory().buffer, urlPtr >>> 0, urlLen >>> 0)), location.href).href;
         let client = workers.get(url);
         if (!client) {
-            const created: WorkerClient = new WorkerClient(scriptUrl, url, () => {
-                if (workers.get(url) === created) workers.delete(url);
-            });
-            client = created;
+            if (instances === 1 && hasTabLocks()) {
+                client = new TabsClient(scriptUrl, url);
+            } else {
+                const created: WorkerClient = new WorkerClient(scriptUrl, url, () => {
+                    if (workers.get(url) === created) workers.delete(url);
+                });
+                client = created;
+            }
             workers.set(url, client);
         }
         return client;
     };
     const handlers: Handlers = {
-        worker_call: (urlPtr, urlLen, fn, argsPtr, argsLen, out) => {
+        worker_call: (urlPtr, urlLen, fn, argsPtr, argsLen, out, instances) => {
             if (!hasJspi || typeof Worker === "undefined") return unsupported;
-            const client = clientFor(urlPtr, urlLen);
+            const client = clientFor(urlPtr, urlLen, instances);
             if (!client) return unsupported;
             const args = new Uint8Array(getMemory().buffer, argsPtr >>> 0, argsLen >>> 0);
             return client.call(fn, args).then((reply) =>
                 typeof reply === "number" ? reply : writeBytesOut(getMemory, allocRef, out, reply));
         },
         // `zx.workerPost`: returns at once; the Zig callback gets the reply bytes (or an error code).
-        worker_post: (urlPtr, urlLen, fn, argsPtr, argsLen, callback) => {
+        worker_post: (urlPtr, urlLen, fn, argsPtr, argsLen, callback, instances) => {
             if (typeof Worker === "undefined") return unsupported;
-            const client = clientFor(urlPtr, urlLen);
+            const client = clientFor(urlPtr, urlLen, instances);
             if (!client) return unsupported;
             const args = new Uint8Array(getMemory().buffer, argsPtr >>> 0, argsLen >>> 0);
             void client.call(fn, args).then((reply) => jsFunction(callback)?.(reply));

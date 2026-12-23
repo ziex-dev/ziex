@@ -4,6 +4,7 @@ import type { KVNamespace } from "./runtime/kv";
 import type { Database } from "./runtime/db";
 import type { EmailBinding } from "./runtime/email";
 import type { BucketBinding } from "./runtime/bucket";
+import type { AssetsFetcher } from "./runtime/fetch";
 import type { WASI } from "./runtime/wasi";
 
 /**
@@ -136,6 +137,23 @@ export type ZiexOptions<Env = Record<string, unknown>> = {
      * {@link BucketBinding} on `env`.
      */
     bucket?: BucketKey<Env> | Record<string, BucketKey<Env>>;
+    /**
+     * Env key of the binding that serves the app's static files (`"ASSETS"` on
+     * Cloudflare, wrangler's `assets.binding`). The app's own fetches to its origin
+     * (e.g. `zx.http.Client` fetching `/assets/...` on itself) are answered by it,
+     * without leaving the host; what it doesn't have goes to the network.
+     * A Worker can't otherwise fetch its own Custom Domain.
+     */
+    assets?: keyof Env & string;
+    /**
+     * Keep cacheable responses in the platform's edge cache (Cloudflare's
+     * `caches.default`) and answer later requests from it. Responses from a
+     * Worker skip Cloudflare's CDN otherwise, whatever their Cache-Control says.
+     * Only GET responses with status 200, `Cache-Control: public` and a max-age
+     * (or s-maxage), and no `Set-Cookie`, are kept, for that long. Keyed by URL.
+     * No effect where there's no edge cache. Default `false`.
+     */
+    cache?: boolean;
     /**
      * Keep initialized instances alive and serve later requests on them instead of
      * instantiating the module per request. Needs JSPI and a module that exports
@@ -291,6 +309,21 @@ export class Ziex<Env = Record<string, unknown>> {
         env: Env,
         ctx?: { waitUntil(p: Promise<unknown>): void },
     ): Promise<Response> => {
+        const cache = this.options.cache ? edgeCache(request) : undefined;
+        if (cache) {
+            const hit = await cache.match(request);
+            if (hit) return hit;
+        }
+        const response = await this.serve(request, env, ctx);
+        if (cache && ctx && isCacheable(response)) ctx.waitUntil(cache.put(request, response.clone()));
+        return response;
+    };
+
+    private serve = async (
+        request: Request,
+        env: Env,
+        ctx?: { waitUntil(p: Promise<unknown>): void },
+    ): Promise<Response> => {
         const module = await this.getModule();
         const { wasi, imports, sticky, reuse } = this.options;
         return run({
@@ -305,10 +338,27 @@ export class Ziex<Env = Record<string, unknown>> {
             db: this.resolveDB(env),
             email: this.resolveEmail(env),
             bucket: this.resolveBucket(env),
+            assets: this.options.assets ? (env[this.options.assets as keyof Env] as unknown as AssetsFetcher | undefined) : undefined,
             sticky:
                 sticky !== undefined
                     ? (env[sticky as keyof Env] as unknown as StickyNamespace)
                     : undefined,
         });
     };
+}
+
+/** The edge cache for a GET request, where the platform has one (Cloudflare). */
+function edgeCache(request: Request): Cache | undefined {
+    if (request.method !== "GET" || request.headers.get("upgrade")) return undefined;
+    const caches_ = (globalThis as { caches?: { default?: Cache } }).caches;
+    return caches_?.default;
+}
+
+/** Whether a response may be shared from the edge cache, per its own headers. */
+export function isCacheable(response: Response): boolean {
+    if (response.status !== 200 || response.headers.has("set-cookie")) return false;
+    const cc = (response.headers.get("cache-control") ?? "").toLowerCase();
+    if (!/(^|[,\s])public([,\s]|$)/.test(cc) || /no-store|private|no-cache/.test(cc)) return false;
+    const age = /(?:s-maxage|max-age)\s*=\s*(\d+)/.exec(cc);
+    return age !== null && Number(age[1]) > 0;
 }

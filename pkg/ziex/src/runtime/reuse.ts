@@ -13,7 +13,7 @@ type ReusableInstance = {
     http: HttpState;
     ws: WsState;
     // Read live by the imports; swapped per request.
-    bindings: Pick<Bindings, "kv" | "db" | "email" | "bucket" | "env">;
+    bindings: Pick<Bindings, "kv" | "db" | "email" | "bucket" | "env" | "assets">;
     served: number;
 };
 
@@ -49,6 +49,7 @@ export async function serveReused(opts: ServeOptions): Promise<Response> {
     replaceEntries(inst.bindings.email!, opts.email ?? {});
     replaceEntries(inst.bindings.bucket!, opts.bucket ?? {});
     inst.bindings.env = opts.env;
+    inst.bindings.assets = opts.assets;
     inst.ws.broadcast = opts.broadcast;
 
     const done = inst.serve().then(
@@ -72,7 +73,7 @@ function isHealthy(inst: ReusableInstance): boolean {
 async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
     const http = newHttpState();
     const ws = newWsState();
-    const bindings: ReusableInstance["bindings"] = { kv: { ...opts.kv }, db: { ...opts.db }, email: { ...opts.email }, bucket: { ...opts.bucket }, env: opts.env };
+    const bindings: ReusableInstance["bindings"] = { kv: { ...opts.kv }, db: { ...opts.db }, email: { ...opts.email }, bucket: { ...opts.bucket }, env: opts.env, assets: opts.assets };
 
     let onPark!: () => void;
     const parked = new Promise<void>((resolve) => { onPark = resolve; });
@@ -84,6 +85,7 @@ async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
         extraArgs: ["--zx-reuse"],
         onPark,
         getEnv: () => bindings.env,
+        getAssets: () => bindings.assets,
     });
 
     const exited = promising(instance.exports._start as () => void)().then(() => {

@@ -421,6 +421,15 @@ pub fn signInWithPasskey(auth: Auth, arena: std.mem.Allocator, response: []const
     return auth.safeNext(next);
 }
 
+// Signs in an account the app proved itself, such as by an emailed one-time code,
+// and returns the path to land on. `authorize` is asked like for any sign-in. The
+// app is responsible for the proof: whatever it accepts here is a session.
+pub fn signInVerified(auth: Auth, arena: std.mem.Allocator, owner: Account, next: ?[]const u8) ![]const u8 {
+    try auth.checkAuthorized(arena, owner);
+    try auth.startSession(arena, owner);
+    return auth.safeNext(next);
+}
+
 // Only paths on this site, so sign-in can't be turned into an open redirect.
 // `//host` and `/\host` both leave the site in browsers, and control characters
 // could split headers.

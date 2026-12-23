@@ -21,6 +21,32 @@ export function resolveFetchUrl(url: string): string {
     return url === "" && typeof location !== "undefined" ? location.href : url;
 }
 
+/** A host binding that serves the app's own static files (Cloudflare's `ASSETS`). */
+export type AssetsFetcher = { fetch(request: Request): Promise<Response> };
+
+/** The app's own origin and its static files, for fetches the app makes to itself. */
+export type LocalAssets = { origin: string; assets: AssetsFetcher };
+
+/**
+ * `fetch`, except that a GET to the app's own origin is answered by its assets
+ * binding when that has the file. A Worker can't reach its own Custom Domain
+ * like another site, and this way it isn't a subrequest at all. Anything the
+ * binding doesn't have (404) goes out to the network as before.
+ */
+async function fetchVia(url: string, init: RequestInit, local?: LocalAssets): Promise<Response> {
+    if (local && (init.method ?? "GET") === "GET") {
+        let own = false;
+        try {
+            own = new URL(url).origin === local.origin;
+        } catch {}
+        if (own) {
+            const res = await local.assets.fetch(new Request(url, init));
+            if (res.status !== 404) return res;
+        }
+    }
+    return fetch(url, init);
+}
+
 export type FetchRequest = {
     url: string;
     method: string;
@@ -39,17 +65,17 @@ export type EncodedResponse = {
 };
 
 /** Performs the request and encodes the response for `Client.Result.parse`. Rejects with `"timeout"` on abort. */
-export async function performFetch(req: FetchRequest): Promise<EncodedResponse> {
+export async function performFetch(req: FetchRequest, local?: LocalAssets): Promise<EncodedResponse> {
     const controller = new AbortController();
     const timeout = req.timeoutMs > 0 ? setTimeout(() => controller.abort(), req.timeoutMs) : null;
     try {
-        const response = await fetch(resolveFetchUrl(req.url), {
+        const response = await fetchVia(resolveFetchUrl(req.url), {
             method: req.method,
             headers: parseRequestHeaders(req.headersJson),
             body: req.method !== "GET" && req.method !== "HEAD" ? req.body as BodyInit | undefined : undefined,
             redirect: req.redirect === 1 ? "manual" : "follow",
             signal: controller.signal,
-        });
+        }, local);
         const body = new Uint8Array(await response.arrayBuffer());
         return encodeResponse(response.status, response.statusText, response.headers, body);
     } catch (err) {
@@ -84,7 +110,12 @@ export function fetchMeta(status: number, headLen: number): bigint {
  * `net_close` stream a body chunk by chunk instead. Without JSPI `net_fetch` and
  * `net_open` return -1 (network error).
  */
-export function createFetchHandlers(getMemory: () => WebAssembly.Memory, allocRef?: WasmAllocRef): Handlers {
+export function createFetchHandlers(
+    getMemory: () => WebAssembly.Memory,
+    allocRef?: WasmAllocRef,
+    /** Read per call: a reused instance serves a new request (and env) each time. */
+    getLocal?: () => LocalAssets | undefined,
+): Handlers {
     const held = new Map<number, Uint8Array>();
     let nextHandle = 1;
 
@@ -117,7 +148,7 @@ export function createFetchHandlers(getMemory: () => WebAssembly.Memory, allocRe
 
     async function doFetch(req: FetchRequest, statusOut: number, headLenOut: number, handleOut: number): Promise<number> {
         try {
-            const res = await performFetch(req);
+            const res = await performFetch(req, getLocal?.());
             const handle = nextHandle++;
             held.set(handle, res.bytes);
             const view = new DataView(getMemory().buffer);
@@ -138,12 +169,12 @@ export function createFetchHandlers(getMemory: () => WebAssembly.Memory, allocRe
     // With `headOut` set, the response head is written there and its length returned.
     async function open(req: FetchRequest, statusOut: number, handleOut: number, headOut: number): Promise<number> {
         try {
-            const response = await fetch(resolveFetchUrl(req.url), {
+            const response = await fetchVia(resolveFetchUrl(req.url), {
                 method: req.method,
                 headers: parseRequestHeaders(req.headersJson),
                 body: req.method !== "GET" && req.method !== "HEAD" ? req.body as BodyInit | undefined : undefined,
                 redirect: req.redirect === 1 ? "manual" : "follow",
-            });
+            }, getLocal?.());
             const handle = nextHandle++;
             const reader = (response.body ?? new Blob().stream()).getReader();
             bodies.set(handle, { reader, pending: new Uint8Array(0) });

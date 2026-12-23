@@ -180,13 +180,14 @@ fn proxyFn(comptime M: type, comptime url: []const u8, comptime n: [:0]const u8)
     const index = indexOf(M, n);
     return makeFn(paramTypes(F), R, struct {
         fn call(args: anytype) R {
-            return invoke(url, index, takesAllocator(F), Payload(Ret), ErrorSet(Ret), args);
+            return invoke(url, comptime optionsOf(M).instances, index, takesAllocator(F), Payload(Ret), ErrorSet(Ret), args);
         }
     });
 }
 
 fn invoke(
     comptime url: []const u8,
+    comptime instances: Options.Instances,
     comptime index: u32,
     comptime with_allocator: bool,
     comptime T: type,
@@ -200,7 +201,7 @@ fn invoke(
     }
 
     var out: [*]u8 = undefined;
-    const n = host.wait(.worker_call, .{ url, index, aw.written(), &out });
+    const n = host.wait(.worker_call, .{ url, index, aw.written(), &out, @intFromEnum(instances) });
     if (n < 0) return if (n == host.unsupported) error.WorkerUnavailable else error.WorkerFailed;
     // The host allocates the reply with `__zx_alloc`.
     const reply = out[0..@intCast(n)];
@@ -242,6 +243,7 @@ fn decodeReply(
 /// `pub const options: zx.Worker.Options = .{ .calls = .post };`.
 pub const Options = struct {
     calls: Calls = .wait,
+    instances: Instances = .per_tab,
 
     pub const Calls = enum {
         /// `handle.f(args)` returns the result; the caller suspends (JSPI) until the
@@ -250,6 +252,18 @@ pub const Options = struct {
         /// `handle.f(args, &done)` returns at once and `done(result)` runs when the
         /// worker replies. For pages that must work without JSPI.
         post,
+    };
+
+    /// How many copies of the worker run when the site is open in several tabs.
+    pub const Instances = enum(u32) {
+        /// Each tab starts its own.
+        per_tab = 0,
+        /// One for the whole origin, for workers that hold something only one may open,
+        /// like a SQLite database in OPFS. The tab holding a Web Lock runs it and the
+        /// others send it their calls; when that tab closes, a waiting tab starts its own
+        /// and resends the calls left unanswered. A call can run twice if its tab closed
+        /// after running it but before replying, so calls should be safe to repeat.
+        one = 1,
     };
 };
 
@@ -320,7 +334,7 @@ fn post(comptime M: type, comptime url: []const u8, comptime n: [:0]const u8, ar
         }
     };
     const cb = js.Callback.init(@ptrFromInt(@intFromPtr(done)), Reply.onReply, .{ .once = true });
-    const rc = host.call(.worker_post, .{ url, indexOf(M, n), aw.written(), cb.id });
+    const rc = host.call(.worker_post, .{ url, indexOf(M, n), aw.written(), cb.id, @intFromEnum(optionsOf(M).instances) });
     if (rc < 0) {
         cb.release();
         done(if (rc == host.unsupported) error.WorkerUnavailable else error.WorkerFailed);

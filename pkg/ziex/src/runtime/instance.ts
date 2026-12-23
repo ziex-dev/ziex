@@ -1,6 +1,6 @@
 import { ZxWasiBridge } from "../wasm/wasi";
 import { bindWasmAlloc, type WasmAllocRef } from "../wasm/mem";
-import { createFetchHandlers } from "./fetch";
+import { createFetchHandlers, type AssetsFetcher } from "./fetch";
 import { createIoHandlers } from "./io";
 import { createKvHandlers } from "./kv/extern";
 import { createDbHandlers } from "./db/extern";
@@ -25,6 +25,8 @@ export type Bindings = {
     db: Record<string, Database>;
     email?: Record<string, EmailBinding>;
     bucket?: Record<string, BucketBinding>;
+    /** Serves the app's own static files to its fetches (Cloudflare `ASSETS`). */
+    assets?: AssetsFetcher;
     imports?: ImportsFactory;
     wasi?: WASI;
 };
@@ -72,6 +74,8 @@ export type InstantiateOptions = Bindings & {
     onPark?: () => void;
     // Read per call so a reused instance sees the current request's env.
     getEnv?: () => unknown;
+    // Read per call, as `getEnv`.
+    getAssets?: () => AssetsFetcher | undefined;
     /** Receives the guest's log lines and stderr instead of the console. */
     log?: (line: string) => void;
 };
@@ -88,13 +92,23 @@ export type Instance = {
 const MAX_SERVER_TASKS = 16;
 
 export function instantiate(opts: InstantiateOptions): Instance {
-    const { wasiImport, setMemory, setRequest } = createWasiImports({
+    const { wasiImport, setMemory, setRequest: setWasiRequest } = createWasiImports({
         request: opts.request,
         stdinData: opts.stdinData,
         extraArgs: opts.extraArgs,
         env: opts.env,
         log: opts.log,
     });
+    // The app's own origin, for fetches it makes to itself (fetch.ts `fetchVia`).
+    let origin = new URL(opts.request.url).origin;
+    const setRequest = (request: Request, stdin?: Uint8Array) => {
+        origin = new URL(request.url).origin;
+        setWasiRequest(request, stdin);
+    };
+    const getLocal = () => {
+        const assets = opts.getAssets ? opts.getAssets() : opts.assets;
+        return assets ? { origin, assets } : undefined;
+    };
 
     let wasmMemory: WebAssembly.Memory = null!;
     const memory = () => wasmMemory;
@@ -110,7 +124,7 @@ export function instantiate(opts: InstantiateOptions): Instance {
         ...createIoHandlers(memory, (id) => runTask?.(id), { maxTasks: MAX_SERVER_TASKS }),
         ...createWsHandlers(memory, opts.ws),
         ...createHttpHandlers(memory, opts.http),
-        ...createFetchHandlers(memory, allocRef),
+        ...createFetchHandlers(memory, allocRef, getLocal),
         ...createEnvHandlers(opts.getEnv ?? (() => opts.env), memory, allocRef),
         ...createEmailHandlers(opts.email, memory, allocRef),
         ...createBucketHandlers(opts.bucket, memory, allocRef),

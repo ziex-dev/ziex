@@ -3,6 +3,9 @@
 const std = @import("std");
 const zx = @import("zx");
 
+// OPFS lets one tab at a time open the database, so every tab shares one worker.
+pub const options: zx.Worker.Options = .{ .instances = .one };
+
 var db: zx.Db = undefined;
 
 pub fn init() !void {
