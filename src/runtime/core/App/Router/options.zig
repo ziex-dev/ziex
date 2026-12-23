@@ -169,4 +169,6 @@ pub const std_options: std.Options = .{
     .log_scope_levels = &.{
         .{ .scope = .websocket, .level = .warn },
     },
+    // Only the segfault handler runs on it, and it costs every thread 256 KiB resident.
+    .signal_stack_size = if (std.debug.default_enable_segfault_handler) 1 << 18 else null,
 };

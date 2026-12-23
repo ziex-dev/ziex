@@ -232,7 +232,7 @@ pub fn Backend(comptime H: type) type {
             const connections = &self.connections;
             var unavailable = false;
             while (!self.stopping.load(.acquire)) {
-                if (!connections.submit(self.io)) continue;
+                if (!connections.submit(self.io, &self.stopping)) continue;
                 connections.batch.awaitConcurrent(self.io, Connections.rearm) catch |err| switch (err) {
                     error.Timeout => {},
                     error.Canceled => break,
@@ -253,7 +253,7 @@ pub fn Backend(comptime H: type) type {
             connections.stopReader(self.io);
             // No read started, and Windows leaves the batch inconsistent (zig 0.17), so
             // `cancel` would panic: start over, and `takeWaiting` hands every slot back.
-            if (unavailable) connections.batch = .init(connections.storage) else connections.batch.cancel(self.io);
+            if (unavailable) connections.resetBatch() else connections.batch.cancel(self.io);
             while (connections.batch.next()) |done| {
                 const conn = connections.take(self.io, done.index);
                 conn.received(done.result.net_read, .now(self.io, .awake));
@@ -567,24 +567,25 @@ const Queue = struct {
         conn: *Connection,
         stopping: *const std.atomic.Value(bool),
     ) error{Stopping}!void {
-        self.mutex.lockUncancelable(io);
-        defer self.mutex.unlock(io);
-        if (stopping.load(.acquire)) return error.Stopping;
-        std.debug.assert(self.len < self.items.len);
-        self.items[(self.head + self.len) % self.items.len] = conn;
-        self.len += 1;
+        {
+            self.mutex.lockUncancelable(io);
+            defer self.mutex.unlock(io);
+            if (stopping.load(.acquire)) return error.Stopping;
+            std.debug.assert(self.len < self.items.len);
+            self.items[(self.head + self.len) % self.items.len] = conn;
+            self.len += 1;
+        }
+        // Unlocked, or the woken worker blocks on the mutex right away.
         self.not_empty.signal(io);
     }
 
-    // Waits for a connection; null once `stopping`.
+    // Waits for a connection; null once `stopping`, which `wakeAll` must follow.
     fn pop(self: *Queue, io: std.Io, stopping: *const std.atomic.Value(bool)) ?*Connection {
         self.mutex.lockUncancelable(io);
         defer self.mutex.unlock(io);
         while (self.len == 0) {
             if (stopping.load(.acquire)) return null;
-            self.not_empty.waitTimeout(io, &self.mutex, poll) catch |err| {
-                if (err == error.Canceled) return null;
-            };
+            self.not_empty.wait(io, &self.mutex) catch return null;
         }
         return self.take();
     }
@@ -832,13 +833,18 @@ const Connections = struct {
     changed: std.Io.Condition = .init,
     // Signaled when a slot frees up.
     freed: std.Io.Condition = .init,
+    // Initialized up to `used`: untouched slots cost no resident memory.
     slots: []Slot = &.{},
+    used: u32 = 0,
+    // Slots under `used` that are free again.
     free: std.ArrayList(u32) = .empty,
     // Slots whose connection started waiting, to add reads for.
     to_read: std.ArrayList(u32) = .empty,
     pending_reads: u32 = 0,
     storage: []std.Io.Operation.Storage = &.{},
     batch: std.Io.Batch = undefined,
+    // How much of `storage` is in `batch`'s unused list; like `used`, it grows on demand.
+    linked: u32 = 0,
     // Off: workers keep their connections.
     reader_running: bool = false,
     websockets: u32 = 0,
@@ -870,14 +876,12 @@ const Connections = struct {
         const n = @max(options.max, 1);
         self.slots = try gpa.alloc(Slot, n);
         errdefer gpa.free(self.slots);
-        @memset(self.slots, .{});
         self.free = try .initCapacity(gpa, n);
         errdefer self.free.deinit(gpa);
-        for (0..n) |i| self.free.appendAssumeCapacity(@intCast(n - 1 - i));
         self.to_read = try .initCapacity(gpa, n);
         errdefer self.to_read.deinit(gpa);
         self.storage = try gpa.alloc(std.Io.Operation.Storage, n);
-        self.batch = .init(self.storage);
+        self.resetBatch();
         self.max_websockets = options.max_websockets;
         self.keepalive = options.keepalive;
         self.request_timeout = options.request_timeout;
@@ -889,6 +893,34 @@ const Connections = struct {
         self.free.deinit(gpa);
         gpa.free(self.slots);
         self.* = .{};
+    }
+
+    // `Batch.init` without linking all of `storage`, which `link` does as slots are used.
+    fn resetBatch(self: *Connections) void {
+        self.linked = 0;
+        self.batch = .{
+            .storage = self.storage,
+            .unused = .empty,
+            .submitted = .empty,
+            .pending = .empty,
+            .completed = .empty,
+            .userdata = null,
+        };
+    }
+
+    // Puts `storage` up to and including `index` in the batch's unused list.
+    fn link(self: *Connections, index: u32) void {
+        while (self.linked <= index) : (self.linked += 1) {
+            const added: std.Io.Operation.OptionalIndex = .fromIndex(self.linked);
+            const tail = self.batch.unused.tail;
+            self.storage[self.linked] = .{ .unused = .{ .prev = tail, .next = .none } };
+            if (tail == .none) {
+                self.batch.unused.head = added;
+            } else {
+                self.storage[tail.toIndex()].unused.next = added;
+            }
+            self.batch.unused.tail = added;
+        }
     }
 
     fn stopReader(self: *Connections, io: std.Io) void {
@@ -904,6 +936,11 @@ const Connections = struct {
         defer self.mutex.unlock(io);
         while (!stopping.load(.acquire)) {
             if (self.free.pop()) |i| return i;
+            if (self.used < self.slots.len) {
+                self.slots[self.used] = .{};
+                self.used += 1;
+                return self.used - 1;
+            }
             self.freed.waitTimeout(io, &self.mutex, poll) catch {};
         }
         return null;
@@ -950,26 +987,29 @@ const Connections = struct {
     // Leaves `conn` to the reader, until its request is in or, idle, its keep-alive
     // runs out; false when the reader isn't running.
     fn watch(self: *Connections, io: std.Io, conn: *Connection) bool {
-        self.mutex.lockUncancelable(io);
-        defer self.mutex.unlock(io);
-        if (!self.reader_running) return false;
-        const deadline: ?std.Io.Timestamp = if (conn.socket != null)
-            null
-        else if (conn.head_since) |since|
-            since.addDuration(self.request_timeout)
-        else
-            std.Io.Timestamp.now(io, .awake).addDuration(self.keepalive);
-        self.slots[conn.slot] = .{ .state = .waiting, .conn = conn, .deadline = deadline };
-        self.to_read.appendAssumeCapacity(conn.slot);
+        {
+            self.mutex.lockUncancelable(io);
+            defer self.mutex.unlock(io);
+            if (!self.reader_running) return false;
+            const deadline: ?std.Io.Timestamp = if (conn.socket != null)
+                null
+            else if (conn.head_since) |since|
+                since.addDuration(self.request_timeout)
+            else
+                std.Io.Timestamp.now(io, .awake).addDuration(self.keepalive);
+            self.slots[conn.slot] = .{ .state = .waiting, .conn = conn, .deadline = deadline };
+            self.to_read.appendAssumeCapacity(conn.slot);
+        }
         self.changed.signal(io);
         return true;
     }
 
-    // Adds a read for each connection that started waiting. False, after a short
-    // wait, when there is nothing to await.
-    fn submit(self: *Connections, io: std.Io) bool {
+    // Adds a read for each connection that started waiting. False, after a wait, when
+    // there is nothing to await.
+    fn submit(self: *Connections, io: std.Io, stopping: *const std.atomic.Value(bool)) bool {
         self.mutex.lockUncancelable(io);
         defer self.mutex.unlock(io);
+        if (stopping.load(.acquire)) return false;
         const now: std.Io.Timestamp = .now(io, .awake);
         if (now.compare(.gte, self.next_sweep)) {
             self.sweep(io, now);
@@ -977,12 +1017,16 @@ const Connections = struct {
         }
         while (self.to_read.pop()) |i| {
             const slot = &self.slots[i];
+            self.link(i);
             self.batch.addAt(i, slot.conn.readOperation());
             slot.state = .reading;
             self.pending_reads += 1;
         }
-        if (self.pending_reads == 0) self.changed.waitTimeout(io, &self.mutex, poll) catch {};
-        return self.pending_reads > 0;
+        if (self.pending_reads > 0) return true;
+        // Open connections still need sweeping; without any, `watch` or `shutdownAll` wakes it.
+        const idle = self.used == self.free.items.len;
+        self.changed.waitTimeout(io, &self.mutex, if (idle) .none else poll) catch {};
+        return false;
     }
 
     // Shuts down connections waiting past their deadline, and those a read or write
@@ -990,7 +1034,7 @@ const Connections = struct {
     fn sweep(self: *Connections, io: std.Io, now: std.Io.Timestamp) void {
         const now_ms = wrappingMs(now);
         const timeout_ms = std.math.lossyCast(i32, self.request_timeout.toMilliseconds());
-        for (self.slots) |*slot| {
+        for (self.slots[0..self.used]) |*slot| {
             if (slot.state == .free or slot.expired) continue;
             const overdue = if (slot.deadline) |deadline|
                 slot.state == .reading and deadline.compare(.lte, now)
@@ -1016,7 +1060,7 @@ const Connections = struct {
         self.mutex.lockUncancelable(io);
         defer self.mutex.unlock(io);
         self.to_read.clearRetainingCapacity();
-        for (self.slots) |*slot| switch (slot.state) {
+        for (self.slots[0..self.used]) |*slot| switch (slot.state) {
             .waiting, .reading => {
                 if (slot.state == .reading) self.pending_reads -= 1;
                 slot.state = .busy;
@@ -1031,9 +1075,10 @@ const Connections = struct {
     fn shutdownAll(self: *Connections, io: std.Io) void {
         self.mutex.lockUncancelable(io);
         defer self.mutex.unlock(io);
-        for (self.slots) |slot| {
+        for (self.slots[0..self.used]) |slot| {
             if (slot.state != .free) slot.conn.stream.shutdown(io, .both) catch {};
         }
+        self.changed.broadcast(io);
     }
 };
 
