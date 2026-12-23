@@ -11,11 +11,6 @@ RUN wget https://ziglang.org/download/${ZIG_VER}/zig-$(uname -m)-linux-${ZIG_VER
 # Build App
 WORKDIR /build
 
-# Node.js dependencies
-# RUN apk add --no-cache nodejs npm
-# COPY package.json package-lock.json ./
-# RUN npm install
-
 # Ziex CLI
 COPY build.zig build.zig.zon ./
 RUN zig build --fetch
@@ -23,7 +18,7 @@ RUN zig build zx -- version
 
 # App
 COPY app/ ./app/
-RUN zig build zx -- build --release=safe
+RUN zig build zx -- build --release=safe --build-args="-Dcpu=baseline"
 RUN zig build zx -- bundle
 
 # Run App
