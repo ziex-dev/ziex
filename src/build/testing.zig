@@ -5,7 +5,8 @@ pub const Options = struct {
     optimize: std.lang.Optimize,
     app: std.Build.LazyPath,
     manifest: std.Build.LazyPath,
-    enable_httpz: bool = true,
+    // `zx.cache` and the page cache.
+    cache: bool = false,
     cli_command: []const u8 = "serve",
     base_path: ?[]const u8 = null,
     server_port: ?u16 = null,
@@ -18,7 +19,6 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.B
     app_opts.addOption(?u16, "server_port", opts.server_port);
     app_opts.addOption(?[]const u8, "server_address", opts.server_address);
     app_opts.addOption([]const u8, "cli_command", opts.cli_command);
-    app_opts.addOption(bool, "enable_httpz", opts.enable_httpz);
     app_opts.addOption(bool, "omit_prerendered", false);
     app_opts.addOption(bool, "server_wasi_stdio", false);
     app_opts.addOption(bool, "feat_sqlite_server", false);
@@ -27,7 +27,7 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.B
     app_opts.addOption(bool, "feat_mysql_server", false);
     app_opts.addOption(bool, "feat_kv_server", false);
     app_opts.addOption(bool, "feat_kv_client", false);
-    app_opts.addOption(bool, "feat_cache_server", false);
+    app_opts.addOption(bool, "feat_cache_server", opts.cache);
     app_opts.addOption(bool, "feat_ai_server", false);
     app_opts.addOption([]const u8, "ai_provider", "openai");
     app_opts.addOption(bool, "feat_flag_server", false);
@@ -37,10 +37,6 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.B
     app_opts.addOption(bool, "feat_bucket_server", false);
     app_opts.addOption(?[]const u8, "bucket_provider", null);
     zx_mod.addOptions("app_opts", app_opts);
-
-    if (opts.enable_httpz) {
-        zx_mod.addImport("httpz", b.dependency("httpz", .{ .target = opts.target, .optimize = opts.optimize }).module("httpz"));
-    }
 
     const app_mod = b.createModule(.{
         .root_source_file = opts.app,

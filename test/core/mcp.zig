@@ -185,7 +185,7 @@ fn url(buf: []u8, harness: *Harness, query: []const u8) ![]const u8 {
 }
 
 test "http > client talks to a mounted server" {
-    var harness = try Harness.start(.std, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -241,7 +241,7 @@ fn modernHeaders(comptime method: []const u8, comptime name: ?[]const u8) []cons
 }
 
 test "http > modern requests are checked against their headers" {
-    var harness = try Harness.start(.std, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -289,7 +289,7 @@ test "http > modern requests are checked against their headers" {
 }
 
 test "http > auth and method errors" {
-    var harness = try Harness.start(.std, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -333,7 +333,7 @@ fn queryParam(url_: []const u8, name: []const u8) ?[]const u8 {
 const form: []const zx.testing.Header = &.{.{ .name = "content-type", .value = "application/x-www-form-urlencoded" }};
 
 test "http > endpoint runs the OAuth flow and guards the tools" {
-    var harness = try Harness.start(.std, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
     @import("app").mcp_oauth.port = harness.tcp.?.port;
 

@@ -24,6 +24,8 @@ search: []const u8 = "",
 body: []const u8 = "",
 content_type: []const u8 = "",
 cookie_header: []const u8 = "",
+// As sent, for a method `Request.Method` can't name.
+method_name: ?[]const u8 = null,
 route_match: ?Router.RouteMatch = null,
 
 // --- response --- //
@@ -43,8 +45,7 @@ multi: MultiCache = .{},
 
 // --- websocket --- //
 upgraded: bool = false,
-upgrade_data_buf: [256]u8 = undefined,
-upgrade_data_len: usize = 0,
+upgrade_data: ?[]const u8 = null,
 
 const Router = @import("../App/Router.zig");
 
@@ -65,8 +66,9 @@ pub fn request(self: *Conn, method: Request.Method, pathname: []const u8, url: [
     return .init(.{
         .url = url,
         .method = method,
-        .method_name = @tagName(method),
+        .method_name = self.method_name orelse @tagName(method),
         .pathname = pathname,
+        .referrer = reqHeaderGet(self, "Referer") orelse "",
         .search = self.search,
         .arena = self.allocator,
         .cookie_header = self.cookie_header,
@@ -90,11 +92,6 @@ pub fn bodySlice(self: *const Conn) []const u8 {
 
 pub fn setContentTypeStr(self: *Conn, ct: []const u8) void {
     headerSet(self, "Content-Type", ct);
-}
-
-pub fn upgradeData(self: *const Conn) ?[]const u8 {
-    if (self.upgrade_data_len == 0) return null;
-    return self.upgrade_data_buf[0..self.upgrade_data_len];
 }
 
 const vtable = Transport.VTable{
@@ -301,11 +298,9 @@ fn headerSet(self: *Conn, name: []const u8, value: []const u8) void {
 fn wsUpgrade(userdata: ?*anyopaque, data: ?[]const u8) anyerror!void {
     const self = self_(userdata);
     self.upgraded = true;
-    if (data) |bytes| {
-        const len = @min(bytes.len, self.upgrade_data_buf.len);
-        @memcpy(self.upgrade_data_buf[0..len], bytes[0..len]);
-        self.upgrade_data_len = len;
-    }
+    if (data) |bytes| if (bytes.len > 0) {
+        self.upgrade_data = try self.allocator.dupe(u8, bytes);
+    };
 }
 
 fn wsSend(_: ?*anyopaque, message: websocket.Message) anyerror!void {

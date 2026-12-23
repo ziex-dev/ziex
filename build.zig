@@ -22,7 +22,6 @@ pub fn build(b: *std.Build) !void {
     const enable_mysql = b.option(bool, "feature-mysql", "Enabled mysql support") orelse false;
     const log_level = b.option(std.log.Level, "cli-log-level", "Log level for the CLI") orelse .info;
     const is_client = b.option(bool, "is-client", "Building for the browser (client)") orelse false;
-    const enable_httpz = b.option(bool, "enable-httpz", "Enable httpz backend for server") orelse false;
     const version = util.getVersion(b);
 
     // Options
@@ -54,11 +53,6 @@ pub fn build(b: *std.Build) !void {
             if (enable_mysql) {
                 const db_mysql_dp = b.dependency("db_mysql", .{ .target = target, .optimize = optimize });
                 mod.addImport("db_mysql", db_mysql_dp.module("mysql"));
-            }
-
-            if (enable_httpz) {
-                const httpz_dep = b.dependency("httpz", .{ .target = target, .optimize = optimize });
-                mod.addImport("httpz", httpz_dep.module("httpz"));
             }
         }
 
@@ -121,7 +115,13 @@ pub fn build(b: *std.Build) !void {
             .optimize = optimize,
             .app = b.path("test/server/app.zig"),
             .manifest = b.path("test/server/manifest.zon"),
+            .cache = true,
         });
+
+        const server_httpz = b.dependency("server_httpz", .{ .target = target, .optimize = optimize }).module("server_httpz");
+        server_httpz.addImport("zx", mode_test);
+        const server_dusty = b.dependency("server_dusty", .{ .target = target, .optimize = optimize }).module("server_dusty");
+        server_dusty.addImport("zx", mode_test);
 
         const testing_mod = b.createModule(.{
             .root_source_file = b.path("test/main.zig"),
@@ -131,6 +131,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "zx", .module = mode_test },
                 .{ .name = "app", .module = test_app_mod },
                 .{ .name = "lang", .module = lang_mod },
+                .{ .name = "server_httpz", .module = server_httpz },
+                .{ .name = "server_dusty", .module = server_dusty },
                 .{ .name = "builder", .module = b.createModule(.{
                     .root_source_file = b.path("src/cli/dev/Builder.zig"),
                 }) },
@@ -189,7 +191,6 @@ pub fn build(b: *std.Build) !void {
                 .optimize = client_optimize,
                 .app = b.path("test/client/fixture/app.zig"),
                 .manifest = b.path("test/server/manifest.zon"),
-                .enable_httpz = false,
             });
             for ([_][]const u8{ "counter", "rows", "toggle" }) |name| {
                 const island = TranslatedZx.create(b, exe, .{
@@ -241,7 +242,6 @@ pub fn build(b: *std.Build) !void {
             .optimize = optimize,
             .app = b.path("test/fuzz/app.zig"),
             .manifest = b.path("test/server/manifest.zon"),
-            .enable_httpz = false,
         });
         const fuzz_tests = b.addTest(.{ .root_module = b.createModule(.{
             .root_source_file = b.path("test/fuzz.zig"),

@@ -19,11 +19,10 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const transport = if (options.app) |app| app.server.transport else .auto;
     const is_wasi = if (target) |t| t.result.os.tag == .wasi else false;
     switch (transport) {
-        .std, .httpz => if (is_wasi) std.debug.panic("ziex: server transport .{t} needs a native target; use .bindings or .stdio for wasm32-wasi", .{transport}),
+        .std => if (is_wasi) std.debug.panic("ziex: server transport .{t} needs a native target; use .bindings or .stdio for wasm32-wasi", .{transport}),
         .bindings, .stdio => if (!is_wasi) std.debug.panic("ziex: server transport .{t} needs a wasm32-wasi target", .{transport}),
         .auto => {},
     }
-    const enable_httpz = !is_wasi and transport != .std;
 
     const zx_dep = b.dependencyFromBuildZig(build_zig, .{
         .optimize = optimize,
@@ -33,7 +32,6 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         .@"feature-postgres" = if (options.app != null and options.app.?.features.postgres != null) true else null,
         .@"feature-mysql" = if (options.app != null and options.app.?.features.mysql != null) true else null,
 
-        .@"enable-httpz" = enable_httpz,
         .lsp = false,
     });
     const build_zon = @import("../../build.zig.zon");
@@ -143,7 +141,6 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         .server_port = config.port,
         .server_address = config.address,
         .cli_command = cli_command,
-        .enable_httpz = enable_httpz,
         .features = opts.features,
         .omit_prerendered = is_edge and config.prerender and config.command == null,
         .server_wasi_stdio = transport == .stdio,
@@ -432,13 +429,11 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
             .retarget = client_retarget,
             .libc = addWasmLibc(b, zx_dep, wasm_target, wasm_optimize orelse .debug),
         });
-        // Client/wasm builds must not analyze Httpz (no httpz module on that dep).
         const wasm_app_opts = addAppOpts(b, .{
             .base_path = opts.base_path,
             .server_port = config.port,
             .server_address = config.address,
             .cli_command = cli_command,
-            .enable_httpz = false,
             .features = opts.features,
         });
         wasm_app_module.addOptions("app_opts", wasm_app_opts);
@@ -944,7 +939,6 @@ const AppOptsParams = struct {
     server_port: ?u16,
     server_address: ?[]const u8,
     cli_command: []const u8,
-    enable_httpz: bool,
     features: Options.AppOptions.FeatureOptions,
     omit_prerendered: bool = false,
     server_wasi_stdio: bool = false,
@@ -969,7 +963,6 @@ fn addAppOpts(b: *std.Build, params: AppOptsParams) *std.Build.Step.Options {
     app_opts.addOption(?u16, "server_port", params.server_port);
     app_opts.addOption(?[]const u8, "server_address", params.server_address);
     app_opts.addOption([]const u8, "cli_command", params.cli_command);
-    app_opts.addOption(bool, "enable_httpz", params.enable_httpz);
     app_opts.addOption(bool, "omit_prerendered", params.omit_prerendered);
     app_opts.addOption(bool, "server_wasi_stdio", params.server_wasi_stdio);
     app_opts.addOption(bool, "feat_sqlite_server", if (params.features.sqlite) |s| s.server != null else false);

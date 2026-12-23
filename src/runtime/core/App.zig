@@ -60,14 +60,8 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
 
                     fn create(userdata: ?*anyopaque) anyerror!Server {
                         const self: *@This() = @ptrCast(@alignCast(userdata.?));
-                        const Transport = if (comptime app_opts.enable_httpz)
-                            Server.Httpz
-                        else
-                            Server.Std;
-                        const instance = try Transport.Backend(H).init(self.io, self.alloc, self.config, self.app_ctx, self.inita);
-                        const transport = instance.server();
-                        if (App.mode != .static) transport.info();
-                        return transport;
+                        const std_server = try Server.Std.Backend(H).init(self.io, self.alloc, self.config, self.app_ctx, self.inita);
+                        return std_server.server();
                     }
 
                     fn destroy(userdata: ?*anyopaque, gpa: std.mem.Allocator) void {
@@ -101,6 +95,7 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
 
 pub fn start(self: *App) !void {
     try self.ensureServer();
+    if (comptime zx.platform.role == .server and zx.platform.os != .wasi and mode != .static) self.server.info();
 
     const arm_signals = comptime builtin.optimize == .debug and
         zx.platform.os != .freestanding and
@@ -136,6 +131,7 @@ pub fn info(self: App) void {
 }
 
 fn ensureServer(self: *App) !void {
+    // Set by the app to another backend, such as `server_httpz`.
     if (self.server.vtable != &Server.failing_vtable) {
         self.clearDefaultFactory();
         return;

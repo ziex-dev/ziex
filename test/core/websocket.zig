@@ -8,7 +8,7 @@ const Backend = zx.testing.Backend;
 const io = std.testing.io;
 const gpa = std.testing.allocator;
 
-const backends = [_]Backend{ .httpz, .std };
+const backends = @import("backends.zig").tcp;
 
 test "websocket > close rejects reserved codes" {
     var ws: Client = .{ .io = io, .allocator = gpa };
@@ -91,7 +91,7 @@ const Recorder = struct {
 test "websocket > echo through each server backend" {
     inline for (backends) |backend| {
         echo(backend) catch |err| {
-            std.debug.print("backend={s} failed: {s}\n", .{ backend.name(), @errorName(err) });
+            std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
             return err;
         };
     }
@@ -130,11 +130,39 @@ fn after(ms: i64) std.Io.Timeout {
     return .{ .duration = .{ .raw = .fromMilliseconds(ms), .clock = .awake } };
 }
 
+test "websocket > upgrade data arrives whole through each server backend" {
+    inline for (backends) |backend| {
+        upgradeData(backend) catch |err| {
+            std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
+            return err;
+        };
+    }
+}
+
+fn upgradeData(backend: Backend) !void {
+    var harness = try Harness.start(backend, io, gpa, .{});
+    defer harness.stop();
+
+    var url_buf: [64]u8 = undefined;
+    const url = try std.mem.print(&url_buf, "ws://127.0.0.1:{d}/pipeline/data", .{harness.tcp.?.port});
+
+    var state: Large = .{ .io = io };
+    var ws: Client = .{ .io = io, .allocator = gpa, .onmessage = &Large.onMessage };
+    defer ws.deinit();
+
+    try ws.connect(.{ .url = url, .userdata = &state });
+    try ws.send(.{ .text = "data" });
+    try state.done.waitTimeout(io, after(2_000));
+    try std.testing.expectEqual(1000, state.len);
+    try std.testing.expect(state.intact);
+    try ws.close(.{});
+}
+
 // A frame far larger than the socket's send buffer must arrive whole.
 test "websocket > large frame through each server backend" {
     inline for (backends) |backend| {
         large(backend) catch |err| {
-            std.debug.print("backend={s} failed: {s}\n", .{ backend.name(), @errorName(err) });
+            std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
             return err;
         };
     }

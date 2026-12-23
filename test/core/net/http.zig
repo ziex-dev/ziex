@@ -8,7 +8,7 @@ const Backend = zx.testing.Backend;
 const io = std.testing.io;
 const gpa = std.testing.allocator;
 
-const backends = [_]Backend{ .httpz, .std };
+const backends = @import("../backends.zig").tcp;
 
 // --- Result.parse --- //
 
@@ -108,7 +108,7 @@ test "headers json > empty" {
 fn forEachBackend(comptime case: *const fn (*Client, []const u8) anyerror!void) !void {
     inline for (backends) |backend| {
         runCase(backend, case) catch |err| {
-            std.debug.print("backend={s} failed: {s}\n", .{ backend.name(), @errorName(err) });
+            std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
             return err;
         };
     }
@@ -392,7 +392,7 @@ test "fetchThen > errors reach the callback" {
 // --- Context helpers --- //
 
 test "ctx > fetch uses the request arena" {
-    var harness = try Harness.start(.std, io, gpa, .{});
+    var harness = try Harness.start(.default, io, gpa, .{});
     defer harness.stop();
 
     var arena_state = std.heap.ArenaAllocator.init(gpa);

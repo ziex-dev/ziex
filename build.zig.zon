@@ -8,12 +8,6 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ziex_js = .{ .path = "pkg/ziex", .lazy = true },
-        // httpz - HTTP server for Ziex
-        .httpz = .{
-            .url = "git+https://github.com/ziex-dev/httpz.git#e8272bfd5727aade0dcee3e2aba6c50f57c374b6",
-            .hash = "httpz-0.0.0-PNVzrNAXCQDHb-rRH2jq07A3Ekv3GS6XOTkiqZJtKeqv",
-            .lazy = true,
-        },
         .zls = .{
             .url = "git+https://github.com/ziex-dev/zls.git#a13ce6275c3124f6a8ba57cfe2e64d0ef249058a",
             .hash = "zls-0.17.1-dev-rmm5fq5GHABMs_zD8vCvNLpSaR3f43LKVgC-w1mgVJ2x",
@@ -27,6 +21,8 @@
         .db_sqlite = .{ .path = "pkg/db-sqlite", .lazy = true },
         .db_postgres = .{ .path = "pkg/db-postgres", .lazy = true },
         .db_mysql = .{ .path = "pkg/db-mysql", .lazy = true },
+        .server_httpz = .{ .path = "pkg/server-httpz", .lazy = true },
+        .server_dusty = .{ .path = "pkg/server-dusty", .lazy = true },
     },
     .paths = .{
         "README.md",
@@ -36,6 +32,8 @@
         "pkg/db-sqlite",
         "pkg/db-postgres",
         "pkg/db-mysql",
+        "pkg/server-httpz",
+        "pkg/server-dusty",
         "pkg/ziex",
         "pkg/plugin-esbuild",
         "pkg/plugin-system",

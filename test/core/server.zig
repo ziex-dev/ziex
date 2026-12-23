@@ -6,7 +6,7 @@ const allocator = std.testing.allocator;
 const Backend = zx.testing.Backend;
 const Harness = zx.testing.Harness;
 
-const backends = [_]Backend{ .httpz, .std, .wasm };
+const backends = @import("backends.zig").all;
 
 test "GET /" {
     try forEachBackend(testGetRoot);
@@ -51,7 +51,7 @@ test "half-close frees connection slots" {
 fn forEachBackend(comptime case: *const fn (Backend) anyerror!void) !void {
     inline for (backends) |backend| {
         case(backend) catch |err| {
-            std.debug.print("backend={s} failed: {s}\n", .{ backend.name(), @errorName(err) });
+            std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
             return err;
         };
     }

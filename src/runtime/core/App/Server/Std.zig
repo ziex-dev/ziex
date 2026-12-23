@@ -3,7 +3,6 @@ const Std = @This();
 
 const std = @import("std");
 const builtin = @import("builtin");
-const app_opts = @import("app_opts");
 
 const zx = @import("../../../../root.zig");
 const Server = @import("../Server.zig");
@@ -45,6 +44,7 @@ pub fn Backend(comptime H: type) type {
         serve_inline: bool = false,
         queue: Queue = .{},
         connections: Connections = .{},
+        page_cache: ?Pipeline.PageCache = null,
 
         const vtable = Server.bind(Self);
 
@@ -58,12 +58,7 @@ pub fn Backend(comptime H: type) type {
             const self = try allocator.create(Self);
             errdefer allocator.destroy(self);
 
-            const port = config.server.port orelse
-                app_opts.server_port orelse
-                Pipeline.defaults.port;
-            const address = config.server.address orelse
-                app_opts.server_address orelse
-                Pipeline.defaults.address;
+            const listen = Pipeline.net.listen(config.server);
 
             self.* = .{
                 .allocator = allocator,
@@ -75,17 +70,19 @@ pub fn Backend(comptime H: type) type {
                     .pointer => app,
                     else => &self.app,
                 },
-                .address = Pipeline.net.address(address, port),
-                .port = port,
+                .address = Pipeline.net.address(listen.host, listen.port),
+                .port = listen.port,
                 .inner_port = Pipeline.net.port(allocator, process, .inner),
                 .outer_port = Pipeline.net.port(allocator, process, .outer),
                 .worker_count = @max(config.server.thread_pool.count orelse 1, 1),
+                .page_cache = try Pipeline.pageCache(io, allocator, config),
             };
             return self;
         }
 
         pub fn deinit(self: *Self) void {
             self.stop();
+            if (self.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
 
@@ -385,24 +382,20 @@ pub fn Backend(comptime H: type) type {
                 .arena = arena,
                 .ws_key = ws_key,
             };
-            const context = Pipeline.context(
-                Pipeline.opts,
-                arena,
-                self.allocator,
-                self.io,
-                self.config.server,
-                @ptrCast(self.app_ptr),
-            );
-            const result = try Pipeline.serve(
-                Pipeline.opts,
-                context,
-                head.method,
-                target,
-                headers.items,
-                body,
-                req.transport(),
-                token,
-            );
+            const result = try Pipeline.serve(.{
+                .arena = arena,
+                .allocator = self.allocator,
+                .io = self.io,
+                .config = self.config,
+                .app_ctx = @ptrCast(self.app_ptr),
+                .page_cache = if (self.page_cache) |*cache| cache else null,
+            }, .{
+                .method = head.method,
+                .url = target,
+                .headers = headers.items,
+                .body = body,
+                .server = token,
+            }, req.transport());
 
             if (req.upgraded) return .upgraded;
             return if (result.keep_http) .keep_alive else .close;
@@ -420,11 +413,10 @@ pub fn Backend(comptime H: type) type {
             fn transport(req: *Request) Pipeline.Transport {
                 return .{
                     .ptr = req,
-                    .flush = &flush,
                     .write = &write,
-                    .html = &html,
                     .ssr = &ssr,
-                    .static = &static,
+                    .file = &file,
+                    .html = if (zx.platform.isBareMetal()) &html else null,
                     .upgrade = &upgrade,
                 };
             }
@@ -433,12 +425,12 @@ pub fn Backend(comptime H: type) type {
                 return @ptrCast(@alignCast(ptr));
             }
 
-            fn flush(ptr: *anyopaque, res: *Pipeline.Conn) anyerror!void {
-                try of(ptr).respond(res, res.bodySlice());
-            }
-
             fn write(ptr: *anyopaque, res: *Pipeline.Conn, body: []const u8) anyerror!void {
-                try of(ptr).respond(res, body);
+                const req = of(ptr);
+                try req.http.respond(body, .{
+                    .status = Pipeline.web.status(res.status),
+                    .extra_headers = try response.headers(req.arena, res),
+                });
             }
 
             fn html(
@@ -448,8 +440,7 @@ pub fn Backend(comptime H: type) type {
             ) anyerror!void {
                 const req = of(ptr);
                 var body = try req.respondStreaming(res);
-                const base_path = Pipeline.opts.base_path;
-                Pipeline.renderHtml(req.backend.io, &body.writer, component, base_path) catch {};
+                Pipeline.renderHtml(req.backend.io, &body.writer, component, zx.App.base_path) catch {};
                 try body.end();
             }
 
@@ -477,29 +468,20 @@ pub fn Backend(comptime H: type) type {
                 try body.end();
             }
 
-            fn static(ptr: *anyopaque, sreq: Pipeline.Static.Request) anyerror!?u16 {
+            fn file(ptr: *anyopaque, res: *Pipeline.Conn, found: Pipeline.Static.Response) anyerror!void {
                 const req = of(ptr);
-                const backend = req.backend;
-                const staticdir = backend.config.staticdir orelse Pipeline.defaults.staticdir;
-                const res = try Pipeline.Static.serve(backend.io, req.arena, staticdir, sreq) orelse return null;
-                defer res.deinit(backend.io);
-
-                const headers = try req.arena.alloc(std.http.Header, res.headers.len + 1);
-                headers[0] = .{ .name = "Server", .value = token };
-                @memcpy(headers[1..], res.headers);
                 var buf: [16 * 1024]u8 = undefined;
                 var body = try req.http.respondStreaming(&buf, .{
-                    .content_length = res.length,
-                    .respond_options = .{ .status = res.status, .extra_headers = headers },
+                    .content_length = found.length,
+                    .respond_options = .{
+                        .status = found.status,
+                        .extra_headers = try response.headers(req.arena, res),
+                    },
                 });
                 // HEAD and 304 declare a length but send nothing.
-                if (res.body == .none) {
-                    try req.http.server.out.flush();
-                } else {
-                    try res.write(backend.io, &body.writer);
-                    try body.end();
-                }
-                return @backingInt(res.status);
+                if (found.body == .none) return req.http.server.out.flush();
+                try found.write(req.backend.io, &body.writer);
+                try body.end();
             }
 
             fn upgrade(
@@ -548,18 +530,11 @@ pub fn Backend(comptime H: type) type {
                 }
             }
 
-            fn respond(req: *Request, res: *Pipeline.Conn, body: []const u8) !void {
-                try req.http.respond(body, .{
-                    .status = response.status(res.status),
-                    .extra_headers = try response.headers(req.arena, res),
-                });
-            }
-
             fn respondStreaming(req: *Request, res: *Pipeline.Conn) !std.http.BodyWriter {
                 const size = req.backend.config.server.response.buffer_size orelse 16 * 1024;
                 return req.http.respondStreaming(try req.arena.alloc(u8, size), .{
                     .respond_options = .{
-                        .status = response.status(res.status),
+                        .status = Pipeline.web.status(res.status),
                         .extra_headers = try response.headers(req.arena, res),
                     },
                 });
@@ -1275,9 +1250,5 @@ const response = struct {
         try body.writer.writeAll(data);
         try body.writer.flush();
         try body.flush();
-    }
-
-    fn status(code: u16) std.http.Status {
-        return @fromBackingInt(@intCast(@as(u10, @intCast(code))));
     }
 };

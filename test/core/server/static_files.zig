@@ -12,7 +12,7 @@ const expect = std.testing.expect;
 const expectEqual = std.testing.expectEqual;
 const expectEqualStrings = std.testing.expectEqualStrings;
 
-const backends = [_]Backend{ .httpz, .std };
+const backends = @import("../backends.zig").tcp;
 const content = "body { color: red; }\n";
 
 test "static: GET sends validators and cache headers" {
@@ -119,7 +119,7 @@ test "static: refuses traversal and dotfiles" {
 }
 
 test "static: other methods get 405 with Allow" {
-    try runOn(.std, struct {
+    try runOn(.default, struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const res = try h.fetch(arena, .{ .method = .DELETE, .path = "/assets/site.css" });
             try expectEqual(@as(u16, 405), res.status);
@@ -206,7 +206,7 @@ fn runOn(comptime backend: Backend, comptime body: *const fn (*Harness, Allocato
     defer allocator.free(staticdir);
 
     run(backend, staticdir, body) catch |err| {
-        std.debug.print("backend={s} failed: {s}\n", .{ backend.name(), @errorName(err) });
+        std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
         return err;
     };
 }

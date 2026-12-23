@@ -253,7 +253,7 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
 
 fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers, socket: zx.websocket.Socket) void {
     ext.ws.upgrade();
-    const upgrade_data = ctx.conn.upgradeData();
+    const upgrade_data = ctx.conn.upgrade_data;
     const allocator = ctx.allocator;
 
     if (handlers.socket_open) |open_fn| {

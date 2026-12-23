@@ -14,6 +14,7 @@ const auth = @import("routes/auth/routes.zig");
 pub const auth_app = @import("routes/auth/app.zig");
 pub const mcp_oauth = @import("routes/mcp_oauth.zig");
 const proxy = @import("routes/proxy.zig");
+pub const pipeline = @import("routes/pipeline.zig");
 
 pub const routes = [_]zx.App.Route{
     .{ .path = "/", .route = @import("routes/root.zig") },
@@ -47,6 +48,12 @@ pub const routes = [_]zx.App.Route{
     .{ .path = "/proxy/fail", .route = proxy.fail, .proxy = proxy.fail },
     .{ .path = "/proxy/items/:id", .route = proxy.item, .proxy = proxy.item },
     .{ .path = "/proxy/items/:id/detail", .route = proxy.item_detail },
+    .{ .path = "/pipeline/cached", .page = pipeline.cached },
+    .{ .path = "/pipeline/broken", .page = pipeline.broken },
+    .{ .path = "/pipeline/missing", .page = pipeline.missing },
+    .{ .path = "/pipeline/referrer", .route = pipeline.referrer },
+    .{ .path = "/pipeline/data", .route = pipeline.data },
+    .{ .path = "/assets/routed/*", .route = pipeline.routed },
     .{ .path = "/events", .page = pages.events },
     .{ .path = "/events/other", .page = pages.events },
     .{ .path = "/actions", .page = pages.actions },
@@ -84,6 +91,12 @@ pub const RoutePaths = enum {
     @"/proxy/fail",
     @"/proxy/items/:id",
     @"/proxy/items/:id/detail",
+    @"/pipeline/cached",
+    @"/pipeline/broken",
+    @"/pipeline/missing",
+    @"/pipeline/referrer",
+    @"/pipeline/data",
+    @"/assets/routed/*",
     @"/events",
     @"/events/other",
     @"/actions",

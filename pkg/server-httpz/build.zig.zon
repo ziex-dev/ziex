@@ -1,0 +1,14 @@
+.{
+    .name = .server_httpz,
+    .version = "0.1.0",
+    .fingerprint = 0xe7abbf0befb91944,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .httpz = .{
+            .url = "git+https://github.com/ziex-dev/httpz.git#e8272bfd5727aade0dcee3e2aba6c50f57c374b6",
+            .hash = "httpz-0.0.0-PNVzrNAXCQDHb-rRH2jq07A3Ekv3GS6XOTkiqZJtKeqv",
+            .lazy = true,
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "README.md", "LICENSE" },
+}

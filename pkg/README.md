@@ -7,6 +7,8 @@ Subpackages that are published separately or consumed by the root Ziex project.
 | `ziex` | NPM/JavaScript | Ziex JavaScript bindings for browser, Cloudflare, Vercel, WASI, and more |
 | `@ziex` | NPM/JavaScript | @ziex org on NPM for CLI-related packages |
 | `adapters` | Zig | Adapters for Ziex (zx.db (SQLite), zx.kv (FS)) |
+| `server-httpz` | Zig | httpz as the server backend, instead of the default std one |
+| `server-dusty` | Zig | dusty as the server backend, optionally on the zio event loop |
 | `create-ziex` | NPM/JavaScript | `npm init ziex` or `bun create ziex` |
 | `playground` | Zig | Interactive Zig development environment |
 | `plugin-bun` | NPM/JavaScript | Bun plugin for the Zig build system |

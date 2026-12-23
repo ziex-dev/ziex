@@ -18,7 +18,7 @@ const handlers = zx.server.handlers;
 const events = app.pages.events;
 const actions = app.pages.actions;
 
-const backends = [_]Backend{ .httpz, .std, .wasm };
+const backends = @import("../backends.zig").all;
 
 // ----- Events ----- //
 
@@ -467,7 +467,7 @@ test "action > stale progressive post is a conflict" {
 fn forEachBackend(comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
     inline for (backends) |backend| {
         runOn(backend, body) catch |err| {
-            std.debug.print("backend={s} failed: {s}\n", .{ backend.name(), @errorName(err) });
+            std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
             return err;
         };
     }

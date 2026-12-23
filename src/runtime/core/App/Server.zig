@@ -4,7 +4,6 @@ const std = @import("std");
 
 pub const Std = @import("Server/Std.zig");
 pub const Wasm = @import("Server/Wasm.zig");
-pub const Httpz = @import("Server/Httpz.zig");
 
 pub const Pipeline = @import("Server/Pipeline.zig");
 pub const Static = Pipeline.Static;

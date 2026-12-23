@@ -2,7 +2,6 @@ pub const app_base_path: ?[]const u8 = null;
 pub const server_port: ?u16 = null;
 pub const server_address: ?[]const u8 = null;
 pub const cli_command: []const u8 = "--";
-pub const enable_httpz: bool = false;
 pub const omit_prerendered: bool = false;
 pub const server_wasi_stdio: bool = false;
 pub const feat_sqlite_server: bool = false;
