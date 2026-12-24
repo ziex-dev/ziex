@@ -78,7 +78,13 @@ pub fn zlsView(allocator: std.mem.Allocator, tree: *const lang.Parse) ![]u8 {
 // the closing brace; a half-typed one may not.
 fn openTuple(tuple: []u8, tree: *const lang.Parse, element: *const lang.Parse.Element) bool {
     const name = tree.text(element.name);
-    if (isComponent(name)) return showName(tuple[0 .. tuple.len - 1], element.name.start - element.span.start, name, '{');
+    if (isComponent(name)) {
+        const at = element.name.start - element.span.start;
+        if (showName(tuple[0 .. tuple.len - 1], at, name, '{')) return true;
+        // Enough to complete it.
+        @memcpy(tuple[at..][0..name.len], name);
+        return false;
+    }
     if (tuple.len < 4 or tuple[1] != ' ') return false;
     tuple[0..2].* = ".{".*;
     return true;

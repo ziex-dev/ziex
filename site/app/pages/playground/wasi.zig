@@ -20,6 +20,8 @@ pub const Node = struct {
     kind: Kind,
     data: std.ArrayList(u8) = .empty,
     children: std.array_hash_map.String(*Node) = .empty,
+    /// Where `..` leads from a preopened dir, if out of it.
+    parent: ?*Node = null,
 
     pub const Kind = enum { file, dir };
 
@@ -83,7 +85,7 @@ fn nextIno() u64 {
     return ino_counter;
 }
 
-/// Unpacks the files of a `.tar.gz` into `root`.
+/// Unpacks the files of a `.tar.gz` into `root`. `Node` has no symlinks.
 pub fn untarGz(root: *Node, tgz: []const u8) !void {
     var in: std.Io.Reader = .fixed(tgz);
     const window = try gpa.alloc(u8, std.compress.flate.max_window_len);
@@ -96,6 +98,7 @@ pub fn untarGz(root: *Node, tgz: []const u8) !void {
     var content: std.ArrayList(u8) = .empty;
     defer content.deinit(gpa);
     while (try it.next()) |entry| {
+        if (entry.kind == .sym_link) return error.SymLink;
         if (entry.kind != .file) continue;
         content.clearRetainingCapacity();
         const size: usize = @intCast(entry.size);
@@ -175,7 +178,7 @@ pub const Process = struct {
     }
 };
 
-/// The process whose guest is running; host functions act on it.
+/// The process whose guest is running; host functions act on it. A guest's host function may run another.
 var current: ?*Process = null;
 
 pub const RunError = error{ InvalidWasm, MissingImport, InstantiateFailed, NoStart } || js.Error || std.mem.Allocator.Error;
@@ -192,8 +195,9 @@ pub fn run(p: *Process, module: js.Value, extra: Extra) RunError!bool {
     const exports = try instantiate(p, module, extra);
     defer exports.deinit();
 
+    const outer = current;
     current = p;
-    defer current = null;
+    defer current = outer;
     refreshView(p);
     if (exports.get(?js.Object, "__wasm_call_ctors") catch null) |ctors| {
         defer ctors.deinit();
@@ -584,7 +588,8 @@ fn dirNode(p: *Process, fd: u32) ?*Node {
 
 const Resolved = struct { parent: *Node, name: []const u8, node: ?*Node };
 
-/// Resolves `path` under `base`. `..` can't leave `base` (WASI capability rules).
+/// Resolves `path` under `base`. `..` can't leave `base` (WASI capability rules), except to
+/// its `parent`.
 const ResolveError = error{ NoEnt, NotDir, NotCapable, Inval };
 
 fn errnoOf(e: ResolveError) Errno {
@@ -609,8 +614,7 @@ fn resolve(base: *Node, path: []const u8) ResolveError!Resolved {
             continue;
         }
         if (std.mem.eql(u8, seg, "..")) {
-            if (depth == 0) return error.NotCapable;
-            depth -= 1;
+            if (depth > 0) depth -= 1 else stack[0] = stack[0].parent orelse return error.NotCapable;
             if (is_last) last = ".";
             continue;
         }
@@ -647,7 +651,7 @@ fn writeFilestat(p: *Process, ptr: u32, node: ?*Node, filetype: Filetype) void {
         std.mem.writeInt(u64, b[48..56], n.mtime, .little);
         std.mem.writeInt(u64, b[56..64], n.mtime, .little);
     }
-    b[16] = @intFromEnum(filetype);
+    b[16] = @backingInt(filetype);
     writeMem(p, ptr, &b);
 }
 
@@ -664,7 +668,7 @@ fn proc() *Process {
 }
 
 fn ret(e: Errno) u32 {
-    return @intFromEnum(e);
+    return @backingInt(e);
 }
 
 fn sizesGet(list: []const []const u8, count_ptr: u32, size_ptr: u32) u32 {
@@ -729,7 +733,7 @@ const host = struct {
         if (fd >= p.fds.items.len) return ret(.badf);
         const f = p.fds.items[fd] orelse return ret(.badf);
         var b: [24]u8 = @splat(0);
-        b[0] = @intFromEnum(switch (f) {
+        b[0] = @backingInt(switch (f) {
             .stdin, .out => Filetype.character_device,
             .node => |n| nodeType(n.node),
         });
@@ -765,7 +769,7 @@ const host = struct {
         return 0;
     }
     pub fn fd_pread(fd: u32, iovs: u32, n_iovs: u32, offset: u64, out: u32) callconv(.c) u32 {
-        const n = fileNode(fd) orelse return ret(.badf);
+        const n = fileNode(fd) orelse return ret(notSeekable(fd));
         var pos = offset;
         const e = readInto(proc(), n, iovs, n_iovs, &pos);
         if (e != .success) return ret(e);
@@ -793,8 +797,7 @@ const host = struct {
     }
     pub fn fd_pwrite(fd: u32, iovs: u32, n_iovs: u32, offset: u64, out: u32) callconv(.c) u32 {
         const p = proc();
-        if (fd < p.fds.items.len) if (p.fds.items[fd]) |f| if (f != .node) return ret(.spipe);
-        const n = fileNode(fd) orelse return ret(.badf);
+        const n = fileNode(fd) orelse return ret(notSeekable(fd));
         var pos = offset;
         const e = writeFrom(p, n, iovs, n_iovs, &pos);
         if (e != .success) return ret(e);
@@ -845,7 +848,7 @@ const host = struct {
             std.mem.writeInt(u64, head[0..8], i + 1, .little);
             std.mem.writeInt(u64, head[8..16], values[i].ino, .little);
             std.mem.writeInt(u32, head[16..20], @intCast(keys[i].len), .little);
-            head[20] = @intFromEnum(nodeType(values[i]));
+            head[20] = @backingInt(nodeType(values[i]));
             bytes.appendSlice(gpa, &head) catch return ret(.io);
             bytes.appendSlice(gpa, keys[i]) catch return ret(.io);
         }
@@ -1086,6 +1089,13 @@ const host = struct {
     }
 };
 
+fn notSeekable(fd: u32) Errno {
+    const p = proc();
+    if (fd >= p.fds.items.len) return .badf;
+    const f = p.fds.items[fd] orelse return .badf;
+    return if (f == .node) .badf else .spipe;
+}
+
 fn fileNode(fd: u32) ?*Node {
     const p = proc();
     if (fd >= p.fds.items.len) return null;
@@ -1150,6 +1160,11 @@ pub fn readGuest(a: std.mem.Allocator, ptr: u32, len: u32) ![]u8 {
     const buf = try a.alloc(u8, len);
     readMem(p, ptr, buf);
     return buf;
+}
+
+/// Copies `bytes` to `ptr` in the running process.
+pub fn writeGuest(ptr: u32, bytes: []const u8) void {
+    if (current) |p| writeMem(p, ptr, bytes);
 }
 
 // Only the worker wasm hosts guests; the page and server just see the types.

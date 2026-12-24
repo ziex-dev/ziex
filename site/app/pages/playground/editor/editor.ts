@@ -1,4 +1,4 @@
-import { Compartment, EditorState, Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, Prec, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, lineNumbers, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { autocompletion } from "@codemirror/autocomplete";
@@ -42,6 +42,8 @@ type Editor = {
     focus(): void;
     /** Shows `text`, the Zig transpiled from `name`, read-only in `parent`, with the same LSP. */
     showZig(parent: HTMLElement, name: string, text: string): void;
+    /** Marks a piece of the transpiled Zig (0-based; empty for none) and scrolls to it. */
+    linkZig(line: number, start: number, end: number): void;
     hideZig(): void;
 };
 
@@ -84,6 +86,7 @@ function mount(parent: HTMLElement, hooks: Hooks): Editor {
             if (!state || state.doc.toString() !== text) state = stateFor(name, text, readonly);
             active = name;
             view.setState(state);
+            reportCursor(state, hooks);
         },
         goto(line, col) {
             const doc = view.state.doc;
@@ -111,7 +114,7 @@ function mount(parent: HTMLElement, hooks: Hooks): Editor {
         focus() {
             view.focus();
         },
-        showZig(host, name, text) {
+        showZig(host, name, code) {
             // Next to its source, so relative imports resolve; a name no project file uses.
             const uri = `file:///${name.replace(/\.zx$/, "")}.transpiled.zig`;
             if (zig && (zig.uri !== uri || zig.view.dom.parentNode !== host)) {
@@ -127,18 +130,53 @@ function mount(parent: HTMLElement, hooks: Hooks): Editor {
                     ...navigation(hooks),
                     client.plugin(uri, "zig"),
                     semanticTokens,
+                    linkedRange,
                 ];
-                zig = { uri, view: new EditorView({ parent: host, state: EditorState.create({ doc: text, extensions }) }) };
-                return;
+                zig = { uri, view: new EditorView({ parent: host, state: EditorState.create({ doc: code, extensions }) }) };
+            } else {
+                const doc = zig.view.state.doc;
+                if (doc.toString() !== code) zig.view.dispatch({ changes: { from: 0, to: doc.length, insert: code } });
             }
-            const doc = zig.view.state.doc;
-            if (doc.toString() !== text) zig.view.dispatch({ changes: { from: 0, to: doc.length, insert: text } });
+        },
+        linkZig(line, start, end) {
+            if (!zig || line >= zig.view.state.doc.lines) return;
+            const target = zig.view.state.doc.line(line + 1);
+            reveal(zig.view, end > start ? { from: target.from + start, to: Math.min(target.from + end, target.to) } : null);
         },
         hideZig() {
             zig?.view.destroy();
             zig = null;
         },
     };
+}
+
+const setLinked = StateEffect.define<{ from: number; to: number } | null>();
+
+/** Marks the Zig that the source cursor is on. */
+const linkedRange = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(marks, tr) {
+        marks = marks.map(tr.changes);
+        for (const e of tr.effects) {
+            if (!e.is(setLinked)) continue;
+            marks = e.value && e.value.to > e.value.from
+                ? Decoration.set(Decoration.mark({ class: "pg-linked" }).range(e.value.from, e.value.to))
+                : Decoration.none;
+        }
+        return marks;
+    },
+    provide: (field) => EditorView.decorations.from(field),
+});
+
+/** Marks `range` and moves the active line there; centers it only when it's out of view. */
+function reveal(view: EditorView, range: { from: number; to: number } | null) {
+    const effects: StateEffect<unknown>[] = [setLinked.of(range)];
+    if (!range) return view.dispatch({ effects });
+    const block = view.lineBlockAt(range.from);
+    const { scrollTop, clientHeight } = view.scrollDOM;
+    const visible = block.top >= scrollTop && block.bottom <= scrollTop + clientHeight;
+    effects.push(EditorView.scrollIntoView(range.from, { y: visible ? "nearest" : "center" }));
+    view.dispatch({ selection: { anchor: range.from }, effects });
 }
 
 /** F12 and Cmd/Ctrl+click jump to the definition. */
@@ -159,6 +197,12 @@ function navigation(hooks: Hooks): Extension[] {
     ];
 }
 
+function reportCursor(state: EditorState, hooks: Hooks) {
+    const head = state.selection.main.head;
+    const line = state.doc.lineAt(head);
+    hooks.cursor(line.number, head - line.from + 1);
+}
+
 function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: () => string): Extension[] {
     const extensions: Extension[] = [
         basicSetup,
@@ -175,11 +219,7 @@ function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: ()
         EditorView.updateListener.of((update) => {
             if (active() !== name) return;
             if (update.docChanged) hooks.change(name, update.state.doc.toString());
-            if (update.docChanged || update.selectionSet) {
-                const head = update.state.selection.main.head;
-                const line = update.state.doc.lineAt(head);
-                hooks.cursor(line.number, head - line.from + 1);
-            }
+            if (update.docChanged || update.selectionSet) reportCursor(update.state, hooks);
         }),
     ];
     // Lezer gives instant highlighting; semantic tokens from the zx server refine it.

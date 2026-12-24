@@ -703,13 +703,15 @@ pub fn @"textDocument/completion"(
     const offset = doc.offsetAt(params.position, handler.offset_encoding) orelse return null;
     var r = handler.propsResolver(arena, uri, doc);
     if (html_complete.complete(arena, &doc.tree, offset, if (r) |*x| x else null) catch null) |result| return result;
-    if (doc.tree.codeAt(offset) == null) return null;
+    if (!doc.isZig(offset)) return null;
 
-    const view = doc.asMdzx(handler.offset_encoding) orelse return handler.request(arena, "textDocument/completion", params);
+    const view = doc.asMdzx(handler.offset_encoding);
     var p = params;
-    p.position = view.toViewPosition(params.position) orelse return null;
+    if (view) |v| p.position = v.toViewPosition(params.position) orelse return null;
     var result = handler.request(arena, "textDocument/completion", p);
-    mdzx.mapCompletion(&view, uri, &result);
+    if (view) |v| mdzx.mapCompletion(&v, uri, &result);
+    // The name of a component.
+    if (doc.tree.codeAt(offset) == null) return html_complete.onlyTags(arena, result) catch null;
     return result;
 }
 

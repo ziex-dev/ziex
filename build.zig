@@ -314,7 +314,7 @@ pub fn build(b: *std.Build) !void {
 /// target so it can execute during the build; it never enters the runtime
 /// module graph.
 pub fn addTranslateZx(b: *std.Build, opts: TranslatedZx.Options) *TranslatedZx {
-    const zx_host_dep = b.dependencyFromBuildZig(@This(), .{});
+    const zx_host_dep = b.dependencyFromBuildZig(@This(), .{ .lsp = false });
     return TranslatedZx.create(b, zx_host_dep.artifact("zx"), opts);
 }
 

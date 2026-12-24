@@ -5,12 +5,15 @@ const wasi = @import("wasi.zig");
 const tpl = @import("templates.zig");
 const assets = @import("assets.zig");
 const compile = @import("compile.zig");
+const host = @import("build/host.zig");
+const modules = @import("build/modules.zig");
 const versions = @import("playground_assets");
 
 const gpa = zx.allocator;
 
 pub const File = tpl.File;
 pub const Built = compile.Built;
+pub const Modules = modules.Modules;
 
 pub const Request = struct {
     path: []const u8 = "/",
@@ -49,6 +52,7 @@ pub fn loadSaved(a: std.mem.Allocator, files: []const File, project: []const u8)
 /// Returns the client wasm (the server's stays here).
 pub fn build(a: std.mem.Allocator, files: []const File, project: []const u8) !Built {
     const built = try compile.build(a, files);
+    keepModules(a, project) catch {};
     if (!built.ok) return built;
     const key = tpl.hash(files);
     activate(key, built.ssr) catch |err| return .{
@@ -98,6 +102,38 @@ pub fn serve(a: std.mem.Allocator, project: []const u8, req: Request) !Served {
     };
 }
 
+/// What the files of `project` can `@import` by name, as of its last build.
+pub fn importable(a: std.mem.Allocator, project: []const u8) !Modules {
+    const json = if (kept) |k| if (std.mem.eql(u8, k.project, project)) k.json else null else null;
+    const text = json orelse blk: {
+        if (!validProject(project)) return .{};
+        break :blk read(a, try buildDir(a, project), modules_file) orelse return .{};
+    };
+    return std.json.parseFromSliceLeaky(Modules, a, text, .{ .ignore_unknown_fields = true, .allocate = .alloc_always });
+}
+
+// The last build's modules, which are saved with it when the project is.
+var kept: ?struct { project: []const u8, json: []const u8 } = null;
+
+fn keepModules(a: std.mem.Allocator, project: []const u8) !void {
+    var now = modules.last;
+    if (now.app == null or now.build == null) {
+        const before = importable(a, project) catch Modules{};
+        now.app = now.app orelse before.app;
+        now.build = now.build orelse before.build;
+        now.sources = try std.mem.concat(a, modules.Source, &.{ before.sources, now.sources });
+    }
+    const json = try std.json.Stringify.valueAlloc(gpa, now, .{});
+    errdefer gpa.free(json);
+    const owner = try gpa.dupe(u8, project);
+    if (kept) |k| {
+        gpa.free(k.project);
+        gpa.free(k.json);
+    }
+    kept = .{ .project = owner, .json = json };
+    if (validProject(project)) try writeFile(try std.mem.concat(a, u8, &.{ try buildDir(a, project), "/", modules_file }), json);
+}
+
 /// Downloads the compilers now, so the first Run doesn't wait for them.
 pub fn warm() void {
     assets.loadAll() catch {};
@@ -105,7 +141,7 @@ pub fn warm() void {
 
 /// Drops the compiler's cache and every saved build. Apps keep their data.
 pub fn clearCache(a: std.mem.Allocator) void {
-    compile.clearCache();
+    host.clearCache();
     const cwd = std.Io.Dir.cwd();
     var projects = cwd.openDir(io(), projects_dir, .{ .iterate = true }) catch return;
     defer projects.close(io());
@@ -157,7 +193,8 @@ fn dataPath(a: std.mem.Allocator, project: []const u8) ![]const u8 {
 const io = zx.io.Web.io;
 const projects_dir = "playground/projects";
 const key_file = "build.key";
-const build_files = [_][]const u8{ key_file, "ziex_ssr.wasm", "ziex_client.wasm" };
+const modules_file = "modules.json";
+const build_files = [_][]const u8{ key_file, modules_file, "ziex_ssr.wasm", "ziex_client.wasm" };
 
 // Best effort. The stamp goes last, so a half-written build never matches.
 fn save(a: std.mem.Allocator, project: []const u8, key: u64, ssr: []const u8, client: []const u8) void {

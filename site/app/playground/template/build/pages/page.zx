@@ -1,0 +1,25 @@
+pub fn Page(ctx: zx.Page) zx.Component {
+    return (
+        <main @allocator={ctx.arena}>
+            <h1>Build options</h1>
+            <p>Version {config.version}, from build.zig.zon</p>
+            <Counter @client />
+        </main>
+    );
+}
+
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    return (
+        <button @{allocator} onclick={hooks.bind(increment, .{count})}>
+            Count: {count}
+        </button>
+    );
+}
+
+fn increment(_: *zx.client.Event, count: *zx.State(i32)) void {
+    count.set(count.get() + config.step);
+}
+
+const zx = @import("zx");
+const config = @import("config");

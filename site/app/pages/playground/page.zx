@@ -733,7 +733,7 @@ const Model = struct {
     panel_height: u32 = 200,
     /// The preview shows the open file's transpiled Zig (with `settings.show_zig`).
     zig_view: bool = false,
-    /// Transpiled Zig of the active file (or why there's none), owned by `gpa`.
+    /// Transpiled Zig of the active file with its source map (or why there's none), owned by `gpa`.
     zig: []const u8 = "",
     zig_state: enum { message, code, failed } = .message,
     /// The `.zx` file `zig` came from.
@@ -814,6 +814,7 @@ fn setFiles(files: []const File, template: []const u8) void {
     resetHistory();
     refresh();
     showActive();
+    loadModules();
 }
 
 /// The first `.zx` page, so the editor opens on something worth editing.
@@ -1877,6 +1878,8 @@ fn save() void {
 
 /// The mounted editor (`{ open, setText, close, focus }`), once editor.js has loaded.
 var editor_api: ?js.Object = null;
+// Where the editor's cursor is, from 0.
+var cursor: struct { line: usize = 0, col: usize = 0 } = .{};
 
 fn mountEditor() void {
     const pe = js.global.get(?js.Object, "PlaygroundEditor") catch null;
@@ -1983,6 +1986,7 @@ fn onEditorChange(args: []const js.Value) void {
     const name = args[0].string(gpa) catch return;
     defer gpa.free(name);
     const text = args[1].string(gpa) catch return;
+    zig_stale = true;
     for (model.files.items) |*f| if (std.mem.eql(u8, f.name, name)) {
         gpa.free(f.content);
         f.content = text;
@@ -1997,6 +2001,8 @@ fn onEditorCursor(args: []const js.Value) void {
     if (args.len < 2) return;
     const line = args[0].float() catch return;
     const col = args[1].float() catch return;
+    cursor = .{ .line = @intFromFloat(@max(line - 1, 0)), .col = @intFromFloat(@max(col - 1, 0)) };
+    linkZig();
     var buf: [48]u8 = undefined;
     const doc = web.document();
     defer doc.deinit();
@@ -2081,6 +2087,8 @@ fn onAddFile(_: *zx.client.Event) void {
 /// What a new file starts with, by its name (`page.zx` is a page, `route.zig` a handler...).
 fn starterFor(name: []const u8) []const u8 {
     const base = if (std.mem.findScalarLast(u8, name, '/')) |i| name[i + 1 ..] else name;
+    if (std.mem.eql(u8, name, "build.zig")) return tpl.default_build.content;
+    if (std.mem.eql(u8, name, "build.zig.zon")) return tpl.default_zon.content;
     if (std.mem.eql(u8, base, "page.zx")) return starter_page;
     if (std.mem.eql(u8, base, "layout.zx")) return starter_layout;
     if (std.mem.eql(u8, base, "route.zig")) return starter_route;
@@ -2425,6 +2433,8 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
 
     ziggyReact(.building, "");
     const t0 = nowMs();
+    // Also after a failure, which can be from code still being typed.
+    defer loadModules();
     const built = engine.build(gpa, files, project) catch |err| {
         ziggyReact(.failure, "");
         return workerError(w, err);
@@ -2457,6 +2467,21 @@ fn install(client: []const u8, key: u64) !void {
         gpa.free(l.glue);
     }
     loaded = .{ .key = key, .client_url = client_url, .glue = glue };
+}
+
+/// Tells the language server what the project can `@import`, once the page is idle.
+fn loadModules() void {
+    _ = web.window().setTimeout(js.Callback.fromFn(onLoadModules, .{ .once = true }), 0, .{});
+}
+
+fn onLoadModules(_: []const js.Value) void {
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const project = arena.dupe(u8, projectId()) catch return;
+    const found = engine.importable(arena, project) catch return;
+    // Another project may have been opened meanwhile, with a call of its own.
+    if (std.mem.eql(u8, project, projectId())) tools.setModules(arena, found) catch {};
 }
 
 /// The OPFS id builds and app data are kept under; empty when nothing persists.
@@ -2630,8 +2655,8 @@ fn previewDocument(path: []const u8, html: []const u8) ![]const u8 {
     return std.mem.concat(gpa, u8, &.{ with_wasm[0..at], head_extra, with_wasm[at..] });
 }
 
-// The wasm preload href in the stub manifest (`template/stubs`), swapped for the blob URL.
-const client_wasm_path = "/assets/_/app.pg.wasm";
+// The wasm preload href the build puts in the page, swapped for the blob URL.
+const client_wasm_path = tpl.client_url;
 
 fn blobUrl(bytes: []const u8) ![]u8 {
     const parts = [_]js.Bytes{js.bytes(bytes)};
@@ -2785,6 +2810,9 @@ fn zigVisible() bool {
 var zig_timer: ?std.Io.Future(void) = null;
 // Bumped per request, so a slow reply never replaces a newer one.
 var zig_generation: u32 = 0;
+var zig_map: ?sourcemap.Map = null;
+// Edited since the last transpile started, so the map is behind the source.
+var zig_stale = false;
 
 fn transpileSoon(delay_ms: u32) void {
     if (!model.ready or !zigVisible()) return;
@@ -2810,6 +2838,8 @@ fn transpileActive() void {
         return setZig(gpa.print("{s} is not a .zx file. Open one to see the Zig it becomes.", .{f.name}) catch return, .message, "");
     }
     const source = gpa.dupe(u8, f.name) catch return;
+    dropZigMap();
+    zig_stale = false;
     const result = tools.transpile(gpa, f.name, f.content);
     if (generation != zig_generation) {
         if (result) |r| gpa.free(r.text) else |_| {}
@@ -2820,12 +2850,24 @@ fn transpileActive() void {
         gpa.free(source);
         return setZig(gpa.print("Transpile unavailable ({t})", .{err}) catch return, .failed, "");
     };
-    setZig(out.text, if (out.ok) .code else .failed, source);
+    if (!out.ok) return setZig(out.text, .failed, source);
+    defer gpa.free(out.text);
+    const code = gpa.dupe(u8, sourcemap.stripMap(out.text)) catch return gpa.free(source);
+    const map = sourcemap.Map.parseEmbed(gpa, out.text) catch null;
+    setZig(code, .code, source);
+    zig_map = map;
+    linkZig();
+}
+
+fn dropZigMap() void {
+    if (zig_map) |*map| map.deinit();
+    zig_map = null;
 }
 
 fn setZig(text: []const u8, state: @FieldType(Model, "zig_state"), source: []const u8) void {
     if (model.zig.len > 0) gpa.free(model.zig);
     if (model.zig_source.len > 0) gpa.free(model.zig_source);
+    dropZigMap();
     model.zig = text;
     model.zig_state = state;
     model.zig_source = source;
@@ -2841,6 +2883,20 @@ fn showZig() void {
     const el = doc.getElementById("pg-zig") orelse return api.call(void, "hideZig", .{}) catch {};
     defer el.deinit();
     api.call(void, "showZig", .{ el, model.zig_source, model.zig }) catch el.setTextContent(model.zig);
+    linkZig();
+}
+
+/// Marks the Zig that the node under the editor's cursor became, scrolled into view.
+fn linkZig() void {
+    const api = editor_api orelse return;
+    const map = zig_map orelse return;
+    if (zig_stale or !zigVisible()) return;
+    const f = model.list()[model.active];
+    if (!std.mem.eql(u8, f.name, model.zig_source)) return;
+    if (sourcemap.generatedRange(map, f.content, model.zig, cursor.line, cursor.col)) |r|
+        api.call(void, "linkZig", .{ r.line, r.start, r.end }) catch {}
+    else
+        api.call(void, "linkZig", .{ 0, 0, 0 }) catch {};
 }
 
 fn onClearLog(e: *zx.client.Event) void {
@@ -3091,6 +3147,7 @@ const js = zx.client.js;
 const icons = @import("../components/icons.zx");
 const studio = @import("../components/studio/studio.zig");
 const ansi = @import("ansi.zig");
+const sourcemap = @import("editor/sourcemap.zig");
 
 const assets = @import("playground_assets");
 const asset = @import("../asset.zig");

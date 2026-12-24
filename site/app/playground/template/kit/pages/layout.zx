@@ -1,0 +1,15 @@
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    return (
+        <html @allocator={layout.arena} lang="en-US">
+            <head>
+                <meta charset="UTF-8" />
+                <title>Kit</title>
+                <kit.Styles theme={kit.Theme.slate.css()} />
+            </head>
+            <body>{children}</body>
+        </html>
+    );
+}
+
+const zx = @import("zx");
+const kit = @import("kit");

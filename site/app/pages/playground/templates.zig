@@ -32,6 +32,16 @@ pub fn hash(items: []const File) u64 {
 /// The app's `main`, which every build gets and no tab shows.
 pub const app_main: File = .{ .name = "app/main.zig", .content = @embedFile("../../playground/template/app/main.zig") };
 
+pub const default_build: File = .{ .name = "build.zig", .content = @embedFile("../../playground/template/app/build.zig") };
+pub const default_zon: File = .{ .name = "build.zig.zon", .content = @embedFile("../../playground/template/build/build.zig.zon") };
+
+/// What a build adds when the project doesn't have it.
+pub const defaults = [_]File{ app_main, default_build, default_zon };
+
+/// Where the preview finds ziex's JS and the client wasm.
+pub const runtime_url = "/assets/playground/init.js";
+pub const client_url = "/assets/_/app.pg.wasm";
+
 /// The template the page opens with (also rendered on the server).
 pub const default_id = "app";
 pub const default_files = [_]File{
@@ -61,6 +71,18 @@ pub fn all(a: std.mem.Allocator) ![]const Template {
     try list.append(a, try example(a, "kv", "KV", &.{
         .{ .name = "page.zx", .content = @embedFile("../../playground/template/kv/pages/page.zx") },
     }));
+    try list.append(a, .{ .id = "build", .label = "Build", .files = &.{
+        .{ .name = "app/pages/layout.zx", .content = @embedFile("../../playground/template/build/pages/layout.zx") },
+        .{ .name = "app/pages/page.zx", .content = @embedFile("../../playground/template/build/pages/page.zx") },
+        .{ .name = "build.zig", .content = @embedFile("../../playground/template/build/build.zig") },
+        .{ .name = "build.zig.zon", .content = @embedFile("../../playground/template/build/build.zig.zon") },
+    } });
+    try list.append(a, .{ .id = "kit", .label = "Kit", .files = &.{
+        .{ .name = "app/pages/layout.zx", .content = @embedFile("../../playground/template/kit/pages/layout.zx") },
+        .{ .name = "app/pages/page.zx", .content = @embedFile("../../playground/template/kit/pages/page.zx") },
+        .{ .name = "build.zig", .content = @embedFile("../../playground/template/kit/build.zig") },
+        .{ .name = "build.zig.zon", .content = @embedFile("../../playground/template/kit/build.zig.zon") },
+    } });
 
     // Feature examples without client rendering.
     const snippets = [_]struct { []const u8, []const u8, []const u8 }{
@@ -152,12 +174,5 @@ const app_layout = @embedFile("../../playground/template/app/pages/layout.zx");
 const app_page = @embedFile("../../playground/template/app/pages/page.zx");
 const app_about = @embedFile("../../playground/template/app/pages/about/page.zx");
 const app_api = @embedFile("../../playground/template/app/routes/api/route.zig");
-
-pub const stubs = [_]File{
-    .{ .name = "stubs/zx_info.zig", .content = @embedFile("../../playground/template/stubs/zx_info.zig") },
-    .{ .name = "stubs/app_opts.zig", .content = @embedFile("../../playground/template/stubs/app_opts.zig") },
-    .{ .name = "stubs/manifest.zon", .content = @embedFile("../../playground/template/stubs/manifest.zon") },
-    .{ .name = "stubs/build_injections.zon", .content = @embedFile("../../playground/template/stubs/build_injections.zon") },
-};
 
 const components_page = @embedFile("../../playground/template/simple/page.zx");

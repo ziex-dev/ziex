@@ -5,6 +5,8 @@ const std = @import("std");
 const zx = @import("zx");
 const wasi = @import("../wasi.zig");
 const assets = @import("../assets.zig");
+const Modules = @import("../build/modules.zig").Modules;
+const Module = @import("../build/modules.zig").Module;
 
 const Node = wasi.Node;
 const gpa = zx.allocator;
@@ -44,14 +46,14 @@ pub fn format(a: std.mem.Allocator, name: []const u8, content: []const u8) !Form
     return .{ .ok = true, .text = try a.dupe(u8, p.stdout()) };
 }
 
-/// The Zig `zx transpile` makes of one `.zx` file.
+/// The Zig `zx transpile` makes of one `.zx` file, its source map in trailing comments.
 pub fn transpile(a: std.mem.Allocator, name: []const u8, content: []const u8) !Formatted {
     try assets.loadTools();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const cwd = try Node.newDir(arena.allocator());
     try cwd.writePath(name, content);
-    var p = try wasi.Process.init(&.{ "zx", "transpile", name }, &.{.{ .name = ".", .dir = cwd }});
+    var p = try wasi.Process.init(&.{ "zx", "transpile", name, "--map", "inline" }, &.{.{ .name = ".", .dir = cwd }});
     defer p.deinit();
     const ran = try wasi.run(&p, assets.zx_module, .{});
     if (!ran or p.exit_code != 0) return .{ .ok = false, .text = try a.dupe(u8, orDefault(p.stderr(), "zx transpile failed")) };
@@ -70,14 +72,84 @@ pub fn lsp(a: std.mem.Allocator, message: []const u8) ![]const []const u8 {
         s.process.out[1].clearRetainingCapacity();
     }
     var out: std.ArrayList([]const u8) = .empty;
+    if (uriOf(message)) |uri| {
+        const in_build = std.mem.endsWith(u8, uri, "/build.zig");
+        if (configured and (in_build != for_build or modules_changed)) {
+            for_build = in_build;
+            try lspSend(a, s, try a.print(
+                \\{{"jsonrpc":"2.0","method":"workspace/didChangeConfiguration","params":{{"settings":{{"zls":{s}}}}}}}
+            , .{try zlsConfig(a)}), &out);
+            modules_changed = false;
+        }
+        for_build = in_build;
+    }
     try lspSend(a, s, message, &out);
     return out.items;
 }
 
+// What `@import` finds by name depends on the file: `kit` in build.zig is its build.zig.
+// ZLS takes one list, so it's told again when a message is about the other kind.
+var modules: Modules = .{};
+var modules_arena: std.heap.ArenaAllocator = .init(gpa);
+var module_files: ?*Node = null;
+var modules_changed = false;
+var for_build = false;
+// Whether ZLS has asked for its settings yet.
+var configured = false;
+
+/// The modules of the open project, for the language server.
+pub fn setModules(_: std.mem.Allocator, given: Modules) !void {
+    _ = modules_arena.reset(.free_all);
+    modules = .{};
+    module_files = null;
+    const arena = modules_arena.allocator();
+    const files = try Node.newDir(arena);
+    for (given.sources) |source| try files.writePath(source.name, source.content);
+    modules = .{ .app = try dupeList(arena, given.app), .build = try dupeList(arena, given.build) };
+    module_files = files;
+    modules_changed = true;
+    if (lsp_ready) try mountModules();
+}
+
+fn dupeList(arena: std.mem.Allocator, list: ?[]const Module) ![]const Module {
+    const from = list orelse return &.{};
+    const out = try arena.alloc(Module, from.len);
+    for (out, from) |*to, module| to.* = .{ .name = try arena.dupe(u8, module.name), .path = try serverPath(arena, module.path) };
+    return out;
+}
+
+// The project is at the server's root, the playground's ziex at `/zx`.
+fn serverPath(arena: std.mem.Allocator, path: []const u8) ![]const u8 {
+    if (std.mem.cutPrefix(u8, path, "../ziex-dev/ziex/")) |rest| return arena.print("/zx/{s}", .{rest});
+    if (std.mem.cutPrefix(u8, path, "../")) |rest| return arena.print("/packages/{s}", .{rest});
+    return arena.print("/{s}", .{path});
+}
+
+fn mountModules() !void {
+    lsp_root.children.clearRetainingCapacity();
+    try lsp_root.put("zx", assets.zx_dir);
+    try lsp_root.put("packages", assets.packages_dir);
+    const files = module_files orelse return;
+    for (files.children.keys(), files.children.values()) |name, node| try lsp_root.put(name, node);
+}
+
+fn uriOf(message: []const u8) ?[]const u8 {
+    const key = "\"uri\":\"";
+    const at = std.mem.find(u8, message, key) orelse return null;
+    const uri = message[at + key.len ..];
+    return uri[0 .. std.mem.findScalar(u8, uri, '"') orelse return null];
+}
+
 /// ZLS settings for the playground: `zx` resolves to the bundled sources (under /zx).
-const zls_config =
-    \\{"prefer_ast_check_as_child_process":false,"import_extensions":["zx"],"modules":[{"name":"zx","path":"/zx/src/root.zig"}]}
-;
+fn zlsConfig(a: std.mem.Allocator) ![]const u8 {
+    const own = [_]Module{ .{ .name = "zx", .path = "/zx/src/root.zig" }, .{ .name = "ziex", .path = "/zx/build.zig" } };
+    const project = (if (for_build) modules.build else modules.app) orelse &.{};
+    return std.json.Stringify.valueAlloc(a, .{
+        .prefer_ast_check_as_child_process = false,
+        .import_extensions = .{"zx"},
+        .modules = try std.mem.concat(a, Module, &.{ &own, project }),
+    }, .{});
+}
 
 /// Delivers `message`; the server's own `workspace/configuration` requests are
 /// answered here, everything else goes to `out`.
@@ -116,9 +188,12 @@ fn configurationReply(a: std.mem.Allocator, reply: []const u8) !?[]const u8 {
     try w.writer.writeAll("{\"jsonrpc\":\"2.0\",\"id\":");
     try std.json.Stringify.value(req.id, .{}, &w.writer);
     try w.writer.writeAll(",\"result\":[");
+    const config = try zlsConfig(a);
+    configured = true;
+    modules_changed = false;
     for (req.params.items, 0..) |_, i| {
         if (i > 0) try w.writer.writeByte(',');
-        try w.writer.writeAll(zls_config);
+        try w.writer.writeAll(config);
     }
     try w.writer.writeAll("]}");
     return w.written();
@@ -126,15 +201,17 @@ fn configurationReply(a: std.mem.Allocator, reply: []const u8) !?[]const u8 {
 
 var lsp_session: wasi.Session = undefined;
 var lsp_ready = false;
+var lsp_root: *Node = undefined;
 
 fn languageServer() !*wasi.Session {
     if (lsp_ready) return &lsp_session;
     try assets.loadTools();
     // `@import("zx")` resolves through ZIEX_MODULE_PATH; the std lib comes from /lib.
-    const root = try Node.newDir(gpa);
-    try root.put("zx", assets.zx_dir);
+    lsp_root = try Node.newDir(gpa);
+    try mountModules();
+    configured = false;
     try lsp_session.start(&.{"zx.wasm"}, &.{"ZIEX_MODULE_PATH=/zx/src/root.zig"}, &.{
-        .{ .name = ".", .dir = root },
+        .{ .name = ".", .dir = lsp_root },
         .{ .name = "/zx", .dir = assets.zx_dir },
         .{ .name = "/lib", .dir = assets.lib_dir },
         .{ .name = "/cache", .dir = try Node.newDir(gpa) },
@@ -149,7 +226,7 @@ fn languageServer() !*wasi.Session {
 pub const Source = struct { name: []const u8, content: []const u8 };
 
 /// A zx or Zig std source the language server links to (`zx/src/...`, `lib/std/...`,
-/// `std/...`), for viewing. Paths are as the server sees them, without the leading `/`.
+/// `std/...`) or of a module, for viewing. Paths are as the server sees them, without the leading `/`.
 pub fn readFile(a: std.mem.Allocator, path: []const u8) !Source {
     try assets.loadTools();
     const content = if (std.mem.startsWith(u8, path, "zx/"))
@@ -158,6 +235,8 @@ pub fn readFile(a: std.mem.Allocator, path: []const u8) !Source {
         assets.lib_dir.readPath(path["lib/".len..])
     else if (std.mem.startsWith(u8, path, "std/"))
         assets.lib_dir.readPath(path)
+    else if (module_files) |files|
+        files.readPath(path)
     else
         null;
     return .{ .name = try a.dupe(u8, path), .content = try a.dupe(u8, content orelse return error.FileNotFound) };

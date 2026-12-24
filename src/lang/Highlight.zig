@@ -60,8 +60,12 @@ pub fn treeTokens(arena: Allocator, tree: *const Parse) Allocator.Error![]Token 
     return highlighter.list.items;
 }
 
-// `source` as HTML, with a `<span class='hl-keyword'>` around each token.
-pub fn html(gpa: Allocator, source: []const u8) ![]u8 {
+pub const HtmlOptions = struct {
+    class_prefix: []const u8 = "",
+};
+
+// `source` as HTML, with a `<span class='keyword'>` around each token.
+pub fn html(gpa: Allocator, source: []const u8, options: HtmlOptions) ![]u8 {
     const list = try tokens(gpa, source);
     defer gpa.free(list);
 
@@ -71,7 +75,7 @@ pub fn html(gpa: Allocator, source: []const u8) ![]u8 {
     var end: usize = 0;
     for (list) |token| {
         try writeEscaped(w, source[end..token.start]);
-        try w.print("<span class='hl-{t}'>", .{token.kind});
+        try w.print("<span class='{s}{t}'>", .{ options.class_prefix, token.kind });
         try writeEscaped(w, source[token.start..token.end]);
         try w.writeAll("</span>");
         end = token.end;

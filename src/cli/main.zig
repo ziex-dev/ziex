@@ -35,7 +35,7 @@ const use_debug_allocator = builtin.optimize == .debug and switch (builtin.os.ta
 };
 
 const os_modules = switch (builtin.os.tag) {
-    .wasi, .freestanding => .{ version, dev, transpile, fmt, diagnose, lsp },
+    .wasi, .freestanding => .{ version, app_cmd, dev, transpile, fmt, diagnose, lsp },
     else => .{ version, init, app_cmd, dev, serve, build_cmd, transpile, fmt, diagnose, env, lsp, bundle, update, upgrade },
 };
 

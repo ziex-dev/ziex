@@ -1,0 +1,118 @@
+--- a/compiler/Maker/Fetch.zig
++++ b/compiler/Maker/Fetch.zig
+@@ -1206,6 +1206,14 @@
+         return;
+     }
+ 
++    if (true) {
++        const url = try arena.print("{f}", .{uri.fmt(.all)});
++        const dir = @import("Host.zig").fetch(io, url) orelse
++            return f.fail(f.location_tok, try eb.printString("unable to fetch {s}", .{url}));
++        resource.* = .{ .dir = dir };
++        return;
++    }
++
+     const http_client = f.job_queue.http_client;
+ 
+     if (ascii.eqlIgnoreCase(uri.scheme, "http") or
+--- a/compiler/Maker/Package/Manifest.zig
++++ b/compiler/Maker/Package/Manifest.zig
+@@ -605,9 +605,9 @@
+         return error.ErrorsBundled;
+     }
+ 
+-    const rng: std.Random.IoSource = .{ .io = io };
++    var prng: std.Random.DefaultPrng = .init(@import("../Host.zig").seed());
+ 
+-    manifest.* = try parse(arena, ast, rng.interface(), .{
++    manifest.* = try parse(arena, ast, prng.random(), .{
+         .allow_missing_paths_field = allow_missing_paths_field,
+     });
+ 
+--- a/compiler/Maker/Step.zig
++++ b/compiler/Maker/Step.zig
+@@ -765,7 +765,7 @@
+ }
+ 
+ pub inline fn handleChildProcUnsupported(s: *Step, maker: *Maker) FailError!void {
+-    if (!std.process.can_spawn)
++    if (false)
+         return s.fail(maker, "unable to spawn process: host cannot spawn child processes", .{});
+ }
+ 
+--- a/compiler/Maker/Watch.zig
++++ b/compiler/Maker/Watch.zig
+@@ -1022,5 +1022,5 @@
+ }
+ 
+ pub fn deinit(w: *Watch) void {
+-    Os.deinit(w);
++    if (have_impl) Os.deinit(w);
+ }
+--- a/compiler/Maker.zig
++++ b/compiler/Maker.zig
+@@ -84,8 +84,8 @@
+ var stdout_writer_allocation: Io.File.Writer = undefined;
+ var debug_maker_leaks: bool = false;
+ 
+-const AvoidableServer = if (builtin.single_threaded) void else Server;
+-const AvoidableWebServer = if (builtin.single_threaded) void else WebServer;
++const AvoidableServer = Server;
++const AvoidableWebServer = WebServer;
+ 
+ const is_debug_mode = builtin.mode == .debug;
+ const use_safe_allocator = switch (builtin.mode) {
+@@ -187,7 +187,7 @@
+     // * `--webui` mode
+     // * `--fuzz` mode
+     // * A project that has a large, complex build graph.
+-    const gpa = if (use_safe_allocator) safe_allocator_instance.allocator() else std.heap.smp_allocator;
++    const gpa = if (use_safe_allocator) safe_allocator_instance.allocator() else std.heap.wasm_allocator;
+     defer if (use_safe_allocator) {
+         _ = safe_allocator_instance.deinit();
+     };
+@@ -197,7 +197,7 @@
+         .argv0 = .init(init.args),
+     });
+     defer threaded.deinit();
+-    const io = threaded.io();
++    const io = @import("Maker/Host.zig").wrap(threaded.io());
+ 
+     var arena_instance: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+     defer arena_instance.deinit();
+@@ -1100,7 +1100,7 @@
+     const io = graph.io;
+     const arena = graph.arena;
+ 
+-    configure_argv[options.conf_argv_index_build_root] = options.build_root.directory.path orelse options.cwd_path;
++    configure_argv[options.conf_argv_index_build_root] = options.build_root.directory.path orelse ".";
+ 
+     var http_client: std.http.Client = .{ .allocator = gpa, .io = io };
+     defer http_client.deinit();
+@@ -1483,7 +1483,7 @@
+             configure_argv[0] = try configure_exe_path.toString(arena);
+         }
+ 
+-        if (!process.can_spawn) {
++        if (false) {
+             fatal("cannot spawn command on {t}: {f}", .{ native_os, @as(std.zig.SubprocessCommand, .{
+                 .argv = configure_argv,
+             }) });
+--- a/std/process/Child.zig
++++ b/std/process/Child.zig
+@@ -91,10 +91,13 @@
+     };
+ };
+ 
++// `std.posix.SIG` is `void` on WASI, which std.Build.Serialize can't take.
++const SIG = if (native_os == .wasi) enum(u32) { _ } else std.posix.SIG;
++
+ pub const Term = union(enum) {
+     exited: u8,
+-    signal: std.posix.SIG,
+-    stopped: std.posix.SIG,
++    signal: SIG,
++    stopped: SIG,
+     unknown: u32,
+ 
+     pub fn success(t: Term) bool {

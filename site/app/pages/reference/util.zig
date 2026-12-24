@@ -459,7 +459,7 @@ pub fn highlightTokens(allocator: std.mem.Allocator, source: []const u8) ![]Toke
 
 pub fn highlightZx(allocator: std.mem.Allocator, source: []const u8) ![]u8 {
     if (builtin.os.tag == .freestanding) return allocator.dupe(u8, source);
-    return lang.Highlight.html(allocator, source);
+    return lang.Highlight.html(allocator, source, .{ .class_prefix = "hl-" });
 }
 
 pub fn formatLargeNumber(n: f64) []const u8 {

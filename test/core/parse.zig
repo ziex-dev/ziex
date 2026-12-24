@@ -91,7 +91,7 @@ test "fmt drops lines of whitespace" {
 }
 
 test "highlight as html" {
-    const html = try lang.Highlight.html(testing.allocator, "const a = (<p id=\"x\">{b}</p>); // c");
+    const html = try lang.Highlight.html(testing.allocator, "const a = (<p id=\"x\">{b}</p>); // c", .{ .class_prefix = "hl-" });
     defer testing.allocator.free(html);
     try testing.expectEqualStrings("<span class='hl-keyword'>const</span> <span class='hl-variable'>a</span> " ++
         "<span class='hl-operator'>=</span> <span class='hl-punctuation'>(</span>" ++
@@ -102,6 +102,10 @@ test "highlight as html" {
         "<span class='hl-punctuation'>&lt;/</span><span class='hl-tag'>p</span>" ++
         "<span class='hl-punctuation'>&gt;</span><span class='hl-punctuation'>)</span>" ++
         "<span class='hl-punctuation'>;</span> <span class='hl-comment'>// c</span>", html);
+
+    const unprefixed = try lang.Highlight.html(testing.allocator, "a", .{});
+    defer testing.allocator.free(unprefixed);
+    try testing.expectEqualStrings("<span class='variable'>a</span>", unprefixed);
 }
 
 fn expectKinds(source: []const u8, expected: []const u8) !void {

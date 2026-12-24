@@ -125,6 +125,34 @@ pub const Resolver = struct {
         return .{ .name = tag, .type_name = "struct", .fields = &.{} };
     }
 
+    pub const TagName = struct { text: []const u8, is_component: bool };
+
+    // What a tag in the document can start with: its components and imports.
+    pub fn tagNames(r: *Resolver) ![]const TagName {
+        const tree = &r.root.tree;
+        var out: std.ArrayList(TagName) = .empty;
+        for (tree.rootDecls()) |decl| {
+            var buf: [1]Ast.Node.Index = undefined;
+            if (tree.fullFnProto(&buf, decl)) |proto| {
+                const name = tree.tokenSlice(proto.name_token orelse continue);
+                const returns = tree.getNodeSource(proto.ast.return_type.unwrap() orelse continue);
+                // `<page />` would be an HTML element.
+                if (!isComponent(name) or !std.mem.endsWith(u8, returns, "Component")) continue;
+                try out.append(r.arena, .{ .text = name, .is_component = true });
+            } else if (tree.fullVarDecl(decl)) |v| {
+                const name = tree.tokenSlice(v.ast.mut_token + 1);
+                const value = tree.getNodeSource(v.ast.init_node.unwrap() orelse continue);
+                const is_import = std.mem.startsWith(u8, value, "@import(") and !std.mem.eql(u8, value, "@import(\"std\")");
+                // `const Card = ui.Card;`, unless it's seen to be something else.
+                const alias = isComponent(name) and tree.nodeTag(v.ast.init_node.unwrap().?) == .field_access and
+                    if (r.lookup(.{ .file = r.root, .node = .root }, name, 0)) |ref| ref.file.tree.nodeTag(ref.node) == .fn_decl else true;
+                if (!is_import and !alias) continue;
+                try out.append(r.arena, .{ .text = name, .is_component = !is_import });
+            }
+        }
+        return out.items;
+    }
+
     fn fieldsOf(r: *Resolver, type_ref: Ref) ?[]const Field {
         const ref = r.resolve(type_ref, 0) orelse return null;
         const tree = &ref.file.tree;

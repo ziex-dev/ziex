@@ -1,0 +1,14 @@
+.{
+    .name = .playground,
+    .version = "0.0.0",
+    .fingerprint = 0xdc1888485d1f3a27,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ziex = .{ .path = "../ziex-dev/ziex" },
+        .kit = .{
+            .url = "git+https://github.com/ziex-dev/kit#5ff9b9cb8425034b9f4a8d89c7ca8b753a22d3df",
+            .hash = "kit-0.1.0-qdhAz2rcAgDGZu2D1_7_RtTfPZCK-ROWvogqXQbmeDKa",
+        },
+    },
+    .paths = .{""},
+}

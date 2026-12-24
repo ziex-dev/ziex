@@ -12,7 +12,8 @@ const CompletionItem = lsp.types.completion.Item;
 pub const CompletionResult = lsp.types.completion.Result;
 
 const Context = union(enum) {
-    tag: struct { prefix: []const u8, is_closing: bool },
+    // `closes` is the name of the element a closing tag is for.
+    tag: struct { prefix: []const u8, closes: ?[]const u8 = null },
     attribute: struct { prefix: []const u8, tag: []const u8 },
 };
 
@@ -21,7 +22,25 @@ const Context = union(enum) {
 pub fn complete(arena: std.mem.Allocator, tree: *const Parse, offset: u32, resolver: ?*props.Resolver) !?CompletionResult {
     var items: std.ArrayList(CompletionItem) = .empty;
     switch (contextAt(tree, offset) orelse return null) {
-        .tag => |tag| try appendTagCompletions(arena, &items, tag.prefix, tag.is_closing),
+        .tag => |tag| {
+            if (tag.closes) |name| {
+                // After a dot, editors complete only what's behind it.
+                const typed = if (std.mem.findScalarLast(u8, tag.prefix, '.')) |dot| tag.prefix[0 .. dot + 1] else "";
+                if (std.mem.startsWith(u8, name, typed) and prefixMatches(tag.prefix, name) and name.len > typed.len)
+                    try items.append(arena, .{ .label = name[typed.len..], .kind = .Class, .detail = "closes the element", .sortText = "!" });
+            }
+            if (items.items.len == 0) try appendTagCompletions(arena, &items, tag.prefix, tag.closes != null);
+            if (tag.closes == null) if (resolver) |r| for (try r.tagNames()) |name| {
+                if (!prefixMatches(tag.prefix, name.text)) continue;
+                try items.append(arena, .{
+                    .label = name.text,
+                    .kind = if (name.is_component) .Function else .Module,
+                    .detail = if (name.is_component) "ZX component" else "import",
+                    // Above the HTML elements.
+                    .sortText = try arena.print("0{s}", .{name.text}),
+                });
+            };
+        },
         .attribute => |attribute| {
             const bare = std.mem.cutPrefix(u8, attribute.prefix, "@");
             try appendBuiltinCompletions(arena, &items, bare orelse attribute.prefix, bare != null);
@@ -35,15 +54,43 @@ pub fn complete(arena: std.mem.Allocator, tree: *const Parse, offset: u32, resol
     return .{ .completion_list = .{ .isIncomplete = false, .items = items.items } };
 }
 
+// Of ZLS's completions, those that can be (the start of) a tag: components, by name instead
+// of as a call, and the namespaces they may be in.
+pub fn onlyTags(arena: std.mem.Allocator, result: ?CompletionResult) !?CompletionResult {
+    const all = switch (result orelse return null) {
+        .completion_list => |list| list.items,
+        .completion_items => |items| items,
+    };
+    var items: std.ArrayList(CompletionItem) = .empty;
+    for (all) |found| {
+        var item = found;
+        switch (item.kind orelse continue) {
+            .Function, .Method => {
+                if (!std.mem.endsWith(u8, item.detail orelse "", "Component")) continue;
+                item.insertText = null;
+                item.insertTextFormat = .PlainText;
+                if (item.textEdit) |*edit| switch (edit.*) {
+                    inline else => |*e| e.newText = item.label,
+                };
+            },
+            .Struct, .Module, .Class => {},
+            else => continue,
+        }
+        try items.append(arena, item);
+    }
+    if (items.items.len == 0) return null;
+    return .{ .completion_list = .{ .isIncomplete = false, .items = items.items } };
+}
+
 fn contextAt(tree: *const Parse, offset: u32) ?Context {
     const element = tree.elementAt(offset) orelse return null;
     if (offset == element.span.start) return null;
     if (offset <= element.name.end) {
-        return .{ .tag = .{ .prefix = textBefore(tree, element.name, offset), .is_closing = false } };
+        return .{ .tag = .{ .prefix = textBefore(tree, element.name, offset) } };
     }
     if (element.close) |close| {
         if (offset > close.span.start + 1 and offset <= close.name.end) {
-            return .{ .tag = .{ .prefix = textBefore(tree, close.name, offset), .is_closing = true } };
+            return .{ .tag = .{ .prefix = textBefore(tree, close.name, offset), .closes = tree.text(element.name) } };
         }
     }
     if (offset > element.open_end or (offset == element.open_end and element.is_tag_closed)) return null;

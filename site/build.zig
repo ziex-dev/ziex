@@ -69,9 +69,18 @@ pub fn build(b: *std.Build) !void {
         const zx_wasm_dep = b.dependency("ziex", .{ .target = wasm_target, .optimize = wasm_optimize, .lsp = true });
         const zx_exe = zx_wasm_dep.artifact("zx");
 
-        // -- sources.tar.gz: Zig's lib/ and the zx sources (zx/src), always loaded together
+        // -- sources.tar.gz: Zig's lib/ and the packages that come with the playground, always
+        // loaded together. A project depends on one with `.path = "../<org>/<name>"`.
+        const ziex_dir = "packages/ziex-dev/ziex";
         const sources = b.addWriteFiles();
-        _ = sources.addCopyDirectory(zx_wasm_dep.path("src"), "zx/src", .{});
+        _ = sources.addCopyDirectory(zx_wasm_dep.path("src"), ziex_dir ++ "/src", .{ .exclude_extensions = &.{"cli.zig"} });
+        for ([_][]const u8{ "build.zig", "build.zig.zon" }) |f|
+            _ = sources.addCopyFile(zx_wasm_dep.path(f), b.fmt("{s}/{s}", .{ ziex_dir, f }));
+        // zx.wasm and the site's JS stand in for these, and `zx init` has nothing to embed.
+        _ = sources.addCopyFile(b.path("app/playground/maker/cli.zig"), ziex_dir ++ "/src/cli.zig");
+        _ = sources.addCopyFile(b.path("app/playground/maker/ziex_js.zig"), ziex_dir ++ "/pkg/ziex/build.zig");
+        _ = sources.addCopyFile(b.path("app/playground/maker/ziex_js.zon"), ziex_dir ++ "/pkg/ziex/build.zig.zon");
+        _ = sources.add(ziex_dir ++ "/templates/Template.zig", "pub const sources = [_]struct { dir: []const u8, path: []const u8 }{};\n");
 
         const ziex_js_files = ziex_js_dep.namedWriteFiles("ziex_js");
         const pg_init_js = ziex_js_files.getDirectory().path(b, "wasm/init.js");
@@ -102,9 +111,10 @@ pub fn build(b: *std.Build) !void {
             const zig_exe = zig_dep.artifact("zig");
 
             const lib = zig_dep.path("lib");
-            _ = sources.addCopyDirectory(lib.path(b, "std"), "lib/std", .{});
+            const patched = addMaker(b, lib, wasm_target, playground_assets);
+            _ = sources.addCopyDirectory(patched.path(b, "std"), "lib/std", .{});
             _ = sources.addCopyDirectory(lib.path(b, "compiler_rt"), "lib/compiler_rt", .{});
-            for ([_][]const u8{ "ubsan_rt.zig", "compiler_rt.zig", "c.zig", "fuzzer.zig", "zig.h", "compiler/test_runner.zig" }) |f|
+            for ([_][]const u8{ "ubsan_rt.zig", "compiler_rt.zig", "c.zig", "fuzzer.zig", "zig.h", "compiler/test_runner.zig", "compiler/configurer.zig" }) |f|
                 _ = sources.addCopyFile(lib.path(b, f), b.fmt("lib/{s}", .{f}));
 
             _ = playground_assets.addCopyFile(zig_exe.getEmittedBin(), b.fmt("zig-{s}.wasm", .{playground_zig_version}));
@@ -126,9 +136,10 @@ pub fn build(b: *std.Build) !void {
                 }),
             });
 
-            _ = sources.addCopyDirectory(zigc_lib.path("std"), "lib/std", .{});
+            const patched = addMaker(b, zigc_lib.path("."), wasm_target, playground_assets);
+            _ = sources.addCopyDirectory(patched.path(b, "std"), "lib/std", .{});
             _ = sources.addCopyDirectory(zigc_lib.path("compiler_rt"), "lib/compiler_rt", .{});
-            for ([_][]const u8{ "ubsan_rt.zig", "compiler_rt.zig", "c.zig", "fuzzer.zig", "zig.h", "compiler/test_runner.zig" }) |f|
+            for ([_][]const u8{ "ubsan_rt.zig", "compiler_rt.zig", "c.zig", "fuzzer.zig", "zig.h", "compiler/test_runner.zig", "compiler/configurer.zig" }) |f|
                 _ = sources.addCopyFile(zigc_lib.path(f), b.fmt("lib/{s}", .{f}));
 
             _ = playground_assets.addCopyFile(
@@ -144,9 +155,11 @@ pub fn build(b: *std.Build) !void {
         const run_tar = b.addSystemCommand(&.{ "tar", "-czf" });
         run_tar.setName("pack playground sources");
         const sources_tar = run_tar.addOutputFileArg2("sources.tar.gz", .{});
-        run_tar.addArgs(&.{ "--exclude", "zx/src/cli", "--exclude", "zx/src/cli.zig", "--exclude", "zx/src/lsp", "--exclude", "zx/src/tui", "--exclude", "zx/src/main.zig", "-C" });
+        // ziex's build.zig uses src/cli/shared, so not all of src/cli.
+        for ([_][]const u8{ "app", "dev", "init", "transpile" }) |dir| run_tar.addArgs(&.{ "--exclude", b.fmt("{s}/src/cli/{s}", .{ ziex_dir, dir }) });
+        run_tar.addArgs(&.{ "--exclude", ziex_dir ++ "/src/lsp", "--exclude", ziex_dir ++ "/src/tui", "--exclude", ziex_dir ++ "/src/main.zig", "-C" });
         run_tar.addDirectoryArg2(sources.getDirectory(), .{});
-        run_tar.addArgs(&.{ "lib", "zx" });
+        run_tar.addArgs(&.{ "lib", "packages" });
         _ = playground_assets.addCopyFile(sources_tar, b.fmt("sources-{s}-{s}.tar.gz", .{ ziex.info.version, id }));
 
         const install_pg = b.addInstallDirectory(.{
@@ -195,6 +208,7 @@ pub fn build(b: *std.Build) !void {
     }));
     zx.addImport("geist_fonts", addGeistFontsModule(b));
     zx.addImport("branding", addBrandingModule(b));
+    zx.addImport("lang", ziex_dep.module("lang"));
     // Asset names the playground worker fetches (see app/pages/playground/worker.zig).
     zx.addImport("playground_assets", b.createModule(.{
         .root_source_file = b.addWriteFiles().add("playground_assets.zig", b.fmt(
@@ -221,7 +235,6 @@ pub fn build(b: *std.Build) !void {
 
     // Server only: C libraries and the server runtime.
     const server = zx.platform(.server).?;
-    server.addImport("lang", ziex_dep.module("lang"));
     // The SQL studio tokenizes in a Web Worker (app/pages/examples/DbStudio/worker.zig).
     if (zx.worker("pages/examples/DbStudio")) |worker| {
         const ts_mod = b.dependency("tree_sitter", .{ .target = worker.target, .optimize = worker.optimize }).module("tree_sitter");
@@ -386,10 +399,36 @@ pub fn build(b: *std.Build) !void {
     }
 }
 
+// Zig's own `zig build`, as a WASI program for the playground: its Maker with a few lines
+// patched to reach the playground for processes and downloads. Returns the patched lib.
+fn addMaker(b: *std.Build, lib: std.Build.LazyPath, target: std.Build.ResolvedTarget, out: *std.Build.Step.WriteFile) std.Build.LazyPath {
+    const dir = b.path("app/playground/maker");
+    const patch = b.addRunArtifact(b.addExecutable(.{
+        .name = "patch",
+        .root_module = b.createModule(.{ .root_source_file = dir.path(b, "patch.zig"), .target = b.graph.host }),
+    }));
+    patch.setName("patch zig's maker");
+    patch.addDirectoryArg2(lib, .{});
+    patch.addFileArg(dir.path(b, "Host.zig"));
+    patch.addFileArg(dir.path(b, "maker.patch"));
+    const patched = patch.addOutputDirectoryArg2("lib", .{});
+    const exe = b.addExecutable(.{
+        .name = "maker",
+        .root_module = b.createModule(.{
+            .root_source_file = patched.path(b, "compiler/Maker.zig"),
+            .target = target,
+            .optimize = .small,
+        }),
+        .zig_lib_dir = patched,
+    });
+    _ = out.addCopyFile(exe.getEmittedBin(), b.fmt("maker-{s}-{s}.wasm", .{ ziex.info.version, assetId(b, .small) }));
+    return patched;
+}
+
 // Cache-busting id: hash of the sources packed into / compiled for the playground and client assets
 fn assetId(b: *std.Build, _: std.lang.Optimize) []const u8 {
     const io = b.graph.io;
-    const dirs = [_][]const u8{ "../src", "../pkg/ziex/src" };
+    const dirs = [_][]const u8{ "../src", "../pkg/ziex/src", "app/playground/maker", "app/pages/playground/build" };
     var hasher = std.hash.Wyhash.init(0);
     for (dirs) |sub| {
         var dir = b.root.openDir(io, sub, .{ .iterate = true }) catch |err|
@@ -421,6 +460,13 @@ fn assetId(b: *std.Build, _: std.lang.Optimize) []const u8 {
             hasher.update(data);
             b.allocator.free(data);
         }
+    }
+    var parent = b.root.openDir(io, "..", .{}) catch |err| std.debug.panic("unable to open ..: {t}", .{err});
+    defer parent.close(io);
+    for ([_][]const u8{ "build.zig", "build.zig.zon" }) |name| {
+        hasher.update(parent.readFileAlloc(io, name, b.allocator, .unlimited) catch |err|
+            std.debug.panic("unable to read ../{s}: {t}", .{ name, err }));
+        b.dependOnFileContents(b.path(b.pathJoin(&.{ "..", name })));
     }
     return b.fmt("{x:0>8}", .{@as(u32, @truncate(hasher.final()))});
 }

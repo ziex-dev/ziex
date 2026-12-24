@@ -52,14 +52,14 @@ test.describe('Ziex Playground', () => {
     await expect(page.getByRole('button', { name: /^app\/routes\/api\/route\.zig/ })).toBeVisible();
   });
 
-  // Builds server and client wasm against the playground stubs; catches stub drift.
+  // Builds server and client wasm with the playground's default build.zig.
   test('Default App Run', async ({ page }) => {
     const run = await openPlayground(page);
     await run.click();
     const frame = preview(page);
     await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: runTimeout });
     await openOutput(page);
-    await expect(output(page)).toContainText(/transpile \S+ · server \S+ · client \S+|build reused/);
+    await expect(output(page)).toContainText(/configurer \S+ · client \S+ · server \S+|build reused/);
     await expect(output(page)).toContainText(/GET \/ 200/);
     await expect(output(page)).not.toContainText(/error:/i);
 
@@ -84,6 +84,29 @@ test.describe('Ziex Playground', () => {
     await expect(output(page)).toContainText(/GET \/about 200/);
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: 30_000 });
+  });
+
+  // Runs the project's own build.zig in the browser.
+  test('Build template', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Build');
+    await run.click();
+    const frame = preview(page);
+    await expect(frame.getByRole('heading', { name: 'Build options' })).toBeVisible({ timeout: runTimeout });
+    await expect(frame.getByText('Version 0.1.0')).toBeVisible();
+    await clickUntil(frame.getByRole('button', { name: /^Count: \d+$/ }), frame.getByRole('button', { name: /^Count: [1-9]\d*$/ }));
+  });
+
+  test('Kit template', async ({ page }) => {
+    test.skip(skipOnRemoteStatic, 'needs the package proxy');
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Kit');
+    await run.click();
+    const frame = preview(page);
+    await expect(frame.getByRole('heading', { name: 'Packages' })).toBeVisible({ timeout: runTimeout });
+    await openOutput(page);
+    await expect(output(page)).toContainText(/configurer \S+ · .*zx-styles \S+ · .*client \S+ · ziex_app \S+/);
+    await clickUntil(frame.getByRole('button', { name: /^Count: \d+$/ }), frame.getByRole('button', { name: /^Count: [1-9]\d*$/ }));
   });
 
   test('Server action template', async ({ page }) => {

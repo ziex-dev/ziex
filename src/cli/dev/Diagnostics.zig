@@ -206,14 +206,23 @@ pub fn remap(allocator: std.mem.Allocator, diagnostics: []Builder.Diagnostic, op
         };
 
         // Shorten a generated file's cache path
-        normalizePath(allocator, d) catch |err| {
+        normalizePath(options.io, allocator, d) catch |err| {
             log.debug("path normalization failed for {s}: {s}", .{ d.file, @errorName(err) });
         };
     }
 }
 
-fn normalizePath(allocator: std.mem.Allocator, d: *Builder.Diagnostic) !void {
+fn normalizePath(io: std.Io, allocator: std.mem.Allocator, d: *Builder.Diagnostic) !void {
     const cached = cachePath(d.file) orelse return;
+    // A `.zig` file of the app, which transpiling only copies.
+    if (cached.kind == .transpiled) {
+        const source = try std.mem.concat(allocator, u8, &.{ "app", cached.rest });
+        errdefer allocator.free(source);
+        try std.Io.Dir.cwd().access(io, source, .{});
+        allocator.free(d.file);
+        d.file = source;
+        return;
+    }
     const app_pos = std.mem.find(u8, cached.rest, "/app/") orelse return;
 
     const relative_path = cached.rest[app_pos + 1 ..]; // "app/..."
@@ -435,7 +444,7 @@ pub fn readHighlightedSourceContext(
         try snippet.appendSlice(allocator, line);
     }
 
-    const highlighted = lang.Highlight.html(allocator, snippet.items) catch try escapeHtmlAlloc(allocator, snippet.items);
+    const highlighted = lang.Highlight.html(allocator, snippet.items, .{ .class_prefix = "hl-" }) catch try escapeHtmlAlloc(allocator, snippet.items);
     defer allocator.free(highlighted);
 
     return try wrapHighlightedLines(allocator, highlighted, start_line, target_line);

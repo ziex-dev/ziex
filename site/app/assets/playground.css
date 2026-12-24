@@ -1518,6 +1518,12 @@ body {
     height: 100%;
 }
 
+.pg-browser-zig .pg-linked {
+    border-radius: 2px;
+    background: rgba(247, 164, 29, 0.25);
+    outline: 1px solid rgba(247, 164, 29, 0.5);
+}
+
 .pg-browser-zig-message {
     margin: 0;
     overflow: auto;

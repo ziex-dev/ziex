@@ -420,6 +420,83 @@ test "completion > closing tag after element text" {
     try testing.expect(hasLabel(labels, "p"));
 }
 
+test "completion > components and imports as tags" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const src =
+        \\const std = @import("std");
+        \\const kit = @import("kit");
+        \\const Card = kit.Card;
+        \\const limit = 3;
+        \\fn helper() void {}
+        \\pub fn Counter(a: zx.Allocator) !zx.Component {
+        \\    return (<
+        \\    );
+        \\}
+    ;
+    const tree = try parse(arena, src);
+    var resolver: html.props.Resolver = try .init(arena, "", &tree, .{});
+    const result = (try html_complete.complete(arena, &tree, offsetOf(src, "(<", 2), &resolver)).?;
+    var labels: std.ArrayList([]const u8) = .empty;
+    for (result.completion_list.items) |item| try labels.append(arena, item.label);
+    for ([_][]const u8{ "kit", "Card", "Counter", "div" }) |name| try testing.expect(hasLabel(labels.items, name));
+    for ([_][]const u8{ "std", "limit", "helper" }) |name| try testing.expect(!hasLabel(labels.items, name));
+}
+
+test "completion > a closing tag gets its element's name first" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    for ([_][3][]const u8{
+        .{ "<kit.Card>hi</", "kit.Card", "" },
+        .{ "<kit.Card>hi</kit.", "Card", "" },
+        .{ "<div>hi</d", "div", "" },
+        .{ "<main><kit.Card>hi</kit.", "Card", "</main>" },
+    }) |case| {
+        const before = try std.mem.concat(arena, u8, &.{ "pub fn Page(a: zx.Allocator) zx.Component {\n    return (", case[0] });
+        const src = try std.mem.concat(arena, u8, &.{ before, "\n", case[2], ");\n}\n" });
+        const labels = try completionLabels(arena, src, @intCast(before.len));
+        try testing.expect(labels.len > 0);
+        try testing.expectEqualStrings(case[1], labels[0]);
+    }
+}
+
+test "completion > only components and namespaces of a module are tags" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const result = (try html_complete.onlyTags(arena, .{ .completion_items = &.{
+        .{ .label = "Card", .kind = .Function, .detail = "fn (props: Props) !Component", .insertText = "Card(${1:props: Props})", .insertTextFormat = .Snippet },
+        .{ .label = "init", .kind = .Function, .detail = "fn () void" },
+        .{ .label = "auth", .kind = .Struct, .detail = "type" },
+        .{ .label = "version", .kind = .Constant },
+    } })).?;
+    const items = result.completion_list.items;
+    try testing.expectEqual(2, items.len);
+    try testing.expectEqualStrings("Card", items[0].label);
+    try testing.expect(items[0].insertText == null);
+    try testing.expectEqualStrings("auth", items[1].label);
+}
+
+test "completion > ZLS sees a half-typed component" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    for ([_][]const u8{ "<kit.", "<kit.>", "<p><kit.</p>", "<kit.Card></kit.>" }) |markup| {
+        const src = try std.mem.concat(arena, u8, &.{ "pub fn Page(a: zx.Allocator) zx.Component {\n    return (", markup, ");\n}\n" });
+        const tree = try parse(arena, src);
+        const view = try html.text.zlsView(arena, &tree);
+        const at = std.mem.findLast(u8, src, "kit.").?;
+        try testing.expectEqual(src.len, view.len);
+        try testing.expectEqualStrings("kit.", view[at..][0.."kit.".len]);
+    }
+}
+
 test "completion > zig less-than after markup stays null" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
