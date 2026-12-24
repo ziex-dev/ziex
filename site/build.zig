@@ -208,7 +208,7 @@ pub fn build(b: *std.Build) !void {
     }));
     zx.addImport("geist_fonts", addGeistFontsModule(b));
     zx.addImport("branding", addBrandingModule(b));
-    zx.addImport("lang", ziex_dep.module("lang"));
+    zx.addImport("lang", b.createModule(.{ .root_source_file = ziex_dep.path("src/lang.zig") }));
     // Asset names the playground worker fetches (see app/pages/playground/worker.zig).
     zx.addImport("playground_assets", b.createModule(.{
         .root_source_file = b.addWriteFiles().add("playground_assets.zig", b.fmt(
