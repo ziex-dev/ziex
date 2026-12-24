@@ -152,10 +152,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const assetsdir = static_lazypath.path(b, "assets");
 
     // --- ZX Transpilation ---
-    // Keyed by app dir: the local cache may be shared across projects.
-    const transpile_store = b.graph.path(.local_cache, CliConstant.ziex_cache_dirname)
-        .path(b, appCacheKey(b, opts.site_path))
-        .path(b, CliConstant.transpile_store_dirname);
+    const transpile_store = transpileStore(b, opts.site_path, is_dev_build);
     const transpile_cmd = cliRun(b, zx_cli, opts);
     transpile_cmd.setName("translate-zx");
     transpile_cmd.addArg("transpile");
@@ -692,7 +689,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         addDefineArgs(b, dev_cmd);
         // The manifest naming it may not be installed yet (first or failed build).
         dev_cmd.addArg("--transpile-dir");
-        dev_cmd.addDirectoryArg2(transpile_store, .{});
+        dev_cmd.addDirectoryArg2(transpileStore(b, opts.site_path, true), .{});
         const dev_step = b.step(dev_step_name, "Run the Ziex app in development mode");
         dev_step.dependOn(&dev_cmd.step);
         dev_cmd.addPassthruArgs();
@@ -1290,7 +1287,15 @@ fn addWorkerAsset(
     return asset.run.addOutputFileArg2("href", .{});
 }
 
-fn appCacheKey(b: *std.Build, site_path: std.Build.LazyPath) []const u8 {
+// Keyed by app dir: the local cache may be shared across projects.
+// Dev has its own: its manifest names other assets, and a build may run beside `zx dev`.
+fn transpileStore(b: *std.Build, site_path: std.Build.LazyPath, dev: bool) std.Build.LazyPath {
+    return b.graph.path(.local_cache, CliConstant.ziex_cache_dirname)
+        .path(b, appCacheKey(b, site_path, dev))
+        .path(b, CliConstant.transpile_store_dirname);
+}
+
+fn appCacheKey(b: *std.Build, site_path: std.Build.LazyPath, dev: bool) []const u8 {
     const arena = b.graph.arena;
     const root, const sub = switch (site_path) {
         .src_path => |sp| .{ sp.owner.root, sp.sub_path },
@@ -1298,7 +1303,7 @@ fn appCacheKey(b: *std.Build, site_path: std.Build.LazyPath) []const u8 {
     };
     const rel = std.Io.Dir.path.join(arena, &.{ if (root.sub_path.len == 0) "." else root.sub_path, sub }) catch @panic("OOM");
     const abs = root.root_dir.handle.realPathFileAlloc(b.graph.io, rel, arena) catch rel;
-    return b.fmt("{x}", .{std.hash.Wyhash.hash(0, abs)});
+    return b.fmt("{x}", .{std.hash.Wyhash.hash(@intFromBool(dev), abs)});
 }
 
 fn routeRoots(b: *std.Build, site_path: std.Build.LazyPath) []const u8 {

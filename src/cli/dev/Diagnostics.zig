@@ -63,7 +63,7 @@ pub fn dedupe(allocator: std.mem.Allocator, diagnostics: []Builder.Diagnostic) [
 /// using inlined position maps. Modifies diagnostics in-place (replaces file/line/col).
 /// Moves errors raised inside framework code (route validation, the server
 /// handler registry) onto user code: the `module.Decl` a message names, else the
-/// first note or reference-trace entry inside `root`. Run before `remap`.
+/// first note or reference-trace entry inside `root`.
 pub fn relocate(io: std.Io, allocator: std.mem.Allocator, root: []const u8, diagnostics: []Builder.Diagnostic) void {
     for (diagnostics, 0..) |*d, i| {
         if (d.kind != .@"error" or isProjectPath(root, d.file)) continue;
@@ -76,15 +76,28 @@ pub fn relocate(io: std.Io, allocator: std.mem.Allocator, root: []const u8, diag
         if (declLocation(io, allocator, root, d.message)) |loc| {
             moveTo(allocator, d, loc.file, loc.line, loc.col);
         } else for (trail) |next| {
-            if (!isProjectPath(root, next.file)) continue;
+            if (!isProjectPath(root, next.file) or isDeclNote(next)) continue;
             const file = allocator.dupe(u8, next.file) catch break;
             moveTo(allocator, d, file, next.line, next.col);
             break;
         } else continue;
 
         // Its notes point into framework internals; `dedupe` drops `.reference`.
-        for (trail) |*note| note.kind = .reference;
+        for (trail) |*note| if (!isDeclNote(note.*) or !isProjectPath(root, note.file)) {
+            note.kind = .reference;
+        };
     }
+}
+
+pub fn relocateCwd(io: std.Io, allocator: std.mem.Allocator, diagnostics: []Builder.Diagnostic) void {
+    const root = std.process.currentPathAlloc(io, allocator) catch return;
+    defer allocator.free(root);
+    relocate(io, allocator, root, diagnostics);
+}
+
+// `struct declared here`: about the type, not where the error is.
+fn isDeclNote(d: Builder.Diagnostic) bool {
+    return d.kind == .note and std.mem.endsWith(u8, d.message, " declared here");
 }
 
 fn moveTo(allocator: std.mem.Allocator, d: *Builder.Diagnostic, file: []u8, line: u32, col: u32) void {

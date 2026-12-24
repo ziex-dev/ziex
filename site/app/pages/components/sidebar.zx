@@ -70,10 +70,10 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
                         </nav>
                         <div class="top-bar-actions">
                             <a href="/r/discord" target="_blank" rel="noopener noreferrer" class="top-bar-icon" aria-label="Discord" title="Ziex Discord">
-                                <DiscordIcon allocator={allocator} />
+                                <DiscordIcon />
                             </a>
                             <a href={zx.info.repository} target="_blank" rel="noopener noreferrer" class="top-bar-icon" aria-label="GitHub" title=`v{zx.info.version}`>
-                                <GitHubIcon allocator={allocator} />
+                                <GitHubIcon />
                             </a>
                         </div>
                     </div>
@@ -91,7 +91,7 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
                     )}
                     <div class="sidebar-categories">
                         {for (props.categories) |category| (
-                            <SidebarCategory allocator={allocator} category={category} />
+                            <SidebarCategory category={category} />
                         )}
                     </div>
                 </nav>
@@ -125,7 +125,7 @@ fn SidebarCategory(allocator: zx.Allocator, props: SidebarCategoryProps) zx.Comp
             <h3 class="sidebar-category-title">{props.category.title}</h3>
             <ul class="sidebar-sections">
                 {for (props.category.sections) |section| (
-                    <SidebarSection allocator={allocator} section={section} />
+                    <SidebarSection section={section} />
                 )}
             </ul>
         </div>
@@ -145,7 +145,7 @@ fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Compon
             <li class="sidebar-section" @{allocator}>
                 <details class="sidebar-details">
                     <summary class="sidebar-summary">
-                        <SidebarSectionTitle allocator={allocator} section={props.section} />
+                        <SidebarSectionTitle section={props.section} />
                         <span class="sidebar-arrow">›</span>
                     </summary>
                     <ul class="sidebar-subitems">

@@ -206,7 +206,7 @@ Pick the setup that fits your workflow:
         </div>
 
         <p>Update your <code translate="no">build.zig</code> to the following:</p>
-        <CodeBlock code={snip(ctx, "Learn: build manual")} filename="build.zig" translate="no" />
+        <CodeBlock code={snip(ctx, "Learn: build manual")} filename="build.zig" />
 
         <p style="margin-top: 1.5rem;">Then initialize the project with the default template:</p>
         <div class="install-box install-box-simple">
@@ -559,7 +559,7 @@ Ziex includes a key-value store for persisting small pieces of data across reque
 
 KV is disabled by default. Enable it in `build.zig` by passing `features` to your `ziex.init` call:
 
-<CodeBlock code={unwrapped(ctx, "Learn: enable kv")} filename="build.zig" translate="no" />
+<CodeBlock code={unwrapped(ctx, "Learn: enable kv")} filename="build.zig" />
 
 Use `.kv = .{ .server = .enabled }` for server-side storage only, or `.kv = .enabled` to enable both server and client KV.
 
@@ -596,7 +596,7 @@ One SQL API, `zx.db`, for SQLite, Postgres, MySQL and edge databases like Cloudf
 
 Turn on the backend you need in `build.zig`:
 
-<CodeBlock code={unwrapped(ctx, "Learn: enable db")} filename="build.zig" translate="no" />
+<CodeBlock code={unwrapped(ctx, "Learn: enable db")} filename="build.zig" />
 
 Use `.postgres = .enabled` or `.mysql = .enabled` for those databases.
 

@@ -111,6 +111,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
                 var build_result = result_val;
                 defer build_result.deinit();
                 Diagnostics.remap(allocator, build_result.diagnostics, .{ .io = io });
+                Diagnostics.relocateCwd(io, allocator, build_result.diagnostics);
                 const deduped = Diagnostics.dedupe(allocator, build_result.diagnostics);
                 error_output = try Diagnostics.formatOxlint(io, allocator, deduped);
                 failed = true;

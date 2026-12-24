@@ -313,7 +313,7 @@ fn writeElement(self: *Transpile, element: *const Element, in_pre: bool) Error!v
 
     const is_custom = std.mem.findScalar(u8, name, '-') != null;
     const tag = if (element.kind == .fragment) "fragment" else if (is_custom) "custom" else name;
-    try self.writeCall("ele");
+    try self.writeCall("ele", element);
     try self.writeTag(element, ".", tag);
 
     try self.writeIndent();
@@ -331,10 +331,11 @@ fn writeElement(self: *Transpile, element: *const Element, in_pre: bool) Error!v
     try self.endCall(element);
 }
 
-// `_zx.method(`, mapped to the extra paren of `return ((<…>))`.
-fn writeCall(self: *Transpile, method: []const u8) Error!void {
+// `_zx.method(`, mapped to the element, or to the extra paren of `return ((<…>))`.
+// Compile errors in the call are reported at its paren.
+fn writeCall(self: *Transpile, method: []const u8, element: *const Element) Error!void {
     try self.print("{s}.{s}", .{ self.zx, method });
-    if (self.outer_paren) |offset| try self.addMapping(offset);
+    try self.addMapping(self.outer_paren orelse element.span.start);
     self.outer_paren = null;
     try self.write("(\n");
     self.indent += 1;
@@ -367,7 +368,7 @@ fn writeComponent(self: *Transpile, element: *const Element, name: []const u8) E
     const display_name = if (std.mem.findScalarLast(u8, name, '.')) |dot| name[dot + 1 ..] else name;
     const is_client = self.attributeNamed(element, "client") != null;
 
-    try self.writeCall("cmp");
+    try self.writeCall("cmp", element);
     try self.writeTag(element, "", name);
     try self.writeIndent();
     try self.write(if (is_client) ".{ .src = @src(), .client = true },\n" else ".{ .src = @src() },\n");

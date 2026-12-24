@@ -58,6 +58,7 @@ const vtable: Handler.VTable = .{
     .request = request,
     .notification = notification,
     .onResponse = onResponse,
+    .modulePath = modulePath,
 };
 
 pub fn create(options: Zls.CreateOptions) Zls.CreateError!Zls.Backing {
@@ -291,6 +292,14 @@ fn notification(
             return;
         }
     }
+}
+
+fn modulePath(ptr: *anyopaque, name: []const u8) ?[]const u8 {
+    const impl: *Impl = @ptrCast(@alignCast(ptr));
+    for (impl.config_manager.config.modules) |module| {
+        if (std.mem.eql(u8, module.name, name)) return module.path;
+    }
+    return null;
 }
 
 fn onResponse(

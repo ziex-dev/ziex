@@ -331,6 +331,7 @@ fn runNative(ctx: Invocation, args: anytype) !void {
                     .io = io,
                     .transpile_dir = transpile_dir,
                 });
+                Diagnostics.relocateCwd(io, allocator, build_result.diagnostics);
                 const deduped = Diagnostics.dedupe(allocator, build_result.diagnostics);
                 const identical_check = try Builder.formatDiagnostics(allocator, deduped);
                 defer allocator.free(identical_check);

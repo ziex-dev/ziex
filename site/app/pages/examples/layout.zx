@@ -3,7 +3,7 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
 
     return (
         <div @allocator={layout.arena}>
-            <Sidebar allocator={layout.arena} categories={&catalog.categories} active_path="/examples" children={(
+            <Sidebar categories={&catalog.categories} active_path="/examples" children={(
                 <div class="example-shell">
                     <a class="example-source-link" href={source_url} target="_blank" rel="noopener noreferrer">
                         View source ↗

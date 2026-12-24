@@ -106,6 +106,9 @@ pub const VTable = struct {
         arena: std.mem.Allocator,
         response: lsp.JsonRPCMessage.Response,
     ) void,
+
+    // The root file of the module that `@import(name)` finds.
+    modulePath: *const fn (ptr: *anyopaque, name: []const u8) ?[]const u8,
 };
 
 fn destroyNoop(_: *anyopaque) void {}
@@ -131,11 +134,16 @@ fn onResponseNoop(
     _: lsp.JsonRPCMessage.Response,
 ) void {}
 
+fn modulePathNoop(_: *anyopaque, _: []const u8) ?[]const u8 {
+    return null;
+}
+
 pub const noop_vtable: VTable = .{
     .destroy = destroyNoop,
     .request = requestNoop,
     .notification = notificationNoop,
     .onResponse = onResponseNoop,
+    .modulePath = modulePathNoop,
 };
 
 // Sentinel backing used when no Zig language server is attached.
@@ -387,7 +395,12 @@ fn collectAstCheckDiagnostics(arena: std.mem.Allocator, result: *const lang.Ast.
 
 // Resolves component props for `doc`, reading its imports.
 fn propsResolver(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, doc: *const Document) ?props.Resolver {
-    return props.Resolver.init(arena, uriToPath(uri) orelse "", &doc.tree, .{ .ctx = handler, .readFn = readImport }) catch null;
+    return props.Resolver.init(arena, uriToPath(uri) orelse "", &doc.tree, .{ .ctx = handler, .readFn = readImport, .modulePathFn = modulePath }) catch null;
+}
+
+fn modulePath(ctx: *anyopaque, name: []const u8) ?[]const u8 {
+    const handler: *Handler = @ptrCast(@alignCast(ctx));
+    return handler.vtable.modulePath(handler.ptr, name);
 }
 
 fn readImport(ctx: *anyopaque, arena: std.mem.Allocator, path: []const u8) ?[]const u8 {
@@ -964,6 +977,11 @@ pub fn @"workspace/didChangeConfiguration"(
     params: lsp.types.flat.DidChangeConfigurationParams,
 ) !void {
     handler.notify(arena, "workspace/didChangeConfiguration", params);
+    // The modules may have changed, and with them the props of their components.
+    var it = handler.documents.iterator();
+    while (it.next()) |entry| {
+        handler.diagnose(entry.key_ptr.*, entry.value_ptr) catch |err| std.log.warn("could not diagnose {s}: {t}", .{ entry.key_ptr.*, err });
+    }
 }
 
 pub fn onResponse(

@@ -575,7 +575,7 @@ fn ContextType(comptime static: ?InitOptions) type {
             return result;
         }
 
-        pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Component {
+        pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Checked(func, @TypeOf(props)) {
             if (@TypeOf(func) == type) return self.cmp(StructComponent(func).call, copts, options, props);
             if (comptime isComptimeComponent(func)) return cmpComptime(self, func, copts, props);
             if (@inComptime()) @compileError(std.fmt.comptimePrint(
@@ -678,6 +678,25 @@ fn callSite(comptime copts: ComptimeOptions) []const u8 {
     return std.fmt.comptimePrint(" (rendered in `{s}` at {s}:{d}:{d})", .{ src.fn_name, src.file, src.line, src.column });
 }
 
+const NoProps = struct {};
+
+// `cmp`'s return type, so that zig notes the call site with an error in its props: its own
+// for a prop the component doesn't have. `key` and `children` are for the renderer too.
+fn Checked(comptime func: anytype, comptime Given: type) type {
+    @setEvalBranchQuota(100_000);
+    const P = if (@TypeOf(func) == type) func else Component.Fn.Signature.of(func).Props orelse NoProps;
+    if (@typeInfo(P) != .@"struct" or @typeInfo(Given) != .@"struct") return Component;
+    for (@typeInfo(Given).@"struct".field_names) |name| {
+        if (std.mem.eql(u8, name, "key") or std.mem.eql(u8, name, "children")) continue;
+        _ = @FieldType(P, name);
+    }
+    const info = @typeInfo(P).@"struct";
+    for (info.field_names, info.field_types, info.field_attrs) |name, T, attr| {
+        if (attr.defaultValue(T) == null and !@hasField(Given, name)) @compileError("missing struct field: " ++ name);
+    }
+    return Component;
+}
+
 fn comptimeSlots(comptime len: usize) []Component {
     comptime var buf: [len]Component = undefined;
     return &buf;
@@ -777,7 +796,7 @@ fn slottedCmp(comptime func: anytype, comptime P: type, comptime Props: type, co
             @field(p, name) = prp.coerce(struct { v: T }, .{ .v = @field(@as(Props, undefined), name) }).v;
         } else {
             @field(p, name) = attr.defaultValue(T) orelse
-                @compileError(std.fmt.comptimePrint("Missing required attribute `{s}` in Component `{s}`", .{ name, @typeName(P) }));
+                @compileError("missing struct field: " ++ name);
         }
     }
     const tree = Component.Fn.normalize(func(p)) catch |err|

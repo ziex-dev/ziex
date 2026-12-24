@@ -40,10 +40,17 @@ pub const Component = struct {
     }
 };
 
-// Reads an `@import`ed file by absolute path: open editor buffers first, then disk.
+// Reads an `@import`ed file by absolute path: open editor buffers first, then disk. Modules
+// are found by name.
 pub const Reader = struct {
     ctx: *anyopaque = undefined,
     readFn: ?*const fn (ctx: *anyopaque, arena: std.mem.Allocator, path: []const u8) ?[]const u8 = null,
+    modulePathFn: ?*const fn (ctx: *anyopaque, name: []const u8) ?[]const u8 = null,
+
+    fn modulePath(r: Reader, name: []const u8) ?[]const u8 {
+        const f = r.modulePathFn orelse return null;
+        return f(r.ctx, name);
+    }
 
     fn read(r: Reader, arena: std.mem.Allocator, path: []const u8) ?[]const u8 {
         const f = r.readFn orelse return null;
@@ -220,10 +227,10 @@ pub const Resolver = struct {
                 if (args.len != 1 or tree.nodeTag(args[0]) != .string_literal) return null;
                 const lit = tree.tokenSlice(tree.nodeMainToken(args[0]));
                 const rel = lit[1 .. lit.len - 1];
-                // Modules (`zx`, `std`) need the build graph.
-                if (!std.mem.endsWith(u8, rel, ".zx") and !std.mem.endsWith(u8, rel, ".zig")) return null;
-                const dir = std.Io.Dir.path.dirnamePosix(ref.file.path) orelse return null;
-                const path = std.Io.Dir.path.resolveAllocPosix(r.arena, &.{ dir, rel }) catch return null;
+                const path = if (std.mem.endsWith(u8, rel, ".zx") or std.mem.endsWith(u8, rel, ".zig")) blk: {
+                    const dir = std.Io.Dir.path.dirnamePosix(ref.file.path) orelse return null;
+                    break :blk std.Io.Dir.path.resolveAllocPosix(r.arena, &.{ dir, rel }) catch return null;
+                } else r.reader.modulePath(rel) orelse return null;
                 const f = r.file(path) orelse return null;
                 return .{ .file = f, .node = .root };
             },
@@ -262,8 +269,7 @@ fn docComment(arena: std.mem.Allocator, tree: *const Ast, first: Ast.TokenIndex)
     return out.items;
 }
 
-// What `prp.coerce` finds at compile time: a required prop left out (an error) and an
-// attribute that is no prop (a warning: it is dropped).
+// What `cmp` finds at compile time: a required prop left out and an attribute that is no prop.
 pub fn check(arena: std.mem.Allocator, r: *Resolver, tree: *const Parse) ![]const Diagnostic {
     if (tree.errors.len > 0) return &.{};
     var out: std.ArrayList(Diagnostic) = .empty;
@@ -275,8 +281,8 @@ pub fn check(arena: std.mem.Allocator, r: *Resolver, tree: *const Parse) ![]cons
         for (element.attributes) |attribute| {
             if (attribute.kind != .regular and attribute.kind != .shorthand) continue;
             const prop = tree.text(attribute.name);
-            if (c.field(prop) != null) continue;
-            try out.append(arena, diagnostic(tree, attribute.name, .warning, try arena.print("`{s}` has no prop `{s}`", .{ name, prop })));
+            if (c.field(prop) != null or std.mem.eql(u8, prop, "key") or std.mem.eql(u8, prop, "children")) continue;
+            try out.append(arena, diagnostic(tree, attribute.name, .err, try arena.print("`{s}` has no prop `{s}`", .{ name, prop })));
         }
         for (c.fields) |f| {
             if (f.default != null or isGiven(tree, element, f.name)) continue;

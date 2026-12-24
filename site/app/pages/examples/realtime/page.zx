@@ -25,7 +25,7 @@ pub fn Page(page: zx.Page) zx.Component {
 fn JoinScreen(allocator: zx.Allocator) zx.Component {
     return (
         <div @{allocator} class="chat chat-join">
-            <chat.Bar allocator={allocator} title="Room" />
+            <chat.Bar title="Room" />
             <div class="chat-join-body">
                 <form class="chat-join-form">
                     <label for="chat-username">Pick a display name</label>
@@ -61,13 +61,11 @@ pub fn ChatRoom(allocator: zx.Allocator, io: std.Io, hooks: *zx.Hooks, props: st
     return (
         <div @{allocator} class="chat">
             <chat.Bar
-                allocator={allocator}
                 title="Room"
                 meta={props.username}
                 online={connected}
             />
             <chat.Thread
-                allocator={allocator}
                 messages={msgs_state.get()}
                 typing={typing_state.get()}
             />

@@ -671,7 +671,7 @@ Ziex provides built-in caching for components, pages, and layouts to improve per
 
 Caching is disabled by default. Enable it in `build.zig` by passing `features` to your `ziex.init` call:
 
-<CodeBlock code={unwrapped(ctx, "Learn: enable cache")} filename="build.zig" translate="no" />
+<CodeBlock code={unwrapped(ctx, "Learn: enable cache")} filename="build.zig" />
 
 ### Overview {#caching-overview}
 
@@ -758,6 +758,6 @@ Install the Ziex CLI using one of the following methods:
 
 <>
     {for (cli_docs.docs) |cmd| (
-        <CLICommand allocator={ctx.arena} command={cmd} />
+        <CLICommand command={cmd} />
     )}
 </>

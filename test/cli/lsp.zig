@@ -991,6 +991,33 @@ test "props > completion reads inline props and imported components" {
     try testing.expect(hasLabel(ui, "label") and hasLabel(ui, "disabled"));
 }
 
+test "props > components of a module" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const module = struct {
+        fn read(_: *anyopaque, _: std.mem.Allocator, path: []const u8) ?[]const u8 {
+            if (std.mem.eql(u8, path, "/pkg/kit.zig")) return "pub const Button = @import(\"ui.zx\").Button;";
+            return if (std.mem.eql(u8, path, "/pkg/ui.zx")) ui_src else null;
+        }
+        fn modulePath(_: *anyopaque, name: []const u8) ?[]const u8 {
+            return if (std.mem.eql(u8, name, "kit")) "/pkg/kit.zig" else null;
+        }
+    };
+    const src =
+        \\const kit = @import("kit");
+        \\const other = @import("other");
+        \\pub fn Page(allocator: zx.Allocator) zx.Component {
+        \\    return (<main @{allocator}><kit.Button /><other.Button /></main>);
+        \\}
+    ;
+    const tree = try parse(arena, src);
+    var r: html.props.Resolver = try .init(arena, "/app/page.zx", &tree, .{ .readFn = module.read, .modulePathFn = module.modulePath });
+    const diags = try html.props.check(arena, &r, &tree);
+    try testing.expectEqual(1, diags.len);
+    try testing.expectEqualStrings("missing required prop `label: []const u8` of `kit.Button`", diags[0].message);
+}
+
 fn propMessages(arena: std.mem.Allocator, markup: []const u8) ![]const []const u8 {
     const src = try std.mem.concat(arena, u8, &.{ props_src, markup, "</main>);\n}\n" });
     var r = try propsResolver(arena, src);
@@ -1008,6 +1035,7 @@ test "props > missing required prop and unknown prop" {
     try testing.expectEqual(0, (try propMessages(arena, "<Card title=\"a\">x</Card><ui.Button label=\"b\" />")).len);
     // A spread may carry any prop.
     try testing.expectEqual(0, (try propMessages(arena, "<Card {..rest}>x</Card>")).len);
+    try testing.expectEqual(0, (try propMessages(arena, "<Card title=\"a\" key={1}>x</Card>")).len);
 
     const msgs = try propMessages(arena, "<Card titel=\"a\" /><ui.Button />");
     try testing.expectEqual(4, msgs.len);

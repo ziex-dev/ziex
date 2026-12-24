@@ -1,7 +1,7 @@
 pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     return (
         <div @allocator={layout.arena}>
-            <Sidebar allocator={layout.arena} categories={&categories} toc={toc_links} tabs={&tabs} active_path="/learn" children={children} />
+            <Sidebar categories={&categories} toc={toc_links} tabs={&tabs} active_path="/learn" children={children} />
         </div>
     );
 }

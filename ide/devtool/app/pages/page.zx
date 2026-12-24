@@ -86,7 +86,6 @@ pub fn ComponentTree(allocator: zx.Allocator) ?zx.Component {
             <div class="component-list">
                 {for (display_components) |comp| (
                     <ComponentItem
-                        allocator={allocator}
                         id={comp.id}
                         name={comp.name}
                         has_children={comp.has_children}
@@ -126,9 +125,9 @@ pub fn ComponentState(allocator: zx.Allocator) ?zx.Component {
                         {open_btn}
                     </div>
                     <div @{allocator} class="state-content">
-                        <StateSection allocator={allocator} title="props" items={metadata.prop_items} />
-                        <StateSection allocator={allocator} title="states" items={metadata.signal_items} />
-                        <StateSection allocator={allocator} title="actions" items={metadata.action_items} />
+                        <StateSection title="props" items={metadata.prop_items} />
+                        <StateSection title="states" items={metadata.signal_items} />
+                        <StateSection title="actions" items={metadata.action_items} />
                     </div>
                 </div>
             );
@@ -354,7 +353,6 @@ fn ComponentItem(allocator: zx.Allocator, props: ComponentItemProps) zx.Componen
             <div class="component-children">
                 {for (props.children) |child| (
                     <ComponentItem
-                        allocator={allocator}
                         id={child.id}
                         name={child.name}
                         has_children={child.has_children}
@@ -385,7 +383,6 @@ fn StateSection(allocator: zx.Allocator, props: struct { title: []const u8, item
             <div class="section-items">
                 {for (props.items, 0..) |item, i| (
                     <StateItemRow
-                        allocator={allocator}
                         item={item}
                         path={allocator.print("ss-{s}-{d}", .{ props.title, i }) catch ""}
                     />
@@ -420,7 +417,6 @@ fn StateItemRow(allocator: zx.Allocator, props: struct { item: StateItem, depth:
                     <div class="state-item-children">
                         {for (item.children, 0..) |child, i| (
                             <StateItemRow
-                                allocator={allocator}
                                 item={child}
                                 depth={props.depth + 1}
                                 path={allocator.print("{s}-{d}", .{ props.path, i }) catch ""}

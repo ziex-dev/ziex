@@ -36,7 +36,7 @@ pub fn AiChat(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { server_
 
     return (
         <div @{allocator} class="chat">
-            <chat.Bar allocator={allocator} title="Assistant" meta="gpt-4o-mini" />
+            <chat.Bar title="Assistant" meta="gpt-4o-mini" />
             {if (!props.server_ai) (
                 <div class="chat-key-bar">
                     <label for="ai-api-key">OpenAI API key</label>
@@ -52,7 +52,6 @@ pub fn AiChat(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { server_
                 </div>
             )}
             <chat.Thread
-                allocator={allocator}
                 messages={messages.get()}
                 streaming={streaming.get()}
             />

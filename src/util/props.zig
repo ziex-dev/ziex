@@ -22,7 +22,7 @@ pub fn coerce(comptime T: type, props: anytype) T {
         } else if (field_attr.defaultValue(field_type)) |default_value| {
             @field(result, field_name) = default_value;
         } else {
-            @compileError(std.fmt.comptimePrint("Missing required attribute `{s}` in Component `{s}`", .{ field_name, @typeName(T) }));
+            @compileError("missing struct field: " ++ field_name);
         }
     }
 

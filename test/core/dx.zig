@@ -243,6 +243,28 @@ test "sm > e2e error position maps back to correct zx token" {
     try expectRemap(map, gen_lc.line, gen_lc.column, source, "greeting");
 }
 
+test "sm > an error in a component call maps to its element" {
+    const allocator = testing.allocator;
+
+    const source =
+        \\pub fn Page(allocator: zx.Allocator) zx.Component {
+        \\    return (
+        \\        <main @allocator={allocator}>
+        \\            <p>hi</p>
+        \\            <Card titel="a" />
+        \\        </main>
+        \\    );
+        \\}
+    ;
+    var result = try lang.Ast.parse(allocator, source, .{ .map = .inlined, .path = "page.zx" });
+    defer result.deinit(allocator);
+
+    const map = result.sourcemap orelse return error.NoSourceMap;
+    const call = std.mem.find(u8, result.zx_source, "_zx.cmp(") orelse return error.TokenNotFound;
+    const at = offsetToLineCol(result.zx_source, call + "_zx.cmp".len);
+    try expectRemap(map, at.line, at.column, source, "<Card");
+}
+
 /// Assert that a generated (0-based) position remaps to a .zx offset that starts with `snippet`.
 fn expectRemap(
     map: sourcemap.PositionMap,

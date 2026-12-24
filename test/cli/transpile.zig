@@ -41,13 +41,13 @@ const App = struct {
         try app.tmp.dir.writeFile(io, .{ .sub_path = path, .data = contents });
     }
 
-    fn transpile(app: *App, path: []const u8, options: struct { prune: bool = true, map: []const u8 = "none" }) !void {
+    fn transpile(app: *App, path: []const u8, options: struct { prune: bool = true, map: []const u8 = "none", out: []const u8 = "out" }) !void {
         const gpa = testing.allocator;
         const root = try std.Io.Dir.path.join(gpa, &.{ ".zig-cache", "tmp", &app.tmp.sub_path });
         defer gpa.free(root);
         const source = try std.Io.Dir.path.join(gpa, &.{ root, path });
         defer gpa.free(source);
-        const outdir = try std.Io.Dir.path.join(gpa, &.{ root, "out" });
+        const outdir = try std.Io.Dir.path.join(gpa, &.{ root, options.out });
         defer gpa.free(outdir);
 
         const result = try std.process.run(gpa, io, .{ .argv = &.{
@@ -182,4 +182,39 @@ test "transpile keeps the imports of one file inside its directory" {
     try app.transpile("app/pages/page.zx", .{});
     try testing.expect(app.exists("out/page.zig"));
     try testing.expect(!app.exists("card.zig"));
+}
+
+test "diagnose moves an error in a component's props to its element" {
+    const gpa = testing.allocator;
+    var app: App = try .init();
+    defer app.deinit();
+    try app.transpile("app", .{ .map = "inline", .out = "ziex/ab/tnsn" });
+
+    const generated = try app.tmp.dir.readFileAlloc(io, "ziex/ab/tnsn/pages/page.zig", gpa, .unlimited);
+    defer gpa.free(generated);
+    const call = std.mem.find(u8, generated, "_zx.cmp(").? + "_zx.cmp".len;
+    const line = std.mem.countScalar(u8, generated[0..call], '\n') + 1;
+    const col = call - std.mem.findScalarLast(u8, generated[0..call], '\n').?;
+
+    const log = try gpa.print(
+        \\/lib/src/x.zig:9:27: error: no field named 'titel' in struct 'card.Props'
+        \\/lib/src/x.zig:5:52: note: called at comptime here
+        \\.zig-cache/tmp/{s}/ziex/ab/tnsn/pages/page.zig:{d}:{d}: note: generic function instantiated here
+        \\
+    , .{ &app.tmp.sub_path, line, col });
+    defer gpa.free(log);
+    try app.write("logs/build.txt", log);
+    var stdin = try app.tmp.dir.openFile(io, "logs/build.txt", .{});
+    defer stdin.close(io);
+
+    var out = try app.tmp.dir.createFile(io, "logs/out.txt", .{});
+    defer out.close(io);
+    var child = try std.process.spawn(io, .{
+        .argv = &.{ @import("cli_path").zx, "diagnose", "--format", "zig" },
+        .stdin = .{ .file = stdin },
+        .stdout = .{ .file = out },
+    });
+    try testing.expectEqual(std.process.Child.Term{ .exited = 0 }, try child.wait(io));
+    try app.expectContains("logs/out.txt", "page.zx:2:42: error: no field named 'titel' in struct 'card.Props'");
+    try testing.expect(!try app.contains("logs/out.txt", "x.zig"));
 }
