@@ -305,7 +305,7 @@ fn wsUpgrade(userdata: ?*anyopaque, data: ?[]const u8) anyerror!void {
 
 fn wsSend(_: ?*anyopaque, message: websocket.Message) anyerror!void {
     if (comptime !zx.platform.isWasm()) return error.WebSocketNotConnected;
-    wasm_ext.ws.write(message.bytes(), message == .binary);
+    wasm_ext.ws.write(wasm_ext.ws.current, message.bytes(), message == .binary);
 }
 
 fn wsRead(_: ?*anyopaque) ?websocket.Message {
@@ -314,32 +314,32 @@ fn wsRead(_: ?*anyopaque) ?websocket.Message {
 
 fn wsClose(_: ?*anyopaque) void {
     if (comptime !zx.platform.isWasm()) return;
-    wasm_ext.ws.close(1000, "");
+    wasm_ext.ws.close(wasm_ext.ws.current, 1000, "");
 }
 
 fn wsSubscribe(_: ?*anyopaque, topic: []const u8) void {
     if (comptime !zx.platform.isWasm()) return;
-    wasm_ext.ws.subscribe(topic);
+    wasm_ext.ws.subscribe(wasm_ext.ws.current, topic);
 }
 
 fn wsUnsubscribe(_: ?*anyopaque, topic: []const u8) void {
     if (comptime !zx.platform.isWasm()) return;
-    wasm_ext.ws.unsubscribe(topic);
+    wasm_ext.ws.unsubscribe(wasm_ext.ws.current, topic);
 }
 
 fn wsPublish(_: ?*anyopaque, topic: []const u8, message: []const u8) usize {
     if (comptime !zx.platform.isWasm()) return 0;
-    return wasm_ext.ws.publish(topic, message);
+    return wasm_ext.ws.publish(wasm_ext.ws.current, topic, message);
 }
 
 fn wsIsSubscribed(_: ?*anyopaque, topic: []const u8) bool {
     if (comptime !zx.platform.isWasm()) return false;
-    return wasm_ext.ws.isSubscribed(topic);
+    return wasm_ext.ws.isSubscribed(wasm_ext.ws.current, topic);
 }
 
 fn wsSetPublishToSelf(_: ?*anyopaque, value: bool) void {
     if (comptime !zx.platform.isWasm()) return;
-    wasm_ext.ws.setPublishToSelf(value);
+    wasm_ext.ws.setPublishToSelf(wasm_ext.ws.current, value);
 }
 
 const QueryCache = struct {

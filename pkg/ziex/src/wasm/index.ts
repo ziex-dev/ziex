@@ -47,6 +47,7 @@ import { createKvHandlers } from "../runtime/kv/extern";
 import type { Handlers } from "../runtime/host";
 import { createBrowserKVBindings, type KVNamespace } from "../runtime/kv";
 import { createFsHandlers, mountFs, type FileSystem, type Store } from "../runtime/io/fs";
+import { keepAlive, ownServer } from "../keepalive";
 import { createWorkerHandlers } from "../runtime/worker";
 
 export { runWorker } from "../runtime/worker";
@@ -113,7 +114,9 @@ export class ZxBridge extends ZxBridgeCore {
         urlPtr: number,
         urlLen: number,
         protocolsPtr: number,
-        protocolsLen: number
+        protocolsLen: number,
+        /** `Keepalive` in `src/runtime/wasm/browser.zig`. */
+        keepalive: number
     ): void {
         const url = readString(urlPtr, urlLen);
         const protocolsStr = protocolsLen > 0 ? readString(protocolsPtr, protocolsLen) : '';
@@ -125,14 +128,32 @@ export class ZxBridge extends ZxBridgeCore {
                 : new WebSocket(url);
 
             ws.binaryType = 'arraybuffer';
+            let alive: ReturnType<typeof keepAlive> | undefined;
+
+            const closed = (code: number, reason: string, wasClean: boolean) => {
+                alive?.stop();
+                const [ptr, len] = this._writeStringToWasm(reason);
+                const c = BigInt(len) | (BigInt(wasClean ? 1 : 0) << 32n);
+                this._invoke(CallbackType_WebSocketClose, wsId, BigInt(code), BigInt(ptr), c);
+                this.#websockets.delete(wsId);
+            };
 
             ws.onopen = () => {
                 const protocol = ws.protocol || '';
                 const [ptr, len] = this._writeStringToWasm(protocol);
                 this._invoke(CallbackType_WebSocketOpen, wsId, BigInt(ptr), BigInt(len));
+                const enabled = keepalive === 2 ? ownServer(ws, protocols, globalThis.location?.host) : keepalive === 1;
+                if (!enabled) return;
+                alive = keepAlive(ws, () => {
+                    // `onclose` would wait for a closing handshake nobody answers.
+                    ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+                    ws.close();
+                    closed(1006, '', false);
+                });
             };
 
             ws.onmessage = (event: MessageEvent) => {
+                if (alive?.received(event.data)) return;
                 const isBinary = event.data instanceof ArrayBuffer;
                 const data: Uint8Array = isBinary
                     ? new Uint8Array(event.data as ArrayBuffer)
@@ -146,13 +167,7 @@ export class ZxBridge extends ZxBridgeCore {
                 this._invoke(CallbackType_WebSocketError, wsId, BigInt(ptr), BigInt(len));
             };
 
-            ws.onclose = (event: CloseEvent) => {
-                const reason = event.reason || '';
-                const [ptr, len] = this._writeStringToWasm(reason);
-                const c = BigInt(len) | (BigInt(event.wasClean ? 1 : 0) << 32n);
-                this._invoke(CallbackType_WebSocketClose, wsId, BigInt(event.code), BigInt(ptr), c);
-                this.#websockets.delete(wsId);
-            };
+            ws.onclose = (event: CloseEvent) => closed(event.code, event.reason || '', event.wasClean);
 
             this.#websockets.set(wsId, ws);
         } catch (error) {
@@ -225,9 +240,10 @@ export class ZxBridge extends ZxBridgeCore {
                     urlPtr: number,
                     urlLen: number,
                     protocolsPtr: number,
-                    protocolsLen: number
+                    protocolsLen: number,
+                    keepalive: number
                 ) => {
-                    bridgeRef[0]?.wsConnect(wsId, urlPtr, urlLen, protocolsPtr, protocolsLen);
+                    bridgeRef[0]?.wsConnect(wsId, urlPtr, urlLen, protocolsPtr, protocolsLen, keepalive);
                 },
                 wsSend: (wsId: bigint, dataPtr: number, dataLen: number, isBinary: number) => {
                     bridgeRef[0]?.wsSend(wsId, dataPtr, dataLen, isBinary);

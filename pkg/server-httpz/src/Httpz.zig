@@ -284,13 +284,14 @@ pub const WebsocketHandler = struct {
     }
 
     pub fn clientMessage(self: *WebsocketHandler, _: Allocator, data: []const u8, message_type: httpz.websocket.MessageTextType) !void {
-        const onMessage = self.handlers.socket orelse return;
-        var arena: std.heap.ArenaAllocator = .init(self.allocator);
-        defer arena.deinit();
         const message: zx.websocket.Message = switch (message_type) {
             .text => .{ .text = data },
             .binary => .{ .binary = data },
         };
+        if (self.socket().answerPing(message)) return;
+        const onMessage = self.handlers.socket orelse return;
+        var arena: std.heap.ArenaAllocator = .init(self.allocator);
+        defer arena.deinit();
         onMessage(self.socket(), message, self.upgrade_data, self.allocator, arena.allocator(), self.io) catch |err| {
             log.err("Socket handler error: {t}", .{err});
         };

@@ -1158,23 +1158,29 @@ const WebSocket = struct {
             };
             if (message.opcode == .ping) {
                 self.write(message.data, .pong) catch return false;
-            } else if (self.handlers.socket) |onMessage| {
+            } else {
                 const data: zx.websocket.Message = if (message.opcode == .binary)
                     .{ .binary = message.data }
                 else
                     .{ .text = message.data };
-                onMessage(
-                    self.socket(),
-                    data,
-                    self.upgrade_data,
-                    self.gpa,
-                    arena.allocator(),
-                    self.io,
-                ) catch {};
-                _ = arena.reset(.retain_capacity);
+                self.handleMessage(&arena, data);
             }
             if (self.ws.input.bufferedLen() == 0) return true;
         }
+    }
+
+    fn handleMessage(self: *WebSocket, arena: *std.heap.ArenaAllocator, message: zx.websocket.Message) void {
+        if (self.socket().answerPing(message)) return;
+        const onMessage = self.handlers.socket orelse return;
+        defer _ = arena.reset(.retain_capacity);
+        onMessage(
+            self.socket(),
+            message,
+            self.upgrade_data,
+            self.gpa,
+            arena.allocator(),
+            self.io,
+        ) catch {};
     }
 
     fn write(self: *WebSocket, data: []const u8, opcode: std.http.Server.WebSocket.Opcode) !void {

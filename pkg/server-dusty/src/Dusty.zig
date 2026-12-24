@@ -269,10 +269,11 @@ pub fn Backend(comptime H: type) type {
                     switch (msg.type) {
                         .close => break,
                         .text, .binary => {
+                            const message: zx.websocket.Message = if (msg.type == .binary) .{ .binary = msg.data } else .{ .text = msg.data };
+                            if (sock.answerPing(message)) continue;
                             if (handlers.socket) |socket_fn| {
                                 var msg_arena: std.heap.ArenaAllocator = .init(ctx.server.allocator);
                                 defer msg_arena.deinit();
-                                const message: zx.websocket.Message = if (msg.type == .binary) .{ .binary = msg.data } else .{ .text = msg.data };
                                 socket_fn(sock, message, upgrade_data, ctx.server.allocator, msg_arena.allocator(), ctx.server.io) catch {};
                             }
                         },

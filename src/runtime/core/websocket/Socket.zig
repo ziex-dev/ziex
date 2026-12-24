@@ -14,6 +14,7 @@ const Socket = @This();
 
 const std = @import("std");
 const Transport = @import("../http/Transport.zig");
+const websocket = @import("../websocket.zig");
 const Message = @import("Client.zig").Message;
 
 transport: Transport = .{},
@@ -44,6 +45,13 @@ pub fn upgrade(socket: Socket, data: anytype) !void {
 pub fn send(socket: Socket, message: Message) !void {
     if (!socket.attached) return;
     try socket.transport.wsSend(message);
+}
+
+/// Returns whether `message` was a `zx.websocket.ping`, which handlers don't get.
+pub fn answerPing(socket: Socket, message: Message) bool {
+    if (message != .text or !std.mem.eql(u8, message.text, websocket.ping)) return false;
+    socket.send(.{ .text = websocket.pong }) catch {};
+    return true;
 }
 
 pub fn read(socket: Socket) ?Message {

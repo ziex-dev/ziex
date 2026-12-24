@@ -1,12 +1,14 @@
 import { newHttpState, toResponse, type HttpState } from "./http";
 import { newWsState, type WsState } from "./ws";
-import { instantiate, isProcExit, type Bindings } from "./instance";
+import { instantiate, isProcExit, type Bindings, type Instance } from "./instance";
 
 const MAX_IDLE_INSTANCES = 4;
 const MAX_REQUESTS_PER_INSTANCE = 1000;
 const MAX_INSTANCE_MEMORY = 64 * 1024 * 1024;
 
-type ReusableInstance = {
+export type ReusableInstance = {
+    instance: WebAssembly.Instance;
+    promising: Instance["promising"];
     serve: () => Promise<unknown>;
     setRequest: (request: Request, stdin?: Uint8Array) => void;
     memory: () => WebAssembly.Memory;
@@ -70,7 +72,7 @@ function isHealthy(inst: ReusableInstance): boolean {
         inst.memory().buffer.byteLength <= MAX_INSTANCE_MEMORY;
 }
 
-async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
+export async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
     const http = newHttpState();
     const ws = newWsState();
     const bindings: ReusableInstance["bindings"] = { kv: { ...opts.kv }, db: { ...opts.db }, email: { ...opts.email }, bucket: { ...opts.bucket }, env: opts.env, assets: opts.assets };
@@ -94,6 +96,8 @@ async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
     await Promise.race([parked, exited]);
 
     return {
+        instance,
+        promising,
         serve: promising(instance.exports.__zx_serve as () => void),
         setRequest,
         memory,

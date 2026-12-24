@@ -13,12 +13,26 @@ pub const ws = struct {
         if (zx.platform.isWasm()) _ = host.call(.ws_upgrade, .{});
     }
 
-    pub fn write(data: []const u8, binary: bool) void {
-        if (zx.platform.isWasm()) _ = host.call(.ws_write, .{ data, binary });
+    /// The socket of the request being served, which has no id of its own yet.
+    pub const current: u32 = 0;
+
+    /// False when the host doesn't deliver events to `__zx_ws_event`: read with `recv` instead.
+    pub fn accept(data: []const u8) bool {
+        return zx.platform.isWasm() and host.call(.ws_accept, .{data}) > 0;
     }
 
-    pub fn close(code: u16, reason: []const u8) void {
-        if (zx.platform.isWasm()) _ = host.call(.ws_close, .{ code, reason });
+    fn call(id: u32, op: host.Op, args: anytype) i32 {
+        if (!zx.platform.isWasm()) return 0;
+        _ = host.call(.ws_select, .{id});
+        return host.call(op, args);
+    }
+
+    pub fn write(id: u32, data: []const u8, binary: bool) void {
+        _ = call(id, .ws_write, .{ data, binary });
+    }
+
+    pub fn close(id: u32, code: u16, reason: []const u8) void {
+        _ = call(id, .ws_close, .{ code, reason });
     }
 
     // Null once the socket is closed.
@@ -28,16 +42,16 @@ pub const ws = struct {
         return if (n < 0) null else @intCast(n);
     }
 
-    pub fn subscribe(topic: []const u8) void {
-        if (zx.platform.isWasm()) _ = host.call(.ws_subscribe, .{topic});
+    pub fn subscribe(id: u32, topic: []const u8) void {
+        _ = call(id, .ws_subscribe, .{topic});
     }
 
-    pub fn unsubscribe(topic: []const u8) void {
-        if (zx.platform.isWasm()) _ = host.call(.ws_unsubscribe, .{topic});
+    pub fn unsubscribe(id: u32, topic: []const u8) void {
+        _ = call(id, .ws_unsubscribe, .{topic});
     }
 
-    pub fn publish(topic: []const u8, data: []const u8) usize {
-        return if (zx.platform.isWasm()) @intCast(@max(0, host.call(.ws_publish, .{ topic, data }))) else 0;
+    pub fn publish(id: u32, topic: []const u8, data: []const u8) usize {
+        return @intCast(@max(0, call(id, .ws_publish, .{ topic, data })));
     }
 
     // From any handler, to the sockets upgraded at `path` (on Cloudflare, the
@@ -46,13 +60,12 @@ pub const ws = struct {
         return if (zx.platform.isWasm()) @intCast(@max(0, host.wait(.ws_broadcast, .{ path, topic, data }))) else 0;
     }
 
-    pub fn isSubscribed(topic: []const u8) bool {
-        if (!zx.platform.isWasm()) return false;
-        return host.call(.ws_is_subscribed, .{topic}) > 0;
+    pub fn isSubscribed(id: u32, topic: []const u8) bool {
+        return call(id, .ws_is_subscribed, .{topic}) > 0;
     }
 
-    pub fn setPublishToSelf(value: bool) void {
-        if (zx.platform.isWasm()) _ = host.call(.ws_set_publish_to_self, .{value});
+    pub fn setPublishToSelf(id: u32, value: bool) void {
+        _ = call(id, .ws_set_publish_to_self, .{value});
     }
 };
 

@@ -9,6 +9,7 @@ const App = @import("../../App.zig");
 const Server = @import("../Server.zig");
 const AppConfig = @import("../Config.zig");
 const ext = @import("../../../server/wasm/extern.zig");
+const imports = @import("../../../wasm/imports.zig");
 const core_handler = @import("../Router/Handler.zig");
 const render = @import("../../../server/render.zig");
 const PageCache = @import("../../../server/PageCache.zig");
@@ -56,6 +57,89 @@ pub fn serveCurrent() callconv(.c) void {
         std.log.err("request failed: {s}", .{@errorName(err)});
     };
 }
+
+const SocketEvent = enum(u32) { open, text, binary, close };
+
+/// `ptr` is a `__zx_alloc` buffer holding the path the socket was upgraded at, its upgrade
+/// data and the message. Events of different sockets interleave wherever a handler suspends.
+pub fn socketEvent(
+    event: SocketEvent,
+    id: u32,
+    ptr: [*]u8,
+    path_len: usize,
+    data_len: usize,
+    message_len: usize,
+) callconv(.c) void {
+    const bytes = ptr[0 .. path_len + data_len + message_len];
+    defer imports.free(bytes);
+    const path = bytes[0..path_len];
+    const data: ?[]const u8 = if (data_len > 0) bytes[path_len..][0..data_len] else null;
+    const message = bytes[path_len + data_len ..];
+
+    const match = Router.matchRoute(path, .{ .match = .exact }) orelse return;
+    const handlers = match.route.route orelse return;
+    const socket: zx.websocket.Socket = .{
+        .transport = .{ .userdata = @ptrFromInt(id), .vtable = &HostSocket.vtable },
+        .attached = true,
+    };
+    const io = zx.io.of(g_inita);
+    const gpa = zx.allocator;
+    switch (event) {
+        .open => if (handlers.socket_open) |onOpen| onOpen(socket, data, gpa, gpa, io) catch {},
+        .text, .binary => {
+            const received: zx.websocket.Message = if (event == .text) .{ .text = message } else .{ .binary = message };
+            if (socket.answerPing(received)) return;
+            if (handlers.socket) |onMessage| onMessage(socket, received, data, gpa, gpa, io) catch {};
+        },
+        .close => if (handlers.socket_close) |onClose| onClose(socket, data, gpa, io),
+    }
+}
+
+const HostSocket = struct {
+    const vtable: zx.http.Transport.VTable = table: {
+        var table = zx.http.Transport.failing_vtable;
+        table.wsSend = &send;
+        table.wsClose = &close;
+        table.wsSubscribe = &subscribe;
+        table.wsUnsubscribe = &unsubscribe;
+        table.wsPublish = &publish;
+        table.wsIsSubscribed = &isSubscribed;
+        table.wsSetPublishToSelf = &setPublishToSelf;
+        break :table table;
+    };
+
+    fn idOf(userdata: ?*anyopaque) u32 {
+        return @intCast(@intFromPtr(userdata));
+    }
+
+    fn send(userdata: ?*anyopaque, message: zx.websocket.Message) anyerror!void {
+        ext.ws.write(idOf(userdata), message.bytes(), message == .binary);
+    }
+
+    fn close(userdata: ?*anyopaque) void {
+        ext.ws.close(idOf(userdata), 1000, "");
+    }
+
+    fn subscribe(userdata: ?*anyopaque, topic: []const u8) void {
+        ext.ws.subscribe(idOf(userdata), topic);
+    }
+
+    fn unsubscribe(userdata: ?*anyopaque, topic: []const u8) void {
+        ext.ws.unsubscribe(idOf(userdata), topic);
+    }
+
+    fn publish(userdata: ?*anyopaque, topic: []const u8, message: []const u8) usize {
+        return ext.ws.publish(idOf(userdata), topic, message);
+    }
+
+    fn isSubscribed(userdata: ?*anyopaque, topic: []const u8) bool {
+        return ext.ws.isSubscribed(idOf(userdata), topic);
+    }
+
+    fn setPublishToSelf(userdata: ?*anyopaque, value: bool) void {
+        ext.ws.setPublishToSelf(idOf(userdata), value);
+    }
+};
 
 pub fn run(process_init: std.process.Init) !void {
     return serve(process_init, zx.allocator);
@@ -246,7 +330,11 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
             // A one-shot process has no connection to keep open.
             conn.status = 501;
             try sendBody(&ctx);
-        } else runWebSocket(&ctx, handlers.?, socket),
+        } else if (!conn.upgraded) {
+            try sendBody(&ctx);
+        } else if (!ext.ws.accept(conn.upgrade_data orelse "")) {
+            runWebSocket(&ctx, handlers.?, socket);
+        },
         .not_found => |nf| try sendComponentOrBody(&ctx, nf.component),
     }
 }
@@ -264,6 +352,7 @@ fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers,
     defer allocator.free(recv_buf);
 
     while (ext.ws.recv(recv_buf)) |n| {
+        if (socket.answerPing(.{ .text = recv_buf[0..n] })) continue;
         if (handlers.socket) |socket_fn| {
             socket_fn(socket, .{ .text = recv_buf[0..n] }, upgrade_data, allocator, allocator, ctx.io) catch {};
         }

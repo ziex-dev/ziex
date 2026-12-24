@@ -71,7 +71,7 @@ jobs:
     - name: Setup Node
       uses: actions/setup-node@v4
       with:
-        node-version: 24
+        node-version: 26 # test/edge needs JSPI
 
     # Separate steps so build and test time show up apart
     - name: Build tests

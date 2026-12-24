@@ -81,6 +81,8 @@ pub const Op = enum(u32) {
     db_session_close,
     secret_get,
     ws_broadcast,
+    ws_accept,
+    ws_select,
 };
 
 // Returned by hosts that don't implement an op.

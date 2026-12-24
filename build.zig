@@ -225,6 +225,31 @@ pub fn build(b: *std.Build) !void {
             b.step("client-fixture", "Build test/client's wasm").dependOn(&install_client.step);
         }
 
+        {
+            const edge_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
+            const edge_optimize: std.lang.Optimize = .small;
+            const edge_zx = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = edge_target, .optimize = edge_optimize });
+            edge_zx.addOptions("zx_info", options);
+            edge_zx.addOptions("zx_db", dbOptions(b, false, false, false));
+            const edge_app = @import("src/Build.zig").Testing.configure(b, edge_zx, .{
+                .target = edge_target,
+                .optimize = edge_optimize,
+                .app = b.path("test/edge/fixture/app.zig"),
+                .manifest = b.path("test/server/manifest.zon"),
+            });
+            const edge_wasm = b.addExecutable(.{ .name = "edge", .root_module = b.createModule(.{
+                .root_source_file = b.path("test/edge/fixture/root.zig"),
+                .target = edge_target,
+                .optimize = edge_optimize,
+                .imports = &.{ .{ .name = "zx", .module = edge_zx }, .{ .name = "app", .module = edge_app } },
+            }) });
+            @import("src/build/init.zig").exportEdge(b, edge_wasm);
+            const install_edge = b.addInstallArtifact(edge_wasm, .{ .dest_dir = .{ .override = .{ .custom = "test" } } });
+            tests_run.step.dependOn(&install_edge.step);
+            test_build_step.dependOn(&install_edge.step);
+            b.step("edge-fixture", "Build test/edge's wasm").dependOn(&install_edge.step);
+        }
+
         const bare = b.addExecutable(.{
             .name = "bare",
             .root_module = b.createModule(.{

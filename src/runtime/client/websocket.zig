@@ -35,7 +35,8 @@ pub fn connect(client: *Client) Client.Error!void {
     slot.* = .{ .id = id, .client = client };
     client.backend.id = id;
 
-    ext.wsConnect(id, client.url.ptr, client.url.len, protocols.ptr, protocols.len);
+    const keepalive: ext.Keepalive = if (client.keepalive) |on| (if (on) .on else .off) else .auto;
+    ext.wsConnect(id, client.url.ptr, client.url.len, protocols.ptr, protocols.len, keepalive);
 }
 
 pub fn send(client: *Client, message: Client.Message) Client.Error!void {

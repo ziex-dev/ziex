@@ -41,5 +41,8 @@ comptime {
         @export(&Client.main, .{ .name = "__zx_main" });
         @export(&Client.sync, .{ .name = "__zx_sync" });
     }
-    if (zx.platform.os == .wasi) @export(&Edge.serveCurrent, .{ .name = "__zx_serve" });
+    if (zx.platform.os == .wasi) {
+        @export(&Edge.serveCurrent, .{ .name = "__zx_serve" });
+        @export(&Edge.socketEvent, .{ .name = "__zx_ws_event" });
+    }
 }

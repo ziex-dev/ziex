@@ -43,6 +43,7 @@ onclose: ?CloseHandler = null,
 // Set by `connect`; read through `userData`.
 userdata: ?*anyopaque = null,
 protocols: []const []const u8 = &.{},
+keepalive: ?bool = null,
 backend: impl.State = .{},
 
 pub const ReadyState = enum { connecting, open, closing, closed };
@@ -66,6 +67,9 @@ pub const ConnectOptions = struct {
     url: []const u8,
     protocols: []const []const u8 = &.{},
     userdata: ?*anyopaque = null,
+    /// Browser only: pings a quiet Ziex server and runs `onclose` when it stops answering.
+    /// Defaults to true for the page's own host without `protocols`.
+    keepalive: ?bool = null,
 };
 
 pub const CloseOptions = struct {
@@ -144,6 +148,7 @@ pub fn connect(client: *Client, options: ConnectOptions) Error!void {
     client.url = options.url;
     client.userdata = options.userdata;
     client.protocols = options.protocols;
+    client.keepalive = options.keepalive;
     client.ready_state = .connecting;
     errdefer client.ready_state = .closed;
     try impl.connect(client);

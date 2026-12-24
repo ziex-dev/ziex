@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run client",
+    "test": "node --import ../pkg/ziex/test/resolve.mjs --test-global-setup=./client/setup.ts --test \"client/*.test.ts\" \"edge/*.test.ts\"",
     "client": "node --import ../pkg/ziex/test/resolve.mjs --test-global-setup=./client/setup.ts --test \"client/*.test.ts\"",
+    "edge": "node --import ../pkg/ziex/test/resolve.mjs --test-global-setup=./client/setup.ts --test \"edge/*.test.ts\"",
     "e2e": "playwright test --config e2e/playwright.config.ts"
   },
   "devDependencies": {

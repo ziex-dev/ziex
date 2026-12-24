@@ -1,5 +1,5 @@
 import { Suspending } from "./jspi";
-import type { Handlers } from "./host";
+import { unsupported, type Handlers } from "./host";
 
 export type WsState = {
     upgraded: boolean;
@@ -22,13 +22,17 @@ export type WsState = {
      * Set by `run` (forwarded to the sticky handler) and by sticky handlers themselves.
      */
     broadcast?: (path: string, topic: string, data: Uint8Array) => number | Promise<number>;
+    /** The host then delivers the socket's events through `__zx_ws_event`. */
+    accept?: (data: Uint8Array) => void;
+    /** The socket that `server` and the pub/sub calls act on. */
+    select?: (id: number) => void;
 };
 
 /** Marks a request to a sticky handler as a broadcast, carrying the (URI-encoded) topic. */
 export const BROADCAST_HEADER = "x-ziex-broadcast";
 
 /** Minimal sticky namespace shape (e.g. a Cloudflare Durable Object binding). */
-type StickyStubs = {
+export type StickyStubs = {
     idFromName(name: string): unknown;
     get(id: any): { fetch(request: Request): Promise<Response> };
 };
@@ -121,11 +125,12 @@ export function createWsHandlers(mem: () => WebAssembly.Memory, ws: WsState): Ha
         },
         ws_write: (ptr, len, binary) => {
             const data = binary ? readBytes(ptr, len).slice() : readStr(ptr, len);
-            if (ws.server) ws.server.send(data);
-            else ws.pendingWrites.push(data);
+            // Sending on a closed socket throws, which would trap the guest.
+            if (!ws.server) ws.pendingWrites.push(data);
+            else try { ws.server.send(data); } catch {}
         },
         ws_close: (code, reason_ptr, reason_len) => {
-            ws.server?.close(code, readStr(reason_ptr, reason_len));
+            try { ws.server?.close(code, readStr(reason_ptr, reason_len)); } catch {}
         },
         // Without JSPI the guest cannot wait: report closed.
         ws_recv: (buf_ptr, buf_max) => Suspending ? recv(buf_ptr, buf_max) : -1,
@@ -137,6 +142,12 @@ export function createWsHandlers(mem: () => WebAssembly.Memory, ws: WsState): Ha
         // Read before any await: the guest's memory may move while it waits.
         ws_broadcast: (path_ptr, path_len, topic_ptr, topic_len, data_ptr, data_len) =>
             ws.broadcast?.(readStr(path_ptr, path_len), readStr(topic_ptr, topic_len), readBytes(data_ptr, data_len).slice()) ?? 0,
+        ws_accept: (ptr, len) => {
+            if (!ws.accept) return unsupported;
+            ws.accept(readBytes(ptr, len).slice());
+            return 1;
+        },
+        ws_select: (id) => { ws.select?.(id >>> 0); },
         ws_set_publish_to_self: (value) => { ws.setPublishToSelf?.(value !== 0); },
     };
 }

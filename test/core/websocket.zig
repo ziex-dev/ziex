@@ -120,6 +120,12 @@ fn echo(backend: Backend) !void {
     try std.testing.expectEqualStrings("hello", recorder.text[0..recorder.text_len]);
     try std.testing.expectEqualSlices(u8, &.{ 1, 2, 3 }, recorder.binary[0..recorder.binary_len]);
 
+    recorder.echoed.reset();
+    try ws.send(.{ .text = zx.websocket.ping });
+    try ws.send(.{ .binary = &.{4} });
+    try recorder.echoed.waitTimeout(io, after(2_000));
+    try std.testing.expectEqualStrings(zx.websocket.pong, recorder.text[0..recorder.text_len]);
+
     try ws.close(.{});
     try recorder.closed.waitTimeout(io, after(2_000));
     try std.testing.expectEqual(Client.ReadyState.closed, ws.ready_state);

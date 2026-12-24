@@ -1,5 +1,6 @@
 // `node --test-global-setup`: installs test/'s packages if needed and builds the fixture
-// wasm (`zig build client-fixture`, cached). Under `zig build test` it's already built.
+// wasms (`zig build client-fixture edge-fixture`, cached). Under `zig build test` they're
+// already built.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,6 @@ export function globalSetup(): void {
     }
     // test/all.zig sets ZX_TEST_SCOPE, after `zig build test` installed the wasm.
     if (!process.env.ZX_TEST_SCOPE) {
-        execFileSync("zig", ["build", "client-fixture"], { cwd: dir("../.."), stdio: ["ignore", "ignore", "inherit"] });
+        execFileSync("zig", ["build", "client-fixture", "edge-fixture"], { cwd: dir("../.."), stdio: ["ignore", "ignore", "inherit"] });
     }
 }

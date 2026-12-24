@@ -663,6 +663,21 @@ The `ctx.socket` interface provides a powerful pub/sub system for broadcasting m
 - `unsubscribe(topic)`: Leave a topic.
 - `publish(topic, message)`: Send a message to all subscribers of a topic.
 
+`zx.websocket.broadcast(io, path, topic, message)` does the same from any server code, to the sockets connected at `path`.
+
+#### Keepalive {#socket-keepalive}
+
+Proxies close quiet sockets. In the browser, `zx.websocket.Client` pings your own server after 45 quiet seconds and runs `onclose` if no answer comes. Your handlers see neither, and on Cloudflare a ping doesn't wake a hibernated object.
+
+For a Ziex server on another host, pass `.keepalive = true` to `connect`; `false` turns it off. Clients that aren't Ziex can send the text `zx:ping` themselves; the server answers `zx:pong`.
+
+#### Sockets on Cloudflare {#sockets-cloudflare}
+
+Export a Durable Object with `stateful(app, { binding: "CHAT_ROOM" })` from `ziex/cloudflare`. Each path gets its own object, so a dynamic route like `/room/[id]` has one per room, and `ctx.socket.publish` reaches the sockets of that room.
+
+- **Shared state**: an object runs one instance for all its sockets, so container-level variables are shared between them. Handlers of different sockets interleave wherever they wait (a query, a fetch), so guard state used across a wait with a `std.Io.Mutex`, as natively. One socket's messages are always handled in order.
+- **Hibernation**: after about 10 seconds with nothing to do, the object leaves memory and stops being billed for time. Sockets stay connected and keep their upgrade data and topics (up to 16 KiB per socket), but variables start over: store what must last in `zx.db`. Pass `hibernate: false` to keep the object in memory while a socket is open.
+
 ## Caching <Experimental /> {#caching}
 
 Ziex provides built-in caching for components, pages, and layouts to improve performance. Cached content is persisted on disk and served directly without re-rendering.
