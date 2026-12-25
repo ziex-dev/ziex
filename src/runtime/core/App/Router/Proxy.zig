@@ -44,6 +44,10 @@ pub fn init(request: Request, response: Response, allocator: Allocator, arena: A
 
 pub fn state(self: *Proxy, value: anytype) void {
     const T = @TypeOf(value);
+    if (@typeInfo(T) == .optional) {
+        if (value) |v| self.state(v) else self.chain.state = null;
+        return;
+    }
     const ptr = self.arena.create(T) catch return;
     ptr.* = value;
     self.chain.state = @ptrCast(ptr);

@@ -15,6 +15,8 @@ pub const Kind = enum {
     constant,
     number,
     string,
+    // The `\\` that starts a line of a multiline string.
+    delimiter,
     // `\n`
     escape,
     type,
@@ -192,6 +194,10 @@ const Highlighter = struct {
             switch (tag) {
                 .identifier => try h.add(span, identifierKind(h.tree.text(span), tags, i, in_payload, brackets.getLastOrNull())),
                 .string_literal, .char_literal => try h.addString(span),
+                .multiline_string_literal_line => {
+                    try h.addAt(span.start, 2, .delimiter);
+                    try h.add(.{ .start = span.start + 2, .end = span.end }, .string);
+                },
                 .pipe => {
                     const opens = !in_payload and switch (prev) {
                         .r_paren, .keyword_else, .keyword_catch, .keyword_errdefer, .equal_angle_bracket_right => true,
@@ -271,7 +277,6 @@ fn isTypeName(name: []const u8) bool {
 fn tokenKind(tag: Tag) Kind {
     return switch (tag) {
         .doc_comment, .container_doc_comment => .comment,
-        .multiline_string_literal_line => .string,
         .number_literal => .number,
         .builtin => .builtin,
         .keyword_anyframe, .keyword_anytype => .type,

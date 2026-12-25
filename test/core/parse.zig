@@ -125,6 +125,7 @@ test "highlight kinds" {
     try expectKinds("const A = .{ .type = null, .b = .c, .d = e.type };", "A:type type:property null:literal b:property c:constant d:property e:variable type:property");
     try expectKinds("const a = b() catch |err| c.d(err, MAX);", "a:variable b:function err:parameter c:variable d:function err:variable MAX:variable");
     try expectKinds("const a = \"x\\n\\u{1f}y\" ++ '\\'';", "a:variable \"x:string \\n:escape \\u{1f}:escape y\":string ':string \\':escape ':string");
+    try expectKinds("const a =\n    \\\\x \\n\n    \\\\\n;", "a:variable \\\\:delimiter x \\n:string \\\\:delimiter");
     try expectKinds("const a = blk: { break :blk @min(1, 2.5); };", "a:variable blk:label blk:label @min:builtin 1:number 2.5:number");
     try expectKinds("const a = (<ui.Card @client {b}><i /></ui.Card>);", "a:variable ui.Card:component @client:builtin b:variable i:tag ui.Card:component");
 }

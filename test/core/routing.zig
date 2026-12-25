@@ -217,6 +217,52 @@ test "meta > page injects null for optional app param" {
     try std.testing.expect(OptionalPageModule.saw_null);
 }
 
+fn Seen(comptime App: type, comptime State: type) type {
+    return struct {
+        var app: App = undefined;
+        var state: State = undefined;
+
+        pub fn Page(_: zx.Page, a: App, s: State) zx.Component {
+            app = a;
+            state = s;
+            return .{ .text = "ok" };
+        }
+    };
+}
+
+test "meta > optional app and state wrap the value" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const rr = makeReqRes(alloc);
+    const page: zx.Page = .init(rr.req, rr.res, alloc, std.testing.io);
+    const app: AppCtx = .{ .port = 5588 };
+
+    var proxy: zx.Proxy = .init(rr.req, rr.res, alloc, alloc, std.testing.io);
+
+    const Value = Seen(?AppCtx, ?StateCtx);
+    proxy.state(StateCtx{ .count = 42 });
+    _ = try ServerApp.page(Value)(page, &app, proxy.chain.state);
+    try std.testing.expectEqual(5588, Value.app.?.port);
+    try std.testing.expectEqual(42, Value.state.?.count);
+
+    // An optional passed to `state` arrives the same way.
+    proxy.state(@as(?StateCtx, .{ .count = 7 }));
+    _ = try ServerApp.page(Value)(page, &app, proxy.chain.state);
+    try std.testing.expectEqual(7, Value.state.?.count);
+    proxy.state(@as(?StateCtx, null));
+    _ = try ServerApp.page(Value)(page, null, proxy.chain.state);
+    try std.testing.expectEqual(null, Value.app);
+    try std.testing.expectEqual(null, Value.state);
+
+    const Pointer = Seen(?*const AppCtx, ?*const StateCtx);
+    proxy.state(StateCtx{ .count = 9 });
+    _ = try ServerApp.page(Pointer)(page, &app, proxy.chain.state);
+    try std.testing.expectEqual(&app, Pointer.app.?);
+    try std.testing.expectEqual(9, Pointer.state.?.count);
+}
+
 test "params > glob_all catch-all matches nested paths" {
     var m = RouteMatch{ .route = undefined };
     try std.testing.expect(tryExtractParams("/:*", "/anything/everything", &m));

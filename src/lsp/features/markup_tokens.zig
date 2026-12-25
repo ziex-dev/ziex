@@ -53,6 +53,7 @@ fn tokenType(kind: lang.Highlight.Kind) ?TokenType {
         .literal => .keywordLiteral,
         .constant => .enumMember,
         .escape => .escapeSequence,
+        .delimiter => .string,
         .punctuation, .tag, .component, .attribute => null,
         inline else => |same| @field(TokenType, @tagName(same)),
     };

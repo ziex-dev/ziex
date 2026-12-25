@@ -441,16 +441,16 @@ pub const App = struct {
             if (comptime @typeInfo(AppType) == .optional) return null;
             return error.MissingAppContext;
         }
-        const ptr = app_ptr.?;
+        return fromPtr(AppType, app_ptr.?);
+    }
 
-        if (@typeInfo(AppType) == .pointer) {
-            const addr = @intFromPtr(ptr);
-            const typed: AppType = @ptrFromInt(addr);
-            return typed;
-        } else {
-            const loose: *align(1) const AppType = @ptrCast(ptr);
-            return loose.*;
-        }
+    // `ptr` points at a plain value, so `?T` wraps what `T` would read.
+    fn fromPtr(comptime T: type, ptr: *const anyopaque) T {
+        return switch (@typeInfo(T)) {
+            .optional => |o| fromPtr(o.child, ptr),
+            .pointer => @ptrFromInt(@intFromPtr(ptr)),
+            else => @as(*align(1) const T, @ptrCast(ptr)).*,
+        };
     }
 
     fn injectState(comptime StateType: type, state_ptr: ?*const anyopaque) error{MissingProxyState}!StateType {
@@ -461,20 +461,7 @@ pub const App = struct {
             if (comptime @typeInfo(StateType) == .pointer) return error.MissingProxyState;
             return std.mem.zeroes(StateType);
         }
-        const ptr = state_ptr.?;
-
-        if (@typeInfo(StateType) == .optional and @typeInfo(@typeInfo(StateType).optional.child) == .pointer) {
-            const typed: @typeInfo(StateType).optional.child = @ptrFromInt(@intFromPtr(ptr));
-            return typed;
-        }
-        if (@typeInfo(StateType) == .pointer) {
-            const addr = @intFromPtr(ptr);
-            const typed: StateType = @ptrFromInt(addr);
-            return typed;
-        } else {
-            const loose: *align(1) const StateType = @ptrCast(ptr);
-            return loose.*;
-        }
+        return fromPtr(StateType, state_ptr.?);
     }
 
     /// Wrapper to allow routes to return void or !void.
@@ -491,7 +478,7 @@ pub const App = struct {
                     return;
                 }
                 if (n_params == 2) {
-                    const app_with_ctx = try injectApp(fn_info.params[1].type.?, app_ptr);
+                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
                     if (R == void) routeFn(ctx, app_with_ctx) else try routeFn(ctx, app_with_ctx);
                     return;
                 }
