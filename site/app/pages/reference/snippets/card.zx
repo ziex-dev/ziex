@@ -1,0 +1,5 @@
+pub fn Card(props: struct { title: []const u8 }) zx.Component {
+    return (<article>{props.title}</article>);
+}
+
+const zx = @import("zx");

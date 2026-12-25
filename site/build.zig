@@ -209,6 +209,7 @@ pub fn build(b: *std.Build) !void {
     zx.addImport("geist_fonts", addGeistFontsModule(b));
     zx.addImport("branding", addBrandingModule(b));
     zx.addImport("lang", b.createModule(.{ .root_source_file = ziex_dep.path("src/lang.zig") }));
+    zx.addImport("docs_index", addDocsIndex(b, ziex_dep.path("src"), id));
     // Asset names the playground worker fetches (see app/pages/playground/worker.zig).
     zx.addImport("playground_assets", b.createModule(.{
         .root_source_file = b.addWriteFiles().add("playground_assets.zig", b.fmt(
@@ -244,8 +245,12 @@ pub fn build(b: *std.Build) !void {
         worker.addImport("tree_sitter", ts_mod);
         worker.addImport("tree_sitter_sql", sql_mod);
     }
-    if (target.result.os.tag != .freestanding)
+    if (target.result.os.tag != .freestanding) {
+        // SQL in the docs' code blocks.
+        server.addImport("tree_sitter", b.dependency("tree_sitter", .{ .target = target, .optimize = optimize }).module("tree_sitter"));
+        server.addImport("tree_sitter_sql", addTreeSitterSqlModule(b, target, optimize));
         server.addImport("lunasvg", b.dependency("lunasvg", .{ .optimize = optimize, .target = target }).module("lunasvg"));
+    }
     if (!target.result.cpu.arch.isWasm() and server_backend == .dusty) {
         const dusty_dep = b.dependency("server_dusty", .{ .target = target, .optimize = optimize, .zio = true });
         const dusty_mod = dusty_dep.module("server_dusty");
@@ -486,6 +491,29 @@ fn addGeistFontsModule(b: *std.Build) *std.Build.Module {
     });
 }
 
+// What /learn and /reference mention, for reference/symbols.zig to check and link.
+// `id` changes with the contents of `src`.
+fn addDocsIndex(b: *std.Build, src: std.Build.LazyPath, id: []const u8) *std.Build.Module {
+    const run = b.addRunArtifact(b.addExecutable(.{
+        .name = "docs_index",
+        .root_module = b.createModule(.{ .root_source_file = b.path("build/docs_index.zig"), .target = b.graph.host }),
+    }));
+    run.setName("index docs");
+    const out = run.addOutputFileArg2("docs_index.zig", .{});
+    run.addDirectoryArg2(src, .{});
+    for ([_][]const u8{ "learn/page.mdzx", "reference/page.mdzx", "reference/api_docs.zig" }) |path|
+        run.addPrefixedFileArg("--prose=", b.path(b.fmt("app/pages/{s}", .{path})));
+    for ([_][]const u8{
+        "reference/api_examples.zx",
+        "reference/build_examples.zig",
+        "reference/file_conventions.zx",
+        "examples/feature_examples.zx",
+        "examples/worker/page.zx",
+    }) |path| run.addPrefixedFileArg("--code=", b.path(b.fmt("app/pages/{s}", .{path})));
+    run.addArg(b.fmt("--id={s}", .{id}));
+    return b.createModule(.{ .root_source_file = out });
+}
+
 fn addTreeSitterSqlModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *std.Build.Module {
     const dep = b.dependency("tree_sitter_sql", .{});
     const lib = b.addLibrary(.{
@@ -528,3 +556,7 @@ fn addBrandingModule(b: *std.Build) *std.Build.Module {
 const esbuild = @import("esbuild");
 const tailwindcss = @import("tailwindcss");
 const npm = @import("npm");
+
+comptime {
+    _ = @import("app/pages/reference/build_examples.zig");
+}

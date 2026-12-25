@@ -1,0 +1,363 @@
+// Snippets for /learn and /reference, cut out by their markers. The comptime block at the
+// end compiles them, so one that no longer matches the API fails the site build.
+
+// --- request ---
+pub fn Request__POST(route: zx.Route) !void {
+    const req = route.request;
+
+    _ = req.pathname; // "/orders/42"
+    _ = req.headers.get("Authorization"); // ?[]const u8
+    _ = req.cookies.get("session"); // ?[]const u8
+    _ = req.query.as("page", u32); // ?u32, from ?page=2
+    _ = req.params.as("id", u32); // ?u32, from orders/[id]
+
+    const Order = struct { sku: []const u8, quantity: u32 = 1 };
+    const order = try req.json(Order, .{}) orelse return error.MissingBody;
+
+    try route.response.json(.{ .sku = order.sku }, .{});
+}
+
+// --- form ---
+pub fn Form__POST(route: zx.Route) !void {
+    const form = route.request.form();
+    const data = form.parse(struct {
+        title: []const u8,
+        tags: []const []const u8,
+        cover: ?zx.http.File,
+    });
+    route.response.text(data.title);
+}
+
+// --- response ---
+pub fn Response__GET(route: zx.Route) !void {
+    const res = route.response;
+
+    res.setStatus(.created);
+    res.headers.set("Cache-Control", "no-store");
+    res.cookies.set("session", "abc", .{
+        .path = "/",
+        .http_only = true,
+        .secure = true,
+        .same_site = .lax,
+        .max_age = .fromSeconds(3600),
+    });
+    try res.json(.{ .ok = true }, .{});
+}
+
+// --- redirect ---
+pub fn Redirect__GET(route: zx.Route) !void {
+    route.response.redirect("/login", .see_other);
+}
+
+// --- http client ---
+const Repo = struct { full_name: []const u8, stargazers_count: u32 };
+
+pub fn Http__loadRepo(arena: zx.Allocator, io: std.Io) !Repo {
+    var client: zx.http.Client = .{ .io = io, .allocator = arena };
+    defer client.deinit();
+
+    const res = try client.fetch(.{
+        .url = "https://api.github.com/repos/ziex-dev/ziex",
+        .headers = &.{.{ .name = "Accept", .value = "application/json" }},
+    });
+    if (res.status != .ok) return error.UnexpectedStatus;
+
+    const repo = try res.json(Repo, arena);
+    return repo.value;
+}
+
+// --- streaming ---
+pub fn Streaming__Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Dashboard</h1>
+            <fragment @async={.stream} @fallback={(<p>Loading orders…</p>)}>
+                <Orders />
+            </fragment>
+        </main>
+    );
+}
+
+fn Orders(allocator: zx.Allocator, io: std.Io) !zx.Component {
+    try io.sleep(.fromMilliseconds(500), .awake); // A slow query
+    return (<p @{allocator}>3 open orders</p>);
+}
+
+pub const Streaming__options = zx.Page.Options{ .rendering = .streamed };
+
+// --- static params ---
+pub const Static__options = zx.Page.Options{
+    .rendering = .prerendered,
+    .static = posts,
+};
+
+fn posts(ctx: *zx.Static) !void {
+    try ctx.params.add(.{ .slug = "hello-world" });
+    try ctx.params.add(.{ .slug = "intro" });
+}
+
+// --- navigation ---
+pub const Navigation__options = zx.Layout.Options{ .navigation = .segment };
+
+// --- page data ---
+pub fn Data__Page(page: zx.Page) zx.Component {
+    page.data.set("title", "Orders");
+    return (<h1 @allocator={page.arena}>Orders</h1>);
+}
+
+pub fn Data__Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    return (
+        <html @allocator={layout.arena}>
+            <head><title>{layout.data.get("title") orelse "My app"}</title></head>
+            <body>{children}</body>
+        </html>
+    );
+}
+
+// --- app context ---
+pub const AppContext = struct { started_at: i64 };
+pub const Session = struct { user: []const u8 };
+
+// proxy.zig: a value for the handlers after it
+pub fn State__Proxy(proxy: *zx.Proxy) void {
+    proxy.state(Session{ .user = "ada" });
+}
+
+// page.zx: the app context, then the proxy's state
+pub fn State__Page(page: zx.Page, app: *AppContext, session: Session) zx.Component {
+    return (<p @allocator={page.arena}>{session.user}, up since {app.started_at}</p>);
+}
+
+// --- kv ttl ---
+pub fn Kv__remember(arena: zx.Allocator) !void {
+    const codes = zx.kv.scoped(.login_codes);
+    try codes.put("ada", "493021", .{ .ttl = .fromSeconds(600) });
+
+    for (try codes.list(arena, "a")) |key| std.log.info("{s}", .{key});
+}
+
+// --- db batch ---
+pub fn Db__overview(arena: zx.Allocator) !void {
+    const Post = struct { id: i64, title: []const u8 };
+
+    const result = try zx.db.batch(arena, .{
+        .posts = zx.Db.query.rows(Post, "SELECT id, title FROM posts", .{}),
+        .first = zx.Db.query.row(Post, "SELECT id, title FROM posts WHERE id = ?1", .{1}),
+    }, .{});
+
+    std.log.info("{d} posts", .{result.posts.len});
+}
+
+// --- bucket ---
+pub fn Bucket__POST(route: zx.Route) !void {
+    const image = route.request.text() orelse return error.MissingBody;
+
+    try zx.bucket.put(route.arena, "avatars/ada.png", image, .{
+        .content_type = "image/png",
+    });
+}
+
+pub fn Bucket__GET(route: zx.Route) !void {
+    const object = try zx.bucket.get(route.arena, "avatars/ada.png", .{}) orelse {
+        return route.response.setStatus(.not_found);
+    };
+    route.response.headers.set("Content-Type", "image/png");
+    try route.response.write(object.body);
+}
+
+// --- email ---
+pub fn Email__sendReceipt(arena: zx.Allocator, to: []const u8) !void {
+    const sent = try zx.email.send(arena, .{
+        .from = .{ .email = "shop@example.com", .name = "Shop" },
+        .to = &.{.{ .email = to }},
+        .subject = "Your receipt",
+        .text = "Thanks for your order.",
+        .idempotency_key = "receipt-42",
+    });
+    std.log.info("sent {?s}", .{sent.id});
+}
+
+// --- ai text ---
+pub fn Ai__summarize(arena: zx.Allocator, article: []const u8) ![]const u8 {
+    const reply = try zx.ai.gen.text(arena, .{
+        .model = "gpt-4o-mini",
+        .system = "Summarize in one sentence.",
+        .prompt = article,
+        .max_tokens = 200,
+    });
+    return reply.text;
+}
+
+// --- ai stream ---
+pub fn AiStream__GET(route: zx.Route) !void {
+    const stream = try zx.ai.gen.stream(route.arena, .{
+        .model = "gpt-4o-mini",
+        .prompt = "Write a haiku about Zig.",
+    });
+    defer stream.deinit();
+
+    while (try stream.next()) |event| switch (event) {
+        .text => |delta| try route.response.write(delta),
+        .image => {},
+    };
+}
+
+// --- flag ---
+pub fn Flag__Page(page: zx.Page) zx.Component {
+    const new_checkout = zx.flag.value(bool, page.arena, "new-checkout", false, .{
+        .targeting_key = "user-42",
+        .attributes = &.{.{ .name = "plan", .value = .{ .string = "pro" } }},
+    });
+    return (
+        <main @allocator={page.arena}>
+            {if (new_checkout) (<p>New checkout</p>) else (<p>Checkout</p>)}
+        </main>
+    );
+}
+
+// --- secrets ---
+pub fn Secrets__stripeKey(arena: zx.Allocator) ![]const u8 {
+    const region = try zx.secrets.get(arena, "STRIPE_REGION") orelse "eu"; // Optional
+    std.log.info("region {s}", .{region});
+
+    return zx.secrets.require(arena, "STRIPE_KEY"); // error.SecretNotFound
+}
+
+// --- auth setup ---
+pub fn auth(ctx: anytype) !zx.Auth {
+    return .init(ctx, store, .{
+        .origin = "https://example.com",
+        .site_name = "Example",
+        .providers = &.{ zx.Auth.Oauth.providers.github, zx.Auth.Oauth.providers.google },
+    });
+}
+
+// --- auth route ---
+pub fn Auth__Route(route: zx.Route) !void {
+    return (try auth(route)).handle(route);
+}
+
+// --- auth proxy ---
+pub fn Auth__Proxy(proxy: *zx.Proxy) !void {
+    const session = try auth(proxy);
+    if (session.guard(proxy, "/auth/login")) |account| proxy.state(account);
+}
+
+// --- telemetry ---
+pub fn Telemetry__POST(route: zx.Route) !void {
+    var span = route.trace.start("checkout", .internal);
+    defer span.end();
+    span.set("cart.items", 3);
+
+    // Queries become children of `checkout`.
+    _ = try zx.db.traced(span.trace()).run("DELETE FROM carts WHERE id = ?1", .{7});
+}
+
+// --- mcp ---
+const Tools = zx.mcp.Server(zx.Route);
+
+pub fn Mcp__Route(route: zx.Route) !void {
+    var server = Tools.init(route.arena, .{ .name = "shop" });
+    try server.addTool(.{
+        .name = "count_orders",
+        .description = "How many orders are open",
+    }, countOrders);
+
+    const endpoint: zx.mcp.Endpoint = .{
+        .io = route.io,
+        .options = .{ .origin = "https://example.com" },
+    };
+    try endpoint.handle(route, &server, route);
+}
+
+fn countOrders(route: zx.Route, _: ?std.json.Value) !zx.mcp.ToolResult {
+    return .fromValue(route.arena, .{ .open = 3 });
+}
+
+// --- websocket client ---
+var ws: ?zx.websocket.Client = null;
+
+pub fn Ws__connect(io: std.Io) !void {
+    ws = .{ .io = io, .allocator = zx.allocator };
+    ws.?.onmessage = &onMessage;
+    try ws.?.connect(.{ .url = "/ws" });
+}
+
+fn onMessage(_: *zx.websocket.Client, event: zx.websocket.Client.MessageEvent) void {
+    std.log.info("{s}", .{event.text() orelse ""});
+}
+
+// --- browser api ---
+fn onRead(_: zx.client.Event) void {
+    const document = zx.client.web.document();
+    defer document.deinit();
+    document.setTitle("Read");
+}
+
+// --- action pending ---
+pub fn TodoForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const saved = hooks.state(bool, false);
+    const create = hooks.action(createTodo, .{saved}, .{ .reset = .on_success });
+
+    return (
+        <form @{allocator} action={create}>
+            <input name="title" disabled={create.pending} />
+            <button disabled={create.pending}>{if (create.pending) "Adding…" else "Add"}</button>
+        </form>
+    );
+}
+
+pub fn createTodo(form: struct { title: []const u8 }, saved: *zx.State(bool)) void {
+    std.log.info("new todo: {s}", .{form.title});
+    saved.set(true);
+}
+
+// --- inline style ---
+pub fn Style__Bar(allocator: zx.Allocator, props: struct { percent: f32 }) zx.Component {
+    const fill: zx.Style = .{ .width = .percent(props.percent), .height = .px(8) };
+    return (<div @{allocator} style={fill}></div>);
+}
+
+// --- prerender ---
+pub const Prerender__options = zx.Page.Options{ .rendering = .prerendered };
+
+// --- app options ---
+const Main__Context = struct { started_at: i64 };
+
+pub fn Main__main(init: zx.Init) !void {
+    var context: Main__Context = .{ .started_at = 0 };
+    var app = try zx.App.init(init, zx.allocator, .{
+        .server = .{ .request = .{ .max_body_size = 10 * 1024 * 1024 } },
+    }, &context);
+    defer app.deinit();
+
+    try app.start();
+}
+
+// --- end ---
+const store: zx.Auth.Store = .{ .vtable = undefined };
+
+comptime {
+    if (zx.platform.role == .server) {
+        const App = zx.server.App;
+        _ = App.page(struct {
+            pub const Page = State__Page;
+        });
+        _ = App.route(struct {
+            pub const POST = Request__POST;
+            pub const GET = Response__GET;
+        }, null);
+        _ = &.{
+            &Form__POST,                            &Redirect__GET,       &Http__loadRepo, &Streaming__Page,    &Streaming__options,
+            &Static__options,                       &Navigation__options, &Data__Page,     &Data__Layout,       &State__Proxy,
+            &Kv__remember,                          &Db__overview,        &Bucket__POST,   &Bucket__GET,        &Email__sendReceipt,
+            &Ai__summarize,                         &AiStream__GET,       &Flag__Page,     &Secrets__stripeKey, &Auth__Route,
+            &Auth__Proxy,                           &Telemetry__POST,     &Mcp__Route,     &Ws__connect,        &onRead,
+            &TodoForm,                              &Style__Bar,          &Main__main,     &Prerender__options, &@import("snippets/shop/shop.zx").Page,
+            &@import("snippets/about.mdzx").render,
+        };
+    }
+}
+
+const std = @import("std");
+const zx = @import("zx");

@@ -23,14 +23,14 @@ pub const data = [_]SidebarProps.Section{
     .{ .title = "SQLite", .href = "/examples/sqlite/client", .tags = &.{ "zx.Db.Sqlite", "zx.worker" } },
     .{ .title = "KV", .href = "/examples/kv", .tags = &.{ "zx.kv", "Kv.putAs" } },
     .{ .title = "CRUD", .href = "/examples/crud", .tags = &.{ "zx.db", "zx.server.Action", experimental.label } },
-    .{ .title = "Feature Flags", .href = "/examples/flag", .tags = &.{ "zx.flag", "OpenFeature" } },
+    .{ .title = "Feature Flags", .href = "/examples/flag", .tags = &.{ "zx.flag", "OpenFeature", experimental.label } },
 };
 
 pub const browser = [_]SidebarProps.Section{
     .{ .title = "Timers & Fetch", .href = "/examples/async", .tags = &.{ "zx.client.web", "fetchThen" } },
     .{ .title = "std.Io", .href = "/examples/io", .tags = &.{ "io.sleep", "io.concurrent", "std.Io.Dir" } },
-    .{ .title = "Web Workers", .href = "/examples/worker", .tags = &.{ "zx.worker", "OPFS" } },
-    .{ .title = "Web APIs", .href = "/examples/web", .tags = &.{ "zx.client.web", "canvas", "drag and drop" } },
+    .{ .title = "Web Workers", .href = "/examples/worker", .tags = &.{ "zx.worker", "OPFS", experimental.label } },
+    .{ .title = "Web APIs", .href = "/examples/web", .tags = &.{ "zx.client.web", "canvas", "drag and drop", experimental.label } },
     .{ .title = "WebGPU", .href = "/examples/webgpu", .tags = &.{ "zx.client.web", "@embedFile", "WGSL" } },
 };
 

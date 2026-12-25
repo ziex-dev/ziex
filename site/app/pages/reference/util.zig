@@ -241,6 +241,11 @@ pub fn extractSignatures(allocator: zx.Allocator, content: []const u8, section: 
 /// Extract a section that is wrapped in a helper function body (e.g. unwrap__...)
 /// and return only the function body content with normalized indentation.
 pub fn extractUnwrapSection(allocator: zx.Allocator, content: []const u8, section: []const u8) []const u8 {
+    return stripDiscardPrefixLines(allocator, extractBody(allocator, content, section));
+}
+
+// The body of the section's function as written, `_ = ` included.
+pub fn extractBody(allocator: zx.Allocator, content: []const u8, section: []const u8) []const u8 {
     const wrapped = extractSection(allocator, content, section);
     const open = std.mem.findScalar(u8, wrapped, '{') orelse return wrapped;
 
@@ -291,9 +296,7 @@ pub fn extractUnwrapSection(allocator: zx.Allocator, content: []const u8, sectio
             if (depth == 0) break;
             depth -= 1;
             if (depth == 0 and i > open + 1) {
-                const body = removeCommonIndentation(allocator, wrapped[open + 1 .. i]);
-                const uncommented = uncommentIfCommentOnly(allocator, body);
-                return stripDiscardPrefixLines(allocator, uncommented);
+                return uncommentIfCommentOnly(allocator, removeCommonIndentation(allocator, wrapped[open + 1 .. i]));
             }
         }
     }
@@ -367,6 +370,11 @@ fn stripDiscardPrefixLines(allocator: zx.Allocator, content: []const u8) []const
     }
 
     return allocator.dupe(u8, out.items) catch unreachable;
+}
+
+// A whole file as a snippet, without the `zx` import at its end.
+pub fn withoutImports(comptime source: []const u8) []const u8 {
+    return comptime std.mem.cutSuffix(u8, source, "\nconst zx = @import(\"zx\");\n") orelse @compileError("docs: a snippet file should end with its zx import");
 }
 
 /// Extract content inside return (...) for ZX code
@@ -447,19 +455,19 @@ pub fn extractZigReturnContent(allocator: zx.Allocator, content: []const u8) []c
 const zx = @import("zx");
 const std = @import("std");
 const builtin = @import("builtin");
-const lang = @import("lang");
+const highlight = @import("highlight.zig");
 
-pub const Token = lang.Highlight.Token;
+pub const Token = @import("lang").Highlight.Token;
 
 // Empty on freestanding, which has no `lang`.
 pub fn highlightTokens(allocator: std.mem.Allocator, source: []const u8) ![]Token {
     if (builtin.os.tag == .freestanding) return &.{};
-    return lang.Highlight.tokens(allocator, source);
+    return highlight.tokens(allocator, source);
 }
 
 pub fn highlightZx(allocator: std.mem.Allocator, source: []const u8) ![]u8 {
     if (builtin.os.tag == .freestanding) return allocator.dupe(u8, source);
-    return lang.Highlight.html(allocator, source, .{ .class_prefix = "hl-" });
+    return highlight.html(allocator, source);
 }
 
 pub fn formatLargeNumber(n: f64) []const u8 {

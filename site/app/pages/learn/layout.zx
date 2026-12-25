@@ -44,6 +44,7 @@ pub const categories = [_]SidebarProps.Category{
             .{ .title = "Children", .href = "/learn#children" },
             .{ .title = "Conditional Rendering", .href = "/learn#conditional-rendering" },
             .{ .title = "Lists", .href = "/learn#rendering-lists" },
+            .{ .title = "Styling", .href = "/learn#styling", .tags = &.{experimental.label} },
         },
     },
     .{
@@ -62,6 +63,9 @@ pub const categories = [_]SidebarProps.Category{
             .{ .title = "Dynamic Routes", .href = "/learn#dynamic-routes" },
             .{ .title = "Layouts", .href = "/learn#layouts" },
             .{ .title = "Context", .href = "/learn#page-context" },
+            .{ .title = "Request Flow", .href = "/learn#request-flow" },
+            .{ .title = "Markdown Pages", .href = "/learn#markdown-pages", .tags = &.{experimental.label} },
+            .{ .title = "Streaming", .href = "/learn#streaming" },
             .{ .title = "API Routes", .href = "/learn#api-routes" },
         },
     },
@@ -74,7 +78,7 @@ pub const categories = [_]SidebarProps.Category{
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/learn#kv-setup", .text = "Setup" },
                     .{ .href = "/learn#kv-typed", .text = "Typed Values" },
-                    .{ .href = "/learn#kv-scoped", .text = "Namespaces" },
+                    .{ .href = "/learn#kv-scoped", .text = "Namespaces and Expiry" },
                 },
             },
             .{
@@ -89,6 +93,7 @@ pub const categories = [_]SidebarProps.Category{
                     .{ .href = "/learn#db-notes", .text = "Good to Know" },
                 },
             },
+            .{ .title = "More Services", .href = "/learn#services" },
         },
     },
     .{

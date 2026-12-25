@@ -1,0 +1,7 @@
+const css = zx.css(@import("style.zig"));
+
+pub fn Page(page: zx.Page) zx.Component {
+    return (<article @allocator={page.arena} class={css.card}>...</article>);
+}
+
+const zx = @import("zx");

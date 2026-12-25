@@ -9,7 +9,7 @@ pub fn CodeBlock(allocator: zx.Allocator, props: CodeBlockProps) zx.Component {
     const playground_url = if (props.filename) |f| share.url(allocator, &.{.{ .code = props.code, .filename = f }}) catch null else null;
 
     return if (props.filename) |filename| (
-        <div class="sandbox" style="box-shadow: none;" @{allocator} translate="no">
+        <div class="sandbox" @{allocator} translate="no">
             <div class="sandbox-editor-header">
                 <div class="sandbox-tab" style="cursor: default;">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
@@ -26,7 +26,7 @@ pub fn CodeBlock(allocator: zx.Allocator, props: CodeBlockProps) zx.Component {
             </div>
         </div>
     ) else (
-        <div class="sandbox" style="box-shadow: none; border-radius: 8px;" @{allocator} translate="no">
+        <div class="sandbox" @{allocator} translate="no">
             <div class="sandbox-code">
                 <pre class="sandbox-code-pre"><code class="hljs sandbox-code-lines" @escaping={.none}>{highlighted}</code></pre>
             </div>

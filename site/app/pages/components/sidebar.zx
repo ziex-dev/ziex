@@ -57,7 +57,7 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
                         <span></span>
                         <span></span>
                     </label>
-                    <DocsSearch @client index={docs_nav.search_index} />
+                    <DocsSearch @client />
                     <div class="top-bar-right">
                         <nav class="top-bar-nav">
                             {for (nav_links) |nav| (
@@ -146,7 +146,7 @@ fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Compon
                 <details class="sidebar-details">
                     <summary class="sidebar-summary">
                         <SidebarSectionTitle section={props.section} />
-                        <span class="sidebar-arrow">›</span>
+                        <span class="sidebar-arrow" aria-hidden="true"></span>
                     </summary>
                     <ul class="sidebar-subitems">
                         {for (props.section.items) |item| (
@@ -206,7 +206,7 @@ const SidebarBadgeProps = struct {
 fn SidebarBadge(allocator: zx.Allocator, props: SidebarBadgeProps) ?zx.Component {
     for (props.tags) |tag| {
         if (std.mem.eql(u8, tag, experimental.label)) {
-            return (<span class="sidebar-badge" title="This API may change before it is stable" @{allocator}>{experimental.label}</span>);
+            return (<Experimental @{allocator} />);
         }
     }
     return null;
@@ -217,8 +217,8 @@ const DiscordIcon = icons.Discord;
 
 pub const DocsEnhance = @import("docs_enhance.zx").DocsEnhance;
 pub const DocsSearch = @import("docs_search.zx").DocsSearch;
+const Experimental = experimental.Experimental;
 const icons = @import("../components/icons.zx");
 const experimental = @import("experimental.zx");
-const docs_nav = @import("docs_nav.zx");
 const zx = @import("zx");
 const std = @import("std");

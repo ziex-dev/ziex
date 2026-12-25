@@ -62,17 +62,17 @@ test.describe('landing page', () => {
     await waitForIslands(page);
     const button = page.locator('.install-box .copy-button').first();
     await expect(button).toBeAttached();
-    // Reference: the command text exactly as clipboard.js built it.
+    // Reference: the command text without prompts and notes.
     const code = await button.evaluate((b) => {
       const box = b.closest('.install-box')!;
       let install: Element | null = null;
       const checked = box.querySelector<HTMLInputElement>('.install-tab-radio:checked');
       if (checked) install = box.querySelector('#content-' + checked.id.replace('tab-', ''))?.querySelector('.install-code') ?? null;
       install ??= box.querySelector('.install-code');
-      const lines = install!.querySelectorAll('.install-code-multiline > div');
-      return lines.length > 0
-        ? Array.from(lines).map((l) => l.textContent!.replace(/^\$\s*|^>\s*/, '').trim()).join(' && ')
-        : install!.textContent!.replace(/^\$\s*|^>\s*/, '').replace(' #or', '').trim();
+      install = install!.cloneNode(true) as Element;
+      install.querySelectorAll('.install-prompt, .hl-comment').forEach((e) => e.remove());
+      const lines = install.querySelectorAll('.install-code-multiline > div');
+      return lines.length > 0 ? Array.from(lines).map((l) => l.textContent!.trim()).join(' && ') : install.textContent!.trim();
     });
     expect(code.length).toBeGreaterThan(0);
     await button.click({ force: true });

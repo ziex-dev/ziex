@@ -1,14 +1,19 @@
-// Top-bar docs search: a client component. The query, highlighted result and
-// open state are `zx.State`; the index arrives as typed props (built from the
-// sidebars at comptime in docs_nav.zx), so the client never imports the docs.
+// Top-bar docs search: a client component over the docs' full text. The first focus loads the
+// index (routes/search.txt); searching it then needs no more requests.
 
-pub const Entry = struct { title: []const u8, group: []const u8, href: []const u8 };
+pub const Entry = struct {
+    href: []const u8,
+    // Where the section is, e.g. "Reference / Services".
+    group: []const u8,
+    title: []const u8,
+    text: []const u8,
+};
 
-pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { index: []const Entry }) zx.Component {
-    index = props.index;
+pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const query = hooks.state([]const u8, "");
     const selected = hooks.state(u32, 0);
     const open = hooks.state(bool, false);
+    status = hooks.state(Status, .idle);
     if (zx.platform.role == .client) listenForShortcuts();
 
     var buf: [max_results]Entry = undefined;
@@ -17,12 +22,16 @@ pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { ind
 
     return (
         <div @{allocator} class="top-bar-search" role="search" onblur={hooks.bind(onBlur, .{open})}>
+            <svg class="top-bar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+            </svg>
             <input
                 id="docs-search"
                 class="top-bar-search-input"
                 type="search"
-                placeholder="Search docs"
-                aria-label="Search documentation"
+                placeholder="Search the docs"
+                aria-label="Search the docs"
                 autocomplete="off"
                 role="combobox"
                 aria-expanded={if (open.get()) "true" else "false"}
@@ -35,14 +44,21 @@ pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { ind
             {if (open.get()) (
                 <ul id="docs-search-results" class="top-bar-search-results" role="listbox" onmousedown={hooks.bind(keepFocus, .{})}>
                     {if (results.len == 0) (
-                        <li class="top-bar-search-empty">No results</li>
+                        <li class="top-bar-search-empty">
+                            {switch (status.get()) {
+                                .idle, .loading => "Loading",
+                                .failed => "Search could not load. Focus the box to try again.",
+                                .ready => "No results",
+                            }}
+                        </li>
                     ) else (
                         <fragment>
                             {for (results, 0..) |r, i| (
                                 <li role="option" aria-selected={if (i == sel) "true" else "false"}>
                                     <a href={r.href} class="top-bar-search-result" onclick={hooks.bind(onPick, .{open})}>
-                                        <span class="top-bar-search-result-title">{r.title}</span>
                                         <span class="top-bar-search-result-group">{r.group}</span>
+                                        <span class="top-bar-search-result-title"><Marked text={r.title} query={query.get()} /></span>
+                                        {if (r.text.len > 0) (<span class="top-bar-search-result-text"><Marked text={excerpt(r.text, query.get())} query={query.get()} /></span>)}
                                     </a>
                                 </li>
                             )}
@@ -54,12 +70,68 @@ pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { ind
     );
 }
 
+// `text` with each search term marked.
+fn Marked(allocator: zx.Allocator, props: struct { text: []const u8, query: []const u8 }) zx.Component {
+    var parts: std.ArrayList(struct { text: []const u8, is_match: bool }) = .empty;
+    var pos: usize = 0;
+    while (nextMatch(props.text, props.query, pos)) |match| {
+        if (match.start > pos) parts.append(allocator, .{ .text = props.text[pos..match.start], .is_match = false }) catch break;
+        parts.append(allocator, .{ .text = props.text[match.start..match.end], .is_match = true }) catch break;
+        pos = match.end;
+    }
+    if (pos < props.text.len) parts.append(allocator, .{ .text = props.text[pos..], .is_match = false }) catch {};
+    return (
+        <fragment @{allocator}>
+            {for (parts.items) |part| (
+                <>{if (part.is_match) (<mark>{part.text}</mark>) else (<fragment>{part.text}</fragment>)}</>
+            )}
+        </fragment>
+    );
+}
+
+const Status = enum { idle, loading, ready, failed };
+
 const max_results = 8;
 
-// Set on render; handlers search it too.
+// Set on render, for the fetch callback.
+var status: *zx.State(Status) = undefined;
 var index: []const Entry = &.{};
 
-/// Top matches for `query`: every term must hit the title or group.
+fn load(io: std.Io) void {
+    switch (status.get()) {
+        .loading, .ready => return,
+        .idle, .failed => {},
+    }
+    status.set(.loading);
+    var client: zx.http.Client = .{ .io = io, .allocator = zx.allocator };
+    client.fetchThen(.{ .url = "/search.txt" }, {}, onLoaded);
+}
+
+fn onLoaded(_: void, result: zx.http.Client.Error!zx.http.Client.Result) void {
+    const response = result catch return status.set(.failed);
+    if (response.status != .ok) return status.set(.failed);
+    index = parse(zx.allocator, response.body) catch return status.set(.failed);
+    status.set(.ready);
+}
+
+// The lines written by search_index.zx.
+fn parse(gpa: zx.Allocator, body: []const u8) ![]const Entry {
+    const source = try gpa.dupe(u8, body);
+    var entries: std.ArrayList(Entry) = .empty;
+    var lines = std.mem.tokenizeScalar(u8, source, '\n');
+    while (lines.next()) |line| {
+        var fields = std.mem.splitScalar(u8, line, '\t');
+        try entries.append(gpa, .{
+            .href = fields.first(),
+            .group = fields.next() orelse continue,
+            .title = fields.next() orelse continue,
+            .text = fields.rest(),
+        });
+    }
+    return entries.items;
+}
+
+// Top matches for `query`: every term must be somewhere in the section.
 fn search(query: []const u8, out: *[max_results]Entry) []const Entry {
     var scores: [max_results]u32 = undefined;
     var n: usize = 0;
@@ -89,15 +161,44 @@ fn score(entry: Entry, query: []const u8) u32 {
     while (terms.next()) |term| {
         if (std.ascii.eqlIgnoreCase(entry.title, term)) {
             total += 100;
-        } else if (entry.title.len >= term.len and std.ascii.eqlIgnoreCase(entry.title[0..term.len], term)) {
+        } else if (std.ascii.startsWithIgnoreCase(entry.title, term)) {
             total += 50;
         } else if (std.ascii.findIgnoreCase(entry.title, term) != null) {
             total += 20;
+        } else if (std.ascii.findIgnoreCase(entry.text, term)) |at| {
+            // Whole words first: `row` before `browser`.
+            total += if (at == 0 or !std.ascii.isAlphanumeric(entry.text[at - 1])) 8 else 3;
         } else if (std.ascii.findIgnoreCase(entry.group, term) != null) {
             total += 5;
         } else return 0;
     }
     return total;
+}
+
+const Match = struct { start: usize, end: usize };
+
+// The first term of `query` found in `text` from `pos`, the longest where several start.
+fn nextMatch(text: []const u8, query: []const u8, pos: usize) ?Match {
+    var best: ?Match = null;
+    var terms = std.mem.tokenizeAny(u8, query, &std.ascii.whitespace);
+    while (terms.next()) |term| {
+        const start = pos + (std.ascii.findIgnoreCase(text[pos..], term) orelse continue);
+        const match: Match = .{ .start = start, .end = start + term.len };
+        if (best == null or match.start < best.?.start or (match.start == best.?.start and match.end > best.?.end)) best = match;
+    }
+    return best;
+}
+
+// About two lines of `text` around the first match, cut at spaces.
+fn excerpt(text: []const u8, query: []const u8) []const u8 {
+    const before = 40;
+    const length = 160;
+    const match = nextMatch(text, query, 0) orelse Match{ .start = 0, .end = 0 };
+    var start = match.start -| before;
+    if (start > 0) start = if (std.mem.findScalarPos(u8, text[0..match.start], start, ' ')) |space| space + 1 else match.start;
+    var end = @min(text.len, @max(start + length, match.end));
+    if (end < text.len) end = @max(std.mem.findScalarLast(u8, text[start..end], ' ') orelse 0, match.end - start) + start;
+    return text[start..end];
 }
 
 // --- Handlers ---
@@ -111,7 +212,8 @@ fn onInput(e: *zx.client.Event, query: *zx.State([]const u8), selected: *zx.Stat
     open.set(std.mem.trim(u8, value, &std.ascii.whitespace).len > 0);
 }
 
-fn onFocus(query: *zx.State([]const u8), open: *zx.State(bool)) void {
+fn onFocus(e: *zx.client.Event, query: *zx.State([]const u8), open: *zx.State(bool)) void {
+    load(e.io);
     if (query.get().len > 0) open.set(true);
 }
 
@@ -143,7 +245,7 @@ fn onKeyDown(e: *zx.client.Event, query: *zx.State([]const u8), selected: *zx.St
     }
 }
 
-/// Closes when focus leaves the search box (results keep focus via keepFocus).
+// Closes when focus leaves the search box (results keep focus via keepFocus).
 fn onBlur(e: *zx.client.Event, open: *zx.State(bool)) void {
     const ev = e.native(web.FocusEvent);
     const box = (ev.currentTarget() orelse return).as(web.Element);
@@ -159,7 +261,7 @@ fn onBlur(e: *zx.client.Event, open: *zx.State(bool)) void {
     open.set(false);
 }
 
-/// Clicking a result must not blur the input before the click lands.
+// Clicking a result must not blur the input before the click lands.
 fn keepFocus(e: *zx.client.Event) void {
     e.preventDefault();
 }

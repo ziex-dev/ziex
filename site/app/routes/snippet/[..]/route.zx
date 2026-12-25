@@ -74,7 +74,7 @@ const rules =
     \\text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:14px;white-space:pre;fill:var(--variable)}
     \\.name,.comment{fill:var(--comment)}.comment{font-style:italic}
     \\.keyword{fill:var(--keyword);font-weight:500}.property{fill:var(--keyword)}
-    \\.string{fill:var(--string)}.function,.builtin,.label{fill:var(--function)}
+    \\.string{fill:var(--string)}.delimiter{fill:var(--comment);fill-opacity:.5;letter-spacing:-.1em}.function,.builtin,.label{fill:var(--function)}
     \\.number,.literal,.constant,.escape{fill:var(--number)}.operator{fill:var(--operator)}
     \\.type,.component,.attribute{fill:var(--type)}.punctuation{fill:var(--punctuation)}
 ;

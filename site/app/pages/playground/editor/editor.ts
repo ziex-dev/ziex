@@ -1,5 +1,5 @@
 import { Compartment, EditorState, Prec, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin, keymap, lineNumbers, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { Decoration, EditorView, MatchDecorator, ViewPlugin, keymap, lineNumbers, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { autocompletion } from "@codemirror/autocomplete";
 import { indentWithTab } from "@codemirror/commands";
@@ -203,6 +203,21 @@ function reportCursor(state: EditorState, hooks: Hooks) {
     hooks.cursor(line.number, head - line.from + 1);
 }
 
+// The `\\` of multiline strings, as in the VS Code extension.
+const multilinePrefixes = new MatchDecorator({
+    regexp: /^(\s*)\\\\/g,
+    decorate: (add, _from, to) => add(to - 2, to, Decoration.mark({ class: "pg-string-prefix" })),
+});
+const multilineStrings = ViewPlugin.define(
+    (view) => ({
+        decorations: multilinePrefixes.createDeco(view),
+        update(update: ViewUpdate) {
+            this.decorations = multilinePrefixes.updateDeco(update, this.decorations);
+        },
+    }),
+    { decorations: (plugin) => plugin.decorations },
+);
+
 function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: () => string): Extension[] {
     const extensions: Extension[] = [
         basicSetup,
@@ -227,7 +242,7 @@ function extensionsFor(name: string, hooks: Hooks, client: LSPClient, active: ()
     if (name.endsWith(".css")) extensions.push(css());
     if (/\.(zx|zig|zon)$/.test(name)) {
         // The server knows Zig and zx; Lezer's HTML tag suggestions would only get in the way.
-        extensions.push(client.plugin(`file:///${name}`, "zig"), semanticTokens, autocompletion({ override: [serverCompletionSource] }));
+        extensions.push(client.plugin(`file:///${name}`, "zig"), semanticTokens, multilineStrings, autocompletion({ override: [serverCompletionSource] }));
         // Comment toggling uses Zig's `//`, ahead of the HTML language's `<!-- -->`.
         extensions.push(Prec.highest(EditorState.languageData.of(() => [{ commentTokens: { line: "//" } }])));
     }

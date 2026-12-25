@@ -111,9 +111,7 @@ fn parseOnce(n: *u32) !u32 {
 
 // --- Caching: component ---
 pub fn CacheComponent(allocator: zx.Allocator) !zx.Component {
-    return (
-        <Slow @{allocator} @caching="10s" />
-    );
+    return (<Slow @{allocator} @caching="10s" />);
 }
 
 fn Slow(allocator: zx.Allocator, io: std.Io) !zx.Component {
@@ -311,7 +309,10 @@ pub fn GET(route: zx.Route) !void {
     try route.socket.upgrade({});
 }
 
-pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message) !void {
+pub fn Socket(
+    socket: zx.Route.Socket,
+    message: zx.Route.Socket.Message,
+) !void {
     try socket.send(message);
 }
 
@@ -510,21 +511,6 @@ pub fn Learn__Layout(layout: zx.Layout, children: zx.Component) zx.Component {
             </body>
         </html>
     );
-}
-
-// --- Learn: build manual ---
-pub fn Learn__build(b: *std.Build) !void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const app_exe = b.addExecutable(.{
-        .name = "ziex_app",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("app/main.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
-    });
-    _ = try ziex.init(b, app_exe, .{});
 }
 
 // --- Learn: dynamic route ---
@@ -921,39 +907,6 @@ pub fn Learn__GET(route: zx.Route) !void {
     try route.response.json(.{ .message = "Hello World!" }, .{});
 }
 
-// --- Learn: enable kv ---
-pub fn Learn__enableKvInit(b: *std.Build, app_exe: *std.Build.Step.Compile) !void {
-    _ = try ziex.init(b, app_exe, .{
-        .app = .{
-            .features = .{
-                .kv = .enabled,
-            },
-        },
-    });
-}
-
-// --- Learn: enable db ---
-pub fn Learn__enableDbInit(b: *std.Build, app_exe: *std.Build.Step.Compile) !void {
-    _ = try ziex.init(b, app_exe, .{
-        .app = .{
-            .features = .{
-                .sqlite = .enabled,
-            },
-        },
-    });
-}
-
-// --- Learn: enable cache ---
-pub fn Learn__enableCacheInit(b: *std.Build, app_exe: *std.Build.Step.Compile) !void {
-    _ = try ziex.init(b, app_exe, .{
-        .app = .{
-            .features = .{
-                .cache = .enabled,
-            },
-        },
-    });
-}
-
 // --- Learn: kv basic ---
 pub fn Learn__KvBasic(page: zx.Page) !zx.Component {
     try zx.kv.put("greeting", "hello from kv", .{});
@@ -1239,10 +1192,6 @@ pub fn RenderTest(page: zx.Page) !zx.Component {
         _ = try Learn__DbTransaction(page_ctx);
 
     // TODO: inject proper "ziex" build module to test these
-    _ = try Learn__enableKvInit(undefined, undefined);
-    _ = try Learn__enableDbInit(undefined, undefined);
-    _ = try Learn__enableCacheInit(undefined, undefined);
-    _ = Learn__build;
     _ = buildTailwind;
     _ = buildEsbuild;
 

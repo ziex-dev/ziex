@@ -26,6 +26,7 @@ pub fn Notes(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     );
 }
 
+// --- call the worker ---
 const notes = zx.worker(@import("worker.zig"));
 
 fn addNote(a: *zx.client.Action, total: *zx.State(i64), status: *zx.State([]const u8)) void {
@@ -35,5 +36,6 @@ fn addNote(a: *zx.client.Action, total: *zx.State(i64), status: *zx.State([]cons
     total.set(n);
 }
 
+// --- end ---
 const zx = @import("zx");
 const Header = @import("../header.zx").Header;

@@ -1,0 +1,95 @@
+// Docs diagrams in plain HTML; styles are under "Diagrams" in docs.css.
+
+pub const Step = struct {
+    title: []const u8,
+    note: []const u8,
+    place: Place,
+};
+
+pub const Place = enum {
+    server,
+    browser,
+    provider,
+
+    fn label(place: Place) []const u8 {
+        return switch (place) {
+            .server => "Server",
+            .browser => "Browser",
+            .provider => "Provider",
+        };
+    }
+};
+
+// Steps in order, left to right (top to bottom on narrow screens).
+pub fn Flow(allocator: zx.Allocator, props: struct { label: []const u8, steps: []const Step }) zx.Component {
+    return (
+        <figure @{allocator} class="diagram">
+            <ol class="diagram-strip">
+                {for (props.steps) |step| (
+                    <li>
+                        <small class=`diagram-place diagram-{@tagName(step.place)}`>{step.place.label()}</small>
+                        <strong>{step.title}</strong>
+                        <span>{step.note}</span>
+                    </li>
+                )}
+            </ol>
+            <figcaption>{props.label}</figcaption>
+        </figure>
+    );
+}
+
+// The files around one request. Each frame's name sits on its border.
+pub fn RequestDiagram() zx.Component {
+    return (
+        <figure class="diagram">
+            <div class="diagram-request">
+                <p class="diagram-wire"><code>GET /shop</code></p>
+                <section>
+                    <header><strong>proxy.zig</strong><span>every request</span></header>
+                    <section>
+                        <header><strong>shop/proxy.zig</strong><span>/shop and below</span></header>
+                        <div class="diagram-split">
+                            <section>
+                                <header><strong>layout.zx</strong></header>
+                                <section>
+                                    <header><strong>shop/layout.zx</strong></header>
+                                    <div class="diagram-leaf"><strong>page.zx</strong><span>Runs first, then the layouts wrap it</span></div>
+                                </section>
+                            </section>
+                            <div class="diagram-leaf"><strong>route.zig</strong><span>API requests have no layouts</span></div>
+                        </div>
+                    </section>
+                </section>
+                <p class="diagram-wire diagram-wire-out"><code>200 OK</code></p>
+            </div>
+            <figcaption>A request goes in through the proxies, and its response comes back out through them</figcaption>
+        </figure>
+    );
+}
+
+// One codebase, three ways to ship it.
+pub fn TargetsDiagram() zx.Component {
+    return (
+        <figure class="diagram">
+            <div class="diagram-targets">
+                <div><strong>app/</strong><span>.zx, .zig, .mdzx, assets</span></div>
+                <ul>
+                    <li><strong>Standalone</strong><span>Native binary + static/</span></li>
+                    <li><strong>Edge</strong><span>app.wasm (WASI) + static/</span></li>
+                    <li><strong>Static</strong><span>HTML files in dist/</span></li>
+                </ul>
+            </div>
+            <figcaption>The same app builds for each target</figcaption>
+        </figure>
+    );
+}
+
+// Shared by /learn and /reference.
+pub const client_steps = [_]Step{
+    .{ .title = "Render", .note = "To HTML", .place = .server },
+    .{ .title = "Load", .note = "The page shows, wasm loads", .place = .browser },
+    .{ .title = "Hydrate", .note = "Handlers attach to the HTML", .place = .browser },
+    .{ .title = "Update", .note = "State changes patch the DOM", .place = .browser },
+};
+
+const zx = @import("zx");

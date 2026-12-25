@@ -34,25 +34,28 @@ fn highlight(allocator: zx.Allocator, code: []const u8) []const u8 {
     return util.highlightZx(allocator, code) catch code;
 }
 
-// Escapes `text` and turns `backtick` spans into <code>.
+// Escapes `text` and turns `backtick` spans into <code>, linked when they name an API.
 fn inlineCode(allocator: zx.Allocator, text: []const u8) []const u8 {
-    var out: std.ArrayList(u8) = .empty;
-    var in_code = false;
-    for (text) |c| {
-        switch (c) {
-            '`' => {
-                in_code = !in_code;
-                out.appendSlice(allocator, if (in_code) "<code>" else "</code>") catch return text;
-            },
-            '<' => out.appendSlice(allocator, "&lt;") catch return text,
-            '>' => out.appendSlice(allocator, "&gt;") catch return text,
-            '&' => out.appendSlice(allocator, "&amp;") catch return text,
-            else => out.append(allocator, c) catch return text,
-        }
-    }
-    return out.items;
+    return tryInlineCode(allocator, text) catch text;
 }
 
+fn tryInlineCode(allocator: zx.Allocator, text: []const u8) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    const w = &out.writer;
+    var spans = std.mem.splitScalar(u8, text, '`');
+    var in_code = false;
+    while (spans.next()) |span| : (in_code = !in_code) {
+        const url = if (in_code) symbols.href(span) else null;
+        if (url) |href| try w.print("<a class=\"symbol-link\" href=\"{s}\" target=\"_blank\" rel=\"noopener noreferrer\">", .{href});
+        if (in_code) try w.writeAll("<code>");
+        try zx.util.html.escapeText(w, span);
+        if (in_code) try w.writeAll("</code>");
+        if (url != null) try w.writeAll("</a>");
+    }
+    return out.written();
+}
+
+const symbols = @import("../reference/symbols.zig");
 const api_docs = @import("../reference/api_docs.zig");
 const util = @import("../reference/util.zig");
 const zx = @import("zx");

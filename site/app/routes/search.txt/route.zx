@@ -1,0 +1,16 @@
+pub fn GET(route: zx.Route) !void {
+    var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer scratch.deinit();
+    var page: zx.Page = .init(route.request, route.response, route.allocator, route.io);
+    page.arena = scratch.allocator();
+    var out: std.Io.Writer.Allocating = .init(page.arena);
+    try search_index.write(&out.writer, page);
+    route.response.headers.set("Content-Type", "text/plain; charset=utf-8");
+    route.response.text(try route.arena.dupe(u8, out.written()));
+}
+
+pub const options: zx.Route.Options = .{ .rendering = .prerendered };
+
+const search_index = @import("../../pages/components/search_index.zx");
+const std = @import("std");
+const zx = @import("zx");

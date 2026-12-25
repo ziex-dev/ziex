@@ -28,7 +28,6 @@ fn onClick(args: []const js.Value) void {
     copyFrom(button);
 }
 
-
 const copy_button_html =
     \\<svg class="copy-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
     \\  <path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25v-7.5Z"></path>
@@ -99,10 +98,18 @@ fn textOf(node: anytype) ?[]u8 {
     return (node.textContent(gpa) catch return null) orelse null;
 }
 
-/// Leading `$ ` / `> ` prompt stripped.
-fn stripPrompt(s: []const u8) []const u8 {
-    if (s.len > 0 and (s[0] == '$' or s[0] == '>')) return std.mem.trimStart(u8, s[1..], &std.ascii.whitespace);
-    return s;
+// The command in an install snippet, without its prompt and notes such as `# or`.
+fn commandText(line: web.Element) ?[]u8 {
+    const copy = line.cloneNode(true).as(web.Element);
+    defer copy.deinit();
+    const extras = copy.querySelectorAll(".install-prompt, .hl-comment");
+    defer extras.deinit();
+    for (0..extras.length()) |i| {
+        const extra = extras.item(@intCast(i)) orelse continue;
+        defer extra.deinit();
+        extra.as(web.Element).remove();
+    }
+    return textOf(copy);
 }
 
 fn copyFrom(button: web.Element) void {
@@ -120,24 +127,15 @@ fn copyFrom(button: web.Element) void {
             for (0..lines.length()) |i| {
                 const l = lines.item(@intCast(i)) orelse continue;
                 defer l.deinit();
-                const t = textOf(l) orelse continue;
+                const t = commandText(l.as(web.Element)) orelse continue;
                 defer gpa.free(t);
                 if (i > 0) out.appendSlice(gpa, " && ") catch return;
-                out.appendSlice(gpa, std.mem.trim(u8, stripPrompt(t), &std.ascii.whitespace)) catch return;
+                out.appendSlice(gpa, std.mem.trim(u8, std.mem.collapseRepeats(u8, t, ' '), &std.ascii.whitespace)) catch return;
             }
         } else {
-            const t = textOf(install) orelse return;
+            const t = commandText(install) orelse return;
             defer gpa.free(t);
-            var s = stripPrompt(t);
-            var buf: [256]u8 = undefined;
-            if (std.mem.find(u8, s, " #or")) |at| {
-                if (s.len - 4 <= buf.len) {
-                    @memcpy(buf[0..at], s[0..at]);
-                    @memcpy(buf[at .. s.len - 4], s[at + 4 ..]);
-                    s = buf[0 .. s.len - 4];
-                }
-            }
-            out.appendSlice(gpa, std.mem.trim(u8, s, &std.ascii.whitespace)) catch return;
+            out.appendSlice(gpa, std.mem.trim(u8, std.mem.collapseRepeats(u8, t, ' '), &std.ascii.whitespace)) catch return;
         }
     } else {
         const pre = button.parentElement() orelse return;

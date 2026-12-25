@@ -127,13 +127,13 @@ pub const memory = struct {
     pub const file = "pages/feed/page.zx";
     pub const code = [_][]const u8{
         "pub fn Page(page: zx.Page) !zx.Component {",
-        "    const user = try page.arena.create(User);",
-        "    const posts = try page.arena.alloc(Post, 32);",
-        "    return (<Feed @allocator={page.arena} posts={posts} user={user} />);",
+        "    var feed = try page.arena.create(Feed);",
+        "    feed.posts = try page.arena.alloc(Post, 32);",
+        "    return (<Feed @allocator={page.arena} feed={feed} />);",
         "}",
     };
     pub const allocs = [_]Allocation{
-        .{ .label = "User", .size = 48 },
+        .{ .label = "Feed", .size = 48 },
         .{ .label = "[32]Post", .size = 160 },
         .{ .label = "<Feed/>", .size = 112 },
     };

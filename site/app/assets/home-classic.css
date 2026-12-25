@@ -1751,6 +1751,13 @@ body {
     color: #c3e88d;
 }
 
+/* The `\\` of multiline strings, as in the VS Code extension. */
+.hl-delimiter {
+    color: #7a9aa8;
+    letter-spacing: -.1em;
+    opacity: .4;
+}
+
 :is(.code-example, .feature-syntax) :is(.hl-number, .hl-literal, .hl-parameter, .hl-property, .hl-attribute) {
     color: #f78c6c;
 }

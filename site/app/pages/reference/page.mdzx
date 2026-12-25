@@ -7,6 +7,14 @@ const cli_docs = @import("cli_docs.zig");
 const examples = @import("../examples/feature_examples.zx");
 const examples_src = @embedFile("../examples/feature_examples.zx");
 const conventions_src = @embedFile("file_conventions.zx");
+const api_src = @embedFile("api_examples.zx");
+const build_src = @embedFile("build_examples.zig");
+const shop_src = @embedFile("snippets/shop/shop.zx");
+const shop_style_src = @embedFile("snippets/shop/style.zig");
+const about_src = @embedFile("snippets/about.mdzx");
+const greeting_src = @embedFile("snippets/greeting.mdzx");
+const worker_page_src = @embedFile("../examples/worker/page.zx");
+const symbols = @import("symbols.zig");
 
 const ExampleBlock = @import("../components/example_block.zx").ExampleBlock;
 const File = @import("../components/example_block.zx").File;
@@ -15,10 +23,14 @@ const ApiTable = @import("../components/api_table.zx").ApiTable;
 const Experimental = @import("../components/experimental.zx").Experimental;
 const SectionAnchor = @import("../components/section_anchor.zx").SectionAnchor;
 const InstallCLI = @import("../components/install_guide.zx").InstallCLI;
+const diagram = @import("../components/diagram.zx");
+const Flow = diagram.Flow;
+const RequestDiagram = diagram.RequestDiagram;
 
 comptime {
     // Passes the file conventions through the router so a rejected signature fails the build.
     _ = @import("file_conventions.zx");
+    _ = @import("api_examples.zx");
 }
 
 const Reference = @This();
@@ -35,27 +47,35 @@ pub fn Page(page: zx.Page) zx.Component {
             <section class="section docs-page-header">
                 <p class="section-category">Reference</p>
                 <h1>API Reference</h1>
-                <p class="lead">Every Ziex API, grouped by where it runs: core language, client, server, and build.</p>
+                <p class="lead">Every Ziex API, with examples.</p>
             </section>
-            <div class="section docs-prose">{init(page).render(page.arena)}</div>
+            <div class="section docs-prose">{symbols.link(page.arena, init(page).render(page.arena))}</div>
         </fragment>
     );
 }
 
-fn snip(page: zx.Page, name: []const u8) []const u8 {
-    return util.extractSection(page.arena, examples_src, name);
+fn snip(page: zx.Page, comptime name: []const u8) []const u8 {
+    return util.extractSection(page.arena, examples_src, symbols.section("feature_examples.zx", name));
 }
 
-fn unwrapped(page: zx.Page, name: []const u8) []const u8 {
-    return util.extractUnwrapSection(page.arena, examples_src, name);
+fn unwrapped(page: zx.Page, comptime name: []const u8) []const u8 {
+    return util.extractUnwrapSection(page.arena, examples_src, symbols.section("feature_examples.zx", name));
 }
 
-fn signatures(page: zx.Page, name: []const u8) []const u8 {
-    return util.extractSignatures(page.arena, examples_src, name);
+fn api(page: zx.Page, comptime name: []const u8) []const u8 {
+    return util.extractSection(page.arena, api_src, symbols.section("api_examples.zx", name));
 }
 
-fn conventions(page: zx.Page, name: []const u8) []const u8 {
-    return util.extractSignatures(page.arena, conventions_src, name);
+fn buildZig(page: zx.Page, comptime name: []const u8) []const u8 {
+    return util.extractBody(page.arena, build_src, symbols.section("build_examples.zig", name));
+}
+
+fn signatures(page: zx.Page, comptime name: []const u8) []const u8 {
+    return util.extractSignatures(page.arena, examples_src, symbols.section("feature_examples.zx", name));
+}
+
+fn conventions(page: zx.Page, comptime name: []const u8) []const u8 {
+    return util.extractSignatures(page.arena, conventions_src, symbols.section("file_conventions.zx", name));
 }
 
 fn html(page: zx.Page, component: zx.Component) []const u8 {
@@ -74,6 +94,24 @@ fn layoutFiles(page: zx.Page) []const File {
     return files;
 }
 
+const client_steps = diagram.client_steps;
+
+const stream_steps = [_]diagram.Step{
+    .{ .title = "Request", .note = "Page starts rendering", .place = .server },
+    .{ .title = "First chunk", .note = "Page with fallbacks", .place = .server },
+    .{ .title = "Next chunks", .note = "Sections as they finish", .place = .server },
+    .{ .title = "Swap", .note = "Each replaces its fallback", .place = .browser },
+};
+
+const auth_steps = [_]diagram.Step{
+    .{ .title = "/auth/start/github", .note = "Redirects to the provider", .place = .server },
+    .{ .title = "Sign-in page", .note = "The user signs in", .place = .provider },
+    .{ .title = "/auth/callback/github", .note = "Store.authorize, then putSession", .place = .server },
+    .{ .title = "Home", .note = "With a session cookie", .place = .browser },
+};
+
+const worker_src = @embedFile("../examples/worker/worker.zig");
+
 fn FeatureButtonDemo() zx.Component {
     return (
         <div>
@@ -89,7 +127,7 @@ fn CLICommand(allocator: zx.Allocator, props: struct { command: cli_docs.DocComm
     var iter = std.mem.tokenizeScalar(u8, command.usage, ' ');
     var first = true;
     while (iter.next()) |token| {
-        const class_name = if (first) "function" else if (std.mem.startsWith(u8, token, "[") or std.mem.startsWith(u8, token, "<")) "variable" else "operator";
+        const class_name = if (first) "hl-function" else if (std.mem.startsWith(u8, token, "[") or std.mem.startsWith(u8, token, "<")) "hl-variable" else "hl-operator";
         parts.append(allocator, .{ .text = token, .class = class_name }) catch unreachable;
         first = false;
     }
@@ -115,22 +153,28 @@ fn CLICommand(allocator: zx.Allocator, props: struct { command: cli_docs.DocComm
             {if (command.arguments.len > 0) (
                 <div>
                     <h4>Arguments</h4>
-                    <ul>
-                        {for (command.arguments) |arg| (
-                            <li><code>{arg.name}</code> - {arg.description}</li>
-                        )}
-                    </ul>
+                    <table class="options-table">
+                        <thead><tr><th>Argument</th><th>Description</th></tr></thead>
+                        <tbody>
+                            {for (command.arguments) |arg| (
+                                <tr><td><code>{arg.name}</code></td><td>{arg.description}</td></tr>
+                            )}
+                        </tbody>
+                    </table>
                 </div>
             )}
 
             {if (command.flags.len > 0) (
                 <div>
                     <h4>Flags</h4>
-                    <ul>
-                        {for (command.flags) |flag| (
-                            <li><code>{flag.name}</code> - {flag.description}</li>
-                        )}
-                    </ul>
+                    <table class="options-table">
+                        <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+                        <tbody>
+                            {for (command.flags) |flag| (
+                                <tr><td><code>{flag.name}</code></td><td>{flag.description}</td></tr>
+                            )}
+                        </tbody>
+                    </table>
                 </div>
             )}
         </div>
@@ -140,390 +184,442 @@ fn CLICommand(allocator: zx.Allocator, props: struct { command: cli_docs.DocComm
 
 ## Expressions {#expressions}
 
-Use curly braces `{expression}` to embed any Zig expression. Values are automatically formatted based on their type and HTML-escaped for safety.
+`{expression}` embeds any Zig value. Text is HTML-escaped.
 
 <ExampleBlock id="expressions-example" zx_code={snip(ctx, "Expressions")} html_code={html(ctx, comptime examples.Expressions())} filename="expressions.zx" />
 
-### Strings {#expr-strings}
+| Value | Renders as |
+| --- | --- |
+| `[]const u8` | Escaped text |
+| Integers | Decimal; a printable `u8` renders as its character |
+| Floats | Decimal |
+| `bool` | `true` or `false` |
+| Enums | The tag name |
+| `?T` | The value, or nothing when `null` |
+| `zx.Component` | The component |
+| `[]zx.Component` | Each component in order |
 
-String values (`[]const u8`) are displayed as text and automatically HTML-escaped to prevent XSS attacks. This is the safe default for displaying user input or any dynamic text content.
+### Strings {#expr-strings}
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: expr string")} />
 
 ### Integers {#expr-integers}
 
-Integer types (`i32`, `u64`, `comptime_int`, etc.) are formatted as decimal numbers. The special case `u8` is printed as a character if it's a printable ASCII character.
-
 <CodeBlock code={unwrapped(ctx, "Reference Inline: expr int")} />
 
 ### Floats {#expr-floats}
-
-Floating-point types (`f32`, `f64`, `comptime_float`) are formatted as decimal numbers.
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: expr float")} />
 
 ### Booleans {#expr-booleans}
 
-Boolean values are displayed as the literal strings "true" or "false".
-
 <CodeBlock code={unwrapped(ctx, "Reference Inline: expr bool")} />
 
 ### Enums {#expr-enums}
-
-Enum values are displayed as their tag name. This is useful for displaying status values, categories, or any enumerated type.
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: expr enum")} />
 
 ### Optionals {#expr-optionals}
 
-Optional values (`?T`) are automatically unwrapped and rendered if present. If the value is `null`, nothing is rendered. This makes it easy to conditionally display content.
-
 <CodeBlock code={unwrapped(ctx, "Reference Inline: expr optional")} />
 
 ### Null {#expr-null}
 
-The `null` value renders nothing, producing no output in the final HTML.
+`null` renders nothing.
 
 ### Components {#expr-components}
-
-A `zx.Component` value is rendered directly. This allows you to embed components returned from functions or stored in variables.
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: expr component")} />
 
 ### Component Arrays {#expr-component-arrays}
 
-Arrays or slices of components (`[]zx.Component`) are rendered as a fragment containing all the components in sequence.
-
 <CodeBlock code={unwrapped(ctx, "Reference Inline: expr component array")} />
 
 ## Control Flow {#control-flow}
 
-ZX supports conditional rendering and iteration using familiar Zig control flow constructs. These expressions allow you to conditionally render components or iterate over collections to build dynamic UIs.
+Zig's own `if`, `switch`, `for` and `while`, used inside `{ }`.
 
 ### If {#if-statements}
 
-Use `if` expressions to conditionally render components based on boolean conditions. The `else` branch is optional and can render alternative content when the condition is false.
+`else` is optional.
 
 <ExampleBlock id="if" zx_code={snip(ctx, "Control Flow: if")} html_code={html(ctx, comptime examples.ControlIf(.{ .is_admin = true }))} filename="conditional.zx" />
 
 ### Switch {#switch-statements}
 
-Use `switch` expressions to match against enum values or other types. Each case can return either a string literal or a component. Switch expressions are particularly useful for rendering different UI based on state or user roles.
+A case returns a string or a component.
 
 <ExampleBlock id="switch" zx_code={snip(ctx, "Control Flow: switch")} html_code={html(ctx, comptime examples.ControlSwitch(.{ .role = .member }))} filename="role_switch.zx" />
 
 ### For {#for-loops}
 
-Use `for` loops to iterate over arrays, slices, or strings and render a component for each item. The loop variable can be used within the component body to display item-specific content. This is ideal for rendering lists, tables, or any repeating UI patterns.
-
 <ExampleBlock id="for" zx_code={snip(ctx, "Control Flow: for")} html_code={html(ctx, comptime examples.ControlFor(.{ .items = &.{ "Alice", "Bob", "Charlie" } }))} filename="user_list.zx" />
 
 ### While {#while-loops}
-
-Use `while` loops for conditional iteration with a continuation expression. The syntax follows Zig's while loop pattern: `while (condition) : (continue_expr) (body)`. This is useful for generating numbered sequences or iterating until a condition is met.
 
 <ExampleBlock id="while" zx_code={snip(ctx, "Control Flow: while")} html_code={html(ctx, examples.ControlWhile(ctx.arena))} filename="counter.zx" />
 
 ### Optional Capture {#optional-capture}
 
-Use payload capture syntax to unwrap optional values in `if` and `while` expressions:
+Works in `if` and `while`. On `null` the body is skipped, or `else` runs.
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: optional capture")} />
 
-If the optional is `null`, the body is skipped (or the `else` branch runs if provided).
-
 ### Error Capture {#error-capture}
-
-Capture errors from error unions using `else |err|` syntax:
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: error capture")} />
 
-This works with both `if` and `while` expressions for handling fallible operations.
-
 ## Components {#components}
 
-Components are reusable functions that return `zx.Component`. They allow you to encapsulate UI logic and create modular, maintainable code. Components can accept props (properties) to customize their behavior and appearance.
+A component is a function that returns a `zx.Component`. Its name starts with a capital letter.
+
+### Defining {#defining-components}
+
+<ExampleBlock id="components" zx_code={snip(ctx, "Component: basics")} html_code={html(ctx, comptime FeatureButtonDemo())} filename="button_demo.zx" />
 
 ### Signatures {#component-signatures}
 
-A component asks for what it needs as parameters, always in this order: `allocator`, `io`, `hooks`, `props`, `children`. Leave out what the component doesn't use. Each parameter is recognised by its type, so the names are up to you.
+Take only the parameters you need, in this order. They are matched by type, so names are up to you.
 
 <CodeBlock code={signatures(ctx, "Signature: component")} />
 
 | Parameter | Type | What it is |
 |---|---|---|
-| `allocator` | `zx.Allocator` | Allocator for this render. On the server it is the request arena, so it is freed after the response. Pass it to the root element with `@{allocator}`. |
-| `io` | `std.Io` | The request's `Io` on the server, the browser's in `@client` components. Use it for a `zx.http.Client` or any other I/O. |
-| `hooks` | `*zx.Hooks` | This instance's state, handlers and lifecycle: `hooks.state`, `hooks.states`, `hooks.bind`, `hooks.action`, `hooks.onUnmount`, `hooks.flush`. |
-| `props` | your struct | The attributes passed to the component, coerced to the struct. |
-| `children` | `zx.Component` | Content between the component's tags, or `.none`. |
+| `allocator` | `zx.Allocator` | Allocator for this render; the request arena on the server. Pass it to the root element with `@{allocator}`. |
+| `io` | `std.Io` | The request's `Io` on the server, the browser's in `@client` components. |
+| `hooks` | `*zx.Hooks` | State, handlers and lifecycle: `state`, `states`, `bind`, `action`, `onUnmount`, `flush`. |
+| `props` | your struct | The attributes passed to the component. |
+| `children` | `zx.Component` | Content between the tags, or `.none`. |
 
-Which parameters a component takes decides how it runs:
+The parameters decide when a component runs:
 
-- **Props or nothing**: built at compile time, so its props must be comptime-known. `fn Brand()`, `fn Pill(props: Props)`.
-- **Starts with `allocator`**: called on each render. It can add any of `io`, `hooks`, `props` and `children` after it.
-- **Props and children, or children only**: called on each render without an allocator. It can't build elements, so it passes `children` through or returns nothing, like `Show` above.
+| Takes | Runs |
+|---|---|
+| Nothing, or only `props` | At compile time, so its props must be comptime-known |
+| `allocator`, then any of the others | On each render |
+| `children` without an allocator | On each render. It can only pass `children` through or return nothing, like `Show` above |
 
-Taking `io` or `hooks` without an allocator is a compile error, since nothing could be rendered. So is taking parameters out of order, or `zx.Hooks` by value instead of `*zx.Hooks`.
+These are compile errors: `io` or `hooks` without an allocator, parameters out of order, and `zx.Hooks` by value.
 
 #### Return types {#component-return-types}
-
-Every form can return any of these:
 
 | Return type | Meaning |
 |---|---|
 | `zx.Component` | Always renders something. |
 | `?zx.Component` | `null` renders nothing, like `Show` above. |
-| `!zx.Component` | An error goes to the nearest error page. In a comptime component it fails the build instead. |
-| `!?zx.Component` | Both: an error or `null`. |
-
-### Children {#component-context}
-
-Take `children: zx.Component` to wrap the content between the component's tags:
-
-<CodeBlock code={snip(ctx, "Reference Inline: component context")} />
-
-### Props and children {#component-ctx-props}
-
-Props come before children:
-
-<CodeBlock code={snip(ctx, "Reference Inline: component ctx props")} />
-
-### Defining {#defining-components}
-
-To create a component, define a function that returns a `zx.Component`. The simplest form takes no parameters. If your component needs configuration, add a props struct; with comptime-known props it is built at compile time. Add `allocator` first once it needs anything per render:
-
-<ExampleBlock id="components" zx_code={snip(ctx, "Component: basics")} html_code={html(ctx, comptime FeatureButtonDemo())} filename="button_demo.zx" />
+| `!zx.Component` | An error goes to the nearest error page. In a comptime component it fails the build. |
+| `!?zx.Component` | Both. |
 
 ### Props Coercion {#props-coercion}
 
-ZX automatically coerces the attributes you pass to a component into the expected props struct. Missing required fields will result in a compile-time error, while fields with default values are optional. This provides type safety while keeping component usage flexible.
+Attributes are coerced to the props struct. A missing field is a compile error unless it has a default.
 
-## Fragments {#fragments}
+### Children {#children-props}
 
-Fragments allow you to return multiple elements from a component without adding an extra wrapper element to the DOM. Use the empty tag syntax `<>...</>` to create a fragment:
-
-<ExampleBlock id="fragment" zx_code={snip(ctx, "Component: fragment")} html_code={html(ctx, comptime examples.Fragment())} filename="fragment_demo.zx" />
-
-The fragment's children are rendered directly without any containing element.
-
-## Children {#children-props}
-
-Components can accept child elements through a `children` prop, enabling wrapper and container patterns. Any elements between the opening and closing tags are passed as the `children` prop:
+Take content between the tags as a `children` field in the props:
 
 <ExampleBlock id="children" zx_code={snip(ctx, "Component: children")} html_code={html(ctx, comptime examples.CardDemo())} filename="card_demo.zx" />
 
-## Attributes {#attribute-syntax}
+Or as the last parameter:
 
-ZX provides convenient syntax for working with attributes beyond simple static values.
+<CodeBlock code={snip(ctx, "Reference Inline: component ctx props")} />
+
+## Fragments {#fragments}
+
+`<>...</>` returns several elements without a wrapper.
+
+<ExampleBlock id="fragment" zx_code={snip(ctx, "Component: fragment")} html_code={html(ctx, comptime examples.Fragment())} filename="fragment_demo.zx" />
+
+## Attributes {#attribute-syntax}
 
 ### Spread {#spread-attributes}
 
-Use `{..struct}` to spread all fields of a struct as attributes on an element. This is useful for passing groups of attributes or forwarding props:
+`{..struct}` turns each field into an attribute. An explicit attribute wins over a spread one.
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: spread attrs")} />
 
-Spread attributes can be combined with explicit attributes. Explicit attributes take precedence when there are conflicts.
-
 ### Shorthand {#shorthand-attributes}
 
-When the attribute name matches the variable name, use the shorthand syntax `{variable}`:
+`{class}` is short for `class={class}`.
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: shorthand attrs")} />
 
-This is equivalent to writing `class={class}` but more concise.
-
 ### Template Strings {#template-attributes}
 
-Use backticks (<code>{"`"}</code>) for string interpolation in attribute values. Embed expressions with `{expr}` inside the template:
+Backticks mix text and `{expr}`.
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: template attrs")} />
 
-Template attributes are useful for building dynamic URLs, class names, or data attributes that combine static text with dynamic values.
-
 ## Built-in Attributes {#builtin-attributes}
 
-ZX provides special builtin attributes that control component behavior and memory management. These attributes are prefixed with `@` to distinguish them from regular HTML attributes.
+| Attribute | Purpose |
+| --- | --- |
+| [`@allocator`](#allocator) | Allocator for the element and its children |
+| [`@escaping`](#escaping) | Turn HTML escaping off |
+| [`@client`](#client) | Run the component in the browser |
+| [`@caching`](#caching-components) | Cache the rendered HTML |
+| [`@async`, `@fallback`](#streaming) | Stream the content when it is ready |
 
 ### @allocator {#allocator}
 
-Components that render per request set `@allocator` (or the shorthand `@{allocator}`) on their root element. Child elements inherit it. Components built at compile time (no `allocator` parameter) don't need it.
-
-**Why is @allocator needed?**
-
-ZX components can allocate memory for various purposes:
-
-- Storing text content (which is HTML-escaped and allocated)
-- Copying child component arrays
-- Copying attribute arrays
-- Formatting expressions that allocate formatted strings
-
-**Usage:**
+Set it on the root element of anything rendered per request. `@{allocator}` is the short form. Children inherit it.
 
 <ExampleBlock id="allocator" zx_code={snip(ctx, "Builtin Attributes: allocator")} html_code={html(ctx, examples.AllocatorDemo(ctx))} filename="allocator_demo.zx" />
 
-**Best Practices:**
-
-- Use `page.arena` in pages (it's automatically freed after the request)
-- Take `allocator: zx.Allocator` only in components that need it, and pass it with `@{allocator}` on the root element
-- Leave it out of components whose markup is fixed or whose props are comptime-known; they are built at compile time
-- Child components inherit the allocator from their parent component, so you don't need to pass it explicitly to every nested component
+- In pages, use `page.arena`. It is freed after the response.
+- In components, take `allocator: zx.Allocator`.
+- Components built at compile time don't need one.
 
 ### @escaping {#escaping}
 
-The `@escaping` attribute controls how text content is escaped within an element. By default, all text is HTML-escaped to prevent XSS attacks.
-
-**Values:**
-
-- `.html` - Standard HTML escaping (default behavior)
-- `.none` - No escaping; outputs raw HTML. Use with caution for trusted content only.
+| Value | Output |
+| --- | --- |
+| `.html` | Escaped (default) |
+| `.none` | Raw HTML |
 
 <ExampleBlock id="escaping" zx_code={snip(ctx, "Builtin Attributes: escaping")} html_code={html(ctx, comptime examples.RawHtml())} filename="raw_html.zx" />
 
-**Warning:** Only use `@escaping={.none}` for content you trust completely. User-provided content should always use the default escaping.
+> [!NOTE]
+> **Warning:** `.none` on user input is an XSS hole. Use it only for content you trust.
 
 ### @client {#client}
 
-The `@client` attribute enables client-side rendering for interactive components, compiling the component to WebAssembly. It takes no value. Without it, all components render server-side only and event handlers are not active in the browser.
-
-See [Client Components](#client-components) for state, events and actions.
+Compiles the component to WebAssembly and runs it in the browser. It takes no value. See [Client Components](#client-components).
 
 ## Syntax {#syntax}
 
-ZX supports additional Zig syntax features within templates.
-
 ### Multiline Strings {#multiline-strings}
-
-Use Zig's multiline string syntax (`\\`) to embed formatted text blocks:
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: multiline strings")} />
 
-Each line prefixed with `\\` is concatenated. This is useful for code snippets, preformatted text, or ASCII art.
-
 ### Comments {#comments}
 
-Single-line comments are supported within ZX templates:
+Comments are left out of the HTML.
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: comments")} />
 
-Comments are stripped from the output and do not appear in the rendered HTML.
-
 ## Imports {#importing}
 
-ZX supports importing components and modules from various sources. You can import ZX components from other files, and standard Zig modules. You can't import a `.zx` file into a standard `.zig` file. If you need to, rename the `.zig` file to `.zx` (for example, `route.zx`) so you can import from a `.zx` file.
+Import `.zx` files like `.zig` files.
 
 <ExampleBlock id="importing" zx_code={snip(ctx, "Importing")} html_code={html(ctx, comptime examples.ImportDemo())} filename="import_demo.zx" />
 
+A `.zig` file can't import a `.zx` file. Rename it to `.zx` if it needs to, for example `route.zx`.
+
+## Styling <Experimental /> {#styling}
+
+| Way | Use it for |
+| --- | --- |
+| `app/assets/*.css` | Plain CSS, linked from a layout |
+| [`style.zig`](#style-files) | Typed classes next to the page that uses them |
+| [`style={...}`](#inline-styles) | Values computed at render time |
+| [Tailwind CSS](#plugins) | Utility classes, through a build plugin |
+
+### style.zig {#style-files}
+
+Each `pub const` of type `zx.Style` becomes a class. The build writes the stylesheet and links it for you.
+
+<CodeBlock code={util.withoutImports(shop_style_src)} filename="app/pages/shop/style.zig" />
+
+<CodeBlock code={util.withoutImports(shop_src)} filename="app/pages/shop/page.zx" />
+
+- **Class names** come from the path: `card` in `pages/shop/style.zig` is `shop-card`. A `pub const prefix` replaces the `shop-` part.
+- **Breakpoints**: `.sm` (640px), `.md` (768px) and up take a nested style, as do `.hover` and other pseudo-classes.
+- **Anything else** goes in `.nest`, as pairs of selector or at-rule and style.
+- **Global rules**: declare a `[]const zx.style.Nested`.
+
+For a library's styles, pass its module in the [`app.styles`](#build-options) build option and link it with `zx.style.href("name")`.
+
+### Inline Styles {#inline-styles}
+
+<CodeBlock code={api(ctx, "inline style")} />
+
+## Markdown Pages <Experimental /> {#mdzx}
+
+| File | What it can contain |
+| --- | --- |
+| `page.md` | Markdown |
+| `page.mdzx` | Markdown, components and `{expressions}` |
+
+The block between `---` lines is Zig. Declare fields and fill them in `init`:
+
+<CodeBlock code={about_src} filename="app/pages/about/page.mdzx" />
+
+A `.mdzx` file is also a component whose fields are its props:
+
+<CodeBlock code={greeting_src} filename="greeting.mdzx" />
+
+Layouts and `options` work as in `page.zx`. See the [MDZX example](/examples/mdzx).
+
 ## Client Components {#client-components}
 
-Components marked `@client` run in the browser as WebAssembly. They render on the server first, then take over.
+`@client` components render on the server first, then run in the browser as WebAssembly. The rest of the page stays plain HTML.
+
+<Flow label="Life of a @client component" steps={&client_steps} />
 
 ### Rendering {#client-rendering}
-
-Write `<Counter @client />` to make a component interactive. The component is server-rendered for the initial HTML, then hydrated and re-rendered client-side on state changes. Only the marked component is managed client-side; the rest of the page stays server-rendered.
 
 <ExampleBlock id="csr" zx_code={snip(ctx, "Client-side Rendering")} html_code={html(ctx, examples.Client(ctx.arena))} filename="counter.zx" preview_component={examples.Client(ctx.arena)} />
 
 ### State {#client-state}
 
-Client components that need reactive state take `hooks: *zx.Hooks`. `hooks.state(T, initial)` declares a piece of state:
+| Call | Does |
+| --- | --- |
+| `hooks.state(T, initial)` | Declares a state and returns `*zx.State(T)`. Call in the same order on every render. |
+| `hooks.states(struct { ... })` | One state per field, from the field defaults. No order to keep. |
+| `state.get()` | Reads the value. In markup, `{count}` is enough. |
+| `state.set(value)` | Sets it and re-renders. |
+| `state.update(fn (T) T)` | Sets it from the current value. |
+| `hooks.onUnmount(fn () void)` | Runs once when the component leaves the page. Stop timers and listeners here. |
 
-- `hooks.state(T, initial_value)` - declares a reactive value of type `T`. Returns a `*zx.State(T)` that persists across re-renders. Call it in the same order on every render.
-- `hooks.states(struct { ... })` - one state per field, initialised from the field defaults. Returns a `zx.States(T)` whose fields are `*zx.State`, so there is no order to keep.
-- `state.get()` - read the current value. Can be used directly in markup as `{count}`.
-- `state.set(new_value)` - update the value and trigger a re-render.
-- `state.update(fn(T) T)` - update via a transform function.
-
-State is stored per-component-instance and survives re-renders. On the server (SSR), `hooks.state()` always returns the initial value.
-
-Client navigation can remove a component from the page. `hooks.onUnmount(fn () void)` runs a function once when that happens: stop animation loops, timers and listeners the component started. Calling it on every render is fine; it registers once per instance and does nothing on the server.
+State belongs to one component instance. On the server it always holds the initial value.
 
 ### Event Handlers {#client-events}
 
-Ziex provides three ways to attach event handlers to client components:
+| Handler | Use it to |
+| --- | --- |
+| [Plain function](#handler-plain) | Read the event |
+| [`hooks.bind(f, .{args})`](#handler-bind) | Change state or pass values |
+| [`state.bind(f)`](#handler-transform) | Derive the next value from the current one |
 
-**1. Simple handler** - for reading the event without touching state:
+#### Plain {#handler-plain}
 
 <CodeBlock code={snip(ctx, "Reference Inline: csr simple handler")} />
 
-The handler receives a `zx.client.Event` value. Useful methods:
+| `zx.client.Event` | Returns |
+| --- | --- |
+| `event.value()` | `?[]const u8`: the value of an input or select |
+| `event.key()` | `?[]const u8`: the pressed key |
+| `event.kind()` | `zx.event.Kind`: `.keydown`, or `.{ .custom = "name" }` |
 
-- `event.value()` - returns `?[]const u8` with `event.target.value` (for inputs and selects).
-- `event.key()` - returns `?[]const u8` with the pressed key name (for keyboard events).
-- `event.kind()` - returns `zx.event.Kind`: a DOM event such as `.keydown`, or `.{ .custom = "name" }` for any other event. Compare with `kind == .keydown`, switch on it, or read the name with `kind.name()`.
+For typed event data, take `zx.client.Event.Keyboard`, `.Mouse`, `.Pointer`, `.Input` or `.Focus` and read `e.dom`. `zx.client.Event.Of(T)` does the same for your own struct.
 
-For typed event data, take `zx.client.Event.Of(T)` instead: `T` is read from the DOM event before the handler runs and is available as `e.dom` during the call: a copy of the event's properties, where `native(T)` is the live JS event. Common DOM events have aliases such as `zx.client.Event.Keyboard`, `.Mouse`, `.Pointer`, `.Input` and `.Focus`, backed by the structs in `zx.event` (`zx.event.Keyboard`, `zx.event.Base`, ...). `zx.event.Interface(.keydown)` gives the struct for an event kind.
+#### Bound {#handler-bind}
 
-**2. Bound handler** via `hooks.bind(handler, .{args})` - for reading or writing component state:
+The tuple's values follow the event and are type-checked. Leave the event out if you don't need it.
 
 <CodeBlock code={snip(ctx, "Reference Inline: csr stateful handler")} />
 
-Like `std.Thread.spawn(config, f, args)`, `hooks.bind` takes the handler and a tuple of args to pass after the event, checked against the handler's params at compile time. Bind the states it changes (`*zx.State(T)`) or plain values such as a row id. The event param is optional: a handler whose params are all bound doesn't get one. Pass a whole `zx.States(T)` to hand over several states at once:
+Bind a whole `zx.States(T)` to pass several states:
 
 <CodeBlock code={snip(ctx, "Reference Inline: csr states struct")} />
 
-**3. State transform** via `state.bind()` - the simplest option when the update is a pure function of the current value:
+#### Transform {#handler-transform}
 
 <CodeBlock code={snip(ctx, "Reference Inline: csr state bind")} />
 
-The transform function takes the current value and returns the new value. No event object is needed.
-
 ### Form Actions {#form-actions}
 
-Form submissions use the `action` attribute with an Action handler. Unlike event handlers, actions parse posted fields into a typed struct with `form(T)`.
+An action handles a form's submit and reads its fields into a struct with `form(T)`.
 
-**Client actions** run in the browser via `zx.client.Action`:
+| | Client action | Server action <Experimental /> |
+| --- | --- | --- |
+| Parameter | `zx.client.Action` | `zx.server.Action` |
+| Runs | In the browser | On the server |
+| Also has | | `request`, `response`, `arena` |
+
+#### Client {#actions-client}
 
 <CodeBlock code={snip(ctx, "Learn: client action")} />
 
-Handler signatures. Bind states after the action with `hooks.bind()`:
-
 <CodeBlock code={signatures(ctx, "Signature: client actions")} />
 
-**Server actions** <Experimental /> run on the server via `zx.server.Action`. They also expose `request`, `response`, and `arena`:
+#### Server {#actions-server}
 
 <CodeBlock code={snip(ctx, "Learn: server action")} />
 
-Handler signatures. States bound with `hooks.bind()` or `hooks.action()` are sent with the form, and the changes the handler makes are sent back. Form data can also come first, followed only by states:
-
 <CodeBlock code={signatures(ctx, "Signature: server actions")} />
 
-Server action and event handlers must be `pub` functions in a `.zx` file; they are registered at compile time and reachable from any page, so a handler that needs a signed-in user checks `request` itself. The page needs no `.POST` in its `methods`. Re-export handlers declared in `.zig` files: `pub const save = handlers.save;`. A handler bound inside a `@client` component must be declared or re-exported in that component's own `.zx` file.
+- Bound states are sent with the form, and the handler's changes come back.
+- Handlers must be `pub` in a `.zx` file. Re-export ones from `.zig` files: `pub const save = handlers.save;`.
+- For a form inside a `@client` component, declare or re-export the handler in that component's file.
+- The page doesn't need `.POST` in its `methods`.
 
-Supported `form(T)` field types include `[]const u8`, integers, floats, bools, optionals, `[]const []const u8` for multi-value fields, and on the server `zx.http.File` / `?zx.http.File` for multipart uploads.
+> [!NOTE]
+> **Security:** any visitor can call a server handler from any page. Check `request` inside the ones that need a signed-in user.
+
+#### Pending and Reset {#action-pending}
+
+`hooks.action` is `hooks.bind` plus a `pending` flag and form reset:
+
+<CodeBlock code={api(ctx, "action pending")} />
+
+`.reset` is `.none` (default), `.on_success` or `.on_complete`.
+
+#### Field Types {#action-fields}
+
+| Type | Field |
+| --- | --- |
+| `[]const u8`, integers, floats, `bool` | One value |
+| `?T` | May be missing |
+| `[]const []const u8` | Repeated fields |
+| `zx.http.File`, `?zx.http.File` | Uploads, on the server |
 
 ### Server Events <Experimental /> {#server-events}
 
-Point a DOM event at a handler that runs on the server. A `zx.server.Event` handler receives the element's value via `e.value()`. For more of the event, take `zx.server.Event.Of(T)` or an alias such as `zx.server.Event.Keyboard`: the browser reads `T` from the DOM event, sends only those fields, and the handler gets them as `e.dom`. Every server event also gets `e.kind`, the `zx.event.Kind` it ran for (`.{ .custom = "name" }` for events outside the DOM's list), so one handler can serve several events. Like actions, events expose `request`, `response`, `arena` and `io`. Client and server use the same names, so `zx.client.Event.Keyboard` and `zx.server.Event.Keyboard` carry the same `dom`. Bound states round-trip like for server actions; other bound values are sent to the server only. To set a state without sending its value, such as rows the server replaces anyway, take a `zx.State(T).Setter` param and bind the state as usual:
+A DOM event with a handler that runs on the server:
 
 <CodeBlock code={signatures(ctx, "Signature: server events")} />
 
+| On the event | What it is |
+| --- | --- |
+| `e.value()` | The element's value |
+| `e.dom` | Typed data, with `zx.server.Event.Keyboard` or `.Of(T)`. Only these fields are sent. |
+| `e.kind` | The `zx.event.Kind` it ran for |
+| `e.request`, `e.response`, `e.arena`, `e.io` | As in server actions |
+
+- Bound states go to the server and back. Other bound values only go to the server.
+- `zx.State(T).Setter` sets a state without sending its current value. Use it for large values the server replaces.
+
+### Web Workers <Experimental /> {#workers}
+
+Run slow work off the page's thread. Each `pub fn` in the worker file can be called from the page.
+
+<CodeBlock code={worker_src} filename="worker.zig" />
+
+<CodeBlock code={util.extractSection(ctx.arena, worker_page_src, symbols.section("page.zx", "call the worker"))} filename="page.zx" />
+
+| Option | Values |
+| --- | --- |
+| `.calls` | `.wait` (default) returns the result and needs JSPI in the browser. `.post` takes a callback as the last argument. |
+| `.instances` | `.per_tab` (default), or `.one` for the whole site, for example around one database |
+
+`pub fn init()` runs before the first call. On the server the functions are called directly.
+
+### WebSocket Client {#websocket-client}
+
+<CodeBlock code={api(ctx, "websocket client")} />
+
+Handlers: `onopen`, `onmessage`, `onerror`, `onclose`. Send with `ws.send(.{ .text = "hi" })`. It also works on the server, with an absolute `ws://` or `wss://` URL.
+
+### Browser APIs <Experimental /> {#browser-apis}
+
+`zx.client.web` has typed bindings for the browser's APIs. Values hold a JavaScript handle, so `deinit` them.
+
+<CodeBlock code={api(ctx, "browser api")} />
+
+| Namespace | What it is |
+| --- | --- |
+| `zx.client.web` | DOM and Web APIs |
+| `zx.client.js` | Raw JavaScript values and calls |
+| `std.Io.Dir` | Files in the browser, with the `fs` [feature](#build-options) |
+
 ## Routing {#routing}
 
-Ziex provides a file-based routing system that maps URL paths to page components. Routes can be nested, and layouts can be applied hierarchically to wrap pages with common UI elements.
+A folder in `app/pages/` is a URL segment. The files in it say what happens there.
+
+<RequestDiagram />
 
 ### Pages {#pages}
-
-Pages are the main content components for each route. A page function must:
-
-- Accept a `zx.Page` as its only parameter
-- Return a `zx.Component` or `!zx.Component`
-- Be exported as `pub fn Page`
 
 <ExampleBlock id="routing" zx_code={snip(ctx, "File System Routing: page")} html_code={html(ctx, examples.Routing__Page(ctx))} filename="home_page.zx" />
 
 ### Layouts {#layouts}
 
-Layouts wrap pages with common UI elements like headers, footers, or navigation. A layout function must:
-
-- Accept a `zx.Layout` as the first parameter
-- Accept a `zx.Component` (the page content) as the second parameter
-- Return a `zx.Component`
-- Be exported as `pub fn Layout`
-
 <ExampleBlock id="layout" files={layoutFiles(ctx)} html_code={layoutHtml(ctx)} />
 
-To highlight the link to the current page or section, set `aria-current` from `request.pathname` and style it with `a[aria-current]`. It also follows `.segment` navigation: layouts stay mounted, and the client router updates `aria-current` on their links to what the server rendered for the new page. Links inside `@client` components are left to the component, and a class would not be updated.
+> [!TIP]
+> **Active links:** set `aria-current` from `request.pathname` and style `a[aria-current]`. The router keeps it up to date in layouts during `.segment` navigation; it doesn't update classes or links inside `@client` components.
 
 ### Context {#page-context}
 
@@ -531,44 +627,60 @@ To highlight the link to the current page or section, set `aria-current` from `r
 
 <ApiTable fields={api_docs.page_context} />
 
-## Dynamic Routes {#dynamic-routes}
+Pages run before their layouts, so a page can pass values up:
 
-Ziex supports dynamic route segments using bracket notation in folder names.
+<CodeBlock code={api(ctx, "page data")} />
+
+### App Context and State {#app-context}
+
+Pages, layouts and handlers can take two more parameters: the value given to `zx.App.init`, and the one set by a [proxy](#file-proxy).
+
+<CodeBlock code={api(ctx, "app context")} />
+
+Write `_: void` for an app context you don't use. If a proxy may not set a state, take an optional such as `?Session`, which is then `null`.
+
+## Dynamic Routes {#dynamic-routes}
 
 ### Segments {#dynamic-route-segments}
 
-Create a folder with brackets around the parameter name:
+| Folder | Matches |
+| --- | --- |
+| `app/pages/user/[id]/` | `/user/42` |
+| `app/pages/[category]/[item]/` | `/books/zig` |
+| `app/pages/docs/[..]/` | `/docs/a`, `/docs/a/b/c` |
 
-- `app/pages/user/[id]/page.zx` → `/user/:id`
-- `app/pages/blog/[slug]/page.zx` → `/blog/:slug`
-- `app/pages/[category]/[item]/page.zx` → `/:category/:item`
+A static route wins over a catch-all.
 
 ### Route and Query Params {#route-params}
 
-Use `ctx.request.params.get("name")` to access dynamic route parameters and `ctx.request.query("name")` for query strings:
-
 <ExampleBlock id="dynamic-route" zx_code={snip(ctx, "Dynamic Path")} html_code={html(ctx, examples.Page(ctx))} filename="pages/[id]/page.zx" />
 
-Both methods return `?[]const u8`, so use `orelse` to provide a default value.
+| Call | Returns |
+| --- | --- |
+| `request.params.get("id")` | `?[]const u8` from the path |
+| `request.query.get("page")` | `?[]const u8` from the query string |
+| `request.params.as("id", u32)`, `request.query.as("page", u32)` | `?T`, `null` when it doesn't parse |
+
+### Static Params {#static-params}
+
+List the params to pre-render for a dynamic route:
+
+<CodeBlock code={api(ctx, "static params")} filename="pages/blog/[slug]/page.zx" />
 
 ## File Conventions {#file-conventions}
-
-Routing is driven by file names inside `app/pages/` (and `app/routes/`). Each directory is a URL segment; these files give it behavior:
 
 | File | Exports | Applies to |
 | --- | --- | --- |
 | [`page.zx`](#file-page) | `Page`, `options` | This path |
-| [`layout.zx`](#file-layout) | `Layout`, `options` | This path and everything below it |
+| [`layout.zx`](#file-layout) | `Layout`, `options` | This path and below |
 | [`notfound.zx`](#file-notfound) | `NotFound`, `options` | Unmatched paths at or below this directory |
 | [`error.zx`](#file-error) | `Error` | Errors from pages and routes below this directory |
 | [`route.zig`](#file-route) | `GET`, `POST`, ..., `Route`, `Socket*`, `options` | This path |
-| [`proxy.zig`](#file-proxy) | `Proxy`, `PageProxy`, `RouteProxy` | `Proxy`: this path and below; the others: this path only |
+| [`proxy.zig`](#file-proxy) | `Proxy`, `PageProxy`, `RouteProxy` | `Proxy`: this path and below; the others: this path |
 
-Every file in a directory is optional. Files that contain ZX markup use `.zx`; a plain-Zig file can use `.zig` instead (for example `page.zig`).
+All are optional. Files with markup use `.zx`, [Markdown pages](#mdzx) use `.mdzx` or `.md`, and the rest can use `.zig`.
 
 ### page.zx {#file-page}
-
-Renders the page for the directory's path. Return `!zx.Component` to propagate errors to `error.zx`.
 
 <CodeBlock code={conventions(ctx, "page.zx")} />
 
@@ -576,7 +688,7 @@ Renders the page for the directory's path. Return `!zx.Component` to propagate e
 
 ### layout.zx {#file-layout}
 
-Wraps every page at or below its directory. Layouts nest: the root layout wraps the nested one, which wraps the page.
+Layouts nest: the root layout wraps the next one, which wraps the page.
 
 <CodeBlock code={conventions(ctx, "layout.zx")} />
 
@@ -584,73 +696,151 @@ Wraps every page at or below its directory. Layouts nest: the root layout wraps 
 
 ### notfound.zx {#file-notfound}
 
-Rendered with status 404 when no route matches. Ziex uses the closest `notfound.zx` above the requested path and wraps it in that path's layouts. Without one, the response is a plain-text `404 Not Found`.
+Status 404. The closest `notfound.zx` above the path is used, inside that path's layouts. Without one, the response is plain text.
 
 <CodeBlock code={conventions(ctx, "notfound.zx")} />
 
-`NotFound` takes the same `zx.Page` as a page. Its `options` are `zx.Page.Options`, but only `caching` applies; setting any other field is a compile error.
+`options` is a `zx.Page.Options`, where only `caching` is allowed.
 
 ### error.zx {#file-error}
 
-Rendered with status 500 when a page or route handler returns an error. `Error` takes the same `zx.Page` as a page, and the error as its second argument.
+Status 500, when a page or route returns an error.
 
 <CodeBlock code={conventions(ctx, "error.zx")} />
 
 ### route.zig {#file-route}
 
-Handles raw HTTP requests. Export a function per method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, or any other all-uppercase name for a custom method), or `Route` as a catch-all. A `route.zig` next to a `page.zx` can't define a method the page handles (see `zx.Page.Options.methods`). Handlers can return `void` or `!void`.
+One function per HTTP method. An all-uppercase name works for custom methods, and `Route` catches the rest.
 
 <CodeBlock code={conventions(ctx, "route.zig")} />
-
-WebSocket handlers live in the same file. See [WebSockets](#websockets).
 
 <CodeBlock code={conventions(ctx, "route.zig sockets")} />
 
 <ApiTable fields={api_docs.route_options} defaults={true} />
 
+A `route.zig` next to a `page.zx` can't define a method the page handles.
+
 ### proxy.zig {#file-proxy}
 
-Runs before handlers, like middleware. `Proxy` runs for this path and every path below it; `PageProxy` runs only before this directory's page and `RouteProxy` only before its `route.zig`. Proxies nest like an onion, root first: `ctx.next()` runs the rest of the chain and the handler, so code after it runs once the handler is done and can still change the status and headers. Call `ctx.abort()` to stop the chain and send the response as it is; a proxy that returns without either lets the request continue. A proxy that returns an error stops the chain and answers with the closest error page.
+Runs before the handler, root first.
 
 <CodeBlock code={conventions(ctx, "proxy.zig")} />
 
+| Export | Runs before |
+| --- | --- |
+| `Proxy` | Everything at this path and below |
+| `PageProxy` | This directory's page |
+| `RouteProxy` | This directory's `route.zig` |
+
+| Call | Effect |
+| --- | --- |
+| `proxy.next()` | Runs the rest now. Code after it can still change the status and headers. |
+| `proxy.abort()` | Stops here and sends the response as it is. |
+| `proxy.state(value)` | Passes a value to the [handlers](#app-context). |
+| Returning | Continues with the rest. |
+| Returning an error | Stops and renders the closest error page. |
+
 <ApiTable fields={api_docs.proxy_context} />
+
+## Request and Response {#request-response}
+
+`ctx.request` and `ctx.response` are the same in pages, layouts, routes, proxies and server actions.
+
+### Request {#request}
+
+<CodeBlock code={api(ctx, "request")} filename="route.zig" />
+
+| Field or call | Returns |
+| --- | --- |
+| `method`, `url`, `pathname`, `search` | Parts of the request line |
+| `headers`, `cookies`, `query`, `params` | `.get(name)`; the last three also `.as(name, T)` |
+| `text()` | `?[]const u8` |
+| `json(T, options)` | `!?T`, `null` without a body |
+| `form()` | [Form fields and uploads](#form-data) |
+
+### Form Data {#form-data}
+
+<CodeBlock code={api(ctx, "form")} />
+
+Or one at a time: `get`, `getAll`, `has`, `as(name, T)`, `file(name)`. A page that reads a posted form itself needs `.POST` in its `methods`.
+
+### Response {#response}
+
+<CodeBlock code={api(ctx, "response")} />
+
+| Call | Does |
+| --- | --- |
+| `setStatus(.not_found)` | Sets the status |
+| `text(body)`, `json(value, options)` | Sets the body and content type |
+| `headers.set`, `headers.append` | Sets or adds a header |
+| `cookies.set`, `cookies.delete` | Sets or removes a cookie |
+| `write(chunk)` | Streams part of the body |
+| `redirect(location, status)` | Redirects; `null` means 302 |
+
+<CodeBlock code={api(ctx, "redirect")} />
+
+## Rendering Modes {#rendering-modes}
+
+Set `.rendering` on a page, or on a layout for everything below it. The closest setting wins.
+
+| Mode | When HTML is made | Use it for |
+| --- | --- | --- |
+| `.default` | Per request; pre-rendered by `--static` | Most pages |
+| `.prerendered` | At build time, with `--static` or `--prerender` | Pages that are the same for everyone |
+| `.request` | Per request, never pre-rendered | Pages that read cookies, the query or a database |
+| `.streamed` | Per request, sent in parts | Pages with slow sections |
+
+### Streaming {#streaming}
+
+The page is sent right away with the fallback in place. Each section follows when it is ready.
+
+<CodeBlock code={api(ctx, "streaming")} filename="page.zx" />
+
+<Flow label="One streamed response" steps={&stream_steps} />
+
+Inside a section, `hooks.flush(component)` shows progress until the component returns. See the [streaming example](/examples/streaming).
+
+### Navigation {#navigation}
+
+How links into a page load. Set it on a page or layout:
+
+<CodeBlock code={api(ctx, "navigation")} filename="layout.zx" />
+
+| Mode | Behavior |
+| --- | --- |
+| `.native` | Plain browser navigation (default) |
+| `.{ .speculative = .{} }` | Full page loads, prefetched with Speculation Rules |
+| `.segment` | Swaps only what is below the shared layouts. Layouts and their `@client` components stay mounted. |
+
+`.speculative` prefetches early and pre-renders pages built with `.prerendered`. Tune each with an `.eagerness` (`.immediate`, `.eager`, `.moderate`, `.conservative`) or turn it off with `null`: `.{ .prefetch = .{ .eagerness = .eager }, .prerender = null }`. Links with `data-reload` are never prefetched.
 
 ## API Routes and WebSockets {#api-and-websockets}
 
-Ziex allows you to create server-side APIs and WebSocket handlers by adding a `route.zig` file to any route directory. This is similar to `page.zx` but for handling raw HTTP requests and real-time communication.
-
 ### Handlers {#api-routes}
-
-To create an API route, define a `route.zig` file and export functions for the HTTP methods you want to handle (`GET`, `POST`, `PUT`, `DELETE`, etc.).
 
 <CodeBlock code={snip(ctx, "API Route")} filename="routes/api/route.zig" />
 
 ### Route {#route-context}
 
-All API handlers receive a `zx.Route`, which provides everything needed to handle the request:
-
-<CodeBlock code={snip(ctx, "Reference Inline: route ctx")} />
-
 <ApiTable fields={api_docs.route_context} />
 
 ### WebSockets {#websockets}
 
-Ziex has first-class support for WebSockets. You can upgrade an API request to a WebSocket connection and handle real-time messages with simple lifecycle hooks.
+Upgrade in `GET`, then handle messages:
 
 <CodeBlock code={snip(ctx, "WebSocket")} filename="routes/ws/route.zig" />
 
 #### Lifecycle {#websocket-lifecycle}
 
-- `Socket`: Called when a message is received. This is the main handler for WebSocket logic.
-- `SocketOpen`: Called when the connection is established.
-- `SocketClose`: Called when the connection ends, including when it fails.
-
-An error returned from a handler is logged. If it came from `Socket`, the connection stays open; if it came from `SocketOpen`, it is closed with code 1011.
+| Handler | Runs | On error |
+| --- | --- | --- |
+| `SocketOpen` | Once connected | Logged; the socket closes with code 1011 |
+| `Socket` | For each message | Logged; the socket stays open |
+| `SocketClose` | When the connection ends or fails | |
 
 #### Route.Socket {#socket-context}
 
-Every socket handler takes a `zx.Route.Socket` first. `Socket` takes the `zx.Route.Socket.Message` second. The value passed to `route.socket.upgrade` comes last, typed as you passed it; leave it out if you don't need it:
+The last parameter is the value given to `upgrade`. Leave it out if you don't need it.
 
 <CodeBlock code={snip(ctx, "Reference Inline: socket ctx")} />
 
@@ -658,118 +848,331 @@ Every socket handler takes a `zx.Route.Socket` first. `Socket` takes the `zx.Rou
 
 #### Pub/Sub {#pub-sub}
 
-`zx.Route.Socket` provides a powerful pub/sub system for broadcasting messages to multiple clients:
-
-- `subscribe(topic)`: Join a topic.
-- `unsubscribe(topic)`: Leave a topic.
-- `publish(topic, message)`: Send a message to all subscribers of a topic.
-
-`zx.websocket.broadcast(io, path, topic, message)` does the same from any server code, to the sockets connected at `path`.
+| Call | Does |
+| --- | --- |
+| `socket.subscribe(topic)` | Joins a topic |
+| `socket.unsubscribe(topic)` | Leaves it |
+| `socket.publish(topic, message)` | Sends to its subscribers |
+| `zx.websocket.broadcast(io, path, topic, message)` | Sends from any server code, to the sockets connected at `path` |
 
 #### Keepalive {#socket-keepalive}
 
-Proxies close quiet sockets. In the browser, `zx.websocket.Client` pings your own server after 45 quiet seconds and runs `onclose` if no answer comes. Your handlers see neither, and on Cloudflare a ping doesn't wake a hibernated object.
+Proxies close quiet sockets, so `zx.websocket.Client` in the browser pings your server after 45 quiet seconds and runs `onclose` if no answer comes. Handlers don't see the pings.
 
-For a Ziex server on another host, pass `.keepalive = true` to `connect`; `false` turns it off. Clients that aren't Ziex can send the text `zx:ping` themselves; the server answers `zx:pong`.
+- **Another host**: pass `.keepalive = true` to `connect`. `false` turns it off.
+- **Other clients**: send the text `zx:ping`; the server answers `zx:pong`.
 
 #### Sockets on Cloudflare {#sockets-cloudflare}
 
-Export a Durable Object with `stateful(app, { binding: "CHAT_ROOM" })` from `ziex/cloudflare`. Each path gets its own object, so a dynamic route like `/room/[id]` has one per room, and `socket.publish` reaches the sockets of that room.
+Export a Durable Object with `stateful(app, { binding: "CHAT_ROOM" })` from `ziex/cloudflare`. Each path gets its own object, so `/room/[id]` has one per room.
 
-- **Shared state**: an object runs one instance for all its sockets, so container-level variables are shared between them. Handlers of different sockets interleave wherever they wait (a query, a fetch), so guard state used across a wait with a `std.Io.Mutex`, as natively. One socket's messages are always handled in order.
-- **Hibernation**: after about 10 seconds with nothing to do, the object leaves memory and stops being billed for time. Sockets stay connected and keep their upgrade data and topics (up to 16 KiB per socket), but variables start over: store what must last in a database. Pass `hibernate: false` to keep the object in memory while a socket is open.
-- **Storage**: socket handlers can open the object's own SQLite with `zx.Db.open(socket.arena, socket.io, try .parse("binding://CHAT_ROOM"), .{})`, named by the `binding` given to `stateful`. Only that path's sockets reach it: elsewhere the name fails with `error.OpenFailed`. Use a `Batch` where a transaction is needed, and list the class under `new_sqlite_classes` in `wrangler.jsonc`.
+| Topic | What to know |
+| --- | --- |
+| Shared state | All sockets of a path share container-level variables. Guard them with a `std.Io.Mutex` across waits. |
+| Hibernation | After about 10 idle seconds the object leaves memory. Sockets, upgrade data and topics survive (up to 16 KiB per socket); variables don't. `hibernate: false` turns it off while a socket is open. |
+| Storage | Open the object's SQLite with `zx.Db.open(socket.arena, socket.io, try .parse("binding://CHAT_ROOM"), .{})`. List the class under `new_sqlite_classes` in `wrangler.jsonc`. |
+| Transactions | Use a `Batch`. |
 
 ## Caching <Experimental /> {#caching}
 
-Ziex provides built-in caching for components, pages, and layouts to improve performance. Cached content is persisted on disk and served directly without re-rendering.
+Stores rendered HTML and serves it without rendering again.
 
 ### Setup {#caching-enabling}
 
-Caching is disabled by default. Enable it in `build.zig` by passing `features` to your `ziex.init` call:
+<CodeBlock code={buildZig(ctx, "enable cache")} filename="build.zig" />
 
-<CodeBlock code={unwrapped(ctx, "Learn: enable cache")} filename="build.zig" />
-
-### Overview {#caching-overview}
-
-Caching can be applied at three levels:
-
-- **Component caching** - Cache individual components using the `@caching` attribute
-- **Page caching** - Cache entire pages using `zx.Page.Options.caching`
-- **Layout caching** - Cache layouts using `zx.Layout.Options.caching`
+| Cache | With |
+| --- | --- |
+| [A component](#caching-components) | `@caching` |
+| [A page](#caching-pages) | `zx.Page.Options.caching` |
+| [A layout](#caching-layouts) | `zx.Layout.Options.caching` |
 
 ### Components {#caching-components}
 
-Use the `@caching` attribute on any component to cache its rendered HTML output. The syntax is `<duration>` or `<duration>:key`.
-
-#### Time Units
-
-| Unit | Description | Example |
-| --- | --- | --- |
-| `s` | Seconds | `"10s"` = 10 seconds |
-| `m` | Minutes | `"5m"` = 300 seconds |
-| `h` | Hours | `"2h"` = 7200 seconds |
-| `d` | Days | `"1d"` = 86400 seconds |
-
-#### Basic Usage
+`@caching` takes a duration in `s`, `m`, `h` or `d`:
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: component caching basic")} />
 
-#### Custom Cache Keys
-
-Add a custom key after the duration with a colon (`:`) separator. Keys are useful for manual cache invalidation:
+Add a key after `:` to invalidate it later. It is stored with a `cmp:` prefix, here `cmp:user-profile`:
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: component caching key")} />
 
-The cache key is prefixed with `cmp:` internally, so `"10m:user-profile"` creates a key `cmp:user-profile`.
-
 ### Pages {#caching-pages}
 
-Enable page-level caching by exporting a `options` constant with caching settings:
+Caches the whole response and adds `ETag` and `Cache-Control`.
 
 <CodeBlock code={snip(ctx, "Reference Inline: page caching")} filename="page.zx" />
 
-Page caching stores the entire rendered response including headers. The server adds `ETag` and `Cache-Control` headers automatically.
-
 ### Layouts {#caching-layouts}
-
-Layouts can also be cached using `zx.Layout.Options`:
 
 <CodeBlock code={snip(ctx, "Reference Inline: layout caching")} filename="layout.zx" />
 
 > [!NOTE]
-> **Note:** Layout caching caches the entire layout including children. Use with caution as it may cache dynamic page content unintentionally.
+> **Note:** this caches the layout with its children, including dynamic page content.
 
 ### Invalidation {#cache-invalidation}
 
-Manually invalidate cache entries using `zx.cache` functions:
-
 <CodeBlock code={unwrapped(ctx, "Reference Inline: cache invalidation")} />
 
-**Available functions:**
+| Function | Returns |
+| --- | --- |
+| `zx.cache.get(allocator, key)` | `!?[]u8`: the cached HTML, owned by `allocator` |
+| `zx.cache.delete(key)` | `!bool`: whether it existed |
+| `zx.cache.deletePrefix(prefix)` | `!usize`: how many were deleted |
 
-- `zx.cache.delete(key)` - Delete a specific cache entry by exact key. Returns `!bool`, `true` if the entry existed.
-- `zx.cache.deletePrefix(prefix)` - Delete all entries matching a prefix. Returns `!usize`, the count of deleted entries.
-- `zx.cache.get(allocator, key)` - Get cached HTML by key. Returns `!?[]u8`, owned by `allocator`.
+> [!NOTE]
+> **User data:** put the user's id in the key, or don't cache it. Otherwise one user sees another's content.
 
-### Best Practices {#caching-best-practices}
+## Services {#services}
 
-- **Cache static content aggressively** - Headers, footers, navigation, and other rarely-changing content benefit most from caching.
-- **Use custom keys for related content** - Group related cache entries with a common prefix for easy bulk invalidation.
-- **Be careful with user-specific content** - Don't cache components that display user-specific data without including user identity in the cache key.
-- **Start with short TTLs** - Begin with shorter cache durations and increase as you verify correctness.
-- **Invalidate on data changes** - Call `zx.cache.delete()` or `zx.cache.deletePrefix()` when underlying data changes.
+Turn a service on in `build.zig` and call it from anywhere on the server.
 
-> [!TIP]
-> **Performance tip:** Component caching is most effective for expensive-to-render components with stable output.
+| Service | Feature | Providers (default first) |
+| --- | --- | --- |
+| [`zx.kv`](#service-kv) | `.kv` | Files; host binding on edge; browser storage |
+| [`zx.db`](#service-db) | `.sqlite`, `.postgres`, `.mysql` | Chosen by `DATABASE_URL` |
+| [`zx.bucket`](#service-bucket) | `.bucket` | Files natively, host binding on edge; `.s3` |
+| [`zx.email`](#service-email) | `.email` | `.resend`; `.smtp`, `.wasm`, `.memory` |
+| [`zx.ai`](#service-ai) | `.ai` | `.openai`; `.anthropic` |
+| [`zx.flag`](#service-flag) | `.flag` | `.ofrep`; `.flagship`, `.kv` |
+| [`zx.cache`](#caching) | `.cache` | Files natively; `zx.kv` on edge, so enable `.kv` too |
+| [`zx.secrets`](#service-secrets) | Always on | Environment and `.env` files; host bindings on edge |
+| [`zx.http.Client`](#service-http) | Always on | |
+
+<CodeBlock code={buildZig(ctx, "features")} filename="build.zig" />
+
+A provider's keys come from [environment variables](#environment). A service that isn't enabled returns an error when called; `zx.flag` returns your default.
+
+### Key-Value {#service-kv}
+
+<CodeBlock code={api(ctx, "kv ttl")} />
+
+| Call | Does |
+| --- | --- |
+| `get(allocator, key)`, `put(key, value, options)` | Bytes |
+| `as(allocator, key, T)`, `putAs(allocator, key, value, options)` | Typed values |
+| `delete(key)`, `list(allocator, prefix)` | Deletes a key, lists keys |
+| `scoped(.name)` | The same API in its own namespace |
+
+More in [Learn](/learn#kv).
+
+### Database {#service-db}
+
+Connecting, queries, typed rows and transactions are in [Learn](/learn#database). To send several statements in one round trip where the database allows it, all or nothing:
+
+<CodeBlock code={api(ctx, "db batch")} />
+
+### Bucket {#service-bucket}
+
+Files and uploads.
+
+<CodeBlock code={api(ctx, "bucket")} filename="route.zig" />
+
+| Call | Does |
+| --- | --- |
+| `put`, `get`, `head`, `exists`, `delete` | One object |
+| `list(gpa, .{ .prefix = "avatars/" })` | One page of objects; pass its `cursor` for the next |
+| `open`, `upload` | Streams for large objects |
+| `presign(gpa, key, .{ .expires = 600 })` | A temporary URL, with `.s3` only |
+
+`.s3` works with any S3-compatible service, such as AWS, R2 and MinIO.
+
+### Email {#service-email}
+
+<CodeBlock code={api(ctx, "email")} />
+
+Messages also take `cc`, `bcc`, `reply_to`, `html`, `headers` and `attachments`. `.memory` keeps messages instead of sending them, for tests.
+
+### AI {#service-ai}
+
+<CodeBlock code={api(ctx, "ai text")} />
+
+Stream the reply as it is written:
+
+<CodeBlock code={api(ctx, "ai stream")} filename="route.zig" />
+
+`image` and `streamImage` generate images. For a chat, pass `.messages` instead of `.prompt`. See the [AI chat example](/examples/ai).
+
+### Feature Flags <Experimental /> {#service-flag}
+
+<CodeBlock code={api(ctx, "flag")} />
+
+`value` never fails: on any error you get the default. `details` also tells you the variant, reason and error.
+
+### Secrets {#service-secrets}
+
+<CodeBlock code={api(ctx, "secrets")} />
+
+Read in this order; the first match wins:
+
+1. The process environment
+2. `.env.{mode}.local`
+3. `.env.local` (skipped in `test` mode)
+4. `.env.{mode}`
+5. `.env`
+
+The mode is `ZIEX_ENV`, or `development` in `zx dev` and `production` elsewhere.
+
+### HTTP Client {#service-http}
+
+<CodeBlock code={api(ctx, "http client")} />
+
+| Option | What it is |
+| --- | --- |
+| `.method`, `.headers`, `.payload` | The request |
+| `.redirect` | `.follow` (default, up to 3) or `.manual` |
+| `.timeout` | A `std.Io.Timeout` |
+
+It works in the browser too, where `fetch` needs JSPI. `client.fetchThen` takes a callback instead, and `client.open` streams the body.
+
+## Authentication <Experimental /> {#auth}
+
+`zx.Auth` handles OAuth sign-in, passkeys and sessions. You choose where they are stored.
+
+<Flow label="OAuth sign-in" steps={&auth_steps} />
+
+**1. Configure it.** `store` is your `zx.Auth.Store`:
+
+<CodeBlock code={api(ctx, "auth setup")} filename="auth.zig" />
+
+**2. Mount the endpoints** on a catch-all route:
+
+<CodeBlock code={api(ctx, "auth route")} filename="app/routes/auth/[..]/route.zig" />
+
+**3. Guard pages.** Signed-out visitors go to the sign-in page and come back after:
+
+<CodeBlock code={api(ctx, "auth proxy")} filename="app/pages/account/proxy.zig" />
+
+| `zx.Auth.Store` | Does |
+| --- | --- |
+| `config` | Returns a provider's client id and secret |
+| `authorize` | Decides whether an account may sign in |
+| `putSession`, `getSession`, `deleteSession` | Sessions, keyed by a token hash |
+| `putPasskey`, `getPasskey`, `listPasskeys`, `usePasskey`, `deletePasskey` | Passkeys |
+
+- **Redirect URI** to register with a provider: `https://example.com/auth/callback/github`.
+- **Providers**: Discord, Facebook, GitHub, GitLab, Google, LinkedIn, Microsoft, Slack, Spotify, Twitch, X, or your own `zx.Auth.Oauth.Provider`.
+- **Sign-in link**: `auth.startUrl(arena, "github", next)`.
+- **Signed-in account**: `auth.account(arena)`.
+- Sessions last 14 days; change it with `.session_max_age_s`.
+
+> [!NOTE]
+> **Security:** set `.origin` to a fixed value. Never build it from the `Host` header.
+
+## Telemetry <Experimental /> {#telemetry}
+
+Requests are traced for you. Add your own spans under them:
+
+<CodeBlock code={api(ctx, "telemetry")} />
+
+`zx.ai.traced(trace)` does the same for AI calls. In `zx dev`, traces are saved to a file for the devtool. To send them to an OpenTelemetry collector:
+
+<CodeBlock code={buildZig(ctx, "telemetry")} filename="build.zig" />
+
+<CodeBlock code="OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318\nOTEL_SERVICE_NAME=shop" filename=".env" />
+
+## MCP Servers <Experimental /> {#mcp}
+
+Expose tools to AI clients over the Model Context Protocol. Mount it on a catch-all route:
+
+<CodeBlock code={api(ctx, "mcp")} filename="app/routes/mcp/[..]/route.zig" />
+
+- This server is public. To require sign-in, set `.store` and `.options.consent_path`; the OAuth endpoints are then served under the same path.
+- Clients look for OAuth metadata at the site root, so mount the same handler at `app/routes/.well-known/[..]/route.zig` too.
+- To call another MCP server, use `zx.mcp.Client`.
+
+## Configuration {#configuration}
+
+### Build Options {#build-options}
+
+Passed to `ziex.init` in `build.zig`:
+
+<CodeBlock code={buildZig(ctx, "options")} filename="build.zig" />
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `.app.path` | App directory | `app` |
+| `.app.base_path` | Prefix for all URLs | None |
+| `.app.features` | [Services](#services), plus `fs` and `telemetry` | `telemetry` only |
+| `.app.static.compress` | Compress static files at build time | Off |
+| `.app.static.embed` | Put static files inside the binary | `false` |
+| `.app.server.transport` | `.auto`, `.std`, `.bindings` (edge) or `.stdio` (any WASI runtime) | `.auto` |
+| `.app.styles` | Library [stylesheets](#style-files) | None |
+| `.app.client` | Client WebAssembly and JS bindings; `.disabled` for none | On |
+| `.cli.steps` | Names of the `dev`, `serve`, `static` and `bundle` steps | `dev`, `serve` |
+| `.version` | Part of the build id | From `build.zig.zon` |
+| `.skew` | What makes open pages reload after a deploy: `.source` or `.version` | `.source` |
+
+### App Options {#app-options}
+
+Passed to `zx.App.init` in `app/main.zig`:
+
+<CodeBlock code={api(ctx, "app options")} filename="app/main.zig" />
+
+| Option | Default |
+| --- | --- |
+| `.server.request.max_body_size` | 1 MiB |
+| `.server.timeout.request`, `.server.timeout.keepalive` | 10 s |
+| `.server.thread_pool.count` | Number of CPUs |
+| `.server.websocket.max_connections` | Same as `.server.workers.max_conn` (8192) |
+| `.cache.max_size` | 1000 entries |
+
+### Environment Variables {#environment}
+
+Server:
+
+| Variable | What it sets |
+| --- | --- |
+| `PORT`, `HOST` | Address to listen on |
+| `ZIEX_ENV` | Mode for [`.env` files](#service-secrets) |
+| `ZIEX_ROOT_DIR` | Directory that holds `data/` and `static/` |
+| `ZIEX_DATA_DIR`, `ZIEX_STATIC_DIR` | Their names inside the root directory (`data`, `static`) |
+
+Services:
+
+| Service | Variables |
+| --- | --- |
+| Database | `DATABASE_URL` |
+| Bucket, S3 | `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_ENDPOINT`, `S3_SESSION_TOKEN`, or the same with `AWS_` |
+| Email, Resend | `RESEND_API_KEY`, `RESEND_BASE_URL` |
+| Email, SMTP | `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS` |
+| AI | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, or the same with `ANTHROPIC_` |
+| Flags, OFREP | `OFREP_URL`, `OFREP_API_KEY` |
+| Flags, Flagship | `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
+| Edge bindings | `BUCKET_BINDING`, `EMAIL_BINDING`, `FLAGSHIP_BINDING` |
+| Telemetry | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_HEADERS`, `ZIEX_TELEMETRY_FILE` |
+
+### Plugins {#plugins}
+
+Build plugins are Zig packages:
+
+| Plugin | Import | Does |
+| --- | --- | --- |
+| [plugin-tailwindcss](https://github.com/ziex-dev/plugin-tailwindcss) | `tailwindcss` | Tailwind CSS |
+| [plugin-esbuild](https://github.com/ziex-dev/plugin-esbuild) | `esbuild` | Bundles JavaScript and TypeScript |
+| [plugin-typescript](https://github.com/ziex-dev/plugin-typescript) | `typescript` | Compiles TypeScript |
+| [plugin-npm](https://github.com/ziex-dev/plugin-npm) | `npm` | Installs npm packages |
+
+<CodeBlock code="zig fetch --save 'git+https://github.com/ziex-dev/plugin-tailwindcss#latest'\nnpm i -D tailwindcss @tailwindcss/node" />
+
+<CodeBlock code={buildZig(ctx, "tailwind")} filename="build.zig" />
+
+### Server Backends {#server-backends}
+
+The default server is built on `std.http`. Two others ship with Ziex:
+
+| Backend | Based on |
+| --- | --- |
+| [`server_httpz`](https://github.com/ziex-dev/ziex/tree/main/pkg/server-httpz) | httpz. Adds Unix sockets and compressed WebSocket messages. |
+| [`server_dusty`](https://github.com/ziex-dev/ziex/tree/main/pkg/server-dusty) | dusty, on the zio event loop |
+
+Create one, then set `app.server` before `app.start()`. Each README has the full setup.
 
 ## CLI {#cli}
 
-Ziex comes with a built-in CLI tool to help you create, develop, and deploy your projects.
+Run it as `zx`, or without installing it as `zig build zx --`.
 
 ### Installation {#cli-installation}
-
-Install the Ziex CLI using one of the following methods:
 
 <InstallCLI />
 

@@ -1,0 +1,140 @@
+// The docs' full text for the top-bar search, one section per line:
+//
+//     href \t breadcrumb \t title \t text
+//
+// Sections are cut from the rendered pages at their headings, so the index can't miss or outlive one.
+
+pub fn write(w: *std.Io.Writer, page: zx.Page) !void {
+    try addPage(w, page.arena, "/learn", "Learn", try learn.Page(page));
+    try addPage(w, page.arena, "/reference", "Reference", reference.Page(page));
+    for (examples.categories) |category| for (category.sections) |section| {
+        try w.print("{s}\tExamples / {s}\t{s}\t", .{ section.href, category.title, section.title });
+        for (section.tags) |tag| try w.print("{s} ", .{tag});
+        try w.writeByte('\n');
+    };
+}
+
+const Section = struct {
+    href: []const u8,
+    level: u8,
+    title: std.ArrayList(u8) = .empty,
+    text: std.ArrayList(u8) = .empty,
+};
+
+fn addPage(w: *std.Io.Writer, arena: zx.Allocator, path: []const u8, name: []const u8, component: zx.Component) !void {
+    // Titles of the open headings, by level.
+    var parents: [5][]const u8 = @splat("");
+    var sections: std.ArrayList(Section) = .empty;
+    try sections.append(arena, .{ .href = path, .level = 1 });
+
+    const html = util.renderComponentToHtml(arena, component);
+    var pos: usize = 0;
+    var in_heading = false;
+    // The element being skipped, and how many of its tag are open.
+    var skip: []const u8 = "";
+    var depth: usize = 0;
+    while (pos < html.len) {
+        const open = std.mem.findScalarPos(u8, html, pos, '<') orelse html.len;
+        const section = &sections.items[sections.items.len - 1];
+        if (depth == 0) try addText(arena, if (in_heading) &section.title else &section.text, html[pos..open]);
+        if (open == html.len) break;
+        if (std.mem.startsWith(u8, html[open..], "<!--")) {
+            pos = (std.mem.findPos(u8, html, open, "-->") orelse break) + 3;
+            continue;
+        }
+        const tag: Tag = .init(html[open + 1 .. std.mem.findScalarPos(u8, html, open, '>') orelse break]);
+        pos = open + tag.source.len + 2;
+
+        if (depth > 0) {
+            if (std.mem.eql(u8, tag.name, skip) and !tag.is_empty) depth = if (tag.is_close) depth - 1 else depth + 1;
+            continue;
+        }
+        if (!tag.is_close and !tag.is_empty and tag.isSkipped()) {
+            skip = tag.name;
+            depth = 1;
+            continue;
+        }
+        if (tag.headingLevel()) |level| {
+            in_heading = !tag.is_close;
+            if (in_heading) if (tag.attribute("id")) |id| {
+                try sections.append(arena, .{ .href = try arena.print("{s}#{s}", .{ path, id }), .level = level });
+            };
+        } else if (!tag.isInline()) try addText(arena, &section.text, " ");
+    }
+
+    for (sections.items) |*section| {
+        const title = std.mem.trim(u8, section.title.items, " ");
+        if (title.len == 0) continue;
+        parents[section.level] = title;
+        for (parents[section.level + 1 ..]) |*parent| parent.* = "";
+        try w.print("{s}\t{s}", .{ section.href, name });
+        for (parents, 0..) |parent, level| {
+            if (level > 1 and level < section.level and parent.len > 0) try w.print(" / {s}", .{parent});
+        }
+        try w.print("\t{s}\t{s}\n", .{ title, std.mem.trim(u8, section.text.items, " ") });
+    }
+}
+
+// Unescaped, with each run of whitespace as one space.
+fn addText(arena: zx.Allocator, out: *std.ArrayList(u8), escaped: []const u8) !void {
+    var text: std.Io.Writer.Allocating = .init(arena);
+    try zx.util.html.unescape(&text.writer, escaped);
+    for (text.written()) |c| {
+        if (!std.ascii.isWhitespace(c)) {
+            try out.append(arena, c);
+        } else if (out.items.len > 0 and out.items[out.items.len - 1] != ' ') try out.append(arena, ' ');
+    }
+}
+
+const Tag = struct {
+    source: []const u8,
+    name: []const u8,
+    is_close: bool,
+    is_empty: bool,
+
+    fn init(source: []const u8) Tag {
+        const is_close = std.mem.startsWith(u8, source, "/");
+        const rest = source[@intFromBool(is_close)..];
+        const name = rest[0 .. std.mem.findAny(u8, rest, " \n/") orelse rest.len];
+        return .{
+            .source = source,
+            .name = name,
+            .is_close = is_close,
+            .is_empty = std.mem.endsWith(u8, source, "/") or isAny(&.{ "br", "hr", "img", "input", "link", "meta", "path", "circle" }, name),
+        };
+    }
+
+    fn attribute(tag: Tag, comptime name: []const u8) ?[]const u8 {
+        const start = (std.mem.find(u8, tag.source, " " ++ name ++ "=\"") orelse return null) + name.len + 3;
+        const end = std.mem.findScalarPos(u8, tag.source, start, '"') orelse return null;
+        return tag.source[start..end];
+    }
+
+    fn headingLevel(tag: Tag) ?u8 {
+        if (tag.name.len != 2 or tag.name[0] != 'h') return null;
+        return if (tag.name[1] >= '1' and tag.name[1] <= '4') tag.name[1] - '0' else null;
+    }
+
+    // Controls, and an example's output next to its code.
+    fn isSkipped(tag: Tag) bool {
+        if (isAny(&.{ "script", "style", "svg", "iframe", "button", "label" }, tag.name)) return true;
+        return std.mem.eql(u8, tag.attribute("class") orelse return false, "sandbox-preview");
+    }
+
+    // Text on both sides of these is one word.
+    fn isInline(tag: Tag) bool {
+        return isAny(&.{ "a", "b", "code", "em", "i", "small", "span", "strong" }, tag.name);
+    }
+};
+
+fn isAny(names: []const []const u8, name: []const u8) bool {
+    for (names) |n| if (std.mem.eql(u8, n, name)) return true;
+    return false;
+}
+
+const learn = @import("../learn/page.mdzx");
+const reference = @import("../reference/page.mdzx");
+const examples = @import("../examples/catalog.zx");
+const util = @import("../reference/util.zig");
+const zx = @import("zx");
+const std = @import("std");

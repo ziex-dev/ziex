@@ -25,6 +25,13 @@ export const editorTheme = EditorView.theme(
       backgroundColor: "rgba(255, 255, 255, 0.12)",
       outline: "1px solid rgba(255, 255, 255, 0.2)",
     },
+    ".pg-string-prefix, .pg-string-prefix *": {
+      color: "#5c6370",
+    },
+    ".pg-string-prefix": {
+      letterSpacing: "-0.1em",
+      opacity: "0.7",
+    },
     /* Line number gutter styling */
     ".cm-gutters": {
       backgroundColor: "transparent",

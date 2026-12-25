@@ -46,15 +46,13 @@ pub const categories = [_]SidebarProps.Category{
                 .title = "Components",
                 .href = "/reference#components",
                 .items = &[_]SidebarProps.Link{
-                    .{ .href = "/reference#component-signatures", .text = "Signatures" },
-                    .{ .href = "/reference#component-context", .text = "Children" },
-                    .{ .href = "/reference#component-ctx-props", .text = "Props and children" },
                     .{ .href = "/reference#defining-components", .text = "Defining" },
+                    .{ .href = "/reference#component-signatures", .text = "Signatures" },
                     .{ .href = "/reference#props-coercion", .text = "Props Coercion" },
+                    .{ .href = "/reference#children-props", .text = "Children" },
                 },
             },
             .{ .title = "Fragments", .href = "/reference#fragments" },
-            .{ .title = "Children", .href = "/reference#children-props" },
             .{
                 .title = "Attributes",
                 .href = "/reference#attribute-syntax",
@@ -72,6 +70,7 @@ pub const categories = [_]SidebarProps.Category{
                     .{ .href = "/reference#escaping", .text = "@escaping" },
                     .{ .href = "/reference#client", .text = "@client" },
                     .{ .href = "/reference#caching-components", .text = "@caching" },
+                    .{ .href = "/reference#streaming", .text = "@async" },
                 },
             },
             .{
@@ -83,6 +82,16 @@ pub const categories = [_]SidebarProps.Category{
                 },
             },
             .{ .title = "Imports", .href = "/reference#importing" },
+            .{
+                .title = "Styling",
+                .href = "/reference#styling",
+                .tags = &.{experimental.label},
+                .items = &[_]SidebarProps.Link{
+                    .{ .href = "/reference#style-files", .text = "style.zig" },
+                    .{ .href = "/reference#inline-styles", .text = "Inline Styles" },
+                },
+            },
+            .{ .title = "Markdown Pages", .href = "/reference#mdzx", .tags = &.{experimental.label} },
         },
     },
     .{
@@ -90,9 +99,33 @@ pub const categories = [_]SidebarProps.Category{
         .sections = &[_]SidebarProps.Section{
             .{ .title = "Rendering", .href = "/reference#client-rendering" },
             .{ .title = "State", .href = "/reference#client-state" },
-            .{ .title = "Event Handlers", .href = "/reference#client-events" },
-            .{ .title = "Form Actions", .href = "/reference#form-actions" },
-            .{ .title = "Server Events", .href = "/reference#server-events", .tags = &.{experimental.label} },
+            .{
+                .title = "Event Handlers",
+                .href = "/reference#client-events",
+                .items = &[_]SidebarProps.Link{
+                    .{ .href = "/reference#handler-plain", .text = "Plain" },
+                    .{ .href = "/reference#handler-bind", .text = "Bound" },
+                    .{ .href = "/reference#handler-transform", .text = "Transform" },
+                },
+            },
+            .{
+                .title = "Form Actions",
+                .href = "/reference#form-actions",
+                .items = &[_]SidebarProps.Link{
+                    .{ .href = "/reference#actions-client", .text = "Client" },
+                    .{ .href = "/reference#actions-server", .text = "Server" },
+                    .{ .href = "/reference#action-pending", .text = "Pending and Reset" },
+                    .{ .href = "/reference#action-fields", .text = "Field Types" },
+                },
+            },
+            .{
+                .title = "Server Events",
+                .href = "/reference#server-events",
+                .tags = &.{experimental.label},
+            },
+            .{ .title = "Web Workers", .href = "/reference#workers", .tags = &.{experimental.label} },
+            .{ .title = "WebSocket Client", .href = "/reference#websocket-client" },
+            .{ .title = "Browser APIs", .href = "/reference#browser-apis", .tags = &.{experimental.label} },
         },
     },
     .{
@@ -105,6 +138,7 @@ pub const categories = [_]SidebarProps.Category{
                     .{ .href = "/reference#pages", .text = "Pages" },
                     .{ .href = "/reference#layouts", .text = "Layouts" },
                     .{ .href = "/reference#page-context", .text = "Context" },
+                    .{ .href = "/reference#app-context", .text = "App Context and State" },
                 },
             },
             .{
@@ -113,6 +147,7 @@ pub const categories = [_]SidebarProps.Category{
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#dynamic-route-segments", .text = "Segments" },
                     .{ .href = "/reference#route-params", .text = "Route and Query Params" },
+                    .{ .href = "/reference#static-params", .text = "Static Params" },
                 },
             },
             .{
@@ -125,6 +160,23 @@ pub const categories = [_]SidebarProps.Category{
                     .{ .href = "/reference#file-error", .text = "error.zx" },
                     .{ .href = "/reference#file-route", .text = "route.zig" },
                     .{ .href = "/reference#file-proxy", .text = "proxy.zig" },
+                },
+            },
+            .{
+                .title = "Request and Response",
+                .href = "/reference#request-response",
+                .items = &[_]SidebarProps.Link{
+                    .{ .href = "/reference#request", .text = "Request" },
+                    .{ .href = "/reference#form-data", .text = "Form Data" },
+                    .{ .href = "/reference#response", .text = "Response" },
+                },
+            },
+            .{
+                .title = "Rendering Modes",
+                .href = "/reference#rendering-modes",
+                .items = &[_]SidebarProps.Link{
+                    .{ .href = "/reference#streaming", .text = "Streaming" },
+                    .{ .href = "/reference#navigation", .text = "Navigation" },
                 },
             },
             .{
@@ -142,6 +194,8 @@ pub const categories = [_]SidebarProps.Category{
                     .{ .href = "/reference#websocket-lifecycle", .text = "Lifecycle" },
                     .{ .href = "/reference#socket-context", .text = "Route.Socket" },
                     .{ .href = "/reference#pub-sub", .text = "Pub/Sub" },
+                    .{ .href = "/reference#socket-keepalive", .text = "Keepalive" },
+                    .{ .href = "/reference#sockets-cloudflare", .text = "Cloudflare" },
                 },
             },
             .{
@@ -150,19 +204,45 @@ pub const categories = [_]SidebarProps.Category{
                 .tags = &.{experimental.label},
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#caching-enabling", .text = "Setup" },
-                    .{ .href = "/reference#caching-overview", .text = "Overview" },
                     .{ .href = "/reference#caching-components", .text = "Components" },
                     .{ .href = "/reference#caching-pages", .text = "Pages" },
                     .{ .href = "/reference#caching-layouts", .text = "Layouts" },
                     .{ .href = "/reference#cache-invalidation", .text = "Invalidation" },
-                    .{ .href = "/reference#caching-best-practices", .text = "Best Practices" },
                 },
             },
         },
     },
     .{
+        .title = "Services",
+        .sections = &[_]SidebarProps.Section{
+            .{ .title = "Overview", .href = "/reference#services" },
+            .{ .title = "Key-Value", .href = "/reference#service-kv" },
+            .{ .title = "Database", .href = "/reference#service-db" },
+            .{ .title = "Bucket", .href = "/reference#service-bucket" },
+            .{ .title = "Email", .href = "/reference#service-email" },
+            .{ .title = "AI", .href = "/reference#service-ai" },
+            .{ .title = "Feature Flags", .href = "/reference#service-flag", .tags = &.{experimental.label} },
+            .{ .title = "Secrets", .href = "/reference#service-secrets" },
+            .{ .title = "HTTP Client", .href = "/reference#service-http" },
+            .{ .title = "Authentication", .href = "/reference#auth", .tags = &.{experimental.label} },
+            .{ .title = "Telemetry", .href = "/reference#telemetry", .tags = &.{experimental.label} },
+            .{ .title = "MCP Servers", .href = "/reference#mcp", .tags = &.{experimental.label} },
+        },
+    },
+    .{
         .title = "Build",
         .sections = &[_]SidebarProps.Section{
+            .{
+                .title = "Configuration",
+                .href = "/reference#configuration",
+                .items = &[_]SidebarProps.Link{
+                    .{ .href = "/reference#build-options", .text = "Build Options" },
+                    .{ .href = "/reference#app-options", .text = "App Options" },
+                    .{ .href = "/reference#environment", .text = "Environment Variables" },
+                    .{ .href = "/reference#plugins", .text = "Plugins" },
+                    .{ .href = "/reference#server-backends", .text = "Server Backends" },
+                },
+            },
             .{
                 .title = "CLI",
                 .href = "/reference#cli",

@@ -42,7 +42,7 @@ fn onClick(args: []const js.Value) void {
 
 // --- Scroll spy ---
 
-const Target = struct { id: []u8, el: web.Element, links: std.ArrayList(web.Element) = .empty };
+const Target = struct { id: []u8, el: web.Element, links: std.ArrayList(web.Element) = .empty, in_toc: bool = false };
 
 var targets: std.ArrayList(Target) = .empty;
 var nav_links: std.ArrayList(web.Element) = .empty;
@@ -81,6 +81,7 @@ fn setupScrollSpy() void {
             break :blk &targets.items[targets.items.len - 1];
         };
         t.links.append(gpa, link) catch {};
+        if (isTocLink(link)) t.in_toc = true;
     }
     if (nav_links.items.len == 0) return;
 
@@ -113,6 +114,12 @@ fn setupScrollSpy() void {
     win.addEventListener("scroll", .fromFn(onScroll, .{}), .{ .passive = true });
     win.addEventListener("hashchange", .fromFn(onHashChange, .{}), null);
     onHashChange(&.{});
+}
+
+fn isTocLink(link: web.Element) bool {
+    const toc = link.closest(".right-sidebar") orelse return false;
+    toc.deinit();
+    return true;
 }
 
 fn samePath(a: []const u8, b: []const u8) bool {
@@ -158,7 +165,10 @@ fn setActive(next: ?usize) void {
     if (next == current and current != null) return;
     current = next;
     for (nav_links.items) |l| toggle(l, false);
-    for (page_links.items) |l| toggle(l, next == null);
+    for (page_links.items) |l| {
+        toggle(l, next == null);
+        if (next == null) reveal(l);
+    }
     const i = next orelse return;
     for (targets.items[i].links.items) |link| {
         toggle(link, true);
@@ -166,7 +176,35 @@ fn setActive(next: ?usize) void {
             d.as(web.HTMLDetailsElement).setOpen(true);
             d.deinit();
         }
+        reveal(link);
     }
+    if (targets.items[i].in_toc) return;
+    // The TOC lists top sections only: mark the one this subsection is under.
+    var parent = i;
+    while (parent > 0) {
+        parent -= 1;
+        if (!targets.items[parent].in_toc) continue;
+        for (targets.items[parent].links.items) |link| {
+            if (!isTocLink(link)) continue;
+            toggle(link, true);
+            reveal(link);
+        }
+        return;
+    }
+}
+
+// Scrolls the link's own sidebar, never the page, when the link is out of view.
+fn reveal(link: web.Element) void {
+    const bar = link.closest(".sidebar, .right-sidebar") orelse return;
+    defer bar.deinit();
+    const bar_rect = bar.getBoundingClientRect();
+    defer bar_rect.deinit();
+    const rect = link.getBoundingClientRect();
+    defer rect.deinit();
+    const margin = 64;
+    if (rect.top() >= bar_rect.top() + margin and rect.bottom() <= bar_rect.bottom() - margin) return;
+    const offset = rect.top() - bar_rect.top() - bar_rect.height() / 3;
+    bar.setScrollTop(bar.scrollTop() + offset);
 }
 
 fn toggle(el: web.Element, on: bool) void {

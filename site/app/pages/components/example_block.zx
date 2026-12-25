@@ -165,11 +165,12 @@ const dark_mode_style =
     \\  }
     \\  html, body {
     \\    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    \\    line-height: 1.5;
-    \\    padding: 1rem;
+    \\    font-size: 15px;
+    \\    line-height: 1.6;
     \\  }
+    \\  body { padding: 14px 16px; }
     \\  @media (prefers-color-scheme: dark) {
-    \\    body { background: #16181d !important; color: #f6f7f9 !important; }
+    \\    body { background: #121216 !important; color: #f6f7f9 !important; }
     \\    * { color: inherit; }
     \\  }
     \\  @media (prefers-color-scheme: light) {

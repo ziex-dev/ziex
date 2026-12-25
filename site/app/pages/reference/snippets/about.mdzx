@@ -1,0 +1,18 @@
+---
+const zx = @import("zx");
+const Card = @import("card.zx").Card;
+
+ctx: zx.Page,
+
+pub fn init(page: zx.Page) @This() {
+    return .{ .ctx = page };
+}
+---
+
+# About
+
+You are on:
+
+<>{ctx.request.pathname}</>
+
+<Card title="Hello" />
