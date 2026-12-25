@@ -15,17 +15,17 @@ pub fn flag(k: *Kv) Flag {
     return .{ .userdata = k, .vtable = &.{ .resolve = &resolve } };
 }
 
-pub fn put(k: Kv, gpa: std.mem.Allocator, definition: Memory.Definition) !void {
-    const key = try std.mem.concat(gpa, u8, &.{ k.prefix, definition.key });
-    defer gpa.free(key);
-    const body = try std.json.Stringify.valueAlloc(gpa, definition, .{});
-    defer gpa.free(body);
+pub fn put(k: Kv, allocator: std.mem.Allocator, definition: Memory.Definition) !void {
+    const key = try std.mem.concat(allocator, u8, &.{ k.prefix, definition.key });
+    defer allocator.free(key);
+    const body = try std.json.Stringify.valueAlloc(allocator, definition, .{});
+    defer allocator.free(body);
     try k.store.put(key, body, .{});
 }
 
-pub fn delete(k: Kv, gpa: std.mem.Allocator, key: []const u8) !void {
-    const full = try std.mem.concat(gpa, u8, &.{ k.prefix, key });
-    defer gpa.free(full);
+pub fn delete(k: Kv, allocator: std.mem.Allocator, key: []const u8) !void {
+    const full = try std.mem.concat(allocator, u8, &.{ k.prefix, key });
+    defer allocator.free(full);
     try k.store.delete(full);
 }
 

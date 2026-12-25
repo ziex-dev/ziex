@@ -79,8 +79,8 @@ pub fn bind(self: *Hooks, comptime handler: anytype, args: anytype) zx.EventHand
 ///   <input disabled={create.pending} name="title" />
 /// </form>
 /// ```
-pub fn action(self: *Hooks, comptime handler: anytype, args: anytype, opts: anytype) zx.ActionHandle {
-    const options = zx.ActionHandle.normalizeOptions(opts);
+pub fn action(self: *Hooks, comptime handler: anytype, args: anytype, options: anytype) zx.ActionHandle {
+    const resolved = zx.ActionHandle.normalizeOptions(options);
     const alloc = if (zx.platform.role == .client) zx.allocator else self.allocator;
 
     const action_idx = self.actions;
@@ -90,8 +90,8 @@ pub fn action(self: *Hooks, comptime handler: anytype, args: anytype, opts: anyt
     var eh = self.bind(handler, args);
     if (comptime zx.platform.role == .client) {
         eh.pending_state = @ptrCast(pending_state);
-        eh.on_settle = options.on_settle;
-        eh.reset_policy = options.reset;
+        eh.on_settle = resolved.on_settle;
+        eh.reset_policy = resolved.reset;
     }
 
     return .{

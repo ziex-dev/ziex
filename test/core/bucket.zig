@@ -39,7 +39,7 @@ test "validation > keys and options" {
     try std.testing.expectError(error.InvalidOptions, b.put(gpa, "a", "x", .{ .metadata = &.{.{ .name = "ok", .value = "a\nb" }} }));
     try std.testing.expectError(error.InvalidOptions, b.get(gpa, "a", .{ .range = .{ .length = 0 } }));
     try std.testing.expectError(error.InvalidOptions, b.list(gpa, .{ .limit = 0 }));
-    try std.testing.expectError(error.InvalidOptions, b.presign(gpa, "a", .{ .expires = 8 * 24 * 3600 }));
+    try std.testing.expectError(error.InvalidOptions, b.presign(gpa, "a", .{ .expires = .fromSeconds(8 * 24 * 3600) }));
 }
 
 // --- Signing: AWS's published SigV4 examples for S3 --- //
@@ -373,7 +373,7 @@ test "fs > presign is unavailable" {
 // --- S3, against the fake in `test/server/routes/bucket/s3.zig` --- //
 
 fn withS3(comptime bucket_name: []const u8, comptime case: fn (s3: *S3) anyerror!void) !void {
-    var harness = try Harness.start(.default, io, gpa, .{ .request = .{ .max_body_size = 8 * 1024 * 1024 } });
+    var harness = try Harness.start(.default, gpa, io, .{ .request = .{ .max_body_size = 8 * 1024 * 1024 } });
     defer harness.stop();
 
     var buf: [64]u8 = undefined;
@@ -525,7 +525,7 @@ test "s3 > large upload goes in parts" {
 test "s3 > presigned URLs" {
     try withS3("presign", struct {
         fn run(s3: *S3) !void {
-            const url = try s3.bucket().presign(gpa, "a b.txt", .{ .method = .PUT, .expires = 60 });
+            const url = try s3.bucket().presign(gpa, "a b.txt", .{ .method = .PUT, .expires = .fromSeconds(60) });
             defer gpa.free(url);
             try std.testing.expect(std.mem.startsWith(u8, url, "http://127.0.0.1:"));
             try std.testing.expect(std.mem.find(u8, url, "/s3/presign/a%20b.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=test-key%2F") != null);

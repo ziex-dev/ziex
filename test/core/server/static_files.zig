@@ -202,20 +202,20 @@ fn runOn(comptime backend: Backend, comptime body: *const fn (*Harness, Allocato
     try tmp.dir.writeFile(io, .{ .sub_path = "static/assets/a b.txt", .data = "spaced" });
     try tmp.dir.writeFile(io, .{ .sub_path = "static/.env", .data = "SECRET=1" });
     try tmp.dir.writeFile(io, .{ .sub_path = ".env", .data = "SECRET=1" });
-    const staticdir = try std.fmt.allocPrint(allocator, ".zig-cache/tmp/{s}/static", .{tmp.sub_path});
-    defer allocator.free(staticdir);
+    const static_dir = try std.fmt.allocPrint(allocator, ".zig-cache/tmp/{s}/static", .{tmp.sub_path});
+    defer allocator.free(static_dir);
 
-    run(backend, staticdir, body) catch |err| {
+    run(backend, static_dir, body) catch |err| {
         std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
         return err;
     };
 }
 
-fn run(backend: Backend, staticdir: []const u8, comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
-    var harness = try Harness.start(backend, io, allocator, .{
-        .workers = .{ .count = 1, .min_conn = 1, .max_conn = 2 },
+fn run(backend: Backend, static_dir: []const u8, comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
+    var harness = try Harness.start(backend, allocator, io, .{
+        .workers = .{ .count = 1, .min_connections = 1, .max_connections = 2 },
         .thread_pool = .{ .count = 1 },
-        .staticdir = staticdir,
+        .static_dir = static_dir,
     });
     defer harness.stop();
     var arena_state = std.heap.ArenaAllocator.init(allocator);

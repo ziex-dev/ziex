@@ -25,7 +25,7 @@ pub fn POST(route: zx.Route) !void {
             .scope = "mcp",
         }));
         route.response.setContentType(.@"application/json");
-        return route.response.text(try mcp.oauth.writeOAuthError(route.arena, "invalid_token", "Authentication required"));
+        return route.response.text(try mcp.oauth.writeError(route.arena, "invalid_token", "Authentication required"));
     }
 
     var server = Tools.init(route.arena, .{ .name = "test", .version = "1.0.0", .instructions = "hi" });

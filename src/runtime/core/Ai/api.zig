@@ -12,34 +12,34 @@ pub fn endpoint(arena: std.mem.Allocator, base: []const u8, path: []const u8) Ai
     return arena.print("{s}{s}", .{ std.mem.trimEnd(u8, base, "/"), path });
 }
 
-pub fn json(gpa: std.mem.Allocator, payload: anytype) Ai.Error![]u8 {
-    return std.json.Stringify.valueAlloc(gpa, payload, .{ .emit_null_optional_fields = false });
+pub fn json(allocator: std.mem.Allocator, payload: anytype) Ai.Error![]u8 {
+    return std.json.Stringify.valueAlloc(allocator, payload, .{ .emit_null_optional_fields = false });
 }
 
-// Returns the 2xx response body, owned by `gpa`.
-pub fn post(io: std.Io, gpa: std.mem.Allocator, url: []const u8, headers: []const http.Header, payload: anytype) Ai.Error![]u8 {
-    const body = try json(gpa, payload);
-    defer gpa.free(body);
+// Returns the 2xx response body, owned by `allocator`.
+pub fn post(io: std.Io, allocator: std.mem.Allocator, url: []const u8, headers: []const http.Header, payload: anytype) Ai.Error![]u8 {
+    const body = try json(allocator, payload);
+    defer allocator.free(body);
 
-    var client: http.Client = .{ .io = io, .allocator = gpa };
+    var client: http.Client = .{ .io = io, .allocator = allocator };
     defer client.deinit();
 
     const res = try client.fetch(.{ .url = url, .method = .POST, .headers = headers, .payload = body });
-    defer res.deinit(gpa);
+    defer res.deinit(allocator);
 
     try check(res.status, url, res.body);
-    return gpa.dupe(u8, res.body);
+    return allocator.dupe(u8, res.body);
 }
 
-pub fn get(io: std.Io, gpa: std.mem.Allocator, url: []const u8) Ai.Error![]u8 {
-    var client: http.Client = .{ .io = io, .allocator = gpa };
+pub fn get(io: std.Io, allocator: std.mem.Allocator, url: []const u8) Ai.Error![]u8 {
+    var client: http.Client = .{ .io = io, .allocator = allocator };
     defer client.deinit();
 
     const res = try client.fetch(.{ .url = url });
-    defer res.deinit(gpa);
+    defer res.deinit(allocator);
 
     try check(res.status, url, res.body);
-    return gpa.dupe(u8, res.body);
+    return allocator.dupe(u8, res.body);
 }
 
 pub fn check(status: http.Status, url: []const u8, body: []const u8) Ai.Error!void {

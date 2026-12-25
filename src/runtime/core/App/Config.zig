@@ -10,8 +10,8 @@ telemetry: Telemetry = .{},
 /// The app's `Io`, in place of `zx.io.of(init)`, e.g. another event loop's.
 io: ?std.Io = null,
 
-datadir: ?[]const u8 = null,
-staticdir: ?[]const u8 = null,
+data_dir: ?[]const u8 = null,
+static_dir: ?[]const u8 = null,
 
 pub const Telemetry = struct {
     // Where spans go (`zx.telemetry`), replacing everything below.
@@ -22,7 +22,7 @@ pub const Telemetry = struct {
     // OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SERVICE_NAME and OTEL_EXPORTER_OTLP_HEADERS.
     otlp: ?zx.Telemetry.Otlp.Options = null,
     // OTLP JSON-lines file the devtool reads; null reads ZIEX_TELEMETRY_FILE, else
-    // `<datadir>/telemetry/traces.jsonl` in dev.
+    // `<data_dir>/telemetry/traces.jsonl` in dev.
     file: ?[]const u8 = null,
 };
 
@@ -57,8 +57,8 @@ pub const Server = struct {
 
     pub const Worker = struct {
         count: u16 = 1,
-        max_conn: u16 = 8_192,
-        min_conn: u16 = 64,
+        max_connections: u16 = 8_192,
+        min_connections: u16 = 64,
         large_buffer_count: u16 = 16,
         large_buffer_size: u32 = 65536,
         retain_allocated_bytes: usize = 8192,
@@ -92,8 +92,8 @@ pub const Server = struct {
     };
 
     pub const Websocket = struct {
-        /// std only: WebSockets open at once, within `workers.max_conn`; more get 503.
-        /// Null: `workers.max_conn`.
+        /// std only: WebSockets open at once, within `workers.max_connections`; more get 503.
+        /// Null: `workers.max_connections`.
         max_connections: ?u16 = null,
         /// How often to ping each socket. One that sent nothing since the last ping is closed.
         /// Null: 45 s; zero turns it off.
@@ -106,6 +106,6 @@ pub const Server = struct {
         /// `server_httpz` only: accept compressed messages. Sent ones are never compressed.
         compression: bool = false,
         compression_retain_writer: bool = true,
-        compression_write_treshold: ?usize = null,
+        compression_write_threshold: ?usize = null,
     };
 };

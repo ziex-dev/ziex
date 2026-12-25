@@ -1683,13 +1683,13 @@ pub const Build = struct {
 
     /// Transpile a `.zx` component file and return a Zig module wired to this
     /// app's canonical `zx` module.
-    pub fn addComponent(self: Build, opts: build_zig.TranslatedZx.Options) *std.Build.Module {
-        var component_opts = opts;
+    pub fn addComponent(self: Build, options: build_zig.TranslatedZx.Options) *std.Build.Module {
+        var component_options = options;
         // Inherit the app's target/optimize unless the caller overrode them.
-        if (component_opts.target == null) component_opts.target = self.zx_module.resolved_target;
-        if (component_opts.optimize == null) component_opts.optimize = self.zx_module.optimize;
+        if (component_options.target == null) component_options.target = self.zx_module.resolved_target;
+        if (component_options.optimize == null) component_options.optimize = self.zx_module.optimize;
 
-        const mod = build_zig.addTranslateZx(self.build, component_opts).createModule();
+        const mod = build_zig.addTranslateZx(self.build, component_options).createModule();
         mod.addImport("zx", self.zx_module);
         if (self.clients) |c| c.add(mod);
         return mod;
@@ -1697,8 +1697,8 @@ pub const Build = struct {
 
     /// Like `addComponent`, but also imports the resulting module onto the app's
     /// root module and generated `app` module under `name`.
-    pub fn addComponentImport(self: Build, name: []const u8, opts: build_zig.TranslatedZx.Options) void {
-        const mod = self.addComponent(opts);
+    pub fn addComponentImport(self: Build, name: []const u8, options: build_zig.TranslatedZx.Options) void {
+        const mod = self.addComponent(options);
         self.addImport(name, mod);
     }
 

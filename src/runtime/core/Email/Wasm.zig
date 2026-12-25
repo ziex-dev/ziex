@@ -75,11 +75,11 @@ pub const Message = struct {
 };
 
 // The host replies `[true, messageId]` or `[false, code, message]`.
-fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
+fn send(userdata: ?*anyopaque, allocator: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
     if (comptime !zx.platform.isWasmServer()) return error.Unavailable;
     const w: *Wasm = @ptrCast(@alignCast(userdata));
 
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
@@ -100,7 +100,7 @@ fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.E
         std.log.scoped(.zx_email).warn("{s}: {s}", .{ code, message });
         return errorFromCode(code);
     }
-    return .{ .id = if (text(reply[1])) |id| try gpa.dupe(u8, id) else null };
+    return .{ .id = if (text(reply[1])) |id| try allocator.dupe(u8, id) else null };
 }
 
 fn text(v: Wire.Value) ?[]const u8 {

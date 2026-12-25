@@ -297,7 +297,7 @@ fn unauthorized(ep: Endpoint, ctx: anytype) !void {
         .resource_metadata_url = try ep.url(ctx.arena, "/.well-known/oauth-protected-resource"),
         .scope = ep.options.scope,
     }));
-    json(ctx, try oauth.writeOAuthError(ctx.arena, "invalid_token", "Authentication required"));
+    json(ctx, try oauth.writeError(ctx.arena, "invalid_token", "Authentication required"));
 }
 
 fn route(ep: Endpoint, pathname: []const u8) ?Path {
@@ -349,7 +349,7 @@ fn json(ctx: anytype, body: []const u8) void {
 
 fn fail(ctx: anytype, status: std.http.Status, code: []const u8, description: []const u8) !void {
     ctx.response.setStatus(status);
-    json(ctx, try oauth.writeOAuthError(ctx.arena, code, description));
+    json(ctx, try oauth.writeError(ctx.arena, code, description));
 }
 
 // https anywhere, plain http only back to this machine.

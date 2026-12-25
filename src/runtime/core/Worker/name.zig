@@ -21,8 +21,8 @@ pub fn asset(buf: []u8, type_name: []const u8) []const u8 {
 // that worker, so other pages don't reach the worker's compile.
 pub const app_prefix = "__$app.worker.";
 
-pub fn appFile(gpa: std.mem.Allocator, asset_name: []const u8) ![]u8 {
-    return std.mem.concat(gpa, u8, &.{ app_prefix, asset_name, ".zig" });
+pub fn appFile(allocator: std.mem.Allocator, asset_name: []const u8) ![]u8 {
+    return std.mem.concat(allocator, u8, &.{ app_prefix, asset_name, ".zig" });
 }
 
 test "path and type name map to the same asset" {

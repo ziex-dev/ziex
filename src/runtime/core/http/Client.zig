@@ -4,11 +4,11 @@
 /// host's `fetch()`, so the browser bundle carries no TLS or HTTP parsing code.
 ///
 /// ```zig
-/// var client: zx.http.Client = .{ .io = io, .allocator = gpa };
+/// var client: zx.http.Client = .{ .io = io, .allocator = allocator };
 /// defer client.deinit();
 ///
 /// const res = try client.fetch(.{ .url = "https://example.com/api" });
-/// defer res.deinit(gpa);
+/// defer res.deinit(allocator);
 /// ```
 const Client = @This();
 
@@ -394,22 +394,22 @@ fn fetchCustomMethod(client: *Client, sc: *std.http.Client, uri: std.Uri, method
 
 fn readResponse(client: *Client, response: std.http.Client.Response) Error!Result {
     var res = response;
-    const gpa = client.allocator;
+    const allocator = client.allocator;
     const status = res.head.status;
 
     // `head.bytes` is invalidated once the body is read.
-    var out: std.Io.Writer.Allocating = .init(gpa);
+    var out: std.Io.Writer.Allocating = .init(allocator);
     defer out.deinit();
     out.writer.writeAll(res.head.bytes) catch return error.OutOfMemory;
     const head_len = res.head.bytes.len;
 
     const decompress_buffer: []u8 = switch (res.head.content_encoding) {
         .identity => &.{},
-        .zstd => try gpa.alloc(u8, std.compress.zstd.default_window_len),
-        .deflate, .gzip => try gpa.alloc(u8, std.compress.flate.max_window_len),
+        .zstd => try allocator.alloc(u8, std.compress.zstd.default_window_len),
+        .deflate, .gzip => try allocator.alloc(u8, std.compress.flate.max_window_len),
         .compress => return error.InvalidResponse,
     };
-    defer gpa.free(decompress_buffer);
+    defer allocator.free(decompress_buffer);
 
     var transfer_buffer: [64]u8 = undefined;
     var decompress: std.http.Decompress = undefined;
@@ -420,7 +420,7 @@ fn readResponse(client: *Client, response: std.http.Client.Response) Error!Resul
     };
 
     const bytes = out.toOwnedSlice() catch return error.OutOfMemory;
-    return Result.parse(gpa, status, bytes, head_len);
+    return Result.parse(allocator, status, bytes, head_len);
 }
 
 fn writeHead(
@@ -467,11 +467,11 @@ pub fn writeHeadersJson(w: *std.Io.Writer, headers: []const Header) std.Io.Write
 
 /// Blocking fetch through the host (edge runtime, or the browser via JSPI).
 const host = struct {
-    fn fetch(gpa: std.mem.Allocator, options: FetchOptions, timeout_ms: u32) Error!Result {
+    fn fetch(allocator: std.mem.Allocator, options: FetchOptions, timeout_ms: u32) Error!Result {
         const method = options.methodName();
         const payload = options.payload orelse "";
 
-        var headers_json: std.Io.Writer.Allocating = .init(gpa);
+        var headers_json: std.Io.Writer.Allocating = .init(allocator);
         defer headers_json.deinit();
         writeHeadersJson(&headers_json.writer, options.headers) catch return error.OutOfMemory;
         const headers = headers_json.written();
@@ -484,9 +484,9 @@ const host = struct {
         if (n == -3) return error.Timeout;
         if (n < 0) return error.NetworkError;
 
-        const bytes = try gpa.alloc(u8, @intCast(n));
+        const bytes = try allocator.alloc(u8, @intCast(n));
         _ = imports.call(.net_take, .{ handle, bytes.ptr });
-        return Result.parse(gpa, @fromBackingInt(@intCast(status)), bytes, head_len);
+        return Result.parse(allocator, @fromBackingInt(@intCast(status)), bytes, head_len);
     }
 
     const Request = extern struct {

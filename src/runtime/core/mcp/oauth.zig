@@ -68,7 +68,7 @@ pub fn writeTokenResponse(allocator: std.mem.Allocator, access_token: []const u8
     });
 }
 
-pub fn writeOAuthError(allocator: std.mem.Allocator, err_code: []const u8, description: ?[]const u8) ![]u8 {
+pub fn writeError(allocator: std.mem.Allocator, err_code: []const u8, description: ?[]const u8) ![]u8 {
     return types.stringify(allocator, ErrorBody{
         .@"error" = err_code,
         .error_description = description,

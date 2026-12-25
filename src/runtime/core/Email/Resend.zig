@@ -48,11 +48,11 @@ const Body = struct {
     };
 };
 
-fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
+fn send(userdata: ?*anyopaque, allocator: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
     const r: *Resend = @ptrCast(@alignCast(userdata));
     const key = r.api_key orelse return error.Unauthorized;
 
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
@@ -83,10 +83,10 @@ fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.E
     if (m.idempotency_key) |k| try headers.append(arena, .{ .name = "idempotency-key", .value = k });
 
     const url = try arena.print("{s}/emails", .{std.mem.trimEnd(u8, r.base_url, "/")});
-    var client: http.Client = .{ .io = r.io, .allocator = gpa };
+    var client: http.Client = .{ .io = r.io, .allocator = allocator };
     defer client.deinit();
     const res = try client.fetch(.{ .url = url, .method = .POST, .headers = headers.items, .payload = payload });
-    defer res.deinit(gpa);
+    defer res.deinit(allocator);
 
     if (res.status.class() != .success) {
         std.log.scoped(.zx_email).warn("{d} {s}: {s}", .{ @backingInt(res.status), url, res.body });
@@ -100,7 +100,7 @@ fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.E
 
     const reply = std.json.parseFromSliceLeaky(struct { id: ?[]const u8 = null }, arena, res.body, .{ .ignore_unknown_fields = true }) catch
         return error.InvalidResponse;
-    return .{ .id = if (reply.id) |id| try gpa.dupe(u8, id) else null };
+    return .{ .id = if (reply.id) |id| try allocator.dupe(u8, id) else null };
 }
 
 fn formatAddress(arena: std.mem.Allocator, a: Email.Address) std.mem.Allocator.Error![]const u8 {

@@ -43,20 +43,20 @@ pub const Error = error{
 pub const max_key_len = 1024;
 
 pub const VTable = struct {
-    head: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Error!?Object,
-    get: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: GetOptions) Error!?Object,
+    head: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8) Error!?Object,
+    get: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: GetOptions) Error!?Object,
     put: *const fn (
         userdata: ?*anyopaque,
-        gpa: std.mem.Allocator,
+        allocator: std.mem.Allocator,
         key: []const u8,
         body: []const u8,
-        opts: PutOptions,
+        options: PutOptions,
     ) Error!void,
-    delete: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Error!void,
-    list: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: ListOptions) Error!List,
-    open: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: GetOptions) Error!?*Reader,
-    upload: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: PutOptions) Error!*Upload,
-    presign: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: PresignOptions) Error![]u8,
+    delete: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8) Error!void,
+    list: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, options: ListOptions) Error!List,
+    open: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: GetOptions) Error!?*Reader,
+    upload: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: PutOptions) Error!*Upload,
+    presign: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: PresignOptions) Error![]u8,
 };
 
 pub const Meta = struct {
@@ -115,8 +115,8 @@ pub const Range = struct {
 pub const GetOptions = struct {
     range: ?Range = null,
 
-    pub fn validate(opts: GetOptions) Error!void {
-        const r = opts.range orelse return;
+    pub fn validate(options: GetOptions) Error!void {
+        const r = options.range orelse return;
         if (r.length) |l| if (l == 0 or r.offset > std.math.maxInt(u64) - l) return error.InvalidOptions;
     }
 };
@@ -129,23 +129,23 @@ pub const PutOptions = struct {
     metadata: []const Header = &.{},
 
     // A copy in `arena`, for backends that keep options past the call.
-    pub fn dupe(opts: PutOptions, arena: std.mem.Allocator) error{OutOfMemory}!PutOptions {
-        var owned = opts;
+    pub fn dupe(options: PutOptions, arena: std.mem.Allocator) error{OutOfMemory}!PutOptions {
+        var owned = options;
         inline for (.{ "content_type", "content_disposition", "content_encoding", "cache_control" }) |f| {
-            if (@field(opts, f)) |v| @field(owned, f) = try arena.dupe(u8, v);
+            if (@field(options, f)) |v| @field(owned, f) = try arena.dupe(u8, v);
         }
-        const metadata = try arena.alloc(Header, opts.metadata.len);
-        for (metadata, opts.metadata) |*d, m| d.* = .{ .name = try arena.dupe(u8, m.name), .value = try arena.dupe(u8, m.value) };
+        const metadata = try arena.alloc(Header, options.metadata.len);
+        for (metadata, options.metadata) |*d, m| d.* = .{ .name = try arena.dupe(u8, m.name), .value = try arena.dupe(u8, m.value) };
         owned.metadata = metadata;
         return owned;
     }
 
     // Values become HTTP headers on S3, so CR/LF would inject new ones.
-    pub fn validate(opts: PutOptions) Error!void {
+    pub fn validate(options: PutOptions) Error!void {
         inline for (.{ "content_type", "content_disposition", "content_encoding", "cache_control" }) |f| {
-            if (@field(opts, f)) |v| if (!validValue(v)) return error.InvalidOptions;
+            if (@field(options, f)) |v| if (!validValue(v)) return error.InvalidOptions;
         }
-        for (opts.metadata) |h| {
+        for (options.metadata) |h| {
             if (h.name.len == 0 or !validValue(h.value)) return error.InvalidOptions;
             for (h.name) |c| if (!isTokenChar(c)) return error.InvalidOptions;
         }
@@ -163,8 +163,8 @@ pub const ListOptions = struct {
 
 pub const PresignOptions = struct {
     method: http.Method = .GET,
-    // Seconds, at most 7 days.
-    expires: u32 = 3600,
+    // Sent as whole seconds, from 1 second to 7 days.
+    expires: std.Io.Duration = .fromSeconds(3600),
     // GET only: overrides the response's headers.
     content_type: ?[]const u8 = null,
     content_disposition: ?[]const u8 = null,
@@ -264,68 +264,69 @@ pub const Upload = struct {
     fn noFlush(_: *std.Io.Writer) std.Io.Writer.Error!void {}
 };
 
-pub fn head(b: Bucket, gpa: std.mem.Allocator, key: []const u8) Error!?Object {
+pub fn head(b: Bucket, allocator: std.mem.Allocator, key: []const u8) Error!?Object {
     try validateKey(key);
-    return b.vtable.head(b.userdata, gpa, key);
+    return b.vtable.head(b.userdata, allocator, key);
 }
 
-pub fn exists(b: Bucket, gpa: std.mem.Allocator, key: []const u8) Error!bool {
-    const obj = try b.head(gpa, key) orelse return false;
+pub fn exists(b: Bucket, allocator: std.mem.Allocator, key: []const u8) Error!bool {
+    const obj = try b.head(allocator, key) orelse return false;
     obj.deinit();
     return true;
 }
 
-pub fn get(b: Bucket, gpa: std.mem.Allocator, key: []const u8, opts: GetOptions) Error!?Object {
+pub fn get(b: Bucket, allocator: std.mem.Allocator, key: []const u8, options: GetOptions) Error!?Object {
     try validateKey(key);
-    try opts.validate();
-    return b.vtable.get(b.userdata, gpa, key, opts);
+    try options.validate();
+    return b.vtable.get(b.userdata, allocator, key, options);
 }
 
 pub fn put(
     b: Bucket,
-    gpa: std.mem.Allocator,
+    allocator: std.mem.Allocator,
     key: []const u8,
     body: []const u8,
-    opts: PutOptions,
+    options: PutOptions,
 ) Error!void {
     try validateKey(key);
-    try opts.validate();
-    return b.vtable.put(b.userdata, gpa, key, body, opts);
+    try options.validate();
+    return b.vtable.put(b.userdata, allocator, key, body, options);
 }
 
 // Succeeds when the key doesn't exist.
-pub fn delete(b: Bucket, gpa: std.mem.Allocator, key: []const u8) Error!void {
+pub fn delete(b: Bucket, allocator: std.mem.Allocator, key: []const u8) Error!void {
     try validateKey(key);
-    return b.vtable.delete(b.userdata, gpa, key);
+    return b.vtable.delete(b.userdata, allocator, key);
 }
 
 // Keys in ascending order, one page at a time.
-pub fn list(b: Bucket, gpa: std.mem.Allocator, opts: ListOptions) Error!List {
-    if (opts.limit == 0 or opts.limit > 1000) return error.InvalidOptions;
-    if (opts.delimiter) |d| if (d.len == 0) return error.InvalidOptions;
-    return b.vtable.list(b.userdata, gpa, opts);
+pub fn list(b: Bucket, allocator: std.mem.Allocator, options: ListOptions) Error!List {
+    if (options.limit == 0 or options.limit > 1000) return error.InvalidOptions;
+    if (options.delimiter) |d| if (d.len == 0) return error.InvalidOptions;
+    return b.vtable.list(b.userdata, allocator, options);
 }
 
-pub fn open(b: Bucket, gpa: std.mem.Allocator, key: []const u8, opts: GetOptions) Error!?*Reader {
+pub fn open(b: Bucket, allocator: std.mem.Allocator, key: []const u8, options: GetOptions) Error!?*Reader {
     try validateKey(key);
-    try opts.validate();
-    return b.vtable.open(b.userdata, gpa, key, opts);
+    try options.validate();
+    return b.vtable.open(b.userdata, allocator, key, options);
 }
 
-pub fn upload(b: Bucket, gpa: std.mem.Allocator, key: []const u8, opts: PutOptions) Error!*Upload {
+pub fn upload(b: Bucket, allocator: std.mem.Allocator, key: []const u8, options: PutOptions) Error!*Upload {
     try validateKey(key);
-    try opts.validate();
-    return b.vtable.upload(b.userdata, gpa, key, opts);
+    try options.validate();
+    return b.vtable.upload(b.userdata, allocator, key, options);
 }
 
-// A URL that grants `opts.method` on `key` without credentials; S3 only.
-pub fn presign(b: Bucket, gpa: std.mem.Allocator, key: []const u8, opts: PresignOptions) Error![]u8 {
+// A URL that grants `options.method` on `key` without credentials; S3 only.
+pub fn presign(b: Bucket, allocator: std.mem.Allocator, key: []const u8, options: PresignOptions) Error![]u8 {
     try validateKey(key);
-    if (opts.expires == 0 or opts.expires > 7 * 24 * 3600) return error.InvalidOptions;
+    const expires = options.expires.toSeconds();
+    if (expires < 1 or expires > 7 * 24 * 3600) return error.InvalidOptions;
     inline for (.{ "content_type", "content_disposition" }) |f| {
-        if (@field(opts, f)) |v| if (!validValue(v)) return error.InvalidOptions;
+        if (@field(options, f)) |v| if (!validValue(v)) return error.InvalidOptions;
     }
-    return b.vtable.presign(b.userdata, gpa, key, opts);
+    return b.vtable.presign(b.userdata, allocator, key, options);
 }
 
 pub fn validateKey(key: []const u8) Error!void {
@@ -344,16 +345,16 @@ fn isTokenChar(c: u8) bool {
     };
 }
 
-pub fn createArena(gpa: std.mem.Allocator) Error!*std.heap.ArenaAllocator {
-    const arena = try gpa.create(std.heap.ArenaAllocator);
-    arena.* = .init(gpa);
+pub fn createArena(allocator: std.mem.Allocator) Error!*std.heap.ArenaAllocator {
+    const arena = try allocator.create(std.heap.ArenaAllocator);
+    arena.* = .init(allocator);
     return arena;
 }
 
 pub fn destroyArena(arena: *std.heap.ArenaAllocator) void {
-    const gpa = arena.child_allocator;
+    const allocator = arena.child_allocator;
     arena.deinit();
-    gpa.destroy(arena);
+    allocator.destroy(arena);
 }
 
 fn failingHead(_: ?*anyopaque, _: std.mem.Allocator, _: []const u8) Error!?Object {

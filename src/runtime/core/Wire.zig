@@ -127,27 +127,27 @@ pub fn writeValue(w: *std.Io.Writer, value: Value) !void {
     }
 }
 
-pub fn readValue(r: *std.Io.Reader, gpa: std.mem.Allocator) !Value {
+pub fn readValue(r: *std.Io.Reader, allocator: std.mem.Allocator) !Value {
     return switch (try r.takeEnum(Tag, .little)) {
         .null => .null,
         .integer => .{ .integer = try r.takeInt(i64, .little) },
         .float => .{ .float = @bitCast(try r.takeInt(u64, .little)) },
-        .text => .{ .text = try gpa.dupe(u8, try takeLenBytes(r, u32)) },
-        .blob => .{ .blob = try gpa.dupe(u8, try takeLenBytes(r, u32)) },
+        .text => .{ .text = try allocator.dupe(u8, try takeLenBytes(r, u32)) },
+        .blob => .{ .blob = try allocator.dupe(u8, try takeLenBytes(r, u32)) },
         .boolean => .{ .boolean = (try r.takeByte()) != 0 },
     };
 }
 
-fn freeValue(gpa: std.mem.Allocator, value: Value) void {
+fn freeValue(allocator: std.mem.Allocator, value: Value) void {
     switch (value) {
-        .text, .blob => |bytes| gpa.free(bytes),
+        .text, .blob => |bytes| allocator.free(bytes),
         else => {},
     }
 }
 
-fn freeValues(gpa: std.mem.Allocator, values: []const Value) void {
-    for (values) |v| freeValue(gpa, v);
-    gpa.free(values);
+fn freeValues(allocator: std.mem.Allocator, values: []const Value) void {
+    for (values) |v| freeValue(allocator, v);
+    allocator.free(values);
 }
 
 // Rejects counts the remaining input can't hold, so a bad header can't force a huge allocation.
@@ -157,15 +157,15 @@ fn takeCount(r: *std.Io.Reader, min_item_len: usize) !u32 {
     return n;
 }
 
-fn readValues(r: *std.Io.Reader, gpa: std.mem.Allocator) ![]const Value {
-    const values = try gpa.alloc(Value, try takeCount(r, 1));
+fn readValues(r: *std.Io.Reader, allocator: std.mem.Allocator) ![]const Value {
+    const values = try allocator.alloc(Value, try takeCount(r, 1));
     var filled: usize = 0;
     errdefer {
-        for (values[0..filled]) |v| freeValue(gpa, v);
-        gpa.free(values);
+        for (values[0..filled]) |v| freeValue(allocator, v);
+        allocator.free(values);
     }
     for (values) |*v| {
-        v.* = try readValue(r, gpa);
+        v.* = try readValue(r, allocator);
         filled += 1;
     }
     return values;
@@ -189,17 +189,17 @@ pub fn encodeStrings(w: *std.Io.Writer, items: []const []const u8) !void {
     for (items) |s| try writeLenBytes(w, u32, s);
 }
 
-pub fn decodeStrings(gpa: std.mem.Allocator, bytes: []const u8) ![][]u8 {
+pub fn decodeStrings(allocator: std.mem.Allocator, bytes: []const u8) ![][]u8 {
     var r = std.Io.Reader.fixed(bytes);
     try expect(&r, .strings);
-    const out = try gpa.alloc([]u8, try takeCount(&r, 4));
+    const out = try allocator.alloc([]u8, try takeCount(&r, 4));
     var filled: usize = 0;
     errdefer {
-        for (out[0..filled]) |s| gpa.free(s);
-        gpa.free(out);
+        for (out[0..filled]) |s| allocator.free(s);
+        allocator.free(out);
     }
     for (out) |*slot| {
-        slot.* = try gpa.dupe(u8, try takeLenBytes(&r, u32));
+        slot.* = try allocator.dupe(u8, try takeLenBytes(&r, u32));
         filled += 1;
     }
     return out;
@@ -216,43 +216,43 @@ pub fn encodeRecords(w: *std.Io.Writer, columns: []const []const u8, rows: []con
     }
 }
 
-pub fn decodeRecords(gpa: std.mem.Allocator, bytes: []const u8) ![]const Record {
+pub fn decodeRecords(allocator: std.mem.Allocator, bytes: []const u8) ![]const Record {
     var r = std.Io.Reader.fixed(bytes);
     try expect(&r, .records);
     const ncols = try takeCount(&r, 2);
     const nrows = try r.takeInt(u32, .little);
     if (nrows == 0) return &.{};
 
-    const names = try gpa.alloc([]const u8, ncols);
-    defer gpa.free(names);
+    const names = try allocator.alloc([]const u8, ncols);
+    defer allocator.free(names);
     var named: usize = 0;
     // Names are shared by every row's fields; free them only if decoding fails.
-    errdefer for (names[0..named]) |n| gpa.free(n);
+    errdefer for (names[0..named]) |n| allocator.free(n);
     for (names) |*n| {
-        n.* = try gpa.dupe(u8, try takeLenBytes(&r, u16));
+        n.* = try allocator.dupe(u8, try takeLenBytes(&r, u16));
         named += 1;
     }
 
     // Each row holds `ncols` values of at least one byte; SQL rows always have a column.
     if (@as(u64, nrows) * @max(ncols, 1) > r.bufferedLen()) return error.EndOfStream;
-    const records = try gpa.alloc(Record, nrows);
+    const records = try allocator.alloc(Record, nrows);
     var filled: usize = 0;
     errdefer {
         for (records[0..filled]) |rec| {
-            for (rec.fields) |f| freeValue(gpa, f.value);
-            gpa.free(rec.fields);
+            for (rec.fields) |f| freeValue(allocator, f.value);
+            allocator.free(rec.fields);
         }
-        gpa.free(records);
+        allocator.free(records);
     }
     for (records) |*rec| {
-        const fields = try gpa.alloc(Field, ncols);
+        const fields = try allocator.alloc(Field, ncols);
         var set: usize = 0;
         errdefer {
-            for (fields[0..set]) |f| freeValue(gpa, f.value);
-            gpa.free(fields);
+            for (fields[0..set]) |f| freeValue(allocator, f.value);
+            allocator.free(fields);
         }
         for (fields, names) |*f, name| {
-            f.* = .{ .name = name, .value = try readValue(&r, gpa) };
+            f.* = .{ .name = name, .value = try readValue(&r, allocator) };
             set += 1;
         }
         rec.* = .{ .fields = fields };
@@ -270,17 +270,17 @@ pub fn encodeRows(w: *std.Io.Writer, rows: []const []const Value) !void {
     }
 }
 
-pub fn decodeRows(gpa: std.mem.Allocator, bytes: []const u8) ![]const []const Value {
+pub fn decodeRows(allocator: std.mem.Allocator, bytes: []const u8) ![]const []const Value {
     var r = std.Io.Reader.fixed(bytes);
     try expect(&r, .rows);
-    const out = try gpa.alloc([]const Value, try takeCount(&r, 4));
+    const out = try allocator.alloc([]const Value, try takeCount(&r, 4));
     var filled: usize = 0;
     errdefer {
-        for (out[0..filled]) |row| freeValues(gpa, row);
-        gpa.free(out);
+        for (out[0..filled]) |row| freeValues(allocator, row);
+        allocator.free(out);
     }
     for (out) |*row| {
-        row.* = try readValues(&r, gpa);
+        row.* = try readValues(&r, allocator);
         filled += 1;
     }
     return out;
@@ -298,12 +298,12 @@ pub fn encodeArgs(w: *std.Io.Writer, args: Args) !void {
     }
 }
 
-pub fn decodeArgs(gpa: std.mem.Allocator, bytes: []const u8) ![]const Value {
+pub fn decodeArgs(allocator: std.mem.Allocator, bytes: []const u8) ![]const Value {
     var r = std.Io.Reader.fixed(bytes);
     try expect(&r, .args);
     switch (try r.takeByte()) {
         0 => return &.{},
-        1 => return readValues(&r, gpa),
+        1 => return readValues(&r, allocator),
         else => return error.Unsupported,
     }
 }

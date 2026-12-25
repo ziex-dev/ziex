@@ -5,7 +5,7 @@
 /// ```zig
 /// var s3: zx.Bucket.S3 = .{ .io = io, .access_key_id = id, .secret_access_key = secret, .bucket_name = "media" };
 /// const bucket = s3.bucket();
-/// try bucket.put(gpa, "hello.txt", "hi", .{ .content_type = "text/plain" });
+/// try bucket.put(allocator, "hello.txt", "hi", .{ .content_type = "text/plain" });
 /// ```
 const S3 = @This();
 
@@ -48,14 +48,37 @@ sign_payload: bool = true,
 pub const min_part_size = 5 * 1024 * 1024;
 pub const max_parts = 10_000;
 
-// Read in order by the app; the `AWS_*` names are fallbacks, as in Bun.
-pub const env = struct {
-    pub const access_key_id = [_][]const u8{ "S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID" };
-    pub const secret_access_key = [_][]const u8{ "S3_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY" };
-    pub const session_token = [_][]const u8{ "S3_SESSION_TOKEN", "AWS_SESSION_TOKEN" };
-    pub const region = [_][]const u8{ "S3_REGION", "AWS_REGION" };
-    pub const endpoint = [_][]const u8{ "S3_ENDPOINT", "AWS_ENDPOINT" };
-    pub const bucket_name = [_][]const u8{ "S3_BUCKET", "AWS_BUCKET" };
+pub const Env = enum {
+    access_key_id,
+    secret_access_key,
+    session_token,
+    region,
+    endpoint,
+    bucket_name,
+
+    // The environment variable name.
+    pub fn key(self: Env) []const u8 {
+        return switch (self) {
+            .access_key_id => "S3_ACCESS_KEY_ID",
+            .secret_access_key => "S3_SECRET_ACCESS_KEY",
+            .session_token => "S3_SESSION_TOKEN",
+            .region => "S3_REGION",
+            .endpoint => "S3_ENDPOINT",
+            .bucket_name => "S3_BUCKET",
+        };
+    }
+
+    // Read when `key` is unset, as in Bun.
+    pub fn fallbackKey(self: Env) []const u8 {
+        return switch (self) {
+            .access_key_id => "AWS_ACCESS_KEY_ID",
+            .secret_access_key => "AWS_SECRET_ACCESS_KEY",
+            .session_token => "AWS_SESSION_TOKEN",
+            .region => "AWS_REGION",
+            .endpoint => "AWS_ENDPOINT",
+            .bucket_name => "AWS_BUCKET",
+        };
+    }
 };
 
 pub fn bucket(s: *S3) Bucket {
@@ -148,13 +171,13 @@ fn ok(status: http.Status) bool {
     return status.class() == .success;
 }
 
-fn putHeaders(s: *const S3, arena: std.mem.Allocator, opts: Bucket.PutOptions) Bucket.Error![]const Header {
+fn putHeaders(s: *const S3, arena: std.mem.Allocator, options: Bucket.PutOptions) Bucket.Error![]const Header {
     var headers: std.ArrayList(Header) = .empty;
-    if (opts.content_type) |v| try headers.append(arena, .{ .name = "content-type", .value = v });
-    if (opts.content_disposition) |v| try headers.append(arena, .{ .name = "content-disposition", .value = v });
-    if (opts.content_encoding) |v| try headers.append(arena, .{ .name = "content-encoding", .value = v });
-    if (opts.cache_control) |v| try headers.append(arena, .{ .name = "cache-control", .value = v });
-    for (opts.metadata) |m| {
+    if (options.content_type) |v| try headers.append(arena, .{ .name = "content-type", .value = v });
+    if (options.content_disposition) |v| try headers.append(arena, .{ .name = "content-disposition", .value = v });
+    if (options.content_encoding) |v| try headers.append(arena, .{ .name = "content-encoding", .value = v });
+    if (options.cache_control) |v| try headers.append(arena, .{ .name = "cache-control", .value = v });
+    for (options.metadata) |m| {
         const name = try arena.print("x-amz-meta-{s}", .{m.name});
         _ = std.ascii.lowerString(name, name);
         try headers.append(arena, .{ .name = name, .value = m.value });
@@ -210,15 +233,15 @@ fn metaFromHeaders(arena: std.mem.Allocator, key: []const u8, headers: []const H
 
 // --- Bucket --- //
 
-fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.Error!?Bucket.Object {
+fn head(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8) Bucket.Error!?Bucket.Object {
     const s = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
 
-    var client: http.Client = .{ .io = s.io, .allocator = gpa };
+    var client: http.Client = .{ .io = s.io, .allocator = allocator };
     defer client.deinit();
     const res = try s.send(&client, arena.allocator(), .{ .method = .HEAD, .key = key });
-    defer res.deinit(gpa);
+    defer res.deinit(allocator);
 
     if (res.status == .not_found) {
         Bucket.destroyArena(arena);
@@ -228,83 +251,83 @@ fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.E
     return .{ .meta = try metaFromHeaders(arena.allocator(), key, res.headers), .arena = arena };
 }
 
-fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?Bucket.Object {
+fn get(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.GetOptions) Bucket.Error!?Bucket.Object {
     const s = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
-    var client: http.Client = .{ .io = s.io, .allocator = gpa };
+    var client: http.Client = .{ .io = s.io, .allocator = allocator };
     defer client.deinit();
-    const res = try s.send(&client, a, .{ .method = .GET, .key = key, .headers = try rangeHeader(a, opts.range) });
+    const res = try s.send(&client, a, .{ .method = .GET, .key = key, .headers = try rangeHeader(a, options.range) });
 
     if (res.status == .not_found) {
-        res.deinit(gpa);
+        res.deinit(allocator);
         Bucket.destroyArena(arena);
         return null;
     }
     if (!ok(res.status)) {
-        defer res.deinit(gpa);
+        defer res.deinit(allocator);
         return failure(res.status, res.body);
     }
     const meta = metaFromHeaders(a, key, res.headers) catch |err| {
-        res.deinit(gpa);
+        res.deinit(allocator);
         return err;
     };
     // The body stays in the response's buffer, handed to the object.
-    gpa.free(res.headers);
+    allocator.free(res.headers);
     return .{ .meta = meta, .body = res.body, .arena = arena, .owned = res.backing };
 }
 
 fn put(
     userdata: ?*anyopaque,
-    gpa: std.mem.Allocator,
+    allocator: std.mem.Allocator,
     key: []const u8,
     body: []const u8,
-    opts: Bucket.PutOptions,
+    options: Bucket.PutOptions,
 ) Bucket.Error!void {
     const s = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    var client: http.Client = .{ .io = s.io, .allocator = gpa };
+    var client: http.Client = .{ .io = s.io, .allocator = allocator };
     defer client.deinit();
-    const res = try s.send(&client, arena, .{ .method = .PUT, .key = key, .headers = try s.putHeaders(arena, opts), .body = body });
-    defer res.deinit(gpa);
+    const res = try s.send(&client, arena, .{ .method = .PUT, .key = key, .headers = try s.putHeaders(arena, options), .body = body });
+    defer res.deinit(allocator);
     if (!ok(res.status)) return failure(res.status, res.body);
 }
 
-fn delete(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.Error!void {
+fn delete(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8) Bucket.Error!void {
     const s = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
 
-    var client: http.Client = .{ .io = s.io, .allocator = gpa };
+    var client: http.Client = .{ .io = s.io, .allocator = allocator };
     defer client.deinit();
     const res = try s.send(&client, arena_state.allocator(), .{ .method = .DELETE, .key = key });
-    defer res.deinit(gpa);
+    defer res.deinit(allocator);
     if (!ok(res.status) and res.status != .not_found) return failure(res.status, res.body);
 }
 
 // ListObjectsV2, as Bun's `listObjects` builds it.
-fn list(userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: Bucket.ListOptions) Bucket.Error!Bucket.List {
+fn list(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Bucket.ListOptions) Bucket.Error!Bucket.List {
     const s = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
     var query: std.ArrayList(sign.Param) = .empty;
     try query.append(a, .{ .name = "list-type", .value = "2" });
-    try query.append(a, .{ .name = "max-keys", .value = try a.print("{d}", .{opts.limit}) });
-    if (opts.prefix.len > 0) try query.append(a, .{ .name = "prefix", .value = opts.prefix });
-    if (opts.delimiter) |d| try query.append(a, .{ .name = "delimiter", .value = d });
-    if (opts.cursor) |c| try query.append(a, .{ .name = "continuation-token", .value = c });
+    try query.append(a, .{ .name = "max-keys", .value = try a.print("{d}", .{options.limit}) });
+    if (options.prefix.len > 0) try query.append(a, .{ .name = "prefix", .value = options.prefix });
+    if (options.delimiter) |d| try query.append(a, .{ .name = "delimiter", .value = d });
+    if (options.cursor) |c| try query.append(a, .{ .name = "continuation-token", .value = c });
 
-    var client: http.Client = .{ .io = s.io, .allocator = gpa };
+    var client: http.Client = .{ .io = s.io, .allocator = allocator };
     defer client.deinit();
     const res = try s.send(&client, a, .{ .method = .GET, .query = query.items });
-    defer res.deinit(gpa);
+    defer res.deinit(allocator);
     if (!ok(res.status)) return failure(res.status, res.body);
     return parseList(arena, res.body);
 }
@@ -341,32 +364,32 @@ pub fn parseList(arena: *std.heap.ArenaAllocator, body: []const u8) Bucket.Error
     };
 }
 
-fn presign(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.PresignOptions) Bucket.Error![]u8 {
+fn presign(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.PresignOptions) Bucket.Error![]u8 {
     const s = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
     var query: std.ArrayList(sign.Param) = .empty;
-    if (opts.content_disposition) |v| try query.append(arena, .{ .name = "response-content-disposition", .value = v });
-    if (opts.content_type) |v| try query.append(arena, .{ .name = "response-content-type", .value = v });
+    if (options.content_disposition) |v| try query.append(arena, .{ .name = "response-content-disposition", .value = v });
+    if (options.content_type) |v| try query.append(arena, .{ .name = "response-content-type", .value = v });
     if (s.request_payer) try query.append(arena, .{ .name = "x-amz-request-payer", .value = "requester" });
-    if (opts.method == .PUT) {
+    if (options.method == .PUT) {
         if (s.acl) |acl| try query.append(arena, .{ .name = "X-Amz-Acl", .value = acl.toString() });
         if (s.storage_class) |c| try query.append(arena, .{ .name = "x-amz-storage-class", .value = c.toString() });
     }
 
     const url = sign.presign(s.credentials(), arena, s.now(), .{
-        .method = @tagName(opts.method),
+        .method = @tagName(options.method),
         .key = key,
         .query = query.items,
-    }, opts.expires) catch |err| return switch (err) {
+    }, @intCast(options.expires.toSeconds())) catch |err| return switch (err) {
         error.MissingCredentials => error.MissingCredentials,
         error.OutOfMemory => error.OutOfMemory,
         error.InvalidKey => error.InvalidKey,
         error.InvalidOptions => error.InvalidOptions,
     };
-    return gpa.dupe(u8, url);
+    return allocator.dupe(u8, url);
 }
 
 // --- Streaming read --- //
@@ -383,17 +406,17 @@ const Stream = struct {
     }
 };
 
-fn open(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?*Bucket.Reader {
+fn open(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.GetOptions) Bucket.Error!?*Bucket.Reader {
     const s = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
     const st = try a.create(Stream);
-    st.client = .{ .io = s.io, .allocator = gpa };
+    st.client = .{ .io = s.io, .allocator = allocator };
     errdefer st.client.deinit();
 
-    const signed = try s.signCall(a, .{ .method = .GET, .key = key, .headers = try rangeHeader(a, opts.range) });
+    const signed = try s.signCall(a, .{ .method = .GET, .key = key, .headers = try rangeHeader(a, options.range) });
     st.body = try st.client.open(.{ .url = signed.url, .headers = signed.headers });
     errdefer st.body.close();
 
@@ -524,10 +547,10 @@ const Upload = struct {
     }
 };
 
-fn upload(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.PutOptions) Bucket.Error!*Bucket.Upload {
+fn upload(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.PutOptions) Bucket.Error!*Bucket.Upload {
     const s = from(userdata);
     if (s.part_size < min_part_size) return error.InvalidOptions;
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
@@ -535,9 +558,9 @@ fn upload(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: 
     up.* = .{
         .upload = .init(try a.alloc(u8, s.part_size), &Upload.vtable, arena),
         .s3 = s,
-        .client = .{ .io = s.io, .allocator = gpa },
+        .client = .{ .io = s.io, .allocator = allocator },
         .key = try a.dupe(u8, key),
-        .headers = try s.putHeaders(a, try opts.dupe(a)),
+        .headers = try s.putHeaders(a, try options.dupe(a)),
     };
     return &up.upload;
 }

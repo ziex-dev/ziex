@@ -207,10 +207,10 @@ pub const Value = enum(u32) {
         return r.n;
     }
 
-    pub fn string(self: Value, alloc: Allocator) ![]u8 {
+    pub fn string(self: Value, allocator: Allocator) ![]u8 {
         const r = self.read(.string_bytes);
         if (r.tag != .string) return Error.InvalidType;
-        return takeBytes(alloc, r);
+        return takeBytes(allocator, r);
     }
 
     pub fn typeOf(self: Value) Type {
@@ -247,10 +247,10 @@ pub const Object = struct {
         return self.getAlloc(T, undefined, n);
     }
 
-    pub fn getAlloc(self: Object, comptime T: type, alloc: Allocator, n: []const u8) !Result(T) {
+    pub fn getAlloc(self: Object, comptime T: type, allocator: Allocator, n: []const u8) !Result(T) {
         var out: Raw = undefined;
         ext.get(@backingInt(self.value), n.ptr, n.len, &out, comptime modeFor(T));
-        return convert(T, alloc, out);
+        return convert(T, allocator, out);
     }
 
     pub fn set(self: Object, n: []const u8, v: anytype) !void {
@@ -265,12 +265,12 @@ pub const Object = struct {
         return self.callAlloc(T, undefined, n, args);
     }
 
-    pub fn callAlloc(self: Object, comptime T: type, alloc: Allocator, n: []const u8, args: anytype) !Result(T) {
+    pub fn callAlloc(self: Object, comptime T: type, allocator: Allocator, n: []const u8, args: anytype) !Result(T) {
         const raws = argsRaw(args);
         defer freeTemps();
         var out: Raw = undefined;
         if (!ext.call(@backingInt(self.value), n.ptr, n.len, &raws, raws.len, &out, comptime modeFor(T))) return Error.JsException;
-        return convert(T, alloc, out);
+        return convert(T, allocator, out);
     }
 
     /// Calls `new this(...args)`.
@@ -460,56 +460,56 @@ pub const Callback = struct {
     }
 
     /// Registers `func(ctx, args)`; id 0 is never used, so JS sees it as null.
-    pub fn init(ctx: ?*anyopaque, func: Fn, opts: Options) Callback {
-        return .{ .id = register(.{ .func = func, .ctx = ctx, .once = opts.once }) };
+    pub fn init(ctx: ?*anyopaque, func: Fn, options: Options) Callback {
+        return .{ .id = register(.{ .func = func, .ctx = ctx, .once = options.once }) };
     }
 
     /// Registers `func(ctx, args)`, whose result the JS function returns.
-    pub fn initReturning(ctx: ?*anyopaque, func: ReturnFn, opts: Options) Callback {
-        return .{ .id = register(.{ .ret = func, .ctx = ctx, .once = opts.once }) | returns_bit };
+    pub fn initReturning(ctx: ?*anyopaque, func: ReturnFn, options: Options) Callback {
+        return .{ .id = register(.{ .ret = func, .ctx = ctx, .once = options.once }) | returns_bit };
     }
 
     /// Registers a context-free function.
-    pub fn fromFn(comptime f: fn ([]const Value) void, opts: Options) Callback {
+    pub fn fromFn(comptime f: fn ([]const Value) void, options: Options) Callback {
         const S = struct {
             fn call(_: ?*anyopaque, args: []const Value) void {
                 f(args);
             }
         };
-        return init(null, S.call, opts);
+        return init(null, S.call, options);
     }
 
     /// Registers a context-free function whose result JS receives, e.g. a source of
     /// completions a JS library awaits.
-    pub fn returning(comptime f: fn ([]const Value) Value, opts: Options) Callback {
+    pub fn returning(comptime f: fn ([]const Value) Value, options: Options) Callback {
         const S = struct {
             fn call(_: ?*anyopaque, args: []const Value) Value {
                 return f(args);
             }
         };
-        return initReturning(null, S.call, opts);
+        return initReturning(null, S.call, options);
     }
 
     /// Registers `f(ctx, args)` with a typed context pointer.
-    pub fn bind(ctx: anytype, comptime f: fn (@TypeOf(ctx), []const Value) void, opts: Options) Callback {
+    pub fn bind(ctx: anytype, comptime f: fn (@TypeOf(ctx), []const Value) void, options: Options) Callback {
         if (@typeInfo(@TypeOf(ctx)) != .pointer) @compileError("Callback.bind expects a pointer context");
         const S = struct {
             fn call(c: ?*anyopaque, args: []const Value) void {
                 f(@ptrCast(@alignCast(c)), args);
             }
         };
-        return init(@ptrCast(@constCast(ctx)), S.call, opts);
+        return init(@ptrCast(@constCast(ctx)), S.call, options);
     }
 
     /// `bind`, returning `f`'s result to JS.
-    pub fn bindReturning(ctx: anytype, comptime f: fn (@TypeOf(ctx), []const Value) Value, opts: Options) Callback {
+    pub fn bindReturning(ctx: anytype, comptime f: fn (@TypeOf(ctx), []const Value) Value, options: Options) Callback {
         if (@typeInfo(@TypeOf(ctx)) != .pointer) @compileError("Callback.bindReturning expects a pointer context");
         const S = struct {
             fn call(c: ?*anyopaque, args: []const Value) Value {
                 return f(@ptrCast(@alignCast(c)), args);
             }
         };
-        return initReturning(@ptrCast(@constCast(ctx)), S.call, opts);
+        return initReturning(@ptrCast(@constCast(ctx)), S.call, options);
     }
 
     pub fn release(self: Callback) void {
@@ -565,12 +565,12 @@ fn rawType(r: Raw) Type {
     };
 }
 
-fn takeBytes(alloc: Allocator, r: Raw) ![]u8 {
+fn takeBytes(allocator: Allocator, r: Raw) ![]u8 {
     const len: usize = @intFromFloat(r.n);
-    if (len == 0) return alloc.alloc(u8, 0);
+    if (len == 0) return allocator.alloc(u8, 0);
     const src: [*]u8 = @ptrFromInt(r.a);
     defer host.free(src[0..len]);
-    return alloc.dupe(u8, src[0..len]);
+    return allocator.dupe(u8, src[0..len]);
 }
 
 // Only `.string_bytes` mode yields inline strings, and only `String` results request it.
@@ -602,7 +602,7 @@ fn modeFor(comptime T: type) Mode {
     return .inline_values;
 }
 
-fn convert(comptime T: type, alloc: Allocator, r: Raw) !Result(T) {
+fn convert(comptime T: type, allocator: Allocator, r: Raw) !Result(T) {
     const U = Unwrapped(T);
     const optional = @typeInfo(T) == .optional;
 
@@ -626,7 +626,7 @@ fn convert(comptime T: type, alloc: Allocator, r: Raw) !Result(T) {
         },
         String => {
             if (r.tag != .string) return Error.InvalidType;
-            return try takeBytes(alloc, r);
+            return try takeBytes(allocator, r);
         },
         bool => {
             if (r.tag != .boolean) return Error.InvalidType;

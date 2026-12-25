@@ -19,22 +19,22 @@ pub const Options = struct {
     server_address: ?[]const u8 = null,
 };
 
-pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.Build.Module {
+pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, options: Options) *std.Build.Module {
     const app_opts = b.addOptions();
-    app_opts.addOption(Role, "role", opts.role);
-    app_opts.addOption(?[]const u8, "app_base_path", opts.base_path);
-    app_opts.addOption(?u16, "server_port", opts.server_port);
-    app_opts.addOption(?[]const u8, "server_address", opts.server_address);
-    app_opts.addOption([]const u8, "cli_command", opts.cli_command);
+    app_opts.addOption(Role, "role", options.role);
+    app_opts.addOption(?[]const u8, "app_base_path", options.base_path);
+    app_opts.addOption(?u16, "server_port", options.server_port);
+    app_opts.addOption(?[]const u8, "server_address", options.server_address);
+    app_opts.addOption([]const u8, "cli_command", options.cli_command);
     app_opts.addOption(bool, "omit_prerendered", false);
     app_opts.addOption(bool, "server_wasi_stdio", false);
-    app_opts.addOption(bool, "feat_sqlite_server", opts.db);
+    app_opts.addOption(bool, "feat_sqlite_server", options.db);
     app_opts.addOption(bool, "feat_sqlite_client", false);
     app_opts.addOption(bool, "feat_pg_server", false);
     app_opts.addOption(bool, "feat_mysql_server", false);
     app_opts.addOption(bool, "feat_kv_server", false);
     app_opts.addOption(bool, "feat_kv_client", false);
-    app_opts.addOption(bool, "feat_cache_server", opts.cache);
+    app_opts.addOption(bool, "feat_cache_server", options.cache);
     app_opts.addOption(bool, "feat_ai_server", false);
     app_opts.addOption([]const u8, "ai_provider", "openai");
     app_opts.addOption(bool, "feat_flag_server", false);
@@ -44,11 +44,11 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.B
     app_opts.addOption(bool, "feat_bucket_server", false);
     app_opts.addOption(?[]const u8, "bucket_provider", null);
     app_opts.addOption(bool, "feat_telemetry_file", true);
-    app_opts.addOption(bool, "feat_telemetry_http", opts.telemetry_http);
+    app_opts.addOption(bool, "feat_telemetry_http", options.telemetry_http);
     zx_mod.addOptions("app_opts", app_opts);
 
     const app_mod = b.createModule(.{
-        .root_source_file = opts.app,
+        .root_source_file = options.app,
         .imports = &.{
             .{ .name = "zx", .module = zx_mod },
         },
@@ -57,7 +57,7 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.B
     zx_mod.addImport("app", app_mod);
 
     zx_mod.addImport("manifest", b.createModule(.{
-        .root_source_file = opts.manifest,
+        .root_source_file = options.manifest,
     }));
     zx_mod.addImport("zx_static", b.createModule(.{
         .root_source_file = b.addWriteFiles().add("static.zig", @import("static.zig").stub(b.allocator, &.{})),

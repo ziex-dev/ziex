@@ -3,7 +3,7 @@
 /// Use this to store small pieces of data that need to be shared across requests or persisted across restarts.
 ///
 /// The default zx.kv implementation is a native filesystem based store,
-/// stored inside configurable datadir/kv/
+/// stored inside configurable data_dir/kv/
 ///
 /// Builtin bindings are provided for WASI for
 ///
@@ -25,7 +25,7 @@ pub const Wasm = @import("Kv/Wasm.zig");
 
 pub const VTable = struct {
     get: *const fn (userdata: ?*anyopaque, ns: []const u8, allocator: std.mem.Allocator, key: []const u8) anyerror!?[]u8,
-    put: *const fn (userdata: ?*anyopaque, ns: []const u8, key: []const u8, value: []const u8, opts: PutOptions) anyerror!void,
+    put: *const fn (userdata: ?*anyopaque, ns: []const u8, key: []const u8, value: []const u8, options: PutOptions) anyerror!void,
     delete: *const fn (userdata: ?*anyopaque, ns: []const u8, key: []const u8) anyerror!void,
     list: *const fn (userdata: ?*anyopaque, ns: []const u8, allocator: std.mem.Allocator, prefix: []const u8) anyerror![][]u8,
 };
@@ -103,15 +103,15 @@ pub fn as(self: Kv, allocator: std.mem.Allocator, key: []const u8, comptime T: t
     return try decodeTyped(T, allocator, raw);
 }
 
-pub fn put(self: Kv, key: []const u8, value: []const u8, opts: PutOptions) !void {
-    return self.vtable.put(self.userdata, self.namespace, key, value, opts);
+pub fn put(self: Kv, key: []const u8, value: []const u8, options: PutOptions) !void {
+    return self.vtable.put(self.userdata, self.namespace, key, value, options);
 }
 
-pub fn putAs(self: Kv, allocator: std.mem.Allocator, key: []const u8, value: anytype, opts: PutOptions) !void {
+pub fn putAs(self: Kv, allocator: std.mem.Allocator, key: []const u8, value: anytype, options: PutOptions) !void {
     var writer = std.Io.Writer.Allocating.init(allocator);
     defer writer.deinit();
     try encodeTyped(&writer.writer, value);
-    return self.vtable.put(self.userdata, self.namespace, key, writer.written(), opts);
+    return self.vtable.put(self.userdata, self.namespace, key, writer.written(), options);
 }
 
 /// Writes `value` as a `Meta.Typed` line followed by its zxon encoding.

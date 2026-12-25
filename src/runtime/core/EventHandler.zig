@@ -23,7 +23,7 @@ pub const Constants = struct {
 /// One wire slot of a handler's bound args (see `bound.zig`).
 pub const Bound = struct {
     ptr: *anyopaque,
-    encode: *const fn (alloc: std.mem.Allocator, ptr: *anyopaque) []const u8,
+    encode: *const fn (allocator: std.mem.Allocator, ptr: *anyopaque) []const u8,
     // Null for plain values: only states take the server's changes.
     apply: ?*const fn (ptr: *anyopaque, bytes: []const u8) void = null,
 };
@@ -106,9 +106,9 @@ pub fn clientStub() Self {
     };
 }
 
-pub fn serverEventStub(comptime handler: anytype, alloc: Allocator, bound_states: []const Bound) Self {
+pub fn serverEventStub(comptime handler: anytype, allocator: Allocator, bound_states: []const Bound) Self {
     const hid = handlers.id(handler);
-    const ctx = alloc.create(Context) catch @panic("OOM");
+    const ctx = allocator.create(Context) catch @panic("OOM");
     ctx.* = .{ .handler_id = hid, .bound_states = bound_states };
     return .{
         .callback = eventHandler(DomOf(@typeInfo(@TypeOf(handler)).@"fn".param_types[0].?)),
@@ -119,9 +119,9 @@ pub fn serverEventStub(comptime handler: anytype, alloc: Allocator, bound_states
     };
 }
 
-pub fn serverActionStub(comptime handler: anytype, alloc: Allocator, bound_states: []const Bound) Self {
+pub fn serverActionStub(comptime handler: anytype, allocator: Allocator, bound_states: []const Bound) Self {
     const hid = handlers.id(handler);
-    const ctx = alloc.create(Context) catch @panic("OOM");
+    const ctx = allocator.create(Context) catch @panic("OOM");
     ctx.* = .{ .handler_id = hid, .bound_states = bound_states };
     return .{
         .callback = &actionHandler,
@@ -290,19 +290,19 @@ fn firstOf(comptime F: type, comptime n_bound: usize) First {
 }
 
 /// `handler` with `args` bound after its event (`hooks.bind`).
-pub fn bind(comptime handler: anytype, alloc: Allocator, args: anytype) Self {
+pub fn bind(comptime handler: anytype, allocator: Allocator, args: anytype) Self {
     const h = comptime fnOf(handler);
     const F = @TypeOf(h);
     const first = comptime firstOf(F, @typeInfo(@TypeOf(args)).@"struct".field_types.len);
     const R = bound.Rest(F, if (first == .none) 0 else 1);
-    const rest = bound.pack(alloc, R, F, args);
+    const rest = bound.pack(allocator, R, F, args);
     return switch (first) {
         .none, .client_event, .client_action => if (is_client)
             clientBound(h, first, R, rest)
         else
             clientStub(),
-        .server_event => serverEventStub(h, alloc, bound.collect(alloc, R, rest)),
-        .server_action => serverActionStub(h, alloc, bound.collect(alloc, R, rest)),
+        .server_event => serverEventStub(h, allocator, bound.collect(allocator, R, rest)),
+        .server_action => serverActionStub(h, allocator, bound.collect(allocator, R, rest)),
     };
 }
 
@@ -393,7 +393,7 @@ pub fn actionClient(comptime handler: anytype) Self {
 }
 
 /// Minimal server action handler (POSTs to current page).
-pub fn actionS() Self {
+pub fn actionServer() Self {
     return .{
         .callback = &actionHandler,
         .context = @as(*anyopaque, @ptrFromInt(1)),
@@ -402,7 +402,7 @@ pub fn actionS() Self {
 
 /// Stamp the attribute site id onto a handler created in `x.Context.attr`.
 /// Server handlers keep their registry id and only get a `Context` to carry it.
-pub fn stampId(self: *Self, alloc: Allocator, id: zx.x.Id) void {
+pub fn stampId(self: *Self, allocator: Allocator, id: zx.x.Id) void {
     self.id = id;
     const sends_to_server = self.action_fn != null or self.server_event_fn != null;
     if (!sends_to_server) {
@@ -413,7 +413,7 @@ pub fn stampId(self: *Self, alloc: Allocator, id: zx.x.Id) void {
 
     if (@intFromPtr(self.context) == 1) {
         // Stateless action/event handler: allocate a Context to carry the id.
-        const ec = alloc.create(Context) catch return;
+        const ec = allocator.create(Context) catch return;
         ec.* = .{ .handler_id = hid, .bound_states = self.bound_states };
         self.context = @ptrCast(ec);
     } else {

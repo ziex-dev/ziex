@@ -48,7 +48,7 @@ const StateKey = struct {
 const StateEntry = struct {
     ptr: *anyopaque,
     destroy: *const fn (ptr: *anyopaque) void,
-    encode: *const fn (alloc: std.mem.Allocator, ptr: *anyopaque) []const u8,
+    encode: *const fn (allocator: std.mem.Allocator, ptr: *anyopaque) []const u8,
     apply: *const fn (ptr: *anyopaque, bytes: []const u8) void,
 };
 
@@ -128,17 +128,17 @@ pub fn freeRetired() void {
 pub const action_pending_slot_base: u32 = 3 << 20;
 
 pub fn actionPendingState(
-    alloc: std.mem.Allocator,
+    allocator: std.mem.Allocator,
     component_id: []const u8,
     action_idx: u32,
 ) *State(bool) {
-    return getOrCreate(bool, alloc, component_id, action_pending_slot_base + action_idx, false) catch
+    return getOrCreate(bool, allocator, component_id, action_pending_slot_base + action_idx, false) catch
         @panic("actionPendingState");
 }
 
 /// This instance's state in `slot`, created with `initial` on first use. On the
-/// server every render starts from `initial`, in `alloc`.
-pub fn getOrCreate(comptime T: type, alloc: std.mem.Allocator, component_id: []const u8, slot: u32, initial: T) !*State(T) {
+/// server every render starts from `initial`, in `allocator`.
+pub fn getOrCreate(comptime T: type, allocator: std.mem.Allocator, component_id: []const u8, slot: u32, initial: T) !*State(T) {
     const Self = State(T);
     if (is_client) {
         const key = StateKey{ .component_id = component_id, .slot = slot };
@@ -170,7 +170,7 @@ pub fn getOrCreate(comptime T: type, alloc: std.mem.Allocator, component_id: []c
         return state_ptr;
     } else {
         // Server SSR: return default state
-        const state_ptr = try alloc.create(Self);
+        const state_ptr = try allocator.create(Self);
         state_ptr.* = Self.init(initial, component_id);
         return state_ptr;
     }

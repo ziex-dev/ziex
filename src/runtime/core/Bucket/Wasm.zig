@@ -68,22 +68,22 @@ fn encode(arena: std.mem.Allocator, values: []const Wire.Value) error{OutOfMemor
     return aw.written();
 }
 
-fn putArgs(arena: std.mem.Allocator, key: []const u8, opts: Bucket.PutOptions) error{OutOfMemory}![]const u8 {
-    const v = try arena.alloc(Wire.Value, 5 + 2 * opts.metadata.len);
+fn putArgs(arena: std.mem.Allocator, key: []const u8, options: Bucket.PutOptions) error{OutOfMemory}![]const u8 {
+    const v = try arena.alloc(Wire.Value, 5 + 2 * options.metadata.len);
     v[0] = .of(key);
-    v[1] = .of(opts.content_type);
-    v[2] = .of(opts.content_disposition);
-    v[3] = .of(opts.content_encoding);
-    v[4] = .of(opts.cache_control);
-    for (opts.metadata, 0..) |h, i| {
+    v[1] = .of(options.content_type);
+    v[2] = .of(options.content_disposition);
+    v[3] = .of(options.content_encoding);
+    v[4] = .of(options.cache_control);
+    for (options.metadata, 0..) |h, i| {
         v[5 + 2 * i] = .of(h.name);
         v[6 + 2 * i] = .of(h.value);
     }
     return encode(arena, v);
 }
 
-fn getArgs(arena: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) error{OutOfMemory}![]const u8 {
-    const r = opts.range;
+fn getArgs(arena: std.mem.Allocator, key: []const u8, options: Bucket.GetOptions) error{OutOfMemory}![]const u8 {
+    const r = options.range;
     return encode(arena, &.{ .of(key), .of(if (r) |x| x.offset else null), .of(if (r) |x| x.length else null) });
 }
 
@@ -123,7 +123,7 @@ fn parseMeta(arena: std.mem.Allocator, bytes: []const u8) Bucket.Error!Bucket.Me
 
 // --- Bucket --- //
 
-fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.Error!?Bucket.Object {
+fn head(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8) Bucket.Error!?Bucket.Object {
     if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
     var out: [*]u8 = undefined;
@@ -133,21 +133,21 @@ fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.E
     const raw = host.owned(out, n);
     defer host.free(raw);
 
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     return .{ .meta = try parseMeta(arena.allocator(), raw), .arena = arena };
 }
 
 // The host answers with `[u32 meta length][meta args][body]`.
-fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?Bucket.Object {
+fn get(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.GetOptions) Bucket.Error!?Bucket.Object {
     if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
     var out: [*]u8 = undefined;
-    const n = host.wait(.bucket_get, .{ w.binding, try getArgs(a, key, opts), &out });
+    const n = host.wait(.bucket_get, .{ w.binding, try getArgs(a, key, options), &out });
     if (n == not_found) {
         Bucket.destroyArena(arena);
         return null;
@@ -165,17 +165,17 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
 
 fn put(
     userdata: ?*anyopaque,
-    gpa: std.mem.Allocator,
+    allocator: std.mem.Allocator,
     key: []const u8,
     body: []const u8,
-    opts: Bucket.PutOptions,
+    options: Bucket.PutOptions,
 ) Bucket.Error!void {
     if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    try check(host.wait(.bucket_put, .{ w.binding, try putArgs(arena, key, opts), body }));
+    try check(host.wait(.bucket_put, .{ w.binding, try putArgs(arena, key, options), body }));
 }
 
 fn delete(userdata: ?*anyopaque, _: std.mem.Allocator, key: []const u8) Bucket.Error!void {
@@ -184,14 +184,14 @@ fn delete(userdata: ?*anyopaque, _: std.mem.Allocator, key: []const u8) Bucket.E
     try check(host.wait(.bucket_delete, .{ w.binding, key }));
 }
 
-fn list(userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: Bucket.ListOptions) Bucket.Error!Bucket.List {
+fn list(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Bucket.ListOptions) Bucket.Error!Bucket.List {
     if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
-    const req = try encode(a, &.{ .of(opts.prefix), .of(opts.delimiter), .of(opts.cursor), .of(opts.limit) });
+    const req = try encode(a, &.{ .of(options.prefix), .of(options.delimiter), .of(options.cursor), .of(options.limit) });
     var out: [*]u8 = undefined;
     const n = host.wait(.bucket_list, .{ w.binding, req, &out });
     try check(n);
@@ -232,16 +232,16 @@ const Stream = struct {
     }
 };
 
-fn open(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?*Bucket.Reader {
+fn open(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.GetOptions) Bucket.Error!?*Bucket.Reader {
     if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
     var out: [*]u8 = undefined;
     var handle: u32 = 0;
-    const n = host.wait(.bucket_open, .{ w.binding, try getArgs(a, key, opts), &out, &handle });
+    const n = host.wait(.bucket_open, .{ w.binding, try getArgs(a, key, options), &out, &handle });
     if (n == not_found) {
         Bucket.destroyArena(arena);
         return null;
@@ -284,15 +284,15 @@ const Upload = struct {
     }
 };
 
-fn upload(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.PutOptions) Bucket.Error!*Bucket.Upload {
+fn upload(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.PutOptions) Bucket.Error!*Bucket.Upload {
     if (comptime !zx.platform.isWasm()) return error.Unavailable;
     const w = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
     var handle: u32 = 0;
-    try check(host.wait(.bucket_upload, .{ w.binding, try putArgs(a, key, opts), &handle }));
+    try check(host.wait(.bucket_upload, .{ w.binding, try putArgs(a, key, options), &handle }));
 
     const up = try a.create(Upload);
     up.* = .{ .upload = .init(try a.alloc(u8, w.part_size), &Upload.vtable, arena), .handle = handle };

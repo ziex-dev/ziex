@@ -84,9 +84,9 @@ const Found = struct {
     varies: bool,
 };
 
-pub fn serve(io: std.Io, arena: std.mem.Allocator, staticdir: []const u8, req: Request) !?Response {
+pub fn serve(io: std.Io, arena: std.mem.Allocator, static_dir: []const u8, req: Request) !?Response {
     const path = try clean(arena, req.path) orelse return null;
-    const found = try findEmbedded(arena, path, req) orelse try findFile(io, arena, staticdir, path, req) orelse return null;
+    const found = try findEmbedded(arena, path, req) orelse try findFile(io, arena, static_dir, path, req) orelse return null;
     return try respond(io, arena, req, found);
 }
 
@@ -109,9 +109,9 @@ fn findEmbedded(arena: std.mem.Allocator, path: []const u8, req: Request) !?Foun
     return null;
 }
 
-fn findFile(io: std.Io, arena: std.mem.Allocator, staticdir: []const u8, path: []const u8, req: Request) !?Found {
+fn findFile(io: std.Io, arena: std.mem.Allocator, static_dir: []const u8, path: []const u8, req: Request) !?Found {
     if (path.len <= 1) return null;
-    const full = try std.Io.Dir.path.join(arena, &.{ staticdir, path[1..] });
+    const full = try std.Io.Dir.path.join(arena, &.{ static_dir, path[1..] });
     const cwd = std.Io.Dir.cwd();
     for (encodings) |e| if (accepts(req.accept_encoding, e)) {
         const variant = try std.mem.concat(arena, u8, &.{ full, e.ext() });

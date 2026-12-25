@@ -102,7 +102,7 @@ test "server > serves the modern era statelessly" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    var server = Tools.init(arena, .{ .name = "unit", .version = "2.0.0", .instructions = "hi", .cache_ttl_ms = 60_000 });
+    var server = Tools.init(arena, .{ .name = "unit", .version = "2.0.0", .instructions = "hi", .cache_ttl = .fromSeconds(60) });
     defer server.deinit();
     try server.addTool(.{ .name = "hello" }, hello);
 
@@ -185,7 +185,7 @@ fn url(buf: []u8, harness: *Harness, query: []const u8) ![]const u8 {
 }
 
 test "http > client talks to a mounted server" {
-    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, gpa, io, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -241,23 +241,23 @@ fn modernHeaders(comptime method: []const u8, comptime name: ?[]const u8) []cons
 }
 
 test "http > modern requests are checked against their headers" {
-    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, gpa, io, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    var res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = modernHeaders("server/discover", null), .body = try modernBody(arena, "server/discover", "") });
+    var res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = modernHeaders("server/discover", null), .payload = try modernBody(arena, "server/discover", "") });
     try expectEqual(200, res.status);
     try expect(std.mem.find(u8, res.body, "\"supportedVersions\":[\"2026-07-28\",\"2025-11-25\"]") != null);
 
     const call = try modernBody(arena, "tools/call", "\"name\":\"echo\",\"arguments\":{\"text\":\"hey\"},");
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = modernHeaders("tools/call", "echo"), .body = call });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = modernHeaders("tools/call", "echo"), .payload = call });
     try expectEqual(200, res.status);
     try expect(std.mem.find(u8, res.body, "\"resultType\":\"complete\"") != null);
     // Base64 sentinel form of "echo".
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = modernHeaders("tools/call", "=?base64?ZWNobw==?="), .body = call });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = modernHeaders("tools/call", "=?base64?ZWNobw==?="), .payload = call });
     try expectEqual(200, res.status);
 
     // Headers that disagree with the body, or are missing, are refused.
@@ -267,12 +267,12 @@ test "http > modern requests are checked against their headers" {
         modernHeaders("tools/list", "echo"),
         &.{ .{ .name = "authorization", .value = "Bearer secret" }, .{ .name = "mcp-method", .value = "tools/call" }, .{ .name = "mcp-name", .value = "echo" } },
     }) |headers| {
-        res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = headers, .body = call });
+        res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = headers, .payload = call });
         try expectEqual(400, res.status);
         try expect(std.mem.find(u8, res.body, "-32020") != null);
     }
 
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = modernHeaders("nope/nope", null), .body = try modernBody(arena, "nope/nope", "") });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .headers = modernHeaders("nope/nope", null), .payload = try modernBody(arena, "nope/nope", "") });
     try expectEqual(404, res.status);
     try expect(std.mem.find(u8, res.body, "-32601") != null);
 
@@ -280,7 +280,7 @@ test "http > modern requests are checked against their headers" {
         .method = .POST,
         .path = "/mcp",
         .headers = &.{ .{ .name = "authorization", .value = "Bearer secret" }, .{ .name = "mcp-protocol-version", .value = "1900-01-01" }, .{ .name = "mcp-method", .value = "tools/list" } },
-        .body =
+        .payload =
         \\{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"1900-01-01"}}}
         ,
     });
@@ -289,7 +289,7 @@ test "http > modern requests are checked against their headers" {
 }
 
 test "http > auth and method errors" {
-    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, gpa, io, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -301,7 +301,7 @@ test "http > auth and method errors" {
     defer client.deinit();
     try expectError(error.Unauthorized, client.initialize(arena));
 
-    var res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .body = "{}" });
+    var res = try harness.fetch(arena, .{ .method = .POST, .path = "/mcp", .payload = "{}" });
     try expectEqual(401, res.status);
     try expect(std.mem.find(u8, res.header("www-authenticate").?, "resource_metadata=") != null);
 
@@ -313,7 +313,7 @@ test "http > auth and method errors" {
         .method = .POST,
         .path = "/mcp",
         .headers = &.{.{ .name = "authorization", .value = "Bearer secret" }},
-        .body =
+        .payload =
         \\{"jsonrpc":"2.0","method":"notifications/initialized"}
         ,
     });
@@ -333,7 +333,7 @@ fn queryParam(url_: []const u8, name: []const u8) ?[]const u8 {
 const form: []const zx.testing.Header = &.{.{ .name = "content-type", .value = "application/x-www-form-urlencoded" }};
 
 test "http > endpoint runs the OAuth flow and guards the tools" {
-    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, gpa, io, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
     @import("app").mcp_oauth.port = harness.tcp.?.port;
 
@@ -343,7 +343,7 @@ test "http > endpoint runs the OAuth flow and guards the tools" {
     const base = try arena.print("http://127.0.0.1:{d}/secure/mcp", .{harness.tcp.?.port});
 
     // Signed out: the challenge points at metadata under the same route.
-    var res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp", .body = "{}" });
+    var res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp", .payload = "{}" });
     try expectEqual(401, res.status);
     try expect(std.mem.find(u8, res.header("www-authenticate").?, "/secure/mcp/.well-known/oauth-protected-resource") != null);
 
@@ -377,9 +377,9 @@ test "http > endpoint runs the OAuth flow and guards the tools" {
     try expectEqual(404, res.status);
 
     // Registration takes https or loopback http only.
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/register", .body = "{\"redirect_uris\":[\"http://localhost.evil.com/cb\"]}" });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/register", .payload = "{\"redirect_uris\":[\"http://localhost.evil.com/cb\"]}" });
     try expectEqual(400, res.status);
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/register", .body = "{\"client_name\":\"t\",\"redirect_uris\":[\"http://127.0.0.1:9/cb\"]}" });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/register", .payload = "{\"client_name\":\"t\",\"redirect_uris\":[\"http://127.0.0.1:9/cb\"]}" });
     try expectEqual(201, res.status);
     const client_id = (try std.json.parseFromSliceLeaky(struct { client_id: []const u8 }, arena, res.body, .{ .ignore_unknown_fields = true })).client_id;
 
@@ -409,21 +409,21 @@ test "http > endpoint runs the OAuth flow and guards the tools" {
     const code = queryParam(callback, "code").?;
 
     // A wrong verifier burns the code.
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/token", .headers = form, .body = try arena.print("grant_type=authorization_code&code={s}&client_id={s}&redirect_uri=http%3A%2F%2F127.0.0.1%3A9%2Fcb&code_verifier=wrong", .{ code, client_id }) });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/token", .headers = form, .payload = try arena.print("grant_type=authorization_code&code={s}&client_id={s}&redirect_uri=http%3A%2F%2F127.0.0.1%3A9%2Fcb&code_verifier=wrong", .{ code, client_id }) });
     try expectEqual(400, res.status);
     try expect(std.mem.find(u8, res.body, "invalid_grant") != null);
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/token", .headers = form, .body = try arena.print("grant_type=authorization_code&code={s}&client_id={s}&redirect_uri=http%3A%2F%2F127.0.0.1%3A9%2Fcb&code_verifier={s}", .{ code, client_id, verifier }) });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/token", .headers = form, .payload = try arena.print("grant_type=authorization_code&code={s}&client_id={s}&redirect_uri=http%3A%2F%2F127.0.0.1%3A9%2Fcb&code_verifier={s}", .{ code, client_id, verifier }) });
     try expectEqual(400, res.status);
 
     // A fresh code exchanges once.
     res = try harness.fetch(arena, .{ .path = consent });
     const code2 = queryParam(res.header("location").?, "code").?;
     const exchange = try arena.print("grant_type=authorization_code&code={s}&client_id={s}&redirect_uri=http%3A%2F%2F127.0.0.1%3A9%2Fcb&code_verifier={s}", .{ code2, client_id, verifier });
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/token", .headers = form, .body = exchange });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/token", .headers = form, .payload = exchange });
     try expectEqual(200, res.status);
     const access = try std.json.parseFromSliceLeaky(struct { access_token: []const u8, token_type: []const u8 }, arena, res.body, .{ .ignore_unknown_fields = true });
     try expectEqualStrings("Bearer", access.token_type);
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/token", .headers = form, .body = exchange });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/secure/mcp/oauth/token", .headers = form, .payload = exchange });
     try expectEqual(400, res.status);
 
     // The token opens the tools.

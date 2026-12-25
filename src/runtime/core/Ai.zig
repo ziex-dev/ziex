@@ -34,10 +34,10 @@ pub const Error = error{
 } || http.Client.Error;
 
 pub const VTable = struct {
-    text: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Text.Options) Error!Text,
-    stream: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Text.Options) Error!*Stream,
-    image: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Image.Options) Error!Image,
-    streamImage: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Image.Options) Error!*Stream,
+    text: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Text.Options) Error!Text,
+    stream: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Text.Options) Error!*Stream,
+    image: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Image.Options) Error!Image,
+    streamImage: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Image.Options) Error!*Stream,
 };
 
 pub const Gen = struct {
@@ -47,31 +47,31 @@ pub const Gen = struct {
     provider: ?Provider = null,
     trace: ?Telemetry.Trace = null,
 
-    pub fn text(g: Gen, gpa: std.mem.Allocator, options: Text.Options) Error!Text {
+    pub fn text(g: Gen, allocator: std.mem.Allocator, options: Text.Options) Error!Text {
         var span = Spans.chat(g, options, false);
-        const result = g.vtable.text(g.userdata, gpa, options) catch |err| return Spans.fail(&span, err);
+        const result = g.vtable.text(g.userdata, allocator, options) catch |err| return Spans.fail(&span, err);
         Spans.finish(&span, .{ .reason = result.finish, .usage = result.usage });
         return result;
     }
 
-    pub fn stream(g: Gen, gpa: std.mem.Allocator, options: Text.Options) Error!*Stream {
+    pub fn stream(g: Gen, allocator: std.mem.Allocator, options: Text.Options) Error!*Stream {
         var span = Spans.chat(g, options, true);
-        const result = g.vtable.stream(g.userdata, gpa, options) catch |err| return Spans.fail(&span, err);
+        const result = g.vtable.stream(g.userdata, allocator, options) catch |err| return Spans.fail(&span, err);
         result.attachSpan(span);
         return result;
     }
 
-    pub fn image(g: Gen, gpa: std.mem.Allocator, options: Image.Options) Error!Image {
+    pub fn image(g: Gen, allocator: std.mem.Allocator, options: Image.Options) Error!Image {
         var span = Spans.image(g, options, false);
-        const result = g.vtable.image(g.userdata, gpa, options) catch |err| return Spans.fail(&span, err);
+        const result = g.vtable.image(g.userdata, allocator, options) catch |err| return Spans.fail(&span, err);
         Spans.finish(&span, .{});
         return result;
     }
 
     // Yields `.image` events from `Stream.next`: partial previews, then the final image.
-    pub fn streamImage(g: Gen, gpa: std.mem.Allocator, options: Image.Options) Error!*Stream {
+    pub fn streamImage(g: Gen, allocator: std.mem.Allocator, options: Image.Options) Error!*Stream {
         var span = Spans.image(g, options, true);
-        const result = g.vtable.streamImage(g.userdata, gpa, options) catch |err| return Spans.fail(&span, err);
+        const result = g.vtable.streamImage(g.userdata, allocator, options) catch |err| return Spans.fail(&span, err);
         result.attachSpan(span);
         return result;
     }
@@ -124,8 +124,8 @@ pub const Text = struct {
         api_key: ?[]const u8 = null,
     };
 
-    pub fn deinit(self: Text, gpa: std.mem.Allocator) void {
-        gpa.free(self.text);
+    pub fn deinit(self: Text, allocator: std.mem.Allocator) void {
+        allocator.free(self.text);
     }
 };
 
@@ -145,8 +145,8 @@ pub const Image = struct {
         api_key: ?[]const u8 = null,
     };
 
-    pub fn deinit(self: Image, gpa: std.mem.Allocator) void {
-        gpa.free(self.bytes);
+    pub fn deinit(self: Image, allocator: std.mem.Allocator) void {
+        allocator.free(self.bytes);
     }
 
     // One image from `streamImage`, still base64 encoded.
@@ -156,10 +156,10 @@ pub const Image = struct {
         // A lower quality preview; the final image follows.
         partial: bool = false,
 
-        pub fn decode(c: Chunk, gpa: std.mem.Allocator) Error![]u8 {
+        pub fn decode(c: Chunk, allocator: std.mem.Allocator) Error![]u8 {
             const decoder = std.base64.standard.Decoder;
-            const bytes = try gpa.alloc(u8, decoder.calcSizeForSlice(c.base64) catch return error.InvalidResponse);
-            errdefer gpa.free(bytes);
+            const bytes = try allocator.alloc(u8, decoder.calcSizeForSlice(c.base64) catch return error.InvalidResponse);
+            errdefer allocator.free(bytes);
             decoder.decode(bytes, c.base64) catch return error.InvalidResponse;
             return bytes;
         }

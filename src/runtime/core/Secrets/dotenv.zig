@@ -6,11 +6,11 @@ const Map = std.process.Environ.Map;
 // Parses `src` into `map`; later keys override earlier ones. `$NAME`, `${NAME}` and
 // `${NAME:-default}` in unquoted and double-quoted values resolve from `base`, then `map`.
 pub fn parse(map: *Map, src: []const u8, base: ?*const Map) !void {
-    const gpa = map.allocator;
+    const allocator = map.allocator;
     var raw: std.ArrayList(u8) = .empty;
-    defer raw.deinit(gpa);
+    defer raw.deinit(allocator);
     var expanded: std.ArrayList(u8) = .empty;
-    defer expanded.deinit(gpa);
+    defer expanded.deinit(allocator);
 
     var p: Parser = .{ .src = src };
     while (p.pos < src.len) {
@@ -19,12 +19,12 @@ pub fn parse(map: *Map, src: []const u8, base: ?*const Map) !void {
             continue;
         };
         raw.clearRetainingCapacity();
-        const quote = try p.value(gpa, &raw);
+        const quote = try p.value(allocator, &raw);
 
         var value = raw.items;
         if (quote != '\'' and std.mem.findScalar(u8, value, '$') != null) {
             expanded.clearRetainingCapacity();
-            try expand(gpa, &expanded, value, map, base);
+            try expand(allocator, &expanded, value, map, base);
             value = expanded.items;
         }
         try map.put(key, value);
@@ -87,11 +87,11 @@ const Parser = struct {
     }
 
     // Appends the decoded value to `out`; returns its quote, or 0 when unquoted.
-    fn value(p: *Parser, gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !u8 {
+    fn value(p: *Parser, allocator: std.mem.Allocator, out: *std.ArrayList(u8)) !u8 {
         _ = p.skip(blank);
         if (p.pos < p.src.len) switch (p.src[p.pos]) {
             inline '"', '\'', '`' => |q| if (p.quoted(q)) |inner| {
-                try unescape(gpa, out, inner, q);
+                try unescape(allocator, out, inner, q);
                 return q;
             },
             else => {},
@@ -102,7 +102,7 @@ const Parser = struct {
             '#' => if (p.pos == start or isBlank(p.src[p.pos - 1])) break,
             else => {},
         };
-        try out.appendSlice(gpa, std.mem.trim(u8, p.src[start..p.pos], blank));
+        try out.appendSlice(allocator, std.mem.trim(u8, p.src[start..p.pos], blank));
         return 0;
     }
 
@@ -127,34 +127,34 @@ const Parser = struct {
     }
 };
 
-fn unescape(gpa: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8, q: u8) !void {
+fn unescape(allocator: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8, q: u8) !void {
     var i: usize = 0;
     while (i < s.len) : (i += 1) switch (s[i]) {
-        '\r' => if (i + 1 >= s.len or s[i + 1] != '\n') try out.append(gpa, '\n'),
+        '\r' => if (i + 1 >= s.len or s[i + 1] != '\n') try out.append(allocator, '\n'),
         '\\' => if (q == '"' and i + 1 < s.len) {
             i += 1;
             switch (s[i]) {
-                'n' => try out.append(gpa, '\n'),
-                'r' => try out.append(gpa, '\r'),
-                't' => try out.append(gpa, '\t'),
-                '"', '\\' => |c| try out.append(gpa, c),
-                else => |c| try out.appendSlice(gpa, &.{ '\\', c }),
+                'n' => try out.append(allocator, '\n'),
+                'r' => try out.append(allocator, '\r'),
+                't' => try out.append(allocator, '\t'),
+                '"', '\\' => |c| try out.append(allocator, c),
+                else => |c| try out.appendSlice(allocator, &.{ '\\', c }),
             }
-        } else try out.append(gpa, '\\'),
-        else => |c| try out.append(gpa, c),
+        } else try out.append(allocator, '\\'),
+        else => |c| try out.append(allocator, c),
     };
 }
 
-fn expand(gpa: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8, map: *const Map, base: ?*const Map) !void {
+fn expand(allocator: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8, map: *const Map, base: ?*const Map) !void {
     var i: usize = 0;
     while (i < s.len) {
         if (s[i] == '\\' and i + 1 < s.len and s[i + 1] == '$') {
-            try out.append(gpa, '$');
+            try out.append(allocator, '$');
             i += 2;
             continue;
         }
         if (s[i] != '$') {
-            try out.append(gpa, s[i]);
+            try out.append(allocator, s[i]);
             i += 1;
             continue;
         }
@@ -168,7 +168,7 @@ fn expand(gpa: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8, map: *
         };
         const name = s[name_start..end];
         if (name.len == 0) {
-            try out.append(gpa, '$');
+            try out.append(allocator, '$');
             i += 1;
             continue;
         }
@@ -184,7 +184,7 @@ fn expand(gpa: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8, map: *
         }
 
         const found = (if (base) |b| b.get(name) else null) orelse map.get(name) orelse "";
-        try out.appendSlice(gpa, if (found.len > 0) found else fallback);
+        try out.appendSlice(allocator, if (found.len > 0) found else fallback);
         i = end;
     }
 }

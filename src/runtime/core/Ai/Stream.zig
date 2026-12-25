@@ -14,7 +14,7 @@ finish: Ai.Finish = .other,
 usage: Ai.Usage = .{},
 err: ?Ai.Error = null,
 
-gpa: std.mem.Allocator,
+allocator: std.mem.Allocator,
 arena: std.heap.ArenaAllocator,
 // Current SSE line; image events are megabytes, larger than the transfer buffer.
 line: std.Io.Writer.Allocating,
@@ -40,19 +40,19 @@ pub const Event = union(enum) {
 pub const Parse = *const fn (s: *Stream, arena: std.mem.Allocator, data: []const u8) Ai.Error!?Event;
 
 // POSTs `payload` as JSON and reads the response as server-sent events.
-pub fn open(io: std.Io, gpa: std.mem.Allocator, url: []const u8, headers: []const http.Header, payload: anytype, parse: Parse) Ai.Error!*Stream {
-    const json = try api.json(gpa, payload);
-    defer gpa.free(json);
+pub fn open(io: std.Io, allocator: std.mem.Allocator, url: []const u8, headers: []const http.Header, payload: anytype, parse: Parse) Ai.Error!*Stream {
+    const json = try api.json(allocator, payload);
+    defer allocator.free(json);
 
-    const s = try gpa.create(Stream);
-    errdefer gpa.destroy(s);
+    const s = try allocator.create(Stream);
+    errdefer allocator.destroy(s);
     s.* = .{
         .interface = .{ .vtable = &.{ .stream = stream }, .buffer = &s.buffer, .seek = 0, .end = 0 },
-        .gpa = gpa,
-        .arena = .init(gpa),
-        .line = .init(gpa),
+        .allocator = allocator,
+        .arena = .init(allocator),
+        .line = .init(allocator),
         .parse = parse,
-        .client = .{ .io = io, .allocator = gpa },
+        .client = .{ .io = io, .allocator = allocator },
     };
     errdefer s.line.deinit();
     errdefer s.arena.deinit();
@@ -62,8 +62,8 @@ pub fn open(io: std.Io, gpa: std.mem.Allocator, url: []const u8, headers: []cons
     errdefer s.body.close();
 
     if (s.body.status.class() != .success) {
-        const reply = s.body.reader.allocRemaining(gpa, .limited(64 * 1024)) catch "";
-        defer if (reply.len > 0) gpa.free(reply);
+        const reply = s.body.reader.allocRemaining(allocator, .limited(64 * 1024)) catch "";
+        defer if (reply.len > 0) allocator.free(reply);
         try api.check(s.body.status, url, reply);
     }
     return s;
@@ -75,7 +75,7 @@ pub fn attachSpan(s: *Stream, span: Telemetry.Span) void {
     s.span = span;
     for (&s.span_strings, span_keys) |*owned, key| {
         const value = span.get(key) orelse continue;
-        owned.* = s.gpa.dupe(u8, value.string) catch continue;
+        owned.* = s.allocator.dupe(u8, value.string) catch continue;
         s.span.?.set(key, owned.*);
     }
 }
@@ -87,12 +87,12 @@ fn endSpan(s: *Stream, f: Spans.Finish) void {
 
 pub fn deinit(s: *Stream) void {
     s.endSpan(.{ .usage = s.usage, .cancelled = true });
-    for (s.span_strings) |owned| s.gpa.free(owned);
+    for (s.span_strings) |owned| s.allocator.free(owned);
     s.body.close();
     s.client.deinit();
     s.line.deinit();
     s.arena.deinit();
-    s.gpa.destroy(s);
+    s.allocator.destroy(s);
 }
 
 // The next event, or null once the response ends. Don't mix with `interface`.

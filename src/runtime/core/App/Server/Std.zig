@@ -108,7 +108,7 @@ pub fn Backend(comptime H: type) type {
             const backlog = self.config.server.thread_pool.backlog;
             self.listener = address.listen(self.io, .{
                 .reuse_address = true,
-                // Connections past `workers.max_conn` wait to be accepted, up to this many.
+                // Connections past `workers.max_connections` wait to be accepted, up to this many.
                 .kernel_backlog = @intCast(@min(backlog, std.Io.net.default_kernel_backlog)),
             }) catch |err| {
                 if (err == error.AddressInUse) Pipeline.net.busy(address.getPort());
@@ -144,8 +144,8 @@ pub fn Backend(comptime H: type) type {
         fn startWorkers(self: *Self) !bool {
             const cfg = self.config.server;
             try self.connections.init(self.allocator, .{
-                .max = cfg.workers.max_conn,
-                .max_websockets = cfg.websocket.max_connections orelse cfg.workers.max_conn,
+                .max = cfg.workers.max_connections,
+                .max_websockets = cfg.websocket.max_connections orelse cfg.workers.max_connections,
                 .keepalive = cfg.timeout.keepalive orelse default_timeout,
                 .request_timeout = cfg.timeout.request orelse default_timeout,
             });
@@ -832,7 +832,7 @@ const Connection = struct {
     }
 };
 
-// Every open connection, at most `workers.max_conn`. Idle ones each have a read in
+// Every open connection, at most `workers.max_connections`. Idle ones each have a read in
 // `batch`, all awaited at once by the reader task.
 const Connections = struct {
     mutex: std.Io.Mutex = .init,

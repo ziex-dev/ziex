@@ -10,7 +10,7 @@ const Router = zx.Router;
 pub const Backend = struct {
     name: []const u8,
     /// Null for `wasm`, which has no socket: requests go straight to the router.
-    create: ?*const fn (io: std.Io, allocator: Allocator, config: zx.App.Config) anyerror!zx.App.Server = null,
+    create: ?*const fn (allocator: Allocator, io: std.Io, config: zx.App.Config) anyerror!zx.App.Server = null,
 
     /// What an app gets without choosing one.
     pub const default: Backend = .of("std", zx.App.Server.Std);
@@ -19,7 +19,7 @@ pub const Backend = struct {
     /// `Adapter` is `zx.App.Server.Std` or a package such as `server_httpz`.
     pub fn of(comptime name: []const u8, comptime Adapter: type) Backend {
         return .{ .name = name, .create = struct {
-            fn create(io: std.Io, allocator: Allocator, config: zx.App.Config) anyerror!zx.App.Server {
+            fn create(allocator: Allocator, io: std.Io, config: zx.App.Config) anyerror!zx.App.Server {
                 const instance = try Adapter.Backend(void).init(io, allocator, config, {}, {});
                 return instance.server();
             }
@@ -42,7 +42,7 @@ pub const FetchOptions = struct {
     method: zx.server.Request.Method = .GET,
     path: []const u8 = "/",
     headers: []const Header = &.{},
-    body: []const u8 = "",
+    payload: []const u8 = "",
     stream: ?*std.Io.net.Stream = null,
 };
 
@@ -78,15 +78,15 @@ pub const Harness = struct {
     };
 
     pub const StartOptions = struct {
-        workers: zx.App.Config.Server.Worker = .{ .count = 1, .min_conn = 1, .max_conn = 8 },
+        workers: zx.App.Config.Server.Worker = .{ .count = 1, .min_connections = 1, .max_connections = 8 },
         thread_pool: zx.App.Config.Server.ThreadPool = .{ .count = 1 },
         timeout: zx.App.Config.Server.Timeout = .{ .keepalive = .fromSeconds(2) },
         request: zx.App.Config.Server.Request = .{},
         websocket: zx.App.Config.Server.Websocket = .{},
-        staticdir: ?[]const u8 = null,
+        static_dir: ?[]const u8 = null,
     };
 
-    pub fn start(backend: Backend, io: std.Io, allocator: Allocator, opts: StartOptions) !Harness {
+    pub fn start(backend: Backend, allocator: Allocator, io: std.Io, options: StartOptions) !Harness {
         var harness: Harness = .{
             .backend = backend,
             .io = io,
@@ -99,16 +99,16 @@ pub const Harness = struct {
             .server = .{
                 .port = listen_port,
                 .address = "127.0.0.1",
-                .workers = opts.workers,
-                .thread_pool = opts.thread_pool,
-                .timeout = opts.timeout,
-                .request = opts.request,
-                .websocket = opts.websocket,
+                .workers = options.workers,
+                .thread_pool = options.thread_pool,
+                .timeout = options.timeout,
+                .request = options.request,
+                .websocket = options.websocket,
             },
-            .staticdir = opts.staticdir,
+            .static_dir = options.static_dir,
         };
 
-        var server = try create(io, allocator, config);
+        var server = try create(allocator, io, config);
         errdefer server.deinit();
         const thread = try std.Thread.spawn(.{}, struct {
             fn run(s: zx.App.Server) void {
@@ -141,17 +141,17 @@ pub const Harness = struct {
         return connectPort(self.io, tcp.port);
     }
 
-    pub fn fetch(self: *Harness, arena: Allocator, opts: FetchOptions) !FetchResult {
-        return if (self.backend.isTcp()) self.fetchTcp(arena, opts) else fetchWasm(self.io, arena, opts);
+    pub fn fetch(self: *Harness, arena: Allocator, options: FetchOptions) !FetchResult {
+        return if (self.backend.isTcp()) self.fetchTcp(arena, options) else fetchWasm(self.io, arena, options);
     }
 
-    fn fetchTcp(self: *Harness, arena: Allocator, opts: FetchOptions) !FetchResult {
-        const owned = opts.stream == null;
-        var stream = if (opts.stream) |s| s.* else try self.connect();
+    fn fetchTcp(self: *Harness, arena: Allocator, options: FetchOptions) !FetchResult {
+        const owned = options.stream == null;
+        var stream = if (options.stream) |s| s.* else try self.connect();
         defer if (owned) stream.close(self.io);
 
         var req_buf: std.Io.Writer.Allocating = .init(arena);
-        try writeRequest(&req_buf.writer, opts);
+        try writeRequest(&req_buf.writer, options);
         var writer = stream.writer(self.io, &.{});
         try writer.interface.writeAll(req_buf.written());
         try writer.interface.flush();
@@ -168,27 +168,27 @@ pub const Harness = struct {
     }
 };
 
-fn writeRequest(w: *std.Io.Writer, opts: FetchOptions) !void {
+fn writeRequest(w: *std.Io.Writer, options: FetchOptions) !void {
     var connection: []const u8 = "close";
     var has_content_length = false;
-    for (opts.headers) |h| {
+    for (options.headers) |h| {
         if (std.ascii.eqlIgnoreCase(h.name, "connection")) connection = h.value;
         if (std.ascii.eqlIgnoreCase(h.name, "content-length")) has_content_length = true;
     }
     try w.print("{s} {s} HTTP/1.1\r\nHost: localhost\r\nConnection: {s}\r\n", .{
-        @tagName(opts.method),
-        opts.path,
+        @tagName(options.method),
+        options.path,
         connection,
     });
-    for (opts.headers) |h| {
+    for (options.headers) |h| {
         if (std.ascii.eqlIgnoreCase(h.name, "connection")) continue;
         try w.print("{s}: {s}\r\n", .{ h.name, h.value });
     }
-    if (opts.body.len > 0 and !has_content_length) {
-        try w.print("Content-Length: {d}\r\n", .{opts.body.len});
+    if (options.payload.len > 0 and !has_content_length) {
+        try w.print("Content-Length: {d}\r\n", .{options.payload.len});
     }
     try w.writeAll("\r\n");
-    if (opts.body.len > 0) try w.writeAll(opts.body);
+    if (options.payload.len > 0) try w.writeAll(options.payload);
 }
 
 fn parseHttpResponse(arena: Allocator, raw: []const u8) !FetchResult {
@@ -222,27 +222,27 @@ fn parseHttpResponse(arena: Allocator, raw: []const u8) !FetchResult {
     };
 }
 
-fn fetchWasm(io: std.Io, arena: Allocator, opts: FetchOptions) !FetchResult {
+fn fetchWasm(io: std.Io, arena: Allocator, options: FetchOptions) !FetchResult {
     var conn = Conn.init(arena);
     defer conn.deinit();
 
-    const path_only, const search = splitPath(opts.path);
+    const path_only, const search = splitPath(options.path);
     conn.search = search;
-    conn.body = opts.body;
+    conn.body = options.payload;
 
     var header_entries: std.ArrayList(Conn.HeaderEntry) = .empty;
-    for (opts.headers) |h| {
+    for (options.headers) |h| {
         try header_entries.append(arena, .{ .name = h.name, .value = h.value });
         if (std.ascii.eqlIgnoreCase(h.name, "content-type")) conn.content_type = h.value;
         if (std.ascii.eqlIgnoreCase(h.name, "cookie")) conn.cookie_header = h.value;
     }
-    if (opts.body.len > 0 and conn.content_type.len == 0) {
+    if (options.payload.len > 0 and conn.content_type.len == 0) {
         conn.content_type = "text/plain";
     }
     conn.headers = try header_entries.toOwnedSlice(arena);
     conn.route_match = Router.matchRoute(path_only, .{ .match = .exact });
 
-    const request = conn.request(opts.method, path_only, opts.path);
+    const request = conn.request(options.method, path_only, options.path);
     const response = conn.response();
     const http = conn.http();
 
@@ -251,7 +251,7 @@ fn fetchWasm(io: std.Io, arena: Allocator, opts: FetchOptions) !FetchResult {
         .request = request,
         .response = response,
         .pathname = path_only,
-        .method = opts.method,
+        .method = options.method,
         .allocator = arena,
         .arena = arena,
         .io = io,

@@ -137,8 +137,8 @@ fn forEachBackend(comptime body: *const fn (*Harness, Allocator) anyerror!void) 
 }
 
 fn run(backend: Backend, comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
-    var harness = try Harness.start(backend, io, gpa, .{
-        .workers = .{ .count = 1, .min_conn = 1, .max_conn = 2 },
+    var harness = try Harness.start(backend, gpa, io, .{
+        .workers = .{ .count = 1, .min_connections = 1, .max_connections = 2 },
         .thread_pool = .{ .count = 1 },
     });
     defer harness.stop();

@@ -25,7 +25,7 @@ pub const types = @import("mcp/types.zig");
 pub const oauth = @import("mcp/oauth.zig");
 
 pub const Server = @import("mcp/server.zig").Server;
-pub const Config = @import("mcp/server.zig").Config;
+pub const Options = @import("mcp/server.zig").Options;
 pub const CacheScope = @import("mcp/server.zig").CacheScope;
 pub const Client = @import("mcp/Client.zig");
 pub const Endpoint = @import("mcp/Endpoint.zig");

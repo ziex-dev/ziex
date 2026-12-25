@@ -58,8 +58,8 @@ fn forEachBackend(comptime case: *const fn (Backend) anyerror!void) !void {
 }
 
 fn withHarness(backend: Backend, comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
-    var harness = try Harness.start(backend, io, allocator, .{
-        .workers = .{ .count = 1, .min_conn = 1, .max_conn = 2 },
+    var harness = try Harness.start(backend, allocator, io, .{
+        .workers = .{ .count = 1, .min_connections = 1, .max_connections = 2 },
         .thread_pool = .{ .count = 1 },
     });
     defer harness.stop();
@@ -97,7 +97,7 @@ fn testPostEcho(backend: Backend) !void {
                 .headers = &.{
                     .{ .name = "Content-Type", .value = "text/plain" },
                 },
-                .body = "hello-echo",
+                .payload = "hello-echo",
             });
             try std.testing.expectEqual(@as(u16, 200), res.status);
             try std.testing.expectEqualStrings("hello-echo", res.body);

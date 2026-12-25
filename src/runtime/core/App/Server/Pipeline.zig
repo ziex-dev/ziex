@@ -281,7 +281,7 @@ const Exchange = struct {
     }
 
     fn staticFile(x: *Exchange) !bool {
-        const dir = x.ctx.config.staticdir orelse defaults.staticdir;
+        const dir = x.ctx.config.static_dir orelse defaults.static_dir;
         const found = Static.serve(x.ctx.io, x.ctx.arena, dir, .{
             .method = x.request.method,
             .path = x.path,
@@ -385,7 +385,7 @@ pub const renderHtml = core_handler.renderHtmlDocument;
 pub const defaults = struct {
     pub const port = constants.default_port;
     pub const address = constants.default_address;
-    pub const staticdir = constants.default_staticdir;
+    pub const static_dir = constants.default_static_dir;
 };
 
 pub const colors = struct {

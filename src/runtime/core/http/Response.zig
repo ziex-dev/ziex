@@ -125,15 +125,15 @@ pub const Cookies = struct {
     ///
     /// MDN: [Cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies)
     pub fn set(self: *const Cookies, name: []const u8, value: []const u8, options: ?CookieOptions) void {
-        const opts = options orelse CookieOptions{};
-        self.transport.resSetCookie(name, value, opts) catch {};
+        const cookie_options = options orelse CookieOptions{};
+        self.transport.resSetCookie(name, value, cookie_options) catch {};
     }
 
     /// Deletes a cookie by setting it with an expired max-age.
     pub fn delete(self: *const Cookies, name: []const u8, options: ?CookieOptions) void {
-        var opts = options orelse CookieOptions{};
-        opts.max_age = .zero;
-        self.set(name, "", opts);
+        var cookie_options = options orelse CookieOptions{};
+        cookie_options.max_age = .zero;
+        self.set(name, "", cookie_options);
     }
 };
 
@@ -142,12 +142,12 @@ pub const Init = struct {
     transport: Transport = .{},
 };
 
-pub fn init(opts: Init) Response {
+pub fn init(options: Init) Response {
     return .{
-        .arena = opts.arena,
-        .transport = opts.transport,
-        .headers = .{ .transport = opts.transport },
-        .cookies = .{ .transport = opts.transport },
+        .arena = options.arena,
+        .transport = options.transport,
+        .headers = .{ .transport = options.transport },
+        .cookies = .{ .transport = options.transport },
     };
 }
 

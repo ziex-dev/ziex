@@ -22,7 +22,7 @@ pub const Error = error{
     Unavailable,
 };
 
-pub const Config = struct {
+pub const Options = struct {
     max_size: u32 = 8000,
     segment_count: u16 = 8,
     gets_per_promote: u8 = 5,
@@ -42,12 +42,12 @@ const StoredEntry = struct {
     payload: []const u8,
 };
 
-pub fn init(allocator: Allocator, io: std.Io, kv: Kv, config: Config) !Cache {
+pub fn init(allocator: Allocator, io: std.Io, kv: Kv, options: Options) !Cache {
     const mem_config = Mem.Config{
-        .max_size = config.max_size,
-        .segment_count = config.segment_count,
-        .gets_per_promote = config.gets_per_promote,
-        .shrink_ratio = config.shrink_ratio,
+        .max_size = options.max_size,
+        .segment_count = options.segment_count,
+        .gets_per_promote = options.gets_per_promote,
+        .shrink_ratio = options.shrink_ratio,
     };
 
     const memory = try allocator.create(Mem.Cache(Entry));
@@ -127,28 +127,28 @@ pub fn as(self: Cache, allocator: std.mem.Allocator, key: []const u8, comptime T
     return try Kv.decodeTyped(T, allocator, raw);
 }
 
-pub fn put(self: Cache, key: []const u8, value: []const u8, opts: PutOptions) !void {
+pub fn put(self: Cache, key: []const u8, value: []const u8, options: PutOptions) !void {
     _ = self.memory orelse return error.Unavailable;
 
     const io = self.io;
     const allocator = self.allocator;
-    const encoded = try encodeStoredEntry(io, allocator, value, opts);
+    const encoded = try encodeStoredEntry(io, allocator, value, options);
     defer allocator.free(encoded);
 
     try self.boundBackend().put(key, encoded, .{});
 
     const scoped_key = try scopedKey(allocator, self.namespace, key);
     defer allocator.free(scoped_key);
-    try putMemoryEntryLocked(self, scoped_key, value, ttlFromOptions(io, opts));
+    try putMemoryEntryLocked(self, scoped_key, value, ttlFromOptions(io, options));
 }
 
-pub fn putAs(self: Cache, key: []const u8, value: anytype, opts: PutOptions) !void {
+pub fn putAs(self: Cache, key: []const u8, value: anytype, options: PutOptions) !void {
     _ = self.memory orelse return error.Unavailable;
 
     var writer = std.Io.Writer.Allocating.init(self.allocator);
     defer writer.deinit();
     try Kv.encodeTyped(&writer.writer, value);
-    try self.put(key, writer.written(), opts);
+    try self.put(key, writer.written(), options);
 }
 
 /// Returns whether the key existed.
@@ -231,8 +231,8 @@ fn scopedKey(allocator: Allocator, ns: []const u8, key: []const u8) ![]u8 {
 }
 
 /// A `Kv.Meta.Expiry` line followed by the payload.
-fn encodeStoredEntry(io: std.Io, allocator: Allocator, payload: []const u8, opts: PutOptions) ![]u8 {
-    const expires_at = try expirationFromOptions(io, opts);
+fn encodeStoredEntry(io: std.Io, allocator: Allocator, payload: []const u8, options: PutOptions) ![]u8 {
+    const expires_at = try expirationFromOptions(io, options);
     var line_buf: [Kv.Meta.max_len]u8 = undefined;
     const line = Kv.Meta.line(&line_buf, Kv.Meta.Expiry{ .expires_at = expires_at orelse 0 });
     const encoded = try allocator.alloc(u8, line.len + payload.len);
@@ -257,15 +257,15 @@ fn now(io: std.Io) u64 {
     return @as(u64, @intCast(@divTrunc(ts.nanoseconds, 1_000_000_000)));
 }
 
-fn expirationFromOptions(io: std.Io, opts: PutOptions) !?u64 {
-    const ttl = opts.ttl orelse return null;
+fn expirationFromOptions(io: std.Io, options: PutOptions) !?u64 {
+    const ttl = options.ttl orelse return null;
     const secs = ttl.toSeconds();
     if (secs <= 0) return now(io);
     return now(io) + @as(u64, @intCast(secs));
 }
 
-fn ttlFromOptions(_: std.Io, opts: PutOptions) ?u32 {
-    const ttl = opts.ttl orelse return null;
+fn ttlFromOptions(_: std.Io, options: PutOptions) ?u32 {
+    const ttl = options.ttl orelse return null;
     const secs = ttl.toSeconds();
     if (secs <= 0) return 0;
     return clampTtl(@as(u64, @intCast(secs)));

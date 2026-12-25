@@ -92,19 +92,19 @@ fn forEachBackend(comptime body: *const fn (*Harness, Allocator) anyerror!void) 
     defer tmp.cleanup();
     try tmp.dir.createDirPath(io, "static/assets/routed");
     try tmp.dir.writeFile(io, .{ .sub_path = "static/assets/routed/file.txt", .data = "file" });
-    const staticdir = try std.fmt.allocPrint(allocator, ".zig-cache/tmp/{s}/static", .{tmp.sub_path});
-    defer allocator.free(staticdir);
+    const static_dir = try std.fmt.allocPrint(allocator, ".zig-cache/tmp/{s}/static", .{tmp.sub_path});
+    defer allocator.free(static_dir);
 
     inline for (backends) |backend| {
-        run(backend, staticdir, body) catch |err| {
+        run(backend, static_dir, body) catch |err| {
             std.debug.print("backend={s} failed: {s}\n", .{ backend.name, @errorName(err) });
             return err;
         };
     }
 }
 
-fn run(backend: Backend, staticdir: []const u8, comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
-    var harness = try Harness.start(backend, io, allocator, .{ .staticdir = staticdir });
+fn run(backend: Backend, static_dir: []const u8, comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
+    var harness = try Harness.start(backend, allocator, io, .{ .static_dir = static_dir });
     defer harness.stop();
     var arena_state = std.heap.ArenaAllocator.init(allocator);
     defer arena_state.deinit();

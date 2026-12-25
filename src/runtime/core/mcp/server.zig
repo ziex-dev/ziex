@@ -8,14 +8,14 @@ const methods = @import("gen/methods.zig");
 const version = @import("gen/version.zig");
 const types = @import("types.zig");
 
-pub const Config = struct {
+pub const Options = struct {
     name: []const u8,
     version: []const u8 = "1.0.0",
     title: ?[]const u8 = null,
     instructions: ?[]const u8 = null,
     // Cache hints on modern `tools/list` and `server/discover` results. Keep
     // `private` unless every caller sees the same tools.
-    cache_ttl_ms: u64 = 0,
+    cache_ttl: std.Io.Duration = .zero,
     cache_scope: CacheScope = .private,
 };
 
@@ -49,11 +49,11 @@ pub fn Server(comptime Context: type) type {
         };
 
         allocator: std.mem.Allocator,
-        config: Config,
+        options: Options,
         tools: std.ArrayList(Entry) = .empty,
 
-        pub fn init(allocator: std.mem.Allocator, config: Config) Self {
-            return .{ .allocator = allocator, .config = config };
+        pub fn init(allocator: std.mem.Allocator, options: Options) Self {
+            return .{ .allocator = allocator, .options = options };
         }
 
         pub fn deinit(self: *Self) void {
@@ -112,7 +112,7 @@ pub fn Server(comptime Context: type) type {
                     .protocol_version = legacyVersion(msg.params),
                     .capabilities = .{ .tools = .{ .list_changed = false } },
                     .server_info = self.info(),
-                    .instructions = self.config.instructions,
+                    .instructions = self.options.instructions,
                 }),
                 .ping => try jsonrpc.writeResult(allocator, id, .{}),
                 .tools_list => try jsonrpc.writeResult(allocator, id, types.ToolsListResult{ .tools = try self.descriptors(allocator) }),
@@ -146,16 +146,16 @@ pub fn Server(comptime Context: type) type {
                     .resultType = "complete",
                     .supportedVersions = &version.supported,
                     .capabilities = types.ServerCapabilities{ .tools = .{} },
-                    .instructions = self.config.instructions,
-                    .ttlMs = self.config.cache_ttl_ms,
-                    .cacheScope = @tagName(self.config.cache_scope),
+                    .instructions = self.options.instructions,
+                    .ttlMs = @max(0, self.options.cache_ttl.toMilliseconds()),
+                    .cacheScope = @tagName(self.options.cache_scope),
                     ._meta = meta,
                 }),
                 .tools_list => try jsonrpc.writeResult(allocator, id, .{
                     .resultType = "complete",
                     .tools = try self.descriptors(allocator),
-                    .ttlMs = self.config.cache_ttl_ms,
-                    .cacheScope = @tagName(self.config.cache_scope),
+                    .ttlMs = @max(0, self.options.cache_ttl.toMilliseconds()),
+                    .cacheScope = @tagName(self.options.cache_scope),
                     ._meta = meta,
                 }),
                 .tools_call => switch (try self.call(allocator, context, msg.params)) {
@@ -173,7 +173,7 @@ pub fn Server(comptime Context: type) type {
         }
 
         fn info(self: *Self) types.Implementation {
-            return .{ .name = self.config.name, .version = self.config.version, .title = self.config.title };
+            return .{ .name = self.options.name, .version = self.options.version, .title = self.options.title };
         }
 
         fn descriptors(self: *Self, allocator: std.mem.Allocator) ![]const types.ToolDescriptor {

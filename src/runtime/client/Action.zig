@@ -23,21 +23,21 @@ pub const Source = struct {
 };
 
 /// Build an Action from a submit event: preventDefault is caller's responsibility.
-pub fn fromEvent(event: zx.client.Event, alloc: Allocator) Action {
-    if (comptime !is_client) return .{ .allocator = alloc };
+pub fn fromEvent(event: zx.client.Event, allocator: Allocator) Action {
+    if (comptime !is_client) return .{ .allocator = allocator };
 
     return .{
-        .allocator = alloc,
-        .source = .{ .entries = readFormEntries(alloc, event.source.ref) },
+        .allocator = allocator,
+        .source = .{ .entries = readFormEntries(allocator, event.source.ref) },
     };
 }
 
-fn readFormEntries(alloc: Allocator, event_ref: u32) []const []const u8 {
+fn readFormEntries(allocator: Allocator, event_ref: u32) []const []const u8 {
     var ptr: [*]u8 = undefined;
     const len = ext.formData(event_ref, &ptr);
     if (len == 0) return &.{};
     defer host.free(ptr[0..len]);
-    return zx.util.zxon.parse([]const []const u8, alloc, ptr[0..len], .{}) catch &.{};
+    return zx.util.zxon.parse([]const []const u8, allocator, ptr[0..len], .{}) catch &.{};
 }
 
 // `Action{ Form{ email: "a@b.c" } }`.

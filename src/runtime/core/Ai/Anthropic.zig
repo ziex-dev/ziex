@@ -73,15 +73,15 @@ fn messages(p: *const Anthropic, arena: std.mem.Allocator, options: Ai.Text.Opti
     };
 }
 
-fn text(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Text.Options) Ai.Error!Ai.Text {
+fn text(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Ai.Text.Options) Ai.Error!Ai.Text {
     const p: *Anthropic = @ptrCast(@alignCast(userdata));
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
     const url = try api.endpoint(arena, p.base_url, "/messages");
-    const body = try api.post(p.io, gpa, url, try p.headers(arena, options.api_key), try p.messages(arena, options));
-    defer gpa.free(body);
+    const body = try api.post(p.io, allocator, url, try p.headers(arena, options.api_key), try p.messages(arena, options));
+    defer allocator.free(body);
 
     const Reply = struct {
         content: []const struct { type: []const u8, text: ?[]const u8 = null },
@@ -91,21 +91,21 @@ fn text(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Text.Options)
     const res = try api.parse(Reply, arena, body);
 
     var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(gpa);
+    defer out.deinit(allocator);
     for (res.content) |block| {
-        if (std.mem.eql(u8, block.type, "text")) try out.appendSlice(gpa, block.text orelse "");
+        if (std.mem.eql(u8, block.type, "text")) try out.appendSlice(allocator, block.text orelse "");
     }
 
     return .{
-        .text = try out.toOwnedSlice(gpa),
+        .text = try out.toOwnedSlice(allocator),
         .finish = finish(res.stop_reason orelse ""),
         .usage = res.usage,
     };
 }
 
-fn stream(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Text.Options) Ai.Error!*Ai.Stream {
+fn stream(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Ai.Text.Options) Ai.Error!*Ai.Stream {
     const p: *Anthropic = @ptrCast(@alignCast(userdata));
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
@@ -113,7 +113,7 @@ fn stream(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Text.Option
     request.stream = true;
 
     const url = try api.endpoint(arena, p.base_url, "/messages");
-    return Ai.Stream.open(p.io, gpa, url, try p.headers(arena, options.api_key), request, &parseEvent);
+    return Ai.Stream.open(p.io, allocator, url, try p.headers(arena, options.api_key), request, &parseEvent);
 }
 
 fn parseEvent(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai.Error!?Ai.Stream.Event {

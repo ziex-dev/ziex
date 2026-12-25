@@ -98,7 +98,7 @@ test "websocket > echo through each server backend" {
 }
 
 fn echo(backend: Backend) !void {
-    var harness = try Harness.start(backend, io, gpa, .{});
+    var harness = try Harness.start(backend, gpa, io, .{});
     defer harness.stop();
 
     var url_buf: [64]u8 = undefined;
@@ -140,7 +140,7 @@ test "websocket > upgrade data arrives whole through each server backend" {
 }
 
 fn upgradeData(backend: Backend) !void {
-    var harness = try Harness.start(backend, io, gpa, .{});
+    var harness = try Harness.start(backend, gpa, io, .{});
     defer harness.stop();
 
     var url_buf: [64]u8 = undefined;
@@ -168,7 +168,7 @@ test "websocket > pings through each server backend" {
 }
 
 fn pings(backend: Backend) !void {
-    var harness = try Harness.start(backend, io, gpa, .{
+    var harness = try Harness.start(backend, gpa, io, .{
         .websocket = .{ .ping_interval = .fromMilliseconds(100) },
     });
     defer harness.stop();
@@ -236,7 +236,7 @@ const Large = struct {
 };
 
 fn large(backend: Backend) !void {
-    var harness = try Harness.start(backend, io, gpa, .{});
+    var harness = try Harness.start(backend, gpa, io, .{});
     defer harness.stop();
 
     var url_buf: [64]u8 = undefined;

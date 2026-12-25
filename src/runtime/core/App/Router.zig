@@ -131,13 +131,13 @@ pub fn resolveCustomHandler(
 
 /// Match a route by path with support for :param and * glob patterns.
 /// Returns the matched route and any extracted URL parameters.
-pub fn matchRoute(path: []const u8, opts: FindRouteOptions) ?RouteMatch {
-    switch (opts.match) {
-        .exact => return findBestRouteMatch(path, opts),
+pub fn matchRoute(path: []const u8, options: FindRouteOptions) ?RouteMatch {
+    switch (options.match) {
+        .exact => return findBestRouteMatch(path, options),
         .closest => {
             var current = path;
             while (true) {
-                if (findBestRouteMatch(current, opts)) |m| return m;
+                if (findBestRouteMatch(current, options)) |m| return m;
                 if (std.mem.findScalarLast(u8, current[0 .. @max(current.len, 1) - 1], '/')) |last_slash| {
                     current = if (last_slash == 0) "/" else current[0..last_slash];
                 } else {
@@ -153,15 +153,15 @@ pub fn matchRoute(path: []const u8, opts: FindRouteOptions) ?RouteMatch {
     }
 }
 
-fn findBestRouteMatch(path: []const u8, opts: FindRouteOptions) ?RouteMatch {
+fn findBestRouteMatch(path: []const u8, options: FindRouteOptions) ?RouteMatch {
     var best: ?RouteMatch = null;
     var best_score: usize = 0;
 
     for (app.meta.routes) |*route| {
         var m = RouteMatch{ .route = route };
         if (!tryExtractParams(route.path, path, &m)) continue;
-        if (opts.has_notfound and route.notfound == null) continue;
-        if (opts.has_error and route.@"error" == null) continue;
+        if (options.has_notfound and route.notfound == null) continue;
+        if (options.has_error and route.@"error" == null) continue;
 
         const score = patternMatchScore(route.path);
         if (best == null or score > best_score) {
@@ -175,8 +175,8 @@ fn findBestRouteMatch(path: []const u8, opts: FindRouteOptions) ?RouteMatch {
 
 /// Find a route by path. Supports exact match or closest ancestor match.
 /// Supports :param and * glob patterns in route paths.
-pub fn findRoute(path: []const u8, opts: FindRouteOptions) ?*const Route {
-    return if (matchRoute(path, opts)) |m| m.route else null;
+pub fn findRoute(path: []const u8, options: FindRouteOptions) ?*const Route {
+    return if (matchRoute(path, options)) |m| m.route else null;
 }
 
 /// Score a route pattern for match priority: literal path parts win over :param/* branches.
@@ -498,49 +498,49 @@ pub const HandleResult = struct {
     proxy: ProxyResult = .{},
 };
 
-pub fn handle(comptime options: core_handler.Options, opts: HandleOptions) !HandleResult {
-    const matched_route = findRoute(opts.pathname, .{ .match = .exact });
-    const proxies = if (matched_route) |route| routeProxies(route, opts.request) else notFoundProxies(opts.pathname);
+pub fn handle(comptime handler_options: core_handler.Options, options: HandleOptions) !HandleResult {
+    const matched_route = findRoute(options.pathname, .{ .match = .exact });
+    const proxies = if (matched_route) |route| routeProxies(route, options.request) else notFoundProxies(options.pathname);
 
     // Fast path: no proxy wraps this request.
-    if (proxies.len == 0) return .{ .outcome = try dispatch(options, opts, matched_route, null) };
+    if (proxies.len == 0) return .{ .outcome = try dispatch(handler_options, options, matched_route, null) };
 
     const Terminal = struct {
-        opts: *const HandleOptions,
+        options: *const HandleOptions,
         route: ?*const Route,
         outcome: ?Outcome = null,
         err: ?anyerror = null,
 
         fn call(ptr: *anyopaque, ctx: *zx.Proxy) void {
             const self: *@This() = @ptrCast(@alignCast(ptr));
-            self.outcome = dispatch(options, self.opts.*, self.route, ctx.chain.state) catch |e| {
+            self.outcome = dispatch(handler_options, self.options.*, self.route, ctx.chain.state) catch |e| {
                 self.err = e;
                 return;
             };
         }
     };
-    var terminal: Terminal = .{ .opts = &opts, .route = matched_route };
+    var terminal: Terminal = .{ .options = &options, .route = matched_route };
     const proxy = runProxies(
         proxies,
         .{ .userdata = &terminal, .call = &Terminal.call },
-        opts.request,
-        opts.response,
-        opts.arena,
-        opts.io,
+        options.request,
+        options.response,
+        options.arena,
+        options.io,
     );
 
     if (terminal.err) |e| return e;
     if (proxy.err) |err| {
         if (terminal.outcome) |o| if (o == .ws_upgraded) return .{ .outcome = o, .proxy = proxy };
-        return .{ .outcome = errorOutcome(opts, err), .proxy = proxy };
+        return .{ .outcome = errorOutcome(options, err), .proxy = proxy };
     }
     const outcome = terminal.outcome orelse return .{ .outcome = .response_ready, .proxy = proxy };
     if (proxy.aborted and outcome != .ws_upgraded) return .{ .outcome = .response_ready, .proxy = proxy };
     return .{ .outcome = outcome, .proxy = proxy };
 }
 
-fn errorOutcome(opts: HandleOptions, err: anyerror) Outcome {
-    const cmp = core_handler.prepareError(opts.http, opts.pathname, opts.request, opts.response, opts.arena, opts.io, opts.app_ctx, err) orelse return .response_ready;
+fn errorOutcome(options: HandleOptions, err: anyerror) Outcome {
+    const cmp = core_handler.prepareError(options.http, options.pathname, options.request, options.response, options.arena, options.io, options.app_ctx, err) orelse return .response_ready;
     return .{ .component = .{ .component = cmp, .streaming = false } };
 }
 
@@ -555,29 +555,29 @@ fn stateReply(http: anytype, body: ?[]const u8) Outcome {
 
 // Runs the page, action/event or API handler for `matched_route`, else not-found.
 fn dispatch(
-    comptime options: core_handler.Options,
-    opts: HandleOptions,
+    comptime handler_options: core_handler.Options,
+    options: HandleOptions,
     matched_route: ?*const Route,
     state_ptr: ?*const anyopaque,
 ) !Outcome {
-    const http = opts.http;
-    const request = opts.request;
-    const response = opts.response;
-    const pathname = opts.pathname;
-    const arena = opts.arena;
-    const io = opts.io;
+    const http = options.http;
+    const request = options.request;
+    const response = options.response;
+    const pathname = options.pathname;
+    const arena = options.arena;
+    const io = options.io;
 
     if (matched_route) |route| {
         // -- Page (action/event dispatch + render) --
         const page_result = try core_handler.handlePage(
-            options,
+            handler_options,
             route,
             request,
             response,
-            opts.allocator,
+            options.allocator,
             arena,
             io,
-            opts.app_ctx,
+            options.app_ctx,
             state_ptr,
         );
 
@@ -597,7 +597,7 @@ fn dispatch(
                 http.resHeaderSet("Location", request.pathname);
                 return .response_ready;
             },
-            .page_error => |err| return errorOutcome(opts, err),
+            .page_error => |err| return errorOutcome(options, err),
             .component => |cmp| return .{ .component = .{
                 .component = cmp,
                 .streaming = core_handler.isStreamingEnabled(route),
@@ -613,21 +613,21 @@ fn dispatch(
 
         // -- API route dispatch --
         if (route.route) |handlers| {
-            if (resolveCustomHandler(handlers, opts.method, null)) |_| {
+            if (resolveCustomHandler(handlers, options.method, null)) |_| {
                 const api_result = core_handler.handleApi(
                     route,
                     request,
                     response,
-                    opts.allocator,
+                    options.allocator,
                     io,
-                    opts.app_ctx,
+                    options.app_ctx,
                     state_ptr,
-                    opts.socket,
+                    options.socket,
                 );
 
-                if (opts.socket.isUpgraded()) return .ws_upgraded;
+                if (options.socket.isUpgraded()) return .ws_upgraded;
                 switch (api_result) {
-                    .handler_error => |err| return errorOutcome(opts, err),
+                    .handler_error => |err| return errorOutcome(options, err),
                     .handled => return .response_ready,
                     .not_found => {},
                 }
@@ -636,7 +636,7 @@ fn dispatch(
     }
 
     // -- Not found --
-    const nf_component = core_handler.prepareNotFound(http, pathname, request, response, arena, io, opts.app_ctx, matched_route);
+    const nf_component = core_handler.prepareNotFound(http, pathname, request, response, arena, io, options.app_ctx, matched_route);
     return .{ .not_found = .{ .component = nf_component } };
 }
 

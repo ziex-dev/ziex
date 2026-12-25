@@ -11,8 +11,8 @@ mutex: std.Io.Mutex = .init,
 // Logs each message as it is sent.
 log: bool = false,
 
-pub fn init(gpa: std.mem.Allocator, io: std.Io) Memory {
-    return .{ .io = io, .arena = .init(gpa) };
+pub fn init(allocator: std.mem.Allocator, io: std.Io) Memory {
+    return .{ .io = io, .arena = .init(allocator) };
 }
 
 pub fn deinit(m: *Memory) void {
@@ -40,7 +40,7 @@ pub fn clear(m: *Memory) void {
     _ = m.arena.reset(.retain_capacity);
 }
 
-fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, message: Email.Message) Email.Error!Email.Sent {
+fn send(userdata: ?*anyopaque, allocator: std.mem.Allocator, message: Email.Message) Email.Error!Email.Sent {
     const m: *Memory = @ptrCast(@alignCast(userdata));
     m.mutex.lockUncancelable(m.io);
     defer m.mutex.unlock(m.io);
@@ -52,5 +52,5 @@ fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, message: Email.Message) E
     if (m.log) std.log.scoped(.zx_email).info("#{d} {f} -> {d} recipient(s): {s}", .{
         n, message.from, message.to.len + message.cc.len + message.bcc.len, message.subject,
     });
-    return .{ .id = try gpa.print("memory-{d}", .{n}) };
+    return .{ .id = try allocator.print("memory-{d}", .{n}) };
 }

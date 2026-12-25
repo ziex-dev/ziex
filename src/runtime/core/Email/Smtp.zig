@@ -53,12 +53,12 @@ pub fn parseTls(name: []const u8) ?Tls {
     return std.meta.stringToEnum(Tls, name);
 }
 
-fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
+fn send(userdata: ?*anyopaque, allocator: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
     if (comptime zx.platform.isWasm()) return error.Unavailable;
     const s: *Smtp = @ptrCast(@alignCast(userdata));
     if (s.host.len == 0) return error.Unavailable;
 
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
@@ -74,7 +74,7 @@ fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.E
         },
     } else null;
 
-    try sendMail(gpa, s.io, .{
+    try sendMail(allocator, s.io, .{
         .host = s.host,
         .port = s.port,
         .tls_mode = s.tls_mode,
@@ -120,37 +120,37 @@ pub const SendOptions = struct {
 };
 
 // Dial, optional STARTTLS, optional AUTH, then MAIL/RCPT/DATA/QUIT.
-pub fn sendMail(gpa: std.mem.Allocator, io: Io, opts: SendOptions) Email.Error!void {
-    if (hasLineBreak(opts.from)) return error.InvalidAddress;
-    for (opts.to) |a| if (hasLineBreak(a)) return error.InvalidAddress;
+pub fn sendMail(allocator: std.mem.Allocator, io: Io, options: SendOptions) Email.Error!void {
+    if (hasLineBreak(options.from)) return error.InvalidAddress;
+    for (options.to) |a| if (hasLineBreak(a)) return error.InvalidAddress;
 
-    var c = try Client.dial(gpa, io, opts.host, opts.port, .{
-        .tls_mode = opts.tls_mode,
-        .local_name = opts.local_name,
-        .insecure = opts.insecure,
+    var c = try Client.dial(allocator, io, options.host, options.port, .{
+        .tls_mode = options.tls_mode,
+        .local_name = options.local_name,
+        .insecure = options.insecure,
     });
     defer c.close();
 
     try c.hello();
 
-    if (opts.tls_mode == .starttls) {
+    if (options.tls_mode == .starttls) {
         if (!c.extension("STARTTLS")) return error.Unavailable;
         try c.startTls();
     }
 
-    if (opts.auth) |a| {
+    if (options.auth) |a| {
         if (!c.extension("AUTH")) return error.Unauthorized;
         try c.auth(a);
     }
 
-    try c.mail(opts.from);
-    for (opts.to) |to| try c.rcpt(to);
-    try c.data(opts.msg);
+    try c.mail(options.from);
+    for (options.to) |to| try c.rcpt(to);
+    try c.data(options.msg);
     try c.quit();
 }
 
 pub const Client = struct {
-    gpa: std.mem.Allocator,
+    allocator: std.mem.Allocator,
     io: Io,
     stream: Io.net.Stream,
     stream_reader: Io.net.Stream.Reader,
@@ -175,34 +175,34 @@ pub const Client = struct {
         insecure: bool = false,
     };
 
-    pub fn dial(gpa: std.mem.Allocator, io: Io, host: []const u8, port: u16, opts: DialOptions) Email.Error!*Client {
+    pub fn dial(allocator: std.mem.Allocator, io: Io, host: []const u8, port: u16, options: DialOptions) Email.Error!*Client {
         const stream = connectTcp(io, host, port) catch return error.NetworkError;
         errdefer stream.close(io);
 
-        const c = open(gpa, io, stream, host, opts) catch |err| {
+        const c = open(allocator, io, stream, host, options) catch |err| {
             stream.close(io);
             return err;
         };
         errdefer c.destroy();
 
-        if (opts.tls_mode == .tls) try c.negotiateTls();
+        if (options.tls_mode == .tls) try c.negotiateTls();
         try c.expect(220);
         return c;
     }
 
     // Own an already-connected stream; for `tls_mode == .tls` call `negotiateTls` then `expect(220)`.
-    pub fn open(gpa: std.mem.Allocator, io: Io, stream: Io.net.Stream, host: []const u8, opts: DialOptions) Email.Error!*Client {
-        const buffers = gpa.alloc(u8, buf_len * 4) catch return error.OutOfMemory;
-        errdefer gpa.free(buffers);
+    pub fn open(allocator: std.mem.Allocator, io: Io, stream: Io.net.Stream, host: []const u8, options: DialOptions) Email.Error!*Client {
+        const buffers = allocator.alloc(u8, buf_len * 4) catch return error.OutOfMemory;
+        errdefer allocator.free(buffers);
 
-        const server_name = gpa.dupe(u8, host) catch return error.OutOfMemory;
-        errdefer gpa.free(server_name);
-        const local_name = gpa.dupe(u8, opts.local_name) catch return error.OutOfMemory;
-        errdefer gpa.free(local_name);
+        const server_name = allocator.dupe(u8, host) catch return error.OutOfMemory;
+        errdefer allocator.free(server_name);
+        const local_name = allocator.dupe(u8, options.local_name) catch return error.OutOfMemory;
+        errdefer allocator.free(local_name);
 
-        const c = gpa.create(Client) catch return error.OutOfMemory;
+        const c = allocator.create(Client) catch return error.OutOfMemory;
         c.* = .{
-            .gpa = gpa,
+            .allocator = allocator,
             .io = io,
             .stream = stream,
             .stream_reader = stream.reader(io, buffers[0..buf_len]),
@@ -210,8 +210,8 @@ pub const Client = struct {
             .buffers = buffers,
             .server_name = server_name,
             .local_name = local_name,
-            .insecure = opts.insecure,
-            .tls_on = opts.tls_mode == .tls,
+            .insecure = options.insecure,
+            .tls_on = options.tls_mode == .tls,
         };
         return c;
     }
@@ -224,15 +224,15 @@ pub const Client = struct {
     fn destroy(c: *Client) void {
         var it = c.ext.iterator();
         while (it.next()) |e| {
-            c.gpa.free(e.key_ptr.*);
-            c.gpa.free(e.value_ptr.*);
+            c.allocator.free(e.key_ptr.*);
+            c.allocator.free(e.value_ptr.*);
         }
-        c.ext.deinit(c.gpa);
-        if (c.last_msg.len > 0) c.gpa.free(c.last_msg);
-        c.gpa.free(c.server_name);
-        c.gpa.free(c.local_name);
-        c.gpa.free(c.buffers);
-        c.gpa.destroy(c);
+        c.ext.deinit(c.allocator);
+        if (c.last_msg.len > 0) c.allocator.free(c.last_msg);
+        c.allocator.free(c.server_name);
+        c.allocator.free(c.local_name);
+        c.allocator.free(c.buffers);
+        c.allocator.destroy(c);
     }
 
     pub fn hello(c: *Client) Email.Error!void {
@@ -253,8 +253,8 @@ pub const Client = struct {
     pub fn setLocalName(c: *Client, name: []const u8) Email.Error!void {
         if (hasLineBreak(name)) return error.InvalidMessage;
         if (c.did_hello) return error.InvalidMessage;
-        const copy = c.gpa.dupe(u8, name) catch return error.OutOfMemory;
-        c.gpa.free(c.local_name);
+        const copy = c.allocator.dupe(u8, name) catch return error.OutOfMemory;
+        c.allocator.free(c.local_name);
         c.local_name = copy;
     }
 
@@ -391,14 +391,14 @@ pub const Client = struct {
             const sp = std.mem.findScalar(u8, line, ' ') orelse line.len;
             var key_buf: [64]u8 = undefined;
             if (sp > key_buf.len) continue;
-            const key = try c.gpa.dupe(u8, std.ascii.upperString(key_buf[0..sp], line[0..sp]));
-            errdefer c.gpa.free(key);
-            const param = try c.gpa.dupe(u8, if (sp < line.len) line[sp + 1 ..] else "");
-            errdefer c.gpa.free(param);
-            const gop = c.ext.getOrPut(c.gpa, key) catch return error.OutOfMemory;
+            const key = try c.allocator.dupe(u8, std.ascii.upperString(key_buf[0..sp], line[0..sp]));
+            errdefer c.allocator.free(key);
+            const param = try c.allocator.dupe(u8, if (sp < line.len) line[sp + 1 ..] else "");
+            errdefer c.allocator.free(param);
+            const gop = c.ext.getOrPut(c.allocator, key) catch return error.OutOfMemory;
             if (gop.found_existing) {
-                c.gpa.free(key);
-                c.gpa.free(gop.value_ptr.*);
+                c.allocator.free(key);
+                c.allocator.free(gop.value_ptr.*);
                 gop.value_ptr.* = param;
             } else {
                 gop.key_ptr.* = key;
@@ -411,8 +411,8 @@ pub const Client = struct {
     fn clearExt(c: *Client) void {
         var it = c.ext.iterator();
         while (it.next()) |e| {
-            c.gpa.free(e.key_ptr.*);
-            c.gpa.free(e.value_ptr.*);
+            c.allocator.free(e.key_ptr.*);
+            c.allocator.free(e.value_ptr.*);
         }
         c.ext.clearRetainingCapacity();
         c.auth_mechs = "";
@@ -424,10 +424,10 @@ pub const Client = struct {
         if (sr.bufferedLen() != 0) return error.InvalidResponse;
 
         var bundle: std.crypto.Certificate.Bundle = .empty;
-        defer bundle.deinit(c.gpa);
+        defer bundle.deinit(c.allocator);
         var lock: Io.RwLock = .init;
         if (!c.insecure) {
-            bundle.rescan(c.gpa, c.io, Io.Clock.real.now(c.io)) catch return error.NetworkError;
+            bundle.rescan(c.allocator, c.io, Io.Clock.real.now(c.io)) catch return error.NetworkError;
         }
 
         var entropy: [tls.Client.Options.entropy_len]u8 = undefined;
@@ -437,7 +437,7 @@ pub const Client = struct {
         c.tls_client = tls.Client.init(sr, sw, .{
             .host = if (c.insecure or isIpLiteral(c.server_name)) .no_verification else .{ .explicit = c.server_name },
             .ca = if (c.insecure) .no_verification else .{ .bundle = .{
-                .gpa = c.gpa,
+                .gpa = c.allocator,
                 .io = c.io,
                 .lock = &lock,
                 .bundle = &bundle,
@@ -507,7 +507,7 @@ pub const Client = struct {
 
     fn readResponse(c: *Client, expect_code: u16) Email.Error!struct { u16, []const u8 } {
         var msg: std.ArrayList(u8) = .empty;
-        defer msg.deinit(c.gpa);
+        defer msg.deinit(c.allocator);
 
         var code: u16 = 0;
         while (true) {
@@ -522,8 +522,8 @@ pub const Client = struct {
                 break :blk t;
             } else "";
 
-            if (msg.items.len > 0) msg.append(c.gpa, '\n') catch return error.OutOfMemory;
-            msg.appendSlice(c.gpa, text) catch return error.OutOfMemory;
+            if (msg.items.len > 0) msg.append(c.allocator, '\n') catch return error.OutOfMemory;
+            msg.appendSlice(c.allocator, text) catch return error.OutOfMemory;
 
             if (line[3] == ' ') break;
             if (line[3] != '-') return error.InvalidResponse;
@@ -534,12 +534,12 @@ pub const Client = struct {
             return mapReply(code);
         }
 
-        const owned = msg.toOwnedSlice(c.gpa) catch return error.OutOfMemory;
+        const owned = msg.toOwnedSlice(c.allocator) catch return error.OutOfMemory;
         return .{ code, c.takeMsg(owned) };
     }
 
     fn takeMsg(c: *Client, owned: []u8) []const u8 {
-        if (c.last_msg.len > 0) c.gpa.free(c.last_msg);
+        if (c.last_msg.len > 0) c.allocator.free(c.last_msg);
         c.last_msg = owned;
         return owned;
     }

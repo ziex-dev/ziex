@@ -101,14 +101,14 @@ fn readSidecar(fs: *Fs, arena: std.mem.Allocator, key: []const u8) Bucket.Error!
     return std.json.parseFromSliceLeaky(Sidecar, arena, raw, .{ .ignore_unknown_fields = true, .allocate = .alloc_always }) catch .{};
 }
 
-fn writeSidecar(fs: *Fs, arena: std.mem.Allocator, key: []const u8, etag: []const u8, opts: Bucket.PutOptions) Bucket.Error!void {
+fn writeSidecar(fs: *Fs, arena: std.mem.Allocator, key: []const u8, etag: []const u8, options: Bucket.PutOptions) Bucket.Error!void {
     const json = try std.json.Stringify.valueAlloc(arena, Sidecar{
         .etag = etag,
-        .content_type = opts.content_type,
-        .content_disposition = opts.content_disposition,
-        .content_encoding = opts.content_encoding,
-        .cache_control = opts.cache_control,
-        .metadata = opts.metadata,
+        .content_type = options.content_type,
+        .content_disposition = options.content_disposition,
+        .content_encoding = options.content_encoding,
+        .cache_control = options.cache_control,
+        .metadata = options.metadata,
     }, .{ .emit_null_optional_fields = false });
     try fs.writeAtomic(try fs.path(arena, key, meta_ext), json);
 }
@@ -158,9 +158,9 @@ fn span(size: u64, range: ?Bucket.Range) Bucket.Error!struct { offset: u64, len:
 
 // --- Bucket --- //
 
-fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.Error!?Bucket.Object {
+fn head(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8) Bucket.Error!?Bucket.Object {
     const fs = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const meta = try fs.stat(arena.allocator(), key) orelse {
         Bucket.destroyArena(arena);
@@ -169,9 +169,9 @@ fn head(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.E
     return .{ .meta = meta, .arena = arena };
 }
 
-fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?Bucket.Object {
+fn get(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.GetOptions) Bucket.Error!?Bucket.Object {
     const fs = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
@@ -182,7 +182,7 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
     var file = std.Io.Dir.cwd().openFile(fs.io, try fs.path(a, key, object_ext), .{}) catch return error.StorageFailed;
     defer file.close(fs.io);
 
-    const s = try span(meta.size, opts.range);
+    const s = try span(meta.size, options.range);
     const body = try a.alloc(u8, @intCast(s.len));
     const n = file.readPositionalAll(fs.io, body, s.offset) catch return error.StorageFailed;
     return .{ .meta = meta, .body = body[0..n], .arena = arena };
@@ -190,23 +190,23 @@ fn get(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Buc
 
 fn put(
     userdata: ?*anyopaque,
-    gpa: std.mem.Allocator,
+    allocator: std.mem.Allocator,
     key: []const u8,
     body: []const u8,
-    opts: Bucket.PutOptions,
+    options: Bucket.PutOptions,
 ) Bucket.Error!void {
     const fs = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
     try fs.writeAtomic(try fs.path(arena, key, object_ext), body);
-    try fs.writeSidecar(arena, key, &md5Hex(body), opts);
+    try fs.writeSidecar(arena, key, &md5Hex(body), options);
 }
 
-fn delete(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8) Bucket.Error!void {
+fn delete(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8) Bucket.Error!void {
     const fs = from(userdata);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
@@ -231,23 +231,23 @@ fn lessString(_: void, a: []const u8, b: []const u8) bool {
 
 // Walks the prefix's directory, sorts, then pages like S3: the cursor is the last
 // key returned, and a rolled-up prefix consumes every key under it.
-fn list(userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: Bucket.ListOptions) Bucket.Error!Bucket.List {
+fn list(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Bucket.ListOptions) Bucket.Error!Bucket.List {
     const fs = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
     var keys: std.ArrayList([]const u8) = .empty;
-    const base = try fs.prefixDir(a, opts.prefix);
+    const base = try fs.prefixDir(a, options.prefix);
     walk: {
         var dir = std.Io.Dir.cwd().openDir(fs.io, base.dir, .{ .iterate = true }) catch break :walk;
         defer dir.close(fs.io);
-        var walker = try dir.walk(gpa);
+        var walker = try dir.walk(allocator);
         defer walker.deinit();
         while (walker.next(fs.io) catch return error.StorageFailed) |entry| {
             if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, object_ext)) continue;
             const key = decodeKey(a, base.key, entry.path[0 .. entry.path.len - object_ext.len]) catch continue;
-            if (std.mem.startsWith(u8, key, opts.prefix)) try keys.append(a, key);
+            if (std.mem.startsWith(u8, key, options.prefix)) try keys.append(a, key);
         }
     }
     std.mem.sort([]const u8, keys.items, {}, lessString);
@@ -258,14 +258,14 @@ fn list(userdata: ?*anyopaque, gpa: std.mem.Allocator, opts: Bucket.ListOptions)
     var i: usize = 0;
     while (i < keys.items.len) {
         const key = keys.items[i];
-        if (opts.cursor) |c| if (!std.mem.lessThan(u8, c, key)) {
+        if (options.cursor) |c| if (!std.mem.lessThan(u8, c, key)) {
             i += 1;
             continue;
         };
-        if (objects.items.len + prefixes.items.len >= opts.limit) break;
+        if (objects.items.len + prefixes.items.len >= options.limit) break;
 
-        if (opts.delimiter) |d| if (std.mem.find(u8, key[opts.prefix.len..], d)) |at| {
-            const rolled = key[0 .. opts.prefix.len + at + d.len];
+        if (options.delimiter) |d| if (std.mem.find(u8, key[options.prefix.len..], d)) |at| {
+            const rolled = key[0 .. options.prefix.len + at + d.len];
             try prefixes.append(a, rolled);
             while (i < keys.items.len and std.mem.startsWith(u8, keys.items[i], rolled)) : (i += 1) last = keys.items[i];
             continue;
@@ -312,9 +312,9 @@ const Stream = struct {
     }
 };
 
-fn open(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.GetOptions) Bucket.Error!?*Bucket.Reader {
+fn open(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.GetOptions) Bucket.Error!?*Bucket.Reader {
     const fs = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
@@ -322,7 +322,7 @@ fn open(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bu
         Bucket.destroyArena(arena);
         return null;
     };
-    const s = try span(meta.size, opts.range);
+    const s = try span(meta.size, options.range);
 
     const st = try a.create(Stream);
     st.io = fs.io;
@@ -340,7 +340,7 @@ const Upload = struct {
     upload: Bucket.Upload,
     fs: *Fs,
     key: []const u8,
-    opts: Bucket.PutOptions,
+    options: Bucket.PutOptions,
     file: std.Io.File.Atomic,
     // Set once `file` is released.
     closed: bool = false,
@@ -362,7 +362,7 @@ const Upload = struct {
         up.file.replace(up.fs.io) catch return error.StorageFailed;
         up.file.deinit(up.fs.io);
         up.closed = true;
-        try up.fs.writeSidecar(u.arena.allocator(), up.key, &std.fmt.bytesToHex(digest, .lower), up.opts);
+        try up.fs.writeSidecar(u.arena.allocator(), up.key, &std.fmt.bytesToHex(digest, .lower), up.options);
     }
 
     fn abort(u: *Bucket.Upload) void {
@@ -371,9 +371,9 @@ const Upload = struct {
     }
 };
 
-fn upload(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: Bucket.PutOptions) Bucket.Error!*Bucket.Upload {
+fn upload(userdata: ?*anyopaque, allocator: std.mem.Allocator, key: []const u8, options: Bucket.PutOptions) Bucket.Error!*Bucket.Upload {
     const fs = from(userdata);
-    const arena = try Bucket.createArena(gpa);
+    const arena = try Bucket.createArena(allocator);
     errdefer Bucket.destroyArena(arena);
     const a = arena.allocator();
 
@@ -382,7 +382,7 @@ fn upload(userdata: ?*anyopaque, gpa: std.mem.Allocator, key: []const u8, opts: 
         .upload = .init(try a.alloc(u8, fs.upload_buffer_len), &Upload.vtable, arena),
         .fs = fs,
         .key = try a.dupe(u8, key),
-        .opts = try opts.dupe(a),
+        .options = try options.dupe(a),
         .file = std.Io.Dir.cwd().createFileAtomic(fs.io, try fs.path(a, key, object_ext), .{ .make_path = true, .replace = true }) catch return error.StorageFailed,
         .md5 = .init(.{}),
     };

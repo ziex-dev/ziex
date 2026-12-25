@@ -262,24 +262,24 @@ fn resWrite(userdata: ?*anyopaque, data: []const u8) anyerror!void {
     }
 }
 
-fn resSetCookie(userdata: ?*anyopaque, name: []const u8, value: []const u8, opts: CookieOptions) anyerror!void {
+fn resSetCookie(userdata: ?*anyopaque, name: []const u8, value: []const u8, options: CookieOptions) anyerror!void {
     const self = self_(userdata);
 
     var cookie_buf = std.Io.Writer.Allocating.init(self.allocator);
     defer cookie_buf.deinit();
 
     try cookie_buf.writer.print("{s}={s}", .{ name, value });
-    if (opts.path.len > 0) try cookie_buf.writer.print("; Path={s}", .{opts.path});
-    if (opts.domain.len > 0) try cookie_buf.writer.print("; Domain={s}", .{opts.domain});
-    if (opts.maxAgeSeconds()) |max_age| try cookie_buf.writer.print("; Max-Age={d}", .{max_age});
-    if (opts.secure) try cookie_buf.writer.writeAll("; Secure");
-    if (opts.http_only) try cookie_buf.writer.writeAll("; HttpOnly");
-    if (opts.same_site) |ss| try cookie_buf.writer.print("; SameSite={s}", .{switch (ss) {
+    if (options.path.len > 0) try cookie_buf.writer.print("; Path={s}", .{options.path});
+    if (options.domain.len > 0) try cookie_buf.writer.print("; Domain={s}", .{options.domain});
+    if (options.maxAgeSeconds()) |max_age| try cookie_buf.writer.print("; Max-Age={d}", .{max_age});
+    if (options.secure) try cookie_buf.writer.writeAll("; Secure");
+    if (options.http_only) try cookie_buf.writer.writeAll("; HttpOnly");
+    if (options.same_site) |ss| try cookie_buf.writer.print("; SameSite={s}", .{switch (ss) {
         .lax => "Lax",
         .strict => "Strict",
         .none => "None",
     }});
-    if (opts.partitioned) try cookie_buf.writer.writeAll("; Partitioned");
+    if (options.partitioned) try cookie_buf.writer.writeAll("; Partitioned");
 
     const cookie_str = try self.allocator.dupe(u8, cookie_buf.written());
     try self.resp_headers.append(self.allocator, .{ .name = "Set-Cookie", .value = cookie_str });

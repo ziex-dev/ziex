@@ -152,9 +152,9 @@ const other_provider: Oauth.Provider = .{
 
 fn signIn(host: *Host, arena: std.mem.Allocator) !void {
     const auth = host.auth();
-    _ = try auth.startOAuth(arena, "github", null);
+    _ = try auth.startOauth(arena, "github", null);
     const state = host.jar("auth_state").?[0..32];
-    _ = try auth.finishOAuth(arena, "github", .{ .state = state, .code = "c", .@"error" = null });
+    _ = try auth.finishOauth(arena, "github", .{ .state = state, .code = "c", .@"error" = null });
 }
 
 // --- Sessions and OAuth --- //
@@ -166,15 +166,15 @@ test "oauth > sign-in, then sign-out" {
     var host: Host = .{ .arena = arena };
     const auth = host.auth();
 
-    const url = try auth.startOAuth(arena, "github", "/admin/finance");
+    const url = try auth.startOauth(arena, "github", "/admin/finance");
     try expect(std.mem.startsWith(u8, url, Oauth.providers.github.authorize_url ++ "?response_type=code&"));
     const forged: [32]u8 = @splat('f');
-    try expectError(error.Expired, auth.finishOAuth(arena, "github", .{ .state = &forged, .code = "c", .@"error" = null }));
+    try expectError(error.Expired, auth.finishOauth(arena, "github", .{ .state = &forged, .code = "c", .@"error" = null }));
     try expect(auth.account(arena) == null);
 
-    _ = try auth.startOAuth(arena, "github", "/admin/finance");
+    _ = try auth.startOauth(arena, "github", "/admin/finance");
     const state = host.jar("auth_state").?[0..32];
-    try expectEqualStrings("/admin/finance", try auth.finishOAuth(arena, "github", .{ .state = state, .code = "c", .@"error" = null }));
+    try expectEqualStrings("/admin/finance", try auth.finishOauth(arena, "github", .{ .state = state, .code = "c", .@"error" = null }));
     try expectEqualStrings("octo", auth.account(arena).?.name);
     try expectEqualStrings("42", auth.account(arena).?.id);
     try expect(host.jar("auth_state") == null);
@@ -191,10 +191,10 @@ test "oauth > state is single use" {
     var host: Host = .{ .arena = arena };
     const auth = host.auth();
 
-    _ = try auth.startOAuth(arena, "github", null);
+    _ = try auth.startOauth(arena, "github", null);
     const state = try arena.dupe(u8, host.jar("auth_state").?[0..32]);
-    _ = try auth.finishOAuth(arena, "github", .{ .state = state, .code = "c", .@"error" = null });
-    try expectError(error.Expired, auth.finishOAuth(arena, "github", .{ .state = state, .code = "c", .@"error" = null }));
+    _ = try auth.finishOauth(arena, "github", .{ .state = state, .code = "c", .@"error" = null });
+    try expectError(error.Expired, auth.finishOauth(arena, "github", .{ .state = state, .code = "c", .@"error" = null }));
 }
 
 test "oauth > a callback for another provider is refused" {
@@ -204,9 +204,9 @@ test "oauth > a callback for another provider is refused" {
     var host: Host = .{ .arena = arena };
     const auth = host.auth();
 
-    _ = try auth.startOAuth(arena, "github", null);
+    _ = try auth.startOauth(arena, "github", null);
     const state = host.jar("auth_state").?[0..32];
-    try expectError(error.Expired, auth.finishOAuth(arena, "other", .{ .state = state, .code = "c", .@"error" = null }));
+    try expectError(error.Expired, auth.finishOauth(arena, "other", .{ .state = state, .code = "c", .@"error" = null }));
     try expect(auth.account(arena) == null);
 }
 
@@ -217,11 +217,11 @@ test "oauth > provider error is only believed with a valid state" {
     var host: Host = .{ .arena = arena };
     const auth = host.auth();
 
-    _ = try auth.startOAuth(arena, "github", null);
-    try expectError(error.Expired, auth.finishOAuth(arena, "github", .{ .state = null, .code = null, .@"error" = "access_denied" }));
-    _ = try auth.startOAuth(arena, "github", null);
+    _ = try auth.startOauth(arena, "github", null);
+    try expectError(error.Expired, auth.finishOauth(arena, "github", .{ .state = null, .code = null, .@"error" = "access_denied" }));
+    _ = try auth.startOauth(arena, "github", null);
     const state = host.jar("auth_state").?[0..32];
-    try expectError(error.Denied, auth.finishOAuth(arena, "github", .{ .state = state, .code = null, .@"error" = "access_denied" }));
+    try expectError(error.Denied, auth.finishOauth(arena, "github", .{ .state = state, .code = null, .@"error" = "access_denied" }));
 }
 
 test "oauth > provider failures don't sign in" {
@@ -260,7 +260,7 @@ test "oauth > unknown and unconfigured providers" {
     const arena = arena_state.allocator();
     var host: Host = .{ .arena = arena };
     const auth = host.auth();
-    try expectError(error.UnknownProvider, auth.startOAuth(arena, "gitlab", null));
+    try expectError(error.UnknownProvider, auth.startOauth(arena, "gitlab", null));
 
     var unset = auth;
     unset.options.providers = &.{.{
@@ -272,7 +272,7 @@ test "oauth > unknown and unconfigured providers" {
         .scope = "",
         .parseUser = Oauth.providers.github.parseUser,
     }};
-    try expectError(error.NotConfigured, unset.startOAuth(arena, "unset", null));
+    try expectError(error.NotConfigured, unset.startOauth(arena, "unset", null));
     try expectEqual(0, (try unset.availableProviders(arena)).len);
     try expectEqual(2, (try auth.availableProviders(arena)).len);
 }
@@ -347,7 +347,7 @@ test "urls > endpoints, start, login and error codes" {
     auth.options.login_path = "/sign-in";
     try expectEqualStrings("https://example.com/account/passkey/remove", try auth.url(arena, .@"passkey/remove"));
     try expectEqualStrings("https://example.com/sign-in", try auth.loginUrl(arena, null));
-    const url = try auth.startOAuth(arena, "github", null);
+    const url = try auth.startOauth(arena, "github", null);
     try expect(std.mem.find(u8, url, "redirect_uri=https%3A%2F%2Fexample.com%2Faccount%2Fcallback%2Fgithub") != null);
 
     try expectEqualStrings("expired", Auth.errorCode(error.Expired));
@@ -857,7 +857,7 @@ fn cookiePair(arena: std.mem.Allocator, res: zx.testing.FetchResult, name: []con
 }
 
 test "http > sign in through a provider, guard a route, sign out" {
-    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, gpa, io, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
     @import("app").auth_app.port = harness.tcp.?.port;
 
@@ -930,7 +930,7 @@ test "http > sign in through a provider, guard a route, sign out" {
 }
 
 test "http > handle routes, methods and results" {
-    var harness = try Harness.start(.default, io, gpa, .{ .thread_pool = .{ .count = 2 } });
+    var harness = try Harness.start(.default, gpa, io, .{ .thread_pool = .{ .count = 2 } });
     defer harness.stop();
     @import("app").auth_app.port = harness.tcp.?.port;
 
@@ -959,7 +959,7 @@ test "http > handle routes, methods and results" {
     try expectEqual(200, res.status);
     try expect(std.mem.startsWith(u8, res.header("content-type").?, "application/json"));
     try expect(std.mem.startsWith(u8, res.body, "{\"publicKey\":"));
-    res = try harness.fetch(arena, .{ .method = .POST, .path = "/auth/passkey/login?next=/auth/me", .body = "{}" });
+    res = try harness.fetch(arena, .{ .method = .POST, .path = "/auth/passkey/login?next=/auth/me", .payload = "{}" });
     try expectEqualStrings("{\"redirect\":\"/auth/login?err=expired\"}", res.body);
 
     // Signed out, account actions send the browser to sign in first.

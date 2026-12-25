@@ -40,7 +40,7 @@ pub const Error = error{
 } || http.Client.Error;
 
 pub const VTable = struct {
-    send: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, message: Message) Error!Sent,
+    send: *const fn (userdata: ?*anyopaque, allocator: std.mem.Allocator, message: Message) Error!Sent,
 };
 
 pub const failing: Email = .{ .vtable = &.{ .send = &failingSend } };
@@ -152,14 +152,14 @@ pub const Sent = struct {
     // The provider's message id, when it returns one.
     id: ?[]const u8 = null,
 
-    pub fn deinit(self: Sent, gpa: std.mem.Allocator) void {
-        if (self.id) |id| gpa.free(id);
+    pub fn deinit(self: Sent, allocator: std.mem.Allocator) void {
+        if (self.id) |id| allocator.free(id);
     }
 };
 
-pub fn send(e: Email, gpa: std.mem.Allocator, message: Message) Error!Sent {
+pub fn send(e: Email, allocator: std.mem.Allocator, message: Message) Error!Sent {
     try message.validate();
-    return e.vtable.send(e.userdata, gpa, message);
+    return e.vtable.send(e.userdata, allocator, message);
 }
 
 fn hasLineBreak(s: []const u8) bool {

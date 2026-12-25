@@ -298,7 +298,7 @@ pub fn Backend(comptime H: type) type {
 }
 
 fn serverConfig(config: Pipeline.Config.Server) dusty.ServerConfig {
-    var out: dusty.ServerConfig = .{ .max_connections = config.workers.max_conn };
+    var out: dusty.ServerConfig = .{ .max_connections = config.workers.max_connections };
     out.request.max_body_size = config.request.max_body_size;
     out.request.max_header_count = config.request.max_header_count;
     if (config.request.buffer_size) |size| out.request.buffer_size = size;

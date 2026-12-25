@@ -971,9 +971,9 @@ Files and uploads.
 | Call | Does |
 | --- | --- |
 | `put`, `get`, `head`, `exists`, `delete` | One object |
-| `list(gpa, .{ .prefix = "avatars/" })` | One page of objects; pass its `cursor` for the next |
+| `list(allocator, .{ .prefix = "avatars/" })` | One page of objects; pass its `cursor` for the next |
 | `open`, `upload` | Streams for large objects |
-| `presign(gpa, key, .{ .expires = 600 })` | A temporary URL, with `.s3` only |
+| `presign(allocator, key, .{ .expires = .fromSeconds(600) })` | A temporary URL, with `.s3` only |
 
 `.s3` works with any S3-compatible service, such as AWS, R2 and MinIO.
 
@@ -1115,7 +1115,7 @@ Passed to `zx.App.init` in `app/main.zig`:
 | `.server.request.max_body_size` | 1 MiB |
 | `.server.timeout.request`, `.server.timeout.keepalive` | 10 s |
 | `.server.thread_pool.count` | Number of CPUs |
-| `.server.websocket.max_connections` | Same as `.server.workers.max_conn` (8192) |
+| `.server.websocket.max_connections` | Same as `.server.workers.max_connections` (8192) |
 | `.server.websocket.ping_interval` | 45 s |
 | `.cache.max_size` | 1000 entries |
 

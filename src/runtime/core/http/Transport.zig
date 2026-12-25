@@ -39,7 +39,7 @@ pub const VTable = struct {
     resWriter: *const fn (userdata: ?*anyopaque) ?*std.Io.Writer,
     resWrite: *const fn (userdata: ?*anyopaque, data: []const u8) anyerror!void,
 
-    resSetCookie: *const fn (userdata: ?*anyopaque, name: []const u8, value: []const u8, opts: CookieOptions) anyerror!void,
+    resSetCookie: *const fn (userdata: ?*anyopaque, name: []const u8, value: []const u8, options: CookieOptions) anyerror!void,
 
     wsUpgrade: *const fn (userdata: ?*anyopaque, data: ?[]const u8) anyerror!void,
     wsSend: *const fn (userdata: ?*anyopaque, message: WebSocketMessage) anyerror!void,
@@ -110,8 +110,8 @@ pub fn resWriter(self: Transport) ?*std.Io.Writer {
 pub fn resWrite(self: Transport, data: []const u8) anyerror!void {
     return self.vtable.resWrite(self.userdata, data);
 }
-pub fn resSetCookie(self: Transport, name: []const u8, value: []const u8, opts: CookieOptions) anyerror!void {
-    return self.vtable.resSetCookie(self.userdata, name, value, opts);
+pub fn resSetCookie(self: Transport, name: []const u8, value: []const u8, options: CookieOptions) anyerror!void {
+    return self.vtable.resSetCookie(self.userdata, name, value, options);
 }
 
 pub fn wsUpgrade(self: Transport, data: ?[]const u8) anyerror!void {

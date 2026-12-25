@@ -77,9 +77,9 @@ pub fn text(self: *const Request) ?[]const u8 {
     return self.transport.reqText();
 }
 
-pub fn json(self: *const Request, comptime T: type, opts: std.json.ParseOptions) !?T {
+pub fn json(self: *const Request, comptime T: type, options: std.json.ParseOptions) !?T {
     const raw = self.text() orelse return null;
-    const parsed = std.json.parseFromSlice(T, self.arena, raw, opts) catch return null;
+    const parsed = std.json.parseFromSlice(T, self.arena, raw, options) catch return null;
     return parsed.value;
 }
 
@@ -181,21 +181,21 @@ pub const Init = struct {
     transport: Transport = .{},
 };
 
-pub fn init(opts: Init) Request {
+pub fn init(options: Init) Request {
     return .{
-        .url = opts.url,
-        .method = opts.method,
-        .method_name = opts.method_name,
-        .pathname = opts.pathname,
-        .referrer = opts.referrer,
-        .search = opts.search,
-        .version = opts.version,
-        .arena = opts.arena,
-        .transport = opts.transport,
-        .headers = .{ .transport = opts.transport },
-        .cookies = .{ .header_value = opts.cookie_header },
-        .query = .{ .transport = opts.transport },
-        .params = .{ .transport = opts.transport },
+        .url = options.url,
+        .method = options.method,
+        .method_name = options.method_name,
+        .pathname = options.pathname,
+        .referrer = options.referrer,
+        .search = options.search,
+        .version = options.version,
+        .arena = options.arena,
+        .transport = options.transport,
+        .headers = .{ .transport = options.transport },
+        .cookies = .{ .header_value = options.cookie_header },
+        .query = .{ .transport = options.transport },
+        .params = .{ .transport = options.transport },
     };
 }
 

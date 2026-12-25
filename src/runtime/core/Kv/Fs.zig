@@ -34,12 +34,12 @@ fn get(userdata: ?*anyopaque, ns: []const u8, allocator: std.mem.Allocator, key:
     return value;
 }
 
-fn put(userdata: ?*anyopaque, ns: []const u8, key: []const u8, value: []const u8, opts: Kv.PutOptions) !void {
+fn put(userdata: ?*anyopaque, ns: []const u8, key: []const u8, value: []const u8, options: Kv.PutOptions) !void {
     const f: *Fs = @ptrCast(@alignCast(userdata));
     var buf: [1024]u8 = undefined;
     const path = keyPath(f.subdir, ns, key, &buf) orelse return error.KeyTooLong;
 
-    const expires_at: u64 = if (opts.ttl) |ttl| @intCast(@max(0, f.nowSeconds() + ttl.toSeconds())) else 0;
+    const expires_at: u64 = if (options.ttl) |ttl| @intCast(@max(0, f.nowSeconds() + ttl.toSeconds())) else 0;
     var line_buf: [Kv.Meta.max_len]u8 = undefined;
     const line = Kv.Meta.line(&line_buf, Kv.Meta.Expiry{ .expires_at = expires_at });
 

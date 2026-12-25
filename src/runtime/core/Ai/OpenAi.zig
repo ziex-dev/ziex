@@ -62,15 +62,15 @@ fn chat(p: *const OpenAi, arena: std.mem.Allocator, options: Ai.Text.Options) Ai
     };
 }
 
-fn text(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Text.Options) Ai.Error!Ai.Text {
+fn text(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Ai.Text.Options) Ai.Error!Ai.Text {
     const p: *OpenAi = @ptrCast(@alignCast(userdata));
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
     const url = try api.endpoint(arena, p.base_url, "/chat/completions");
-    const body = try api.post(p.io, gpa, url, try p.headers(arena, options.api_key), try p.chat(arena, options));
-    defer gpa.free(body);
+    const body = try api.post(p.io, allocator, url, try p.headers(arena, options.api_key), try p.chat(arena, options));
+    defer allocator.free(body);
 
     const Completion = struct {
         choices: []const struct {
@@ -84,15 +84,15 @@ fn text(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Text.Options)
     const choice = res.choices[0];
 
     return .{
-        .text = try gpa.dupe(u8, choice.message.content orelse ""),
+        .text = try allocator.dupe(u8, choice.message.content orelse ""),
         .finish = finish(choice.finish_reason),
         .usage = usage(res.usage),
     };
 }
 
-fn stream(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Text.Options) Ai.Error!*Ai.Stream {
+fn stream(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Ai.Text.Options) Ai.Error!*Ai.Stream {
     const p: *OpenAi = @ptrCast(@alignCast(userdata));
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
@@ -101,7 +101,7 @@ fn stream(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Text.Option
     request.stream_options = .{};
 
     const url = try api.endpoint(arena, p.base_url, "/chat/completions");
-    return Ai.Stream.open(p.io, gpa, url, try p.headers(arena, options.api_key), request, &parseChunk);
+    return Ai.Stream.open(p.io, allocator, url, try p.headers(arena, options.api_key), request, &parseChunk);
 }
 
 fn parseChunk(s: *Ai.Stream, arena: std.mem.Allocator, data: []const u8) Ai.Error!?Ai.Stream.Event {
@@ -135,15 +135,15 @@ fn usage(u: ?TokenUsage) Ai.Usage {
     return .{ .input_tokens = t.prompt_tokens, .output_tokens = t.completion_tokens };
 }
 
-fn image(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Image.Options) Ai.Error!Ai.Image {
+fn image(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Ai.Image.Options) Ai.Error!Ai.Image {
     const p: *OpenAi = @ptrCast(@alignCast(userdata));
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
     const url = try api.endpoint(arena, p.base_url, "/images/generations");
-    const body = try api.post(p.io, gpa, url, try p.headers(arena, options.api_key), try p.generation(options, false));
-    defer gpa.free(body);
+    const body = try api.post(p.io, allocator, url, try p.headers(arena, options.api_key), try p.generation(options, false));
+    defer allocator.free(body);
 
     // Newer models return base64; older ones a URL by default.
     const Reply = struct {
@@ -155,23 +155,23 @@ fn image(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Image.Option
     const item = res.data[0];
 
     const bytes = if (item.b64_json) |encoded|
-        try (Ai.Image.Chunk{ .base64 = encoded }).decode(gpa)
+        try (Ai.Image.Chunk{ .base64 = encoded }).decode(allocator)
     else if (item.url) |link|
-        try api.get(p.io, gpa, link)
+        try api.get(p.io, allocator, link)
     else
         return error.InvalidResponse;
 
     return .{ .bytes = bytes, .media_type = media_types.get(res.output_format orelse "png") orelse "image/png" };
 }
 
-fn streamImage(userdata: ?*anyopaque, gpa: std.mem.Allocator, options: Ai.Image.Options) Ai.Error!*Ai.Stream {
+fn streamImage(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Ai.Image.Options) Ai.Error!*Ai.Stream {
     const p: *OpenAi = @ptrCast(@alignCast(userdata));
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
     const url = try api.endpoint(arena, p.base_url, "/images/generations");
-    return Ai.Stream.open(p.io, gpa, url, try p.headers(arena, options.api_key), try p.generation(options, true), &parseImageEvent);
+    return Ai.Stream.open(p.io, allocator, url, try p.headers(arena, options.api_key), try p.generation(options, true), &parseImageEvent);
 }
 
 const Generation = struct {

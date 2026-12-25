@@ -18,8 +18,8 @@ fn get(_: ?*anyopaque, ns: []const u8, allocator: std.mem.Allocator, key: []cons
     return try allocator.dupe(u8, ptr[0..@intCast(n)]);
 }
 
-fn put(_: ?*anyopaque, ns: []const u8, key: []const u8, value: []const u8, opts: Kv.PutOptions) !void {
-    const ttl: u32 = if (opts.ttl) |d| ttlSeconds(d) else 0;
+fn put(_: ?*anyopaque, ns: []const u8, key: []const u8, value: []const u8, options: Kv.PutOptions) !void {
+    const ttl: u32 = if (options.ttl) |d| ttlSeconds(d) else 0;
     if (write(.kv_put, .{ ns, key, value, ttl }) < 0) return error.PutFailed;
 }
 

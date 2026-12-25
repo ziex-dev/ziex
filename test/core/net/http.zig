@@ -115,7 +115,7 @@ fn forEachBackend(comptime case: *const fn (*Client, []const u8) anyerror!void) 
 }
 
 fn runCase(backend: Backend, comptime case: *const fn (*Client, []const u8) anyerror!void) !void {
-    var harness = try Harness.start(backend, io, gpa, .{});
+    var harness = try Harness.start(backend, gpa, io, .{});
     defer harness.stop();
 
     var base_buf: [32]u8 = undefined;
@@ -392,7 +392,7 @@ test "fetchThen > errors reach the callback" {
 // --- Context helpers --- //
 
 test "ctx > fetch uses the request arena" {
-    var harness = try Harness.start(.default, io, gpa, .{});
+    var harness = try Harness.start(.default, gpa, io, .{});
     defer harness.stop();
 
     var arena_state = std.heap.ArenaAllocator.init(gpa);

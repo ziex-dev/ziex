@@ -486,7 +486,13 @@ pub fn mapStruct(comptime T: type, src: anytype) T {
             }
         }
     }
-    if (comptime T == httpz.Config) out.address = mapServerAddress(src);
+    if (comptime T == httpz.Config) {
+        out.address = mapServerAddress(src);
+        // Named differently in httpz.
+        out.workers.max_conn = src.workers.max_connections;
+        out.workers.min_conn = src.workers.min_connections;
+        out.websocket.compression_write_treshold = src.websocket.compression_write_threshold;
+    }
     return out;
 }
 

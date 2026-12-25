@@ -188,9 +188,9 @@ pub fn handle(auth: Auth, ctx: anytype) !void {
     const login = auth.options.login_path;
     const account_page = auth.options.account_path orelse auth.options.home;
     switch (endpoint) {
-        .start => redirect(ctx, auth.startOAuth(arena, provider, q.get("next")) catch |err|
+        .start => redirect(ctx, auth.startOauth(arena, provider, q.get("next")) catch |err|
             return redirect(ctx, try auth.failure(arena, login, err))),
-        .callback => redirect(ctx, auth.finishOAuth(arena, provider, .{
+        .callback => redirect(ctx, auth.finishOauth(arena, provider, .{
             .state = q.get("state"),
             .code = q.get("code"),
             .@"error" = q.get("error"),
@@ -328,7 +328,7 @@ pub fn availableProviders(auth: Auth, arena: std.mem.Allocator) ![]const Oauth.P
 }
 
 // The provider URL to send the browser to.
-pub fn startOAuth(auth: Auth, arena: std.mem.Allocator, provider_id: []const u8, next: ?[]const u8) ![]const u8 {
+pub fn startOauth(auth: Auth, arena: std.mem.Allocator, provider_id: []const u8, next: ?[]const u8) ![]const u8 {
     const p, const cfg = try auth.resolve(arena, provider_id);
     const flow: Oauth.Flow = .init(auth.io, p.id, auth.safeNext(next));
     auth.setCookie(state_cookie, try flow.encode(arena));
@@ -336,7 +336,7 @@ pub fn startOAuth(auth: Auth, arena: std.mem.Allocator, provider_id: []const u8,
 }
 
 // Signs in from the provider's callback and returns the path to land on.
-pub fn finishOAuth(auth: Auth, arena: std.mem.Allocator, provider_id: []const u8, callback: Oauth.Callback) ![]const u8 {
+pub fn finishOauth(auth: Auth, arena: std.mem.Allocator, provider_id: []const u8, callback: Oauth.Callback) ![]const u8 {
     const saved = auth.takeCookie(state_cookie);
     const p, const cfg = try auth.resolve(arena, provider_id);
     // Checked before `error` is believed, so a forged callback can't even end an attempt.

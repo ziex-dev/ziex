@@ -314,7 +314,7 @@ test "event > no header renders page" {
                 .method = .POST,
                 .path = "/events",
                 .headers = &.{.{ .name = "Content-Type", .value = "application/json" }},
-                .body = try eventBody(arena, "ignored", &.{}),
+                .payload = try eventBody(arena, "ignored", &.{}),
             });
             try expectEqual(@as(u16, 200), post.status);
             try expect(std.mem.find(u8, post.body, "<button") != null);
@@ -373,7 +373,7 @@ test "action > native urlencoded" {
                 .method = .POST,
                 .path = "/actions",
                 .headers = &.{.{ .name = "Content-Type", .value = "application/x-www-form-urlencoded" }},
-                .body = body,
+                .payload = body,
             });
             try expectEqual(@as(u16, 200), res.status);
             try expect(std.mem.find(u8, res.body, "<form") != null);
@@ -558,8 +558,8 @@ fn forEachBackend(comptime body: *const fn (*Harness, Allocator) anyerror!void) 
 }
 
 fn runOn(backend: Backend, comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
-    var harness = try Harness.start(backend, io, allocator, .{
-        .workers = .{ .count = 1, .min_conn = 1, .max_conn = 2 },
+    var harness = try Harness.start(backend, allocator, io, .{
+        .workers = .{ .count = 1, .min_connections = 1, .max_connections = 2 },
         .thread_pool = .{ .count = 1 },
     });
     defer harness.stop();
@@ -624,7 +624,7 @@ fn postWith(h: *Harness, arena: Allocator, path: []const u8, handler_id: []const
         .method = .POST,
         .path = path,
         .headers = try std.mem.concat(arena, Header, &.{ own, headers }),
-        .body = body,
+        .payload = body,
     });
 }
 
@@ -646,7 +646,7 @@ fn postMultipart(h: *Harness, arena: Allocator, path: []const u8, action_header:
         .method = .POST,
         .path = path,
         .headers = headers.items,
-        .body = aw.written(),
+        .payload = aw.written(),
     });
 }
 

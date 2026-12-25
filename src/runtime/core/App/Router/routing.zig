@@ -78,11 +78,11 @@ fn Base(comptime kind: Kind) type {
         /// Request-scoped page metadata shared with layouts (title, description, etc.).
         data: RequestStore = .{},
 
-        pub fn init(request: Request, response: Response, alloc: std.mem.Allocator, io: std.Io) Self {
+        pub fn init(request: Request, response: Response, allocator: std.mem.Allocator, io: std.Io) Self {
             return .{
                 .request = request,
                 .response = response,
-                .allocator = alloc,
+                .allocator = allocator,
                 .arena = request.arena,
                 .io = io,
                 .trace = traceOf(request, io),
@@ -168,24 +168,24 @@ pub const Route = struct {
     // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
     trace: Telemetry.Trace = .none,
 
-    pub fn init(request: Request, response: Response, alloc: std.mem.Allocator, io: std.Io) Self {
+    pub fn init(request: Request, response: Response, allocator: std.mem.Allocator, io: std.Io) Self {
         return .{
             .request = request,
             .response = response,
             .socket = .{},
-            .allocator = alloc,
+            .allocator = allocator,
             .arena = request.arena,
             .io = io,
             .trace = traceOf(request, io),
         };
     }
 
-    pub fn initWithSocket(request: Request, response: Response, socket: websocket.Socket, alloc: std.mem.Allocator, io: std.Io) Self {
+    pub fn initWithSocket(request: Request, response: Response, socket: websocket.Socket, allocator: std.mem.Allocator, io: std.Io) Self {
         return .{
             .request = request,
             .response = response,
             .socket = socket,
-            .allocator = alloc,
+            .allocator = allocator,
             .arena = request.arena,
             .io = io,
             .trace = traceOf(request, io),

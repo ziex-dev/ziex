@@ -32,14 +32,14 @@ pub const Options = struct {
 };
 
 /// Accept `{}` / `.{ .reset = .on_success }` / `.{ .on_settle = f }` without a fixed type.
-pub fn normalizeOptions(opts: anytype) Options {
+pub fn normalizeOptions(options: anytype) Options {
     var out: Options = .{};
-    const Opts = @TypeOf(opts);
+    const Opts = @TypeOf(options);
     if (comptime @hasField(Opts, "on_settle")) {
-        out.on_settle = opts.on_settle;
+        out.on_settle = options.on_settle;
     }
     if (comptime @hasField(Opts, "reset")) {
-        out.reset = opts.reset;
+        out.reset = options.reset;
     }
     return out;
 }

@@ -13,18 +13,18 @@ const Map = std.process.Environ.Map;
 
 map: Map,
 
-pub fn init(gpa: std.mem.Allocator) Env {
-    return .{ .map = .init(gpa) };
+pub fn init(allocator: std.mem.Allocator) Env {
+    return .{ .map = .init(allocator) };
 }
 
-pub fn fromEnviron(gpa: std.mem.Allocator, environ: std.process.Environ) !Env {
-    if (zx.platform.os == .freestanding) return .init(gpa);
-    return .{ .map = try environ.createMap(gpa) };
+pub fn fromEnviron(allocator: std.mem.Allocator, environ: std.process.Environ) !Env {
+    if (zx.platform.os == .freestanding) return .init(allocator);
+    return .{ .map = try environ.createMap(allocator) };
 }
 
 /// The JS host's string bindings, as NUL-terminated `KEY=value` entries.
-pub fn fromHost(gpa: std.mem.Allocator) !Env {
-    var e: Env = .init(gpa);
+pub fn fromHost(allocator: std.mem.Allocator) !Env {
+    var e: Env = .init(allocator);
     errdefer e.deinit();
     var out: [*]u8 = undefined;
     const n = host.call(.env_vars, .{&out});
@@ -57,28 +57,28 @@ pub const LoadOptions = struct {
 
 // Merges, highest priority first: `.env.{mode}.local`, `.env.local`, `.env.{mode}`, `.env`.
 // Variables already in the map always win; `.env.local` is skipped in `test` mode.
-pub fn load(e: *Env, io: std.Io, opts: LoadOptions) !void {
-    const gpa = e.map.allocator;
-    const dir = opts.dir orelse std.Io.Dir.cwd();
-    const is_test = if (opts.mode) |m| std.mem.eql(u8, m, "test") else false;
+pub fn load(e: *Env, io: std.Io, options: LoadOptions) !void {
+    const allocator = e.map.allocator;
+    const dir = options.dir orelse std.Io.Dir.cwd();
+    const is_test = if (options.mode) |m| std.mem.eql(u8, m, "test") else false;
 
     var bufs: [2][128]u8 = undefined;
     const names = [_]?[]const u8{
         ".env",
-        if (opts.mode) |m| try std.mem.print(&bufs[0], ".env.{s}", .{m}) else null,
+        if (options.mode) |m| try std.mem.print(&bufs[0], ".env.{s}", .{m}) else null,
         if (is_test) null else ".env.local",
-        if (opts.mode) |m| try std.mem.print(&bufs[1], ".env.{s}.local", .{m}) else null,
+        if (options.mode) |m| try std.mem.print(&bufs[1], ".env.{s}.local", .{m}) else null,
     };
 
-    var files: Map = .init(gpa);
+    var files: Map = .init(allocator);
     defer files.deinit();
     for (names) |maybe_name| {
         const name = maybe_name orelse continue;
-        const src = dir.readFileAlloc(io, name, gpa, .limited(opts.max_size)) catch |err| switch (err) {
+        const src = dir.readFileAlloc(io, name, allocator, .limited(options.max_size)) catch |err| switch (err) {
             error.FileNotFound => continue,
             else => return err,
         };
-        defer gpa.free(src);
+        defer allocator.free(src);
         try dotenv.parse(&files, src, &e.map);
     }
 

@@ -40,8 +40,8 @@ pub fn encode(w: *std.Io.Writer, value: anytype) Error!void {
     }
 }
 
-// Pointers in the result are allocated with `gpa`.
-pub fn decode(comptime T: type, r: *std.Io.Reader, gpa: std.mem.Allocator) DecodeError!T {
+// Pointers in the result are allocated with `allocator`.
+pub fn decode(comptime T: type, r: *std.Io.Reader, allocator: std.mem.Allocator) DecodeError!T {
     if (comptime isPlain(T)) {
         var value: T = undefined;
         try r.readSliceAll(std.mem.asBytes(&value));
@@ -50,23 +50,23 @@ pub fn decode(comptime T: type, r: *std.Io.Reader, gpa: std.mem.Allocator) Decod
     switch (@typeInfo(T)) {
         .pointer => |p| switch (p.size) {
             .one => {
-                const ptr = try gpa.create(p.child);
-                errdefer gpa.destroy(ptr);
-                ptr.* = try decode(p.child, r, gpa);
+                const ptr = try allocator.create(p.child);
+                errdefer allocator.destroy(ptr);
+                ptr.* = try decode(p.child, r, allocator);
                 return ptr;
             },
             .slice => {
                 var len: u32 = undefined;
                 try r.readSliceAll(std.mem.asBytes(&len));
                 const items = if (p.sentinel()) |s|
-                    try gpa.allocSentinel(p.child, len, s)
+                    try allocator.allocSentinel(p.child, len, s)
                 else
-                    try gpa.alloc(p.child, len);
-                errdefer gpa.free(items);
+                    try allocator.alloc(p.child, len);
+                errdefer allocator.free(items);
                 if (comptime isPlain(p.child)) {
                     try r.readSliceAll(std.mem.sliceAsBytes(items));
                 } else for (items) |*item| {
-                    item.* = try decode(p.child, r, gpa);
+                    item.* = try decode(p.child, r, allocator);
                 }
                 return items;
             },
@@ -74,25 +74,25 @@ pub fn decode(comptime T: type, r: *std.Io.Reader, gpa: std.mem.Allocator) Decod
         },
         .array => |a| {
             var value: T = undefined;
-            for (&value) |*item| item.* = try decode(a.child, r, gpa);
+            for (&value) |*item| item.* = try decode(a.child, r, allocator);
             return value;
         },
         .optional => |o| return switch (try r.takeByte()) {
             0 => null,
-            1 => try decode(o.child, r, gpa),
+            1 => try decode(o.child, r, allocator),
             else => error.InvalidData,
         },
         .@"struct" => |s| {
             var value: T = undefined;
             inline for (s.field_names, s.field_types, s.field_attrs) |name, FT, attr| {
-                if (!attr.@"comptime") @field(value, name) = try decode(FT, r, gpa);
+                if (!attr.@"comptime") @field(value, name) = try decode(FT, r, allocator);
             }
             return value;
         },
         .@"union" => |u| {
-            const tag = try decode(u.tag_type.?, r, gpa);
+            const tag = try decode(u.tag_type.?, r, allocator);
             switch (tag) {
-                inline else => |t| return @unionInit(T, @tagName(t), try decode(@FieldType(T, @tagName(t)), r, gpa)),
+                inline else => |t| return @unionInit(T, @tagName(t), try decode(@FieldType(T, @tagName(t)), r, allocator)),
             }
         },
         else => @compileError("worker: cannot receive " ++ @typeName(T)),

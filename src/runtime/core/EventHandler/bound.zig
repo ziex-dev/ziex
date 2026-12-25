@@ -53,15 +53,15 @@ pub fn Rest(comptime F: type, comptime start: usize) type {
     return @Tuple(&types);
 }
 
-/// `args` as `R`, in `alloc`; a compile error when they don't fit the handler.
-pub fn pack(alloc: Allocator, comptime R: type, comptime Handler_: type, args: anytype) *const R {
+/// `args` as `R`, in `allocator`; a compile error when they don't fit the handler.
+pub fn pack(allocator: Allocator, comptime R: type, comptime Handler_: type, args: anytype) *const R {
     const n = @typeInfo(R).@"struct".field_types.len;
     const given = @typeInfo(@TypeOf(args)).@"struct".field_types.len;
     if (given != n) @compileError(std.fmt.comptimePrint(
         "`{s}` takes {d} bound arg(s) after the event, got {d}",
         .{ @typeName(Handler_), n, given },
     ));
-    const r = alloc.create(R) catch @panic("OOM");
+    const r = allocator.create(R) catch @panic("OOM");
     inline for (@typeInfo(R).@"struct".field_types, 0..) |A, i| {
         // A state is bound as itself; the handler's param makes it a setter.
         r[i] = if (comptime SetterValue(A) != null and @TypeOf(args[i]) != A) .{ .state = args[i] } else args[i];
@@ -70,7 +70,7 @@ pub fn pack(alloc: Allocator, comptime R: type, comptime Handler_: type, args: a
 }
 
 /// Client side: what to send for each slot of `rest`, and where to apply replies.
-pub fn collect(alloc: Allocator, comptime R: type, rest: *const R) []const EventHandler.Bound {
+pub fn collect(allocator: Allocator, comptime R: type, rest: *const R) []const EventHandler.Bound {
     if (zx.platform.role != .client) return &.{};
     const types = @typeInfo(R).@"struct".field_types;
     const n = comptime blk: {
@@ -78,7 +78,7 @@ pub fn collect(alloc: Allocator, comptime R: type, rest: *const R) []const Event
         for (types) |A| sum += width(A);
         break :blk sum;
     };
-    const out = alloc.alloc(EventHandler.Bound, n) catch @panic("OOM");
+    const out = allocator.alloc(EventHandler.Bound, n) catch @panic("OOM");
     var k: usize = 0;
     inline for (types, 0..) |A, i| {
         if (comptime StateValue(A) != null) {
