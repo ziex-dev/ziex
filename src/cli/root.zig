@@ -114,7 +114,7 @@ pub const build: Command = .{
         flags.install_prefix,
         Argument.init(.target, []const u8, .{
             .default_value = "",
-            .help = "Zig target triple to build for (e.g. wasm32-wasi, x86_64-linux-musl)",
+            .help = "Zig target triple to build for (e.g. wasm32-freestanding, x86_64-linux-musl)",
         }),
         flags.release("", "Release mode passed to zig build as --release=<mode> (fast, safe, small). Default: debug, or small with --static"),
         Argument.init(.prerender, bool, .{

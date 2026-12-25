@@ -9,7 +9,7 @@ import { defineConfig, devices } from '@playwright/test';
 // dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 /**
- * `E2E_RUNTIME=edge` serves the site through workerd (`wrangler dev`, wasm32-wasi)
+ * `E2E_RUNTIME=edge` serves the site through workerd (`wrangler dev`, wasm32-freestanding)
  * instead of the native dev server, so the same suite covers the edge runtime.
  */
 const edge = process.env.E2E_RUNTIME === 'edge' && !process.env.TEMPLATE_TESTS && !process.env.CSR_BENCH;

@@ -1,8 +1,6 @@
-import { type WasmAllocRef, textDecoder, textEncoder, writeBytesOut, writeJsonOut } from "../wasm/mem";
-import type { Handlers } from "./host";
+import { type WasmAllocRef, guestIO, textEncoder } from "./mem";
+import { type Handlers, missing, settle } from "./host";
 
-/** No such binding or method on `env`. */
-const missing = -2;
 /** `secret_get`: the secret is null. */
 const notFound = -1;
 
@@ -16,49 +14,50 @@ export function createEnvHandlers(
     getMemory: () => WebAssembly.Memory,
     allocRef: WasmAllocRef,
 ): Handlers {
-    const readStr = (ptr: number, len: number): string =>
-        len === 0 ? "" : textDecoder.decode(new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0));
-
-    const write = (out: number, value: unknown): number => writeJsonOut(getMemory, allocRef, out, value ?? null);
-    const fail = (name: string, method: string, err: unknown): number => {
+    const { readString, writeOut } = guestIO(getMemory, allocRef);
+    const binding = (name: string) => (getEnv() as Record<string, any> | undefined)?.[name];
+    const writeText = (out: number, text: string) => writeOut(out, textEncoder.encode(text));
+    const failed = (name: string, method: string) => (err: unknown): number => {
         console.error(`zx: env.${name}.${method} failed:`, err);
         return -1;
     };
 
-    const secret = (out: number, value: unknown): number =>
-        value == null ? notFound : writeBytesOut(getMemory, allocRef, out, textEncoder.encode(String(value)));
-
     return {
+        /** Host op `env_vars`: string bindings as NUL-terminated `KEY=value` entries. */
+        env_vars: (out) => writeText(out, environOf(getEnv()).map((e) => e + "\0").join("")),
         /** Host op `secret_get`: `await env[binding].get()` (a Secrets Store binding), as raw bytes. */
         secret_get: (name_ptr, name_len, out) => {
-            const name = readStr(name_ptr, name_len);
-            const target = (getEnv() as Record<string, any> | undefined)?.[name];
+            const name = readString(name_ptr, name_len);
+            const target = binding(name);
             if (typeof target?.get !== "function") return missing;
-            try {
-                const result = target.get();
-                if (typeof result?.then !== "function") return secret(out, result);
-                return Promise.resolve(result).then((value) => secret(out, value), (err) => fail(name, "get", err));
-            } catch (err) {
-                return fail(name, "get", err);
-            }
+            return settle<unknown>(
+                () => target.get(),
+                (value) => (value == null ? notFound : writeText(out, String(value))),
+                failed(name, "get"),
+            );
         },
         env_call: (name_ptr, name_len, method_ptr, method_len, args_ptr, args_len, out) => {
-            const name = readStr(name_ptr, name_len);
-            const method = readStr(method_ptr, method_len);
-            const target = (getEnv() as Record<string, any> | undefined)?.[name];
-            const fn = target?.[method];
-            if (typeof fn !== "function") return missing;
-
-            try {
-                const args = args_len > 0 ? JSON.parse(readStr(args_ptr, args_len)) : [];
-                // Call through `target`: on RPC stubs `fn.apply` is itself a remote method.
-                const result = target[method](...(Array.isArray(args) ? args : [args]));
-                // RPC bindings return thenables, not native promises.
-                if (typeof result?.then !== "function") return write(out, result);
-                return Promise.resolve(result).then((value) => write(out, value), (err) => fail(name, method, err));
-            } catch (err) {
-                return fail(name, method, err);
-            }
+            const name = readString(name_ptr, name_len);
+            const method = readString(method_ptr, method_len);
+            const target = binding(name);
+            if (typeof target?.[method] !== "function") return missing;
+            return settle<unknown>(
+                () => {
+                    const args = args_len > 0 ? JSON.parse(readString(args_ptr, args_len)) : [];
+                    // Call through `target`: on RPC stubs `fn.apply` is itself a remote method.
+                    return target[method](...(Array.isArray(args) ? args : [args]));
+                },
+                (value) => writeText(out, JSON.stringify(value ?? null)),
+                failed(name, method),
+            );
         },
     };
+}
+
+// String-valued bindings (vars and secrets) as `KEY=value`; KV, D1 and other objects are skipped.
+function environOf(env: unknown): string[] {
+    if (!env || typeof env !== "object") return [];
+    return Object.entries(env)
+        .filter((entry): entry is [string, string] => typeof entry[1] === "string")
+        .map(([key, value]) => `${key}=${value}`);
 }

@@ -1,5 +1,4 @@
 import { Ziex, type StickyKey } from "../../app";
-import { defaultKV } from "../../runtime/instance";
 import type { StickyNamespace } from "../../runtime";
 import { createStatefulFetch, type SocketOptions } from "./stateful";
 
@@ -33,10 +32,7 @@ export type StatefulOptions<Env> = {
 export function stateful<Env>(app: Ziex<Env>, options: StatefulOptions<Env>) {
     const host = app.stickyHost(options.binding);
     return createStatefulFetch(host.module, {
-        kv: (env) => host.kv(env as Env) ?? defaultKV(),
-        db: (env) => host.db(env as Env),
-        email: (env) => host.email(env as Env),
-        bucket: (env) => host.bucket(env as Env),
+        bindings: (env) => host.bindings(env as Env),
         imports: host.imports,
         binding: options.binding as string,
         hibernate: options.hibernate,

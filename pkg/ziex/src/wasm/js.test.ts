@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { memoryIO } from "./mem.ts";
+import { memoryIO } from "../runtime/mem.ts";
 import { R, rawReader, ref } from "./js.ts";
 
 // Layout mirrors `Raw` (16 bytes) and `Field` (24 bytes) in js.zig.

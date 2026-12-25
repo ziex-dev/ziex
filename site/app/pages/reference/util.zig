@@ -454,19 +454,18 @@ pub fn extractZigReturnContent(allocator: zx.Allocator, content: []const u8) []c
 
 const zx = @import("zx");
 const std = @import("std");
-const builtin = @import("builtin");
 const highlight = @import("highlight.zig");
 
 pub const Token = @import("lang").Highlight.Token;
 
-// Empty on freestanding, which has no `lang`.
+// Empty in the browser, which has no `lang`.
 pub fn highlightTokens(allocator: std.mem.Allocator, source: []const u8) ![]Token {
-    if (builtin.os.tag == .freestanding) return &.{};
+    if (zx.platform.isClient()) return &.{};
     return highlight.tokens(allocator, source);
 }
 
 pub fn highlightZx(allocator: std.mem.Allocator, source: []const u8) ![]u8 {
-    if (builtin.os.tag == .freestanding) return allocator.dupe(u8, source);
+    if (zx.platform.isClient()) return allocator.dupe(u8, source);
     return highlight.html(allocator, source);
 }
 

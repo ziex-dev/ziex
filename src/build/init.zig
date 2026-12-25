@@ -1,11 +1,13 @@
 const std = @import("std");
 const html_util = @import("../util/html.zig");
 const build_zig = @import("../../build.zig");
+const wasm_libc = build_zig.wasm_libc;
 const CliConstant = @import("../cli/shared/constant.zig");
 const WorkerName = @import("../runtime/core/Worker/name.zig");
 const static_tool = @import("static.zig");
 pub const Options = @import("init/Options.zig");
 pub const Config = @import("init/Config.zig");
+const Role = @import("app_opts.zig").Role;
 
 const LazyPath = std.Build.LazyPath;
 const AddElementOptions = @import("../Build.zig").AddElementOptions;
@@ -17,18 +19,23 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const zig_path = options.cli.zig_path orelse b.graph.zig_exe;
 
     const transport = if (options.app) |app| app.server.transport else .auto;
-    const is_wasi = if (target) |t| t.result.os.tag == .wasi else false;
+    const is_wasm = isWasmTarget(target);
+    // The app runs on the ziex JS host.
+    const on_bindings = is_wasm and target.?.result.os.tag == .freestanding;
     switch (transport) {
-        .std => if (is_wasi) std.debug.panic("ziex: server transport .{t} needs a native target; use .bindings or .stdio for wasm32-wasi", .{transport}),
-        .bindings, .stdio => if (!is_wasi) std.debug.panic("ziex: server transport .{t} needs a wasm32-wasi target", .{transport}),
-        .auto => {},
+        .std => if (is_wasm) std.debug.panic("ziex: server transport .{t} needs a native target", .{transport}),
+        .bindings => if (!on_bindings) std.debug.panic("ziex: server transport .{t} needs a wasm32-freestanding target", .{transport}),
+        .stdio => if (!is_wasm or on_bindings) std.debug.panic("ziex: server transport .{t} needs a wasm32-wasi target", .{transport}),
+        .auto => if (is_wasm and !on_bindings)
+            @panic("ziex: Cloudflare, Vercel and other edge builds now target wasm32-freestanding. For a WASI runtime, set `.app.server.transport = .stdio`"),
     }
 
     const zx_dep = b.dependencyFromBuildZig(build_zig, .{
         .optimize = optimize,
         .target = target,
 
-        .@"feature-sqlite" = if (options.app != null and options.app.?.features.sqlite != null) true else null,
+        // Edge databases are host bindings; without a libc, SQLite's C can't even be linked.
+        .@"feature-sqlite" = if (options.app != null and options.app.?.features.sqlite != null and !on_bindings) true else null,
         .@"feature-postgres" = if (options.app != null and options.app.?.features.postgres != null) true else null,
         .@"feature-mysql" = if (options.app != null and options.app.?.features.mysql != null) true else null,
 
@@ -136,14 +143,14 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
     // An edge build with `--prerender` gets its prerendered routes from the
     // static dir, so the worker never runs them and needn't contain them.
-    const is_edge = if (exe.root_module.resolved_target) |t| t.result.os.tag == .wasi else false;
     const app_opts = addAppOpts(b, .{
         .base_path = opts.base_path,
         .server_port = config.port,
         .server_address = config.address,
         .cli_command = cli_command,
         .features = opts.features,
-        .omit_prerendered = is_edge and config.prerender and config.command == null,
+        .omit_prerendered = isWasmTarget(target) and config.prerender and config.command == null,
+        .role = .server,
         .server_wasi_stdio = transport == .stdio,
     });
     zx_module.addOptions("app_opts", app_opts);
@@ -326,11 +333,10 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     zx_module.addImport("app", app_module);
     exe.root_module.addImport("app", app_module);
     exe.root_module.addImport("zx", zx_module);
-    if (exe.root_module.resolved_target) |t| {
-        if (t.result.os.tag == .wasi) {
-            exportEdge(b, exe);
-        }
-    }
+    if (on_bindings) exportBindings(b, exe);
+    // The client compiles the app's main.zig too, so keep its path.
+    const main_source = exe.root_module.root_source_file;
+    const server_main = if (on_bindings) bindingsRoot(b, exe) else exe.root_module;
 
     exe.step.dependOn(&transpile_cmd.step);
     if (incremental) exe.incremental = true;
@@ -349,15 +355,15 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         .build = b,
         .target = target orelse b.graph.host,
         .optimize = optimize orelse .debug,
-        .modules = try b.allocator.dupe(*std.Build.Module, &.{ exe.root_module, app_module }),
+        .modules = try b.allocator.dupe(*std.Build.Module, &.{ server_main, app_module }),
         .retarget = null,
-        .libc = null,
+        .libc = if (on_bindings) wasmLibc(zx_dep, target.?, optimize) else null,
     });
     const assets_manifest_path: LazyPath = if (build_client_wasm) blk: {
         // main.zig is not the root: the generated one sets the browser's std options,
         // and with libc linked std would export a C entry for its `pub fn main`.
         const app_main = b.createModule(.{
-            .root_source_file = exe.root_module.root_source_file,
+            .root_source_file = main_source,
             .target = wasm_target,
             .optimize = wasm_optimize,
         });
@@ -423,7 +429,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
             .optimize = wasm_optimize orelse .debug,
             .modules = try b.allocator.dupe(*std.Build.Module, &.{ app_main, wasm_meta_module, wasm_app_module }),
             .retarget = client_retarget,
-            .libc = addWasmLibc(b, zx_dep, wasm_target, wasm_optimize orelse .debug),
+            .libc = wasmLibc(zx_dep, wasm_target, wasm_optimize),
         });
         const wasm_app_opts = addAppOpts(b, .{
             .base_path = opts.base_path,
@@ -431,6 +437,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
             .server_address = config.address,
             .cli_command = cli_command,
             .features = opts.features,
+            .role = .client,
         });
         wasm_app_module.addOptions("app_opts", wasm_app_opts);
 
@@ -447,7 +454,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         const worker_assets = b.addWriteFiles();
         var worker_entries: std.ArrayList(u8) = .empty;
         if (worker_paths.len > 0) {
-            const worker_libc = addWasmLibc(b, zx_dep, wasm_target, wasm_optimize orelse .debug);
+            const worker_libc = wasmLibc(zx_dep, wasm_target, wasm_optimize);
             // Any worker can use `zx.Db.Sqlite`; it's a static library, so only those that do link it.
             const sqlite = features.sqlite != null;
             const zx_worker = zxWasmModule(b, wasm_target, wasm_optimize, sqlite);
@@ -903,37 +910,15 @@ const Retarget = struct {
     }
 };
 
-/// The libc `Platform.linkLibc` gives C code in a freestanding wasm: Zig's own libc
-/// (zigc, from the running Zig's `lib/c.zig`) built for wasm32-wasi, plus `wasm_libc.zig`
-/// for what zigc doesn't have yet. Both are pure Zig; no wasi-libc is linked.
-fn addWasmLibc(b: *std.Build, zx_dep: *std.Build.Dependency, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *std.Build.Step.Compile {
-    const zigc = b.addObject(.{
-        .name = "zigc",
-        .root_module = b.createModule(.{
-            .root_source_file = std.Build.LazyPath.zig_lib.path(b, "c.zig"),
-            .target = b.resolveTargetQuery(.{ .cpu_arch = target.result.cpu.arch, .os_tag = .wasi }),
-            .optimize = optimize,
-            // zigc only exports the functions that depend on errno (malloc) when linking libc.
-            .link_libc = true,
-        }),
-    });
-    const libc = b.addLibrary(.{
-        .name = "zx-wasm-libc",
-        .linkage = .static,
-        .root_module = b.createModule(.{
-            .root_source_file = zx_dep.path("src/build/wasm_libc.zig"),
-            .target = target,
-            .optimize = optimize,
-        }),
-    });
-    libc.root_module.addObject(zigc);
-    return libc;
+/// `pkg/wasm-libc`, the libc and libc++ `Platform.linkLibc` gives C and C++ code.
+fn wasmLibc(zx_dep: *std.Build.Dependency, target: std.Build.ResolvedTarget, optimize: ?std.lang.Optimize) *std.Build.Dependency {
+    return zx_dep.builder.dependency("wasm_libc", .{ .target = target, .optimize = optimize orelse .debug });
 }
 
-/// What the wasi edge host calls on a server wasm, besides `_start` and `memory`
+/// What the ziex JS host calls on a server wasm, besides `_start` and `memory`
 /// (see `pkg/ziex/src/runtime`). `__stack_pointer` is added under LLD: it lets the
 /// suspend gate give each suspended call its own shadow stack.
-const wasi_server_exports = [_][]const u8{ "__zx_serve", "__zx_ws_event", "__zx_cb", "__zx_alloc", "__zx_free" };
+const bindings_exports = [_][]const u8{ "__zx_serve", "__zx_ws_event", "__zx_cb", "__zx_alloc", "__zx_free" };
 
 /// Replaces the default TLS backend of the enabled database drivers. Edge databases are host
 /// bindings, so there it has no effect.
@@ -974,14 +959,46 @@ fn linkOpenSsl(module: *std.Build.Module, options: Options.AppOptions.Tls.OpenSs
     if (options.link_libcpp) module.link_libcpp = true;
 }
 
-pub fn exportEdge(b: *std.Build, exe: *std.Build.Step.Compile) void {
-    // Export only what the edge host calls, not every symbol (as rdynamic would):
+fn isWasmTarget(target: ?std.Build.ResolvedTarget) bool {
+    return if (target) |t| t.result.cpu.arch.isWasm() else false;
+}
+
+/// Puts a generated root above the app's main.zig, whose module it returns: `std.debug`
+/// and the cwd go through `zx.io.Web`, as there is no OS.
+pub fn bindingsRoot(b: *std.Build, exe: *std.Build.Step.Compile) *std.Build.Module {
+    const root = exe.root_module;
+    const app_main = b.createModule(.{
+        .root_source_file = root.root_source_file,
+        .target = root.resolved_target,
+        .optimize = root.optimize,
+    });
+    var it = root.import_table.iterator();
+    while (it.next()) |entry| app_main.addImport(entry.key_ptr.*, entry.value_ptr.*);
+    root.root_source_file = b.addWriteFiles().add("bindings_root.zig", bindings_root_source);
+    root.addImport("__zx_app_main", app_main);
+    return app_main;
+}
+
+const bindings_root_source =
+    \\const std = @import("std");
+    \\const app = @import("__zx_app_main");
+    \\
+    \\pub const main = app.main;
+    \\pub const std_options: std.Options = if (@hasDecl(app, "std_options")) app.std_options else .{};
+    \\pub const panic = if (@hasDecl(app, "panic")) app.panic else std.debug.FullPanic(std.debug.defaultPanic);
+    \\pub const std_options_cwd = @import("zx").io.Web.cwd;
+    \\pub const std_options_debug_io = @import("zx").io.Web.io();
+    \\
+;
+
+pub fn exportBindings(b: *std.Build, exe: *std.Build.Step.Compile) void {
+    // Export only what the host calls, not every symbol (as rdynamic would):
     // smaller binaries, and the linker can drop unreachable code. Names set on the
     // exe before `init` are kept; set `exe.rdynamic = true` to export everything.
     // Zig's own wasm linker (`use_lld = false`) can't export `__stack_pointer`.
     const lld = exe.use_lld != false and exe.use_llvm != false;
     exe.root_module.export_symbol_names = std.mem.concat(b.allocator, []const u8, &.{
-        &wasi_server_exports,
+        &bindings_exports,
         if (lld) &.{"__stack_pointer"} else &.{},
         exe.root_module.export_symbol_names,
     }) catch @panic("OOM");
@@ -1008,6 +1025,7 @@ const Resolved = struct {
 };
 
 const AppOptsParams = struct {
+    role: Role,
     base_path: ?[]const u8,
     server_port: ?u16,
     server_address: ?[]const u8,
@@ -1032,6 +1050,7 @@ fn buildConfig(b: *std.Build) Config {
 
 fn addAppOpts(b: *std.Build, params: AppOptsParams) *std.Build.Step.Options {
     const app_opts = b.addOptions();
+    app_opts.addOption(Role, "role", params.role);
     app_opts.addOption(?[]const u8, "app_base_path", params.base_path);
     app_opts.addOption(?u16, "server_port", params.server_port);
     app_opts.addOption(?[]const u8, "server_address", params.server_address);
@@ -1404,17 +1423,7 @@ const client_root_source =
 // Freestanding `fd_t` is `void`; with libc std uses `std.c`'s i32. Nothing from the empty libc is linked.
 fn withFdHandles(b: *std.Build, compile: *std.Build.Step.Compile) void {
     compile.root_module.link_libc = true;
-    compile.setLibCFile(b.addWriteFiles().add("libc.txt",
-        \\include_dir=/zx-no-libc
-        \\sys_include_dir=/zx-no-libc
-        \\crt_dir=/zx-no-libc
-        \\msvc_lib_dir=
-        \\kernel32_lib_dir=
-        \\gcc_dir=
-        \\darwin_sdk_dir=
-        \\haiku_dir=
-        \\
-    ));
+    compile.setLibCFile(wasm_libc.noLibc(b));
 }
 
 /// `.version` of the project's `build.zig.zon`, or "" without one.
@@ -1601,8 +1610,8 @@ pub const Build = struct {
         modules: []const *std.Build.Module,
         /// Null on the server, which uses modules as they are.
         retarget: ?*Retarget,
-        /// Null on the server, which links the target's real libc.
-        libc: ?*std.Build.Step.Compile,
+        /// `pkg/wasm-libc`, or null where the target has a real libc to link: native and WASI servers.
+        libc: ?*std.Build.Dependency,
 
         /// Add `mod` to this platform's app under `name`.
         pub fn addImport(self: Platform, name: []const u8, mod: *std.Build.Module) void {
@@ -1610,37 +1619,50 @@ pub const Build = struct {
             for (self.modules) |dst| dst.addImport(name, m);
         }
 
-        /// Make C code linked under `mod` (built for this platform's `target`) work here.
-        /// No-op on the server. Client and worker wasm are freestanding with no libc, so the
-        /// C compiles against wasi-libc headers and `mod` links ziex's small libc: allocator,
-        /// string and wide-char functions, with stdio and printf as no-ops.
-        pub fn linkLibc(self: Platform, mod: *std.Build.Module) void {
-            const libc = self.libc orelse return;
-            const b = self.build;
-            const wasi = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
-            var seen: std.AutoHashMapUnmanaged(*std.Build.Module, void) = .empty;
-            defer seen.deinit(b.allocator);
-            useWasiHeaders(b, mod, wasi, &seen);
-            mod.linkLibrary(libc);
+        /// The target to build a C or C++ dependency for before `linkLibc`. Without a real
+        /// libc that is WASI, whose settings such a package has (no threads, no exceptions).
+        pub fn libcTarget(self: Platform) std.Build.ResolvedTarget {
+            if (self.libc == null) return self.target;
+            return self.build.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
         }
 
-        fn useWasiHeaders(
-            b: *std.Build,
-            mod: *std.Build.Module,
-            wasi: std.Build.ResolvedTarget,
-            seen: *std.AutoHashMapUnmanaged(*std.Build.Module, void),
-        ) void {
-            if ((seen.getOrPut(b.allocator, mod) catch @panic("OOM")).found_existing) return;
-            for (mod.link_objects.items) |obj| switch (obj) {
-                .other_step => |step| {
-                    const root = step.root_module;
-                    if (root.root_source_file == null and (root.link_libc orelse false)) root.resolved_target = wasi;
-                    useWasiHeaders(b, root, wasi, seen);
+        /// Make C and C++ code linked under `mod` (built for `libcTarget`) work here. No-op
+        /// where there is a real libc. Client, worker and edge wasm have none, so `mod` gets
+        /// ziex's: Zig's own libc, with stdio on the host's log and no files. C++ has to be
+        /// in a static library, and has no exceptions.
+        pub fn linkLibc(self: Platform, mod: *std.Build.Module) void {
+            const libc = self.libc orelse return;
+            var seen: std.AutoHashMapUnmanaged(*std.Build.Module, void) = .empty;
+            defer seen.deinit(self.build.allocator);
+            if (self.useLibcHeaders(mod, &seen)) mod.addObjectFile(libc.artifact("c++").getEmittedBin());
+            // By path: as a step, it would have the wasm link Zig's libc too.
+            mod.addObjectFile(libc.artifact("c").getEmittedBin());
+        }
+
+        // Whether any of it is C++.
+        fn useLibcHeaders(self: Platform, mod: *std.Build.Module, seen: *std.AutoHashMapUnmanaged(*std.Build.Module, void)) bool {
+            if ((seen.getOrPut(self.build.allocator, mod) catch @panic("OOM")).found_existing) return false;
+            const include = self.libc.?.path("include");
+            var cpp = mod.link_libcpp orelse false;
+            if (cpp or (mod.link_libc orelse false)) wasm_libc.includeHeaders(self.build, include, mod);
+            // Part of this wasm, which has no libc to link.
+            if (mod.resolved_target != null) mod.resolved_target = self.target;
+            mod.link_libc = null;
+            mod.link_libcpp = null;
+            for (mod.link_objects.items) |*obj| switch (obj.*) {
+                .other_step => |step| if (step.isStaticLibrary()) {
+                    if (step.root_module.link_libcpp orelse false) cpp = true;
+                    if (!(seen.getOrPut(self.build.allocator, step.root_module) catch @panic("OOM")).found_existing)
+                        wasm_libc.useHeaders(self.build, include, step, self.target);
+                    obj.* = .{ .static_path = step.getEmittedBin() };
                 },
                 else => {},
             };
             var it = mod.import_table.iterator();
-            while (it.next()) |e| useWasiHeaders(b, e.value_ptr.*, wasi, seen);
+            while (it.next()) |e| {
+                if (self.useLibcHeaders(e.value_ptr.*, seen)) cpp = true;
+            }
+            return cpp;
         }
     };
 

@@ -76,6 +76,8 @@ pub fn build(b: *std.Build) !void {
         _ = sources.addCopyDirectory(zx_wasm_dep.path("src"), ziex_dir ++ "/src", .{ .exclude_extensions = &.{"cli.zig"} });
         for ([_][]const u8{ "build.zig", "build.zig.zon" }) |f|
             _ = sources.addCopyFile(zx_wasm_dep.path(f), b.fmt("{s}/{s}", .{ ziex_dir, f }));
+        // build.zig imports it.
+        _ = sources.addCopyDirectory(zx_wasm_dep.path("pkg/wasm-libc"), ziex_dir ++ "/pkg/wasm-libc", .{});
         // zx.wasm and the site's JS stand in for these, and `zx init` has nothing to embed.
         _ = sources.addCopyFile(b.path("app/playground/maker/cli.zig"), ziex_dir ++ "/src/cli.zig");
         _ = sources.addCopyFile(b.path("app/playground/maker/ziex_js.zig"), ziex_dir ++ "/pkg/ziex/build.zig");
@@ -247,8 +249,9 @@ pub fn build(b: *std.Build) !void {
         worker.addImport("tree_sitter", ts_mod);
         worker.addImport("tree_sitter_sql", sql_mod);
     }
-    if (target.result.os.tag != .freestanding)
-        server.addImport("lunasvg", b.dependency("lunasvg", .{ .optimize = optimize, .target = target }).module("lunasvg"));
+    const lunasvg = b.dependency("lunasvg", .{ .optimize = optimize, .target = server.libcTarget() }).module("lunasvg");
+    server.linkLibc(lunasvg);
+    server.addImport("lunasvg", lunasvg);
     if (!target.result.cpu.arch.isWasm() and server_backend == .dusty) {
         const dusty_dep = b.dependency("server_dusty", .{ .target = target, .optimize = optimize, .zio = true });
         const dusty_mod = dusty_dep.module("server_dusty");
@@ -434,7 +437,7 @@ fn addMaker(b: *std.Build, lib: std.Build.LazyPath, target: std.Build.ResolvedTa
 // Cache-busting id: hash of the sources packed into / compiled for the playground and client assets
 fn assetId(b: *std.Build, _: std.lang.Optimize) []const u8 {
     const io = b.graph.io;
-    const dirs = [_][]const u8{ "../src", "../pkg/ziex/src", "app/playground/maker", "app/pages/playground/build" };
+    const dirs = [_][]const u8{ "../src", "../pkg/ziex/src", "../pkg/wasm-libc", "app/playground/maker", "app/pages/playground/build" };
     var hasher = std.hash.Wyhash.init(0);
     for (dirs) |sub| {
         var dir = b.root.openDir(io, sub, .{ .iterate = true }) catch |err|

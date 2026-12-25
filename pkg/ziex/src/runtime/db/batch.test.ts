@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeBatchRequest, encodeBatchResponse } from "./wire";
+import { decodeBatchRequest, encodeBatchResponse } from "./batch";
 
 test("decodeBatchRequest reads kind, sql and bindings per item", () => {
     const sql = new TextEncoder().encode("SELECT 1");

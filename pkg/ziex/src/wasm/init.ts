@@ -1,5 +1,5 @@
 import { init } from "./index";
-import { runWorker } from "../runtime/worker";
+import { runWorker } from "./worker";
 
 // Loaded as a classic script (no `import.meta` or exports). It is also the entry of
 // `zx.worker` Workers, which load it with `importScripts`.

@@ -2,23 +2,10 @@ import { createFetchHandlers } from "../runtime/fetch";
 import { createIoHandlers } from "../runtime/io";
 import { createHostImports, type Handlers, type HostImports } from "../runtime/host";
 import { createSuspendGate, type SuspendGate } from "../runtime/jspi";
-import { BaseBridge, baseImports, type CallbackHandler } from "./base";
+import { BaseBridge, baseImports, type CallbackHandler } from "../runtime/bridge";
 import { createJsImports } from "./js";
-import { memoryIO } from "./mem";
-import { CallbackType_Task } from "./constants";
-
-export {
-    CallbackType_Event,
-    CallbackType_FetchSuccess,
-    CallbackType_FetchError,
-    CallbackType_WebSocketOpen,
-    CallbackType_WebSocketMessage,
-    CallbackType_WebSocketError,
-    CallbackType_WebSocketClose,
-    CallbackType_Task,
-} from "./constants";
-export { textDecoder, textEncoder, writeBytesOut, writeJsonOut, bindWasmAlloc, type WasmAllocRef } from "./mem";
-export type { CallbackHandler } from "./base";
+import { memoryIO } from "../runtime/mem";
+import { CallbackType_Task } from "../runtime/constants";
 
 /** The single client wasm instance (browser). */
 export const wasm: {

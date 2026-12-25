@@ -43,7 +43,8 @@ const vtable: Io.VTable = blk: {
     vt.fileEnableAnsiEscapeCodes = &noAnsiEscapeCodes;
     vt.randomSecure = &randomSecure;
     if (has_fs) fs.install(&vt);
-    if (debug_stderr) {
+    if (host.bindings) vt.operate = &hostOperate;
+    if (console_stderr) {
         vt.lockStderr = &lockStderr;
         vt.tryLockStderr = &tryLockStderr;
         vt.unlockStderr = &unlockStderr;
@@ -52,9 +53,8 @@ const vtable: Io.VTable = blk: {
     break :blk vt;
 };
 
-/// Tasks, cancelation, futexes, clocks and sleep through the host, over `vt`'s other
-/// functions. The edge uses it over `std.Io.Threaded`.
-pub fn installTasks(vt: *Io.VTable) void {
+// Tasks, cancelation, futexes, clocks and sleep through the host.
+fn installTasks(vt: *Io.VTable) void {
     vt.async = &async;
     vt.concurrent = &concurrent;
     vt.await = &await;
@@ -388,9 +388,16 @@ fn sleep(_: ?*anyopaque, timeout: Io.Timeout) Io.Cancelable!void {
     return checkCancel(null);
 }
 
-// Debug browser builds: stderr to the console, one entry per flush.
-const debug_stderr = @import("builtin").os.tag == .freestanding and @import("builtin").optimize == .debug;
-const stderr_handle = if (has_fs) std.posix.STDERR_FILENO else {};
+// Edge and debug browser builds: stderr to the console, one entry per flush.
+const console_stderr = host.bindings or (@import("builtin").os.tag == .freestanding and @import("builtin").optimize == .debug);
+const has_handles = std.posix.fd_t != void;
+const stderr_handle = if (has_handles) std.posix.STDERR_FILENO else {};
+
+// Without file handles, stderr is all there is to write to.
+fn isStderr(file: Io.File) bool {
+    return if (has_handles) file.handle == stderr_handle else true;
+}
+
 var stderr_buf: [4096]u8 = undefined;
 var stderr_writer: ?Io.File.Writer = null;
 
@@ -408,7 +415,21 @@ fn unlockStderr(_: ?*anyopaque) void {
 }
 
 fn fileWritePositional(userdata: ?*anyopaque, file: Io.File, header: []const u8, data: []const []const u8, splat: usize, offset: u64) Io.File.WritePositionalError!usize {
-    if (has_fs and file.handle != stderr_handle) return fs.fileWritePositional(userdata, file, header, data, splat, offset);
+    if (has_fs and !isStderr(file)) return fs.fileWritePositional(userdata, file, header, data, splat, offset);
+    if (host.bindings and !isStderr(file)) return Io.failingFileWritePositional(userdata, file, header, data, splat, offset);
+    return writeConsole(header, data, splat);
+}
+
+fn hostOperate(userdata: ?*anyopaque, operation: Io.Operation) Io.Cancelable!Io.Operation.Result {
+    switch (operation) {
+        .file_write_streaming => |op| if (isStderr(op.file))
+            return .{ .file_write_streaming = writeConsole(op.header, op.data, op.splat) },
+        else => {},
+    }
+    return Io.failingOperate(userdata, operation);
+}
+
+fn writeConsole(header: []const u8, data: []const []const u8, splat: usize) usize {
     var n = console(header);
     for (data, 0..) |bytes, i| {
         for (0..if (i == data.len - 1) splat else 1) |_| n += console(bytes);

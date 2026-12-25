@@ -1,5 +1,6 @@
 import { Suspending } from "../jspi";
-import { i64, type Handlers } from "../host";
+import { i64, unsupported, type Handlers } from "../host";
+import { memoryIO } from "../mem";
 
 /** An `io.Web.concurrent` task as JS tracks it. */
 type Task = { done: boolean; joiners: (() => void)[]; wake: (() => void) | null };
@@ -41,6 +42,7 @@ export function createIoHandlers(
     runTask?: (id: number) => void,
     options: IoOptions = {},
 ): Handlers {
+    const mem = memoryIO(getMemory);
     const tasks = new Map<number, Task>();
     const maxTasks = options.maxTasks ?? Infinity;
     let unfinished = 0;
@@ -98,7 +100,7 @@ export function createIoHandlers(
         return BigInt(whole) * 1_000_000n + BigInt(Math.round((ms - whole) * 1e6));
     };
     const writeI64 = (ptr: number, value: bigint): void => {
-        new DataView(getMemory().buffer).setBigInt64(ptr >>> 0, value, true);
+        mem.data().setBigInt64(ptr >>> 0, value, true);
     };
 
     return {
@@ -138,7 +140,7 @@ export function createIoHandlers(
         // Called once the guest has checked the value; nothing runs in between, so no
         // wake is missed. A task's `cancel` (task id non-zero) also ends the wait.
         futex_wait: (addr, id, lo, hi) => {
-            if (!Suspending) return -38;
+            if (!Suspending) return unsupported;
             const ns = i64(lo, hi);
             const task = id ? tasks.get(id) : undefined;
             return new Promise<void>((resolve) => {
@@ -165,7 +167,7 @@ export function createIoHandlers(
             return woken.length;
         },
         io_random: (ptr, len) => {
-            const bytes = new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
+            const bytes = mem.bytes(ptr, len);
             const crypto = globalThis.crypto;
             if (!crypto?.getRandomValues) {
                 for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);

@@ -1,8 +1,16 @@
-import { type WasmAllocRef, textDecoder, writeBytesOut } from "../wasm/mem";
-import type { Handlers } from "./host";
+import { type WasmAllocRef, concatBytes, guestIO } from "./mem";
+import { type Handlers, missing, settle } from "./host";
+import { createStreams } from "./streams";
 import { type Scalar, decodeArgs, encodeArgsList, encodeRows } from "./wire";
 
 export type { WasmAllocRef };
+
+export type BucketHttpMetadata = {
+    contentType?: string;
+    contentDisposition?: string;
+    contentEncoding?: string;
+    cacheControl?: string;
+};
 
 /** Object metadata, as Cloudflare R2 reports it. */
 export interface BucketObject {
@@ -10,12 +18,7 @@ export interface BucketObject {
     size: number;
     etag: string;
     uploaded?: Date;
-    httpMetadata?: {
-        contentType?: string;
-        contentDisposition?: string;
-        contentEncoding?: string;
-        cacheControl?: string;
-    } | Headers;
+    httpMetadata?: BucketHttpMetadata | Headers;
     customMetadata?: Record<string, string>;
 }
 
@@ -25,12 +28,7 @@ export interface BucketObjectBody extends BucketObject {
 }
 
 export type BucketPutOptions = {
-    httpMetadata?: {
-        contentType?: string;
-        contentDisposition?: string;
-        contentEncoding?: string;
-        cacheControl?: string;
-    };
+    httpMetadata?: BucketHttpMetadata;
     customMetadata?: Record<string, string>;
 };
 
@@ -76,6 +74,8 @@ export interface BucketBinding {
  * get:  [key, offset, length]
  * list: [prefix, delimiter, cursor, limit]; the reply is rows: [cursor, prefix*], then one meta per object.
  */
+const httpFields = ["contentType", "contentDisposition", "contentEncoding", "cacheControl"] as const;
+
 type PutRequest = { key: string; options: BucketPutOptions };
 
 type GetRequest = { key: string; range?: { offset: number; length?: number } };
@@ -91,9 +91,8 @@ function pairs(values: Scalar[], from: number): Record<string, string> {
 
 export function decodePut(bytes: Uint8Array): PutRequest {
     const v = decodeArgs(bytes);
-    const httpMetadata: NonNullable<BucketPutOptions["httpMetadata"]> = {};
-    const fields = ["contentType", "contentDisposition", "contentEncoding", "cacheControl"] as const;
-    fields.forEach((f, i) => {
+    const httpMetadata: BucketHttpMetadata = {};
+    httpFields.forEach((f, i) => {
         const s = str(v[1 + i]);
         if (s !== undefined) httpMetadata[f] = s;
     });
@@ -109,16 +108,15 @@ export function decodeGet(bytes: Uint8Array): GetRequest {
 }
 
 const notFound = -1;
-const missing = -2;
 const failed = -3;
 
-function httpField(m: BucketObject["httpMetadata"], name: "contentType" | "contentDisposition" | "contentEncoding" | "cacheControl"): string | undefined {
-    if (!m) return undefined;
+function httpField(m: BucketObject["httpMetadata"], name: (typeof httpFields)[number]): string | null {
+    if (!m) return null;
     if (typeof (m as Headers).get === "function") {
         const header = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-        return (m as Headers).get(header) ?? undefined;
+        return (m as Headers).get(header);
     }
-    return (m as Record<string, string | undefined>)[name];
+    return (m as BucketHttpMetadata)[name] ?? null;
 }
 
 export function metaValues(o: BucketObject): Scalar[] {
@@ -127,22 +125,9 @@ export function metaValues(o: BucketObject): Scalar[] {
         o.size,
         o.etag.replace(/^"|"$/g, ""),
         o.uploaded ? o.uploaded.getTime() : 0,
-        httpField(o.httpMetadata, "contentType") ?? null,
-        httpField(o.httpMetadata, "contentDisposition") ?? null,
-        httpField(o.httpMetadata, "contentEncoding") ?? null,
-        httpField(o.httpMetadata, "cacheControl") ?? null,
+        ...httpFields.map((f) => httpField(o.httpMetadata, f)),
     ];
     for (const [k, v] of Object.entries(o.customMetadata ?? {})) out.push(k, v);
-    return out;
-}
-
-function concat(chunks: Uint8Array[]): Uint8Array {
-    const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
-    let offset = 0;
-    for (const c of chunks) {
-        out.set(c, offset);
-        offset += c.length;
-    }
     return out;
 }
 
@@ -156,28 +141,21 @@ type Upload = {
     buffered: Uint8Array[];
 };
 
-type Stream = { reader: ReadableStreamDefaultReader<Uint8Array>; pending: Uint8Array };
-
 /** Host ops for bucket bindings (`bucket_*`). */
 export function createBucketHandlers(
     bindings: Record<string, BucketBinding> | undefined,
     getMemory: () => WebAssembly.Memory,
     allocRef: WasmAllocRef,
 ): Handlers {
-    const streams = new Map<number, Stream>();
+    const mem = guestIO(getMemory, allocRef);
+    const streams = createStreams(mem);
     const uploads = new Map<number, Upload>();
-    let nextHandle = 1;
+    let nextUpload = 1;
 
-    const readStr = (ptr: number, len: number): string =>
-        len === 0 ? "" : textDecoder.decode(new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0));
-    // Copied: the guest may reuse its memory once it resumes.
-    const readBytes = (ptr: number, len: number): Uint8Array =>
-        len === 0 ? new Uint8Array(0) : new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0).slice();
-    const setU32 = (ptr: number, value: number) => new DataView(getMemory().buffer).setUint32(ptr >>> 0, value, true);
-    const writeMeta = (out: number, o: BucketObject) => writeBytesOut(getMemory, allocRef, out, encodeArgsList(metaValues(o)));
+    const writeMeta = (out: number, o: BucketObject) => mem.writeOut(out, encodeArgsList(metaValues(o)));
 
     const resolve = (ptr: number, len: number): BucketBinding | undefined => {
-        const name = readStr(ptr, len);
+        const name = mem.readString(ptr, len);
         const b = bindings?.[name] ?? bindings?.["default"];
         return typeof b?.head === "function" ? b : undefined;
     };
@@ -186,11 +164,7 @@ export function createBucketHandlers(
     const run = (namePtr: number, nameLen: number, op: string, f: (b: BucketBinding) => Promise<number>): number | Promise<number> => {
         const b = resolve(namePtr, nameLen);
         if (!b) return missing;
-        try {
-            return f(b).catch((err) => report(op, err));
-        } catch (err) {
-            return report(op, err);
-        }
+        return settle(() => f(b), (n) => n, (err) => report(op, err));
     };
 
     function report(op: string, err: unknown): number {
@@ -210,28 +184,26 @@ export function createBucketHandlers(
     return {
         bucket_head: (np, nl, kp, kl, out) =>
             run(np, nl, "head", async (b) => {
-                const o = await b.head(readStr(kp, kl));
+                const o = await b.head(mem.readString(kp, kl));
                 return o ? writeMeta(out, o) : notFound;
             }),
 
         bucket_get: (np, nl, rp, rl, out) => {
-            const req = decodeGet(readBytes(rp, rl));
+            const req = decodeGet(mem.bytes(rp, rl));
             return run(np, nl, "get", async (b) => {
                 const o = await b.get(req.key, req.range ? { range: req.range } : undefined);
                 if (!o) return notFound;
                 const meta = encodeArgsList(metaValues(o));
                 const body = new Uint8Array(await o.arrayBuffer());
-                const bytes = new Uint8Array(4 + meta.length + body.length);
-                new DataView(bytes.buffer).setUint32(0, meta.length, true);
-                bytes.set(meta, 4);
-                bytes.set(body, 4 + meta.length);
-                return writeBytesOut(getMemory, allocRef, out, bytes);
+                const metaLen = new Uint8Array(4);
+                new DataView(metaLen.buffer).setUint32(0, meta.length, true);
+                return mem.writeOut(out, concatBytes([metaLen, meta, body]));
             });
         },
 
         bucket_put: (np, nl, rp, rl, bp, bl) => {
-            const req = decodePut(readBytes(rp, rl));
-            const body = readBytes(bp, bl);
+            const req = decodePut(mem.bytes(rp, rl));
+            const body = mem.copy(bp, bl);
             return run(np, nl, "put", async (b) => {
                 await b.put(req.key, body, req.options);
                 return 0;
@@ -239,7 +211,7 @@ export function createBucketHandlers(
         },
 
         bucket_delete: (np, nl, kp, kl) => {
-            const key = readStr(kp, kl);
+            const key = mem.readString(kp, kl);
             return run(np, nl, "delete", async (b) => {
                 await b.delete(key);
                 return 0;
@@ -247,7 +219,7 @@ export function createBucketHandlers(
         },
 
         bucket_list: (np, nl, rp, rl, out) => {
-            const [prefix, delimiter, cursor, limit] = decodeArgs(readBytes(rp, rl));
+            const [prefix, delimiter, cursor, limit] = decodeArgs(mem.bytes(rp, rl));
             return run(np, nl, "list", async (b) => {
                 const res = await b.list({
                     prefix: str(prefix) || undefined,
@@ -257,63 +229,38 @@ export function createBucketHandlers(
                     include: ["httpMetadata", "customMetadata"],
                 });
                 const head: Scalar[] = [res.truncated ? res.cursor ?? null : null, ...(res.delimitedPrefixes ?? [])];
-                return writeBytesOut(getMemory, allocRef, out, encodeRows([head, ...res.objects.map(metaValues)]));
+                return mem.writeOut(out, encodeRows([head, ...res.objects.map(metaValues)]));
             });
         },
 
         bucket_open: (np, nl, rp, rl, out, handleOut) => {
-            const req = decodeGet(readBytes(rp, rl));
+            const req = decodeGet(mem.bytes(rp, rl));
             return run(np, nl, "open", async (b) => {
                 const o = await b.get(req.key, req.range ? { range: req.range } : undefined);
                 if (!o) return notFound;
-                const handle = nextHandle++;
-                streams.set(handle, { reader: o.body.getReader(), pending: new Uint8Array(0) });
-                setU32(handleOut, handle);
+                mem.setU32(handleOut, streams.open(o.body));
                 return writeMeta(out, o);
             });
         },
 
-        // Copies up to `len` body bytes; 0 at the end.
-        bucket_read: (handle, ptr, len) => {
-            const s = streams.get(handle);
-            if (!s) return failed;
-            return (async () => {
-                try {
-                    while (s.pending.length === 0) {
-                        const { done, value } = await s.reader.read();
-                        if (done) return 0;
-                        s.pending = value;
-                    }
-                } catch (err) {
-                    return report("read", err);
-                }
-                const n = Math.min(len >>> 0, s.pending.length);
-                new Uint8Array(getMemory().buffer, ptr >>> 0, n).set(s.pending.subarray(0, n));
-                s.pending = s.pending.subarray(n);
-                return n;
-            })();
-        },
+        bucket_read: (handle, ptr, len) =>
+            streams.read(handle, ptr, len)?.catch((err) => report("read", err)) ?? failed,
 
-        bucket_close: (handle) => {
-            const s = streams.get(handle);
-            if (!s) return;
-            streams.delete(handle);
-            s.reader.cancel().catch(() => {});
-        },
+        bucket_close: (handle) => streams.close(handle),
 
         bucket_upload: (np, nl, rp, rl, handleOut) => {
             const b = resolve(np, nl);
             if (!b) return missing;
-            const handle = nextHandle++;
-            uploads.set(handle, { binding: b, req: decodePut(readBytes(rp, rl)), parts: [], buffered: [] });
-            setU32(handleOut, handle);
+            const handle = nextUpload++;
+            uploads.set(handle, { binding: b, req: decodePut(mem.bytes(rp, rl)), parts: [], buffered: [] });
+            mem.setU32(handleOut, handle);
             return 0;
         },
 
         bucket_upload_part: (handle, bp, bl) => {
             const u = uploads.get(handle);
             if (!u) return failed;
-            const bytes = readBytes(bp, bl);
+            const bytes = mem.copy(bp, bl);
             return sendPart(u, bytes).then(() => 0, (err) => report("upload part", err));
         },
 
@@ -321,10 +268,10 @@ export function createBucketHandlers(
             const u = uploads.get(handle);
             if (!u) return failed;
             uploads.delete(handle);
-            const rest = readBytes(bp, bl);
+            const rest = mem.copy(bp, bl);
             return (async () => {
                 if (!u.multipart) {
-                    await u.binding.put(u.req.key, concat([...u.buffered, rest]), u.req.options);
+                    await u.binding.put(u.req.key, concatBytes([...u.buffered, rest]), u.req.options);
                     return 0;
                 }
                 if (rest.length > 0) u.parts.push(await u.multipart.uploadPart(u.parts.length + 1, rest));
@@ -425,7 +372,7 @@ export function createMemoryBucket(): BucketBinding {
                     return { partNumber, etag: etagOf(value) };
                 },
                 async complete(uploaded) {
-                    return store(key, concat(uploaded.map((p) => parts.get(p.partNumber)!)), options);
+                    return store(key, concatBytes(uploaded.map((p) => parts.get(p.partNumber)!)), options);
                 },
                 async abort() {
                     parts.clear();

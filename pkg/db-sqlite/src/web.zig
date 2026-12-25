@@ -198,9 +198,3 @@ export fn sqlite3_os_init() c_int {
 export fn sqlite3_os_end() c_int {
     return c.SQLITE_OK;
 }
-
-// libzigc (linked by pkg/db-sqlite) sets it; hidden so it isn't a host export.
-var errno: c_int = 0;
-comptime {
-    @export(&errno, .{ .name = "errno", .visibility = .hidden });
-}

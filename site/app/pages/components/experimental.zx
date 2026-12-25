@@ -15,33 +15,33 @@ pub fn Experimental(allocator: zx.Allocator) zx.Component {
                 <circle cx="8.6" cy="2.6" r="1.1" fill="#f59e0b" />
             </svg>
             <span class="experimental-tip" aria-hidden="true">
-                <svg class="ziggy" viewBox="0 -36 464 340" preserveAspectRatio="xMidYMin" fill="none">
-                    <g class="ziggy-sway">
-                        <g class="ziggy-swing">
-                            <path class="ziggy-vine" d="M150-420C156-300 144-180 150-60S147 20 149 74" />
-                            <path class="ziggy-leaf" d="M150-20c14-14 30-14 38-6-10 12-26 14-38 6ZM148 26c-14-12-28-10-36-2 10 11 24 12 36 2Z" />
-                            <g class="ziggy-hang">
+                <svg class="experimental-ziggy" viewBox="0 -36 464 340" preserveAspectRatio="xMidYMin" fill="none">
+                    <g class="experimental-ziggy-sway">
+                        <g class="experimental-ziggy-swing">
+                            <path class="experimental-ziggy-vine" d="M150-420C156-300 144-180 150-60S147 20 149 74" />
+                            <path class="experimental-ziggy-leaf" d="M150-20c14-14 30-14 38-6-10 12-26 14-38 6ZM148 26c-14-12-28-10-36-2 10 11 24 12 36 2Z" />
+                            <g class="experimental-ziggy-hang">
                                 <g transform="translate(150 66) scale(.95) translate(-84 -82)">
-                                    <use class="ziggy-far" href={part("far")} />
+                                    <use class="experimental-ziggy-far" href={part("far")} />
                                     <use href={part("body")} />
-                                    <g class="ziggy-eye">
+                                    <g class="experimental-ziggy-eye">
                                         <use href={part("eye")} />
-                                        <use class="ziggy-pupil" href={part("pupil")} />
+                                        <use class="experimental-ziggy-pupil" href={part("pupil")} />
                                     </g>
-                                    <g class="ziggy-wink">
+                                    <g class="experimental-ziggy-wink">
                                         <circle cx="304.8" cy="106.5" r="16.2" fill="#fbb040" />
                                         <path d="M289 111c6-13 25-14 32-1" stroke="#231f20" stroke-width="4" stroke-linecap="round" />
                                     </g>
                                     <use href={part("crest")} />
-                                    <use class="ziggy-rear" href={part("rear")} />
-                                    <g class="ziggy-arm">
-                                        <g class="ziggy-tube">
+                                    <use class="experimental-ziggy-rear" href={part("rear")} />
+                                    <g class="experimental-ziggy-arm">
+                                        <g class="experimental-ziggy-tube">
                                             <g transform="translate(0 -18)">
-                                                <circle class="ziggy-bubble" cx="212" cy="222" r="3" />
-                                                <circle class="ziggy-bubble" cx="219" cy="222" r="4.2" />
-                                                <circle class="ziggy-bubble" cx="215" cy="222" r="2.4" />
+                                                <circle class="experimental-ziggy-bubble" cx="212" cy="222" r="3" />
+                                                <circle class="experimental-ziggy-bubble" cx="219" cy="222" r="4.2" />
+                                                <circle class="experimental-ziggy-bubble" cx="215" cy="222" r="2.4" />
                                                 <path d="M205 230v64a11 11 0 0 0 22 0v-64" fill="#fff" fill-opacity=".92" />
-                                                <path class="ziggy-slosh" d="M205 252h22v14h-22Z" fill="#4ade80" />
+                                                <path class="experimental-ziggy-slosh" d="M205 252h22v14h-22Z" fill="#4ade80" />
                                                 <path d="M205 259h22v35a11 11 0 0 1-22 0Z" fill="#4ade80" />
                                                 <circle cx="212" cy="286" r="2.4" fill="#fff" fill-opacity=".7" />
                                                 <circle cx="220" cy="272" r="1.8" fill="#fff" fill-opacity=".7" />
@@ -53,10 +53,10 @@ pub fn Experimental(allocator: zx.Allocator) zx.Component {
                                     </g>
                                 </g>
                             </g>
-                            <path class="ziggy-vine" d="M138 66c8 8 20 8 26 0M140 78c8 7 18 7 24-1" />
+                            <path class="experimental-ziggy-vine" d="M138 66c8 8 20 8 26 0M140 78c8 7 18 7 24-1" />
                         </g>
                     </g>
-                    <path class="ziggy-glint" d="M0-20C2-5 5-2 20 0 5 2 2 5 0 20-2 5-5 2-20 0-5-2-2-5 0-20Z" />
+                    <path class="experimental-ziggy-glint" d="M0-20C2-5 5-2 20 0 5 2 2 5 0 20-2 5-5 2-20 0-5-2-2-5 0-20Z" />
                 </svg>
                 <span class="experimental-caption" data-title={label} data-text={hint}><span class="experimental-blur"></span></span>
             </span>

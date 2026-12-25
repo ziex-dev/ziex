@@ -84,7 +84,32 @@ pub const http = struct {
     }
 };
 
+/// The request being served. Results are owned: release them with `imports.free`.
+pub const req = struct {
+    /// NUL-terminated method, pathname, search and url, then a name and a value per header.
+    pub fn head() ![]u8 {
+        return take(.req_head);
+    }
+
+    pub fn body() ![]u8 {
+        return take(.req_body);
+    }
+
+    fn take(op: host.Op) ![]u8 {
+        var out: [*]u8 = undefined;
+        const n = host.call(op, .{&out});
+        if (n == host.unsupported) return error.OutdatedHost;
+        if (n < 0) return error.OutOfMemory;
+        return if (n == 0) &.{} else host.owned(out, n);
+    }
+};
+
 pub const sys = struct {
+    /// Whether the host keeps this instance for more requests, through `park`.
+    pub fn reuse() bool {
+        return zx.platform.isWasm() and host.call(.sys_reuse, .{}) > 0;
+    }
+
     // Never resumes; the host then serves requests via `__zx_serve`.
     pub fn park() void {
         if (zx.platform.isWasm()) _ = host.wait(.sys_park, .{});

@@ -1,10 +1,10 @@
-import { writeBytesOut, type WasmAllocRef } from "../wasm/mem";
-import { ZxBridgeCore, wrapPromisingExport } from "../wasm/core";
-import { createFsHandlers, mountFs } from "./io/fs";
-import { hasJspi } from "./jspi";
-import { unsupported, type Handlers } from "./host";
-import { bindCallbacks, fn as jsFunction, webHelpers } from "../wasm/js";
-import { memoryIO } from "../wasm/mem";
+import { guestIO, memoryIO, type WasmAllocRef } from "../runtime/mem";
+import { createFsHandlers, mountFs } from "../runtime/io/fs";
+import { hasJspi } from "../runtime/jspi";
+import { unsupported, type Handlers } from "../runtime/host";
+import { ZxBridgeCore, wrapPromisingExport } from "./core";
+import { compileResponse, createWebImports, loadGlue, webImportsOf } from "./glue";
+import { bindCallbacks, fn as jsFunction, webHelpers } from "./js";
 
 // `zx.worker(M)` calls: the page sends encoded arguments to a Worker running M's wasm
 // (`zx.Worker.serve`) and suspends until it replies. One Worker per wasm URL, started
@@ -202,14 +202,14 @@ export function createWorkerHandlers(
     scriptUrl: string | undefined,
 ): { handlers: Handlers; dispose(): void } {
     const workers = new Map<string, Client>();
-    const decoder = new TextDecoder();
+    const mem = guestIO(getMemory, allocRef);
     // `instances` is `zx.Worker.Options.Instances`: 1 shares one worker across tabs.
     const clientFor = (urlPtr: number, urlLen: number, instances: number): Client | null => {
         if (!scriptUrl) {
             console.error("zx: zx.worker needs the bindings script URL (InitOptions.workerScript)");
             return null;
         }
-        const url = new URL(decoder.decode(new Uint8Array(getMemory().buffer, urlPtr >>> 0, urlLen >>> 0)), location.href).href;
+        const url = new URL(mem.readString(urlPtr, urlLen), location.href).href;
         let client = workers.get(url);
         if (!client) {
             if (instances === 1 && hasTabLocks()) {
@@ -229,17 +229,15 @@ export function createWorkerHandlers(
             if (!hasJspi || typeof Worker === "undefined") return unsupported;
             const client = clientFor(urlPtr, urlLen, instances);
             if (!client) return unsupported;
-            const args = new Uint8Array(getMemory().buffer, argsPtr >>> 0, argsLen >>> 0);
-            return client.call(fn, args).then((reply) =>
-                typeof reply === "number" ? reply : writeBytesOut(getMemory, allocRef, out, reply));
+            return client.call(fn, mem.bytes(argsPtr, argsLen)).then((reply) =>
+                typeof reply === "number" ? reply : mem.writeOut(out, reply));
         },
         // `zx.workerPost`: returns at once; the Zig callback gets the reply bytes (or an error code).
         worker_post: (urlPtr, urlLen, fn, argsPtr, argsLen, callback, instances) => {
             if (typeof Worker === "undefined") return unsupported;
             const client = clientFor(urlPtr, urlLen, instances);
             if (!client) return unsupported;
-            const args = new Uint8Array(getMemory().buffer, argsPtr >>> 0, argsLen >>> 0);
-            void client.call(fn, args).then((reply) => jsFunction(callback)?.(reply));
+            void client.call(fn, mem.bytes(argsPtr, argsLen)).then((reply) => jsFunction(callback)?.(reply));
             return 0;
         },
     };
@@ -308,14 +306,18 @@ async function start(url: string): Promise<WorkerExports> {
     const handlers: Handlers = createFsHandlers(await mountFs(), getMemory);
     const response = await fetch(url);
     if (!response.ok) throw new Error(`zx: worker wasm ${url}: HTTP ${response.status}`);
-    const module = response.headers.get("content-type")?.startsWith("application/wasm")
-        ? await WebAssembly.compileStreaming(response)
-        : await WebAssembly.compile(await response.arrayBuffer());
+    const module = await compileResponse(response);
 
     const bridgeRef: [ZxBridgeCore | null] = [null];
     const imports = ZxBridgeCore.createImportObject(bridgeRef, handlers) as unknown as WebAssembly.Imports;
     let raw: WorkerExports | null = null;
-    imports.__zx_web = await workerWebImports(url, module, getMemory, () => raw && ((size: number) => raw!.__zx_alloc(size)));
+    // What a worker has (OffscreenCanvas, WebCodecs, fetch, ...) works; DOM bindings throw when called.
+    imports.__zx_web = createWebImports(
+        module,
+        webImportsOf(module).length > 0 && await loadGlue(url),
+        webHelpers(memoryIO(getMemory), () => raw && ((size: number) => raw!.__zx_alloc(size))),
+        (name) => `zx: "${name}" is not available in a worker`,
+    );
 
     const instance = await WebAssembly.instantiate(module, imports);
     raw = instance.exports as unknown as WorkerExports;
@@ -330,41 +332,6 @@ async function start(url: string): Promise<WorkerExports> {
     };
     if ((await ex.__zx_worker_init()) < 0) throw new Error(`zx: worker ${url}: init failed`);
     return ex;
-}
-
-type WebGlobal = { __zx_web?: ((helpers: ReturnType<typeof webHelpers>) => Record<string, Function>) | false };
-
-/**
- * Browser bindings for the worker's wasm, from the `<wasm>.web.js` glue built beside it:
- * what a worker has (OffscreenCanvas, WebCodecs, fetch, …) works; DOM bindings throw
- * when called, as the APIs behind them don't exist here.
- */
-async function workerWebImports(
-    url: string,
-    module: WebAssembly.Module,
-    getMemory: () => WebAssembly.Memory,
-    alloc: () => ((size: number) => number) | null,
-): Promise<Record<string, Function>> {
-    const wanted = WebAssembly.Module.imports(module).filter((imp) => imp.module === "__zx_web");
-    let shims: Record<string, Function> = {};
-    const glue = new URL(url, location.href);
-    if (wanted.length > 0 && glue.pathname.endsWith(".wasm")) {
-        glue.pathname = glue.pathname.replace(/\.wasm$/, ".web.js");
-        try {
-            await import(/* @vite-ignore */ glue.href);
-            const factory = (globalThis as WebGlobal).__zx_web;
-            if (factory) shims = factory(webHelpers(memoryIO(getMemory), alloc));
-        } catch (error) {
-            console.error(`zx: failed to load worker bindings from ${glue.href}`, error);
-        }
-    }
-    for (const imp of wanted) {
-        if (imp.name in shims) continue;
-        shims[imp.name] = () => {
-            throw new Error(`zx: "${imp.name}" is not available in a worker`);
-        };
-    }
-    return shims;
 }
 
 async function serveCall(ex: WorkerExports, request: Request): Promise<Uint8Array | null> {

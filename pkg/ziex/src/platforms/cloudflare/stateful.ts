@@ -1,13 +1,10 @@
-import { PING, PONG } from "../../keepalive";
+import { PING, PONG } from "../../runtime/keepalive";
+import { textEncoder } from "../../runtime/mem";
 import { newHttpState, toResponse } from "../../runtime/http";
-import { BROADCAST_HEADER, stickyBroadcast, type StickyStubs, type WsState } from "../../runtime/ws";
-import { defaultKV, type ImportsFactory } from "../../runtime/instance";
+import { BROADCAST_HEADER, stickyBroadcast, type StickyNamespace, type WsState } from "../../runtime/ws";
+import type { Bindings, ImportsFactory } from "../../runtime/instance";
 import { createReusable } from "../../runtime/reuse";
 import { hasJspi } from "../../runtime/jspi";
-import type { KVNamespace } from "../../runtime/kv";
-import type { Database } from "../../runtime/db";
-import type { EmailBinding } from "../../runtime/email";
-import type { BucketBinding } from "../../runtime/bucket";
 import { objectDatabase, type ObjectStorage } from "./storage";
 
 export type SocketOptions = {
@@ -21,12 +18,9 @@ export type SocketOptions = {
 export type StatefulFetchOptions = SocketOptions & {
     /** The class's own binding, which names its SQLite for `binding://`. */
     binding?: string;
-    kv?: (env: any) => Record<string, KVNamespace>;
-    db?: (env: any) => Record<string, Database>;
-    email?: (env: any) => Record<string, EmailBinding> | undefined;
-    bucket?: (env: any) => Record<string, BucketBinding> | undefined;
+    bindings?: (env: any) => Bindings;
     imports?: ImportsFactory;
-    sticky?: (env: any) => StickyStubs | undefined;
+    sticky?: (env: any) => StickyNamespace | undefined;
     /** Replaced by tests. */
     boot?: (request: Request, env: any, ws: Partial<WsState>, storage: ObjectStorage) => Promise<Guest>;
 };
@@ -62,7 +56,6 @@ const MAX_RUNNING_EVENTS = 16;
 const MAX_INSTANCE_MEMORY = 64 * 1024 * 1024;
 const MAX_MESSAGE_SIZE = 1024 * 1024;
 
-const encoder = new TextEncoder();
 const textDecoder = new TextDecoder("utf-8", { fatal: true });
 const nothing = new Uint8Array();
 
@@ -91,7 +84,7 @@ function validTopic(topic: string): boolean {
 export function broadcastFrom(
     path: string,
     here: (topic: string, data: Uint8Array) => number,
-    sticky: StickyStubs | undefined,
+    sticky: StickyNamespace | undefined,
 ): NonNullable<WsState["broadcast"]> {
     const elsewhere = sticky ? stickyBroadcast(sticky) : undefined;
     return (to, topic, data) => to === path || !elsewhere ? here(topic, data) : elsewhere(to, topic, data);
@@ -181,7 +174,7 @@ export function createStatefulFetch(module: WebAssembly.Module, options: Statefu
             const conn = this.known(socket);
             if (!conn) return Promise.resolve();
             const text = typeof message === "string";
-            const bytes = text ? encoder.encode(message) : new Uint8Array(message);
+            const bytes = text ? textEncoder.encode(message) : new Uint8Array(message);
             if (bytes.length > MAX_MESSAGE_SIZE) {
                 socket.close(1009, "message too big");
                 return Promise.resolve();
@@ -319,14 +312,13 @@ async function bootGuest(
     ws: Partial<WsState>,
     storage: ObjectStorage,
 ): Promise<Guest> {
+    const bindings = options.bindings?.(env);
     const inst = await createReusable({
+        env,
+        ...bindings,
         module,
         request,
-        env,
-        kv: options.kv?.(env) ?? defaultKV(),
-        db: { ...options.db?.(env), ...(options.binding && { [options.binding]: objectDatabase(storage) }) },
-        email: options.email?.(env),
-        bucket: options.bucket?.(env),
+        db: { ...bindings?.db, ...(options.binding && { [options.binding]: objectDatabase(storage) }) },
         imports: options.imports,
     });
     const exports = inst.instance.exports;
@@ -347,7 +339,7 @@ async function bootGuest(
             return { accepted, response: () => toResponse(inst.http, done) };
         },
         event(kind, id, path, data, message) {
-            const name = encoder.encode(path);
+            const name = textEncoder.encode(path);
             const ptr = alloc(name.length + data.length + message.length) >>> 0;
             if (!ptr) throw new Error("out of memory for a socket message");
             const at = new Uint8Array(inst.memory().buffer, ptr);

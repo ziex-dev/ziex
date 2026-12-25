@@ -6,8 +6,8 @@ pub fn GET(route: zx.Route) !void {
     const og_name = pathname["/og/".len .. pathname.len - ".png".len];
     const og_data = getOgImageData(og_name);
 
-    // Client freestanding wasm cannot link LunaSVG; edge (wasi) and native can.
-    if (builtin.os.tag == .freestanding)
+    // The browser wasm doesn't link LunaSVG.
+    if (zx.platform.isClient())
         return try route.response.json(og_data, .{});
 
     ensureOgFonts();
@@ -102,4 +102,3 @@ const geist_fonts = @import("geist_fonts");
 const lunasvg = @import("lunasvg");
 const zx = @import("zx");
 const std = @import("std");
-const builtin = @import("builtin");

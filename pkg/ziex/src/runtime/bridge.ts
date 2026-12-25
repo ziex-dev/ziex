@@ -1,7 +1,7 @@
-// Callback fetch and logging shared by the browser and edge bridges.
+// Callback fetch and logging shared by the browser and server bridges.
 import { CallbackType_FetchSuccess, CallbackType_FetchError } from "./constants";
-import { fetchMeta, performFetch } from "../runtime/fetch";
-import { logMessage, textEncoder, type MemoryIO } from "./mem";
+import { fetchMeta, performFetch } from "./fetch";
+import { logMessage, memoryIO, textEncoder, type MemoryIO } from "./mem";
 
 /** Unified host→guest callback: (type, id, a, b, c). Extra args are msg-specific. */
 export type CallbackHandler = (callbackType: number, id: bigint, a: bigint, b: bigint, c: bigint) => unknown;
@@ -41,12 +41,11 @@ export class BaseBridge {
         fetchId: bigint,
     ): void {
         const { readString } = this.mem;
-        const bodyStart = bodyPtr >>> 0;
         performFetch({
             url: readString(urlPtr, urlLen),
             method: methodLen > 0 ? readString(methodPtr, methodLen) : "GET",
             headersJson: readString(headersPtr, headersLen),
-            body: bodyLen > 0 ? this.mem.view().slice(bodyStart, bodyStart + (bodyLen >>> 0)) : undefined,
+            body: bodyLen > 0 ? this.mem.copy(bodyPtr, bodyLen) : undefined,
             timeoutMs,
             redirect,
         })
@@ -93,17 +92,21 @@ export class BaseBridge {
 export function baseImports(bridgeRef: [BaseBridge | null]) {
     return {
         log: (level: number, ptr: number, len: number) => bridgeRef[0]?.log(level, ptr, len),
-        fetch: (
-            urlPtr: number, urlLen: number,
-            methodPtr: number, methodLen: number,
-            headersPtr: number, headersLen: number,
-            bodyPtr: number, bodyLen: number,
-            timeoutMs: number,
-            redirect: number,
-            fetchId: bigint,
-        ) => bridgeRef[0]?.fetchAsync(
-            urlPtr, urlLen, methodPtr, methodLen, headersPtr, headersLen,
-            bodyPtr, bodyLen, timeoutMs, redirect, fetchId,
-        ),
+        fetch: (...args: Parameters<BaseBridge["fetchAsync"]>) => bridgeRef[0]?.fetchAsync(...args),
     };
+}
+
+/**
+ * Server bridge: no browser globals and no `__zx_js` interop.
+ * Each instance owns its memory, so several can run side by side.
+ */
+export class ServerBridge extends BaseBridge {
+    constructor(exports: WebAssembly.Exports) {
+        const memory = exports.memory as WebAssembly.Memory;
+        super(
+            memoryIO(() => memory),
+            exports.__zx_alloc as (size: number) => number,
+            exports.__zx_cb as CallbackHandler | undefined,
+        );
+    }
 }

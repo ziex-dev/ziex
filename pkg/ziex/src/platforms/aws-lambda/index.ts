@@ -88,14 +88,6 @@ function isV2(event: LambdaEvent): event is ApiGwV2Event {
     );
 }
 
-function isAlb(event: LambdaEvent): event is AlbEvent {
-    return (
-        "requestContext" in event &&
-        event.requestContext !== null &&
-        "elb" in (event.requestContext as object)
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Event → Request
 // ---------------------------------------------------------------------------

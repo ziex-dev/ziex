@@ -2,7 +2,7 @@
   "name": "ziex_dev",
   "type": "module",
   "scripts": {
-    "build": "zig build -Dtarget=wasm32-wasi -Doptimize=ReleaseSmall",
+    "build": "zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall",
     "purgecss": "npx purgecss --css ./app/assets/docs.css --content dist/learn.html dist/reference.html  zig-out/static/assets/home.js --output ./app/assets/docs.css"
   },
   "devDependencies": {

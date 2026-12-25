@@ -83,15 +83,15 @@ pub const AppOptions = struct {
     pub const Server = struct {
         /// How the server receives requests and sends responses.
         pub const Transport = enum {
-            /// `std` for native builds, `bindings` for `wasm32-wasi`.
+            /// `std` for native builds, `bindings` for `wasm32-freestanding`.
             auto,
             /// Native: `std.http.Server` with a fixed worker pool. For another server, such as
             /// `server_httpz` or `server_dusty`, set `app.server` before `app.start()`.
             std,
-            /// WASI: the host's `__zx` bindings, as the ziex JS runtime provides on Cloudflare,
+            /// `wasm32-freestanding`: the host's `__zx` bindings, as the ziex JS runtime provides on Cloudflare,
             /// Vercel and other edge hosts (KV, DB and other platform services included).
             bindings,
-            /// WASI, for any WASI runtime: the request in argv and stdin, the response on
+            /// `wasm32-wasi`, for any WASI runtime: the request in argv and stdin, the response on
             /// stdout as HTTP/1.1, and `zx.kv` as files in the data dir (`data/` under the
             /// preopened directory).
             stdio,

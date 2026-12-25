@@ -223,11 +223,13 @@ function buildFixture(): Uint8Array | null {
     const libc = join(dir, "libc.txt");
     writeFileSync(libc, ["include_dir", "sys_include_dir", "crt_dir"].map((k) => `${k}=/zx-no-libc`)
         .concat(["msvc_lib_dir=", "kernel32_lib_dir=", "gcc_dir=", "darwin_sdk_dir=", "haiku_dir="]).join("\n"));
+    const opts = join(dir, "app_opts.zig");
+    writeFileSync(opts, "pub const role: enum { server, client } = .client;\npub const server_wasi_stdio = false;\n");
     const out = join(dir, "fs.wasm");
     try {
         execFileSync("zig", [
-            "build-exe", join(rt, "fixture.zig"), "-target", "wasm32-freestanding", "-fno-entry", "-rdynamic",
-            "-ODebug", "-lc", "--libc", libc, `-femit-bin=${out}`, `--cache-dir`, join(dir, "cache"),
+            "build-exe", "-target", "wasm32-freestanding", "-fno-entry", "-rdynamic", "-ODebug",
+            "--dep", "app_opts", `-Mroot=${join(rt, "fixture.zig")}`, `-Mapp_opts=${opts}`, "-lc", "--libc", libc, `-femit-bin=${out}`, `--cache-dir`, join(dir, "cache"),
         ], { stdio: "pipe" });
         return readFileSync(out);
     } catch (err) {

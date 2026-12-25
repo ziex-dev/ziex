@@ -7,6 +7,7 @@ const builtin = @import("builtin");
 
 const Secrets = @import("../Secrets.zig");
 const dotenv = @import("dotenv.zig");
+const host = @import("../../wasm/imports.zig");
 
 const Map = std.process.Environ.Map;
 
@@ -19,6 +20,23 @@ pub fn init(gpa: std.mem.Allocator) Env {
 pub fn fromEnviron(gpa: std.mem.Allocator, environ: std.process.Environ) !Env {
     if (zx.platform.os == .freestanding) return .init(gpa);
     return .{ .map = try environ.createMap(gpa) };
+}
+
+/// The JS host's string bindings, as NUL-terminated `KEY=value` entries.
+pub fn fromHost(gpa: std.mem.Allocator) !Env {
+    var e: Env = .init(gpa);
+    errdefer e.deinit();
+    var out: [*]u8 = undefined;
+    const n = host.call(.env_vars, .{&out});
+    if (n <= 0) return e;
+    const vars = host.owned(out, n);
+    defer host.free(vars);
+    var entries = std.mem.tokenizeScalar(u8, vars, 0);
+    while (entries.next()) |entry| {
+        const eq = std.mem.findScalar(u8, entry, '=') orelse continue;
+        try e.map.put(entry[0..eq], entry[eq + 1 ..]);
+    }
+    return e;
 }
 
 pub fn deinit(e: *Env) void {

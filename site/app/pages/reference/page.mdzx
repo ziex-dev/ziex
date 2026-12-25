@@ -1096,7 +1096,7 @@ Passed to `ziex.init` in `build.zig`:
 | `.app.features` | [Services](#services), plus `fs` and `telemetry` | `telemetry` only |
 | `.app.static.compress` | Compress static files at build time | Off |
 | `.app.static.embed` | Put static files inside the binary | `false` |
-| `.app.server.transport` | `.auto`, `.std`, `.bindings` (edge) or `.stdio` (any WASI runtime) | `.auto` |
+| `.app.server.transport` | `.auto`, `.std`, `.bindings` (edge, `wasm32-freestanding`) or `.stdio` (any WASI runtime, `wasm32-wasi`) | `.auto` |
 | `.app.tls` | TLS of Postgres and MySQL: `.std`, `.{ .openssl = .system }`, `.{ .openssl = .{ .prefix = path } }` (also BoringSSL) or `.{ .custom = module }` | `.std` |
 | `.app.styles` | Library [stylesheets](#style-files) | None |
 | `.app.client` | Client WebAssembly and JS bindings; `.disabled` for none | On |

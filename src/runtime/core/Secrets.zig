@@ -1,7 +1,7 @@
 /// Read-only secret store, exposed at runtime as `zx.secrets`.
 ///
 /// Defaults: native reads the process env merged with `.env` files;
-/// WASI reads the host environ, then host secret bindings.
+/// The edge reads the host's string bindings, then host secret bindings.
 /// Swap it for any backend (AWS Secrets Manager, Vault, ...) by assigning `zx.secrets`.
 const Secrets = @This();
 

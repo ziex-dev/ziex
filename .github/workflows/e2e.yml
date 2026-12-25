@@ -30,10 +30,10 @@ on:
         type: string
         default: ''
       targets:
-        description: 'JSON array of zig targets (x86_64-linux, wasm32-wasi); ignored when base_url is set'
+        description: 'JSON array of zig targets (x86_64-linux, wasm32-freestanding); ignored when base_url is set'
         required: false
         type: string
-        default: '["x86_64-linux","wasm32-wasi"]'
+        default: '["x86_64-linux","wasm32-freestanding"]'
       browsers:
         description: 'JSON array of Playwright browsers (chromium, firefox, webkit)'
         required: false
@@ -59,7 +59,7 @@ jobs:
     if: ${{ !inputs.base_url }}
     uses: ./.github/workflows/site-build.yml
     with:
-      targets: ${{ inputs.targets || '["x86_64-linux","wasm32-wasi"]' }}
+      targets: ${{ inputs.targets || '["x86_64-linux","wasm32-freestanding"]' }}
 
   e2e:
     needs: build
@@ -71,21 +71,21 @@ jobs:
       fail-fast: false
       matrix:
         # `remote` = the deployed site at base_url.
-        target: ${{ fromJSON(inputs.base_url && '["remote"]' || inputs.targets || '["x86_64-linux","wasm32-wasi"]') }}
+        target: ${{ fromJSON(inputs.base_url && '["remote"]' || inputs.targets || '["x86_64-linux","wasm32-freestanding"]') }}
         browser: ${{ fromJSON(inputs.browsers || '["chromium","firefox","webkit"]') }}
         # Browser behaviour doesn't depend on the server runtime: Firefox/WebKit run on native only.
         exclude:
-          - target: wasm32-wasi
+          - target: wasm32-freestanding
             browser: firefox
-          - target: wasm32-wasi
+          - target: wasm32-freestanding
             browser: webkit
     env:
       CI: true
       BASE_URL: ${{ inputs.base_url }}
       # Only the deployed site needs it.
       E2E_BYPASS_TOKEN: ${{ inputs.base_url && secrets.E2E_BYPASS_TOKEN || '' }}
-      # wasm32-wasi is served through workerd (the edge runtime)
-      E2E_RUNTIME: ${{ matrix.target == 'wasm32-wasi' && 'edge' || 'native' }}
+      # wasm32-freestanding is served through workerd (the edge runtime)
+      E2E_RUNTIME: ${{ matrix.target == 'wasm32-freestanding' && 'edge' || 'native' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -98,13 +98,13 @@ jobs:
           path: ./site/zig-out
 
       - name: Prepare app (native)
-        if: ${{ !inputs.base_url && matrix.target != 'wasm32-wasi' }}
+        if: ${{ !inputs.base_url && matrix.target != 'wasm32-freestanding' }}
         run: |
           chmod +x site/zig-out/bin/*
           echo "E2E_SERVER_COMMAND=cd site && ZIEX_ROOT_DIR=zig-out PORT=3000 ./zig-out/bin/ziex_dev" >> "$GITHUB_ENV"
 
-      - name: Prepare app (wasi)
-        if: ${{ !inputs.base_url && matrix.target == 'wasm32-wasi' }}
+      - name: Prepare app (edge)
+        if: ${{ !inputs.base_url && matrix.target == 'wasm32-freestanding' }}
         run: |
           # The wasm is prebuilt: drop wrangler's custom build so it doesn't recompile
           sed -i '/"build": {/,/^\t},$/d' site/wrangler.jsonc

@@ -35,6 +35,7 @@ function buildFixture(): Uint8Array | null {
     .dependencies = .{ .db_sqlite = .{ .path = "${relative(dir, join(repo, "pkg/db-sqlite")).replaceAll("\\", "/")}" } },
     .paths = .{""},
 }`);
+    writeFileSync(join(dir, "app_opts.zig"), "pub const role: enum { server, client } = .client;\npub const server_wasi_stdio = false;\n");
     writeFileSync(join(dir, "build.zig"), `const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
@@ -43,7 +44,10 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/fixture.zig"),
         .target = target,
         .optimize = .ReleaseSmall,
-        .imports = &.{.{ .name = "db_sqlite", .module = sqlite }},
+        .imports = &.{
+            .{ .name = "db_sqlite", .module = sqlite },
+            .{ .name = "app_opts", .module = b.createModule(.{ .root_source_file = b.path("app_opts.zig") }) },
+        },
     }) });
     exe.entry = .disabled;
     exe.rdynamic = true;

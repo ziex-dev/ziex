@@ -1,10 +1,8 @@
-// First: `wasm/base` and `wasm/core` import each other (via `runtime/fetch`); entering at core keeps `BaseBridge` defined.
-import "../wasm/core";
-import { instantiate, isProcExit } from "./instance";
+import { instantiate } from "./instance";
 import { newHttpState, type HttpState } from "./http";
+import { concatBytes, textDecoder, textEncoder } from "./mem";
 import { newWsState } from "./ws";
 import { hasJspi } from "./jspi";
-import { mergeUint8Arrays } from "./wasi";
 import { toBytes, type KVValue, type PutOptions } from "./kv/entry";
 import type { KVNamespace } from "./kv";
 import { DIR as OPFS_DIR } from "./io/fs/opfs";
@@ -55,9 +53,8 @@ function run(
             module,
             // A plain `Headers` keeps the names a `Request` would drop (Cookie, Host, ...).
             request: { url, method, headers: parseHeaders(headers) } as unknown as Request,
-            stdinData: body,
-            kv: kv.bindings,
-            db: {},
+            body,
+            bindings: { kv: kv.bindings },
             http,
             ws: newWsState(),
             log: (line) => lines.push(line),
@@ -70,11 +67,11 @@ function run(
         try {
             entry();
         } catch (e) {
-            return finish(isProcExit(e) ? undefined : e);
+            return finish(e);
         }
         return finish();
     }
-    return inst.promising(entry)().then(() => finish(), (e: unknown) => finish(isProcExit(e) ? undefined : e));
+    return inst.promising(entry)().then(() => finish(), (e: unknown) => finish(e));
 }
 
 function result(http: HttpState, lines: string[], error?: unknown): Served {
@@ -84,7 +81,7 @@ function result(http: HttpState, lines: string[], error?: unknown): Served {
     });
     for (const cookie of http.headers.getSetCookie?.() ?? []) headers += `set-cookie: ${cookie}\n`;
     const log = lines.length ? lines.join("\n") + "\n" : "";
-    const served: Served = { status: http.status, headers, body: mergeUint8Arrays(http.bodyChunks), log };
+    const served: Served = { status: http.status, headers, body: concatBytes(http.bodyChunks), log };
     if (error !== undefined) served.error = error instanceof Error ? error.message : String(error);
     else if (!http.committed && !http.ended) served.error = "The server sent no response";
     return served;
@@ -116,8 +113,6 @@ function openKv(dir: string): DirKv {
     return kv;
 }
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** `kv/<ns>/<base64url key>`, each value after a `[1,<expires_at>]\n` line (0 never expires). */
@@ -185,9 +180,9 @@ class DirKv {
             const dir = await this.handle([ns], true);
             const name = base64url(key);
             if (!entry) return dir!.removeEntry(name).catch(() => {});
-            const head = encoder.encode(`[1,${entry.expiresAt}]\n`);
+            const head = textEncoder.encode(`[1,${entry.expiresAt}]\n`);
             const writable = await (await dir!.getFileHandle(name, { create: true })).createWritable();
-            await writable.write(mergeUint8Arrays([head, entry.value]) as Uint8Array<ArrayBuffer>);
+            await writable.write(concatBytes([head, entry.value]) as Uint8Array<ArrayBuffer>);
             await writable.close();
         }).catch((err) => console.warn("zx: couldn't save KV:", err));
     }
@@ -201,7 +196,7 @@ class DirKv {
                 if (file.kind !== "file") continue;
                 const raw = new Uint8Array(await (await (file as FileSystemFileHandle).getFile()).arrayBuffer());
                 const nl = raw.subarray(0, 64).indexOf(10);
-                const meta = nl < 0 ? null : /^\[1,(\d+)\]$/.exec(decoder.decode(raw.subarray(0, nl)));
+                const meta = nl < 0 ? null : /^\[1,(\d+)\]$/.exec(textDecoder.decode(raw.subarray(0, nl)));
                 const key = meta && unbase64url(name);
                 if (key === null || !meta) continue;
                 this.entries(ns).set(key, { value: raw.slice(nl + 1), expiresAt: Number(meta[1]) });
@@ -229,7 +224,7 @@ function entriesOf(dir: FileSystemDirectoryHandle): AsyncIterable<[string, FileS
 
 function base64url(key: string): string {
     let bin = "";
-    for (const byte of encoder.encode(key)) bin += String.fromCharCode(byte);
+    for (const byte of textEncoder.encode(key)) bin += String.fromCharCode(byte);
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 

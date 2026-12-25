@@ -7,10 +7,10 @@ on:
   workflow_call:
     inputs:
       targets:
-        description: 'JSON array of zig targets to build (x86_64-linux, wasm32-wasi)'
+        description: 'JSON array of zig targets to build (x86_64-linux, wasm32-freestanding)'
         required: false
         type: string
-        default: '["x86_64-linux","wasm32-wasi"]'
+        default: '["x86_64-linux","wasm32-freestanding"]'
 
 jobs:
   build:

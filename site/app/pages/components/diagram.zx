@@ -75,7 +75,7 @@ pub fn TargetsDiagram() zx.Component {
                 <div><strong>app/</strong><span>.zx, .zig, .mdzx, assets</span></div>
                 <ul>
                     <li><strong>Standalone</strong><span>Native binary + static/</span></li>
-                    <li><strong>Edge</strong><span>app.wasm (WASI) + static/</span></li>
+                    <li><strong>Edge</strong><span>app.wasm + static/</span></li>
                     <li><strong>Static</strong><span>HTML files in dist/</span></li>
                 </ul>
             </div>

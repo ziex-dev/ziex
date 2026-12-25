@@ -9,7 +9,7 @@ const js = @import("../client/js.zig");
 const Client = @import("../client/Client.zig");
 const Web = @import("../core/io/Web.zig");
 const App = @import("../core/App.zig");
-const Edge = @import("../core/App/Server/Wasm.zig");
+const WasmServer = @import("../core/App/Server/Wasm.zig");
 
 fn alloc(size: usize) callconv(.c) ?[*]u8 {
     if (size == 0) return null;
@@ -41,8 +41,8 @@ comptime {
         @export(&Client.main, .{ .name = "__zx_main" });
         @export(&Client.sync, .{ .name = "__zx_sync" });
     }
-    if (zx.platform.os == .wasi) {
-        @export(&Edge.serveCurrent, .{ .name = "__zx_serve" });
-        @export(&Edge.socketEvent, .{ .name = "__zx_ws_event" });
+    if (imports.bindings) {
+        @export(&WasmServer.serveCurrent, .{ .name = "__zx_serve" });
+        @export(&WasmServer.socketEvent, .{ .name = "__zx_ws_event" });
     }
 }

@@ -8,6 +8,7 @@
             .hash = "N-V-__8AAETTsABEodUZZFAyfdAm9hEyqBXuLw9pRSO0vFh9",
             .lazy = true,
         },
+        .wasm_libc = .{ .path = "../wasm-libc", .lazy = true },
     },
     .paths = .{
         "build.zig",

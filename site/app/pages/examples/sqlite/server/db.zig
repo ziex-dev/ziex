@@ -5,7 +5,7 @@ const DbStudio = @import("../../DbStudio.zig");
 pub const title = "SQLite Studio (server)";
 pub const subtitle = "zx.Db.Wasm (Cloudflare D1) on wasi, zx.Db.Sqlite natively, over server events.";
 pub const input_id = "sqlite-server-input";
-pub const studio: DbStudio = .{ .engine = if (zx.platform.os == .wasi) .d1 else .sqlite };
+pub const studio: DbStudio = .{ .engine = if (zx.platform.isWasmServer()) .d1 else .sqlite };
 
 var mu: std.Io.Mutex = .init;
 var cached: ?zx.Db = null;
@@ -24,7 +24,7 @@ pub fn open(io: std.Io) !zx.Db {
     defer mu.unlock(io);
 
     var database = cached orelse blk: {
-        var database: zx.Db = if (comptime zx.platform.os == .wasi)
+        var database: zx.Db = if (comptime zx.platform.isWasmServer())
             try zx.Db.open(persistent, io, try .parse("binding://DB_STUDIO"), .{ .telemetry = zx.telemetry })
         else
             try zx.Db.open(persistent, io, try .parse("sqlite::memory:"), .{ .telemetry = zx.telemetry });

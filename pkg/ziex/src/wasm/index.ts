@@ -1,3 +1,22 @@
+import { ZxBridgeCore, wasm, mem, wrapPromisingExport, invokeWasmExport, readString } from "./core";
+import { bindWasmAlloc, textEncoder, type WasmAllocRef } from "../runtime/mem";
+import { deref, resetRefs, webHelpers, bindCallbacks } from "./js";
+import {
+    CallbackType_Event,
+    CallbackType_WebSocketOpen,
+    CallbackType_WebSocketMessage,
+    CallbackType_WebSocketError,
+    CallbackType_WebSocketClose,
+} from "../runtime/constants";
+import { addHandler, cleanupDomNodes, defineEvent, domNodes, initEventDelegation, removeHandlers, resetHandlers } from "./delegation";
+import { flushDomCmds } from "./dom_cmd";
+import { compileResponse, createWebImports, loadedGlue, loadGlue } from "./glue";
+import { createWorkerHandlers } from "./worker";
+import type { Handlers } from "../runtime/host";
+import { createBrowserKVBindings, createKvHandlers, type KVNamespace } from "../runtime/kv";
+import { createFsHandlers, mountFs, type FileSystem, type Store } from "../runtime/io/fs";
+import { keepAlive, ownServer } from "../runtime/keepalive";
+
 export {
     CallbackType_Event,
     CallbackType_FetchSuccess,
@@ -6,80 +25,21 @@ export {
     CallbackType_WebSocketMessage,
     CallbackType_WebSocketError,
     CallbackType_WebSocketClose,
-} from "./constants";
-export {
-    wasm,
-    textDecoder,
-    textEncoder,
-    getMemoryView,
-    readString,
-    writeBytes,
-    writeBytesOut,
-    writeJsonOut,
-    bindWasmAlloc,
-    ZxBridgeCore,
-} from "./core";
-export type { CallbackHandler, WasmAllocRef } from "./core";
+} from "../runtime/constants";
+export { textDecoder, textEncoder, writeBytesOut, writeJsonOut, bindWasmAlloc, type WasmAllocRef } from "../runtime/mem";
+export type { CallbackHandler } from "../runtime/bridge";
+export { wasm, getMemoryView, readString, writeBytes, ZxBridgeCore } from "./core";
 export { R, ref, deref, unref } from "./js";
-
-import {
-    ZxBridgeCore,
-    wasm,
-    mem,
-    wrapPromisingExport,
-    invokeWasmExport,
-    readString,
-    textDecoder,
-    textEncoder,
-    getMemoryView,
-} from "./core";
-import { bindWasmAlloc, type WasmAllocRef } from "./core";
-import { ref, deref, unref, resetRefs, webHelpers, bindCallbacks, type WebHelpers } from "./js";
-import {
-    CallbackType_Event,
-    CallbackType_WebSocketOpen,
-    CallbackType_WebSocketMessage,
-    CallbackType_WebSocketError,
-    CallbackType_WebSocketClose,
-} from "./constants";
-import { flushDomCmds } from "./dom_cmd";
-import { createKvHandlers } from "../runtime/kv/extern";
-import type { Handlers } from "../runtime/host";
-import { createBrowserKVBindings, type KVNamespace } from "../runtime/kv";
-import { createFsHandlers, mountFs, type FileSystem, type Store } from "../runtime/io/fs";
-import { keepAlive, ownServer } from "../keepalive";
-import { createWorkerHandlers } from "../runtime/worker";
-
-export { runWorker } from "../runtime/worker";
+export { initEventDelegation } from "./delegation";
+export { runWorker } from "./worker";
 
 /**
  * Browser Ziex Bridge - extends ZxBridgeCore with DOM, WebSocket, and form-action support.
  * Import this from environments that have access to browser globals.
- * For edge runtimes, import ZxBridgeCore from ./core instead.
+ * Servers use `ServerBridge` (`runtime/bridge.ts`).
  */
 export class ZxBridge extends ZxBridgeCore {
     #websockets: Map<bigint, WebSocket> = new Map();
-
-    hasEventHandler(velementId: number, eventTypeId: number): boolean {
-        return hasBit(eventHandlersPresent.get(velementId), eventTypeId);
-    }
-
-    registerEventHandler(velementId: number, eventTypeId: number): void {
-        let present = eventHandlersPresent.get(velementId);
-        if (!present) eventHandlersPresent.set(velementId, present = new Uint32Array(EVENT_WORDS));
-        const bit = 1 << (eventTypeId & 31);
-        if (present[eventTypeId >>> 5]! & bit) return;
-        present[eventTypeId >>> 5]! |= bit;
-        handlerCounts[eventTypeId]!++;
-        ensureDelegatedListener(eventTypeId);
-    }
-
-    clearEventHandlers(velementId: number): void {
-        const present = eventHandlersPresent.get(velementId);
-        if (!present) return;
-        eventHandlersPresent.delete(velementId);
-        releaseHandlers(present);
-    }
 
     /**
      * POSTs `form` to server action `actionId`, with the bound `states` as `__$states`
@@ -181,15 +141,7 @@ export class ZxBridge extends ZxBridgeCore {
     wsSend(wsId: bigint, dataPtr: number, dataLen: number, isBinary: number): void {
         const ws = this.#websockets.get(wsId);
         if (!ws || ws.readyState !== WebSocket.OPEN) return;
-        const memory = getMemoryView();
-        const start = dataPtr >>> 0;
-        const length = dataLen >>> 0;
-        if (start + length > memory.byteLength) return;
-        if (isBinary) {
-            ws.send(memory.slice(start, start + length));
-        } else {
-            ws.send(textDecoder.decode(memory.subarray(start, start + length)));
-        }
+        ws.send(isBinary ? mem.copy(dataPtr, dataLen) : readString(dataPtr, dataLen));
     }
 
     /** Close WebSocket connection */
@@ -207,8 +159,7 @@ export class ZxBridge extends ZxBridgeCore {
 
     override dispose(): void {
         super.dispose();
-        eventHandlersPresent.clear();
-        handlerCounts.fill(0);
+        resetHandlers();
         for (const ws of this.#websockets.values()) {
             try {
                 ws.close();
@@ -235,31 +186,18 @@ export class ZxBridge extends ZxBridgeCore {
             ...base,
             __zx: {
                 ...base.__zx,
-                wsConnect: (
-                    wsId: bigint,
-                    urlPtr: number,
-                    urlLen: number,
-                    protocolsPtr: number,
-                    protocolsLen: number,
-                    keepalive: number
-                ) => {
-                    bridgeRef[0]?.wsConnect(wsId, urlPtr, urlLen, protocolsPtr, protocolsLen, keepalive);
-                },
-                wsSend: (wsId: bigint, dataPtr: number, dataLen: number, isBinary: number) => {
-                    bridgeRef[0]?.wsSend(wsId, dataPtr, dataLen, isBinary);
-                },
-                wsClose: (wsId: bigint, code: number, reasonPtr: number, reasonLen: number) => {
-                    bridgeRef[0]?.wsClose(wsId, code, reasonPtr, reasonLen);
-                },
+                wsConnect: (...args: Parameters<ZxBridge["wsConnect"]>) => bridgeRef[0]?.wsConnect(...args),
+                wsSend: (...args: Parameters<ZxBridge["wsSend"]>) => bridgeRef[0]?.wsSend(...args),
+                wsClose: (...args: Parameters<ZxBridge["wsClose"]>) => bridgeRef[0]?.wsClose(...args),
                 flushDom: (ptr: number, len: number): void => {
                     flushDomCmds(ptr, len, {
                         domNodes,
                         cleanupDomNodes,
                         listen: (id, eventTypeId, namePtr, nameLen, flags) => {
-                            if (eventNames[eventTypeId] === undefined) defineEvent(eventTypeId, readString(namePtr, nameLen), flags);
-                            bridgeRef[0]?.registerEventHandler(id, eventTypeId);
+                            defineEvent(eventTypeId, () => readString(namePtr, nameLen), flags);
+                            addHandler(id, eventTypeId);
                         },
-                        unlisten: (id) => bridgeRef[0]?.clearEventHandlers(id),
+                        unlisten: removeHandlers,
                     });
                 },
                 formData: (eventRef: number, outPtrAddr: number): number => {
@@ -272,12 +210,10 @@ export class ZxBridge extends ZxBridgeCore {
 
                     // Flat ZXON/JSON array: [k1, v1, k2, v2, ...]
                     const entries: string[] = [];
-                    for (const [k, v] of new FormData(form).entries()) {
-                        entries.push(k, String(v));
-                    }
+                    new FormData(form).forEach((v, k) => entries.push(k, String(v)));
                     const bytes = textEncoder.encode(JSON.stringify(entries));
                     const [ptr, len] = bridgeRef[0]!.writeBytesToWasm(bytes);
-                    mem.data().setUint32(outPtrAddr >>> 0, ptr, true);
+                    mem.setU32(outPtrAddr, ptr);
                     return len;
                 },
                 submitForm: (vnodeId: bigint, idPtr: number, idLen: number, statesPtr: number, statesLen: number, fetchId: bigint): void => {
@@ -295,161 +231,19 @@ export class ZxBridge extends ZxBridgeCore {
     }
 }
 
-/** JS-side DOM node registry: vnode_id → Node. Number keys avoid BigInt allocs. */
-const domNodes = new Map<number, Node>();
-
-// Delegated events, by `u8` id: wasm sends each one's DOM name and flags (`delegation.zig`) with its listens.
-const F_HIGH_FREQ = 1, F_CAPTURE = 2, F_PASSIVE = 4;
-const EVENT_WORDS = 256 / 32;
-const eventNames: string[] = [];
-const eventFlags = new Uint8Array(256);
-const HIGH_FREQ_WORDS = new Uint32Array(EVENT_WORDS);
-
-function defineEvent(id: number, name: string, flags: number): void {
-    eventNames[id] = name;
-    eventFlags[id] = flags;
-    if (flags & F_HIGH_FREQ) HIGH_FREQ_WORDS[id >>> 5]! |= 1 << (id & 31);
-}
-
-function hasBit(set: Uint32Array | undefined, id: number): boolean {
-    return set !== undefined && (set[id >>> 5]! & (1 << (id & 31))) !== 0;
-}
-
-/** Bitset per vnode: which event types have a handler. */
-const eventHandlersPresent = new Map<number, Uint32Array>();
-/** Vnodes with a handler, per event type. */
-const handlerCounts = new Uint32Array(256);
-
-/** Uncount the handlers in `set`; detach high-freq listeners no vnode needs any more. */
-function releaseHandlers(set: Uint32Array): void {
-    for (let w = 0; w < EVENT_WORDS; w++) {
-        for (let bits = set[w]!; bits !== 0; bits &= bits - 1) {
-            const id = w * 32 + 31 - Math.clz32(bits & -bits);
-            if (--handlerCounts[id]! === 0 && (HIGH_FREQ_WORDS[w]! & (1 << (id & 31)))) detachListener(id);
-        }
-    }
-}
-
-/** Remove a detached DOM subtree from domNodes + handler bitsets */
-function cleanupDomNodes(node: Node): void {
-    // Pre-order walk via sibling links: no stack array or NodeList access.
-    let n: Node | null = node;
-    while (n !== null) {
-        const ref = (n as any).__zx$ref;
-        if (typeof ref === "number") {
-            const present = eventHandlersPresent.get(ref);
-            if (present !== undefined) {
-                eventHandlersPresent.delete(ref);
-                releaseHandlers(present);
-            }
-            domNodes.delete(ref);
-        }
-        if (n.firstChild !== null) {
-            n = n.firstChild;
-            continue;
-        }
-        while (n !== node && n!.nextSibling === null) n = n!.parentNode;
-        n = n === node ? null : n!.nextSibling;
-    }
-}
-
-type DelegatedListenerState = {
-    root: Element;
-    bridge: ZxBridge;
-    attached: Map<number, { listener: EventListener; options: AddEventListenerOptions }>;
-};
-
-let delegationState: DelegatedListenerState | null = null;
-
-function makeDelegatedListener(bridge: ZxBridge, eventTypeId: number, targetOnly: boolean): EventListener {
-    return (event: Event) => {
-        let eventRef: number | undefined;
-        const pending: Promise<unknown>[] = [];
-        let target = event.target as HTMLElement | null;
-        while (target && target !== document.body) {
-            const zxRef = (target as any).__zx$ref;
-            if (typeof zxRef === "number" && bridge.hasEventHandler(zxRef, eventTypeId)) {
-                if (eventRef === undefined) eventRef = ref(event);
-                // `currentTarget` is the delegation root; handlers mean the element they're on.
-                (event as { __zx_currentTarget?: Element }).__zx_currentTarget = target;
-                const result = bridge.dispatchEvent(zxRef, eventTypeId, eventRef);
-                if (result && typeof (result as Promise<unknown>).then === "function") {
-                    pending.push(result as Promise<unknown>);
-                }
-                if (event.cancelBubble) break;
-            }
-            // Non-bubbling events fire separately on each element that wants them.
-            if (targetOnly) break;
-            target = target.parentElement;
-        }
-        if (eventRef !== undefined) {
-            const handle = eventRef;
-            if (pending.length > 0) {
-                Promise.all(pending).finally(() => unref(handle));
-            } else {
-                unref(handle);
-            }
-        }
-    };
-}
-
-function ensureDelegatedListener(eventTypeId: number): void {
-    const state = delegationState;
-    if (!state || state.attached.has(eventTypeId)) return;
-    const domType = eventNames[eventTypeId];
-    if (!domType) return;
-    const flags = eventFlags[eventTypeId]!;
-    const capture = (flags & F_CAPTURE) !== 0;
-    const options: AddEventListenerOptions = { passive: (flags & F_PASSIVE) !== 0, capture };
-    const listener = makeDelegatedListener(state.bridge, eventTypeId, capture);
-    state.root.addEventListener(domType, listener, options);
-    state.attached.set(eventTypeId, { listener, options });
-}
-
-function detachListener(eventTypeId: number): void {
-    const entry = delegationState?.attached.get(eventTypeId);
-    if (!entry) return;
-    delegationState!.root.removeEventListener(eventNames[eventTypeId]!, entry.listener, entry.options);
-    delegationState!.attached.delete(eventTypeId);
-}
-
-/** Initialize event delegation */
-export function initEventDelegation(bridge: ZxBridge, rootSelector: string = 'body'): () => void {
-    const root = document.querySelector(rootSelector);
-    if (!root) return () => {};
-
-    // Listeners attach on the first handler of each type (`registerEventHandler`).
-    delegationState = { root, bridge, attached: new Map() };
-
-    return () => {
-        if (!delegationState) return;
-        for (const [eventTypeId, entry] of delegationState.attached) {
-            const domType = eventNames[eventTypeId]!;
-            delegationState.root.removeEventListener(domType, entry.listener, entry.options);
-        }
-        delegationState.attached.clear();
-        delegationState = null;
-    };
-}
-
 export type InitOptions = {
     url?: string;
     eventDelegationRoot?: string;
     importObject?: WebAssembly.Imports;
     kv?: Record<string, KVNamespace>;
-    /** Store behind the client's `std.Io.Dir.cwd()` (OPFS by default); `false` disables files. */
     /** Classic script that runs `zx.worker` Workers: these bindings' URL (set by `init.js`). */
     workerScript?: string;
+    /** Store behind the client's `std.Io.Dir.cwd()` (OPFS by default); `false` disables files. */
     fs?: Store | false;
 };
 
 // Mounted once per page, so a dev reinit keeps unflushed writes.
 let browserFs: Promise<FileSystem> | null = null;
-
-type ActiveRuntime = {
-    dispose: () => void;
-    options: InitOptions;
-};
 
 type ZiexDev = {
     location: {
@@ -462,102 +256,48 @@ type ZiexDev = {
     leaks?: () => number;
 };
 
-let activeRuntime: ActiveRuntime | null = null;
-
-function buildDevtoolsLocation(): ZiexDev["location"] {
-    return {
-        href: window.location.href,
-        origin: window.location.origin,
-        host: window.location.host,
-        pathname: window.location.pathname,
-    };
-}
-
-function normalizeOptions(options: InitOptions = {}): InitOptions {
-    return {
-        url: options.url,
-        eventDelegationRoot: options.eventDelegationRoot,
-        importObject: options.importObject,
-        kv: options.kv,
-        fs: options.fs,
-        workerScript: options.workerScript,
-    };
-}
+let disposeActive: (() => void) | null = null;
 
 /** Dev-only `window.__zx$dev`: dev server reinit, the devtools, leak checks. */
 function registerDev(options: InitOptions, exports: WebAssembly.Exports): void {
     if (typeof window === 'undefined') return;
     window.__zx$dev = {
-        location: buildDevtoolsLocation(),
+        location: {
+            href: window.location.href,
+            origin: window.location.origin,
+            host: window.location.host,
+            pathname: window.location.pathname,
+        },
         reinit: () => init(options),
         // Logs the client's live allocations (Debug wasm builds export it).
         leaks: exports.__zx_detect_leaks as (() => number) | undefined,
     };
 }
 
-type WebShims = (helpers: WebHelpers) => Record<string, Function>;
-type WebGlobal = { __zx_web?: WebShims | false };
-
-/**
- * Loads `<wasm>.web.js` (written beside the wasm) unless the build prepended
- * the glue to this script, which always defines `globalThis.__zx_web`.
- * Started before the wasm fetch so both download in parallel.
- */
-function loadWebGlue(wasmUrl: string): Promise<void> {
-    if ((globalThis as WebGlobal).__zx_web !== undefined) return Promise.resolve();
-    const glue = new URL(wasmUrl, location.href);
-    if (!glue.pathname.endsWith(".wasm")) return Promise.resolve();
-    glue.pathname = glue.pathname.replace(/\.wasm$/, ".web.js");
-    return import(/* @vite-ignore */ glue.href).then(
-        () => {},
-        (error) => console.error(`ziex: failed to load browser bindings from ${glue.href}`, error),
-    );
-}
-
-/** `__zx_web` imports from the loaded glue; missing ones throw a descriptive error when called. */
-function createWebImports(module: WebAssembly.Module): Record<string, Function> {
-    const imports = WebAssembly.Module.imports(module).filter((imp) => imp.module === "__zx_web");
-    const factory = (globalThis as WebGlobal).__zx_web;
-    const shims = factory ? factory(webHelpers(mem, () => wasm.alloc)) : {};
-    for (const imp of imports) {
-        if (imp.name in shims) continue;
-        console.warn(`ziex: no JS glue for browser binding "${imp.name}"; rebuild the client assets`);
-        shims[imp.name] = () => {
-            throw new Error(`ziex: browser binding "${imp.name}" is missing from the JS glue`);
-        };
-    }
-    return shims;
-}
-
 /** Initialize WASM with the Ziex Bridge */
 export async function init(options: InitOptions = {}): Promise<{ source: WebAssembly.WebAssemblyInstantiatedSource; bridge: ZxBridge }> {
-    const normalizedOptions = normalizeOptions(options);
-    if (activeRuntime) {
-        activeRuntime.dispose();
-        activeRuntime = null;
-    }
+    disposeActive?.();
+    disposeActive = null;
 
     const url = options.url ?? (document.getElementById("__$app-wasm") as HTMLLinkElement | null)?.href;
     if (!url) throw new Error("WASM URL is not set");
     const bridgeRef: [ZxBridge | null] = [null];
-    let wasmMemory: WebAssembly.Memory | null = null;
-
     const allocRef: WasmAllocRef = [null];
+    // This instance's own: after a dev reinit, `wasm.memory` is the next one's.
+    let memory: WebAssembly.Memory | null = null;
     const getMemory = () => {
-        if (wasmMemory) return wasmMemory;
-        if (wasm.memory) return wasm.memory;
-        throw new Error("WASM memory is not ready");
+        if (!memory) throw new Error("WASM memory is not ready");
+        return memory;
     };
 
     const handlers: Handlers = typeof __FEAT_KV__ === "undefined" || __FEAT_KV__
         ? createKvHandlers(options.kv ?? createBrowserKVBindings(), getMemory, allocRef, { writes: "background" })
         : {};
-    const glueLoaded = loadWebGlue(url);
-    // Streaming requires `application/wasm`, which some hosts (e.g. Safari extension pages) don't send
-    const response = await fetch(url);
-    const module = response.headers.get("content-type")?.startsWith("application/wasm")
-        ? await WebAssembly.compileStreaming(response)
-        : await WebAssembly.compile(await response.arrayBuffer());
+    // Before the wasm fetch, so both download in parallel. The build may have prepended the glue
+    // to this script, which then always defines it.
+    const glue = loadedGlue();
+    const glueLoaded = glue === undefined ? loadGlue(url) : Promise.resolve(glue);
+    const module = await compileResponse(await fetch(url));
 
     const workers = createWorkerHandlers(getMemory, allocRef, options.workerScript);
     Object.assign(handlers, workers.handlers);
@@ -572,14 +312,17 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
 
     const importObject: WebAssembly.Imports = {
         ...ZxBridge.createImportObject(bridgeRef, handlers),
-        __zx_web: (await glueLoaded, createWebImports(module)),
+        __zx_web: createWebImports(module, await glueLoaded, webHelpers(mem, () => wasm.alloc), (name) => {
+            console.warn(`ziex: no JS glue for browser binding "${name}"; rebuild the client assets`);
+            return `ziex: browser binding "${name}" is missing from the JS glue`;
+        }),
         ...options.importObject,
     };
     const instance = await WebAssembly.instantiate(module, importObject);
     const source: WebAssembly.WebAssemblyInstantiatedSource = { module, instance };
 
-    wasmMemory = instance.exports.memory as WebAssembly.Memory;
-    wasm.memory = wasmMemory;
+    memory = instance.exports.memory as WebAssembly.Memory;
+    wasm.memory = memory;
     bindWasmAlloc(allocRef, instance.exports);
     resetRefs();
 
@@ -599,18 +342,15 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
     const sync = wrapPromisingExport(instance.exports.__zx_sync as (() => void) | undefined);
     if (sync) window.__zx_sync = () => invokeWasmExport(sync);
 
-    activeRuntime = {
-        options: normalizedOptions,
-        dispose: () => {
-            delete window.__zx_sync;
-            disposeDelegation();
-            bridge.dispose();
-            workers.dispose();
-            domNodes.clear();
-        },
+    disposeActive = () => {
+        delete window.__zx_sync;
+        disposeDelegation();
+        bridge.dispose();
+        workers.dispose();
+        domNodes.clear();
     };
 
-    if (typeof __DEV__ !== "undefined" && __DEV__) registerDev(normalizedOptions, instance.exports);
+    if (typeof __DEV__ !== "undefined" && __DEV__) registerDev(options, instance.exports);
 
     return { source, bridge };
 }

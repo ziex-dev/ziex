@@ -1,11 +1,7 @@
 import { run } from "./runtime";
 import type { StickyNamespace } from "./runtime";
-import type { KVNamespace } from "./runtime/kv";
+import type { Bindings } from "./runtime/instance";
 import { isDatabase, type Database } from "./runtime/db";
-import type { EmailBinding } from "./runtime/email";
-import type { BucketBinding } from "./runtime/bucket";
-import type { AssetsFetcher } from "./runtime/fetch";
-import type { WASI } from "./runtime/wasi";
 
 /**
  * Anything that can be resolved to a `WebAssembly.Module`:
@@ -85,8 +81,6 @@ type EmailKey<Env> = {
 export type ZiexOptions<Env = Record<string, unknown>> = {
     /** WASM module - accepts any {@link WasmInput}. Resolved and cached on first request. */
     module: WasmInput;
-    /** Optional pre-configured WASI instance. */
-    wasi?: WASI;
     /** Extra WASM import namespaces. */
     imports?: (mem: () => WebAssembly.Memory) => WebAssembly.Imports;
     /**
@@ -227,55 +221,20 @@ export class Ziex<Env = Record<string, unknown>> {
         return {
             module: mod as unknown as WebAssembly.Module,
             imports: this.options.imports,
-            kv: (env: Env) => this.resolveKV(env),
-            db: (env: Env) => this.resolveDB(env),
-            email: (env: Env) => this.resolveEmail(env),
-            bucket: (env: Env) => this.resolveBucket(env),
+            bindings: (env: Env) => this.bindings(env),
         };
     }
 
-    private resolveKV(env: Env): Record<string, KVNamespace> | undefined {
-        const { kv } = this.options;
-        if (kv === undefined) return undefined;
-        if (typeof kv === "object" && kv !== null) {
-            const result: Record<string, KVNamespace> = {};
-            for (const [name, key] of Object.entries(kv)) {
-                result[name] = env[key as keyof Env] as unknown as KVNamespace;
-            }
-            return result;
-        }
-        return { default: env[kv as keyof Env] as unknown as KVNamespace };
-    }
-
-    /** Opened as `binding://<env key>`; `env.DATABASE_URL` picks the one behind `zx.db`. */
-    private resolveDB(env: Env): Record<string, Database> {
-        return Object.fromEntries(Object.entries(env ?? {}).filter((entry): entry is [string, Database] => isDatabase(entry[1])));
-    }
-
-    private resolveEmail(env: Env): Record<string, EmailBinding> | undefined {
-        const { email } = this.options;
-        if (email === undefined) return undefined;
-        if (typeof email === "object" && email !== null) {
-            const result: Record<string, EmailBinding> = {};
-            for (const [name, key] of Object.entries(email)) {
-                result[name] = env[key as keyof Env] as unknown as EmailBinding;
-            }
-            return result;
-        }
-        return { default: env[email as keyof Env] as unknown as EmailBinding };
-    }
-
-    private resolveBucket(env: Env): Record<string, BucketBinding> | undefined {
-        const { bucket } = this.options;
-        if (bucket === undefined) return undefined;
-        if (typeof bucket === "object" && bucket !== null) {
-            const result: Record<string, BucketBinding> = {};
-            for (const [name, key] of Object.entries(bucket)) {
-                result[name] = env[key as keyof Env] as unknown as BucketBinding;
-            }
-            return result;
-        }
-        return { default: env[bucket as keyof Env] as unknown as BucketBinding };
+    private bindings(env: Env): Bindings {
+        const { kv, email, bucket, assets } = this.options;
+        return {
+            env,
+            kv: pick(env, kv),
+            db: databases(env),
+            email: pick(env, email),
+            bucket: pick(env, bucket),
+            assets: assets && (env[assets] as Bindings["assets"]),
+        };
     }
 
     /**
@@ -305,26 +264,29 @@ export class Ziex<Env = Record<string, unknown>> {
         ctx?: { waitUntil(p: Promise<unknown>): void },
     ): Promise<Response> => {
         const module = await this.getModule();
-        const { wasi, imports, sticky, reuse } = this.options;
+        const { imports, sticky, reuse } = this.options;
         return run({
+            ...this.bindings(env),
             reuse,
             request,
-            env,
             ctx,
             module,
-            wasi,
             imports,
-            kv: this.resolveKV(env),
-            db: this.resolveDB(env),
-            email: this.resolveEmail(env),
-            bucket: this.resolveBucket(env),
-            assets: this.options.assets ? (env[this.options.assets as keyof Env] as unknown as AssetsFetcher | undefined) : undefined,
-            sticky:
-                sticky !== undefined
-                    ? (env[sticky as keyof Env] as unknown as StickyNamespace)
-                    : undefined,
+            sticky: sticky !== undefined ? (env[sticky] as unknown as StickyNamespace) : undefined,
         });
     };
+}
+
+/** The bindings `keys` names on `env`; a single key is the `"default"` one. */
+function pick<Env, T>(env: Env, keys: keyof Env | Record<string, keyof Env> | undefined): Record<string, T> | undefined {
+    if (keys === undefined) return undefined;
+    const named = typeof keys === "object" ? keys : { default: keys };
+    return Object.fromEntries(Object.entries(named).map(([name, key]) => [name, env[key] as T]));
+}
+
+/** Opened as `binding://<env key>`; `env.DATABASE_URL` picks the one behind `zx.db`. */
+function databases(env: unknown): Record<string, Database> {
+    return Object.fromEntries(Object.entries(env ?? {}).filter((entry): entry is [string, Database] => isDatabase(entry[1])));
 }
 
 /** The edge cache for a GET request, where the platform has one (Cloudflare). */

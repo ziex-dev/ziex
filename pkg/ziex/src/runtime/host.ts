@@ -79,6 +79,10 @@ export const ops = [
     "ws_broadcast",
     "ws_accept",
     "ws_select",
+    "sys_reuse",
+    "req_head",
+    "req_body",
+    "env_vars",
 ] as const;
 
 export type Op = (typeof ops)[number];
@@ -94,6 +98,9 @@ export type HostImports = { call: Function; wait: Function };
 
 /** Returned for ops this host doesn't implement. */
 export const unsupported = -38;
+
+/** Returned when the named binding isn't there. */
+export const missing = -2;
 
 /** Joins the (lo, hi) halves of an i64 argument. */
 export function i64(lo: number, hi: number): number {
@@ -122,4 +129,27 @@ export function createHostImports(handlers: Handlers, gate: SuspendGate | null =
             ? new Suspending(dispatch)
             : sync("requires WebAssembly JSPI");
     return { call, wait };
+}
+
+/** `f` of a value that may still be on its way. */
+export function then<T, R>(value: T | Promise<T>, f: (value: T) => R): R | Promise<R> {
+    return value instanceof Promise ? value.then(f) : f(value);
+}
+
+/**
+ * Calls a binding and maps its result, or what it threw, to an op's result.
+ * RPC bindings return thenables, not native promises.
+ */
+export function settle<T>(
+    call: () => T | PromiseLike<T>,
+    ok: (value: T) => number,
+    fail: (err: unknown) => number,
+): number | Promise<number> {
+    try {
+        const result = call();
+        if (typeof (result as PromiseLike<T> | undefined)?.then !== "function") return ok(result as T);
+        return Promise.resolve(result).then(ok, fail);
+    } catch (err) {
+        return fail(err);
+    }
 }

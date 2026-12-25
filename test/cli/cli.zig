@@ -307,9 +307,9 @@ test "build --prerender" {
 
 test "build --static rejects a cross-compile target" {
     try test_cmd(.{
-        .args = &.{ "build", "--static", "--target=wasm32-wasi" },
+        .args = &.{ "build", "--static", "--target=wasm32-freestanding" },
         .expected_exit_code = 1,
-        .expected_stderr_strings = &.{"can't be combined with --target=wasm32-wasi"},
+        .expected_stderr_strings = &.{"can't be combined with --target=wasm32-freestanding"},
     });
 }
 

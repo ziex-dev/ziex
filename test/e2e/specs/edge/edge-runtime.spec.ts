@@ -9,7 +9,7 @@ import { isEdgeRuntime, optimize } from '../../helpers/env';
  *
  *   E2E_RUNTIME=edge npx playwright test specs/edge --workers=1 --retries=0
  *
- * Uses the wasm32-wasi build `wrangler dev` produced. Instance counts and per-request
+ * Uses the wasm32-freestanding build `wrangler dev` produced. Instance counts and per-request
  * cost are measured in Node (JSPI, like workerd) with the Cloudflare adapter.
  *
  * Env:

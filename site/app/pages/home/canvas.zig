@@ -1087,7 +1087,7 @@ fn drawTooling(c: C, t: f64) void {
 }
 
 fn artifactColor(id: []const u8) []const u8 {
-    if (std.mem.eql(u8, id, "wasi")) return WASM;
+    if (std.mem.eql(u8, id, "wasm")) return WASM;
     if (std.mem.eql(u8, id, "static")) return HTML;
     return NATIVE;
 }
@@ -1102,13 +1102,17 @@ fn drawDeploy(c: C, t: f64) void {
 
     // Source.
     const src_w: f64 = 160.0;
-    const src_h: f64 = 56.0;
+    const src_h: f64 = 72.0;
     const src_y = H / 2 - src_h / 2 - 14;
     const src_color = artifactColor(active.id);
     panel(c, 0, src_y, src_w, src_h, .{ .stroke = withAlpha(src_color, 0.4) });
     c.setGlobalAlpha(beatAlpha(local, BEAT, 0.2));
-    segs(c, 14, src_y + 24, &.{ .{ .s = "$ ", .color = GREEN }, .{ .s = active.command, .color = WHITE, .weight = "600" } });
-    text(c, active.flag, 14, src_y + 42, .{ .font = "11px " ++ MONO, .color = MUTED });
+    const flag_h = 16 * @as(f64, @floatFromInt(active.flag.len));
+    const cmd_y = src_y + (src_h - flag_h) / 2 + 4;
+    segs(c, 14, cmd_y, &.{ .{ .s = "$ ", .color = GREEN }, .{ .s = active.command, .color = WHITE, .weight = "600" } });
+    for (active.flag, 1..) |part, i| {
+        text(c, part, 14, cmd_y + 1 + 16 * @as(f64, @floatFromInt(i)), .{ .font = "11px " ++ MONO, .color = MUTED });
+    }
     c.setGlobalAlpha(1);
 
     // Each artifact feeds one card of targets, side by side at the same height.

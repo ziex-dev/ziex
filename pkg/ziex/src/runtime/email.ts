@@ -1,5 +1,5 @@
-import { type WasmAllocRef, textDecoder, writeBytesOut } from "../wasm/mem";
-import type { Handlers } from "./host";
+import { type WasmAllocRef, guestIO } from "./mem";
+import { type Handlers, missing, settle } from "./host";
 import { type Scalar, decodeRows, encodeArgsList } from "./wire";
 
 export type { WasmAllocRef };
@@ -45,9 +45,6 @@ export interface EmailBinding {
     send(message: EmailMessage): Promise<{ messageId?: string } | void> | { messageId?: string } | void;
 }
 
-/** No such binding. */
-const missing = -2;
-
 /**
  * Turns the guest's `Wire` rows (`Email.Wasm.Message`) into the message bindings take:
  * ["from" | "to" | "cc" | "bcc" | "replyTo", email, name], ["subject" | "text" | "html", value],
@@ -86,36 +83,27 @@ export function createEmailHandlers(
     getMemory: () => WebAssembly.Memory,
     allocRef: WasmAllocRef,
 ): Handlers {
-    const readStr = (ptr: number, len: number): string =>
-        len === 0 ? "" : textDecoder.decode(new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0));
-    // `decodeRows` copies, so attachments outlive the guest's buffer.
-    const readBytes = (ptr: number, len: number): Uint8Array =>
-        new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
-
-    const reply = (out: number, values: Scalar[]) => writeBytesOut(getMemory, allocRef, out, encodeArgsList(values));
-    const ok = (out: number, result: { messageId?: string } | void) => reply(out, [true, result?.messageId ?? null]);
-    const fail = (out: number, err: unknown) => {
-        const e = err as { code?: unknown; message?: unknown } | null;
-        return reply(out, [
-            false,
-            typeof e?.code === "string" ? e.code : null,
-            typeof e?.message === "string" ? e.message : String(err),
-        ]);
-    };
+    const mem = guestIO(getMemory, allocRef);
+    const reply = (out: number, values: Scalar[]) => mem.writeOut(out, encodeArgsList(values));
 
     return {
         email_send: (name_ptr, name_len, msg_ptr, msg_len, out) => {
-            const name = readStr(name_ptr, name_len);
+            const name = mem.readString(name_ptr, name_len);
             const binding = bindings?.[name] ?? bindings?.["default"];
             if (typeof binding?.send !== "function") return missing;
-
-            try {
-                const result = binding.send(decodeMessage(readBytes(msg_ptr, msg_len)));
-                if (typeof (result as Promise<unknown> | undefined)?.then !== "function") return ok(out, result as { messageId?: string } | void);
-                return Promise.resolve(result).then((r) => ok(out, r), (err) => fail(out, err));
-            } catch (err) {
-                return fail(out, err);
-            }
+            return settle(
+                // `decodeRows` copies, so attachments outlive the guest's buffer.
+                () => binding.send(decodeMessage(mem.bytes(msg_ptr, msg_len))),
+                (result) => reply(out, [true, result?.messageId ?? null]),
+                (err) => {
+                    const e = err as { code?: unknown; message?: unknown } | null;
+                    return reply(out, [
+                        false,
+                        typeof e?.code === "string" ? e.code : null,
+                        typeof e?.message === "string" ? e.message : String(err),
+                    ]);
+                },
+            );
         },
     };
 }

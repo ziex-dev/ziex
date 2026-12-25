@@ -1,47 +1,45 @@
-import { ZxWasiBridge } from "../wasm/wasi";
-import { bindWasmAlloc, type WasmAllocRef } from "../wasm/mem";
+import { ServerBridge, baseImports } from "./bridge";
+import { createRequestHandlers } from "./request";
+import { bindWasmAlloc, memoryIO, type WasmAllocRef } from "./mem";
 import { createFetchHandlers, type AssetsFetcher } from "./fetch";
 import { createIoHandlers } from "./io";
-import { createKvHandlers } from "./kv/extern";
-import { createDbHandlers } from "./db/extern";
+import { createKvHandlers } from "./kv/handlers";
 import { createEnvHandlers } from "./env";
 import { createEmailHandlers, type EmailBinding } from "./email";
 import { createBucketHandlers, type BucketBinding } from "./bucket";
 import { createHostImports, type Handlers } from "./host";
-import { createWasiImports, ProcExit, type WASI } from "./wasi";
 import { createHttpHandlers, type HttpState } from "./http";
 import { createWsHandlers, type WsState } from "./ws";
 import { Suspending, createSuspendGate, promising } from "./jspi";
-import { CallbackType_Task } from "../wasm/constants";
-import { get, put, del, list } from "./kv/memory";
+import { CallbackType_Task } from "./constants";
+import * as memoryKV from "./kv/memory";
 import type { KVNamespace } from "./kv";
-import type { Database } from "./db";
+import { createDbHandlers, type Database } from "./db";
 
 export type ImportsFactory = (mem: () => WebAssembly.Memory) => WebAssembly.Imports;
 
+/** What an app's host ops reach, by binding name. */
 export type Bindings = {
     env?: unknown;
-    kv: Record<string, KVNamespace>;
-    db: Record<string, Database>;
+    /** `{ default: env.KV, otherName: env.OTHER_KV }`; in memory when left out. */
+    kv?: Record<string, KVNamespace>;
+    /** `{ default: env.DB, analytics: env.ANALYTICS_DB }` */
+    db?: Record<string, Database>;
+    /** `{ default: env.EMAIL }` */
     email?: Record<string, EmailBinding>;
+    /** `{ default: env.BUCKET }` */
     bucket?: Record<string, BucketBinding>;
     /** Serves the app's own static files to its fetches (Cloudflare `ASSETS`). */
     assets?: AssetsFetcher;
-    imports?: ImportsFactory;
-    wasi?: WASI;
 };
 
 export function defaultKV(): Record<string, KVNamespace> {
-    return { default: { get, put, del, list } };
-}
-
-// proc_exit is a normal guest exit.
-export function isProcExit(e: unknown): boolean {
-    return e instanceof ProcExit || (e instanceof Error && e.message.startsWith("proc_exit"));
+    return { default: memoryKV };
 }
 
 function createSysHandlers(onPark?: () => void): Handlers {
     return {
+        sys_reuse: () => (onPark ? 1 : 0),
         // Never resolves: the parked instance serves via `__zx_serve`.
         sys_park: () => {
             if (!Suspending) throw new Error("park requires WebAssembly JSPI");
@@ -55,35 +53,30 @@ const levelNames = ["error", "warning", "info", "debug"];
 
 // `std.log`'s default format, `level: message`.
 function logImport(memory: () => WebAssembly.Memory, log: (line: string) => void) {
-    const decoder = new TextDecoder();
+    const { readString } = memoryIO(memory);
     return {
-        log: (level: number, ptr: number, len: number) => {
-            const msg = decoder.decode(new Uint8Array(memory().buffer, ptr >>> 0, len >>> 0));
-            log(`${levelNames[level] ?? "info"}: ${msg}`);
-        },
+        log: (level: number, ptr: number, len: number) => log(`${levelNames[level] ?? "info"}: ${readString(ptr, len)}`),
     };
 }
 
-export type InstantiateOptions = Bindings & {
+export type InstantiateOptions = {
+    /** Read live, so a reused instance sees the current request's. */
+    bindings: Bindings;
     module: WebAssembly.Module;
     request: Request;
-    stdinData?: Uint8Array;
+    body?: Uint8Array;
+    imports?: ImportsFactory;
     http: HttpState;
     ws: WsState;
-    extraArgs?: string[];
     onPark?: () => void;
-    // Read per call so a reused instance sees the current request's env.
-    getEnv?: () => unknown;
-    // Read per call, as `getEnv`.
-    getAssets?: () => AssetsFetcher | undefined;
-    /** Receives the guest's log lines and stderr instead of the console. */
+    /** Receives the guest's log lines instead of the console. */
     log?: (line: string) => void;
 };
 
 export type Instance = {
     instance: WebAssembly.Instance;
     memory: () => WebAssembly.Memory;
-    setRequest: (request: Request, stdin?: Uint8Array) => void;
+    setRequest: (request: Request, body?: Uint8Array) => void;
     /** Enters an export that may suspend; every such call goes through it (needs JSPI). */
     promising: <F extends (...args: any[]) => any>(fn: F) => (...args: Parameters<F>) => Promise<unknown>;
 };
@@ -92,27 +85,19 @@ export type Instance = {
 const MAX_SERVER_TASKS = 16;
 
 export function instantiate(opts: InstantiateOptions): Instance {
-    const { wasiImport, setMemory, setRequest: setWasiRequest } = createWasiImports({
-        request: opts.request,
-        stdinData: opts.stdinData,
-        extraArgs: opts.extraArgs,
-        env: opts.env,
-        log: opts.log,
-    });
+    const { bindings } = opts;
     // The app's own origin, for fetches it makes to itself (fetch.ts `fetchVia`).
     let origin = new URL(opts.request.url).origin;
-    const setRequest = (request: Request, stdin?: Uint8Array) => {
+    let current = { request: opts.request, body: opts.body };
+    const setRequest = (request: Request, body?: Uint8Array) => {
         origin = new URL(request.url).origin;
-        setWasiRequest(request, stdin);
+        current = { request, body };
     };
-    const getLocal = () => {
-        const assets = opts.getAssets ? opts.getAssets() : opts.assets;
-        return assets ? { origin, assets } : undefined;
-    };
+    const getLocal = () => bindings.assets && { origin, assets: bindings.assets };
 
     let wasmMemory: WebAssembly.Memory = null!;
     const memory = () => wasmMemory;
-    const bridgeRef: [ZxWasiBridge | null] = [null];
+    const bridgeRef: [ServerBridge | null] = [null];
     const allocRef: WasmAllocRef = [null];
     // Calls that suspend at once (the request, its tasks) each need their own stack.
     const gate = createSuspendGate();
@@ -121,33 +106,30 @@ export function instantiate(opts: InstantiateOptions): Instance {
 
     const handlers: Handlers = {
         ...createSysHandlers(opts.onPark),
+        ...createRequestHandlers(() => current, memory, allocRef),
         ...createIoHandlers(memory, (id) => runTask?.(id), { maxTasks: MAX_SERVER_TASKS }),
         ...createWsHandlers(memory, opts.ws),
         ...createHttpHandlers(memory, opts.http),
         ...createFetchHandlers(memory, allocRef, getLocal),
-        ...createEnvHandlers(opts.getEnv ?? (() => opts.env), memory, allocRef),
-        ...createEmailHandlers(opts.email, memory, allocRef),
-        ...createBucketHandlers(opts.bucket, memory, allocRef),
+        ...createEnvHandlers(() => bindings.env, memory, allocRef),
+        ...createEmailHandlers(bindings.email, memory, allocRef),
+        ...createBucketHandlers(bindings.bucket, memory, allocRef),
     };
     if (typeof __FEAT_KV_SERVER__ === "undefined" || __FEAT_KV_SERVER__) {
-        Object.assign(handlers, createKvHandlers(opts.kv, memory, allocRef));
+        Object.assign(handlers, createKvHandlers(bindings.kv ?? defaultKV(), memory, allocRef));
     }
     if (typeof __FEAT_DB__ === "undefined" || __FEAT_DB__) {
-        Object.assign(handlers, createDbHandlers(opts.db, memory, allocRef));
+        Object.assign(handlers, createDbHandlers(bindings.db ?? {}, memory, allocRef));
     }
 
-    const bridge = ZxWasiBridge.createImportObject(bridgeRef);
     const importObject: WebAssembly.Imports = {
-        wasi_snapshot_preview1: { ...opts.wasi?.wasiImport, ...wasiImport },
         ...opts.imports?.(memory),
-        ...bridge,
-        __zx: { ...bridge.__zx, ...(opts.log && logImport(memory, opts.log)), ...createHostImports(handlers, gate) },
+        __zx: { ...baseImports(bridgeRef), ...(opts.log && logImport(memory, opts.log)), ...createHostImports(handlers, gate) },
     };
 
     const instance = new WebAssembly.Instance(opts.module, importObject);
     wasmMemory = instance.exports.memory as WebAssembly.Memory;
-    setMemory(wasmMemory);
-    bridgeRef[0] = new ZxWasiBridge(instance.exports);
+    bridgeRef[0] = new ServerBridge(instance.exports);
     bindWasmAlloc(allocRef, instance.exports);
     const callback = instance.exports.__zx_cb as ((...args: any[]) => void) | undefined;
     if (gate && callback) {

@@ -3,7 +3,7 @@ pub const Socket = @import("websocket/Socket.zig");
 pub const broadcast = @import("websocket/broadcast.zig").broadcast;
 
 /// Text the server answers with `pong`, without running the socket handler. Browsers can't
-/// send protocol pings. Keep in sync with `pkg/ziex/src/keepalive.ts`.
+/// send protocol pings. Keep in sync with `pkg/ziex/src/runtime/keepalive.ts`.
 pub const ping = "zx:ping";
 pub const pong = "zx:pong";
 

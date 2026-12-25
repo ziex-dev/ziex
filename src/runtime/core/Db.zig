@@ -68,12 +68,12 @@ pub const Backend = enum {
     // Linked into this build; the others return `BackendNotEnabled`.
     pub fn enabled(self: Backend) bool {
         const linked = @import("zx_db");
-        const wasi = zx.platform.os == .wasi;
+        const wasm_server = zx.platform.isWasmServer();
         return switch (self) {
-            .sqlite => linked.sqlite and !wasi,
-            .postgres => linked.postgres and !wasi,
-            .mysql => linked.mysql and !wasi,
-            .binding => wasi,
+            .sqlite => linked.sqlite and !wasm_server,
+            .postgres => linked.postgres and !wasm_server,
+            .mysql => linked.mysql and !wasm_server,
+            .binding => wasm_server,
         };
     }
 };
@@ -82,7 +82,7 @@ pub const Backend = enum {
 //   sqlite:data/app.db, sqlite::memory:      Sqlite
 //   postgres://user:pass@host:5432/app       Postgres
 //   mysql://user:pass@host:3306/app          Mysql
-//   binding://DB                             Wasm (host-provided, wasi only)
+//   binding://DB                             Wasm (host-provided, edge only)
 pub fn open(allocator: std.mem.Allocator, io: std.Io, uri: std.Uri, options: OpenOptions) !Db {
     const backend = Backend.fromScheme(uri.scheme) orelse return Error.UnsupportedScheme;
     switch (backend) {

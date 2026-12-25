@@ -4,7 +4,6 @@ export type {
     ExecResult,
     PreparedStatement,
     Database,
-} from "./db/extern";
+} from "./db/handlers";
 
-export { createDbHandlers, isDatabase } from "./db/extern";
-export { Sqlite } from "./db/sqlite";
+export { createDbHandlers, isDatabase } from "./db/handlers";

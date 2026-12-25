@@ -1,0 +1,6 @@
+.{
+    .name = .wasm_libc,
+    .version = "0.1.0",
+    .fingerprint = 0x8a5156caf90587b,
+    .paths = .{ "build.zig", "build.zig.zon", "include", "src" },
+}

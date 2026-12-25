@@ -9,22 +9,20 @@ pub const Web = @import("io/Web.zig");
 /// panics, leak reports) goes to the console; std's default otherwise.
 pub const web_debug = if (builtin.optimize == .debug) Web.io() else std.options.debug_threaded_io.?.io();
 
-const is_client = zx.platform.isClient();
-const Threaded = if (is_client or zx.platform.isBareMetal()) void else std.Io.Threaded;
+// The browser, and an edge server on the ziex JS host.
+const is_web = zx.platform.isClient() or @import("../wasm/imports.zig").bindings;
+const Threaded = if (is_web or zx.platform.isBareMetal()) void else std.Io.Threaded;
 
 var threaded: Threaded = if (Threaded == void) {} else undefined;
 var threaded_initialized = false;
 // The app's `Io`, set by `App.init`.
 var app_io: ?std.Io = null;
 
-/// The platform's `Io` for `main`'s `init`: `init.io` natively and on plain WASI, with
-/// host tasks on the edge, `Web` in the browser. Bare metal has none: pass `Config.io`.
+/// The platform's `Io` for `main`'s `init`: `init.io` natively and on plain WASI, `Web`
+/// in the browser and on the edge. Bare metal has none: pass `Config.io`.
 pub fn of(init: @import("../../root.zig").Init) std.Io {
-    if (comptime is_client) return Web.io();
+    if (comptime is_web) return Web.io();
     if (comptime zx.platform.isBareMetal()) return std.Io.failing;
-    // A plain-WASI (stdio) server has no JS host, so it keeps Threaded's waits.
-    const host = comptime zx.platform.isEdge() and !@import("../wasm/imports.zig").stdio;
-    if (host) return withHostTasks(init.io);
     return init.io;
 }
 
@@ -33,11 +31,11 @@ pub fn setDefault(io: ?std.Io) void {
     app_io = io;
 }
 
-/// The app's `Io` once `App.init` has run. Before that, `Web` in the browser and a
-/// shared `std.Io.Threaded` elsewhere. Prefer `ctx.io` where a context has one.
+/// The app's `Io` once `App.init` has run. Before that, `Web` in the browser and
+/// on the edge, and a shared `std.Io.Threaded` elsewhere. Prefer `ctx.io` where a context has one.
 pub fn default() std.Io {
     if (app_io) |io| return io;
-    if (comptime is_client) return Web.io();
+    if (comptime is_web) return Web.io();
     if (comptime zx.platform.isBareMetal()) return std.Io.failing;
 
     if (!threaded_initialized) {
@@ -45,22 +43,6 @@ pub fn default() std.Io {
         threaded_initialized = true;
     }
     return threaded.io();
-}
-
-/// `base` with `Web`'s tasks, futexes, clocks and sleep, which run on the JS host.
-/// For the edge, whose `std.Io.Threaded` can't run tasks concurrently. One `base` per process.
-pub fn withHostTasks(base: std.Io) std.Io {
-    const S = struct {
-        var vtable: std.Io.VTable = undefined;
-        var from: ?*const std.Io.VTable = null;
-    };
-    if (S.from != base.vtable) {
-        std.debug.assert(S.from == null);
-        S.vtable = base.vtable.*;
-        Web.installTasks(&S.vtable);
-        S.from = base.vtable;
-    }
-    return .{ .userdata = base.userdata, .vtable = &S.vtable };
 }
 
 /// Forgets the app's `Io` and tears down the shared `std.Io.Threaded`; `default()`

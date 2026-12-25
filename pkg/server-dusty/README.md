@@ -20,8 +20,8 @@ server.addImport("zio", dusty_dep.module("zio"));
 ```zig
 // app/main.zig
 pub fn main(init: zx.Init) !void {
-    // main.zig is also compiled for the browser, which has no server, and this backend does not run on WASI.
-    if (comptime zx.platform.isServer() and zx.platform.os != .wasi) {
+    // main.zig is also compiled for the browser, which has no server, and this backend does not run on the edge.
+    if (comptime zx.platform.isServer() and !zx.platform.isWasmServer()) {
         const zio = @import("zio");
         const Dusty = @import("server_dusty");
 

@@ -83,6 +83,10 @@ pub const Op = enum(u32) {
     ws_broadcast,
     ws_accept,
     ws_select,
+    sys_reuse,
+    req_head,
+    req_body,
+    env_vars,
 };
 
 // Returned by hosts that don't implement an op.
@@ -174,9 +178,10 @@ fn slots(args: anytype) [7]u32 {
 
 /// A plain-WASI server (`app.server.transport = .stdio`) has no host to call: no `__zx`
 /// imports are emitted, and every op answers `unsupported`.
-pub const stdio = builtin.os.tag == .wasi and
-    @hasDecl(app_opts, "server_wasi_stdio") and
-    app_opts.server_wasi_stdio;
+pub const stdio = app_opts.server_wasi_stdio;
+
+/// A server on the ziex JS host (`transport = .bindings`).
+pub const bindings = builtin.cpu.arch.isWasm() and app_opts.role == .server and !stdio;
 
 const ext = if (builtin.cpu.arch.isWasm() and !stdio) struct {
     extern "__zx" fn call(op: u32, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32) i32;

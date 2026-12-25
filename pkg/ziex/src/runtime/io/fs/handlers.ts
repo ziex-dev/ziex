@@ -1,4 +1,5 @@
-import { i64, type Handlers } from "../../host";
+import { i64, then, type Handlers } from "../../host";
+import { memoryIO, textEncoder } from "../../mem";
 import { EINVAL } from "./constants";
 
 export type Kind = "file" | "dir";
@@ -29,16 +30,12 @@ export interface FileSystem {
     sync(fd: number): number;
 }
 
-const then = <T>(result: Result<T>, f: (value: T) => number): Result<number> =>
-    result instanceof Promise ? result.then(f) : f(result);
-
 /** Packs `[kind: u8 (1 = dir)][len: u16 le][name]` records; 0 at the end. */
 export function packListing(listing: Listing, out: Uint8Array): number {
-    const encoder = new TextEncoder();
     let off = 0;
     while (listing.cursor < listing.entries.length) {
         const [name, kind] = listing.entries[listing.cursor]!;
-        const bytes = encoder.encode(name);
+        const bytes = textEncoder.encode(name);
         if (off + 3 + bytes.length > out.length) return off === 0 ? EINVAL : off;
         out[off] = kind === "dir" ? 1 : 0;
         out[off + 1] = bytes.length & 0xff;
@@ -55,9 +52,7 @@ export function packListing(listing: Listing, out: Uint8Array): number {
  * wasm memory can grow while the guest is suspended.
  */
 export function createFsHandlers(fs: FileSystem, getMemory: () => WebAssembly.Memory): Handlers {
-    const bytes = (ptr: number, len: number) => new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
-    const decoder = new TextDecoder();
-    const str = (ptr: number, len: number) => (len === 0 ? "" : decoder.decode(bytes(ptr, len)));
+    const { bytes, data, readString: str } = memoryIO(getMemory);
 
     return {
         fs_open: (dir, p, l, flags) => fs.open(dir, str(p, l), flags),
@@ -66,10 +61,11 @@ export function createFsHandlers(fs: FileSystem, getMemory: () => WebAssembly.Me
         fs_write: (fd, p, l, lo, hi) => fs.write(fd, bytes(p, l), i64(lo, hi)),
         fs_stat: (dir, p, l, out) => then(fs.stat(dir, str(p, l)), (st) => {
             if (typeof st === "number") return st;
-            const view = new DataView(getMemory().buffer, out >>> 0, 24);
-            view.setUint32(0, st.kind === "dir" ? 1 : 0, true);
-            view.setBigUint64(8, BigInt(st.size), true);
-            view.setBigInt64(16, BigInt(st.mtime) * 1_000_000n, true);
+            const view = data();
+            out >>>= 0;
+            view.setUint32(out, st.kind === "dir" ? 1 : 0, true);
+            view.setBigUint64(out + 8, BigInt(st.size), true);
+            view.setBigInt64(out + 16, BigInt(st.mtime) * 1_000_000n, true);
             return 0;
         }),
         fs_set_len: (fd, lo, hi) => fs.setLength(fd, i64(lo, hi)),

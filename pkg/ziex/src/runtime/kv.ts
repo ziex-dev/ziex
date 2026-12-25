@@ -1,22 +1,10 @@
-export type { WasmAllocRef } from "../wasm/mem";
-export { createKvHandlers } from "./kv/extern";
+export type { WasmAllocRef } from "./mem";
+export { createKvHandlers } from "./kv/handlers";
 export { hasJspi } from "./jspi";
 
 import { hasJspi } from "./jspi";
-import {
-    get as localStorageGet,
-    put as localStoragePut,
-    del as localStorageDel,
-    list as localStorageList,
-} from "./kv/localstorage";
-import {
-    get as indexedDbGet,
-    put as indexedDbPut,
-    del as indexedDbDel,
-    list as indexedDbList,
-    type Options as IndexedDbOptions,
-} from "./kv/indexdb";
-
+import * as localStorageKV from "./kv/localstorage";
+import * as indexedDbKV from "./kv/indexeddb";
 import type { KVValue, PutOptions } from "./kv/entry";
 export type { KVBytes, KVValue, PutOptions } from "./kv/entry";
 
@@ -43,18 +31,15 @@ export interface SyncKVNamespace {
     list(options?: { prefix?: string }): { keys: { name: string }[] };
 }
 
-export type BrowserKVOptions = IndexedDbOptions & {
+export type BrowserKVOptions = indexedDbKV.Options & {
     storagePrefix?: string;
     forceLocalStorage?: boolean;
 };
-
 
 /** Prefer IndexedDB when JSPI is available, otherwise localStorage. */
 export function createBrowserKVBindings(options: BrowserKVOptions = {}): Record<string, KVNamespace> {
     const namespace = options.namespace ?? "default";
     return {
-        [namespace]: hasJspi && !options.forceLocalStorage
-            ? { get: indexedDbGet, put: indexedDbPut, del: indexedDbDel, list: indexedDbList }
-            : { get: localStorageGet, put: localStoragePut, del: localStorageDel, list: localStorageList },
+        [namespace]: hasJspi && !options.forceLocalStorage ? indexedDbKV : localStorageKV,
     };
 }

@@ -9,7 +9,7 @@ const demos = [_]Feature{
 const features = [_]Feature{
     .{ .title = "File System Routing", .blurb = "Folders become routes, page.zx becomes a page." },
     .{ .title = "API Routes", .blurb = "Drop a route.zig to handle GET, POST and more." },
-    .{ .title = "Deploy Anywhere", .blurb = "Native binary, static export, or edge via WASI." },
+    .{ .title = "Deploy Anywhere", .blurb = "Native binary, static export, or edge via WebAssembly." },
 };
 
 const Feature = struct { title: []const u8, blurb: []const u8, href: []const u8 = "" };

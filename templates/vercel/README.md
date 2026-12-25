@@ -37,7 +37,7 @@ Runtime: Edge Functions by default (`api/index.ts`). To use the Node.js runtime 
 Pre-rendering: pages that look the same for every visitor can be served from Vercel's CDN. Mark them with `pub const options = zx.Page.Options{ .rendering = .prerendered };` and set `buildCommand` in `vercel.json` to:
 
 ```bash
-zig build zx -- build --target=wasm32-wasi --release=small --prerender
+zig build zx -- build --target=wasm32-freestanding --release=small --prerender
 ```
 
 See [Pre-rendering](https://ziex.dev/learn#deployment-prerender).

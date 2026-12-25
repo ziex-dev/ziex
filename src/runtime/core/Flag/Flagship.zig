@@ -45,7 +45,7 @@ pub fn flag(f: *Flagship) Flag {
 
 fn resolve(userdata: ?*anyopaque, arena: std.mem.Allocator, key: []const u8, kind: Flag.Kind, context: Flag.Context) Flag.Error!Flag.Resolution {
     const f: *Flagship = @ptrCast(@alignCast(userdata));
-    if (zx.platform.os == .wasi) if (f.binding) |name| {
+    if (zx.platform.isWasmServer()) if (f.binding) |name| {
         if (try evaluate(arena, name, key, kind, context)) |reply| return reply.resolution();
     };
     return f.rest(arena, key, context);

@@ -1,8 +1,10 @@
 const std = @import("std");
+const Role = @import("app_opts.zig").Role;
 
 pub const Options = struct {
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
+    role: Role = .server,
     app: std.Build.LazyPath,
     manifest: std.Build.LazyPath,
     // `zx.cache` and the page cache.
@@ -19,6 +21,7 @@ pub const Options = struct {
 
 pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.Build.Module {
     const app_opts = b.addOptions();
+    app_opts.addOption(Role, "role", opts.role);
     app_opts.addOption(?[]const u8, "app_base_path", opts.base_path);
     app_opts.addOption(?u16, "server_port", opts.server_port);
     app_opts.addOption(?[]const u8, "server_address", opts.server_address);

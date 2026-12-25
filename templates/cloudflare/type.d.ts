@@ -1,5 +1,5 @@
 declare module "*.wasm" {
-    /** Compiled Ziex WASI Binary */
+    /** Compiled Ziex WebAssembly binary */
     const module: WebAssembly.Module;
     export default module;
 }

@@ -34,7 +34,7 @@ pub fn domName(event: Event) []const u8 {
     };
 }
 
-/// Flags for JS, in `pkg/ziex/src/wasm/index.ts`.
+/// Flags for JS, in `pkg/ziex/src/wasm/delegation.ts`.
 pub const Flags = packed struct(u8) {
     /// Listener attached only while some element handles it.
     high_freq: bool = false,

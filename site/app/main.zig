@@ -12,7 +12,7 @@ const config: zx.App.Config = .{
 };
 
 pub fn main(init: zx.Init) !void {
-    if (comptime site_opts.use_dusty and zx.platform.isServer() and zx.platform.os != .wasi) {
+    if (comptime site_opts.use_dusty and zx.platform.isServer() and !zx.platform.isWasmServer()) {
         const zio = @import("zio");
         const Dusty = @import("server_dusty");
 

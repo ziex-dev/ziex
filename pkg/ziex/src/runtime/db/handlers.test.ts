@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { isDatabase, queryError } from "./extern";
+import { isDatabase, queryError } from "./handlers";
 
 describe("queryError", () => {
     test("unwraps D1 errors and their offset", () => {

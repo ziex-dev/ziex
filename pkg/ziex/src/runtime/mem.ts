@@ -8,7 +8,12 @@ export type MemoryIO = {
     view(): Uint8Array;
     data(): DataView;
     readString(ptr: number, len: number): string;
+    /** A live view: take it after any await, since the memory may have grown. */
+    bytes(ptr: number, len: number): Uint8Array<ArrayBuffer>;
+    /** A copy, for bytes used after the guest resumes. */
+    copy(ptr: number, len: number): Uint8Array<ArrayBuffer>;
     writeBytes(ptr: number, data: Uint8Array): void;
+    setU32(ptr: number, value: number): void;
 };
 
 /** Cached views over a wasm memory; refreshed when the buffer grows. */
@@ -27,7 +32,18 @@ export function memoryIO(getMemory: () => WebAssembly.Memory | null | undefined)
         }
     };
 
+    const bytes = (ptr: number, len: number): Uint8Array<ArrayBuffer> => {
+        refresh();
+        return u8.subarray(ptr >>> 0, (ptr >>> 0) + (len >>> 0)) as Uint8Array<ArrayBuffer>;
+    };
+
     return {
+        bytes,
+        copy: (ptr, len) => bytes(ptr, len).slice(),
+        setU32(ptr, value) {
+            refresh();
+            dv.setUint32(ptr >>> 0, value, true);
+        },
         view() {
             refresh();
             return u8;
@@ -85,7 +101,7 @@ export function writeBytesOut(
     data: Uint8Array,
 ): number {
     if (data.length === 0) {
-        new DataView(getMemory().buffer).setUint32(outPtrAddr, 0, true);
+        new DataView(getMemory().buffer).setUint32(outPtrAddr >>> 0, 0, true);
         return 0;
     }
     const alloc = allocRef[0];
@@ -110,4 +126,27 @@ export function writeJsonOut(
 
 export function bindWasmAlloc(allocRef: WasmAllocRef, exports: WebAssembly.Exports): void {
     allocRef[0] = exports.__zx_alloc as (size: number) => number;
+}
+
+export type GuestIO = MemoryIO & {
+    /** Hands `data` to the guest: its pointer goes to `out`, its length is returned (-1 when out of memory). */
+    writeOut(out: number, data: Uint8Array): number;
+};
+
+/** What a binding's host ops need: the guest's memory and its allocator. */
+export function guestIO(getMemory: () => WebAssembly.Memory, allocRef: WasmAllocRef): GuestIO {
+    return {
+        ...memoryIO(getMemory),
+        writeOut: (out, data) => writeBytesOut(getMemory, allocRef, out, data),
+    };
+}
+
+export function concatBytes(chunks: Uint8Array[]): Uint8Array {
+    const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+    let offset = 0;
+    for (const c of chunks) {
+        out.set(c, offset);
+        offset += c.length;
+    }
+    return out;
 }

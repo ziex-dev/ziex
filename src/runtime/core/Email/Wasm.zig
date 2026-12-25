@@ -76,7 +76,7 @@ pub const Message = struct {
 
 // The host replies `[true, messageId]` or `[false, code, message]`.
 fn send(userdata: ?*anyopaque, gpa: std.mem.Allocator, m: Email.Message) Email.Error!Email.Sent {
-    if (comptime zx.platform.os != .wasi) return error.Unavailable;
+    if (comptime !zx.platform.isWasmServer()) return error.Unavailable;
     const w: *Wasm = @ptrCast(@alignCast(userdata));
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);

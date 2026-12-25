@@ -16,8 +16,8 @@
 	],
 	"build": {
 		"watch_dir": "./app",
-		"command": "zig build -Dtarget=wasm32-wasi --release=safe"
-		// "command": "zig build -Dtarget=wasm32-wasi"
+		"command": "zig build -Dtarget=wasm32-freestanding --release=safe"
+		// "command": "zig build -Dtarget=wasm32-freestanding"
 	},
 	"assets": {
 		"directory": "./zig-out/static",

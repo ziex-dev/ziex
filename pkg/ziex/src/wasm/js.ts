@@ -1,5 +1,5 @@
 // Dynamic JS interop for `src/runtime/client/js.zig` over u32 handles.
-import { textEncoder, type MemoryIO } from "./mem";
+import { textEncoder, type MemoryIO } from "../runtime/mem";
 
 const FREE = Symbol();
 

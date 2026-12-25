@@ -18,8 +18,8 @@ pub fn main(init: zx.Init) !void {
     var app = try zx.App.init(init, zx.allocator, .{}, {});
     defer app.deinit();
 
-    // main.zig is also compiled for the browser, which has no server, and this backend does not run on WASI.
-    if (comptime zx.platform.isServer() and zx.platform.os != .wasi) {
+    // main.zig is also compiled for the browser, which has no server, and this backend does not run on the edge.
+    if (comptime zx.platform.isServer() and !zx.platform.isWasmServer()) {
         const Httpz = @import("server_httpz");
         const httpz = try Httpz.Backend(void).init(init.io, zx.allocator, app.config, {}, init);
         app.server = httpz.server();

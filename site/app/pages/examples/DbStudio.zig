@@ -150,7 +150,7 @@ pub const Completion = struct {
 pub const Span = struct { start: u32, end: u32 };
 
 // For the backends' process-lifetime connection, so it stays off the leak-checked allocator.
-pub const persistent = if (zx.platform.os == .wasi) zx.allocator else std.heap.smp_allocator;
+pub const persistent = if (zx.platform.isWasmServer()) zx.allocator else std.heap.smp_allocator;
 
 // Expects text columns `tbl`, `col`, `type` and boolean `nullable`, `pk`, ordered by table.
 fn tablesFrom(arena: std.mem.Allocator, rows: []const zx.Db.Row) ![]const Table {

@@ -68,29 +68,20 @@ fn add(a: std.mem.Allocator, out: *std.ArrayList(Person), seen: *std.StringHashM
 
 // GET a GitHub API URL; `accept` overrides the default JSON accept header.
 pub fn httpGet(a: std.mem.Allocator, io: std.Io, url: []const u8, accept: ?[]const u8) ![]const u8 {
-    var client: std.http.Client = .{ .allocator = a, .io = io };
+    var client: zx.http.Client = .{ .allocator = a, .io = io };
     defer client.deinit();
 
-    var headers: std.ArrayList(std.http.Header) = .empty;
+    var headers: std.ArrayList(zx.http.Client.Header) = .empty;
     try headers.appendSlice(a, &.{
         .{ .name = "user-agent", .value = "ziex-site" },
         .{ .name = "accept", .value = accept orelse "application/vnd.github+json" },
     });
-    // Optional auth lifts the unauthenticated rate limit. Needs libc (absent on wasi).
-    const token: ?[*:0]const u8 = if (builtin.link_libc) std.c.getenv("GITHUB_TOKEN") else null;
-    if (token) |tok_z| {
-        const tok = std.mem.span(tok_z);
-        if (tok.len > 0) try headers.append(a, .{ .name = "authorization", .value = try a.print("Bearer {s}", .{tok}) });
+    // Optional auth lifts the unauthenticated rate limit.
+    if (zx.secrets.get(a, "GITHUB_TOKEN") catch null) |token| {
+        if (token.len > 0) try headers.append(a, .{ .name = "authorization", .value = try a.print("Bearer {s}", .{token}) });
     }
 
-    var aw = std.Io.Writer.Allocating.init(a);
-    const result = client.fetch(.{
-        .location = .{ .url = url },
-        .method = .GET,
-        .redirect_behavior = @fromBackingInt(@intCast(5)),
-        .response_writer = &aw.writer,
-        .extra_headers = headers.items,
-    }) catch return error.NetworkError;
+    const result = client.fetch(.{ .url = url, .headers = headers.items }) catch return error.NetworkError;
     if (result.status != .ok) return error.HttpError;
-    return aw.written();
+    return result.body;
 }

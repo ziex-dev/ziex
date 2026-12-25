@@ -9,7 +9,7 @@ pub const ControlScene = struct { id: []const u8, snippet: []const u8 };
 const logos = @import("logos.zig");
 
 pub const DeployTarget = struct { name: []const u8, artifact: []const u8, logo: []const u8, color: []const u8 = "#ffffff" };
-pub const DeployArtifact = struct { id: []const u8, group: []const u8, label: []const u8, command: []const u8, flag: []const u8, caption: []const u8 };
+pub const DeployArtifact = struct { id: []const u8, group: []const u8, label: []const u8, command: []const u8, flag: []const []const u8, caption: []const u8 };
 pub const Allocation = struct { label: []const u8, size: u32 };
 
 /// SSR requests/second, top 5 frameworks, highest first.
@@ -111,16 +111,16 @@ pub const deploy = [_]DeployTarget{
     .{ .name = "Docker", .artifact = "binary", .logo = logos.docker, .color = "#2496ed" },
     .{ .name = "Railway", .artifact = "binary", .logo = logos.railway },
     .{ .name = "Render", .artifact = "binary", .logo = logos.render },
-    .{ .name = "Cloudflare", .artifact = "wasi", .logo = logos.cloudflare },
-    .{ .name = "Vercel", .artifact = "wasi", .logo = logos.vercel },
+    .{ .name = "Cloudflare", .artifact = "wasm", .logo = logos.cloudflare },
+    .{ .name = "Vercel", .artifact = "wasm", .logo = logos.vercel },
     .{ .name = "GitHub Pages", .artifact = "static", .logo = logos.github_pages },
     .{ .name = "Netlify", .artifact = "static", .logo = logos.netlify, .color = "#00c7b7" },
 };
 
 pub const deploy_artifacts = [_]DeployArtifact{
-    .{ .id = "binary", .group = "STANDALONE", .label = "native binary", .command = "zig build", .flag = "--release=fast", .caption = "One self-contained binary for any server" },
-    .{ .id = "wasi", .group = "EDGE", .label = "wasm32-wasi", .command = "zig build", .flag = "-Dtarget=wasm32-wasi", .caption = "A WASI module for edge runtimes" },
-    .{ .id = "static", .group = "STATIC", .label = "static html", .command = "zx build", .flag = "--static", .caption = "Pre-rendered pages for any static host" },
+    .{ .id = "binary", .group = "STANDALONE", .label = "native binary", .command = "zig build", .flag = &.{"--release=fast"}, .caption = "One self-contained binary for any server" },
+    .{ .id = "wasm", .group = "EDGE", .label = "wasm module", .command = "zig build", .flag = &.{ "-Dtarget=", "wasm32-freestanding" }, .caption = "A WebAssembly module for edge runtimes" },
+    .{ .id = "static", .group = "STATIC", .label = "static html", .command = "zx build", .flag = &.{"--static"}, .caption = "Pre-rendered pages for any static host" },
 };
 
 pub const memory = struct {

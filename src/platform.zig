@@ -1,5 +1,7 @@
 const builtin = @import("builtin");
 
+const app_opts = @import("app_opts");
+
 pub const Os = enum {
     freestanding,
     wasi,
@@ -12,7 +14,7 @@ pub const Os = enum {
 };
 
 pub const Role = enum {
-    /// Server environment (native binary, WASI edge runtime or bare metal)
+    /// Server environment (native binary, edge wasm or bare metal)
     server,
     /// Client environment (browser WASM or future native mobile/desktop)
     client,
@@ -35,8 +37,9 @@ pub const Platform = struct {
         return builtin.cpu.arch.isWasm();
     }
 
-    pub inline fn isEdge(self: Platform) bool {
-        return self.os == .wasi and self.role == .server;
+    /// A server built as wasm, on any wasm target.
+    pub inline fn isWasmServer(self: Platform) bool {
+        return self.isWasm() and self.role == .server;
     }
 
     /// No OS and no browser: firmware.
@@ -50,7 +53,7 @@ pub const Platform = struct {
     }
 };
 
-/// The platform the code is running on, determined at comptime from the build target.
+/// The platform the code is running on, at comptime: `os` from the build target, `role` from the build's `role` option.
 pub const platform: Platform = .{
     .os = switch (builtin.os.tag) {
         .freestanding => .freestanding,
@@ -61,8 +64,8 @@ pub const platform: Platform = .{
         .ios => .ios,
         else => .other,
     },
-    .role = switch (builtin.os.tag) {
-        .freestanding => if (builtin.cpu.arch.isWasm()) .client else .server,
-        else => .server,
+    .role = switch (app_opts.role) {
+        .server => .server,
+        .client => .client,
     },
 };

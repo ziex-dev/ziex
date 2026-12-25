@@ -1,5 +1,5 @@
-//! Compile check: the playground builds `zx` alone, with no `app` or build-option
-//! modules, so rendering must not reach them.
+//! Compile check: the playground builds `zx` alone, with no `app` module and only
+//! the default options, so rendering must not reach them.
 const std = @import("std");
 const zx = @import("zx");
 

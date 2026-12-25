@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, before, describe, mock, test } from "node:test";
 import type { KVNamespace } from "./kv";
-import { createKvHandlers } from "./kv/extern";
-import * as idb from "./kv/indexdb";
+import { createKvHandlers } from "./kv/handlers";
+import * as idb from "./kv/indexeddb";
 import * as ls from "./kv/localstorage";
 import * as mem from "./kv/memory";
 import { textOrBytes } from "./kv/entry";

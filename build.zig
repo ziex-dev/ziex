@@ -1,4 +1,5 @@
 const std = @import("std");
+pub const wasm_libc = @import("wasm_libc");
 const initlib = @import("src/build/init.zig");
 const build_zon = @import("build.zig.zon");
 const util = @import("src/build/util.zig");
@@ -37,6 +38,8 @@ pub fn build(b: *std.Build) !void {
 
     // --- Main `zx` Module --- //
     const mod = b.addModule("zx", .{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = optimize });
+
+    @import("src/build/app_opts.zig").addDefault(b, mod, if (is_client) .client else .server);
 
     // Imports (zx)
     {
@@ -87,6 +90,7 @@ pub fn build(b: *std.Build) !void {
         cli_mod.addImport("zls", b.dependency("zls", .{ .target = target, .optimize = optimize }).module("zls"));
     }
 
+    @import("src/build/app_opts.zig").addDefault(b, cli_mod, .server);
     const exe = b.addExecutable(.{ .name = "zx", .root_module = cli_mod });
     if (enable_lsp and target.result.cpu.arch.isWasm()) exe.rdynamic = true;
     b.installArtifact(exe);
@@ -197,6 +201,7 @@ pub fn build(b: *std.Build) !void {
             const client_app = @import("src/Build.zig").Testing.configure(b, client_zx, .{
                 .target = client_target,
                 .optimize = client_optimize,
+                .role = .client,
                 .app = b.path("test/client/fixture/app.zig"),
                 .manifest = b.path("test/server/manifest.zon"),
             });
@@ -225,8 +230,9 @@ pub fn build(b: *std.Build) !void {
             b.step("client-fixture", "Build test/client's wasm").dependOn(&install_client.step);
         }
 
+        const edge_step = b.step("edge-fixture", "Build test/edge's wasm");
         {
-            const edge_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
+            const edge_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
             const edge_optimize: std.lang.Optimize = .small;
             const edge_zx = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = edge_target, .optimize = edge_optimize });
             edge_zx.addOptions("zx_info", options);
@@ -244,20 +250,49 @@ pub fn build(b: *std.Build) !void {
                 .optimize = edge_optimize,
                 .imports = &.{ .{ .name = "zx", .module = edge_zx }, .{ .name = "app", .module = edge_app } },
             }) });
-            @import("src/build/init.zig").exportEdge(b, edge_wasm);
+            @import("src/build/init.zig").exportBindings(b, edge_wasm);
+            _ = @import("src/build/init.zig").bindingsRoot(b, edge_wasm);
             const install_edge = b.addInstallArtifact(edge_wasm, .{ .dest_dir = .{ .override = .{ .custom = "test" } } });
             tests_run.step.dependOn(&install_edge.step);
             test_build_step.dependOn(&install_edge.step);
-            b.step("edge-fixture", "Build test/edge's wasm").dependOn(&install_edge.step);
+            edge_step.dependOn(&install_edge.step);
         }
 
+        // C and C++ on pkg/wasm-libc, for test/libc.
+        {
+            const libc_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+            const libc = b.dependency("wasm_libc", .{ .target = libc_target, .optimize = .small });
+            const libc_wasm = b.addExecutable(.{ .name = "libc", .root_module = b.createModule(.{ .target = libc_target, .optimize = .small }) });
+            for ([_][]const u8{ "libc.c", "libcxx.cpp" }) |file| {
+                const cpp = std.mem.endsWith(u8, file, ".cpp");
+                const lib = b.addLibrary(.{ .name = file, .linkage = .static, .root_module = b.createModule(.{
+                    .target = libc_target,
+                    .optimize = .small,
+                    .link_libc = true,
+                    .link_libcpp = cpp,
+                }) });
+                lib.root_module.addCSourceFile(.{ .file = b.path(b.fmt("test/libc/{s}", .{file})), .flags = if (cpp) &.{ "-std=c++17", "-fno-exceptions" } else &.{"-std=gnu11"} });
+                wasm_libc.useHeaders(b, libc.path("include"), lib, libc_target);
+                libc_wasm.root_module.addObjectFile(lib.getEmittedBin());
+            }
+            for ([_][]const u8{ "c++", "c" }) |name| libc_wasm.root_module.addObjectFile(libc.artifact(name).getEmittedBin());
+            libc_wasm.entry = .disabled;
+            libc_wasm.root_module.export_symbol_names = &.{ "c_test", "c_streams", "cpp_test" };
+            const install_libc = b.addInstallArtifact(libc_wasm, .{ .dest_dir = .{ .override = .{ .custom = "test" } } });
+            tests_run.step.dependOn(&install_libc.step);
+            test_build_step.dependOn(&install_libc.step);
+            b.step("libc-fixture", "Build test/libc's wasm").dependOn(&install_libc.step);
+        }
+
+        const bare_zx = b.createModule(.{ .root_source_file = b.path("src/root.zig") });
+        @import("src/build/app_opts.zig").addDefault(b, bare_zx, .server);
         const bare = b.addExecutable(.{
             .name = "bare",
             .root_module = b.createModule(.{
                 .root_source_file = b.path("test/bare.zig"),
                 .target = target,
                 .optimize = optimize,
-                .imports = &.{.{ .name = "zx", .module = b.createModule(.{ .root_source_file = b.path("src/root.zig") }) }},
+                .imports = &.{.{ .name = "zx", .module = bare_zx }},
             }),
         });
         test_step.dependOn(&bare.step);

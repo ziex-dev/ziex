@@ -6,7 +6,7 @@
  * only `null` / `undefined` / `true` / `false` / integers / short reals, at the
  * top of a scope with no `import`/`export … from "…"`.
  *
- * Must stay in sync with Zig (`dom_cmd.zig`, `host.zig` / `__zx_cb` types).
+ * Must stay in sync with `dom_cmd.zig`. The `__zx_cb` types are in `runtime/constants.ts`.
  */
 
 // --- DomCmd record layout ---
@@ -36,14 +36,3 @@ export const DomOp_HydrateRange = 19;
 export const DomOp_HydrateExit = 20;
 /** Header flag: more records follow in this render. */
 export const DOM_CMD_FLAG_MORE = 1;
-
-// --- Host→guest `__zx_cb` type ids (must match `Message` in src/runtime/wasm/host.zig) ---
-export const CallbackType_Event = 0;
-export const CallbackType_FetchSuccess = 1;
-export const CallbackType_FetchError = 2;
-export const CallbackType_WebSocketOpen = 3;
-export const CallbackType_WebSocketMessage = 4;
-export const CallbackType_WebSocketError = 5;
-export const CallbackType_WebSocketClose = 6;
-/** Runs an `io.Web.concurrent` task on its own JSPI stack. */
-export const CallbackType_Task = 7;

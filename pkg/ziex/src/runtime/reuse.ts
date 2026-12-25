@@ -1,28 +1,27 @@
 import { newHttpState, toResponse, type HttpState } from "./http";
 import { newWsState, type WsState } from "./ws";
-import { instantiate, isProcExit, type Bindings, type Instance } from "./instance";
+import { defaultKV, instantiate, type Bindings, type ImportsFactory, type Instance } from "./instance";
 
 const MAX_IDLE_INSTANCES = 4;
 const MAX_REQUESTS_PER_INSTANCE = 1000;
 const MAX_INSTANCE_MEMORY = 64 * 1024 * 1024;
 
-export type ReusableInstance = {
-    instance: WebAssembly.Instance;
-    promising: Instance["promising"];
+type LiveBindings = Bindings & Required<Pick<Bindings, "kv" | "db" | "email" | "bucket">>;
+
+export type ReusableInstance = Instance & {
     serve: () => Promise<unknown>;
-    setRequest: (request: Request, stdin?: Uint8Array) => void;
-    memory: () => WebAssembly.Memory;
     http: HttpState;
     ws: WsState;
     // Read live by the imports; swapped per request.
-    bindings: Pick<Bindings, "kv" | "db" | "email" | "bucket" | "env" | "assets">;
+    bindings: LiveBindings;
     served: number;
 };
 
 export type ServeOptions = Bindings & {
     module: WebAssembly.Module;
     request: Request;
-    stdinData?: Uint8Array;
+    body?: Uint8Array;
+    imports?: ImportsFactory;
     broadcast?: WsState["broadcast"];
 };
 
@@ -44,26 +43,16 @@ export async function serveReused(opts: ServeOptions): Promise<Response> {
 
     const reused = idle.pop();
     const inst = reused ?? await createReusable(opts);
-    if (reused) inst.setRequest(opts.request, opts.stdinData);
+    if (reused) inst.setRequest(opts.request, opts.body);
     Object.assign(inst.http, newHttpState());
-    replaceEntries(inst.bindings.kv, opts.kv);
-    replaceEntries(inst.bindings.db, opts.db);
-    replaceEntries(inst.bindings.email!, opts.email ?? {});
-    replaceEntries(inst.bindings.bucket!, opts.bucket ?? {});
-    inst.bindings.env = opts.env;
-    inst.bindings.assets = opts.assets;
+    setBindings(inst.bindings, opts);
     inst.ws.broadcast = opts.broadcast;
 
-    const done = inst.serve().then(
-        () => {
-            inst.served++;
-            if (isHealthy(inst) && idle.length < MAX_IDLE_INSTANCES) idle.push(inst);
-        },
-        (e: unknown) => {
-            // Never pool a trapped instance.
-            if (!isProcExit(e)) throw e;
-        },
-    );
+    // A trapped instance is never pooled.
+    const done = inst.serve().then(() => {
+        inst.served++;
+        if (isHealthy(inst) && idle.length < MAX_IDLE_INSTANCES) idle.push(inst);
+    });
     return toResponse(inst.http, done);
 }
 
@@ -75,37 +64,45 @@ function isHealthy(inst: ReusableInstance): boolean {
 export async function createReusable(opts: ServeOptions): Promise<ReusableInstance> {
     const http = newHttpState();
     const ws = newWsState();
-    const bindings: ReusableInstance["bindings"] = { kv: { ...opts.kv }, db: { ...opts.db }, email: { ...opts.email }, bucket: { ...opts.bucket }, env: opts.env, assets: opts.assets };
+    const bindings: LiveBindings = { kv: {}, db: {}, email: {}, bucket: {} };
+    setBindings(bindings, opts);
 
     let onPark!: () => void;
     const parked = new Promise<void>((resolve) => { onPark = resolve; });
-    const { instance, setRequest, memory, promising } = instantiate({
-        ...opts,
-        ...bindings,
+    const inst = instantiate({
+        module: opts.module,
+        request: opts.request,
+        body: opts.body,
+        imports: opts.imports,
+        bindings,
         http,
         ws,
-        extraArgs: ["--zx-reuse"],
         onPark,
-        getEnv: () => bindings.env,
-        getAssets: () => bindings.assets,
     });
 
-    const exited = promising(instance.exports._start as () => void)().then(() => {
+    const exited = inst.promising(inst.instance.exports._start as () => void)().then(() => {
         throw new Error("ziex: wasm exited before parking for reuse");
     });
     await Promise.race([parked, exited]);
 
     return {
-        instance,
-        promising,
-        serve: promising(instance.exports.__zx_serve as () => void),
-        setRequest,
-        memory,
+        ...inst,
+        serve: inst.promising(inst.instance.exports.__zx_serve as () => void),
         http,
         ws,
         bindings,
         served: 0,
     };
+}
+
+// In place: the instance's handlers hold on to these objects.
+function setBindings(target: LiveBindings, { kv = defaultKV(), db = {}, email = {}, bucket = {}, env, assets }: Bindings): void {
+    replaceEntries(target.kv, kv);
+    replaceEntries(target.db, db);
+    replaceEntries(target.email, email);
+    replaceEntries(target.bucket, bucket);
+    target.env = env;
+    target.assets = assets;
 }
 
 function replaceEntries<T>(target: Record<string, T>, source: Record<string, T>): void {

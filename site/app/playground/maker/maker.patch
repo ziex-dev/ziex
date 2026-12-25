@@ -98,6 +98,18 @@
              fatal("cannot spawn command on {t}: {f}", .{ native_os, @as(std.zig.SubprocessCommand, .{
                  .argv = configure_argv,
              }) });
+--- a/std/Build.zig
++++ b/std/Build.zig
+@@ -1310,7 +1310,8 @@
+     );
+ 
+     if (maybe_triple == null and mcpu == null and ofmt == null and dynamic_linker == null)
+-        return args.default_target;
++        // Zig's host is WASI here, but apps run on the ziex JS host.
++        return if (args.default_target.isNative()) .{ .cpu_arch = .wasm32, .os_tag = .freestanding } else args.default_target;
+ 
+     const triple = maybe_triple orelse "native";
+ 
 --- a/std/process/Child.zig
 +++ b/std/process/Child.zig
 @@ -91,10 +91,13 @@

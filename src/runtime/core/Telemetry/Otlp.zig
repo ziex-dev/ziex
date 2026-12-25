@@ -68,7 +68,7 @@ pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !*Otlp {
         },
     }
     // An edge request can't keep a task alive past its response; `deinit` flushes.
-    self.flusher = if (comptime zx.platform.isEdge())
+    self.flusher = if (comptime zx.platform.isWasmServer())
         null
     else
         io.concurrent(flushLoop, .{self}) catch null;

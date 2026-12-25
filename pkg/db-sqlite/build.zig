@@ -20,18 +20,11 @@ pub fn build(b: *std.Build) void {
     });
     lib.root_module.addIncludePath(upstream.path("."));
 
-    // Browser: no libc or OS layer. Headers are stubs; zx supplies the VFS and `errno`.
+    // Browser: no libc or OS layer. Headers are stubs; zx supplies the VFS.
     const browser = target.result.cpu.arch.isWasm() and target.result.os.tag == .freestanding;
     if (browser) {
         lib.root_module.addIncludePath(b.path("wasm/include"));
-        // Zig's own libc for malloc and the string functions. Built for WASI because that
-        // gates its string exports; nothing linked from it uses WASI imports.
-        lib.root_module.addObjectFile(b.addObject(.{ .name = "zigc", .root_module = b.createModule(.{
-            .root_source_file = b.graph.path(.zig_lib, "c.zig"),
-            .target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi }),
-            .optimize = optimize,
-            .link_libc = true,
-        }) }).getEmittedBin());
+        c.addObjectFile(b.dependency("wasm_libc", .{ .target = target, .optimize = optimize }).artifact("c").getEmittedBin());
     }
 
     lib.root_module.addCSourceFile(.{

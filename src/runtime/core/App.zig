@@ -43,14 +43,14 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
             .config = cfg,
             .io = io,
         },
-        .server => switch (zx.platform.os) {
-            .wasi => return .{
+        .server => switch (zx.platform.isWasmServer()) {
+            true => return .{
                 .server = Wasm.server(inita),
                 .alloc = alloc,
                 .config = cfg,
                 .io = io,
             },
-            else => {
+            false => {
                 const State = struct {
                     io: std.Io,
                     config: Config,
@@ -95,7 +95,7 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
 
 pub fn start(self: *App) !void {
     try self.ensureServer();
-    if (comptime zx.platform.role == .server and zx.platform.os != .wasi and mode != .static) self.server.info();
+    if (comptime zx.platform.role == .server and !zx.platform.isWasmServer() and mode != .static) self.server.info();
 
     const arm_signals = comptime builtin.optimize == .debug and
         zx.platform.os != .freestanding and
@@ -158,7 +158,7 @@ pub fn armSignal(instance: *anyopaque, on_stop: *const fn (ctx: *anyopaque) void
     stop_fn = on_stop;
     stopping.store(false, .release);
     sig.install(onSignal) catch {};
-    if (!zx.platform.isEdge() and stop_on_eof) if (io) |i| {
+    if (!zx.platform.isWasmServer() and stop_on_eof) if (io) |i| {
         eof_watch = .{ .io = i, .future = i.concurrent(stopOnStdinEof, .{i}) catch return };
     };
 }
@@ -261,8 +261,8 @@ var flag_env: if (app_opts.feat_flag_server) std.heap.ArenaAllocator else void =
 
 const EmailBackend = if (app_opts.feat_email_server) switch (std.meta.stringToEnum(zx.Email.Provider, app_opts.email_provider).?) {
     .resend => zx.Email.Resend,
-    .smtp => if (zx.platform.os == .wasi) zx.Email.Memory else zx.Email.Smtp,
-    .wasm => if (zx.platform.os == .wasi) zx.Email.Wasm else zx.Email.Memory,
+    .smtp => if (wasm_server) zx.Email.Memory else zx.Email.Smtp,
+    .wasm => if (wasm_server) zx.Email.Wasm else zx.Email.Memory,
     .memory => zx.Email.Memory,
 } else void;
 var email_backend: EmailBackend = undefined;
@@ -270,18 +270,18 @@ var email_env: if (app_opts.feat_email_server) std.heap.ArenaAllocator else void
 
 const BucketBackend = if (app_opts.feat_bucket_server) switch (@as(zx.Bucket.Provider, if (app_opts.bucket_provider) |p|
     std.meta.stringToEnum(zx.Bucket.Provider, p).?
-else if (zx.platform.os == .wasi) .wasm else .fs)) {
+else if (wasm_server) .wasm else .fs)) {
     .s3 => zx.Bucket.S3,
-    .wasm, .fs => if (zx.platform.os == .wasi) zx.Bucket.Wasm else zx.Bucket.Fs,
+    .wasm, .fs => if (wasm_server) zx.Bucket.Wasm else zx.Bucket.Fs,
 } else void;
 var bucket_backend: BucketBackend = undefined;
 var bucket_env: if (app_opts.feat_bucket_server) std.heap.ArenaAllocator else void = undefined;
 
-const wasi = zx.platform.os == .wasi;
+const wasm_server = zx.platform.isWasmServer();
 var secrets_env: ?zx.Secrets.Env = null;
-var secrets_wasm: if (wasi) zx.Secrets.Wasm else void = if (wasi) .{} else {};
-var secrets_stores: if (wasi) [2]zx.Secrets else void = undefined;
-var secrets_chain: if (wasi) zx.Secrets.Chain else void = undefined;
+var secrets_wasm: if (wasm_server) zx.Secrets.Wasm else void = if (wasm_server) .{} else {};
+var secrets_stores: if (wasm_server) [2]zx.Secrets else void = undefined;
+var secrets_chain: if (wasm_server) zx.Secrets.Chain else void = undefined;
 
 const Resolved = struct {
     datadir: ?[]const u8 = null,
@@ -347,62 +347,55 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
     // Feature ==> zx.telemetry; before anything that records spans.
     if (comptime zx.platform.role == .server) initTelemetry(alloc, io, cfg, datadir);
 
-    if (comptime zx.platform.isWasm()) switch (zx.platform.os) {
-        .freestanding, .wasi => |os| {
-            // freestanding => client (browser wasm); wasi => server (server wasm).
-            const wasm_kv_enabled = switch (os) {
-                .wasi => app_opts.feat_kv_server,
-                else => app_opts.feat_kv_client,
-            };
+    if (comptime zx.platform.isWasm()) {
+        const wasm_kv_enabled = if (wasm_server) app_opts.feat_kv_server else app_opts.feat_kv_client;
 
-            // Feature ==> zx.db (host binding, server-side only)
-            if (comptime app_opts.feat_sqlite_server) {
-                if (os == .wasi) try initDb(alloc, io, null);
-            }
+        // Feature ==> zx.db (host binding, server-side only)
+        if (comptime app_opts.feat_sqlite_server) {
+            if (wasm_server) try initDb(alloc, io, null);
+        }
 
-            // Feature ==> zx.kv: files in the data dir on plain WASI, else the host's binding.
-            if (comptime wasm_kv_enabled and os == .wasi and Wasm.Host.stdio) {
-                const kv_subdir = try std.Io.Dir.path.join(alloc, &.{ datadir, "kv" });
-                kv_fs = .{ .io = io, .subdir = kv_subdir };
-                kv = kv_fs.kv();
-                zx.kv = kv;
-                resolved.kv_subdir = kv_subdir;
-            } else if (comptime wasm_kv_enabled) {
-                var kv_wasm = zx.Kv.Wasm{};
-                zx.kv = kv_wasm.kv();
-            }
+        // Feature ==> zx.kv: files in the data dir on plain WASI, else the host's binding.
+        if (comptime wasm_kv_enabled and wasm_server and Wasm.Host.stdio) {
+            const kv_subdir = try std.Io.Dir.path.join(alloc, &.{ datadir, "kv" });
+            kv_fs = .{ .io = io, .subdir = kv_subdir };
+            kv = kv_fs.kv();
+            zx.kv = kv;
+            resolved.kv_subdir = kv_subdir;
+        } else if (comptime wasm_kv_enabled) {
+            var kv_wasm = zx.Kv.Wasm{};
+            zx.kv = kv_wasm.kv();
+        }
 
-            // Feature ==> zx.cache (`@caching`): memory in front of `zx.kv`.
-            if (comptime app_opts.feat_cache_server and os == .wasi and wasm_kv_enabled) {
-                cache = try zx.Cache.init(alloc, io, zx.kv, .{ .max_size = cfg.cache.max_size });
-                zx.cache = cache;
-                cache_on_kv = true;
-            }
+        // Feature ==> zx.cache (`@caching`): memory in front of `zx.kv`.
+        if (comptime app_opts.feat_cache_server and wasm_server and wasm_kv_enabled) {
+            cache = try zx.Cache.init(alloc, io, zx.kv, .{ .max_size = cfg.cache.max_size });
+            zx.cache = cache;
+            cache_on_kv = true;
+        }
 
-            // Feature ==> zx.ai
-            if (comptime app_opts.feat_ai_server) {
-                if (os == .wasi) initAi(alloc, io);
-            }
+        // Feature ==> zx.ai
+        if (comptime app_opts.feat_ai_server) {
+            if (wasm_server) initAi(alloc, io);
+        }
 
-            // Feature ==> zx.flag
-            if (comptime app_opts.feat_flag_server) {
-                if (os == .wasi) initFlag(alloc, io);
-            }
+        // Feature ==> zx.flag
+        if (comptime app_opts.feat_flag_server) {
+            if (wasm_server) initFlag(alloc, io);
+        }
 
-            // Feature ==> zx.email
-            if (comptime app_opts.feat_email_server) {
-                if (os == .wasi) initEmail(alloc, io);
-            }
+        // Feature ==> zx.email
+        if (comptime app_opts.feat_email_server) {
+            if (wasm_server) initEmail(alloc, io);
+        }
 
-            // Feature ==> zx.bucket
-            if (comptime app_opts.feat_bucket_server) {
-                if (os == .wasi) try initBucket(alloc, io, datadir);
-            }
+        // Feature ==> zx.bucket
+        if (comptime app_opts.feat_bucket_server) {
+            if (wasm_server) try initBucket(alloc, io, datadir);
+        }
 
-            return cfg;
-        },
-        else => {},
-    };
+        return cfg;
+    }
 
     // Native target is always server-side from here on.
 
@@ -459,11 +452,15 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
 }
 
 fn initSecrets(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io) !void {
-    const minimal: std.process.Init.Minimal = if (@TypeOf(inita) == std.process.Init) inita.minimal else inita;
-    secrets_env = try .fromEnviron(alloc, minimal.environ);
+    if (comptime zx.platform.isWasmServer() and !Wasm.Host.stdio) {
+        secrets_env = try .fromHost(alloc);
+    } else {
+        const minimal: std.process.Init.Minimal = if (@TypeOf(inita) == std.process.Init) inita.minimal else inita;
+        secrets_env = try .fromEnviron(alloc, minimal.environ);
+    }
     const env = &secrets_env.?;
 
-    if (comptime wasi) {
+    if (comptime wasm_server) {
         secrets_stores = .{ env.secrets(), secrets_wasm.secrets() };
         secrets_chain = .{ .stores = &secrets_stores };
         zx.secrets = secrets_chain.secrets();
@@ -592,7 +589,7 @@ fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, datadir: ?[]
     } else |err| warnTelemetry(o.target, err);
 
     const file_path: ?[]const u8 = t.file orelse telemetryEnv(alloc, 3, "ZIEX_TELEMETRY_FILE") orelse blk: {
-        if (mode != .dev or wasi or !app_opts.feat_telemetry_file) break :blk null;
+        if (mode != .dev or wasm_server or !app_opts.feat_telemetry_file) break :blk null;
         const dir = datadir orelse break :blk null;
         Tel.default_file = std.Io.Dir.path.join(alloc, &.{ dir, "telemetry", "traces.jsonl" }) catch null;
         break :blk Tel.default_file;
@@ -651,11 +648,11 @@ fn deinitTelemetry(alloc: std.mem.Allocator) void {
     };
 }
 
-// DATABASE_URL, else sqlite at `<datadir>/db/default.db` (or none on wasi).
+// DATABASE_URL, else sqlite at `<datadir>/db/default.db` (or none on a wasm server).
 // Sqlite and wasm connect on first use; postgres/mysql connect here.
 fn initDb(alloc: std.mem.Allocator, io: std.Io, datadir: ?[]const u8) !void {
     const db_url = envVar(alloc, "DATABASE_URL") orelse blk: {
-        if (comptime wasi) {
+        if (comptime wasm_server) {
             std.log.warn("zx.db: DATABASE_URL is not set; expected binding://<name>", .{});
             return;
         }

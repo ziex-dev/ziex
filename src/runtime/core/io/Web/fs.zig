@@ -7,7 +7,7 @@ const File = Io.File;
 const Dir = Io.Dir;
 const host = @import("../../../wasm/imports.zig");
 
-pub const root: Dir = .{ .handle = 3 };
+pub const root: Dir = .{ .handle = if (std.posix.fd_t == void) {} else 3 };
 
 pub fn cwd() Dir {
     return root;

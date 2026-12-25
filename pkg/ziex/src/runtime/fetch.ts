@@ -1,9 +1,7 @@
 import { Suspending } from "./jspi";
 import type { Handlers } from "./host";
-import { type WasmAllocRef, writeBytesOut } from "../wasm/mem";
-
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+import { type WasmAllocRef, concatBytes, guestIO, textEncoder } from "./mem";
+import { createStreams } from "./streams";
 
 /** Request headers arrive as JSON `[[name, value], ...]` (older builds sent an object). */
 export function parseRequestHeaders(json: string): [string, string][] {
@@ -64,18 +62,21 @@ export type EncodedResponse = {
     headLen: number;
 };
 
+function requestInit(req: FetchRequest): RequestInit {
+    return {
+        method: req.method,
+        headers: parseRequestHeaders(req.headersJson),
+        body: req.method !== "GET" && req.method !== "HEAD" ? req.body as BodyInit | undefined : undefined,
+        redirect: req.redirect === 1 ? "manual" : "follow",
+    };
+}
+
 /** Performs the request and encodes the response for `Client.Result.parse`. Rejects with `"timeout"` on abort. */
 export async function performFetch(req: FetchRequest, local?: LocalAssets): Promise<EncodedResponse> {
     const controller = new AbortController();
     const timeout = req.timeoutMs > 0 ? setTimeout(() => controller.abort(), req.timeoutMs) : null;
     try {
-        const response = await fetchVia(resolveFetchUrl(req.url), {
-            method: req.method,
-            headers: parseRequestHeaders(req.headersJson),
-            body: req.method !== "GET" && req.method !== "HEAD" ? req.body as BodyInit | undefined : undefined,
-            redirect: req.redirect === 1 ? "manual" : "follow",
-            signal: controller.signal,
-        }, local);
+        const response = await fetchVia(resolveFetchUrl(req.url), { ...requestInit(req), signal: controller.signal }, local);
         const body = new Uint8Array(await response.arrayBuffer());
         return encodeResponse(response.status, response.statusText, response.headers, body);
     } catch (err) {
@@ -92,11 +93,8 @@ export function encodeResponse(status: number, statusText: string, headers: Head
         head += `${name}: ${value}\r\n`;
     });
     head += "\r\n";
-    const headBytes = encoder.encode(head);
-    const bytes = new Uint8Array(headBytes.length + body.length);
-    bytes.set(headBytes, 0);
-    bytes.set(body, headBytes.length);
-    return { status, bytes, headLen: headBytes.length };
+    const headBytes = textEncoder.encode(head);
+    return { status, bytes: concatBytes([headBytes, body]), headLen: headBytes.length };
 }
 
 /** `__zx_cb` packs the status into the low 16 bits and the head length above it. */
@@ -112,29 +110,26 @@ export function fetchMeta(status: number, headLen: number): bigint {
  */
 export function createFetchHandlers(
     getMemory: () => WebAssembly.Memory,
-    allocRef?: WasmAllocRef,
+    allocRef: WasmAllocRef = [null],
     /** Read per call: a reused instance serves a new request (and env) each time. */
     getLocal?: () => LocalAssets | undefined,
 ): Handlers {
+    const mem = guestIO(getMemory, allocRef);
+    const streams = createStreams(mem);
     const held = new Map<number, Uint8Array>();
     let nextHandle = 1;
-
-    const readStr = (ptr: number, len: number): string =>
-        len === 0 ? "" : decoder.decode(new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0));
-    const readBytes = (ptr: number, len: number): Uint8Array =>
-        new Uint8Array(getMemory().buffer, ptr >>> 0, len >>> 0);
 
     // Reads the guest's `Request` extern struct before suspending: the guest may
     // reuse this memory once it resumes.
     function readRequest(ptr: number): FetchRequest {
         const [urlPtr, urlLen, methodPtr, methodLen, headersPtr, headersLen, bodyPtr, bodyLen, timeoutMs, redirect] =
             new Uint32Array(getMemory().buffer, ptr >>> 0, 10);
-        const method = methodLen! > 0 ? readStr(methodPtr!, methodLen!) : "GET";
+        const method = methodLen! > 0 ? mem.readString(methodPtr!, methodLen!) : "GET";
         return {
-            url: readStr(urlPtr!, urlLen!),
+            url: mem.readString(urlPtr!, urlLen!),
             method,
-            headersJson: readStr(headersPtr!, headersLen!),
-            body: bodyLen! > 0 ? readBytes(bodyPtr!, bodyLen!).slice() : undefined,
+            headersJson: mem.readString(headersPtr!, headersLen!),
+            body: bodyLen! > 0 ? mem.copy(bodyPtr!, bodyLen!) : undefined,
             timeoutMs: timeoutMs!,
             redirect: redirect!,
         };
@@ -151,10 +146,9 @@ export function createFetchHandlers(
             const res = await performFetch(req, getLocal?.());
             const handle = nextHandle++;
             held.set(handle, res.bytes);
-            const view = new DataView(getMemory().buffer);
-            view.setUint16(statusOut >>> 0, res.status, true);
-            view.setUint32(headLenOut >>> 0, res.headLen, true);
-            view.setUint32(handleOut >>> 0, handle, true);
+            mem.data().setUint16(statusOut >>> 0, res.status, true);
+            mem.setU32(headLenOut, res.headLen);
+            mem.setU32(handleOut, handle);
             return res.bytes.length;
         } catch (err) {
             if (err === "timeout") return -3;
@@ -162,50 +156,19 @@ export function createFetchHandlers(
         }
     }
 
-    type Body = { reader: ReadableStreamDefaultReader<Uint8Array>; pending: Uint8Array };
-    const bodies = new Map<number, Body>();
-
     // Resolves once the head arrives; the body is then pulled with `net_read`.
     // With `headOut` set, the response head is written there and its length returned.
     async function open(req: FetchRequest, statusOut: number, handleOut: number, headOut: number): Promise<number> {
         try {
-            const response = await fetchVia(resolveFetchUrl(req.url), {
-                method: req.method,
-                headers: parseRequestHeaders(req.headersJson),
-                body: req.method !== "GET" && req.method !== "HEAD" ? req.body as BodyInit | undefined : undefined,
-                redirect: req.redirect === 1 ? "manual" : "follow",
-            }, getLocal?.());
-            const handle = nextHandle++;
-            const reader = (response.body ?? new Blob().stream()).getReader();
-            bodies.set(handle, { reader, pending: new Uint8Array(0) });
-            const view = new DataView(getMemory().buffer);
-            view.setUint16(statusOut >>> 0, response.status, true);
-            view.setUint32(handleOut >>> 0, handle, true);
-            if (!headOut || !allocRef) return 0;
+            const response = await fetchVia(resolveFetchUrl(req.url), requestInit(req), getLocal?.());
+            mem.data().setUint16(statusOut >>> 0, response.status, true);
+            mem.setU32(handleOut, streams.open(response.body ?? new Blob().stream()));
+            if (!headOut) return 0;
             const head = encodeResponse(response.status, response.statusText, response.headers, new Uint8Array(0));
-            return Math.max(0, writeBytesOut(getMemory, allocRef, headOut, head.bytes));
+            return Math.max(0, mem.writeOut(headOut, head.bytes));
         } catch (err) {
             return report(req.url, err);
         }
-    }
-
-    // Copies up to `bufLen` body bytes; 0 at the end, -1 on error.
-    async function read(handle: number, bufPtr: number, bufLen: number): Promise<number> {
-        const body = bodies.get(handle);
-        if (!body) return -1;
-        try {
-            while (body.pending.length === 0) {
-                const { done, value } = await body.reader.read();
-                if (done) return 0;
-                body.pending = value;
-            }
-        } catch {
-            return -1;
-        }
-        const n = Math.min(bufLen, body.pending.length);
-        new Uint8Array(getMemory().buffer, bufPtr >>> 0, n).set(body.pending.subarray(0, n));
-        body.pending = body.pending.subarray(n);
-        return n;
     }
 
     return {
@@ -215,16 +178,12 @@ export function createFetchHandlers(
             const bytes = held.get(handle);
             if (!bytes) return;
             held.delete(handle);
-            new Uint8Array(getMemory().buffer, bufPtr >>> 0, bytes.length).set(bytes);
+            mem.writeBytes(bufPtr, bytes);
         },
         net_open: (req, statusOut, handleOut, headOut) =>
             Suspending ? open(readRequest(req), statusOut, handleOut, headOut) : -1,
-        net_read: (handle, bufPtr, bufLen) => Suspending ? read(handle, bufPtr, bufLen >>> 0) : -1,
-        net_close: (handle) => {
-            const body = bodies.get(handle);
-            if (!body) return;
-            bodies.delete(handle);
-            body.reader.cancel().catch(() => {});
-        },
+        net_read: (handle, bufPtr, bufLen) =>
+            (Suspending ? streams.read(handle, bufPtr, bufLen)?.catch(() => -1) : undefined) ?? -1,
+        net_close: (handle) => streams.close(handle),
     };
 }

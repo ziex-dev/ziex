@@ -1280,7 +1280,7 @@ fn wrappingMs(t: std.Io.Timestamp) u32 {
 
 // Unblocks a listener's `accept` by connecting to it.
 fn wake(io: std.Io, port: u16) void {
-    if (zx.platform.os == .wasi) return;
+    if (zx.platform.isWasmServer()) return;
     const address = std.Io.net.IpAddress.parse("127.0.0.1", port) catch return;
     const stream = address.connect(io, .{ .mode = .stream }) catch return;
     stream.close(io);

@@ -1,5 +1,6 @@
 import { Suspending } from "./jspi";
 import { unsupported, type Handlers } from "./host";
+import { memoryIO, textEncoder } from "./mem";
 
 export type WsState = {
     upgraded: boolean;
@@ -34,8 +35,9 @@ export type WsState = {
 export const BROADCAST_HEADER = "x-ziex-broadcast";
 
 /** Minimal sticky namespace shape (e.g. a Cloudflare Durable Object binding). */
-export type StickyStubs = {
+export type StickyNamespace = {
     idFromName(name: string): unknown;
+    // Host stubs take a concrete id type; `any` keeps Env key inference workable.
     get(id: any): { fetch(request: Request): Promise<Response> };
 };
 
@@ -43,7 +45,7 @@ export type StickyStubs = {
  * Broadcasts through the sticky handler that holds the sockets upgraded at `path`
  * (upgrades are routed there by `idFromName(pathname)`). Resolves to how many it reached.
  */
-export function stickyBroadcast(sticky: StickyStubs) {
+export function stickyBroadcast(sticky: StickyNamespace) {
     return async (path: string, topic: string, data: Uint8Array): Promise<number> => {
         try {
             const stub = sticky.get(sticky.idFromName(path));
@@ -101,16 +103,14 @@ export function deliverToWasm(ws: WsState, data: Uint8Array | null): void {
     if (data) ws.messageQueue.push(data);
 }
 
-export function createWsHandlers(mem: () => WebAssembly.Memory, ws: WsState): Handlers {
-    const decoder = new TextDecoder();
-    const readBytes = (ptr: number, len: number) => new Uint8Array(mem().buffer, ptr, len);
-    const readStr = (ptr: number, len: number) => decoder.decode(readBytes(ptr, len));
+export function createWsHandlers(getMemory: () => WebAssembly.Memory, ws: WsState): Handlers {
+    const { bytes: view, copy, readString: str } = memoryIO(getMemory);
 
     const recv = async (buf_ptr: number, buf_max: number): Promise<number> => {
         const deliver = (bytes: Uint8Array | null): number => {
             if (bytes === null) return -1;
             const n = Math.min(bytes.length, buf_max);
-            readBytes(buf_ptr, n).set(bytes.subarray(0, n));
+            view(buf_ptr, n).set(bytes.subarray(0, n));
             return n;
         };
         if (ws.messageQueue.length > 0) return deliver(ws.messageQueue.shift()!);
@@ -127,29 +127,29 @@ export function createWsHandlers(mem: () => WebAssembly.Memory, ws: WsState): Ha
             resolve?.();
         },
         ws_write: (ptr, len, binary) => {
-            const data = binary ? readBytes(ptr, len).slice() : readStr(ptr, len);
+            const data = binary ? copy(ptr, len) : str(ptr, len);
             // Sending on a closed socket throws, which would trap the guest.
             if (!ws.server) ws.pendingWrites.push(data);
             else try { ws.server.send(data); } catch {}
         },
         ws_close: (code, reason_ptr, reason_len) => {
-            const reason = readStr(reason_ptr, reason_len);
+            const reason = str(reason_ptr, reason_len);
             if (!ws.server) ws.pendingClose ??= { code, reason };
             else try { ws.server.close(code, reason); } catch {}
         },
         // Without JSPI the guest cannot wait: report closed.
         ws_recv: (buf_ptr, buf_max) => Suspending ? recv(buf_ptr, buf_max) : -1,
-        ws_subscribe: (ptr, len) => { ws.subscribe?.(readStr(ptr, len)); },
-        ws_unsubscribe: (ptr, len) => { ws.unsubscribe?.(readStr(ptr, len)); },
+        ws_subscribe: (ptr, len) => { ws.subscribe?.(str(ptr, len)); },
+        ws_unsubscribe: (ptr, len) => { ws.unsubscribe?.(str(ptr, len)); },
         ws_publish: (topic_ptr, topic_len, data_ptr, data_len) =>
-            ws.publish?.(readStr(topic_ptr, topic_len), readBytes(data_ptr, data_len).slice()) ?? 0,
-        ws_is_subscribed: (ptr, len) => ws.isSubscribed?.(readStr(ptr, len)) ? 1 : 0,
+            ws.publish?.(str(topic_ptr, topic_len), copy(data_ptr, data_len)) ?? 0,
+        ws_is_subscribed: (ptr, len) => ws.isSubscribed?.(str(ptr, len)) ? 1 : 0,
         // Read before any await: the guest's memory may move while it waits.
         ws_broadcast: (path_ptr, path_len, topic_ptr, topic_len, data_ptr, data_len) =>
-            ws.broadcast?.(readStr(path_ptr, path_len), readStr(topic_ptr, topic_len), readBytes(data_ptr, data_len).slice()) ?? 0,
+            ws.broadcast?.(str(path_ptr, path_len), str(topic_ptr, topic_len), copy(data_ptr, data_len)) ?? 0,
         ws_accept: (ptr, len) => {
             if (!ws.accept) return unsupported;
-            ws.accept(readBytes(ptr, len).slice());
+            ws.accept(copy(ptr, len));
             return 1;
         },
         ws_select: (id) => { ws.select?.(id >>> 0); },
@@ -167,7 +167,7 @@ export function acceptWebSocketPair(ws: WsState): { client: WebSocket; server: W
 
     server.addEventListener("message", (event: MessageEvent) => {
         const data = typeof event.data === "string"
-            ? new TextEncoder().encode(event.data)
+            ? textEncoder.encode(event.data)
             : new Uint8Array(event.data as ArrayBuffer);
         deliverToWasm(ws, data);
     });

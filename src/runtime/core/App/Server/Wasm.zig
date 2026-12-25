@@ -43,7 +43,7 @@ const vtable = Server.VTable{
 };
 
 fn start(_: ?*anyopaque) anyerror!void {
-    if (!Host.stdio and reuseRequested()) {
+    if (!Host.stdio and ext.sys.reuse()) {
         // The host serves each request through `__zx_serve` on this initialized instance.
         ext.sys.park();
         return;
@@ -141,20 +141,11 @@ const HostSocket = struct {
     }
 };
 
-pub fn run(process_init: std.process.Init) !void {
+pub fn run(process_init: zx.Init) !void {
     return serve(process_init, zx.allocator);
 }
 
-fn reuseRequested() bool {
-    var arena: std.heap.ArenaAllocator = .init(zx.allocator);
-    defer arena.deinit();
-    const args = readArgs(arena.allocator()) catch return false;
-    for (args) |arg| if (std.mem.eql(u8, arg, "--zx-reuse")) return true;
-    return false;
-}
-
-// Read argv from WASI directly: libc's `std.process.Args` keeps the startup argv,
-// which is stale on reused instances.
+// Plain WASI (`.stdio`) only; the edge host passes the request through `ext.req`.
 fn readArgs(allocator: std.mem.Allocator) ![]const [:0]const u8 {
     var count: usize = 0;
     var buf_size: usize = 0;
@@ -174,6 +165,25 @@ const RequestArgs = struct {
     url: []const u8 = "",
     method: Method = .GET,
     headers: std.ArrayList(HeaderEntry) = .empty,
+
+    // Slices of `head`, laid out as `ext.req.head` describes.
+    fn parseHead(allocator: std.mem.Allocator, head: []const u8) !RequestArgs {
+        var parts = std.mem.splitScalar(u8, head, 0);
+        const method = parts.next() orelse return error.MissingMethod;
+        var self: RequestArgs = .{
+            .method = std.meta.stringToEnum(Method, method) orelse return error.InvalidMethod,
+            .pathname = parts.next() orelse return error.MissingPathname,
+            .search = parts.next() orelse return error.MissingSearch,
+            .url = parts.next() orelse return error.MissingUrl,
+        };
+        errdefer self.headers.deinit(allocator);
+        while (parts.next()) |name| {
+            // The final terminator leaves an empty part.
+            const value = parts.next() orelse break;
+            try self.headers.append(allocator, .{ .name = name, .value = value });
+        }
+        return self;
+    }
 
     fn parse(allocator: std.mem.Allocator, argv: []const [:0]const u8) !RequestArgs {
         var self: RequestArgs = .{};
@@ -240,22 +250,24 @@ const Ctx = struct {
     }
 };
 
-fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
+fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
     const io = zx.io.of(process_init);
-    var args = try RequestArgs.parse(allocator, try readArgs(allocator));
+    const head: []u8 = if (Host.stdio) &.{} else try ext.req.head();
+    defer imports.free(head);
+    var args = if (Host.stdio)
+        try RequestArgs.parse(allocator, try readArgs(allocator))
+    else
+        try RequestArgs.parseHead(allocator, head);
     defer args.deinit(allocator);
 
-    var body: std.Io.Writer.Allocating = .init(allocator);
-    defer body.deinit();
-    var stdin_buf: [4096]u8 = undefined;
-    var stdin = std.Io.File.stdin().readerStreaming(io, &stdin_buf);
-    _ = stdin.interface.streamRemaining(&body.writer) catch {};
+    const body = if (Host.stdio) try readStdin(allocator, io) else try ext.req.body();
+    defer if (Host.stdio) allocator.free(body) else imports.free(body);
 
     var conn = Conn.init(allocator);
     defer conn.deinit();
     conn.headers = args.headers.items;
     conn.search = args.search;
-    conn.body = body.written();
+    conn.body = body;
     conn.content_type = headerGet(args.headers.items, "content-type") orelse "";
     conn.cookie_header = headerGet(args.headers.items, "cookie") orelse "";
     conn.route_match = Router.matchRoute(args.pathname, .{ .match = .exact });
@@ -337,6 +349,15 @@ fn serve(process_init: std.process.Init, allocator: std.mem.Allocator) !void {
         },
         .not_found => |nf| try sendComponentOrBody(&ctx, nf.component),
     }
+}
+
+fn readStdin(allocator: std.mem.Allocator, io: std.Io) ![]u8 {
+    var body: std.Io.Writer.Allocating = .init(allocator);
+    defer body.deinit();
+    var buf: [4096]u8 = undefined;
+    var stdin = std.Io.File.stdin().readerStreaming(io, &buf);
+    _ = stdin.interface.streamRemaining(&body.writer) catch {};
+    return body.toOwnedSlice();
 }
 
 fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers, socket: zx.websocket.Socket) void {

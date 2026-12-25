@@ -1,5 +1,5 @@
-import { mergeUint8Arrays } from "./wasi";
 import type { Handlers } from "./host";
+import { concatBytes, memoryIO } from "./mem";
 
 export type HttpState = {
     committed: boolean;
@@ -39,8 +39,8 @@ function whenCommitted(http: HttpState): Promise<void> {
     });
 }
 
-export function createHttpHandlers(mem: () => WebAssembly.Memory, http: HttpState): Handlers {
-    const decoder = new TextDecoder();
+export function createHttpHandlers(getMemory: () => WebAssembly.Memory, http: HttpState): Handlers {
+    const mem = memoryIO(getMemory);
     return {
         http_commit: (status, meta_ptr, meta_len) => {
             http.status = status >>> 0;
@@ -49,8 +49,7 @@ export function createHttpHandlers(mem: () => WebAssembly.Memory, http: HttpStat
             http.streaming = false;
             if (meta_len > 0) {
                 try {
-                    const raw = decoder.decode(new Uint8Array(mem().buffer, meta_ptr >>> 0, meta_len >>> 0));
-                    const meta = JSON.parse(raw) as { streaming?: boolean; headers?: [string, string][] };
+                    const meta = JSON.parse(mem.readString(meta_ptr, meta_len)) as { streaming?: boolean; headers?: [string, string][] };
                     http.streaming = meta.streaming === true;
                     for (const [name, value] of meta.headers ?? []) http.headers.append(name, value);
                 } catch {
@@ -61,7 +60,7 @@ export function createHttpHandlers(mem: () => WebAssembly.Memory, http: HttpStat
         },
         http_write: (ptr, len) => {
             if (len <= 0) return;
-            const chunk = new Uint8Array(mem().buffer, ptr >>> 0, len >>> 0).slice();
+            const chunk = mem.copy(ptr, len);
             if (http.streamWriter) void http.streamWriter.write(chunk);
             else http.bodyChunks.push(chunk);
         },
@@ -105,7 +104,7 @@ export async function toResponse(http: HttpState, done: Promise<void>): Promise<
         return new Response(null, { status, headers });
     }
 
-    const body = mergeUint8Arrays(http.bodyChunks);
+    const body = concatBytes(http.bodyChunks);
     if (!headers.has("content-length")) headers.set("content-length", String(body.byteLength));
     return new Response(body.buffer as ArrayBuffer, { status, headers });
 }

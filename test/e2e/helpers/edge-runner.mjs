@@ -1,4 +1,4 @@
-// Serves a wasm32-wasi Ziex app through the Cloudflare adapter in-process, the way
+// Serves a wasm32-freestanding Ziex app through the Cloudflare adapter in-process, the way
 // workerd does (JSPI enabled), in both instance modes: fresh per request and reused.
 // Usage: node --experimental-wasm-jspi edge-runner.mjs <wasm> <cloudflareBindings> <iterations> <warmup> <path...>
 import { readFileSync } from 'node:fs';

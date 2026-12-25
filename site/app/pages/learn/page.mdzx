@@ -674,7 +674,7 @@ Each has a short example in the Reference:
 | --- | --- | --- |
 | [Standalone](#deployment-standalone) | You run your own server or container | `zig build zx -- bundle` |
 | [Static](#deployment-static) | Pages are the same for everyone | `zig build zx -- build --static` |
-| [Edge](#deployment-edge) | You use Cloudflare Workers or Vercel | `zig build zx -- build --target=wasm32-wasi` |
+| [Edge](#deployment-edge) | You use Cloudflare Workers or Vercel | `zig build zx -- build --target=wasm32-freestanding` |
 
 ### Standalone {#deployment-standalone}
 
@@ -714,7 +714,7 @@ Both should return `200`, the second as `text/css`.
 
 ### Edge {#deployment-edge}
 
-The app compiles to WebAssembly (WASI).
+The app compiles to WebAssembly and runs on the JS runtime. It has no OS: files, sockets and threads come from the platform, or not at all.
 
 #### Cloudflare {#deployment-cloudflare}
 
@@ -734,7 +734,7 @@ Serve some pages as plain files and run the app for the rest. Mark the pages, or
 
 <CodeBlock code={api(ctx, "prerender")} />
 
-<CodeBlock code="zig build zx -- build --target=wasm32-wasi --release=small --prerender" />
+<CodeBlock code="zig build zx -- build --target=wasm32-freestanding --release=small --prerender" />
 
 - Only mark pages that are the same for every visitor: no query string, cookies, KV or database, and no actions that post back to the page.
 - On Cloudflare, put this command in `build.command` of `wrangler.jsonc`, so `wrangler deploy` runs it.
@@ -747,7 +747,7 @@ Every build writes the same layout:
 
 | Path | What it is |
 | --- | --- |
-| `zig-out/bin/` | The app: a native binary, or `.wasm` for `-Dtarget=wasm32-wasi` |
+| `zig-out/bin/` | The app: a native binary, or `.wasm` for `-Dtarget=wasm32-freestanding` |
 | `zig-out/static/` | Plain files: `public/`, `assets/` and pre-rendered pages |
 | `zig-out/manifest/app.zon` | The route manifest |
 | `zig-out/pkg/ziex/` | The JS runtime, when installed |
