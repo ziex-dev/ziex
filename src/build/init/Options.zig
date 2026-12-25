@@ -267,6 +267,29 @@ pub const AppOptions = struct {
         telemetry: ?TelemetryOptions = .enabled,
     };
 
+    pub const Tls = union(enum) {
+        /// Zig's own TLS, without a C library.
+        std,
+        /// OpenSSL, or a library with its API, like BoringSSL or LibreSSL.
+        openssl: OpenSsl,
+        /// A module with the backend interface described in Ziex's `pkg/tls/src/tls.zig`,
+        /// which it can import as `tls`.
+        custom: *std.Build.Module,
+
+        pub const OpenSsl = struct {
+            pub const system: OpenSsl = .{};
+
+            /// Directory with the library's `include` and `lib`.
+            ///
+            /// If `null`, the system's library is used, found with pkg-config if it's installed.
+            prefix: ?LazyPath = null,
+            /// Which of a shared and a static library to prefer.
+            linkage: std.lang.LinkMode = .dynamic,
+            /// Link Zig's libc++. A static BoringSSL needs it.
+            link_libcpp: bool = false,
+        };
+    };
+
     /// Path to the Ziex app source directory.
     ///
     /// This directory should contain your `.zx` template files, layouts,
@@ -293,6 +316,9 @@ pub const AppOptions = struct {
 
     /// Features that can be optionally enabled
     features: FeatureOptions = .default,
+
+    /// What encrypts the connections to Postgres and MySQL.
+    tls: Tls = .std,
 
     client: ClientOptions = .default,
 };

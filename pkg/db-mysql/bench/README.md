@@ -31,9 +31,7 @@ zig build run -Dmysql=$(brew --prefix mysql-client) -- \
 
 ### Over TLS
 
-Add `sslmode=require` to the URL. zx.Db uses `std.crypto.tls`. MySQL servers that send a TLS
-`CertificateRequest` are not supported yet, use `prefer`, which falls back to plaintext.
-
+Add `sslmode=require` to the URL. zx.Db uses the default backend of `pkg/tls`.
 
 ```sh
 zig build -Dtarget=aarch64-linux-musl --prefix /tmp/mysql-bench-linux   # or x86_64-linux-musl

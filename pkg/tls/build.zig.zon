@@ -1,0 +1,6 @@
+.{
+    .name = .tls,
+    .version = "0.1.0",
+    .fingerprint = 0xacfd1db3afffaa04,
+    .paths = .{ "build.zig", "build.zig.zon", "src", "tls.patch" },
+}

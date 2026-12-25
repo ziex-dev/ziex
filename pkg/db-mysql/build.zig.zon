@@ -2,5 +2,8 @@
     .name = .db_mysql,
     .version = "0.1.0",
     .fingerprint = 0x837079e15f65da29,
+    .dependencies = .{
+        .tls = .{ .path = "../tls" },
+    },
     .paths = .{ "build.zig", "build.zig.zon", "src", "NOTICE" },
 }

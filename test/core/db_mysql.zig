@@ -374,8 +374,8 @@ test "api > tls follows sslmode" {
         const url = try urlWith("sslmode=require");
         defer t.allocator.free(url);
         var database = Mysql.open(t.allocator, t.io, try std.Uri.parse(url), .{ .max_pool_size = 1 }) catch |err| switch (err) {
-            // server without TLS, or std.crypto.tls can't answer MySQL's CertificateRequest
-            error.TlsUnavailable, error.TlsUnexpectedMessage => return error.SkipZigTest,
+            // server without TLS
+            error.TlsUnavailable => return error.SkipZigTest,
             else => return err,
         };
         defer database.deinit();

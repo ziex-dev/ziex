@@ -635,8 +635,20 @@ An error from the callback rolls everything back:
 **Postgres**
 
 - Placeholders are `$1`. Use `RETURNING id` to get a new row's id.
-- `sslmode` is `disable`, `prefer` (default), `require`, `verify-ca` or `verify-full`. Client certificates aren't supported yet.
 - Behind PgBouncer in transaction mode, add `statement_cache_size=0`.
+
+**Encryption (Postgres and MySQL)**
+
+Set in the URL, like `?sslmode=verify-full`:
+
+| Setting | Value |
+| --- | --- |
+| `sslmode` | `disable`, `prefer` (default), `require`, `verify-ca` or `verify-full` |
+| `sslrootcert` | PEM file of the CA to trust instead of the system's, for providers with their own. Makes `verify-full` the default |
+| `sslcert`, `sslkey` | PEM files of a client certificate and its key. Need OpenSSL |
+
+- `prefer` and `require` don't check who the server is. Use `verify-full` for a database on the internet.
+- To use OpenSSL or BoringSSL instead of Zig's own TLS, set the [`.app.tls`](/reference#build-options) build option.
 
 ## More Services {#services}
 

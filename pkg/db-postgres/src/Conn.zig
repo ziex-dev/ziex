@@ -1,16 +1,16 @@
-/// One Postgres server connection over std.Io (plain TCP or std.crypto.tls).
+/// One Postgres server connection over std.Io (plain TCP or TLS).
 const Conn = @This();
 
 const std = @import("std");
 const Io = std.Io;
-const tls = std.crypto.tls;
+const tls = @import("tls");
 const protocol = @import("protocol.zig");
 const auth = @import("auth.zig");
 const uri = @import("uri.zig");
 const types = @import("types.zig");
 
 const log = std.log.scoped(.postgres);
-const buf_len = tls.Client.min_buffer_len;
+const buf_len = tls.buffer_len;
 
 gpa: std.mem.Allocator,
 io: Io,
@@ -60,37 +60,6 @@ const PendingStmt = struct {
     columns: ?[]protocol.Column = null,
 };
 
-/// CA bundle shared by every connection of a pool, loaded on first verified connect.
-pub const CaBundle = struct {
-    gpa: std.mem.Allocator,
-    lock: Io.RwLock = .init,
-    bundle: std.crypto.Certificate.Bundle = .empty,
-    loaded: bool = false,
-
-    pub fn deinit(self: *CaBundle) void {
-        self.bundle.deinit(self.gpa);
-    }
-
-    fn ensureLoaded(self: *CaBundle, io: Io) !void {
-        {
-            try self.lock.lockShared(io);
-            defer self.lock.unlockShared(io);
-            if (self.loaded) return;
-        }
-        var bundle: std.crypto.Certificate.Bundle = .empty;
-        defer bundle.deinit(self.gpa);
-        bundle.rescan(self.gpa, io, Io.Clock.real.now(io)) catch |err| switch (err) {
-            error.Canceled => |e| return e,
-            else => return error.CertificateBundleLoadFailure,
-        };
-        try self.lock.lock(io);
-        defer self.lock.unlock(io);
-        if (self.loaded) return;
-        std.mem.swap(std.crypto.Certificate.Bundle, &self.bundle, &bundle);
-        self.loaded = true;
-    }
-};
-
 pub const Event = union(enum) {
     /// RowDescription body.
     columns: []const u8,
@@ -106,7 +75,7 @@ pub const Event = union(enum) {
 
 // --- Lifecycle --- //
 
-pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *CaBundle) !*Conn {
+pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *tls.Context) !*Conn {
     // send SNI by default; std ties SNI to host checks, so retry without it where checks aren't wanted
     return openAttempt(gpa, io, config, tls_ctx, true) catch |err| switch (err) {
         error.CertificateHostMismatch => if (config.sslmode != .verify_full)
@@ -117,7 +86,7 @@ pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: 
     };
 }
 
-fn openAttempt(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *CaBundle, sni: bool) !*Conn {
+fn openAttempt(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *tls.Context, sni: bool) !*Conn {
     const stream = try connectTcp(io, config.host, config.port);
     errdefer stream.close(io);
 
@@ -138,6 +107,7 @@ fn openAttempt(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ct
         .scratch = .init(gpa),
     };
     errdefer {
+        if (self.tls_client) |*c| tls.close(c);
         self.msg_buf.deinit(gpa);
         self.w.deinit();
         self.scratch.deinit();
@@ -153,6 +123,7 @@ pub fn close(self: *Conn) void {
         self.w.reset();
         if (self.w.terminate()) |_| self.flushOut() catch {} else |_| {}
     }
+    if (self.tls_client) |*c| tls.close(c);
     self.stream.close(self.io);
     self.clearCache();
     self.cache.deinit(self.gpa);
@@ -175,7 +146,7 @@ fn connectTcp(io: Io, host: []const u8, port: u16) !Io.net.Stream {
     }
 }
 
-fn negotiateTls(self: *Conn, config: *const uri.Config, tls_ctx: *CaBundle, sni: bool) !void {
+fn negotiateTls(self: *Conn, config: *const uri.Config, tls_ctx: *tls.Context, sni: bool) !void {
     const sr = &self.stream_reader.interface;
     const sw = &self.stream_writer.interface;
     sw.writeAll(&protocol.ssl_request) catch return self.writeFailed();
@@ -193,25 +164,10 @@ fn negotiateTls(self: *Conn, config: *const uri.Config, tls_ctx: *CaBundle, sni:
         else => return error.ProtocolViolation,
     }
 
-    const verify_chain = config.sslmode == .verify_ca or config.sslmode == .verify_full;
-    if (verify_chain) try tls_ctx.ensureLoaded(self.io);
-
-    var entropy: [tls.Client.Options.entropy_len]u8 = undefined;
-    self.io.random(&entropy);
-    const tls_read = self.buffers[buf_len * 2 ..][0..buf_len];
-    const tls_write = self.buffers[buf_len * 3 ..][0..buf_len];
-    self.tls_client = tls.Client.init(sr, sw, .{
-        .host = if (sni and !isIpLiteral(config.host)) .{ .explicit = config.host } else .no_verification,
-        .ca = if (verify_chain) .{ .bundle = .{
-            .gpa = tls_ctx.gpa,
-            .io = self.io,
-            .lock = &tls_ctx.lock,
-            .bundle = &tls_ctx.bundle,
-        } } else .no_verification,
-        .read_buffer = tls_read,
-        .write_buffer = tls_write,
-        .entropy = &entropy,
-        .realtime_now = Io.Clock.real.now(self.io),
+    self.tls_client = tls.connect(tls_ctx, self.io, sr, sw, self.buffers[buf_len * 2 ..], .{
+        .host = config.host,
+        .verify = config.sslmode.verify(),
+        .sni = sni,
     }) catch |err| switch (err) {
         error.WriteFailed => return self.writeFailed(),
         error.ReadFailed => return self.readFailed(),
@@ -219,20 +175,17 @@ fn negotiateTls(self: *Conn, config: *const uri.Config, tls_ctx: *CaBundle, sni:
     };
 }
 
-fn isIpLiteral(host: []const u8) bool {
-    _ = Io.net.IpAddress.parse(host, 0) catch return false;
-    return true;
-}
-
 fn startup(self: *Conn, config: *const uri.Config) !void {
     self.w.reset();
-    try self.w.startup(&.{
+    const params = [_][2][]const u8{
         .{ "user", config.user },
         .{ "database", config.database },
         .{ "client_encoding", "UTF8" },
         .{ "application_name", config.application_name },
-        .{ "default_transaction_read_only", if (config.readonly) "on" else "off" },
-    });
+        .{ "default_transaction_read_only", "on" },
+    };
+    // poolers like PgBouncer refuse parameters they don't track, so send the last only when needed
+    try self.w.startup(if (config.readonly) &params else params[0 .. params.len - 1]);
     try self.flushOut();
 
     var scram: ?auth.Scram = null;
@@ -243,6 +196,7 @@ fn startup(self: *Conn, config: *const uri.Config) !void {
             'E' => {
                 const err = self.serverError(msg.body);
                 self.broken = true;
+                if (self.last_error) |*e| log.err("server refused the connection: {s}", .{e.message()});
                 return if (err == error.InvalidQuery or err == error.QueryFailed) error.OpenFailed else err;
             },
             'S', 'K', 'N', 'v' => {},
@@ -386,10 +340,7 @@ fn classify(self: *Conn, fields: protocol.ErrorFields) anyerror {
     if (std.mem.eql(u8, code, "40001") or std.mem.eql(u8, code, "40P01") or std.mem.eql(u8, code, "55P03"))
         return error.Busy;
     if (std.mem.startsWith(u8, code, "42")) return error.InvalidQuery;
-    if (std.mem.startsWith(u8, code, "28")) {
-        log.err("authentication failed: {s}", .{fields.message});
-        return error.OpenFailed;
-    }
+    if (std.mem.startsWith(u8, code, "28")) return error.OpenFailed;
     if (std.mem.startsWith(u8, code, "08") or std.mem.startsWith(u8, code, "57P")) {
         self.broken = true;
         return error.Closed;

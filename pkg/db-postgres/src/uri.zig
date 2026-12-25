@@ -1,29 +1,8 @@
 // postgres:// connection URL parsing.
 const std = @import("std");
+const tls = @import("tls");
 
-pub const SslMode = enum {
-    disable,
-    prefer,
-    require,
-    verify_ca,
-    verify_full,
-
-    pub fn parse(value: []const u8) ?SslMode {
-        const map = std.StaticStringMap(SslMode).initComptime(.{
-            .{ "disable", .disable },
-            .{ "allow", .prefer },
-            .{ "prefer", .prefer },
-            .{ "require", .require },
-            .{ "verify-ca", .verify_ca },
-            .{ "verify-full", .verify_full },
-        });
-        return map.get(value);
-    }
-
-    pub fn requiresTls(self: SslMode) bool {
-        return self != .disable and self != .prefer;
-    }
-};
+pub const SslMode = tls.SslMode;
 
 pub const Config = struct {
     arena: std.heap.ArenaAllocator,
@@ -33,6 +12,7 @@ pub const Config = struct {
     password: ?[]const u8 = null,
     database: []const u8,
     sslmode: SslMode = .prefer,
+    tls_files: tls.Files = .{},
     application_name: []const u8 = "ziex",
     /// Named prepared statements kept per connection; 0 disables (e.g. behind PgBouncer transaction pooling).
     statement_cache_size: u16 = 128,
@@ -77,19 +57,22 @@ pub fn parse(gpa: std.mem.Allocator, uri: std.Uri) !Config {
 
     if (uri.query) |q| {
         const query = try raw(a, q);
+        var ssl: tls.Url = .{};
         var it = std.mem.tokenizeScalar(u8, query, '&');
         while (it.next()) |pair| {
             const eq = std.mem.findScalar(u8, pair, '=') orelse continue;
             const key = pair[0..eq];
             const value = pair[eq + 1 ..];
-            if (std.mem.eql(u8, key, "sslmode")) {
-                config.sslmode = SslMode.parse(value) orelse return Error.InvalidUrl;
+            if (try ssl.set(key, value)) {
+                continue;
             } else if (std.mem.eql(u8, key, "application_name")) {
                 config.application_name = value;
             } else if (std.mem.eql(u8, key, "statement_cache_size")) {
                 config.statement_cache_size = std.fmt.parseInt(u16, value, 10) catch return Error.InvalidUrl;
             }
         }
+        config.sslmode = ssl.sslMode();
+        config.tls_files = ssl.files;
     }
 
     config.arena = arena;

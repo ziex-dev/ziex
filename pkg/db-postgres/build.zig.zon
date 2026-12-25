@@ -2,5 +2,8 @@
     .name = .db_postgres,
     .version = "0.1.0",
     .fingerprint = 0x833b56a066777e92,
+    .dependencies = .{
+        .tls = .{ .path = "../tls" },
+    },
     .paths = .{ "build.zig", "build.zig.zon", "src", "NOTICE" },
 }

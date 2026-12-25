@@ -4,6 +4,7 @@ const builtin = @import("builtin");
 const Io = std.Io;
 
 pub const Conn = @import("Conn.zig");
+const tls = @import("tls");
 pub const protocol = @import("protocol.zig");
 pub const auth = @import("auth.zig");
 pub const types = @import("types.zig");
@@ -28,7 +29,7 @@ pub fn Backend(Db: type) type {
 
         const Shared = struct {
             config: uri.Config,
-            tls_ctx: Conn.CaBundle,
+            tls_ctx: tls.Context,
             mutex: Io.Mutex = .init,
             cond: Io.Condition = .init,
             idle: std.ArrayList(*Conn) = .empty,
@@ -63,7 +64,7 @@ pub fn Backend(Db: type) type {
             const max = @max(options.max_pool_size, 1);
             const shared = try allocator.create(Shared);
             errdefer allocator.destroy(shared);
-            shared.* = .{ .config = config, .tls_ctx = .{ .gpa = allocator }, .max = max };
+            shared.* = .{ .config = config, .tls_ctx = .init(allocator, config.tls_files), .max = max };
             errdefer {
                 shared.idle.deinit(allocator);
                 shared.tls_ctx.deinit();

@@ -34,6 +34,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
         .lsp = false,
     });
+    if (options.app) |app| setTls(zx_dep.module("zx"), app.tls, target);
     const build_zon = @import("../../build.zig.zon");
     const ziex_version = try std.SemanticVersion.parse(build_zon.version);
     const is_pre_release = ziex_version.pre != null;
@@ -933,6 +934,45 @@ fn addWasmLibc(b: *std.Build, zx_dep: *std.Build.Dependency, target: std.Build.R
 /// (see `pkg/ziex/src/runtime`). `__stack_pointer` is added under LLD: it lets the
 /// suspend gate give each suspended call its own shadow stack.
 const wasi_server_exports = [_][]const u8{ "__zx_serve", "__zx_ws_event", "__zx_cb", "__zx_alloc", "__zx_free" };
+
+/// Replaces the default TLS backend of the enabled database drivers. Edge databases are host
+/// bindings, so there it has no effect.
+fn setTls(zx_module: *std.Build.Module, tls: Options.AppOptions.Tls, target: ?std.Build.ResolvedTarget) void {
+    if (tls == .std) return;
+    if (target) |t| if (t.result.cpu.arch.isWasm()) return;
+    for ([_][]const u8{ "db_postgres", "db_mysql" }) |name| {
+        const driver = zx_module.import_table.get(name) orelse continue;
+        const module = driver.import_table.get("tls").?;
+        const backend = switch (tls) {
+            .std => unreachable,
+            .openssl => module.owner.modules.get("openssl").?,
+            .custom => |custom| custom,
+        };
+        // The drivers share the module.
+        if (module.import_table.get("tls_backend") == backend) continue;
+        module.addImport("tls_backend", backend);
+        switch (tls) {
+            .std => unreachable,
+            .openssl => |openssl| linkOpenSsl(backend, openssl),
+            .custom => backend.addImport("tls", module),
+        }
+    }
+}
+
+fn linkOpenSsl(module: *std.Build.Module, options: Options.AppOptions.Tls.OpenSsl) void {
+    const b = module.owner;
+    if (options.prefix) |prefix| {
+        const lib = prefix.path(b, "lib");
+        module.addIncludePath(prefix.path(b, "include"));
+        module.addLibraryPath(lib);
+        if (options.linkage == .dynamic) module.addRPath(lib);
+    }
+    for ([_][]const u8{ "ssl", "crypto" }) |name| module.linkSystemLibrary(name, .{
+        .use_pkg_config = if (options.prefix == null) .yes else .no,
+        .preferred_link_mode = options.linkage,
+    });
+    if (options.link_libcpp) module.link_libcpp = true;
+}
 
 pub fn exportEdge(b: *std.Build, exe: *std.Build.Step.Compile) void {
     // Export only what the edge host calls, not every symbol (as rdynamic would):

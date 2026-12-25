@@ -8,5 +8,6 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/mysql.zig"),
         .optimize = optimize,
         .target = target,
+        .imports = &.{.{ .name = "tls", .module = b.dependency("tls", .{ .target = target, .optimize = optimize }).module("tls") }},
     });
 }

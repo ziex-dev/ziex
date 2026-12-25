@@ -1,39 +1,8 @@
 // mysql:// and mysql2:// connection URL parsing.
 const std = @import("std");
+const tls = @import("tls");
 
-pub const SslMode = enum {
-    disable,
-    prefer,
-    require,
-    verify_ca,
-    verify_full,
-
-    /// Accepts the Postgres spellings and MySQL's `ssl-mode` values.
-    pub fn parse(value: []const u8) ?SslMode {
-        const map = std.StaticStringMap(SslMode).initComptime(.{
-            .{ "disable", .disable },
-            .{ "disabled", .disable },
-            .{ "allow", .prefer },
-            .{ "prefer", .prefer },
-            .{ "preferred", .prefer },
-            .{ "require", .require },
-            .{ "required", .require },
-            .{ "verify-ca", .verify_ca },
-            .{ "verify_ca", .verify_ca },
-            .{ "verify-full", .verify_full },
-            .{ "verify_full", .verify_full },
-            .{ "verify_identity", .verify_full },
-            .{ "verify-identity", .verify_full },
-        });
-        var buf: [16]u8 = undefined;
-        if (value.len > buf.len) return null;
-        return map.get(std.ascii.lowerString(&buf, value));
-    }
-
-    pub fn requiresTls(self: SslMode) bool {
-        return self != .disable and self != .prefer;
-    }
-};
+pub const SslMode = tls.SslMode;
 
 pub const Config = struct {
     arena: std.heap.ArenaAllocator,
@@ -43,6 +12,7 @@ pub const Config = struct {
     password: ?[]const u8 = null,
     database: ?[]const u8 = null,
     sslmode: SslMode = .prefer,
+    tls_files: tls.Files = .{},
     /// Prepared statements kept per connection; 0 prepares and closes around every execution.
     statement_cache_size: u16 = 128,
     /// caching_sha2_password/sha256_password over plaintext fetch the server's RSA key.
@@ -88,19 +58,22 @@ pub fn parse(gpa: std.mem.Allocator, uri: std.Uri) !Config {
 
     if (uri.query) |q| {
         const query = try raw(a, q);
+        var ssl: tls.Url = .{};
         var it = std.mem.tokenizeScalar(u8, query, '&');
         while (it.next()) |pair| {
             const eq = std.mem.findScalar(u8, pair, '=') orelse continue;
             const key = pair[0..eq];
             const value = pair[eq + 1 ..];
-            if (eqlAny(key, &.{ "sslmode", "ssl-mode", "ssl_mode" })) {
-                config.sslmode = SslMode.parse(value) orelse return Error.InvalidUrl;
+            if (try ssl.set(key, value)) {
+                continue;
             } else if (std.mem.eql(u8, key, "statement_cache_size")) {
                 config.statement_cache_size = std.fmt.parseInt(u16, value, 10) catch return Error.InvalidUrl;
             } else if (eqlAny(key, &.{ "allow_public_key_retrieval", "allowPublicKeyRetrieval" })) {
                 config.allow_public_key_retrieval = std.mem.eql(u8, value, "true") or std.mem.eql(u8, value, "1");
             }
         }
+        config.sslmode = ssl.sslMode();
+        config.tls_files = ssl.files;
     }
 
     config.arena = arena;

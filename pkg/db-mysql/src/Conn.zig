@@ -1,15 +1,15 @@
-/// One MySQL server connection over std.Io (plain TCP or std.crypto.tls).
+/// One MySQL server connection over std.Io (plain TCP or TLS).
 const Conn = @This();
 
 const std = @import("std");
 const Io = std.Io;
-const tls = std.crypto.tls;
+const tls = @import("tls");
 const protocol = @import("protocol.zig");
 const auth = @import("auth.zig");
 const uri = @import("uri.zig");
 
 const log = std.log.scoped(.mysql);
-const buf_len = tls.Client.min_buffer_len;
+const buf_len = tls.buffer_len;
 const max_columns = 4096;
 
 gpa: std.mem.Allocator,
@@ -62,37 +62,6 @@ pub const Stmt = struct {
     used: u64 = 0,
 };
 
-/// CA bundle shared by every connection of a pool, loaded on first verified connect.
-pub const CaBundle = struct {
-    gpa: std.mem.Allocator,
-    lock: Io.RwLock = .init,
-    bundle: std.crypto.Certificate.Bundle = .empty,
-    loaded: bool = false,
-
-    pub fn deinit(self: *CaBundle) void {
-        self.bundle.deinit(self.gpa);
-    }
-
-    fn ensureLoaded(self: *CaBundle, io: Io) !void {
-        {
-            try self.lock.lockShared(io);
-            defer self.lock.unlockShared(io);
-            if (self.loaded) return;
-        }
-        var bundle: std.crypto.Certificate.Bundle = .empty;
-        defer bundle.deinit(self.gpa);
-        bundle.rescan(self.gpa, io, Io.Clock.real.now(io)) catch |err| switch (err) {
-            error.Canceled => |e| return e,
-            else => return error.CertificateBundleLoadFailure,
-        };
-        try self.lock.lock(io);
-        defer self.lock.unlock(io);
-        if (self.loaded) return;
-        std.mem.swap(std.crypto.Certificate.Bundle, &self.bundle, &bundle);
-        self.loaded = true;
-    }
-};
-
 pub const Event = union(enum) {
     /// Result set header; names live in the connection's scratch arena.
     columns: []const protocol.Column,
@@ -106,10 +75,9 @@ pub const Event = union(enum) {
 
 // --- Lifecycle --- //
 
-pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *CaBundle) !*Conn {
+pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *tls.Context) !*Conn {
     // send SNI by default; std ties SNI to host checks, so retry without it where checks aren't wanted.
-    // sslmode=prefer: MySQL often asks for a client certificate during TLS 1.3; std.crypto.tls does
-    // not answer CertificateRequest, so fall back to a fresh plaintext connection.
+    // sslmode=prefer: fall back to a fresh plaintext connection when the TLS handshake fails.
     return openAttempt(gpa, io, config, tls_ctx, .{ .sni = true, .allow_tls = true }) catch |err| switch (err) {
         error.CertificateHostMismatch => if (config.sslmode != .verify_full)
             openAttempt(gpa, io, config, tls_ctx, .{ .sni = false, .allow_tls = true })
@@ -122,7 +90,7 @@ pub fn open(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: 
 
 const OpenFlags = struct { sni: bool, allow_tls: bool };
 
-fn openAttempt(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *CaBundle, flags: OpenFlags) !*Conn {
+fn openAttempt(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ctx: *tls.Context, flags: OpenFlags) !*Conn {
     const stream = try connectTcp(io, config.host, config.port);
     errdefer stream.close(io);
 
@@ -143,6 +111,7 @@ fn openAttempt(gpa: std.mem.Allocator, io: Io, config: *const uri.Config, tls_ct
         .scratch = .init(gpa),
     };
     errdefer {
+        if (self.tls_client) |*c| tls.close(c);
         self.msg_buf.deinit(gpa);
         self.w.deinit();
         self.scratch.deinit();
@@ -157,6 +126,7 @@ pub fn close(self: *Conn) void {
         self.w.reset();
         if (self.w.command(.quit, "")) |_| self.flushOut() catch {} else |_| {}
     }
+    if (self.tls_client) |*c| tls.close(c);
     self.stream.close(self.io);
     self.clearCache(false);
     self.cache.deinit(self.gpa);
@@ -177,47 +147,28 @@ fn connectTcp(io: Io, host: []const u8, port: u16) !Io.net.Stream {
     }
 }
 
-fn negotiateTls(self: *Conn, config: *const uri.Config, tls_ctx: *CaBundle, sni: bool) !void {
+fn negotiateTls(self: *Conn, config: *const uri.Config, tls_ctx: *tls.Context, sni: bool) !void {
     const sr = &self.stream_reader.interface;
     const sw = &self.stream_writer.interface;
     // the server speaks only after our ClientHello; anything buffered would be injected plaintext
     if (sr.bufferedLen() != 0) return error.ProtocolViolation;
 
-    const verify_chain = config.sslmode == .verify_ca or config.sslmode == .verify_full;
-    if (verify_chain) try tls_ctx.ensureLoaded(self.io);
-
-    var entropy: [tls.Client.Options.entropy_len]u8 = undefined;
-    self.io.random(&entropy);
-    const tls_read = self.buffers[buf_len * 2 ..][0..buf_len];
-    const tls_write = self.buffers[buf_len * 3 ..][0..buf_len];
-    self.tls_client = tls.Client.init(sr, sw, .{
-        .host = if (sni and !isIpLiteral(config.host)) .{ .explicit = config.host } else .no_verification,
-        .ca = if (verify_chain) .{ .bundle = .{
-            .gpa = tls_ctx.gpa,
-            .io = self.io,
-            .lock = &tls_ctx.lock,
-            .bundle = &tls_ctx.bundle,
-        } } else .no_verification,
-        .read_buffer = tls_read,
-        .write_buffer = tls_write,
-        .entropy = &entropy,
-        .realtime_now = Io.Clock.real.now(self.io),
+    self.tls_client = tls.connect(tls_ctx, self.io, sr, sw, self.buffers[buf_len * 2 ..], .{
+        .host = config.host,
+        .verify = config.sslmode.verify(),
+        .sni = sni,
     }) catch |err| switch (err) {
         error.WriteFailed => return self.writeFailed(),
         error.ReadFailed => return self.readFailed(),
-        // MySQL commonly sends CertificateRequest; std has no answer for that yet.
+        // a setup mistake, not a server that can't do TLS
+        error.ClientCertificateUnsupported, error.ClientCertificateLoadFailure => |e| return e,
         else => |e| if (config.sslmode == .prefer) return error.TlsOptionalUnavailable else return e,
     };
 }
 
-fn isIpLiteral(host: []const u8) bool {
-    _ = Io.net.IpAddress.parse(host, 0) catch return false;
-    return true;
-}
-
 // --- Handshake --- //
 
-fn startup(self: *Conn, config: *const uri.Config, tls_ctx: *CaBundle, flags: OpenFlags) !void {
+fn startup(self: *Conn, config: *const uri.Config, tls_ctx: *tls.Context, flags: OpenFlags) !void {
     self.seq = 0;
     const first = try self.readPacket();
     if (first[0] == 0xff) return self.startupError(first);

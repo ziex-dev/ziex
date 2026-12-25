@@ -408,13 +408,16 @@ fn addMaker(b: *std.Build, lib: std.Build.LazyPath, target: std.Build.ResolvedTa
     const dir = b.path("app/playground/maker");
     const patch = b.addRunArtifact(b.addExecutable(.{
         .name = "patch",
-        .root_module = b.createModule(.{ .root_source_file = dir.path(b, "patch.zig"), .target = b.graph.host }),
+        .root_module = b.createModule(.{ .root_source_file = b.path("../src/build/patch.zig"), .target = b.graph.host }),
     }));
     patch.setName("patch zig's maker");
     patch.addDirectoryArg2(lib, .{});
-    patch.addFileArg(dir.path(b, "Host.zig"));
     patch.addFileArg(dir.path(b, "maker.patch"));
     const patched = patch.addOutputDirectoryArg2("lib", .{});
+    // Zig's lib without its libc sources and headers.
+    for ([_][]const u8{ "std", "compiler", "compiler_rt", "c.zig", "compiler_rt.zig", "fuzzer.zig", "ubsan_rt.zig" }) |name|
+        patch.addArg(b.fmt("--copy={s}", .{name}));
+    patch.addPrefixedFileArg("--add=compiler/Maker/Host.zig=", dir.path(b, "Host.zig"));
     const exe = b.addExecutable(.{
         .name = "maker",
         .root_module = b.createModule(.{

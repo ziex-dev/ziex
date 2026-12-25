@@ -1,0 +1,137 @@
+--- a/std/crypto/tls/Client.zig
++++ b/std/crypto/tls/Client.zig
+@@ -1,8 +1,8 @@
+ const builtin = @import("builtin");
+ const native_endian = builtin.cpu.arch.endian();
+ 
+-const std = @import("../../std.zig");
+-const tls = std.crypto.tls;
++const std = @import("std");
++const tls = @import("../tls.zig");
+ const Client = @This();
+ const mem = std.mem;
+ const crypto = std.crypto;
+@@ -332,6 +332,8 @@
+     var handshake_cipher: tls.HandshakeCipher = undefined;
+     var main_cert_pub_key: CertificatePublicKey = undefined;
+     var tls12_negotiated_group: ?tls.NamedGroup = null;
++    // The server asked for a client certificate; it's answered with an empty list.
++    var cert_requested = false;
+     const now_sec = options.realtime_now.toSeconds();
+ 
+     var cleartext_fragment_start: usize = 0;
+@@ -596,6 +598,27 @@
+                         }
+                         handshake_state = .certificate;
+                     },
++                    .certificate_request => {
++                        if (cert_requested) return error.TlsUnexpectedMessage;
++                        switch (tls_version) {
++                            .tls_1_3 => {
++                                if (cipher_state != .handshake) return error.TlsUnexpectedMessage;
++                                if (handshake_state != .certificate or cert_index != 0) return error.TlsUnexpectedMessage;
++                                try hsd.ensure(1);
++                                const cert_req_ctx_len = hsd.decode(u8);
++                                if (cert_req_ctx_len != 0) return error.TlsIllegalParameter;
++                            },
++                            .tls_1_2 => {
++                                if (cipher_state != .cleartext) return error.TlsUnexpectedMessage;
++                                if (handshake_state != .server_hello_done) return error.TlsUnexpectedMessage;
++                            },
++                            else => return error.TlsUnexpectedMessage,
++                        }
++                        switch (handshake_cipher) {
++                            inline else => |*p| p.transcript_hash.update(wrapped_handshake),
++                        }
++                        cert_requested = true;
++                    },
+                     .certificate => cert: {
+                         if (cipher_state == .application) return error.TlsUnexpectedMessage;
+                         switch (handshake_state) {
+@@ -734,6 +757,10 @@
+                             else => return error.TlsIllegalParameter,
+                         };
+ 
++                        const client_cert_msg = .{@backingInt(tls.ContentType.handshake)} ++
++                            int(u16, @backingInt(tls.ProtocolVersion.tls_1_2)) ++
++                            array(u16, u8, .{@backingInt(tls.HandshakeType.certificate)} ++
++                                array(u24, u8, int(u24, 0)));
+                         const client_key_exchange_prefix = .{@backingInt(tls.ContentType.handshake)} ++
+                             int(u16, @backingInt(tls.ProtocolVersion.tls_1_2)) ++
+                             int(u16, @intCast(public_key_bytes.len + 5)) ++ // record length
+@@ -748,6 +775,7 @@
+                             inline else => |*p| {
+                                 const P = @TypeOf(p.*).A;
+                                 p.transcript_hash.update(wrapped_handshake);
++                                if (cert_requested) p.transcript_hash.update(client_cert_msg[tls.record_header_len..]);
+                                 p.transcript_hash.update(client_key_exchange_prefix[tls.record_header_len..]);
+                                 p.transcript_hash.update(public_key_bytes);
+                                 const master_secret = hmacExpandLabel(P.Hmac, pre_master_secret, &.{
+@@ -803,7 +831,8 @@
+                                     nonce,
+                                     pv.app_cipher.client_write_key,
+                                 );
+-                                var all_msgs_vec: [4][]const u8 = .{
++                                var all_msgs_vec: [5][]const u8 = .{
++                                    if (cert_requested) &client_cert_msg else "",
+                                     &client_key_exchange_prefix,
+                                     public_key_bytes,
+                                     &client_change_cipher_spec_msg,
+@@ -854,8 +883,27 @@
+                                     p.transcript_hash.update(wrapped_handshake);
+                                     const expected_server_verify_data = tls.hmac(P.Hmac, &finished_digest, pv.server_finished_key);
+                                     if (!std.crypto.timing_safe.eql([P.Hmac.mac_length]u8, expected_server_verify_data, hsd.array(P.Hmac.mac_length).*)) return error.TlsDecryptError;
+-                                    const handshake_hash = p.transcript_hash.finalResult();
+-                                    const verify_data = tls.hmac(P.Hmac, &handshake_hash, pv.client_finished_key);
++                                    const handshake_hash = p.transcript_hash.peek();
++
++                                    const cert_cleartext = .{@backingInt(tls.HandshakeType.certificate)} ++
++                                        array(u24, u8, int(u8, 0) ++ int(u24, 0)) ++
++                                        .{@backingInt(tls.ContentType.handshake)};
++                                    var cert_msg = .{@backingInt(tls.ContentType.application_data)} ++
++                                        int(u16, @backingInt(tls.ProtocolVersion.tls_1_2)) ++
++                                        array(u16, u8, @as([cert_cleartext.len + P.AEAD.tag_length]u8, undefined));
++                                    if (cert_requested) {
++                                        p.transcript_hash.update(cert_cleartext[0 .. cert_cleartext.len - 1]);
++                                        P.AEAD.encrypt(
++                                            cert_msg[tls.record_header_len..][0..cert_cleartext.len],
++                                            cert_msg[cert_msg.len - P.AEAD.tag_length ..],
++                                            &cert_cleartext,
++                                            cert_msg[0..tls.record_header_len],
++                                            pv.client_handshake_iv,
++                                            pv.client_handshake_key,
++                                        );
++                                    }
++
++                                    const verify_data = tls.hmac(P.Hmac, &p.transcript_hash.finalResult(), pv.client_finished_key);
+                                     const out_cleartext = .{@backingInt(tls.HandshakeType.finished)} ++
+                                         array(u24, u8, verify_data) ++
+                                         .{@backingInt(tls.ContentType.handshake)};
+@@ -869,11 +917,14 @@
+                                     const ad = finished_msg[0..tls.record_header_len];
+                                     const ciphertext = finished_msg[tls.record_header_len..][0..out_cleartext.len];
+                                     const auth_tag = finished_msg[finished_msg.len - P.AEAD.tag_length ..];
+-                                    const nonce = pv.client_handshake_iv;
++                                    // The certificate's record was number 0.
++                                    var nonce = pv.client_handshake_iv;
++                                    nonce[nonce.len - 1] ^= @intFromBool(cert_requested);
+                                     P.AEAD.encrypt(ciphertext, auth_tag, &out_cleartext, ad, nonce, pv.client_handshake_key);
+ 
+-                                    var all_msgs_vec: [2][]const u8 = .{
++                                    var all_msgs_vec: [3][]const u8 = .{
+                                         &client_change_cipher_spec_msg,
++                                        if (cert_requested) &cert_msg else "",
+                                         &finished_msg,
+                                     };
+                                     try output.writeVecAll(&all_msgs_vec);
+--- a/std/crypto/tls.zig
++++ b/std/crypto/tls.zig
+@@ -30,7 +30,7 @@
+ //! * ExtensionType extension_type;
+ //! * opaque extension_data<0..2^16-1>;
+ 
+-const std = @import("../std.zig");
++const std = @import("std");
+ const Tls = @This();
+ const mem = std.mem;
+ const crypto = std.crypto;

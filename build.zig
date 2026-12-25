@@ -263,6 +263,7 @@ pub fn build(b: *std.Build) !void {
         test_step.dependOn(&bare.step);
         test_build_step.dependOn(&bare.step);
         // The DB packages' own tests; no database server needed
+        addTestRun(b, tests_run, test_build_step, "tls", b.dependency("tls", .{ .target = target, .optimize = optimize }).module("tls"));
         addTestRun(b, tests_run, test_build_step, "db-sqlite", b.dependency("db_sqlite", .{ .target = target, .optimize = optimize }).module("sqlite"));
         addTestRun(b, tests_run, test_build_step, "db-postgres", b.dependency("db_postgres", .{ .target = target, .optimize = optimize }).module("postgres"));
         addTestRun(b, tests_run, test_build_step, "db-mysql", b.dependency("db_mysql", .{ .target = target, .optimize = optimize }).module("mysql"));
