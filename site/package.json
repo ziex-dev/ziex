@@ -3,13 +3,18 @@
   "type": "module",
   "scripts": {
     "build": "zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall",
-    "purgecss": "npx purgecss --css ./app/assets/docs.css --content dist/learn.html dist/reference.html  zig-out/static/assets/home.js --output ./app/assets/docs.css"
+    "purgecss": "npx purgecss --css ./app/assets/docs.css --content dist/learn.html dist/reference.html  zig-out/static/assets/home.js --output ./app/assets/docs.css",
+    "deploy": "cf deploy",
+    "dev": "cf dev",
+    "types": "cf workers types"
   },
   "devDependencies": {
     "@tailwindcss/node": "^4.3.3",
     "@types/node": "^26.1.2",
     "@types/react": "19.2.18",
-    "@types/react-dom": "19.2.4"
+    "@types/react-dom": "19.2.4",
+    "cf": "^1.4.0",
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

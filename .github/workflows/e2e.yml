@@ -103,12 +103,18 @@ jobs:
           chmod +x site/zig-out/bin/*
           echo "E2E_SERVER_COMMAND=cd site && ZIEX_ROOT_DIR=zig-out PORT=3000 ./zig-out/bin/ziex_dev" >> "$GITHUB_ENV"
 
+      - name: Setup Node (edge)
+        if: ${{ !inputs.base_url && matrix.target == 'wasm32-freestanding' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Prepare app (edge)
         if: ${{ !inputs.base_url && matrix.target == 'wasm32-freestanding' }}
         run: |
-          # The wasm is prebuilt: drop wrangler's custom build so it doesn't recompile
-          sed -i '/"build": {/,/^\t},$/d' site/wrangler.jsonc
-          echo "E2E_SERVER_COMMAND=cd site && npx -y wrangler@4 dev --port 8788 --ip 127.0.0.1" >> "$GITHUB_ENV"
+          npm ci --prefix site
+          # SITE_PREBUILT: the wasm is downloaded, don't recompile it
+          echo "E2E_SERVER_COMMAND=cd site && SITE_PREBUILT=1 npx cf dev -- --port 8788 --ip 127.0.0.1" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         working-directory: test

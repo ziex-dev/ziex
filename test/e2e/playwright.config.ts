@@ -9,7 +9,7 @@ import { defineConfig, devices } from '@playwright/test';
 // dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 /**
- * `E2E_RUNTIME=edge` serves the site through workerd (`wrangler dev`, wasm32-freestanding)
+ * `E2E_RUNTIME=edge` serves the site through workerd (`cf dev`, wasm32-freestanding)
  * instead of the native dev server, so the same suite covers the edge runtime.
  */
 const edge = process.env.E2E_RUNTIME === 'edge' && !process.env.TEMPLATE_TESTS && !process.env.CSR_BENCH;
@@ -100,7 +100,7 @@ export default defineConfig({
         : process.env.CSR_BENCH
           ? 'cd bench/ziex && zig build dev'
           : edge
-            ? 'cd site && npx wrangler dev --port 8788 --ip 127.0.0.1'
+            ? 'cd site && npx cf dev -- --port 8788 --ip 127.0.0.1'
             : 'cd site && zig build dev',
 
       cwd: '../../',

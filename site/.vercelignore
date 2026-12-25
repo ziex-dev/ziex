@@ -23,6 +23,6 @@ node_modules
 
 # Cloudflare
 .wrangler/
-.wrangler-artifact/
+.cloudflare/
 
 app/assets/playground/
