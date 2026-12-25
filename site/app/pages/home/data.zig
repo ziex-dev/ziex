@@ -53,8 +53,8 @@ pub const routing = [_]RoutingScene{
 };
 
 pub const api = struct {
-    pub const file = "pages/api/users/route.zig";
-    pub const signature = "(ctx: zx.Route) !void";
+    pub const file = "routes/api/users/route.zig";
+    pub const signature = "(route: zx.Route) !void";
     pub const methods = [_]ApiMethod{
         .{ .method = "GET", .path = "/api/users", .status = "200 OK", .body = "[{ \"id\": 1, \"name\": \"Zig\" }]" },
         .{ .method = "POST", .path = "/api/users", .status = "201 Created", .body = "{ \"id\": 2, \"created\": true }" },
@@ -89,9 +89,9 @@ pub const hybrid = struct {
 pub const tooling = struct {
     pub const file = "pages/page.zx";
     pub const code = [_][]const u8{
-        "pub fn Page(ctx: zx.Page) zx.Component {",
+        "pub fn Page(page: zx.Page) zx.Component {",
         "    return (",
-        "        <main @allocator={ctx.arena}>",
+        "        <main @allocator={page.arena}>",
         "            <h1>Hello, Ziex</h1>",
         "            <Counter @client />",
         "        </main>",
@@ -126,10 +126,10 @@ pub const deploy_artifacts = [_]DeployArtifact{
 pub const memory = struct {
     pub const file = "pages/feed/page.zx";
     pub const code = [_][]const u8{
-        "pub fn Page(ctx: zx.Page) !zx.Component {",
-        "    const user = try ctx.arena.create(User);",
-        "    const posts = try ctx.arena.alloc(Post, 32);",
-        "    return (<Feed @allocator={ctx.arena} posts={posts} />);",
+        "pub fn Page(page: zx.Page) !zx.Component {",
+        "    const user = try page.arena.create(User);",
+        "    const posts = try page.arena.alloc(Post, 32);",
+        "    return (<Feed @allocator={page.arena} posts={posts} user={user} />);",
         "}",
     };
     pub const allocs = [_]Allocation{
