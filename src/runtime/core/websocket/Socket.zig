@@ -1,13 +1,13 @@
-/// Server side of an accepted WebSocket, available as `ctx.socket` in
-/// `route.zig` handlers. Outbound connections use `zx.websocket.Client`.
+/// Server side of a WebSocket: `route.socket` in `route.zig`, where it is upgraded.
+/// The `Socket*` handlers get it wrapped as `zx.Route.Socket`. Outbound connections use `zx.websocket.Client`.
 ///
 /// ```zig
 /// pub fn GET(route: zx.Route) !void {
 ///     try route.socket.upgrade({});
 /// }
 ///
-/// pub fn Socket(ctx: zx.SocketMessage(void)) !void {
-///     try ctx.socket.send(.{ .text = "Hello!" });
+/// pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message) !void {
+///     try socket.send(message);
 /// }
 /// ```
 const Socket = @This();
@@ -27,7 +27,7 @@ pub const Options = struct {
 };
 
 /// Completes the upgrade. `data` is copied and handed to the `Socket*`
-/// handlers as `ctx.data`.
+/// handlers as their last parameter.
 pub fn upgrade(socket: Socket, data: anytype) !void {
     if (!socket.attached) return;
     if (@TypeOf(data) == void) {
@@ -40,7 +40,7 @@ pub fn upgrade(socket: Socket, data: anytype) !void {
 /// Sends a text or binary message to the client.
 ///
 /// ```zig
-/// try ctx.socket.send(.{ .text = "Hello!" });
+/// try socket.send(.{ .text = "Hello!" });
 /// ```
 pub fn send(socket: Socket, message: Message) !void {
     if (!socket.attached) return;
@@ -71,7 +71,7 @@ pub fn isUpgraded(socket: Socket) bool {
 /// Subscribes to `topic`; many sockets can share one.
 ///
 /// ```zig
-/// ctx.socket.subscribe("chat-room");
+/// socket.subscribe("chat-room");
 /// ```
 pub fn subscribe(socket: Socket, topic: []const u8) void {
     if (!socket.attached) return;
@@ -87,7 +87,7 @@ pub fn unsubscribe(socket: Socket, topic: []const u8) void {
 /// `Options.publish_to_self`). Returns how many sockets it was sent to.
 ///
 /// ```zig
-/// const sent = ctx.socket.publish("chat-room", "Hello everyone!");
+/// const sent = socket.publish("chat-room", "Hello everyone!");
 /// ```
 pub fn publish(socket: Socket, topic: []const u8, message: []const u8) usize {
     if (!socket.attached) return 0;
@@ -100,7 +100,7 @@ pub fn isSubscribed(socket: Socket, topic: []const u8) bool {
 }
 
 /// ```zig
-/// ctx.socket.configure(.{ .publish_to_self = true });
+/// socket.configure(.{ .publish_to_self = true });
 /// ```
 pub fn configure(socket: Socket, options: Options) void {
     if (!socket.attached) return;

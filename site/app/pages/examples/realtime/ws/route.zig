@@ -6,26 +6,26 @@ pub fn GET(route: zx.Route) !void {
     }
 
     // Copy username into fixed-size buffer so it's embedded in the struct bytes
-    var data = SocketData{};
-    const len = @min(uname.len, data.buf.len);
-    @memcpy(data.buf[0..len], uname[0..len]);
-    data.len = len;
+    var user = User{};
+    const len = @min(uname.len, user.buf.len);
+    @memcpy(user.buf[0..len], uname[0..len]);
+    user.len = len;
 
-    try route.socket.upgrade(data);
+    try route.socket.upgrade(user);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpen(SocketData)) !void {
-    ctx.socket.configure(.{ .publish_to_self = true });
-    ctx.socket.subscribe(chat_topic);
+pub fn SocketOpen(socket: zx.Route.Socket, user: User) !void {
+    socket.configure(.{ .publish_to_self = true });
+    socket.subscribe(chat_topic);
 
-    _ = ctx.socket.publish(chat_topic, try ctx.arena.print(
+    _ = socket.publish(chat_topic, try socket.arena.print(
         "system: {s} joined the chat",
-        .{ctx.data.username()},
+        .{user.name()},
     ));
 }
 
-pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
-    const raw = ctx.message.bytes();
+pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message, user: User) !void {
+    const raw = message.bytes();
 
     // Live typing drafts.
     // Client: `typing:0` clears; `typing:1:` + draft publishes the pending text.
@@ -34,37 +34,37 @@ pub fn Socket(ctx: zx.SocketMessage(SocketData)) !void {
             ""
         else
             raw["typing:1:".len..];
-        _ = ctx.socket.publish(chat_topic, try ctx.arena.print(
+        _ = socket.publish(chat_topic, try socket.arena.print(
             "typing:{s}:{s}",
-            .{ ctx.data.username(), draft },
+            .{ user.name(), draft },
         ));
         return;
     }
 
-    const formatted = try ctx.arena.print(
+    const formatted = try socket.arena.print(
         "{s}: {s}",
-        .{ ctx.data.username(), raw },
+        .{ user.name(), raw },
     );
 
-    _ = ctx.socket.publish(chat_topic, formatted);
+    _ = socket.publish(chat_topic, formatted);
 }
 
-pub fn SocketClose(ctx: zx.SocketClose(SocketData)) void {
-    const msg = ctx.arena.print(
+pub fn SocketClose(socket: zx.Route.Socket, user: User) void {
+    const msg = socket.arena.print(
         "system: {s} left the chat",
-        .{ctx.data.username()},
+        .{user.name()},
     ) catch return;
-    _ = ctx.socket.publish(chat_topic, msg);
+    _ = socket.publish(chat_topic, msg);
 }
 
 const chat_topic = "chat-room";
 
-/// Socket data with fixed-size buffer so username bytes are embedded in struct
-const SocketData = struct {
+// Fixed-size buffer: `upgrade` copies the struct, not what it points to.
+const User = struct {
     buf: [32]u8 = @splat(0),
     len: usize = 0,
 
-    pub fn username(self: *const SocketData) []const u8 {
+    pub fn name(self: *const User) []const u8 {
         return self.buf[0..self.len];
     }
 };

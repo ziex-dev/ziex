@@ -644,12 +644,11 @@ Ziex has first-class support for WebSockets. You can upgrade an API request to a
 
 - `Socket`: Called when a message is received. This is the main handler for WebSocket logic.
 - `SocketOpen`: Called when the connection is established.
-- `SocketClose`: Called when the connection is closed.
-- `SocketError`: Called when an error occurs on the connection.
+- `SocketClose`: Called when the connection ends, including when it fails.
 
-#### SocketMessage(T) {#socket-context}
+#### Route.Socket {#socket-context}
 
-Message handlers receive a `zx.SocketMessage(T)`, where `T` is the upgrade data (`void` for none). `SocketOpen` and `SocketClose` take `zx.SocketOpen(T)` and `zx.SocketClose(T)`:
+Every socket handler takes a `zx.Route.Socket` first. `Socket` takes the `zx.Route.Socket.Message` second. The value passed to `route.socket.upgrade` comes last, typed as you passed it; leave it out if you don't need it:
 
 <CodeBlock code={snip(ctx, "Reference Inline: socket ctx")} />
 
@@ -657,7 +656,7 @@ Message handlers receive a `zx.SocketMessage(T)`, where `T` is the upgrade data 
 
 #### Pub/Sub {#pub-sub}
 
-The `ctx.socket` interface provides a powerful pub/sub system for broadcasting messages to multiple clients:
+`zx.Route.Socket` provides a powerful pub/sub system for broadcasting messages to multiple clients:
 
 - `subscribe(topic)`: Join a topic.
 - `unsubscribe(topic)`: Leave a topic.
@@ -673,11 +672,11 @@ For a Ziex server on another host, pass `.keepalive = true` to `connect`; `false
 
 #### Sockets on Cloudflare {#sockets-cloudflare}
 
-Export a Durable Object with `stateful(app, { binding: "CHAT_ROOM" })` from `ziex/cloudflare`. Each path gets its own object, so a dynamic route like `/room/[id]` has one per room, and `ctx.socket.publish` reaches the sockets of that room.
+Export a Durable Object with `stateful(app, { binding: "CHAT_ROOM" })` from `ziex/cloudflare`. Each path gets its own object, so a dynamic route like `/room/[id]` has one per room, and `socket.publish` reaches the sockets of that room.
 
 - **Shared state**: an object runs one instance for all its sockets, so container-level variables are shared between them. Handlers of different sockets interleave wherever they wait (a query, a fetch), so guard state used across a wait with a `std.Io.Mutex`, as natively. One socket's messages are always handled in order.
 - **Hibernation**: after about 10 seconds with nothing to do, the object leaves memory and stops being billed for time. Sockets stay connected and keep their upgrade data and topics (up to 16 KiB per socket), but variables start over: store what must last in a database. Pass `hibernate: false` to keep the object in memory while a socket is open.
-- **Storage**: socket handlers can open the object's own SQLite with `zx.Db.open(ctx.arena, ctx.io, try .parse("binding://CHAT_ROOM"), .{})`, named by the `binding` given to `stateful`. Only that path's sockets reach it: elsewhere the name fails with `error.OpenFailed`. Use a `Batch` where a transaction is needed, and list the class under `new_sqlite_classes` in `wrangler.jsonc`.
+- **Storage**: socket handlers can open the object's own SQLite with `zx.Db.open(socket.arena, socket.io, try .parse("binding://CHAT_ROOM"), .{})`, named by the `binding` given to `stateful`. Only that path's sockets reach it: elsewhere the name fails with `error.OpenFailed`. Use a `Batch` where a transaction is needed, and list the class under `new_sqlite_classes` in `wrangler.jsonc`.
 
 ## Caching <Experimental /> {#caching}
 

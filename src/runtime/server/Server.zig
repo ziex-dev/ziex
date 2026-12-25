@@ -374,101 +374,58 @@ pub const App = struct {
         };
     }
 
-    /// Wrapper to allow socket message handlers to return void or !void
-    /// Supports `SocketMessage(T)` for any upgrade data type (`void` for none)
-    fn wrapSocket(comptime socketFn: anytype) SocketHandler {
-        const fn_info = @typeInfo(@TypeOf(socketFn)).@"fn";
-        const R = fn_info.return_type.?;
-        const CtxType = fn_info.param_types[0].?;
-        const DataType = @TypeOf(@as(CtxType, undefined).data);
-
+    fn wrapSocket(comptime func: anytype) SocketHandler {
         return struct {
-            fn wrapper(socket: zx.websocket.Socket, message: zx.websocket.Message, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io) anyerror!void {
-                _ = arena;
-                const data: DataType = if (upgrade_data) |bytes|
-                    std.mem.bytesToValue(DataType, bytes[0..@sizeOf(DataType)])
-                else
-                    std.mem.zeroes(DataType);
-
-                var arena_instance = std.heap.ArenaAllocator.init(allocator);
-                defer arena_instance.deinit();
-
-                const ctx = CtxType{
-                    .socket = socket,
-                    .message = message,
-                    .data = data,
-                    .allocator = allocator,
-                    .arena = arena_instance.allocator(),
-                    .io = io,
-                };
-                if (R == void) {
-                    socketFn(ctx);
-                } else {
-                    try socketFn(ctx);
-                }
+            fn wrapper(conn: zx.websocket.Socket, message: zx.websocket.Message, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) anyerror!void {
+                return callSocket(func, conn, .{message}, upgrade_data, allocator, io);
             }
         }.wrapper;
     }
 
-    /// Wrapper for SocketOpen handlers
-    fn wrapSocketOpen(comptime socketOpenFn: anytype) SocketOpenHandler {
-        const fn_info = @typeInfo(@TypeOf(socketOpenFn)).@"fn";
-        const R = fn_info.return_type.?;
-        const CtxType = fn_info.param_types[0].?;
-        const DataType = @TypeOf(@as(CtxType, undefined).data);
-
+    fn wrapSocketOpen(comptime func: anytype) SocketOpenHandler {
         return struct {
-            fn wrapper(socket: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io) anyerror!void {
-                _ = arena;
-                const data: DataType = if (upgrade_data) |bytes|
-                    std.mem.bytesToValue(DataType, bytes[0..@sizeOf(DataType)])
-                else
-                    std.mem.zeroes(DataType);
-
-                var arena_instance = std.heap.ArenaAllocator.init(allocator);
-                defer arena_instance.deinit();
-
-                const ctx = CtxType{
-                    .socket = socket,
-                    .data = data,
-                    .allocator = allocator,
-                    .arena = arena_instance.allocator(),
-                    .io = io,
-                };
-                if (R == void) {
-                    socketOpenFn(ctx);
-                } else {
-                    try socketOpenFn(ctx);
-                }
+            fn wrapper(conn: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) anyerror!void {
+                return callSocket(func, conn, .{}, upgrade_data, allocator, io);
             }
         }.wrapper;
     }
 
-    /// Wrapper for SocketClose handlers
-    fn wrapSocketClose(comptime socketCloseFn: anytype) SocketCloseHandler {
-        const CtxType = @typeInfo(@TypeOf(socketCloseFn)).@"fn".param_types[0].?;
-        const DataType = @TypeOf(@as(CtxType, undefined).data);
-
+    fn wrapSocketClose(comptime func: anytype) SocketCloseHandler {
         return struct {
-            fn wrapper(socket: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, io: std.Io) void {
-                const data: DataType = if (upgrade_data) |bytes|
-                    std.mem.bytesToValue(DataType, bytes[0..@sizeOf(DataType)])
-                else
-                    std.mem.zeroes(DataType);
-
-                var arena_instance = std.heap.ArenaAllocator.init(allocator);
-                defer arena_instance.deinit();
-
-                const ctx = CtxType{
-                    .socket = socket,
-                    .data = data,
-                    .allocator = allocator,
-                    .arena = arena_instance.allocator(),
-                    .io = io,
-                };
-                socketCloseFn(ctx);
+            fn wrapper(conn: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, io: std.Io) void {
+                callSocket(func, conn, .{}, upgrade_data, allocator, io);
             }
         }.wrapper;
+    }
+
+    // Calls `func(socket, event..., data)`; handlers may leave out the trailing upgrade data.
+    fn callSocket(
+        comptime func: anytype,
+        conn: zx.websocket.Socket,
+        event: anytype,
+        upgrade_data: ?[]const u8,
+        allocator: std.mem.Allocator,
+        io: std.Io,
+    ) @typeInfo(@TypeOf(func)).@"fn".return_type.? {
+        var arena_instance = std.heap.ArenaAllocator.init(allocator);
+        defer arena_instance.deinit();
+
+        const socket: zx.Route.Socket = .{
+            .conn = conn,
+            .allocator = allocator,
+            .arena = arena_instance.allocator(),
+            .io = io,
+        };
+        const args = .{socket} ++ event;
+        const param_types = @typeInfo(@TypeOf(func)).@"fn".param_types;
+        if (comptime param_types.len == args.len) return @call(.auto, func, args);
+
+        const Data = param_types[args.len].?;
+        const data: Data = if (upgrade_data) |bytes|
+            std.mem.bytesToValue(Data, bytes[0..@sizeOf(Data)])
+        else
+            std.mem.zeroes(Data);
+        return @call(.auto, func, args ++ .{data});
     }
 
     fn injectApp(comptime AppType: type, app_ptr: ?*const anyopaque) error{MissingAppContext}!AppType {

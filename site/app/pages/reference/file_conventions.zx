@@ -37,16 +37,16 @@ pub fn Route(route: zx.Route) !void {
 }
 
 // --- route.zig sockets ---
-pub fn Socket(ctx: zx.SocketMessage(void)) !void {
-    try ctx.socket.send(ctx.message);
+pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message) !void {
+    try socket.send(message);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpen(void)) void {
-    ctx.socket.subscribe("chat");
+pub fn SocketOpen(socket: zx.Route.Socket) void {
+    socket.subscribe("chat");
 }
 
-pub fn SocketClose(ctx: zx.SocketClose(void)) void {
-    ctx.socket.unsubscribe("chat");
+pub fn SocketClose(socket: zx.Route.Socket) void {
+    socket.unsubscribe("chat");
 }
 
 // --- proxy.zig ---

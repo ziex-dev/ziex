@@ -1,4 +1,4 @@
-// Publishing from outside a socket: a route, a job, an MCP tool. `ctx.socket.publish`
+// Publishing from outside a socket: a route, a job, an MCP tool. `socket.publish`
 // only works inside a socket's own handlers, which is where its pub/sub lives.
 const std = @import("std");
 const zx = @import("../../../root.zig");

@@ -101,8 +101,7 @@ function looksLikeRoute(code: string, filename: string): boolean {
     const name = basename(filename).toLowerCase();
     if (name === "route.zig") return true;
     if (/\bzx\.Route\b/.test(code)) return true;
-    if (/\bzx\.SocketMessage\b/.test(code) || /\bzx\.SocketOpen\b/.test(code)) return true;
-    if (/\bpub\s+fn\s+(GET|POST|PUT|DELETE|PATCH|Socket|SocketOpen)\s*\(/.test(code) && /Route|SocketMessage|SocketOpen/.test(code)) {
+    if (/\bpub\s+fn\s+(GET|POST|PUT|DELETE|PATCH|Socket|SocketOpen)\s*\(/.test(code) && /Route/.test(code)) {
         return true;
     }
     return false;
@@ -323,8 +322,7 @@ function detectUnsupportedFeatures(files: PlaygroundFilesMap): UnsupportedFeatur
             /\bLayoutOptions\b[\s\S]*caching/.test(allCode),
         websocket:
             /\bpub\s+fn\s+Socket(Open)?\s*\(/.test(allCode) ||
-            /\bzx\.SocketMessage\b/.test(allCode) ||
-            /\bzx\.SocketOpen\b/.test(allCode) ||
+            /\bzx\.Route\.Socket\b/.test(allCode) ||
             /\.socket\.upgrade\b/.test(allCode) ||
             /\bzx\.WebSocket\b/.test(allCode),
         nonGetMethods,

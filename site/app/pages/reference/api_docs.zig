@@ -17,7 +17,7 @@ const common = .{
     .io = "The app's `std.Io`, for files, networking, sleeping, and timers.",
     .trace = "Where this request's telemetry spans go: `ctx.trace.start(\"name\", .internal)` for your own spans, `zx.db.traced(ctx.trace)` to record queries under the request.",
     .data = "Request-scoped key/value store (`ctx.data.set` / `ctx.data.get`). Pages run first, so they can set values such as the title for layouts to read.",
-    .socket = "WebSocket handle: `upgrade`, `send`, `subscribe`, `unsubscribe`, `publish`.",
+    .socket = "WebSocket handle; call `upgrade(data)` to accept the connection.",
     .rendering = "How the route renders: `.prerendered`, `.request`, `.streamed`, or individual fields. Pages inherit it from the nearest layout when null.",
     .caching = "Cache the rendered output, for example `.{ .ttl = .fromSeconds(300) }`. See Caching.",
     .static = "Function that lists the params of a dynamic route to pre-render with `--static` or `--prerender`.",
@@ -28,10 +28,9 @@ pub const route_context = fields(zx.Route, .{});
 pub const proxy_context = fields(zx.Proxy, .{
     .chain = "Abort flag, shared state and chain runner. Managed by the router; use `next()`, `abort()` and `state()` instead.",
 });
-pub const socket_context = fields(zx.SocketMessage(void), .{
-    .message = "The received message: `.text` or `.binary`.",
-    .data = "The value passed to `ctx.socket.upgrade(data)`. Use `zx.SocketMessage(T)` to type it.",
-    .arena = "Allocator freed after this message is handled.",
+pub const socket_context = fields(zx.Route.Socket, .{
+    .conn = "The underlying connection. Use the methods on `socket` instead.",
+    .arena = "Allocator freed when the handler returns.",
 });
 
 pub const page_options = fields(zx.Page.Options, .{

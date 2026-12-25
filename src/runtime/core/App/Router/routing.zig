@@ -9,8 +9,6 @@ const bake = @import("../../bake.zig");
 const websocket = @import("../../websocket.zig");
 const route_options = @import("options.zig");
 
-const Socket = websocket.Socket;
-
 // The request's trace, or a new one on `zx.telemetry` outside a server request.
 fn traceOf(request: Request, io: std.Io) Telemetry.Trace {
     return request.trace orelse zx.telemetry.trace(io);
@@ -159,10 +157,11 @@ pub const Route = struct {
     const Self = @This();
 
     pub const Options = route_options.Route;
+    pub const Socket = @import("Socket.zig");
 
     request: Request,
     response: Response,
-    socket: Socket,
+    socket: websocket.Socket,
     allocator: std.mem.Allocator,
     arena: std.mem.Allocator,
     io: std.Io,
@@ -181,7 +180,7 @@ pub const Route = struct {
         };
     }
 
-    pub fn initWithSocket(request: Request, response: Response, socket: Socket, alloc: std.mem.Allocator, io: std.Io) Self {
+    pub fn initWithSocket(request: Request, response: Response, socket: websocket.Socket, alloc: std.mem.Allocator, io: std.Io) Self {
         return .{
             .request = request,
             .response = response,
@@ -196,62 +195,6 @@ pub const Route = struct {
     pub const fetch = Fetch(Self).fetch;
     pub const fetchThen = Fetch(Self).fetchThen;
 };
-
-/// Context for WebSocket message handlers; `DataType` is the data passed during upgrade (`void` for none).
-pub fn SocketMessage(comptime DataType: type) type {
-    return struct {
-        /// The WebSocket connection for sending messages
-        socket: Socket,
-        /// The client message
-        message: websocket.Message,
-        /// Custom data passed from upgrade handler
-        data: DataType,
-        /// Global allocator
-        allocator: std.mem.Allocator,
-        /// Arena allocator for request-scoped allocations
-        arena: std.mem.Allocator,
-        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
-        io: std.Io,
-
-        const Self = @This();
-    };
-}
-
-/// Context for SocketOpen handlers; `DataType` is the data passed during upgrade (`void` for none).
-pub fn SocketOpen(comptime DataType: type) type {
-    return struct {
-        /// The WebSocket connection for sending messages
-        socket: Socket,
-        /// Custom data passed from upgrade handler
-        data: DataType,
-        /// Global allocator
-        allocator: std.mem.Allocator,
-        /// Arena allocator for request-scoped allocations
-        arena: std.mem.Allocator,
-        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
-        io: std.Io,
-
-        const Self = @This();
-    };
-}
-
-/// Context for SocketClose handlers; `DataType` is the data passed during upgrade (`void` for none).
-pub fn SocketClose(comptime DataType: type) type {
-    return struct {
-        /// The WebSocket connection
-        socket: Socket,
-        /// Custom data passed from upgrade handler
-        data: DataType,
-        /// Global allocator
-        allocator: std.mem.Allocator,
-        /// Arena allocator for request-scoped allocations
-        arena: std.mem.Allocator,
-        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
-        io: std.Io,
-
-        const Self = @This();
-    };
-}
 
 /// `fetch` / `fetchThen` for any context with an `io` field and an `arena` (or `allocator`)
 /// that outlives the call.

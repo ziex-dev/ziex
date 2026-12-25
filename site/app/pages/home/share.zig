@@ -186,12 +186,10 @@ fn lowerEndsWith(s: []const u8, suffix: []const u8) bool {
 fn looksLikeRoute(code: []const u8, filename: []const u8) bool {
     if (lowerEql(basename(filename), "route.zig")) return true;
     if (hasWord(code, "zx.Route")) return true;
-    if (hasWord(code, "zx.SocketMessage") or hasWord(code, "zx.SocketOpen")) return true;
     const handler = for ([_][]const u8{ "GET", "POST", "PUT", "DELETE", "PATCH", "Socket", "SocketOpen" }) |m| {
         if (hasPubFn(code, m)) break true;
     } else false;
-    const ctx_type = std.mem.find(u8, code, "Route") != null or std.mem.find(u8, code, "SocketMessage") != null;
-    return handler and ctx_type;
+    return handler and std.mem.find(u8, code, "Route") != null;
 }
 
 fn needsAppMode(code: []const u8, filename: []const u8) bool {
@@ -743,7 +741,7 @@ fn detectUnsupported(a: Allocator, files: Files) !Unsupported {
         .caching = hasWord(code, "@caching") or dot_caching or hasWord(code, "zx.cache.") or
             containsAfter(code, "Page.Options", "caching") or containsAfter(code, "Layout.Options", "caching"),
         .websocket = hasPubFn(code, "Socket") or hasPubFn(code, "SocketOpen") or
-            hasWord(code, "zx.SocketMessage") or hasWord(code, "zx.SocketOpen") or
+            hasWord(code, "zx.Route.Socket") or
             hasWord(code, ".socket.upgrade") or hasWord(code, "zx.websocket"),
         .non_get = non_get.items,
     };

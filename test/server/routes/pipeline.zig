@@ -95,8 +95,8 @@ pub const data = struct {
         try route.socket.upgrade(value);
     }
 
-    pub fn Socket(ctx: zx.SocketMessage(Data)) !void {
-        try ctx.socket.send(.{ .binary = &ctx.data.bytes });
-        try ctx.socket.send(.{ .text = "done" });
+    pub fn Socket(socket: zx.Route.Socket, _: zx.Route.Socket.Message, value: Data) !void {
+        try socket.send(.{ .binary = &value.bytes });
+        try socket.send(.{ .text = "done" });
     }
 };

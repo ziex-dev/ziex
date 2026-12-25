@@ -140,7 +140,7 @@ pub const categories = [_]SidebarProps.Category{
                 .href = "/reference#websockets",
                 .items = &[_]SidebarProps.Link{
                     .{ .href = "/reference#websocket-lifecycle", .text = "Lifecycle" },
-                    .{ .href = "/reference#socket-context", .text = "SocketMessage(T)" },
+                    .{ .href = "/reference#socket-context", .text = "Route.Socket" },
                     .{ .href = "/reference#pub-sub", .text = "Pub/Sub" },
                 },
             },

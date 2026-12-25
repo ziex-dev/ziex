@@ -311,12 +311,12 @@ pub fn GET(route: zx.Route) !void {
     try route.socket.upgrade({});
 }
 
-pub fn Socket(ctx: zx.SocketMessage(void)) !void {
-    try ctx.socket.send(ctx.message);
+pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message) !void {
+    try socket.send(message);
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpen(void)) !void {
-    try ctx.socket.send(.{ .text = "Opened!" });
+pub fn SocketOpen(socket: zx.Route.Socket) !void {
+    try socket.send(.{ .text = "Opened!" });
 }
 
 // --- Client-side Rendering ---
@@ -818,11 +818,13 @@ pub fn RefInline__GET(route: zx.Route) !void {
 }
 
 // --- Reference Inline: socket ctx ---
-pub fn RefInline__Socket(ctx: zx.SocketMessage(void)) !void {
-    _ = ctx.socket; // WebSocket interface
-    _ = ctx.message; // Received message (.text or .binary)
-    _ = ctx.data; // Custom data from upgrade
-    _ = ctx.arena; // Message-scoped allocator
+const Member = struct { id: u32 };
+
+pub fn RefInline__Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message, member: Member) !void {
+    try socket.send(message); // Reply with .text or .binary
+    _ = socket.publish("chat", "hi"); // Message a topic
+    _ = member.id; // The value passed to upgrade
+    _ = socket.arena; // Message-scoped allocator
 }
 
 // --- Reference Inline: component caching basic ---
@@ -1214,17 +1216,15 @@ pub fn RenderTest(page: zx.Page) !zx.Component {
         .arena = allocator,
         .io = page.io,
     };
-    const socket_ctx = zx.SocketMessage(void){
-        .socket = .{},
-        .message = .{ .text = "Hello" },
-        .data = {},
+    const socket_ctx = zx.Route.Socket{
+        .conn = .{},
         .allocator = allocator,
         .arena = allocator,
         .io = page.io,
     };
 
     _ = try RefInline__GET(route_ctx);
-    _ = try RefInline__Socket(socket_ctx);
+    _ = try RefInline__Socket(socket_ctx, .{ .text = "Hello" }, .{ .id = 1 });
     _ = try POST(route_ctx);
     _ = try Api__GET(route_ctx);
     _ = try GET(route_ctx);

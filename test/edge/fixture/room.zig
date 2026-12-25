@@ -32,74 +32,74 @@ pub fn POST(route: zx.Route) !void {
     route.response.text(try route.arena.print("{d}", .{reached}));
 }
 
-pub fn SocketOpen(ctx: zx.SocketOpen(Data)) !void {
-    ctx.socket.subscribe("room");
-    try ctx.socket.send(.{ .text = "open" });
+pub fn SocketOpen(socket: zx.Route.Socket) !void {
+    socket.subscribe("room");
+    try socket.send(.{ .text = "open" });
 }
 
-pub fn Socket(ctx: zx.SocketMessage(Data)) !void {
-    const message = ctx.message.bytes();
-    const command = std.meta.stringToEnum(Command, message) orelse
-        return reply(ctx, "{t} {d} {x}", .{ ctx.message, message.len, std.hash.Crc32.hash(message) });
+pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message, data: Data) !void {
+    const text = message.bytes();
+    const command = std.meta.stringToEnum(Command, text) orelse
+        return reply(socket, "{t} {d} {x}", .{ message, text.len, std.hash.Crc32.hash(text) });
     switch (command) {
         .count => {
             count += 1;
-            try reply(ctx, "{d}", .{count});
+            try reply(socket, "{d}", .{count});
         },
-        .data => try reply(ctx, "{d} {s}", .{ ctx.data.ticket, &ctx.data.name }),
+        .data => try reply(socket, "{d} {s}", .{ data.ticket, &data.name }),
         .wait => {
-            const fill: u8 = @truncate(ctx.data.ticket);
+            const fill: u8 = @truncate(data.ticket);
             var stack: [512]u8 = @splat(fill);
             std.mem.doNotOptimizeAway(&stack);
-            try ctx.io.sleep(.fromMilliseconds(ctx.data.ticket), .awake);
+            try socket.io.sleep(.fromMilliseconds(data.ticket), .awake);
             std.mem.doNotOptimizeAway(&stack);
-            try reply(ctx, "waited {}", .{std.mem.allEqual(u8, &stack, fill)});
+            try reply(socket, "waited {}", .{std.mem.allEqual(u8, &stack, fill)});
         },
         .locked => {
-            try lock.lock(ctx.io);
-            defer lock.unlock(ctx.io);
+            try lock.lock(socket.io);
+            defer lock.unlock(socket.io);
             inside += 1;
             if (inside > 1) overlaps += 1;
-            try ctx.io.sleep(.fromMilliseconds(1), .awake);
+            try socket.io.sleep(.fromMilliseconds(1), .awake);
             inside -= 1;
-            try reply(ctx, "overlaps {d}", .{overlaps});
+            try reply(socket, "overlaps {d}", .{overlaps});
         },
-        .publish => _ = ctx.socket.publish("room", "published"),
-        .close => ctx.socket.close(),
+        .publish => _ = socket.publish("room", "published"),
+        .close => socket.close(),
         .trap => @trap(),
         .store => {
-            var db = try openObject(ctx);
+            var db = try openObject(socket);
             defer db.deinit();
-            const stored = try db.run("INSERT INTO entries (vip, name) VALUES (?1, ?2)", .{ true, zx.Db.Value{ .blob = &ctx.data.name } });
+            const stored = try db.run("INSERT INTO entries (vip, name) VALUES (?1, ?2)", .{ true, zx.Db.Value{ .blob = &data.name } });
             const Entry = struct { vip: i64, name: []const u8 };
-            const entry = (try db.row(ctx.arena, Entry, "SELECT vip, name FROM entries WHERE id = ?1", .{stored.last_insert_id})).?;
-            try reply(ctx, "{d} {d} {d} {s}", .{ stored.last_insert_id, stored.changes, entry.vip, entry.name });
+            const entry = (try db.row(socket.arena, Entry, "SELECT vip, name FROM entries WHERE id = ?1", .{stored.last_insert_id})).?;
+            try reply(socket, "{d} {d} {d} {s}", .{ stored.last_insert_id, stored.changes, entry.vip, entry.name });
         },
         .rollback => {
-            var db = try openObject(ctx);
+            var db = try openObject(socket);
             defer db.deinit();
-            var batch: zx.Db.Batch = .init(ctx.arena);
+            var batch: zx.Db.Batch = .init(socket.arena);
             defer batch.deinit();
             _ = try batch.run("INSERT INTO entries (vip) VALUES (0)", .empty);
             _ = try batch.run("INSERT INTO missing VALUES (0)", .empty);
             const outcome = if (batch.exec(db)) "stored" else |err| @errorName(err);
-            const left = (try db.get(ctx.arena, "SELECT count(*) AS n FROM entries", .empty)).?.int("n");
-            try reply(ctx, "{s} {d}", .{ outcome, left });
+            const left = (try db.get(socket.arena, "SELECT count(*) AS n FROM entries", .empty)).?.int("n");
+            try reply(socket, "{s} {d}", .{ outcome, left });
         },
     }
 }
 
-pub fn SocketClose(ctx: zx.SocketClose(Data)) void {
-    const left = ctx.arena.print("{d} left", .{ctx.data.ticket}) catch return;
-    _ = ctx.socket.publish("room", left);
+pub fn SocketClose(socket: zx.Route.Socket, data: Data) void {
+    const left = socket.arena.print("{d} left", .{data.ticket}) catch return;
+    _ = socket.publish("room", left);
 }
 
-fn openObject(ctx: zx.SocketMessage(Data)) !zx.Db {
-    const db = try zx.Db.open(ctx.arena, ctx.io, try .parse("binding://CHAT_ROOM"), .{});
+fn openObject(socket: zx.Route.Socket) !zx.Db {
+    const db = try zx.Db.open(socket.arena, socket.io, try .parse("binding://CHAT_ROOM"), .{});
     _ = try db.run("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, vip, name BLOB)", .empty);
     return db;
 }
 
-fn reply(ctx: zx.SocketMessage(Data), comptime fmt: []const u8, args: anytype) !void {
-    try ctx.socket.send(.{ .text = try ctx.arena.print(fmt, args) });
+fn reply(socket: zx.Route.Socket, comptime fmt: []const u8, args: anytype) !void {
+    try socket.send(.{ .text = try socket.arena.print(fmt, args) });
 }

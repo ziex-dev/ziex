@@ -10,27 +10,27 @@ pub fn GET(route: zx.Route) !void {
     try route.socket.upgrade({});
 }
 
-pub fn Socket(ctx: zx.SocketMessage(void)) !void {
-    handle(ctx) catch |err| sendError(ctx, err) catch {};
+pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message) !void {
+    handle(socket, message) catch |err| sendError(socket, err) catch {};
 }
 
-fn handle(ctx: zx.SocketMessage(void)) !void {
-    const req = std.json.parseFromSliceLeaky(Request, ctx.arena, ctx.message.bytes(), .{
+fn handle(socket: zx.Route.Socket, message: zx.Route.Socket.Message) !void {
+    const req = std.json.parseFromSliceLeaky(Request, socket.arena, message.bytes(), .{
         .ignore_unknown_fields = true,
         .allocate = .alloc_always,
     }) catch return error.InvalidRequest;
     const key = std.mem.trim(u8, req.api_key orelse "", " \t\r\n");
     const api_key = if (key.len > 0) key else null;
 
-    if (std.mem.eql(u8, req.mode, "image")) return handleImage(ctx, req.prompt orelse "", api_key);
-    try handleText(ctx, req.messages, api_key);
+    if (std.mem.eql(u8, req.mode, "image")) return handleImage(socket, req.prompt orelse "", api_key);
+    try handleText(socket, req.messages, api_key);
 }
 
-fn handleText(ctx: zx.SocketMessage(void), wire: []const zx.Ai.ui.Message, api_key: ?[]const u8) !void {
-    const messages = try zx.Ai.ui.messages(ctx.arena, wire);
+fn handleText(socket: zx.Route.Socket, wire: []const zx.Ai.ui.Message, api_key: ?[]const u8) !void {
+    const messages = try zx.Ai.ui.messages(socket.arena, wire);
     if (messages.len == 0) return error.InvalidRequest;
 
-    const stream = try zx.ai.gen.stream(ctx.allocator, .{
+    const stream = try zx.ai.gen.stream(socket.allocator, .{
         .model = "gpt-4o-mini",
         .system = "You are a helpful assistant in a short chat demo. Keep replies concise.",
         .messages = messages,
@@ -40,17 +40,17 @@ fn handleText(ctx: zx.SocketMessage(void), wire: []const zx.Ai.ui.Message, api_k
     defer stream.deinit();
 
     while (try stream.next()) |event| switch (event) {
-        .text => |delta| try ctx.socket.send(.{ .text = delta }),
+        .text => |delta| try socket.send(.{ .text = delta }),
         .image => {},
     };
-    try ctx.socket.send(.{ .text = "[DONE]" });
+    try socket.send(.{ .text = "[DONE]" });
 }
 
-fn handleImage(ctx: zx.SocketMessage(void), prompt_raw: []const u8, api_key: ?[]const u8) !void {
+fn handleImage(socket: zx.Route.Socket, prompt_raw: []const u8, api_key: ?[]const u8) !void {
     const prompt = std.mem.trim(u8, prompt_raw, " \t\r\n");
     if (prompt.len == 0) return error.InvalidRequest;
 
-    const stream = try zx.ai.gen.streamImage(ctx.allocator, .{
+    const stream = try zx.ai.gen.streamImage(socket.allocator, .{
         .model = "gpt-image-1-mini",
         .prompt = prompt,
         .size = "1024x1024",
@@ -64,20 +64,20 @@ fn handleImage(ctx: zx.SocketMessage(void), prompt_raw: []const u8, api_key: ?[]
     while (try stream.next()) |event| switch (event) {
         .text => {},
         .image => |img| {
-            const bytes = try img.decode(ctx.allocator);
-            defer ctx.allocator.free(bytes);
+            const bytes = try img.decode(socket.allocator);
+            defer socket.allocator.free(bytes);
             // Raw bytes in a binary frame rather than megabytes of base64 text.
-            try ctx.socket.send(.{ .text = "image-bin" });
-            try ctx.socket.send(.{ .binary = bytes });
+            try socket.send(.{ .text = "image-bin" });
+            try socket.send(.{ .binary = bytes });
             sent += 1;
         },
     };
     if (sent == 0) return error.InvalidResponse;
-    try ctx.socket.send(.{ .text = "[DONE]" });
+    try socket.send(.{ .text = "[DONE]" });
 }
 
-fn sendError(ctx: zx.SocketMessage(void), err: anyerror) !void {
-    try ctx.socket.send(.{ .text = try ctx.arena.print("error:{s}", .{@errorName(err)}) });
+fn sendError(socket: zx.Route.Socket, err: anyerror) !void {
+    try socket.send(.{ .text = try socket.arena.print("error:{s}", .{@errorName(err)}) });
 }
 
 const Request = struct {

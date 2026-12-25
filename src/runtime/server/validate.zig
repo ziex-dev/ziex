@@ -78,9 +78,9 @@ pub fn route(comptime path: []const u8, comptime M: type) void {
         }
     }
 
-    socket(path, M, "Socket", zx.SocketMessage, "zx.SocketMessage(void)", .void_or_error);
-    socket(path, M, "SocketOpen", zx.SocketOpen, "zx.SocketOpen(void)", .void_or_error);
-    socket(path, M, "SocketClose", zx.SocketClose, "zx.SocketClose(void)", .void);
+    socket(path, M, "Socket", "pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message, data: T) !void", .void_or_error);
+    socket(path, M, "SocketOpen", "pub fn SocketOpen(socket: zx.Route.Socket, data: T) !void", .void_or_error);
+    socket(path, M, "SocketClose", "pub fn SocketClose(socket: zx.Route.Socket, data: T) void", .void);
 }
 
 pub fn proxy(comptime path: []const u8, comptime M: type) void {
@@ -93,20 +93,24 @@ pub fn proxy(comptime path: []const u8, comptime M: type) void {
     }
 }
 
+// Handlers may leave out the trailing `data`, the value given to `upgrade`.
 fn socket(
     comptime path: []const u8,
     comptime M: type,
     comptime name: []const u8,
-    comptime Ctx: fn (type) type,
-    comptime ctx_name: []const u8,
+    comptime sig: []const u8,
     comptime ret: Return,
 ) void {
-    const sig = "pub fn " ++ name ++ "(ctx: " ++ ctx_name ++ ") " ++ (if (ret == .void) "void" else "!void");
     const f = optional(path, M, name, sig) orelse return;
-    params(path, M, name, sig, f, 1, 1);
-    const P = f.param_types[0] orelse fail(path, M, name, sig, "must not take a generic context");
-    const ok = @typeInfo(P) == .@"struct" and @hasField(P, "data") and P == Ctx(@FieldType(P, "data"));
-    if (!ok) fail(path, M, name, sig, "must take `" ++ ctx_name ++ "` (or `zx." ++ name ++ "Context(T)`) first, got `" ++ label(P) ++ "`");
+    const takes_message = std.mem.eql(u8, name, "Socket");
+    const min = if (takes_message) 2 else 1;
+    const n = f.param_types.len;
+    if (n < min or n > min + 1)
+        fail(path, M, name, sig, std.fmt.comptimePrint("must take {d}-{d} parameters (data is optional), got {d}", .{ min, min + 1, n }));
+    first(path, M, name, sig, f, zx.Route.Socket, "zx.Route.Socket");
+    if (takes_message and f.param_types[1] != zx.Route.Socket.Message)
+        fail(path, M, name, sig, "must take `zx.Route.Socket.Message` second");
+    if (n > min and f.param_types[min] == null) fail(path, M, name, sig, "must not take generic data");
     returns(path, M, name, sig, f, ret);
 }
 
@@ -192,6 +196,8 @@ fn label(comptime T: type) []const u8 {
     const known = .{
         .{ zx.Page, "zx.Page" },
         .{ zx.Route, "zx.Route" },
+        .{ zx.Route.Socket, "zx.Route.Socket" },
+        .{ zx.Route.Socket.Message, "zx.Route.Socket.Message" },
         .{ zx.Proxy, "zx.Proxy" },
         .{ Component, "zx.Component" },
     };
