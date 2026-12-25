@@ -56,12 +56,12 @@ export interface Database {
 /**
  * A query error's message and SQL byte offset (-1 if unknown). Drivers may set a numeric
  * `offset` on the error; otherwise D1's `D1_ERROR: <message> at offset <n>: SQLITE_<code>`
- * shape is unwrapped.
+ * shape is unwrapped, which Durable Objects use without the prefix.
  */
 export function queryError(e: unknown): { message: string; offset: number } {
     const raw = e instanceof Error ? e.message : String(e);
     const own = (e as { offset?: unknown } | null)?.offset;
-    const d1 = /^D1_\w+: (.*?)(?: at offset (\d+))?(?:: SQLITE_\w+)?$/s.exec(raw);
+    const d1 = /^(?:D1_\w+: )?(.*?)(?: at offset (\d+))?(?:: SQLITE_\w+)?$/s.exec(raw);
     const message = d1 ? d1[1]! : raw;
     if (typeof own === "number") return { message, offset: own };
     return { message, offset: d1?.[2] ? Number(d1[2]) : -1 };
@@ -90,7 +90,7 @@ export function createDbHandlers(
     let nextSession = 0;
 
     function binding(ns: string): Database | null {
-        return sessions.get(ns) ?? bindings[ns] ?? bindings["default"] ?? null;
+        return sessions.get(ns) ?? bindings[ns] ?? null;
     }
 
     function tablePayload(records: Record<string, unknown>[]): Uint8Array | null {

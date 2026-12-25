@@ -122,3 +122,30 @@ test("a rebuilt object has its sockets, their data and topics, but new variables
     assert.equal(await a.ask("data"), "9 twelve bytes");
     assert.equal(await a.ask("count"), "1");
 });
+
+test("each room has its own database, which outlives the instance", { skip }, async () => {
+    const app = deploy();
+    const [a, b] = [await app.connect("/room/1"), await app.connect("/room/2")];
+    assert.equal(await a.ask("store"), "1 1 1 twelve bytes");
+    assert.equal(await a.ask("store"), "2 1 1 twelve bytes");
+    assert.equal(await b.ask("store"), "1 1 1 twelve bytes");
+    app.evict("/room/1");
+    assert.equal(await a.ask("store"), "3 1 1 twelve bytes");
+});
+
+test("a failed batch stores nothing", { skip }, async () => {
+    const app = deploy();
+    const a = await app.connect("/room/1");
+    assert.equal(await a.ask("store"), "1 1 1 twelve bytes");
+    assert.equal(await a.ask("rollback"), "QueryFailed 1");
+});
+
+test("databases open by their binding or given name, and others fail", { skip }, async () => {
+    const open = async (db: string | Record<string, string>, name: string) =>
+        (await deploy({ db }).fetch(`/room/1?open=binding://${name}`)).text();
+    assert.equal(await open("DB", "DB"), "opened");
+    assert.equal(await open({ default: "DB", reports: "REPORTS" }, "reports"), "opened");
+    assert.equal(await open({ default: "DB", reports: "REPORTS" }, "REPORTS"), "opened");
+    assert.equal(await open("DB", "REPORTS"), "OpenFailed");
+    assert.equal(await open("DB", "CHAT_ROOM"), "OpenFailed", "a request runs outside the object");
+});

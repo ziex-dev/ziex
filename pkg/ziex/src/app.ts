@@ -115,6 +115,8 @@ export type ZiexOptions<Env = Record<string, unknown>> = {
      *
      * - `"DB"` maps `env.DB` to the `"default"` database binding.
      * - `{ default: "DB", analytics: "ANALYTICS_DB" }` maps multiple bindings.
+     *
+     * Each also opens by its env key: `binding://ANALYTICS_DB`.
      */
     db?: DBKey<Env> | Record<string, DBKey<Env>>;
     /**
@@ -262,14 +264,11 @@ export class Ziex<Env = Record<string, unknown>> {
     private resolveDB(env: Env): Record<string, Database> | undefined {
         const { db } = this.options;
         if (db === undefined) return undefined;
-        if (typeof db === "object" && db !== null) {
-            const result: Record<string, Database> = {};
-            for (const [name, key] of Object.entries(db)) {
-                result[name] = env[key as keyof Env] as unknown as Database;
-            }
-            return result;
-        }
-        return { default: env[db as keyof Env] as unknown as Database };
+        const names = (typeof db === "object" && db !== null ? db : { default: db }) as Record<string, keyof Env & string>;
+        const result: Record<string, Database> = {};
+        for (const key of Object.values(names)) result[key] = env[key] as unknown as Database;
+        for (const [name, key] of Object.entries(names)) result[name] = env[key] as unknown as Database;
+        return result;
     }
 
     private resolveEmail(env: Env): Record<string, EmailBinding> | undefined {

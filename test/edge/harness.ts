@@ -1,9 +1,11 @@
 // Runs test/edge/fixture's sockets in node: the real wasm and Cloudflare adapter, with
 // just enough of a Durable Object and its sockets around them.
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { Ziex } from "../../pkg/ziex/src/index.ts";
 import { stateful } from "../../pkg/ziex/src/platforms/cloudflare/index.ts";
+import type { ObjectStorage } from "../../pkg/ziex/src/platforms/cloudflare/storage.ts";
 
 export const skip = "Suspending" in WebAssembly ? false : "needs JSPI (node 26)";
 
@@ -76,12 +78,39 @@ class ServerSocket {
 };
 (globalThis as any).WebSocketRequestResponsePair = class {};
 
-export function deploy() {
-    const app = new Ziex<any>({ module: wasm });
-    const Room = stateful(app, { binding: "ROOM" });
+function objectStorage(): ObjectStorage {
+    const db = new DatabaseSync(":memory:");
+    return {
+        sql: {
+            exec(query, ...bindings) {
+                const statement = db.prepare(query);
+                const columnNames = statement.columns().map((column) => column.name);
+                const rows = statement.all(...bindings as any[]) as Record<string, unknown>[];
+                return { columnNames, toArray: () => rows, raw: () => rows.map((row) => Object.values(row)) };
+            },
+        },
+        transactionSync(run) {
+            db.exec("BEGIN");
+            try {
+                const result = run();
+                db.exec("COMMIT");
+                return result;
+            } catch (e) {
+                db.exec("ROLLBACK");
+                throw e;
+            }
+        },
+    };
+}
+
+export function deploy(options: { db?: string | Record<string, string> } = {}) {
+    const app = new Ziex<any>({ module: wasm, ...options });
+    const Room = stateful(app, { binding: "CHAT_ROOM" });
     const objects = new Map<string, { current: InstanceType<typeof Room>; state: any }>();
     const env: any = {
-        ROOM: {
+        DB: {},
+        REPORTS: {},
+        CHAT_ROOM: {
             idFromName: (name: string) => name,
             get: (name: string) => {
                 let object = objects.get(name);
@@ -89,6 +118,7 @@ export function deploy() {
                     const sockets: ServerSocket[] = [];
                     const state = {
                         sockets,
+                        storage: objectStorage(),
                         getWebSockets: () => sockets.filter((s) => s.client.closed === null),
                         setWebSocketAutoResponse() {},
                         waitUntil() {},

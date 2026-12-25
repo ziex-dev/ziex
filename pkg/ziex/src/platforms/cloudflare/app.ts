@@ -16,6 +16,7 @@ export type StatefulOptions<Env> = {
  *
  * Each path has its own object, whose sockets share one wasm instance and its Zig variables.
  * Those are a cache: they start over when the object hibernates, is evicted or is redeployed.
+ * What must last goes in the object's own SQLite, which its sockets open as `binding://<binding>`.
  *
  * Reuses the app's module/kv/db/imports and registers the env binding for upgrade forwarding.
  *
@@ -37,6 +38,7 @@ export function stateful<Env>(app: Ziex<Env>, options: StatefulOptions<Env>) {
         email: (env) => host.email(env as Env),
         bucket: (env) => host.bucket(env as Env),
         imports: host.imports,
+        binding: options.binding as string,
         hibernate: options.hibernate,
         sticky: (env) => (env as Env)[options.binding] as unknown as StickyNamespace | undefined,
     });

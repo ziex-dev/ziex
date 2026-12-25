@@ -8,6 +8,7 @@ import type { KVNamespace } from "../../runtime/kv";
 import type { Database } from "../../runtime/db";
 import type { EmailBinding } from "../../runtime/email";
 import type { BucketBinding } from "../../runtime/bucket";
+import { objectDatabase, type ObjectStorage } from "./storage";
 
 export type SocketOptions = {
     /**
@@ -18,6 +19,8 @@ export type SocketOptions = {
 };
 
 export type StatefulFetchOptions = SocketOptions & {
+    /** The class's own binding, which names its SQLite for `binding://`. */
+    binding?: string;
     kv?: (env: any) => Record<string, KVNamespace>;
     db?: (env: any) => Record<string, Database>;
     email?: (env: any) => Record<string, EmailBinding> | undefined;
@@ -25,7 +28,7 @@ export type StatefulFetchOptions = SocketOptions & {
     imports?: ImportsFactory;
     sticky?: (env: any) => StickyStubs | undefined;
     /** Replaced by tests. */
-    boot?: (request: Request, env: any, ws: Partial<WsState>) => Promise<Guest>;
+    boot?: (request: Request, env: any, ws: Partial<WsState>, storage: ObjectStorage) => Promise<Guest>;
 };
 
 /** `SocketEvent` in `src/runtime/core/App/Server/Wasm.zig`. */
@@ -97,7 +100,7 @@ export function broadcastFrom(
 /** @internal Prefer {@link stateful}. */
 export function createStatefulFetch(module: WebAssembly.Module, options: StatefulFetchOptions = {}) {
     const hibernate = options.hibernate ?? true;
-    const boot = options.boot ?? ((request, env, ws) => bootGuest(module, options, request, env, ws));
+    const boot = options.boot ?? ((request, env, ws, storage) => bootGuest(module, options, request, env, ws, storage));
 
     return class StatefulFetch {
         readonly state: any;
@@ -263,7 +266,7 @@ export function createStatefulFetch(module: WebAssembly.Module, options: Statefu
         }
 
         start(request?: Request): Promise<Guest> {
-            return this.guest ??= boot(request ?? new Request(`https://ziex.internal${this.path}`), this.env, this.calls());
+            return this.guest ??= boot(request ?? new Request(`https://ziex.internal${this.path}`), this.env, this.calls(), this.state.storage);
         }
 
         /** A trapped instance can't be trusted, so the next event starts another. */
@@ -314,13 +317,14 @@ async function bootGuest(
     request: Request,
     env: any,
     ws: Partial<WsState>,
+    storage: ObjectStorage,
 ): Promise<Guest> {
     const inst = await createReusable({
         module,
         request,
         env,
         kv: options.kv?.(env) ?? defaultKV(),
-        db: options.db?.(env) ?? {},
+        db: { ...options.db?.(env), ...(options.binding && { [options.binding]: objectDatabase(storage) }) },
         email: options.email?.(env),
         bucket: options.bucket?.(env),
         imports: options.imports,

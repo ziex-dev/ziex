@@ -610,7 +610,7 @@ Set `DATABASE_URL`. Its scheme picks the backend:
 | SQLite in memory | `sqlite::memory:` |
 | Postgres | `postgres://user:pass@host:5432/app` |
 | MySQL | `mysql://user:pass@host:3306/app` |
-| Edge (wasm host) | `binding://name`, e.g. D1 on Cloudflare |
+| Edge (wasm host) | `binding://name`, e.g. `binding://DB` for a D1 binding on Cloudflare |
 
 No URL? You get SQLite at `data/db/default.db`, or `binding://default` on wasm.
 
@@ -640,7 +640,7 @@ Set `.mode` to `.deferred` (default), `.immediate` or `.exclusive`.
 
 - Add `?mode=ro` to a SQLite URL for read-only.
 - Postgres and MySQL connect at startup; SQLite and edge bindings open on first query.
-- Need a second database? `zx.Db.open(allocator, io, try .parse(url), .{})`.
+- Need a second database? `zx.Db.open(allocator, io, try .parse(url), .{})`. A `binding://name` the host doesn't have fails with `error.OpenFailed`.
 
 **Postgres**
 

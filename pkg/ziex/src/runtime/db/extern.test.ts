@@ -7,6 +7,7 @@ describe("queryError", () => {
         assert.deepEqual(queryError(new Error("D1_ERROR: no such column: age at offset 7: SQLITE_ERROR")), { message: "no such column: age", offset: 7 });
         assert.deepEqual(queryError(new Error('D1_ERROR: near "SELEC": syntax error at offset 0: SQLITE_ERROR')), { message: 'near "SELEC": syntax error', offset: 0 });
         assert.deepEqual(queryError(new Error("D1_ERROR: no such table: nope: SQLITE_ERROR")), { message: "no such table: nope", offset: -1 });
+        assert.deepEqual(queryError(new Error("no such table: nope: SQLITE_ERROR")), { message: "no such table: nope", offset: -1 });
     });
 
     test("keeps other errors and a driver-provided offset", () => {
