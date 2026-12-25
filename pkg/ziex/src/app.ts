@@ -249,7 +249,7 @@ export class Ziex<Env = Record<string, unknown>> {
 
     /** Opened as `binding://<env key>`; `env.DATABASE_URL` picks the one behind `zx.db`. */
     private resolveDB(env: Env): Record<string, Database> {
-        return Object.fromEntries(Object.entries(env ?? {}).filter(([, value]) => isDatabase(value)));
+        return Object.fromEntries(Object.entries(env ?? {}).filter((entry): entry is [string, Database] => isDatabase(entry[1])));
     }
 
     private resolveEmail(env: Env): Record<string, EmailBinding> | undefined {

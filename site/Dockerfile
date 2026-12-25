@@ -26,6 +26,7 @@ COPY site/build.zig site/build.zig.zon ./site/
 RUN cd site && zig build --fetch=needed
 
 # App
+COPY site/build ./site/build
 COPY site/app ./site/app
 COPY site/component ./site/component
 COPY pkg/ui ./pkg/ui

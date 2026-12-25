@@ -24,6 +24,29 @@ pub fn tokens(gpa: std.mem.Allocator, source: []const u8, sql: Tokenizer) ![]Tok
     return gpa.dupe(Token, list.items);
 }
 
+// The SQL texts in `source`, as `Tokenizer` gets them.
+pub fn texts(arena: std.mem.Allocator, source: []const u8) ![]const []const u8 {
+    const tree = try lang.Parse.parse(arena, try arena.dupeSentinel(u8, source, 0), .zx);
+    var strings: std.ArrayList([]const lang.Parse.Span) = .empty;
+    for (tree.codes) |code| try sqlStrings(arena, &tree, code, &strings);
+    const out = try arena.alloc([]const u8, strings.items.len);
+    for (strings.items, out) |lines, *text| {
+        var joined: std.ArrayList(u8) = .empty;
+        for (lines) |line| {
+            const content = contentOf(source, line);
+            try joined.appendSlice(arena, source[content.start..content.end]);
+            try joined.append(arena, '\n');
+        }
+        text.* = joined.items;
+    }
+    return out;
+}
+
+// A string literal without its quotes, or a multiline one's line without the `\\`.
+fn contentOf(source: []const u8, line: lang.Parse.Span) lang.Parse.Span {
+    return if (source[line.start] == '"') .{ .start = line.start + 1, .end = line.end - 1 } else .{ .start = line.start + 2, .end = line.end };
+}
+
 fn lessThan(_: void, a: Token, b: Token) bool {
     return a.start < b.start;
 }
@@ -89,11 +112,9 @@ fn addSql(arena: std.mem.Allocator, source: []const u8, lines: []const lang.Pars
     const contents = try arena.alloc(lang.Parse.Span, lines.len);
     for (lines, starts, contents) |line, *start, *content| {
         const is_quoted = source[line.start] == '"';
-        const prefix: u32 = if (is_quoted) 1 else 2;
-        const suffix: u32 = if (is_quoted) 1 else 0;
-        content.* = .{ .start = line.start + prefix, .end = line.end - suffix };
+        content.* = contentOf(source, line);
         try out.append(arena, .{ .start = line.start, .end = content.start, .kind = if (is_quoted) .string else .delimiter });
-        if (suffix > 0) try out.append(arena, .{ .start = content.end, .end = line.end, .kind = .string });
+        if (is_quoted) try out.append(arena, .{ .start = content.end, .end = line.end, .kind = .string });
         start.* = text.items.len;
         try text.appendSlice(arena, source[content.start..content.end]);
         try text.append(arena, '\n');

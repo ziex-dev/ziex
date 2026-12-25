@@ -1,11 +1,11 @@
-// Tree-sitter SQL tokens, for the studio's editor and the docs' code blocks.
+// Tree-sitter SQL tokens, for the studio's editor and build/docs_sql.zig.
 const std = @import("std");
 const ts = @import("tree_sitter");
 const ts_sql = @import("tree_sitter_sql");
-const DbStudio = @import("../DbStudio.zig");
+const Token = @import("token.zig").Token;
 
 pub const Parser = ts.Parser;
-const Kind = DbStudio.Kind;
+const Kind = @import("token.zig").Kind;
 
 pub fn createParser() !*Parser {
     const parser = Parser.create();
@@ -14,17 +14,17 @@ pub fn createParser() !*Parser {
     return parser;
 }
 
-pub fn tokens(gpa: std.mem.Allocator, src: []const u8) ![]const DbStudio.Token {
+pub fn tokens(gpa: std.mem.Allocator, src: []const u8) ![]const Token {
     const parser = try createParser();
     defer parser.destroy();
     return parse(parser, gpa, src);
 }
 
-pub fn parse(parser: *Parser, gpa: std.mem.Allocator, src: []const u8) ![]const DbStudio.Token {
+pub fn parse(parser: *Parser, gpa: std.mem.Allocator, src: []const u8) ![]const Token {
     const tree = parser.parseString(src, null) orelse return error.ParseFailed;
     defer tree.destroy();
 
-    var list: std.ArrayList(DbStudio.Token) = .empty;
+    var list: std.ArrayList(Token) = .empty;
     var cursor = tree.walk();
     defer cursor.destroy();
 

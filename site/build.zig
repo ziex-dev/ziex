@@ -208,7 +208,9 @@ pub fn build(b: *std.Build) !void {
     }));
     zx.addImport("geist_fonts", addGeistFontsModule(b));
     zx.addImport("branding", addBrandingModule(b));
-    zx.addImport("lang", b.createModule(.{ .root_source_file = ziex_dep.path("src/lang.zig") }));
+    const lang = b.createModule(.{ .root_source_file = ziex_dep.path("src/lang.zig") });
+    zx.addImport("lang", lang);
+    zx.addImport("docs_sql", addDocsSql(b, lang));
     zx.addImport("docs_index", addDocsIndex(b, ziex_dep.path("src"), id));
     // Asset names the playground worker fetches (see app/pages/playground/worker.zig).
     zx.addImport("playground_assets", b.createModule(.{
@@ -245,12 +247,8 @@ pub fn build(b: *std.Build) !void {
         worker.addImport("tree_sitter", ts_mod);
         worker.addImport("tree_sitter_sql", sql_mod);
     }
-    if (target.result.os.tag != .freestanding) {
-        // SQL in the docs' code blocks.
-        server.addImport("tree_sitter", b.dependency("tree_sitter", .{ .target = target, .optimize = optimize }).module("tree_sitter"));
-        server.addImport("tree_sitter_sql", addTreeSitterSqlModule(b, target, optimize));
+    if (target.result.os.tag != .freestanding)
         server.addImport("lunasvg", b.dependency("lunasvg", .{ .optimize = optimize, .target = target }).module("lunasvg"));
-    }
     if (!target.result.cpu.arch.isWasm() and server_backend == .dusty) {
         const dusty_dep = b.dependency("server_dusty", .{ .target = target, .optimize = optimize, .zio = true });
         const dusty_mod = dusty_dep.module("server_dusty");
@@ -512,6 +510,44 @@ fn addDocsIndex(b: *std.Build, src: std.Build.LazyPath, id: []const u8) *std.Bui
     }) |path| run.addPrefixedFileArg("--code=", b.path(b.fmt("app/pages/{s}", .{path})));
     run.addArg(b.fmt("--id={s}", .{id}));
     return b.createModule(.{ .root_source_file = out });
+}
+
+// The SQL in the docs' snippets, tokenized ahead for reference/highlight.zig.
+fn addDocsSql(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
+    const host = b.graph.host;
+    const run = b.addRunArtifact(b.addExecutable(.{
+        .name = "docs_sql",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("build/docs_sql.zig"),
+            .target = host,
+            .imports = &.{
+                .{ .name = "lang", .module = lang },
+                .{ .name = "sql_strings", .module = b.createModule(.{
+                    .root_source_file = b.path("app/pages/reference/sql_strings.zig"),
+                    .imports = &.{.{ .name = "lang", .module = lang }},
+                }) },
+                .{ .name = "sql", .module = b.createModule(.{
+                    .root_source_file = b.path("app/pages/examples/DbStudio/sql.zig"),
+                    .imports = &.{
+                        .{ .name = "tree_sitter", .module = b.dependency("tree_sitter", .{ .target = host }).module("tree_sitter") },
+                        .{ .name = "tree_sitter_sql", .module = addTreeSitterSqlModule(b, host, .debug) },
+                    },
+                }) },
+            },
+        }),
+    }));
+    run.setName("tokenize docs sql");
+    const out = run.addOutputFileArg2("docs_sql.zig", .{});
+    for ([_][]const u8{
+        "reference/api_examples.zx",
+        "examples/feature_examples.zx",
+        "examples/crud/page.zx",
+        "examples/db/page.zx",
+        "examples/db/query.zig",
+        "examples/telemetry/page.zx",
+        "examples/worker/worker.zig",
+    }) |path| run.addFileArg(b.path(b.fmt("app/pages/{s}", .{path})));
+    return b.createModule(.{ .root_source_file = out, .imports = &.{.{ .name = "lang", .module = lang }} });
 }
 
 fn addTreeSitterSqlModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) *std.Build.Module {

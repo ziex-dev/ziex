@@ -133,13 +133,8 @@ pub const Table = struct {
     }
 };
 
-pub const Kind = enum { plain, keyword, string, number, comment, operator, param, table, column, function, alias };
-
-pub const Token = struct {
-    start: u32,
-    end: u32,
-    kind: Kind,
-};
+pub const Kind = @import("DbStudio/token.zig").Kind;
+pub const Token = @import("DbStudio/token.zig").Token;
 
 pub const Suggestion = struct {
     label: []const u8,
