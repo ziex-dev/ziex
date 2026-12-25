@@ -312,9 +312,9 @@ fn wsRead(_: ?*anyopaque) ?websocket.Message {
     return null;
 }
 
-fn wsClose(_: ?*anyopaque) void {
+fn wsClose(_: ?*anyopaque, code: u16) void {
     if (comptime !zx.platform.isWasm()) return;
-    wasm_ext.ws.close(wasm_ext.ws.current, 1000, "");
+    wasm_ext.ws.close(wasm_ext.ws.current, code, "");
 }
 
 fn wsSubscribe(_: ?*anyopaque, topic: []const u8) void {

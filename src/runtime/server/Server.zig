@@ -236,7 +236,7 @@ pub const App = struct {
         allocator: std.mem.Allocator,
         arena: std.mem.Allocator,
         io: std.Io,
-    ) anyerror!void;
+    ) void;
 
     /// Socket open handler function type (optional)
     /// Called once when the WebSocket connection is established
@@ -246,7 +246,7 @@ pub const App = struct {
         allocator: std.mem.Allocator,
         arena: std.mem.Allocator,
         io: std.Io,
-    ) anyerror!void;
+    ) void;
 
     /// Socket close handler function type (optional)
     /// Called once when the WebSocket connection is closed
@@ -376,16 +376,21 @@ pub const App = struct {
 
     fn wrapSocket(comptime func: anytype) SocketHandler {
         return struct {
-            fn wrapper(conn: zx.websocket.Socket, message: zx.websocket.Message, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) anyerror!void {
-                return callSocket(func, conn, .{message}, upgrade_data, allocator, io);
+            fn wrapper(conn: zx.websocket.Socket, message: zx.websocket.Message, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) void {
+                callSocket(func, conn, .{message}, upgrade_data, allocator, io) catch |err|
+                    std.log.err("Socket handler error: {t}", .{err});
             }
         }.wrapper;
     }
 
     fn wrapSocketOpen(comptime func: anytype) SocketOpenHandler {
         return struct {
-            fn wrapper(conn: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) anyerror!void {
-                return callSocket(func, conn, .{}, upgrade_data, allocator, io);
+            fn wrapper(conn: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) void {
+                callSocket(func, conn, .{}, upgrade_data, allocator, io) catch |err| {
+                    std.log.err("SocketOpen handler error: {t}", .{err});
+                    // Internal error: the socket may be half set up.
+                    conn.transport.wsClose(1011);
+                };
             }
         }.wrapper;
     }
@@ -393,7 +398,8 @@ pub const App = struct {
     fn wrapSocketClose(comptime func: anytype) SocketCloseHandler {
         return struct {
             fn wrapper(conn: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, io: std.Io) void {
-                callSocket(func, conn, .{}, upgrade_data, allocator, io);
+                callSocket(func, conn, .{}, upgrade_data, allocator, io) catch |err|
+                    std.log.err("SocketClose handler error: {t}", .{err});
             }
         }.wrapper;
     }
@@ -406,7 +412,7 @@ pub const App = struct {
         upgrade_data: ?[]const u8,
         allocator: std.mem.Allocator,
         io: std.Io,
-    ) @typeInfo(@TypeOf(func)).@"fn".return_type.? {
+    ) anyerror!void {
         var arena_instance = std.heap.ArenaAllocator.init(allocator);
         defer arena_instance.deinit();
 

@@ -255,6 +255,7 @@ pub const WebsocketHandler = struct {
     io: std.Io,
     upgrade_data: ?[]const u8,
     subscriber: PubSub.Subscriber,
+    opening: bool = false,
 
     const Context = struct {
         handlers: Pipeline.RouteHandlers,
@@ -276,11 +277,11 @@ pub const WebsocketHandler = struct {
 
     pub fn afterInit(self: *WebsocketHandler) !void {
         const onOpen = self.handlers.socket_open orelse return;
+        self.opening = true;
+        defer self.opening = false;
         var arena: std.heap.ArenaAllocator = .init(self.allocator);
         defer arena.deinit();
-        onOpen(self.socket(), self.upgrade_data, self.allocator, arena.allocator(), self.io) catch |err| {
-            log.err("SocketOpen handler error: {t}", .{err});
-        };
+        onOpen(self.socket(), self.upgrade_data, self.allocator, arena.allocator(), self.io);
     }
 
     pub fn clientMessage(self: *WebsocketHandler, _: Allocator, data: []const u8, message_type: httpz.websocket.MessageTextType) !void {
@@ -292,9 +293,7 @@ pub const WebsocketHandler = struct {
         const onMessage = self.handlers.socket orelse return;
         var arena: std.heap.ArenaAllocator = .init(self.allocator);
         defer arena.deinit();
-        onMessage(self.socket(), message, self.upgrade_data, self.allocator, arena.allocator(), self.io) catch |err| {
-            log.err("Socket handler error: {t}", .{err});
-        };
+        onMessage(self.socket(), message, self.upgrade_data, self.allocator, arena.allocator(), self.io);
     }
 
     // Called however the connection ends.
@@ -328,8 +327,12 @@ pub const WebsocketHandler = struct {
         try wsWrite(of(userdata).conn, if (message == .binary) .binary else .text, message.bytes());
     }
 
-    fn wsClose(userdata: ?*anyopaque) void {
-        of(userdata).conn.close(.{ .code = 1000, .reason = "closed" }) catch {};
+    fn wsClose(userdata: ?*anyopaque, code: u16) void {
+        const self = of(userdata);
+        // httpz still sets up the file descriptor after `afterInit`, so don't close it there:
+        // the peer's answer to the close frame does.
+        if (self.opening) return self.conn.writeFrame(.close, &std.mem.toBytes(std.mem.nativeToBig(u16, code))) catch {};
+        self.conn.close(.{ .code = code, .reason = "closed" }) catch {};
     }
 
     fn wsSubscribe(userdata: ?*anyopaque, topic: []const u8) void {

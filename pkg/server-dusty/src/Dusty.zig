@@ -261,7 +261,7 @@ pub fn Backend(comptime H: type) type {
                 if (handlers.socket_open) |open_fn| {
                     var open_arena: std.heap.ArenaAllocator = .init(ctx.server.allocator);
                     defer open_arena.deinit();
-                    open_fn(sock, upgrade_data, ctx.server.allocator, open_arena.allocator(), ctx.server.io) catch {};
+                    open_fn(sock, upgrade_data, ctx.server.allocator, open_arena.allocator(), ctx.server.io);
                 }
 
                 while (true) {
@@ -274,7 +274,7 @@ pub fn Backend(comptime H: type) type {
                             if (handlers.socket) |socket_fn| {
                                 var msg_arena: std.heap.ArenaAllocator = .init(ctx.server.allocator);
                                 defer msg_arena.deinit();
-                                socket_fn(sock, message, upgrade_data, ctx.server.allocator, msg_arena.allocator(), ctx.server.io) catch {};
+                                socket_fn(sock, message, upgrade_data, ctx.server.allocator, msg_arena.allocator(), ctx.server.io);
                             }
                         },
                         else => {},
@@ -332,8 +332,8 @@ const Ws = struct {
         }
     }
 
-    fn close(userdata: ?*anyopaque) void {
-        of(userdata).ws.close(.normal, "closed") catch {};
+    fn close(userdata: ?*anyopaque, code: u16) void {
+        of(userdata).ws.close(@fromBackingInt(code), "closed") catch {};
     }
 
     fn subscribe(userdata: ?*anyopaque, topic: []const u8) void {

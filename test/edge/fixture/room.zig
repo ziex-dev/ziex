@@ -4,6 +4,9 @@ const zx = @import("zx");
 const Data = struct { ticket: u32, name: [12]u8 };
 const Command = enum { count, data, wait, locked, publish, close, trap, store, rollback };
 
+// `SocketOpen` fails for this ticket.
+const refused = 13;
+
 var count: u32 = 0;
 var lock: std.Io.Mutex = .init;
 var inside: u32 = 0;
@@ -32,7 +35,8 @@ pub fn POST(route: zx.Route) !void {
     route.response.text(try route.arena.print("{d}", .{reached}));
 }
 
-pub fn SocketOpen(socket: zx.Route.Socket) !void {
+pub fn SocketOpen(socket: zx.Route.Socket, data: Data) !void {
+    if (data.ticket == refused) return error.Refused;
     socket.subscribe("room");
     try socket.send(.{ .text = "open" });
 }

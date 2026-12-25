@@ -646,6 +646,8 @@ Ziex has first-class support for WebSockets. You can upgrade an API request to a
 - `SocketOpen`: Called when the connection is established.
 - `SocketClose`: Called when the connection ends, including when it fails.
 
+An error returned from a handler is logged. If it came from `Socket`, the connection stays open; if it came from `SocketOpen`, it is closed with code 1011.
+
 #### Route.Socket {#socket-context}
 
 Every socket handler takes a `zx.Route.Socket` first. `Socket` takes the `zx.Route.Socket.Message` second. The value passed to `route.socket.upgrade` comes last, typed as you passed it; leave it out if you don't need it:

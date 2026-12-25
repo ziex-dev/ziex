@@ -44,7 +44,7 @@ pub const VTable = struct {
     wsUpgrade: *const fn (userdata: ?*anyopaque, data: ?[]const u8) anyerror!void,
     wsSend: *const fn (userdata: ?*anyopaque, message: WebSocketMessage) anyerror!void,
     wsRead: *const fn (userdata: ?*anyopaque) ?WebSocketMessage,
-    wsClose: *const fn (userdata: ?*anyopaque) void,
+    wsClose: *const fn (userdata: ?*anyopaque, code: u16) void,
     wsSubscribe: *const fn (userdata: ?*anyopaque, topic: []const u8) void,
     wsUnsubscribe: *const fn (userdata: ?*anyopaque, topic: []const u8) void,
     wsPublish: *const fn (userdata: ?*anyopaque, topic: []const u8, message: []const u8) usize,
@@ -123,8 +123,8 @@ pub fn wsSend(self: Transport, message: WebSocketMessage) anyerror!void {
 pub fn wsRead(self: Transport) ?WebSocketMessage {
     return self.vtable.wsRead(self.userdata);
 }
-pub fn wsClose(self: Transport) void {
-    self.vtable.wsClose(self.userdata);
+pub fn wsClose(self: Transport, code: u16) void {
+    self.vtable.wsClose(self.userdata, code);
 }
 pub fn wsSubscribe(self: Transport, topic: []const u8) void {
     self.vtable.wsSubscribe(self.userdata, topic);
@@ -177,7 +177,7 @@ fn failWsSend(_: ?*anyopaque, _: WebSocketMessage) anyerror!void {
 fn failWsRead(_: ?*anyopaque) ?WebSocketMessage {
     return null;
 }
-fn failWsClose(_: ?*anyopaque) void {}
+fn failWsClose(_: ?*anyopaque, _: u16) void {}
 fn failWsSubscribe(_: ?*anyopaque, _: []const u8) void {}
 fn failWsPublish(_: ?*anyopaque, _: []const u8, _: []const u8) usize {
     return 0;

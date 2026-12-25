@@ -61,7 +61,7 @@ pub fn read(socket: Socket) ?Message {
 
 pub fn close(socket: Socket) void {
     if (!socket.attached) return;
-    socket.transport.wsClose();
+    socket.transport.wsClose(1000);
 }
 
 pub fn isUpgraded(socket: Socket) bool {

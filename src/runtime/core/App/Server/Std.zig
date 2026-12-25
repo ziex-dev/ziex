@@ -526,7 +526,7 @@ pub fn Backend(comptime H: type) type {
                         backend.allocator,
                         req.arena,
                         backend.io,
-                    ) catch {};
+                    );
                 }
             }
 
@@ -1180,7 +1180,7 @@ const WebSocket = struct {
             self.gpa,
             arena.allocator(),
             self.io,
-        ) catch {};
+        );
     }
 
     fn write(self: *WebSocket, data: []const u8, opcode: std.http.Server.WebSocket.Opcode) !void {
@@ -1200,8 +1200,8 @@ const WebSocket = struct {
         }
     }
 
-    fn close(ptr: ?*anyopaque) void {
-        of(ptr).write("", .connection_close) catch {};
+    fn close(ptr: ?*anyopaque, code: u16) void {
+        of(ptr).write(&std.mem.toBytes(std.mem.nativeToBig(u16, code)), .connection_close) catch {};
     }
 
     fn subscribe(ptr: ?*anyopaque, topic: []const u8) void {

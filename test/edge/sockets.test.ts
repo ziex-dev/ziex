@@ -65,6 +65,15 @@ test("messages arrive whole, as text or binary", { skip }, async () => {
     assert.equal(await a.ask(""), described("text", new Uint8Array()));
 });
 
+test("a failing SocketOpen closes the socket", { skip }, async () => {
+    const app = deploy();
+    const { webSocket } = await app.upgrade("/room/1?ticket=13");
+    const other = await app.connect("/room/1");
+    assert.equal(webSocket!.closed, 1011);
+    assert.equal(await other.ask("count"), "1", "the room keeps working");
+    assert.equal(app.instances(), 1);
+});
+
 test("publish reaches the room but not the sender or other rooms", { skip }, async () => {
     const app = deploy();
     const [a, b, c] = [await app.connect("/room/1?ticket=5"), await app.connect("/room/1"), await app.connect("/room/2")];

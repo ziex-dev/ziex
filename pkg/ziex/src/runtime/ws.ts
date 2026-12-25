@@ -6,6 +6,8 @@ export type WsState = {
     server: WebSocket | null;
     // Written before `server` exists (e.g. in `socket_open`). Strings are text frames.
     pendingWrites: (string | Uint8Array)[];
+    /** Closed before `server` exists, like `pendingWrites`. */
+    pendingClose: { code: number; reason: string } | null;
     messageQueue: Uint8Array[];
     // `null` means closed.
     recvResolve: ((bytes: Uint8Array | null) => void) | null;
@@ -63,6 +65,7 @@ export function newWsState(): WsState {
         upgraded: false,
         server: null,
         pendingWrites: [],
+        pendingClose: null,
         messageQueue: [],
         recvResolve: null,
         upgradeResolve: null,
@@ -130,7 +133,9 @@ export function createWsHandlers(mem: () => WebAssembly.Memory, ws: WsState): Ha
             else try { ws.server.send(data); } catch {}
         },
         ws_close: (code, reason_ptr, reason_len) => {
-            try { ws.server?.close(code, readStr(reason_ptr, reason_len)); } catch {}
+            const reason = readStr(reason_ptr, reason_len);
+            if (!ws.server) ws.pendingClose ??= { code, reason };
+            else try { ws.server.close(code, reason); } catch {}
         },
         // Without JSPI the guest cannot wait: report closed.
         ws_recv: (buf_ptr, buf_max) => Suspending ? recv(buf_ptr, buf_max) : -1,
@@ -176,5 +181,6 @@ export function attachWebSocket(ws: WsState): { client: WebSocket } {
     ws.pendingWrites = [];
     const { client, server } = acceptWebSocketPair(ws);
     for (const data of pending) server.send(data as string | BufferSource);
+    if (ws.pendingClose) server.close(ws.pendingClose.code, ws.pendingClose.reason);
     return { client };
 }

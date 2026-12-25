@@ -85,11 +85,11 @@ pub fn socketEvent(
     const io = zx.io.of(g_inita);
     const gpa = zx.allocator;
     switch (event) {
-        .open => if (handlers.socket_open) |onOpen| onOpen(socket, data, gpa, gpa, io) catch {},
+        .open => if (handlers.socket_open) |onOpen| onOpen(socket, data, gpa, gpa, io),
         .text, .binary => {
             const received: zx.websocket.Message = if (event == .text) .{ .text = message } else .{ .binary = message };
             if (socket.answerPing(received)) return;
-            if (handlers.socket) |onMessage| onMessage(socket, received, data, gpa, gpa, io) catch {};
+            if (handlers.socket) |onMessage| onMessage(socket, received, data, gpa, gpa, io);
         },
         .close => if (handlers.socket_close) |onClose| onClose(socket, data, gpa, io),
     }
@@ -116,8 +116,8 @@ const HostSocket = struct {
         ext.ws.write(idOf(userdata), message.bytes(), message == .binary);
     }
 
-    fn close(userdata: ?*anyopaque) void {
-        ext.ws.close(idOf(userdata), 1000, "");
+    fn close(userdata: ?*anyopaque, code: u16) void {
+        ext.ws.close(idOf(userdata), code, "");
     }
 
     fn subscribe(userdata: ?*anyopaque, topic: []const u8) void {
@@ -345,7 +345,7 @@ fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers,
     const allocator = ctx.allocator;
 
     if (handlers.socket_open) |open_fn| {
-        open_fn(socket, upgrade_data, allocator, allocator, ctx.io) catch {};
+        open_fn(socket, upgrade_data, allocator, allocator, ctx.io);
     }
 
     const recv_buf = allocator.alloc(u8, 64 * 1024) catch return;
@@ -354,7 +354,7 @@ fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers,
     while (ext.ws.recv(recv_buf)) |n| {
         if (socket.answerPing(.{ .text = recv_buf[0..n] })) continue;
         if (handlers.socket) |socket_fn| {
-            socket_fn(socket, .{ .text = recv_buf[0..n] }, upgrade_data, allocator, allocator, ctx.io) catch {};
+            socket_fn(socket, .{ .text = recv_buf[0..n] }, upgrade_data, allocator, allocator, ctx.io);
         }
     }
 
