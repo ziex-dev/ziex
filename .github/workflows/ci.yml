@@ -48,6 +48,7 @@ jobs:
   test:
     name: Test (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45 # a hung test would otherwise run for 6 hours
     strategy:
       fail-fast: false
       matrix:

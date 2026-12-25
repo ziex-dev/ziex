@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 const zx = @import("zx");
 
 const Client = zx.websocket.Client;
@@ -170,13 +171,15 @@ test "websocket > pings through each server backend" {
 fn pings(backend: Backend) !void {
     var harness = try Harness.start(backend, gpa, io, .{
         .websocket = .{ .ping_interval = .fromMilliseconds(100) },
+        // On Windows each open socket keeps a worker, and there are three.
+        .thread_pool = .{ .count = if (builtin.os.tag == .windows) 3 else 1 },
     });
     defer harness.stop();
 
     var url_buf: [64]u8 = undefined;
     const url = try std.mem.print(&url_buf, "ws://127.0.0.1:{d}/ws", .{harness.tcp.?.port});
 
-    // Two, as a pong must not hold the only worker.
+    // Two, as a pong must not hold the only worker (where idle sockets free it).
     var recorders: [2]Recorder = @splat(.{ .io = io });
     var clients: [2]Client = @splat(.{ .io = io, .allocator = gpa, .onmessage = &Recorder.onMessage, .onclose = &Recorder.onClose });
     defer for (&clients) |*ws| ws.deinit();
