@@ -792,7 +792,7 @@ test "api > Db.open picks the backend from the scheme" {
     _ = try Sqlite.from(database);
 
     try std.testing.expectError(Db.Error.UnsupportedScheme, Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse("file:app.db"), .{}));
-    try std.testing.expectError(Db.Error.BackendNotEnabled, Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse("binding://default"), .{}));
+    try std.testing.expectError(Db.Error.BackendNotEnabled, Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse("binding://DB"), .{}));
     try std.testing.expectError(error.InvalidUrl, Db.open(std.testing.allocator, std.testing.io, try std.Uri.parse("sqlite://app.db"), .{}));
 }
 

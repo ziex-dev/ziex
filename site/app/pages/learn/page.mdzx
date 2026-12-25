@@ -612,7 +612,7 @@ Set `DATABASE_URL`. Its scheme picks the backend:
 | MySQL | `mysql://user:pass@host:3306/app` |
 | Edge (wasm host) | `binding://name`, e.g. `binding://DB` for a D1 binding on Cloudflare |
 
-No URL? You get SQLite at `data/db/default.db`, or `binding://default` on wasm.
+No URL? You get SQLite at `data/db/default.db`. Edge hosts need one: on Cloudflare, set `"vars": { "DATABASE_URL": "binding://DB" }` in `wrangler.jsonc`.
 
 ### Queries {#db-queries}
 

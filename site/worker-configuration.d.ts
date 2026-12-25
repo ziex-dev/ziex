@@ -7,6 +7,7 @@ declare namespace Cloudflare {
 	}
 	interface Env {
 		KV: KVNamespace;
+		DATABASE_URL: "binding://DB";
 		DB: D1Database;
 		DB_STUDIO: D1Database;
 		ASSETS: Fetcher;

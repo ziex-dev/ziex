@@ -1,7 +1,7 @@
 import { run } from "./runtime";
 import type { StickyNamespace } from "./runtime";
 import type { KVNamespace } from "./runtime/kv";
-import type { Database } from "./runtime/db";
+import { isDatabase, type Database } from "./runtime/db";
 import type { EmailBinding } from "./runtime/email";
 import type { BucketBinding } from "./runtime/bucket";
 import type { AssetsFetcher } from "./runtime/fetch";
@@ -72,11 +72,6 @@ export type StickyKey<Env> = {
         : never;
 }[keyof Env];
 
-/** Keys of `Env` with a SQL prepare() binding (e.g. D1). */
-type DBKey<Env> = {
-    [K in keyof Env]-?: Env[K] extends { prepare(query: string): any } ? K : never;
-}[keyof Env];
-
 /** Keys of `Env` with an object storage binding (e.g. Cloudflare R2). */
 type BucketKey<Env> = {
     [K in keyof Env]-?: Env[K] extends { head(key: string): any; list(...args: any[]): any } ? K : never;
@@ -110,15 +105,6 @@ export type ZiexOptions<Env = Record<string, unknown>> = {
      * ```
      */
     kv?: KVKey<Env> | Record<string, KVKey<Env>>;
-    /**
-     * SQL database bindings (D1 / Postgres / etc. via the same interface). Same shape as `kv`:
-     *
-     * - `"DB"` maps `env.DB` to the `"default"` database binding.
-     * - `{ default: "DB", analytics: "ANALYTICS_DB" }` maps multiple bindings.
-     *
-     * Each also opens by its env key: `binding://ANALYTICS_DB`.
-     */
-    db?: DBKey<Env> | Record<string, DBKey<Env>>;
     /**
      * Email bindings behind `zx.email` with the wasm provider. Same shape as `kv`:
      *
@@ -181,7 +167,7 @@ export type ZiexOptions<Env = Record<string, unknown>> = {
  * import { stateful } from "ziex/cloudflare";
  * import module from "./app.wasm";
  *
- * const app = new Ziex<Env>({ module, kv: "KV", db: "DB" });
+ * const app = new Ziex<Env>({ module, kv: "KV" });
  * export const ChatRoom = stateful(app, { binding: "CHAT_ROOM" });
  * export default app;
  * ```
@@ -261,14 +247,9 @@ export class Ziex<Env = Record<string, unknown>> {
         return { default: env[kv as keyof Env] as unknown as KVNamespace };
     }
 
-    private resolveDB(env: Env): Record<string, Database> | undefined {
-        const { db } = this.options;
-        if (db === undefined) return undefined;
-        const names = (typeof db === "object" && db !== null ? db : { default: db }) as Record<string, keyof Env & string>;
-        const result: Record<string, Database> = {};
-        for (const key of Object.values(names)) result[key] = env[key] as unknown as Database;
-        for (const [name, key] of Object.entries(names)) result[name] = env[key] as unknown as Database;
-        return result;
+    /** Opened as `binding://<env key>`; `env.DATABASE_URL` picks the one behind `zx.db`. */
+    private resolveDB(env: Env): Record<string, Database> {
+        return Object.fromEntries(Object.entries(env ?? {}).filter(([, value]) => isDatabase(value)));
     }
 
     private resolveEmail(env: Env): Record<string, EmailBinding> | undefined {

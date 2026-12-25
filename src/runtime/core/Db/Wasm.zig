@@ -35,13 +35,12 @@ const StatementCtx = struct {
 
 // --- Constructors --- //
 
-// `binding://<name>`: a database the host provides under that name. `default` is opened at
-// startup whether or not the app has a database, so a missing one fails on first use instead.
+// `binding://<name>`: a database the host provides under that name.
 // `options` other than `telemetry` don't apply; wasm_allocator is always used.
 pub fn open(allocator: std.mem.Allocator, io: std.Io, location: std.Uri, options: Db.OpenOptions) !Db {
     const name = try bindingName(allocator, location);
     defer allocator.free(name);
-    if (!std.mem.eql(u8, name, "default") and host.call(.db_open, .{name}) < 0) return Db.Error.OpenFailed;
+    if (host.call(.db_open, .{name}) < 0) return Db.Error.OpenFailed;
     const database = try fromName(name);
     return if (options.telemetry) |t| database.traced(t.trace(io)) else database;
 }

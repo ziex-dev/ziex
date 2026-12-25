@@ -236,6 +236,7 @@ pub fn build(b: *std.Build) !void {
                 .optimize = edge_optimize,
                 .app = b.path("test/edge/fixture/app.zig"),
                 .manifest = b.path("test/server/manifest.zon"),
+                .db = true,
             });
             const edge_wasm = b.addExecutable(.{ .name = "edge", .root_module = b.createModule(.{
                 .root_source_file = b.path("test/edge/fixture/root.zig"),

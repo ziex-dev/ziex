@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { queryError } from "./extern";
+import { isDatabase, queryError } from "./extern";
 
 describe("queryError", () => {
     test("unwraps D1 errors and their offset", () => {
@@ -15,4 +15,10 @@ describe("queryError", () => {
         assert.deepEqual(queryError("boom"), { message: "boom", offset: -1 });
         assert.deepEqual(queryError(Object.assign(new Error("bad"), { offset: 3 })), { message: "bad", offset: 3 });
     });
+});
+
+test("isDatabase tells databases from other bindings", () => {
+    assert.equal(isDatabase({ prepare() {}, batch() {} }), true);
+    assert.equal(isDatabase(new Proxy({}, { get: () => () => {} })), false, "a service binding");
+    for (const value of [{ get() {} }, "text", null, undefined]) assert.equal(isDatabase(value), false);
 });

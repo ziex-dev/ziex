@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { Ziex } from "../../pkg/ziex/src/index.ts";
 import { stateful } from "../../pkg/ziex/src/platforms/cloudflare/index.ts";
-import type { ObjectStorage } from "../../pkg/ziex/src/platforms/cloudflare/storage.ts";
+import { objectDatabase, type ObjectStorage } from "../../pkg/ziex/src/platforms/cloudflare/storage.ts";
 
 export const skip = "Suspending" in WebAssembly ? false : "needs JSPI (node 26)";
 
@@ -103,13 +103,21 @@ function objectStorage(): ObjectStorage {
     };
 }
 
-export function deploy(options: { db?: string | Record<string, string> } = {}) {
-    const app = new Ziex<any>({ module: wasm, ...options });
+function database(name: string) {
+    const storage = objectStorage();
+    storage.sql.exec(`CREATE TABLE source AS SELECT '${name}' AS name`);
+    return objectDatabase(storage);
+}
+
+export function deploy(vars: { DATABASE_URL?: string } = { DATABASE_URL: "binding://DB" }) {
+    const app = new Ziex<any>({ module: wasm, reuse: false });
     const Room = stateful(app, { binding: "CHAT_ROOM" });
     const objects = new Map<string, { current: InstanceType<typeof Room>; state: any }>();
     const env: any = {
-        DB: {},
-        REPORTS: {},
+        ...vars,
+        DB: database("DB"),
+        REPORTS: database("REPORTS"),
+        SECRET: "text",
         CHAT_ROOM: {
             idFromName: (name: string) => name,
             get: (name: string) => {

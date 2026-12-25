@@ -14,6 +14,10 @@ pub fn GET(route: zx.Route) !void {
         route.response.setStatus(.forbidden);
         return route.response.text("not you");
     }
+    if (route.request.query.get("db") != null) {
+        const row = zx.db.get(route.arena, "SELECT name FROM source", .empty) catch |err| return route.response.text(@errorName(err));
+        return route.response.text(row.?.text("name"));
+    }
     if (route.request.query.get("open")) |url| {
         var db = zx.Db.open(route.arena, route.io, try .parse(url), .{}) catch |err| return route.response.text(@errorName(err));
         defer db.deinit();

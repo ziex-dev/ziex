@@ -53,6 +53,12 @@ export interface Database {
     withSession?(constraint: string): Database & { getBookmark?(): string | null };
 }
 
+export function isDatabase(value: unknown): value is Database {
+    const binding = value as { prepare?: unknown; fetch?: unknown } | null | undefined;
+    // A Workers service binding has every method, `fetch` included.
+    return typeof binding?.prepare === "function" && typeof binding.fetch !== "function";
+}
+
 /**
  * A query error's message and SQL byte offset (-1 if unknown). Drivers may set a numeric
  * `offset` on the error; otherwise D1's `D1_ERROR: <message> at offset <n>: SQLITE_<code>`

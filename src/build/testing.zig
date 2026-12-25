@@ -7,6 +7,8 @@ pub const Options = struct {
     manifest: std.Build.LazyPath,
     // `zx.cache` and the page cache.
     cache: bool = false,
+    // `zx.db`, without a SQLite backend.
+    db: bool = false,
     // OTLP over HTTP.
     telemetry_http: bool = false,
     cli_command: []const u8 = "serve",
@@ -23,7 +25,7 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, opts: Options) *std.B
     app_opts.addOption([]const u8, "cli_command", opts.cli_command);
     app_opts.addOption(bool, "omit_prerendered", false);
     app_opts.addOption(bool, "server_wasi_stdio", false);
-    app_opts.addOption(bool, "feat_sqlite_server", false);
+    app_opts.addOption(bool, "feat_sqlite_server", opts.db);
     app_opts.addOption(bool, "feat_sqlite_client", false);
     app_opts.addOption(bool, "feat_pg_server", false);
     app_opts.addOption(bool, "feat_mysql_server", false);

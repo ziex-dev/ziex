@@ -23,6 +23,9 @@
 		"directory": "./zig-out/static",
 		"binding": "ASSETS"
 	},
+	"vars": {
+		"DATABASE_URL": "binding://DB"
+	},
 	"d1_databases": [
 		{
 			"binding": "DB",

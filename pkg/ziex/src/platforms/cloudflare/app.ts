@@ -25,7 +25,7 @@ export type StatefulOptions<Env> = {
  * import { Ziex } from "ziex";
  * import { stateful } from "ziex/cloudflare";
  *
- * const app = new Ziex<Env>({ module, kv: "KV", db: "DB" });
+ * const app = new Ziex<Env>({ module, kv: "KV" });
  * export const ChatRoom = stateful(app, { binding: "CHAT_ROOM" });
  * export default app;
  * ```
@@ -34,7 +34,7 @@ export function stateful<Env>(app: Ziex<Env>, options: StatefulOptions<Env>) {
     const host = app.stickyHost(options.binding);
     return createStatefulFetch(host.module, {
         kv: (env) => host.kv(env as Env) ?? defaultKV(),
-        db: (env) => host.db(env as Env) ?? {},
+        db: (env) => host.db(env as Env),
         email: (env) => host.email(env as Env),
         bucket: (env) => host.bucket(env as Env),
         imports: host.imports,

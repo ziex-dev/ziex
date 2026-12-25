@@ -82,7 +82,7 @@ pub const Backend = enum {
 //   sqlite:data/app.db, sqlite::memory:      Sqlite
 //   postgres://user:pass@host:5432/app       Postgres
 //   mysql://user:pass@host:3306/app          Mysql
-//   binding://default                        Wasm (host-provided, wasi only)
+//   binding://DB                             Wasm (host-provided, wasi only)
 pub fn open(allocator: std.mem.Allocator, io: std.Io, uri: std.Uri, options: OpenOptions) !Db {
     const backend = Backend.fromScheme(uri.scheme) orelse return Error.UnsupportedScheme;
     switch (backend) {

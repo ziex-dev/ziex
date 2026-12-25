@@ -651,11 +651,14 @@ fn deinitTelemetry(alloc: std.mem.Allocator) void {
     };
 }
 
-// DATABASE_URL, else sqlite at `<datadir>/db/default.db` (or `binding://default` on wasi).
+// DATABASE_URL, else sqlite at `<datadir>/db/default.db` (or none on wasi).
 // Sqlite and wasm connect on first use; postgres/mysql connect here.
 fn initDb(alloc: std.mem.Allocator, io: std.Io, datadir: ?[]const u8) !void {
     const db_url = envVar(alloc, "DATABASE_URL") orelse blk: {
-        if (comptime wasi) break :blk try alloc.dupe(u8, "binding://default");
+        if (comptime wasi) {
+            std.log.warn("zx.db: DATABASE_URL is not set; expected binding://<name>", .{});
+            return;
+        }
         if (comptime !app_opts.feat_sqlite_server) {
             std.log.err("zx.db: DATABASE_URL is not set", .{});
             return error.MissingDatabaseUrl;

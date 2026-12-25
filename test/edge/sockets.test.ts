@@ -140,12 +140,22 @@ test("a failed batch stores nothing", { skip }, async () => {
     assert.equal(await a.ask("rollback"), "QueryFailed 1");
 });
 
-test("databases open by their binding or given name, and others fail", { skip }, async () => {
-    const open = async (db: string | Record<string, string>, name: string) =>
-        (await deploy({ db }).fetch(`/room/1?open=binding://${name}`)).text();
-    assert.equal(await open("DB", "DB"), "opened");
-    assert.equal(await open({ default: "DB", reports: "REPORTS" }, "reports"), "opened");
-    assert.equal(await open({ default: "DB", reports: "REPORTS" }, "REPORTS"), "opened");
-    assert.equal(await open("DB", "REPORTS"), "OpenFailed");
-    assert.equal(await open("DB", "CHAT_ROOM"), "OpenFailed", "a request runs outside the object");
+test("databases open by their binding's name, and nothing else does", { skip }, async () => {
+    const app = deploy();
+    const open = async (name: string) => (await app.fetch(`/room/1?open=binding://${name}`)).text();
+    assert.equal(await open("DB"), "opened");
+    assert.equal(await open("REPORTS"), "opened");
+    assert.equal(await open("default"), "OpenFailed");
+    assert.equal(await open("SECRET"), "OpenFailed");
+    assert.equal(await open("CHAT_ROOM"), "OpenFailed", "a request runs outside the object");
+});
+
+test("DATABASE_URL picks zx.db", { skip }, async (t) => {
+    const logged = t.mock.method(console, "warn", () => {});
+    const source = async (vars: { DATABASE_URL?: string }) => (await deploy(vars).fetch("/room/1?db")).text();
+    assert.equal(await source({ DATABASE_URL: "binding://DB" }), "DB");
+    assert.equal(await source({ DATABASE_URL: "binding://REPORTS" }), "REPORTS");
+    assert.equal(logged.mock.callCount(), 0);
+    assert.equal(await source({}), "Closed");
+    assert.match(String(logged.mock.calls[0]!.arguments[0]), /DATABASE_URL is not set/);
 });
