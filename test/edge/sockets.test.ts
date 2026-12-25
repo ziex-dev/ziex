@@ -104,12 +104,6 @@ test("the route can refuse, and the server can close", { skip }, async () => {
     assert.equal(a.closed, 1000);
 });
 
-test("a ping is answered without the handler", { skip }, async () => {
-    const app = deploy();
-    const a = await app.connect("/room/1");
-    assert.equal(await a.ask("zx:ping"), "zx:pong");
-});
-
 test("a trap costs the variables, not the sockets", { skip }, async (t) => {
     t.mock.method(console, "error", () => {});
     const app = deploy();

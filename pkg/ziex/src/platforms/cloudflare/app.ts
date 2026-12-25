@@ -28,6 +28,17 @@ export type StatefulOptions<Env> = {
  * export const ChatRoom = stateful(app, { binding: "CHAT_ROOM" });
  * export default app;
  * ```
+ *
+ * It is a class to extend, for example to answer a client's keepalive without waking the object:
+ *
+ * ```ts
+ * export class ChatRoom extends stateful(app, { binding: "CHAT_ROOM" }) {
+ *     constructor(state: DurableObjectState, env: Env) {
+ *         super(state, env);
+ *         state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+ *     }
+ * }
+ * ```
  */
 export function stateful<Env>(app: Ziex<Env>, options: StatefulOptions<Env>) {
     const host = app.stickyHost(options.binding);

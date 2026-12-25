@@ -82,6 +82,7 @@ pub const Harness = struct {
         thread_pool: zx.App.Config.Server.ThreadPool = .{ .count = 1 },
         timeout: zx.App.Config.Server.Timeout = .{ .keepalive = .fromSeconds(2) },
         request: zx.App.Config.Server.Request = .{},
+        websocket: zx.App.Config.Server.Websocket = .{},
         staticdir: ?[]const u8 = null,
     };
 
@@ -102,6 +103,7 @@ pub const Harness = struct {
                 .thread_pool = opts.thread_pool,
                 .timeout = opts.timeout,
                 .request = opts.request,
+                .websocket = opts.websocket,
             },
             .staticdir = opts.staticdir,
         };

@@ -55,10 +55,8 @@ type Event = { kind: number; id: number; path: string; data: Uint8Array; text: s
 function setup(onEvent: (e: Event) => unknown, options: StatefulFetchOptions = {}) {
     const state = {
         sockets: [] as FakeSocket[],
-        auto: undefined as unknown,
         acceptWebSocket(s: FakeSocket) { this.sockets.push(s); },
         getWebSockets() { return this.sockets; },
-        setWebSocketAutoResponse(pair: unknown) { this.auto = pair; },
         waitUntil() {},
     };
     let boots = 0;
@@ -184,13 +182,4 @@ test("a refused upgrade is answered by the route", async () => {
     const res = await new Live(state, {}).fetch(new Request("https://x/room/no", { headers: { upgrade: "websocket" } }));
     assert.equal(res.status, 403);
     assert.equal(EventKind.close, 3);
-});
-
-test("a hibernating object has the platform answer pings", () => {
-    const { state, Live } = setup(() => {});
-    new Live(state, {});
-    assert.deepEqual({ ...(state.auto as object) }, { request: "zx:ping", response: "zx:pong" });
-    const awake = setup(() => {}, { hibernate: false });
-    new awake.Live(awake.state, {});
-    assert.equal(awake.state.auto, undefined, "the guest answers");
 });

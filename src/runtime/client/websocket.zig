@@ -35,8 +35,18 @@ pub fn connect(client: *Client) Client.Error!void {
     slot.* = .{ .id = id, .client = client };
     client.backend.id = id;
 
-    const keepalive: ext.Keepalive = if (client.keepalive) |on| (if (on) .on else .off) else .auto;
-    ext.wsConnect(id, client.url.ptr, client.url.len, protocols.ptr, protocols.len, keepalive);
+    const keepalive: Client.Keepalive = client.keepalive orelse .{ .request = "", .response = "" };
+    ext.wsConnect(
+        id,
+        client.url.ptr,
+        client.url.len,
+        protocols.ptr,
+        protocols.len,
+        keepalive.request.ptr,
+        keepalive.request.len,
+        keepalive.response.ptr,
+        keepalive.response.len,
+    );
 }
 
 pub fn send(client: *Client, message: Client.Message) Client.Error!void {

@@ -36,6 +36,7 @@ pub fn Backend(comptime H: type) type {
         stop_event: std.Io.Event = .unset,
         serve_err: ?anyerror = null,
         page_cache: ?Pipeline.PageCache = null,
+        pinger: Pipeline.Pinger,
 
         pub fn init(io: std.Io, allocator: std.mem.Allocator, config: Pipeline.Config, app_ctx: H, inita: anytype) !*Self {
             const self = try allocator.create(Self);
@@ -54,6 +55,7 @@ pub fn Backend(comptime H: type) type {
                 .inner_port = Pipeline.net.port(allocator, inita, .inner),
                 .outer_port = Pipeline.net.port(allocator, inita, .outer),
                 .page_cache = try Pipeline.pageCache(io, allocator, config),
+                .pinger = .{ .interval = config.server.websocket.ping_interval orelse Pipeline.Pinger.default_interval },
             };
 
             self.inner = Inner.init(allocator, io, serverConfig(config.server), self);
@@ -66,6 +68,7 @@ pub fn Backend(comptime H: type) type {
         pub fn deinit(self: *Self) void {
             self.stop();
             self.inner.deinit();
+            self.pinger.deinit(self.io);
             if (self.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
@@ -247,7 +250,11 @@ pub fn Backend(comptime H: type) type {
                     .ws = &ws,
                     .io = ctx.server.io,
                     .subscriber = undefined,
+                    .peer = undefined,
+                    .inner = ws.transport.reader,
                 };
+                conn.peer = .{ .ctx = &conn, .ping = &Ws.ping, .drop = &Ws.drop };
+                ws.transport.reader = &conn.reader;
                 conn.subscriber = try Pipeline.PubSub.Subscriber.init(
                     ctx.server.allocator,
                     ctx.server.io,
@@ -255,6 +262,8 @@ pub fn Backend(comptime H: type) type {
                     Ws.onPublish,
                 );
                 defer conn.subscriber.unsubscribeAll();
+                ctx.server.pinger.add(ctx.server.io, &conn.peer);
+                defer ctx.server.pinger.remove(ctx.server.io, &conn.peer);
 
                 const sock = conn.socket();
 
@@ -270,7 +279,6 @@ pub fn Backend(comptime H: type) type {
                         .close => break,
                         .text, .binary => {
                             const message: zx.websocket.Message = if (msg.type == .binary) .{ .binary = msg.data } else .{ .text = msg.data };
-                            if (sock.answerPing(message)) continue;
                             if (handlers.socket) |socket_fn| {
                                 var msg_arena: std.heap.ArenaAllocator = .init(ctx.server.allocator);
                                 defer msg_arena.deinit();
@@ -304,6 +312,32 @@ const Ws = struct {
     ws: *dusty.WebSocket,
     io: std.Io,
     subscriber: Pipeline.PubSub.Subscriber,
+    peer: Pipeline.Pinger.Peer,
+    // Between dusty and its connection, as `receive` doesn't tell of pongs.
+    reader: std.Io.Reader = .{ .vtable = &.{ .stream = read }, .buffer = &.{}, .seek = 0, .end = 0 },
+    inner: *std.Io.Reader,
+
+    fn read(r: *std.Io.Reader, w: *std.Io.Writer, limit: std.Io.Limit) std.Io.Reader.StreamError!usize {
+        const self: *Ws = @alignCast(@fieldParentPtr("reader", r));
+        const n = try self.inner.stream(w, limit);
+        if (n > 0) self.peer.hear();
+        return n;
+    }
+
+    fn ping(ptr: *anyopaque) bool {
+        const self = of(ptr);
+        // Not behind a write that may be stuck.
+        if (!self.ws.write_mutex.tryLock()) return false;
+        self.ws.write_mutex.unlock(self.io);
+        self.ws.ping("") catch {};
+        return true;
+    }
+
+    fn drop(ptr: *anyopaque) void {
+        const self = of(ptr);
+        const tcp = self.ws.transport.tcp_reader orelse return;
+        tcp.stream.shutdown(self.io, .both) catch {};
+    }
 
     fn socket(self: *Ws) Pipeline.Socket {
         return .{ .transport = .{ .userdata = @ptrCast(self), .vtable = &vtable }, .attached = true };

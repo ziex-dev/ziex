@@ -857,10 +857,9 @@ The last parameter is the value given to `upgrade`. Leave it out if you don't ne
 
 #### Keepalive {#socket-keepalive}
 
-Proxies close quiet sockets, so `zx.websocket.Client` in the browser pings your server after 45 quiet seconds and runs `onclose` if no answer comes. Handlers don't see the pings.
+Proxies close quiet sockets, so the server sends each one a WebSocket ping every 45 seconds (`.server.websocket.ping_interval`) and closes those that stop answering. Browsers and other clients answer by themselves; your code sees none of it.
 
-- **Another host**: pass `.keepalive = true` to `connect`. `false` turns it off.
-- **Other clients**: send the text `zx:ping`; the server answers `zx:pong`.
+Browsers don't tell a page about pings, so `onclose` can come minutes after the network drops. To know within a minute, pass `.keepalive = .{ .request = "ping", .response = "pong" }` to `connect` in the browser, and have `Socket` answer `ping` with `pong`. The texts are yours to choose.
 
 #### Sockets on Cloudflare {#sockets-cloudflare}
 
@@ -872,6 +871,7 @@ Export a Durable Object with `stateful(app, { binding: "CHAT_ROOM" })` from `zie
 | Hibernation | After about 10 idle seconds the object leaves memory. Sockets, upgrade data and topics survive (up to 16 KiB per socket); variables don't. `hibernate: false` turns it off while a socket is open. |
 | Storage | Open the object's SQLite with `zx.Db.open(socket.arena, socket.io, try .parse("binding://CHAT_ROOM"), .{})`. List the class under `new_sqlite_classes` in `wrangler.jsonc`. |
 | Transactions | Use a `Batch`. |
+| Keepalive | Workers can't send pings. Use `.keepalive` in the client, and answer it without waking the object: extend the class `stateful` returns and call `state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"))` in its constructor. |
 
 ## Caching <Experimental /> {#caching}
 
@@ -1116,6 +1116,7 @@ Passed to `zx.App.init` in `app/main.zig`:
 | `.server.timeout.request`, `.server.timeout.keepalive` | 10 s |
 | `.server.thread_pool.count` | Number of CPUs |
 | `.server.websocket.max_connections` | Same as `.server.workers.max_conn` (8192) |
+| `.server.websocket.ping_interval` | 45 s |
 | `.cache.max_size` | 1000 entries |
 
 ### Environment Variables {#environment}

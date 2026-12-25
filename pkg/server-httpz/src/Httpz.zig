@@ -47,6 +47,7 @@ pub fn Backend(comptime H: type) type {
                     .config = config,
                     .app_ctx = if (H == void) null else @ptrCast(@as(*Ctx, if (@typeInfo(H) == .pointer) app_ctx else &self.app_ctx)),
                     .page_cache = try Pipeline.pageCache(io, allocator, config),
+                    .pinger = .{ .interval = config.server.websocket.ping_interval orelse Pipeline.Pinger.default_interval },
                 },
                 .inner = undefined,
                 .inner_port = Pipeline.net.port(allocator, inita, .inner),
@@ -64,6 +65,7 @@ pub fn Backend(comptime H: type) type {
         pub fn deinit(self: *Self) void {
             self.stop();
             self.inner.deinit();
+            self.handler.pinger.deinit(self.handler.io);
             if (self.handler.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
@@ -108,6 +110,7 @@ const Handler = struct {
     config: Pipeline.Config,
     app_ctx: ?*anyopaque,
     page_cache: ?Pipeline.PageCache,
+    pinger: Pipeline.Pinger,
 
     // httpz looks this up here.
     pub const WebsocketHandler = Httpz.WebsocketHandler;
@@ -129,7 +132,7 @@ const Handler = struct {
             h.* = .{ .name = name, .value = value };
         }
 
-        var exchange: Exchange = .{ .io = self.io, .allocator = self.allocator, .req = req, .res = res };
+        var exchange: Exchange = .{ .io = self.io, .allocator = self.allocator, .pinger = &self.pinger, .req = req, .res = res };
         _ = try Pipeline.serve(.{
             .arena = req.arena,
             .allocator = self.allocator,
@@ -152,6 +155,7 @@ const Handler = struct {
 const Exchange = struct {
     io: std.Io,
     allocator: Allocator,
+    pinger: *Pipeline.Pinger,
     req: *httpz.Request,
     res: *httpz.Response,
 
@@ -217,6 +221,7 @@ const Exchange = struct {
             .handlers = handlers,
             .allocator = self.allocator,
             .io = self.io,
+            .pinger = self.pinger,
             .upgrade_data = data,
         });
         if (upgraded) return;
@@ -255,12 +260,16 @@ pub const WebsocketHandler = struct {
     io: std.Io,
     upgrade_data: ?[]const u8,
     subscriber: PubSub.Subscriber,
+    pinger: *Pipeline.Pinger,
+    // Set by `afterInit`, once the handler is in place.
+    peer: ?Pipeline.Pinger.Peer = null,
     opening: bool = false,
 
     const Context = struct {
         handlers: Pipeline.RouteHandlers,
         allocator: Allocator,
         io: std.Io,
+        pinger: *Pipeline.Pinger,
         upgrade_data: ?[]const u8,
     };
 
@@ -270,12 +279,15 @@ pub const WebsocketHandler = struct {
             .handlers = ctx.handlers,
             .allocator = ctx.allocator,
             .io = ctx.io,
+            .pinger = ctx.pinger,
             .upgrade_data = ctx.upgrade_data,
             .subscriber = try .init(ctx.allocator, ctx.io, conn, onPublish),
         };
     }
 
     pub fn afterInit(self: *WebsocketHandler) !void {
+        self.peer = .{ .ctx = self, .ping = &ping, .drop = &drop };
+        self.pinger.add(self.io, &self.peer.?);
         const onOpen = self.handlers.socket_open orelse return;
         self.opening = true;
         defer self.opening = false;
@@ -285,19 +297,38 @@ pub const WebsocketHandler = struct {
     }
 
     pub fn clientMessage(self: *WebsocketHandler, _: Allocator, data: []const u8, message_type: httpz.websocket.MessageTextType) !void {
+        if (self.peer) |*peer| peer.hear();
         const message: zx.websocket.Message = switch (message_type) {
             .text => .{ .text = data },
             .binary => .{ .binary = data },
         };
-        if (self.socket().answerPing(message)) return;
         const onMessage = self.handlers.socket orelse return;
         var arena: std.heap.ArenaAllocator = .init(self.allocator);
         defer arena.deinit();
         onMessage(self.socket(), message, self.upgrade_data, self.allocator, arena.allocator(), self.io);
     }
 
+    pub fn clientPong(self: *WebsocketHandler, _: []const u8) !void {
+        if (self.peer) |*peer| peer.hear();
+    }
+
+    fn ping(ptr: *anyopaque) bool {
+        const conn = of(ptr).conn;
+        // Not behind a write that may be stuck.
+        if (!conn.lock.tryLock()) return false;
+        conn.lock.unlock(conn.io);
+        wsWrite(conn, .ping, "") catch {};
+        return true;
+    }
+
+    fn drop(ptr: *anyopaque) void {
+        const conn = of(ptr).conn;
+        if (!conn.isClosed()) conn.stream.shutdown(conn.io, .both) catch {};
+    }
+
     // Called however the connection ends.
     pub fn close(self: *WebsocketHandler) void {
+        if (self.peer) |*peer| self.pinger.remove(self.io, peer);
         self.subscriber.unsubscribeAll();
         if (self.handlers.socket_close) |onClose| onClose(self.socket(), self.upgrade_data, self.allocator, self.io);
         if (self.upgrade_data) |data| self.allocator.free(data);

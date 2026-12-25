@@ -4,8 +4,18 @@
 /// Applies the packed DomCmd buffer.
 pub extern "__zx" fn flushDom(ptr: [*]const u8, len: usize) void;
 
-pub const Keepalive = enum(u32) { off, on, auto };
-pub extern "__zx" fn wsConnect(ws_id: u64, url_ptr: [*]const u8, url_len: usize, protocols_ptr: [*]const u8, protocols_len: usize, keepalive: Keepalive) void;
+/// An empty `request` turns keepalive off.
+pub extern "__zx" fn wsConnect(
+    ws_id: u64,
+    url_ptr: [*]const u8,
+    url_len: usize,
+    protocols_ptr: [*]const u8,
+    protocols_len: usize,
+    request_ptr: [*]const u8,
+    request_len: usize,
+    response_ptr: [*]const u8,
+    response_len: usize,
+) void;
 pub extern "__zx" fn wsSend(ws_id: u64, data_ptr: [*]const u8, data_len: usize, is_binary: bool) void;
 pub extern "__zx" fn wsClose(ws_id: u64, code: u16, reason_ptr: [*]const u8, reason_len: usize) void;
 

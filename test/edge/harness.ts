@@ -128,7 +128,6 @@ export function deploy(vars: { DATABASE_URL?: string } = { DATABASE_URL: "bindin
                         sockets,
                         storage: objectStorage(),
                         getWebSockets: () => sockets.filter((s) => s.client.closed === null),
-                        setWebSocketAutoResponse() {},
                         waitUntil() {},
                         acceptWebSocket(socket: ServerSocket) {
                             sockets.push(socket);

@@ -43,7 +43,7 @@ onclose: ?CloseHandler = null,
 // Set by `connect`; read through `userData`.
 userdata: ?*anyopaque = null,
 protocols: []const []const u8 = &.{},
-keepalive: ?bool = null,
+keepalive: ?Keepalive = null,
 backend: impl.State = .{},
 
 pub const ReadyState = enum { connecting, open, closing, closed };
@@ -67,9 +67,15 @@ pub const ConnectOptions = struct {
     url: []const u8,
     protocols: []const []const u8 = &.{},
     userdata: ?*anyopaque = null,
-    /// Browser only: pings a quiet Ziex server and runs `onclose` when it stops answering.
-    /// Defaults to true for the page's own host without `protocols`.
-    keepalive: ?bool = null,
+    /// Browser only: runs `onclose` soon after the server becomes unreachable.
+    keepalive: ?Keepalive = null,
+};
+
+/// Text messages to check a quiet connection with, as browsers can't send protocol pings.
+/// The server has to answer `request` with `response`, which `onmessage` doesn't get.
+pub const Keepalive = struct {
+    request: []const u8,
+    response: []const u8,
 };
 
 pub const CloseOptions = struct {

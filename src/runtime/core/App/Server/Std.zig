@@ -44,6 +44,7 @@ pub fn Backend(comptime H: type) type {
         serve_inline: bool = false,
         queue: Queue = .{},
         connections: Connections = .{},
+        pinger: Pipeline.Pinger,
         page_cache: ?Pipeline.PageCache = null,
 
         const vtable = Server.bind(Self);
@@ -74,6 +75,7 @@ pub fn Backend(comptime H: type) type {
                 .port = listen.port,
                 .inner_port = Pipeline.net.port(allocator, process, .inner),
                 .outer_port = Pipeline.net.port(allocator, process, .outer),
+                .pinger = .{ .interval = config.server.websocket.ping_interval orelse Pipeline.Pinger.default_interval },
                 .worker_count = @max(config.server.thread_pool.count orelse 1, 1),
                 .page_cache = try Pipeline.pageCache(io, allocator, config),
             };
@@ -82,6 +84,7 @@ pub fn Backend(comptime H: type) type {
 
         pub fn deinit(self: *Self) void {
             self.stop();
+            self.pinger.deinit(self.io);
             if (self.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
@@ -511,12 +514,14 @@ pub fn Backend(comptime H: type) type {
                 const socket = try WebSocket.create(
                     backend.allocator,
                     backend.io,
+                    &backend.pinger,
                     req.conn,
                     ws,
                     handlers,
                     upgrade_data,
                 );
                 req.conn.socket = socket;
+                backend.pinger.add(backend.io, &socket.peer);
                 req.upgraded = true;
 
                 if (handlers.socket_open) |onOpen| {
@@ -698,6 +703,7 @@ const Connection = struct {
             return;
         }
         conn.reader.end += n;
+        if (conn.socket) |socket| socket.peer.hear();
         if (conn.socket == null and conn.head_since == null) conn.head_since = now;
     }
 
@@ -793,6 +799,7 @@ const Connection = struct {
         } }) catch return error.ReadFailed;
         const n = (result.net_read catch return error.ReadFailed).data_len;
         if (n == 0) return error.EndOfStream;
+        if (conn.socket) |socket| socket.peer.hear();
         if (n > data_size) {
             r.end += n - data_size;
             return data_size;
@@ -1085,6 +1092,8 @@ const Connections = struct {
 const WebSocket = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
+    pinger: *Pipeline.Pinger,
+    peer: Pipeline.Pinger.Peer,
     conn: *Connection,
     ws: std.http.Server.WebSocket,
     handlers: Pipeline.RouteHandlers,
@@ -1107,6 +1116,7 @@ const WebSocket = struct {
     fn create(
         gpa: std.mem.Allocator,
         io: std.Io,
+        pinger: *Pipeline.Pinger,
         conn: *Connection,
         ws: std.http.Server.WebSocket,
         handlers: Pipeline.RouteHandlers,
@@ -1117,6 +1127,8 @@ const WebSocket = struct {
         self.* = .{
             .gpa = gpa,
             .io = io,
+            .pinger = pinger,
+            .peer = .{ .ctx = self, .ping = &ping, .drop = &drop },
             .conn = conn,
             .ws = ws,
             .handlers = handlers,
@@ -1129,6 +1141,7 @@ const WebSocket = struct {
     }
 
     fn destroy(self: *WebSocket) void {
+        self.pinger.remove(self.io, &self.peer);
         self.subscriber.unsubscribeAll();
         if (self.upgrade_data) |data| self.gpa.free(data);
         self.gpa.destroy(self);
@@ -1146,6 +1159,10 @@ const WebSocket = struct {
         var arena: std.heap.ArenaAllocator = .init(self.gpa);
         defer arena.deinit();
         while (true) {
+            if (self.skipPong() catch return false) {
+                if (self.ws.input.bufferedLen() == 0) return true;
+                continue;
+            }
             const message = self.ws.readSmallMessage() catch |err| {
                 switch (err) {
                     // Echoes a normal closure (1000).
@@ -1169,8 +1186,33 @@ const WebSocket = struct {
         }
     }
 
+    // `readSmallMessage` skips it too, but then holds the worker until a message comes.
+    fn skipPong(self: *WebSocket) !bool {
+        const header = try self.ws.input.peekArray(2);
+        const h0: std.http.Server.WebSocket.Header0 = @bitCast(header[0]);
+        if (h0.opcode != .pong) return false;
+        const len: usize = header[1] & 0x7f;
+        if (len > 125) return error.InvalidControlFrame;
+        const mask: usize = if (header[1] & 0x80 != 0) 4 else 0;
+        try self.ws.input.discardAll(2 + mask + len);
+        return true;
+    }
+
+    fn ping(ptr: *anyopaque) bool {
+        const self = of(ptr);
+        // Not behind a write that may be stuck.
+        if (!self.write_mutex.tryLock()) return false;
+        defer self.write_mutex.unlock(self.io);
+        self.ws.writeMessage("", .ping) catch {};
+        return true;
+    }
+
+    fn drop(ptr: *anyopaque) void {
+        const self = of(ptr);
+        self.conn.stream.shutdown(self.io, .both) catch {};
+    }
+
     fn handleMessage(self: *WebSocket, arena: *std.heap.ArenaAllocator, message: zx.websocket.Message) void {
-        if (self.socket().answerPing(message)) return;
         const onMessage = self.handlers.socket orelse return;
         defer _ = arena.reset(.retain_capacity);
         onMessage(

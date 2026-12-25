@@ -1,4 +1,3 @@
-import { PING, PONG } from "../../runtime/keepalive";
 import { textEncoder } from "../../runtime/mem";
 import { newHttpState, toResponse } from "../../runtime/http";
 import { BROADCAST_HEADER, stickyBroadcast, type StickyNamespace, type WsState } from "../../runtime/ws";
@@ -112,9 +111,6 @@ export function createStatefulFetch(module: WebAssembly.Module, options: Statefu
             this.state = state;
             this.env = env;
             if (!hibernate) return;
-            // The platform answers, without waking the object.
-            const Pair = (globalThis as any).WebSocketRequestResponsePair;
-            state.setWebSocketAutoResponse(new Pair(PING, PONG));
             for (const socket of state.getWebSockets() as WebSocket[]) this.known(socket);
         }
 

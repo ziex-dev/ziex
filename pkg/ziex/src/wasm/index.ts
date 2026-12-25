@@ -15,7 +15,7 @@ import { createWorkerHandlers } from "./worker";
 import type { Handlers } from "../runtime/host";
 import { createBrowserKVBindings, createKvHandlers, type KVNamespace } from "../runtime/kv";
 import { createFsHandlers, mountFs, type FileSystem, type Store } from "../runtime/io/fs";
-import { keepAlive, ownServer } from "../runtime/keepalive";
+import { keepAlive } from "../runtime/keepalive";
 
 export {
     CallbackType_Event,
@@ -75,10 +75,14 @@ export class ZxBridge extends ZxBridgeCore {
         urlLen: number,
         protocolsPtr: number,
         protocolsLen: number,
-        /** `Keepalive` in `src/runtime/wasm/browser.zig`. */
-        keepalive: number
+        requestPtr: number,
+        requestLen: number,
+        responsePtr: number,
+        responseLen: number
     ): void {
         const url = readString(urlPtr, urlLen);
+        const request = requestLen > 0 ? readString(requestPtr, requestLen) : '';
+        const response = responseLen > 0 ? readString(responsePtr, responseLen) : '';
         const protocolsStr = protocolsLen > 0 ? readString(protocolsPtr, protocolsLen) : '';
         const protocols = protocolsStr ? protocolsStr.split(',').map(p => p.trim()).filter(Boolean) : undefined;
 
@@ -102,9 +106,8 @@ export class ZxBridge extends ZxBridgeCore {
                 const protocol = ws.protocol || '';
                 const [ptr, len] = this._writeStringToWasm(protocol);
                 this._invoke(CallbackType_WebSocketOpen, wsId, BigInt(ptr), BigInt(len));
-                const enabled = keepalive === 2 ? ownServer(ws, protocols, globalThis.location?.host) : keepalive === 1;
-                if (!enabled) return;
-                alive = keepAlive(ws, () => {
+                if (!request) return;
+                alive = keepAlive(ws, request, response, () => {
                     // `onclose` would wait for a closing handshake nobody answers.
                     ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
                     ws.close();

@@ -95,6 +95,9 @@ pub const Server = struct {
         /// std only: WebSockets open at once, within `workers.max_conn`; more get 503.
         /// Null: `workers.max_conn`.
         max_connections: ?u16 = null,
+        /// How often to ping each socket. One that sent nothing since the last ping is closed.
+        /// Null: 45 s; zero turns it off.
+        ping_interval: ?std.Io.Duration = null,
         max_message_size: ?usize = null,
         small_buffer_size: ?usize = null,
         small_buffer_pool: ?usize = null,

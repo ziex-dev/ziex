@@ -88,7 +88,6 @@ pub fn socketEvent(
         .open => if (handlers.socket_open) |onOpen| onOpen(socket, data, gpa, gpa, io),
         .text, .binary => {
             const received: zx.websocket.Message = if (event == .text) .{ .text = message } else .{ .binary = message };
-            if (socket.answerPing(received)) return;
             if (handlers.socket) |onMessage| onMessage(socket, received, data, gpa, gpa, io);
         },
         .close => if (handlers.socket_close) |onClose| onClose(socket, data, gpa, io),
@@ -373,7 +372,6 @@ fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers,
     defer allocator.free(recv_buf);
 
     while (ext.ws.recv(recv_buf)) |n| {
-        if (socket.answerPing(.{ .text = recv_buf[0..n] })) continue;
         if (handlers.socket) |socket_fn| {
             socket_fn(socket, .{ .text = recv_buf[0..n] }, upgrade_data, allocator, allocator, ctx.io);
         }
