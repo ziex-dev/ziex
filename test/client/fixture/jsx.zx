@@ -1,0 +1,20 @@
+//! JSX components inside an island: one gets its state, the other the same props every render.
+pub fn Jsx(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    return (
+        <div @{allocator}>
+            <button type="button" onclick={hooks.bind(increment, .{count})}>Increment</button>
+            {if (count.get() < 1000) (<Live count={count.get()} label="now" />)}
+            <Still label="same" />
+        </div>
+    );
+}
+
+fn increment(count: *zx.State(i32)) void {
+    count.set(count.get() + 1);
+}
+
+const Live = zx.client.jsx("Live", struct { count: i32, label: []const u8 });
+const Still = zx.client.jsx("Still", struct { label: []const u8 });
+
+const zx = @import("zx");

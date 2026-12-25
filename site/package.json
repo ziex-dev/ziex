@@ -28,9 +28,11 @@
     "@codemirror/state": "6.7.1",
     "@codemirror/view": "6.43.7",
     "codemirror": "^6.0.2",
+    "preact": "11.3.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "tailwindcss": "4.3.3"
+    "tailwindcss": "4.3.3",
+    "vue": "3.5.48"
   },
   "overrides": {
     "@codemirror/state": "6.7.1",

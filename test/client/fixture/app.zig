@@ -6,6 +6,7 @@ pub const components = [_]zx.client.ComponentMeta{
     island("counter", "Counter", @import("counter").Counter),
     island("rows", "Rows", @import("rows").Rows),
     island("toggle", "Toggle", @import("toggle").Toggle),
+    island("jsx", "Jsx", @import("jsx").Jsx),
 };
 
 fn island(comptime id: []const u8, comptime name: []const u8, comptime func: anytype) zx.client.ComponentMeta {

@@ -2,17 +2,18 @@ import type { WebHelpers } from "./js";
 
 export type WebShims = (helpers: WebHelpers) => Record<string, Function>;
 
-/** Set by the generated glue; `false` when a build has no browser bindings. */
-export const loadedGlue = (): WebShims | false | undefined => (globalThis as { __zx_web?: WebShims | false }).__zx_web;
+/** Declared around this script when the build prepended the glue; `false` without browser bindings. */
+declare const __zx_web: WebShims | false | undefined;
 
-/** Loads `<wasm>.web.js`, written beside the wasm, which defines `globalThis.__zx_web`. */
+export const loadedGlue = () => (typeof __zx_web === "undefined" ? undefined : __zx_web);
+
+/** Loads `<wasm>.web.js`, written beside the wasm, which exports the glue. */
 export async function loadGlue(wasmUrl: string): Promise<WebShims | false | undefined> {
     const glue = new URL(wasmUrl, location.href);
     if (!glue.pathname.endsWith(".wasm")) return undefined;
     glue.pathname = glue.pathname.replace(/\.wasm$/, ".web.js");
     try {
-        await import(/* @vite-ignore */ glue.href);
-        return loadedGlue();
+        return (await import(/* @vite-ignore */ glue.href)).default;
     } catch (error) {
         console.error(`ziex: failed to load browser bindings from ${glue.href}`, error);
     }

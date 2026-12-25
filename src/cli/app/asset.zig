@@ -41,12 +41,12 @@ pub fn run(ctx: Invocation, args: anytype) !void {
         return error.MissingHrefStem;
     }
 
-    // `.js` + `--wasm`: prepend the `__zx_web` shims the wasm imports.
+    // `.js` + `--wasm`: prepend the `__zx_web` shims the wasm imports, in a block so they stay off `window`.
     const content: ?[]const u8 = if (nonEmpty(args.wasm)) |wasm_path| blk: {
         const wasm = try std.Io.Dir.cwd().readFileAlloc(io, wasm_path, allocator, .unlimited);
         const glue = try webglue.generate(allocator, wasm);
         const js = try std.Io.Dir.cwd().readFileAlloc(io, src_path, allocator, .unlimited);
-        break :blk try std.mem.concat(allocator, u8, &.{ glue, js });
+        break :blk try std.mem.concat(allocator, u8, &.{ "{const __zx_web=", glue, ";\n", js, "\n}\n" });
     } else null;
 
     const dest_name, const href = if (no_hash) blk: {
@@ -95,7 +95,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
         const glue = try webglue.generate(allocator, wasm);
         const stem = dest_name[0 .. dest_name.len - file_ext.len];
         const glue_path = try std.Io.Dir.path.join(allocator, &.{ dest_dir, try allocator.print("{s}.web.js", .{stem}) });
-        try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = glue_path, .data = glue });
+        try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = glue_path, .data = try allocator.print("export default {s};\n", .{glue}) });
     }
 
     if (nonEmpty(args.@"href-out")) |out| {

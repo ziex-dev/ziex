@@ -4,14 +4,13 @@ const shims = @import("../runtime/client/web/shims.zig");
 
 pub const module_name = "__zx_web";
 
-/// Returns `globalThis.__zx_web=({...helpers})=>({...shims})` for the imports
-/// of `wasm`. Always defines it (`false` without imports) so init() knows
-/// not to fetch the glue separately.
+/// Returns the JS expression `({...helpers})=>({...shims})` for the imports of `wasm`,
+/// or `false` without imports, so init() knows not to fetch the glue separately.
 pub fn generate(allocator: std.mem.Allocator, wasm: []const u8) ![]u8 {
     var names: std.ArrayList([]const u8) = .empty;
     defer names.deinit(allocator);
     try importNames(allocator, wasm, module_name, &names);
-    if (names.items.len == 0) return allocator.dupe(u8, "globalThis.__zx_web=false;\n");
+    if (names.items.len == 0) return allocator.dupe(u8, "false");
 
     var out: std.Io.Writer.Allocating = .init(allocator);
     errdefer out.deinit();
@@ -31,7 +30,7 @@ pub fn generate(allocator: std.mem.Allocator, wasm: []const u8) ![]u8 {
         }
     }
 
-    try w.writeAll("globalThis.__zx_web=({R,S,N,H,W,F,V,A,T})=>{");
+    try w.writeAll("({R,S,N,H,W,F,V,A,T})=>{");
     for (enums.keys()) |e| {
         const arr = lookup(&shims.enums, e) orelse continue;
         try w.print("const E_{s}={s};", .{ e, arr });
@@ -44,7 +43,7 @@ pub fn generate(allocator: std.mem.Allocator, wasm: []const u8) ![]u8 {
         first = false;
         try w.print("\"{s}\":{s}", .{ n, src });
     }
-    try w.writeAll("}};\n");
+    try w.writeAll("}}");
     return out.toOwnedSlice();
 }
 

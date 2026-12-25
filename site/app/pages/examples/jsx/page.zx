@@ -1,0 +1,58 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena} class="example-page">
+            <Header title="JSX">Components from JSX libraries in one Ziex page, each with its props set in Zig.</Header>
+            <section aria-label="React">
+                <h2>React</h2>
+                <ReactCounter @client initial={1} />
+            </section>
+            <section aria-label="Preact">
+                <h2>Preact</h2>
+                <PreactCounter @client initial={2} />
+            </section>
+            <section aria-label="Vue">
+                <h2>Vue</h2>
+                <VueCounter @client initial={3} />
+            </section>
+            <Shared @client />
+            <script type="module" src={asset.url("/assets/jsx/jsx.js")}></script>
+        </main>
+    );
+}
+
+// The count lives in Zig, and React renders again when it changes.
+pub fn Shared(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 1);
+
+    return (
+        <section @{allocator} aria-label="React in Ziex">
+            <h2>React in a Ziex component</h2>
+            <p>The buttons and the count are Ziex. The line below them is React, with the count as a prop.</p>
+            <form>
+                <button type="button" onclick={count.bind(decrement)}>Decrement</button>
+                <button class="example-primary" type="button" onclick={count.bind(increment)}>Increment</button>
+                <p class="example-status">Count: {count}</p>
+            </form>
+            <ReactDouble value={count.get()} />
+        </section>
+    );
+}
+
+fn increment(n: i32) i32 {
+    return n + 1;
+}
+fn decrement(n: i32) i32 {
+    return n - 1;
+}
+
+const ReactDouble = zx.client.jsx("ReactDouble", struct { value: i32 });
+
+const Props = struct { initial: i32 };
+
+pub const ReactCounter = zx.client.jsx("ReactCounter", Props);
+pub const PreactCounter = zx.client.jsx("PreactCounter", Props);
+pub const VueCounter = zx.client.jsx("VueCounter", Props);
+
+const zx = @import("zx");
+const Header = @import("../header.zx").Header;
+const asset = @import("../../asset.zig");

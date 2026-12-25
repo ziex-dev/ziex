@@ -213,3 +213,23 @@ test "fn > dump_props returns json" {
     try testing.expect(std.mem.find(u8, json, "42") != null);
     try testing.expect(std.mem.find(u8, json, "label") != null);
 }
+
+const JsxCounter = zx.client.jsx("Counter", struct { initial: i32, label: []const u8 = "Clicks" });
+
+test "jsx > is an island whose props the browser reads" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+
+    var _zx = zx.x.allocInit(arena.allocator(), .{ .src = @src() });
+    var aw: std.Io.Writer.Allocating = .init(arena.allocator());
+    try _zx.cmp(
+        JsxCounter,
+        .{ .src = @src(), .client = true },
+        .{ .name = "JsxCounter", .client = .{ .name = "JsxCounter", .id = "hid123" } },
+        .{ .initial = 3 },
+    ).render(&aw.writer, .{});
+    try testing.expectEqualStrings(
+        "<!--$hid123 [3,\"Clicks\"]--><jsx-counter></jsx-counter><!--/$hid123-->",
+        aw.written(),
+    );
+}

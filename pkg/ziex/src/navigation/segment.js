@@ -74,7 +74,7 @@ const patch = (name, content) => {
 };
 
 // Mounts the islands that arrived and unmounts the ones that left (wasm runtime).
-const sync = () => window.__zx_sync?.();
+const sync = () => document.dispatchEvent(new Event("zx:swap"));
 
 // Whether the page opted into view transitions: `@view-transition { navigation: auto }`.
 const animated = (rules) => {

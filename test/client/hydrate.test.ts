@@ -26,6 +26,19 @@ test("hydrate > islands keep their own state", async () => {
     assert.equal(page.text("#second output"), "1");
 });
 
+test("hydrate > a swap mounts the islands that arrived, once", async () => {
+    await mount(counters);
+    const page = await mount(counters);
+    page.$("#second").innerHTML = "";
+    page.document.body.insertAdjacentHTML("beforeend", `<section id="third">${island("rows")}</section>`);
+    page.document.dispatchEvent(new Event("zx:swap"));
+    await page.settle();
+    assert.equal(page.document.querySelectorAll("#third button").length > 0, true);
+    page.click("#first button");
+    await page.settle();
+    assert.equal(page.text("#first output"), "1");
+});
+
 test("hydrate > keyed rows: create, update, swap, select, remove", async () => {
     const page = await mount(island("rows"));
     const rows = () => [...page.document.querySelectorAll("tbody tr")];

@@ -363,11 +363,13 @@ pub fn build(b: *std.Build) !void {
         b.default_step.dependOn(&install_preview.step);
     }
 
-    // React twins of the /bench benchmarks (CSR rows at /bench/react, table at /bench/table/reactjs).
+    // React twins of the /bench benchmarks (CSR rows at /bench/react, table at /bench/table/reactjs),
+    // and the components pages use through `zx.client.jsx`.
     for ([_][2][]const u8{
         .{ "app/pages/bench/react/react.tsx", "static/assets/bench" },
         .{ "app/pages/bench/table/reactjs/index.tsx", "static/assets/bench/table" },
         .{ "app/pages/examples/virtual-list/react/index.tsx", "static/assets/examples/virtual-list" },
+        .{ "app/scripts/jsx.ts", "static/assets/jsx" },
     }) |entry| {
         const react_bench = esbuild.addBuild(b, .{
             .name = "bench_react",
@@ -376,7 +378,13 @@ pub fn build(b: *std.Build) !void {
                 .format = .esm,
                 .platform = .browser,
                 .minify = true,
-                .define = &.{.{ .key = "process.env.NODE_ENV", .value = "\"production\"" }},
+                .define = &.{
+                    .{ .key = "process.env.NODE_ENV", .value = "\"production\"" },
+                    // Vue's build flags.
+                    .{ .key = "__VUE_OPTIONS_API__", .value = "false" },
+                    .{ .key = "__VUE_PROD_DEVTOOLS__", .value = "false" },
+                    .{ .key = "__VUE_PROD_HYDRATION_MISMATCH_DETAILS__", .value = "false" },
+                },
             },
         });
         npm_install.dependOn(&react_bench.run.step);

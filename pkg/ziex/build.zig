@@ -93,7 +93,7 @@ fn buildFromSource(b: *std.Build, dist_files: *std.Build.Step.WriteFile, opts: F
         .name = "wasm_init",
         .config = .{
             .entrypoints = &.{b.path("src/wasm/init.ts")},
-            .format = .esm,
+            .format = .iife,
             .platform = .browser,
             .minify = true,
             .define = try mergeDefines(b, &.{
@@ -106,7 +106,7 @@ fn buildFromSource(b: *std.Build, dist_files: *std.Build.Step.WriteFile, opts: F
         .name = "wasm_init_dev",
         .config = .{
             .entrypoints = &.{b.path("src/wasm/init.ts")},
-            .format = .esm,
+            .format = .iife,
             .platform = .browser,
             .minify = false,
             .define = try mergeDefines(b, &.{

@@ -32,6 +32,7 @@ pub const browser = [_]SidebarProps.Section{
     .{ .title = "Web Workers", .href = "/examples/worker", .tags = &.{ "zx.worker", "OPFS", experimental.label } },
     .{ .title = "Web APIs", .href = "/examples/web", .tags = &.{ "zx.client.web", "canvas", "drag and drop", experimental.label } },
     .{ .title = "WebGPU", .href = "/examples/webgpu", .tags = &.{ "zx.client.web", "@embedFile", "WGSL" } },
+    .{ .title = "JSX", .href = "/examples/jsx", .tags = &.{ "zx.client.jsx", "React", "Vue", experimental.label } },
 };
 
 pub const realtime_and_ai = [_]SidebarProps.Section{
@@ -40,7 +41,7 @@ pub const realtime_and_ai = [_]SidebarProps.Section{
 };
 
 // Unlisted routes kept as e2e fixtures or works in progress: server-action, counter-list,
-// list-insert, progress, react, md, mdzx, telemetry, db, sqlite/server, postgres, mysql,
+// list-insert, progress, md, mdzx, telemetry, db, sqlite/server, postgres, mysql,
 // virtual-list, leak, overview, comptime, streaming/native.
 pub const categories = [_]SidebarProps.Category{
     .{ .title = "Fundamentals", .sections = &fundamentals },

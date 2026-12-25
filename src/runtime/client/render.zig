@@ -410,7 +410,7 @@ fn withBasePath(allocator: zx.Allocator, prefix: ?[]const u8, name: []const u8, 
 // IDL live state: setAttribute alone is wrong or incomplete for these.
 const properties: std.StaticStringMap(void) = .initComptime(.{
     .{"checked"},      .{"value"},          .{"selected"},      .{"muted"},
-    .{"defaultValue"}, .{"defaultChecked"}, .{"indeterminate"},
+    .{"defaultValue"}, .{"defaultChecked"}, .{"indeterminate"}, .{"jsxProps"},
 });
 
 fn isDomProperty(name: []const u8) bool {

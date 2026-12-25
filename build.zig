@@ -205,7 +205,7 @@ pub fn build(b: *std.Build) !void {
                 .app = b.path("test/client/fixture/app.zig"),
                 .manifest = b.path("test/server/manifest.zon"),
             });
-            for ([_][]const u8{ "counter", "rows", "toggle" }) |name| {
+            for ([_][]const u8{ "counter", "rows", "toggle", "jsx" }) |name| {
                 const island = TranslatedZx.create(b, exe, .{
                     .root_source_file = b.path(b.fmt("test/client/fixture/{s}.zx", .{name})),
                     .target = client_target,

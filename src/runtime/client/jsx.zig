@@ -1,44 +1,44 @@
-const zx = @import("../../root.zig");
 const std = @import("std");
+const zx = @import("../../root.zig");
+const js = @import("js.zig");
 
-pub const ComponentOptions = struct {
-    children: ?zx.Component,
-};
+// EXPERIMENTAL: a component written in JSX (React, Preact, Solid, ...), by its exported name.
+//
+//     pub const Counter = zx.client.jsx("Counter", struct { initial: i32 });
+//     <Counter @client initial={3} />
+//
+// It renders `<jsx-counter>`, which the app's own bundle mounts with `define` from `ziex/jsx`
+// once the browser has the props.
+pub fn component(comptime name: []const u8, comptime Props: type) fn (std.mem.Allocator, Props) std.mem.Allocator.Error!zx.Component {
+    return struct {
+        const tag = "jsx-" ++ lower(name);
 
-/// EXPERIMENTAL: Using react component within Ziex
-pub fn component(
-    allocator: zx.Allocator,
-    name: []const u8,
-    props: anytype,
-    options: ComponentOptions,
-) !zx.Component {
-    if (zx.platform.role == .client) {
-        @compileError(
-            \\ Client side zx.Component can't have JSX Component as children, 
-            \\ Because we the std.json serializer needs to be included in the WASM bundle, which will pollute the
-            \\ size of the WASM binary.
-            \\
-            \\ In the future we may add support component without props.
-        );
+        fn render(allocator: std.mem.Allocator, props: Props) std.mem.Allocator.Error!zx.Component {
+            var element: zx.Element = .{ .tag = .custom, .custom_tag = tag };
+            if (zx.platform.role == .client) element.attributes = try allocator.dupe(zx.Element.Attribute, &.{
+                .{ .name = "jsxProps", .value = try handOver(allocator, props) },
+            });
+            return .{ .element = element };
+        }
+    }.render;
+}
+
+fn lower(comptime name: []const u8) *const [name.len:0]u8 {
+    comptime {
+        var out: [name.len:0]u8 = undefined;
+        for (&out, name) |*c, n| c.* = std.ascii.toLower(n);
+        const result = out;
+        return &result;
     }
+}
 
-    const props_json = std.json.Stringify.valueAlloc(allocator, props, .{}) catch @panic("OOM");
+var handed_over: u32 = 0;
 
-    var aw: std.Io.Writer.Allocating = .init(allocator);
-    if (options.children) |c| try c.render(&aw.writer, .{});
-
-    return zx.Component{ .element = .{ .tag = .div, .attributes = &.{
-        .{
-            .name = "data-name",
-            .value = name,
-        },
-        .{
-            .name = "data-props",
-            .value = props_json,
-        },
-        .{
-            .name = "data-children",
-            .value = if (options.children) |_| aw.written() else null,
-        },
-    } } };
+// Leaves `props` as an object on `globalThis` for the element to take, and returns the key.
+// The key is set as a DOM property, so the element itself stays bare; each render has its own.
+fn handOver(allocator: std.mem.Allocator, props: anytype) std.mem.Allocator.Error![]const u8 {
+    handed_over +%= 1;
+    const key = try allocator.print("jsxProps{d}", .{handed_over});
+    try js.global.set(key, props);
+    return key;
 }

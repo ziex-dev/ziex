@@ -42,10 +42,10 @@ test.describe('Browser APIs Example', () => {
   });
 
   test('ships only the bindings the app imports', async ({ page }) => {
-    const glue = await page.evaluate(() => {
-      const shims = (globalThis as any).__zx_web;
-      return typeof shims === 'function' ? shims.toString().length : 0;
-    });
+    // The build puts them on the first line of the client script.
+    const src = await page.locator('script[src*="/assets/_/app."]').getAttribute('src');
+    const script = await (await page.request.get(new URL(src!, page.url()).href)).text();
+    const glue = script.match(/^\{const __zx_web=(\(.*);\n/)?.[1]?.length ?? 0;
     expect(glue).toBeGreaterThan(0);
     // The full table is ~190 KB; one app should need a small slice of it.
     expect(glue).toBeLessThan(40_000);

@@ -21,7 +21,7 @@ test "webglue emits only used shims" {
     const glue = try webglue.generate(std.testing.allocator, wasm);
     defer std.testing.allocator.free(glue);
     try std.testing.expectEqualStrings(
-        "globalThis.__zx_web=({R,S,N,H,W,F,V,A,T})=>{return{\"Node.appendChild\":(h,p0)=>H(R[h].appendChild(R[p0]))}};\n",
+        "({R,S,N,H,W,F,V,A,T})=>{return{\"Node.appendChild\":(h,p0)=>H(R[h].appendChild(R[p0]))}}",
         glue,
     );
 }
@@ -29,7 +29,7 @@ test "webglue emits only used shims" {
 test "webglue marks wasm without web imports" {
     const glue = try webglue.generate(std.testing.allocator, "\x00asm\x01\x00\x00\x00");
     defer std.testing.allocator.free(glue);
-    try std.testing.expectEqualStrings("globalThis.__zx_web=false;\n", glue);
+    try std.testing.expectEqualStrings("false", glue);
 }
 
 test "webglue rejects non-wasm" {
