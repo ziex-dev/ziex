@@ -113,6 +113,16 @@ test "schema > body takes the JSON parse options" {
     }.run);
 }
 
+test "schema > response takes the JSON stringify options" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const res = try h.fetch(arena, .{ .path = "/schema?upsert=true" });
+            try expectEqual(200, res.status);
+            try expect(std.mem.find(u8, res.body, "\"tag\"") == null);
+        }
+    }.run);
+}
+
 test "schema > body needs a JSON content type" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
@@ -147,7 +157,7 @@ test "schema > query parses types, defaults and optionals" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             for ([_]struct { []const u8, u16, []const u8 }{
-                .{ "/schema?upsert=true", 200, "{\"upsert\":true,\"page\":1,\"tag\":null,\"sort\":\"name\"}" },
+                .{ "/schema?upsert=true", 200, "{\"upsert\":true,\"page\":1,\"sort\":\"name\"}" },
                 .{ "/schema?upsert=0&page=7&tag=a%20b&sort=id", 200, "{\"upsert\":false,\"page\":7,\"tag\":\"a b\",\"sort\":\"id\"}" },
                 .{ "/schema", 400, "MissingQueryParam" },
                 .{ "/schema?upsert=true&page=abc", 400, "InvalidQueryParam" },

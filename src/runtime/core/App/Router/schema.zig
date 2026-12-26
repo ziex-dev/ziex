@@ -30,7 +30,7 @@ pub const Format = union(enum) {
 ///     .response = union(enum) { created: User, not_found: Error },
 /// })) !void {
 ///     const new_user = try schema.request.body(.{ .json = .{} });
-///     try schema.response.json(User{ .name = new_user.name }); // 201
+///     try schema.response.json(User{ .name = new_user.name }, .{}); // 201
 /// }
 /// ```
 pub fn Schema(comptime schema_options: Options) type {
@@ -107,22 +107,22 @@ pub fn Schema(comptime schema_options: Options) type {
             inner: Response,
 
             /// The value's type picks the status; for a shared type, name it: `Responses{ .conflict = err }`.
-            pub fn json(self: TypedResponse, value: anytype) !void {
+            pub fn json(self: TypedResponse, value: anytype, stringify_options: std.json.Stringify.Options) !void {
                 const R = options.response orelse @compileError("the schema declares no `.response`");
                 if (comptime !isResponses(R)) {
-                    try self.send(.ok, @as(R, value));
+                    try self.send(.ok, @as(R, value), stringify_options);
                 } else if (@TypeOf(value) == R) {
                     switch (value) {
-                        inline else => |payload, tag| try self.send(@field(Status, @tagName(tag)), payload),
+                        inline else => |payload, tag| try self.send(@field(Status, @tagName(tag)), payload, stringify_options),
                     }
                 } else {
-                    try self.send(comptime statusOf(R, @TypeOf(value)), value);
+                    try self.send(comptime statusOf(R, @TypeOf(value)), value, stringify_options);
                 }
             }
 
-            fn send(self: TypedResponse, status: Status, payload: anytype) !void {
+            fn send(self: TypedResponse, status: Status, payload: anytype, stringify_options: std.json.Stringify.Options) !void {
                 self.inner.setStatus(status);
-                if (@TypeOf(payload) != void) try self.inner.json(payload, .{});
+                if (@TypeOf(payload) != void) try self.inner.json(payload, stringify_options);
             }
         };
     };
@@ -154,8 +154,8 @@ fn statusOf(comptime R: type, comptime T: type) Status {
     const info = @typeInfo(R).@"union";
     for (info.field_names, info.field_types) |name, F| {
         if (F != T) continue;
-        if (status != null) @compileError("more than one response is a `" ++ @typeName(T) ++ "`; name the status: `json(Responses{ ." ++ name ++ " = ... })`");
+        if (status != null) @compileError("more than one response is a `" ++ @typeName(T) ++ "`; name the status: `json(Responses{ ." ++ name ++ " = ... }, .{})`");
         status = @field(Status, name);
     }
-    return status orelse @compileError("`" ++ @typeName(T) ++ "` is not a declared response type; name the status: `json(Responses{ .<status> = ... })`");
+    return status orelse @compileError("`" ++ @typeName(T) ++ "` is not a declared response type; name the status: `json(Responses{ .<status> = ... }, .{})`");
 }

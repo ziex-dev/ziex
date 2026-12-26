@@ -17,7 +17,7 @@ pub fn GET(route: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .query = Us
         route.response.setStatus(.bad_request);
         return route.response.text(@errorName(err));
     };
-    try schema.response.json(query);
+    try schema.response.json(query, .{ .emit_null_optional_fields = false });
 }
 
 pub fn POST(route: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .body = NewUser }, .response = Responses })) !void {
@@ -26,26 +26,26 @@ pub fn POST(route: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .body = Ne
         return route.response.text(@errorName(err));
     };
     if (std.mem.eql(u8, new_user.name, "taken")) {
-        return schema.response.json(Responses{ .conflict = .{ .message = "name taken" } });
+        return schema.response.json(Responses{ .conflict = .{ .message = "name taken" } }, .{});
     }
     route.response.headers.set("x-route", "plain");
-    try schema.response.json(User{ .id = new_user.age, .name = new_user.name });
+    try schema.response.json(User{ .id = new_user.age, .name = new_user.name }, .{});
 }
 
 pub fn PUT(_: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .body = NewUser }, .response = NewUser })) !void {
-    try schema.response.json(try schema.request.body(.{ .json = .{ .ignore_unknown_fields = true } }));
+    try schema.response.json(try schema.request.body(.{ .json = .{ .ignore_unknown_fields = true } }), .{});
 }
 
 pub fn PATCH(_: zx.Route, schema: zx.Route.Schema(.{ .response = []const User })) !void {
     var users = [_]User{.{ .id = 1, .name = "ada" }};
     const list: []User = &users;
-    try schema.response.json(list);
+    try schema.response.json(list, .{});
 }
 
 // Only the schema: the plain route is `schema.route`.
 pub fn DELETE(schema: zx.Route.Schema(.{ .response = Responses })) !void {
     if (schema.route.request.query.get("missing") != null) {
-        return schema.response.json(Responses{ .not_found = .{ .message = "no such user" } });
+        return schema.response.json(Responses{ .not_found = .{ .message = "no such user" } }, .{});
     }
-    try schema.response.json(Responses{ .no_content = {} });
+    try schema.response.json(Responses{ .no_content = {} }, .{});
 }
