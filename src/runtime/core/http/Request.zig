@@ -1,10 +1,13 @@
 const Request = @This();
 
 const std = @import("std");
+
 const http = @import("../http.zig");
 const Transport = @import("Transport.zig");
 const Telemetry = @import("../Telemetry.zig");
 const Form = @import("Form.zig");
+
+const ContentType = http.ContentType;
 
 pub const Method = http.Method;
 pub const Version = http.Version;
@@ -89,7 +92,7 @@ pub fn json(self: *const Request, comptime T: type, options: std.json.ParseOptio
 /// MDN: [Request.formData](https://developer.mozilla.org/en-US/docs/Web/API/Request/formData)
 pub fn form(self: *const Request) Form {
     const content_type = self.headers.get("content-type") orelse "";
-    const multipart = std.mem.find(u8, content_type, "multipart/form-data") != null;
+    const multipart = ContentType.fromHeader(content_type) == .@"multipart/form-data";
     return .{
         .arena = self.arena,
         .source = if (multipart) .{ .multipart = self.transport } else .{ .urlencoded = self.transport },

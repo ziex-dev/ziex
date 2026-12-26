@@ -62,22 +62,45 @@ test "schema > a void response has no body" {
     }.run);
 }
 
-test "schema > body passes the parse error to the handler" {
+test "schema > a bad body is passed to the handler" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            for ([_][2][]const u8{
-                .{ "", "UnexpectedEndOfInput" },
-                .{ "{\"name\":", "UnexpectedEndOfInput" },
-                .{ "{}", "MissingField" },
-                .{ "{\"name\":\"ada\",\"extra\":1}", "UnknownField" },
-                .{ "{\"name\":\"ada\",\"age\":300}", "Overflow" },
+            for ([_]struct { []const u8, []const u8, u16 }{
+                .{ "", "MissingBody", 400 },
+                .{ " ", "MalformedBody", 400 },
+                .{ "{\"name\":", "MalformedBody", 400 },
+                .{ "{name:1}", "MalformedBody", 400 },
+                .{ "{}", "InvalidBody", 422 },
+                .{ "{\"name\":1}", "InvalidBody", 422 },
+                .{ "{\"name\":\"ada\",\"extra\":1}", "InvalidBody", 422 },
+                .{ "{\"name\":\"ada\",\"age\":300}", "InvalidBody", 422 },
             }) |case| {
                 const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .headers = &json_type, .payload = case[0] });
-                try expectEqual(400, res.status);
+                try expectEqual(case[2], res.status);
                 try expectEqualStrings(case[1], res.body);
             }
         }
     }.run);
+}
+
+test "schema > an uncaught request error is sent with its status" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const text_type = [_]zx.testing.Header{.{ .name = "Content-Type", .value = "text/plain" }};
+            for ([_]struct { []const zx.testing.Header, []const u8, u16 }{
+                .{ &json_type, "", 400 },
+                .{ &json_type, "{", 400 },
+                .{ &json_type, "{}", 422 },
+                .{ &text_type, "{}", 415 },
+                .{ &.{}, "{}", 415 },
+            }) |case| {
+                const res = try h.fetch(arena, .{ .method = .PUT, .path = "/schema", .headers = case[0], .payload = case[1] });
+                try expectEqual(case[2], res.status);
+            }
+        }
+    }.run);
+    try expectEqual(.bad_request, zx.http.errorStatus(error.MissingQueryParam));
+    try expectEqual(.internal_server_error, zx.http.errorStatus(error.MissingField));
 }
 
 test "schema > body takes the JSON parse options" {
@@ -94,21 +117,28 @@ test "schema > body needs a JSON content type" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
             const payload = "{\"name\":\"ada\"}";
-            for ([_]struct { []const u8, u16 }{
-                .{ "application/json; charset=utf-8", 201 },
-                .{ "Application/JSON", 201 },
-                .{ "application/merge-patch+json", 201 },
-                .{ "text/plain", 400 },
-                .{ "application/jsonp", 400 },
+            for ([_]struct { []const u8, u16, []const u8 }{
+                .{ "application/json; charset=utf-8", 201, "" },
+                .{ "Application/JSON", 201, "" },
+                .{ "application/merge-patch+json", 201, "" },
+                .{ "model/gltf+json", 201, "" },
+                .{ "text/json", 201, "" },
+                .{ "text/plain", 415, "UnsupportedMediaType" },
+                .{ "application/jsonp", 415, "UnsupportedMediaType" },
+                .{ "", 415, "MissingContentType" },
             }) |case| {
                 const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .headers = &.{.{ .name = "Content-Type", .value = case[0] }}, .payload = payload });
                 try expectEqual(case[1], res.status);
-                if (case[1] == 400) try expectEqualStrings("UnsupportedMediaType", res.body);
+                if (case[1] == 415) try expectEqualStrings(case[2], res.body);
             }
 
-            const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .payload = payload });
+            var res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .payload = payload });
+            try expectEqual(415, res.status);
+            try expectEqualStrings("MissingContentType", res.body);
+
+            res = try h.fetch(arena, .{ .method = .POST, .path = "/schema" });
             try expectEqual(400, res.status);
-            try expectEqualStrings("UnsupportedMediaType", res.body);
+            try expectEqualStrings("MissingBody", res.body);
         }
     }.run);
 }
@@ -119,8 +149,8 @@ test "schema > query parses types, defaults and optionals" {
             for ([_]struct { []const u8, u16, []const u8 }{
                 .{ "/schema?upsert=true", 200, "{\"upsert\":true,\"page\":1,\"tag\":null,\"sort\":\"name\"}" },
                 .{ "/schema?upsert=0&page=7&tag=a%20b&sort=id", 200, "{\"upsert\":false,\"page\":7,\"tag\":\"a b\",\"sort\":\"id\"}" },
-                .{ "/schema", 400, "MissingField" },
-                .{ "/schema?upsert=true&page=abc", 400, "InvalidValue" },
+                .{ "/schema", 400, "MissingQueryParam" },
+                .{ "/schema?upsert=true&page=abc", 400, "InvalidQueryParam" },
             }) |case| {
                 const res = try h.fetch(arena, .{ .path = case[0] });
                 try expectEqual(case[1], res.status);

@@ -269,7 +269,7 @@ pub fn prepareNotFound(
     return null;
 }
 
-/// Set 500 status/content-type and build the error component (if any).
+/// Set the error's status (`zx.http.errorStatus`)/content-type and build the error component (if any).
 /// When no error page exists, sets the plain-text fallback body.
 pub fn prepareError(
     http: zx.http.Transport,
@@ -281,21 +281,24 @@ pub fn prepareError(
     app_ctx: ?*anyopaque,
     err: anyerror,
 ) ?Component {
-    std.log.err("handler error at {s}: {t}", .{ pathname, err });
+    const status = zx.http.errorStatus(err);
+    // The client's mistake, not the app's.
+    const bad_request = status.class() == .client_error;
+    if (bad_request) std.log.debug("bad request at {s}: {t}", .{ pathname, err }) else std.log.err("handler error at {s}: {t}", .{ pathname, err });
     // freestanding/WASI has no @returnAddress, so traces are always empty there.
     if (comptime std.debug.sys_can_stack_trace and zx.platform.os != .freestanding) {
-        if (@errorReturnTrace()) |trace| {
+        if (!bad_request) if (@errorReturnTrace()) |trace| {
             std.debug.dumpErrorReturnTrace(trace);
-        }
+        };
     }
-    http.resSetStatus(500);
+    response.setStatus(status);
     http.resHeaderSet("Content-Type", "text/html");
     if (renderError(pathname, request, response, allocator, io, app_ctx, err)) |cmp| {
         var page = cmp;
         injections.inject(allocator, io, &page, pathname, false);
         return page;
     }
-    http.resSetBody("500 Internal Server Error");
+    http.resSetBody(allocator.print("{f}", .{response}) catch "");
     return null;
 }
 

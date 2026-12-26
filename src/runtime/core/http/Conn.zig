@@ -4,15 +4,18 @@
 const Conn = @This();
 
 const std = @import("std");
-const zx = @import("../../../root.zig");
 const builtin = @import("builtin");
-const Transport = @import("Transport.zig");
-const Request = @import("Request.zig");
-const Response = @import("Response.zig");
-const CookieOptions = @import("../http.zig").CookieOptions;
-const Form = @import("Form.zig");
-const websocket = @import("../websocket.zig");
+const zx = @import("../../../root.zig");
+
 const wasm_ext = @import("../../server/wasm/extern.zig");
+
+const websocket = zx.websocket;
+const Transport = zx.http.Transport;
+const Request = zx.http.Request;
+const Response = zx.http.Response;
+const CookieOptions = zx.http.CookieOptions;
+const ContentType = zx.http.ContentType;
+const Form = zx.http.Form;
 
 pub const HeaderEntry = struct { name: []const u8, value: []const u8 };
 
@@ -387,10 +390,7 @@ const FormCache = struct {
         self.parsed = true;
         self.count = 0;
 
-        const prefix = "application/x-www-form-urlencoded";
-        const ct = b.content_type;
-        const is_urlencoded = ct.len >= prefix.len and std.ascii.eqlIgnoreCase(ct[0..prefix.len], prefix);
-        if (!is_urlencoded) return;
+        if (ContentType.fromHeader(b.content_type) != .@"application/x-www-form-urlencoded") return;
 
         QueryCache.parseUrlEncoded(self, b.allocator, b.body);
     }

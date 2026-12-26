@@ -66,7 +66,7 @@ fn handlerId(request: zx.server.Request) ?[]const u8 {
 
 // Forms send them as `__$states`; actions bound to other events as the JSON body.
 fn actionStates(request: zx.server.Request, arena: std.mem.Allocator) ?[]const Raw {
-    const json = std.mem.startsWith(u8, request.headers.get("content-type") orelse "", "application/json");
+    const json = zx.http.ContentType.isJson(request.headers.get("content-type") orelse "");
     const encoded = if (json) request.text() else request.form().get(Constants.states_field);
     return zx.util.zxon.parse([]const Raw, arena, encoded orelse return null, .{}) catch null;
 }

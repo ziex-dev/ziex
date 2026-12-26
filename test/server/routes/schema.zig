@@ -22,7 +22,7 @@ pub fn GET(route: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .query = Us
 
 pub fn POST(route: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .body = NewUser }, .response = Responses })) !void {
     const new_user = schema.request.body(.{ .json = .{} }) catch |err| {
-        route.response.setStatus(.bad_request);
+        route.response.setStatus(zx.http.errorStatus(err));
         return route.response.text(@errorName(err));
     };
     if (std.mem.eql(u8, new_user.name, "taken")) {

@@ -5,6 +5,8 @@ const Route = zx.Route;
 const Request = zx.http.Request;
 const Response = zx.http.Response;
 const Status = zx.http.Status;
+const ContentType = zx.http.ContentType;
+const RequestError = zx.http.RequestError;
 
 pub const Options = struct {
     request: struct {
@@ -60,19 +62,31 @@ pub fn Schema(comptime schema_options: Options) type {
             const Body = options.request.body orelse void;
             const Query = options.request.query orelse void;
 
-            /// Fails with `UnsupportedMediaType` when the `Content-Type` isn't the given format.
-            pub fn body(self: TypedRequest, format: Format) (std.json.ParseError(std.json.Scanner) || error{UnsupportedMediaType})!Body {
+            pub fn body(self: TypedRequest, format: Format) (RequestError || error{OutOfMemory})!Body {
                 if (options.request.body == null) @compileError("the schema declares no `.request.body`");
+                // Body first: a request without one needs no `Content-Type`.
+                const raw = self.inner.text() orelse return error.MissingBody;
+                const content_type = self.inner.headers.get("content-type") orelse "";
+                if (ContentType.essence(content_type).len == 0) return error.MissingContentType;
                 switch (format) {
                     .json => |parse_options| {
-                        if (!isJson(self.inner.headers.get("content-type") orelse "")) return error.UnsupportedMediaType;
-                        return std.json.parseFromSliceLeaky(Body, self.inner.arena, self.inner.text() orelse "", parse_options);
+                        if (!ContentType.isJson(content_type)) return error.UnsupportedMediaType;
+                        return std.json.parseFromSliceLeaky(Body, self.inner.arena, raw, parse_options) catch |err| switch (err) {
+                            error.OutOfMemory => error.OutOfMemory,
+                            else => {
+                                std.log.debug("invalid request body: {t}", .{err});
+                                return switch (err) {
+                                    error.SyntaxError, error.UnexpectedEndOfInput, error.BufferUnderrun => error.MalformedBody,
+                                    else => error.InvalidBody,
+                                };
+                            },
+                        };
                     },
                 }
             }
 
             /// A missing parameter takes the field's default, else null when optional.
-            pub fn query(self: TypedRequest) error{ MissingField, InvalidValue }!Query {
+            pub fn query(self: TypedRequest) RequestError!Query {
                 if (options.request.query == null) @compileError("the schema declares no `.request.query`");
                 const info = @typeInfo(Query).@"struct";
                 var result: Query = undefined;
@@ -81,9 +95,9 @@ pub fn Schema(comptime schema_options: Options) type {
                     const V = if (optional) @typeInfo(F).optional.child else F;
                     const default: ?F = comptime attrs.defaultValue(F) orelse if (optional) @as(F, null) else null;
                     @field(result, name) = if (self.inner.query.get(name)) |raw|
-                        zx.http.parseValue(V, raw) orelse return error.InvalidValue
+                        zx.http.parseValue(V, raw) orelse return error.InvalidQueryParam
                     else
-                        default orelse return error.MissingField;
+                        default orelse return error.MissingQueryParam;
                 }
                 return result;
             }
@@ -118,14 +132,6 @@ pub fn isSchema(comptime T: type) bool {
     return @typeInfo(T) == .@"struct" and @hasDecl(T, "options") and @TypeOf(T.options) == Options;
 }
 
-// `application/json` or `application/*+json`, with or without parameters.
-fn isJson(content_type: []const u8) bool {
-    const end = std.mem.findScalar(u8, content_type, ';') orelse content_type.len;
-    const media_type = std.mem.trim(u8, content_type[0..end], " \t");
-    if (std.ascii.eqlIgnoreCase(media_type, "application/json")) return true;
-    return std.ascii.startsWithIgnoreCase(media_type, "application/") and std.ascii.endsWithIgnoreCase(media_type, "+json");
-}
-
 fn isResponses(comptime R: type) bool {
     return @typeInfo(R) == .@"union";
 }
@@ -135,7 +141,7 @@ fn checkResponses(comptime R: type) void {
     const info = @typeInfo(R).@"union";
     if (info.tag_type == null) @compileError("Route.Schema: `.response` must be a `union(enum)`, got an untagged union");
     for (info.field_names, info.field_types) |name, F| {
-        if (!@hasField(Status, name)) @compileError("Route.Schema: response `" ++ name ++ "` is not a `zx.http.Status` name, e.g. `ok` or `not_found`");
+        if (!@hasField(Status, name)) @compileError("Route.Schema: response `" ++ name ++ "` is not a `" ++ @typeName(Status) ++ "` name, e.g. `ok` or `not_found`");
         const status = @field(Status, name);
         if (status.class() == .informational) @compileError("Route.Schema: `" ++ name ++ "` can't be a final response");
         const bodyless = status == .no_content or status == .reset_content or status == .not_modified;
