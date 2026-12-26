@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "properties": {
+    "request": {
+      "type": "string",
+      "enum": [
+        "attach"
+      ],
+      "description": "The app that `zx dev` runs is attached to."
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Where `zx dev` was started, to tell running apps apart.",
+      "default": "$ZED_WORKTREE_ROOT"
+    },
+    "pid": {
+      "type": [
+        "integer",
+        "string"
+      ],
+      "description": "The app to attach to, when `zx dev` runs several."
+    },
+    "initCommands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "LLDB commands to run before attaching."
+    },
+    "postRunCommands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "LLDB commands to run after attaching."
+    }
+  }
+}

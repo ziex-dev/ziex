@@ -17,6 +17,7 @@ import {
 
 import { activateMultilineStringDecorator } from "./util/string";
 import { configurationMiddleware } from "./util/config";
+import { activateDebugging } from "./util/debug";
 import { envWithZig, findZigExecutable } from "./util/zig";
 
 let client: LanguageClient | undefined;
@@ -26,6 +27,7 @@ const execFile = util.promisify(childProcess.execFile);
 
 export async function activate(context: ExtensionContext) {
   activateMultilineStringDecorator(context);
+  activateDebugging(context, (dir) => getDapCommand(context, dir));
 
   // The extension also activates for `.zig` files (e.g. a Zig monorepo that is
   // not a Ziex project), so the server is only started once a `.zx` file is
@@ -155,16 +157,29 @@ async function getLspCommand(context: ExtensionContext, file: string): Promise<L
   return { command: "", args: [], zig };
 }
 
+/// Resolves how to start the debug adapter for the app in `dir`.
+async function getDapCommand(context: ExtensionContext, dir: string): Promise<LspCommand> {
+  const zig = await findZigExecutable(context, dir);
+  const env = zig ? envWithZig(zig) : undefined;
+  // An older CLI doesn't have the command.
+  const zx = await findZxExecutable(dir, ["dap", "--help"]);
+  if (zx) return { command: zx, args: ["dap"], cwd: dir, env, zig };
+
+  const projectDir = zig ? await findZxProjectDir(zig, path.join(dir, "build.zig")) : undefined;
+  if (!zig || !projectDir) return { command: "", args: [], zig };
+  return { command: zig, args: ["build", "zx", "--", "dap"], cwd: projectDir, env, zig };
+}
+
 /// Resolves `zx` from PATH, falling back to the default install location
 /// (`$ZX_INSTALL/bin` or `~/.zx/bin`). VS Code doesn't always inherit the
 /// shell PATH (e.g. WSL remote, or Windows before a restart after install).
-async function findZxExecutable(cwd?: string): Promise<string | undefined> {
+async function findZxExecutable(cwd?: string, check: string[] = ["version"]): Promise<string | undefined> {
   const exe = isWindows ? "zx.exe" : "zx";
   const installRoot = process.env.ZX_INSTALL || path.join(os.homedir(), ".zx");
   const candidates = ["zx", path.join(installRoot, "bin", exe)];
   for (const candidate of candidates) {
     try {
-      await execFile(candidate, ["version"], {
+      await execFile(candidate, check, {
         cwd,
         maxBuffer: 1024 * 1024,
         timeout: 5000,

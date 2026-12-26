@@ -90,12 +90,21 @@ ZLS options go in the `zls` section of `eglot-workspace-configuration` (use
 Turn on `eglot-inlay-hints-mode` to see inlay hints. See the
 [editor guide](../README.md) for the Ziex defaults.
 
+## Debugging
+
+With [Dape](https://github.com/svaante/dape) installed and `zx dev` running, set breakpoints
+with `M-x dape-breakpoint-toggle`, then run `M-x dape` and choose `ziex`. It works from `.zx`
+and `.zig` files. Set `zx-ts-mode-dap-command` to force a command.
+
+See the [editor guide](../README.md#debugger) for what it needs.
+
 ## Customization
 
 | Variable                     | Default        | Description                                |
 | ---------------------------- | -------------- | ------------------------------------------ |
 | `zx-ts-mode-indent-offset`   | `4`            | Spaces per indentation step.               |
 | `zx-ts-mode-lsp-command`     | `nil` (auto)   | Command Eglot uses to start the server.    |
+| `zx-ts-mode-dap-command`     | `nil` (auto)   | Command Dape uses to start the debugger.   |
 | `zx-ts-mode-grammar-source`  | see above      | Recipe used by `zx-ts-mode-install-grammar`. |
 
 Three faces are defined for the markup so it can be told apart from the Zig

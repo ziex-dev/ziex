@@ -16,6 +16,36 @@ your project instead:
 zig build zx -Dziex-lsp=true --release=fast -- lsp
 ```
 
+## Debugger
+
+`zx dap` is a [debug adapter](https://microsoft.github.io/debug-adapter-protocol/) for the
+server side of the app that `zx dev` runs, with breakpoints, stepping and variables in
+`.zx` and `.zig` files. It attaches to the running app, and stays attached when a rebuild
+restarts it. Each editor guide shows how to start it.
+
+It uses `lldb-dap` from LLDB 18 or later: part of Xcode on macOS, and usually in the `lldb`
+package on Linux. On Linux, attaching may also need
+`sudo sysctl kernel.yama.ptrace_scope=0`. Windows isn't supported yet.
+
+The adapter takes `attach` requests with these arguments, all optional:
+
+| Argument | Description |
+| --- | --- |
+| `cwd` | Where `zx dev` was started, to tell running apps apart. Default: the adapter's directory |
+| `pid` | The app to attach to, when `zx dev` runs several |
+| `initCommands`, `postRunCommands` | LLDB commands to run before and after attaching |
+
+To use a specific `lldb-dap`, start the adapter with `zx dap --lldb-dap <path>`.
+
+Notes:
+
+- Code that runs before the debugger is attached, such as `main`, isn't stopped in.
+- While the app is paused, a rebuild waits until you continue.
+- Without the `zx` CLI, `zig build zx -- dap` starts the same adapter.
+- Client components run in the browser. Debug those in Chrome, with the
+  [C/C++ DevTools Support](https://chromewebstore.google.com/detail/cc++-devtools-support-dwa/pdcpmagijalfljmkmjngeonclgbbannb)
+  extension, or in [VS Code](vscode/README.md#client).
+
 ## Settings
 
 The embedded ZLS takes the standard

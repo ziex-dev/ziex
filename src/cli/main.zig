@@ -16,6 +16,7 @@ const fmt = @import("fmt.zig");
 const diagnose = @import("diagnose.zig");
 const env = @import("env.zig");
 const lsp = @import("lsp.zig");
+const dap = if (builtin.cpu.arch.isWasm()) struct {} else @import("dap.zig");
 const bundle = @import("bundle.zig");
 const update = @import("update.zig");
 const upgrade = @import("upgrade.zig");
@@ -36,7 +37,7 @@ const use_debug_allocator = builtin.optimize == .debug and switch (builtin.os.ta
 
 const os_modules = switch (builtin.os.tag) {
     .wasi, .freestanding => .{ version, app_cmd, dev, transpile, fmt, diagnose, lsp },
-    else => .{ version, init, app_cmd, dev, serve, build_cmd, transpile, fmt, diagnose, env, lsp, bundle, update, upgrade },
+    else => .{ version, init, app_cmd, dev, serve, build_cmd, transpile, fmt, diagnose, env, lsp, dap, bundle, update, upgrade },
 };
 
 pub fn main(init_process: std.process.Init) !void {

@@ -22,6 +22,8 @@
 ;; Language server support comes from `zx lsp' via Eglot; the entry is added
 ;; to `eglot-server-programs' when Eglot is loaded.  See ide/emacs/README.md
 ;; for the full setup, including the libtree-sitter version ZX needs.
+;;
+;; Debugging comes from `zx dap' via Dape, as the `ziex' configuration.
 
 ;;; Code:
 
@@ -50,6 +52,13 @@
 When nil, use `zx lsp' if `zx' is on `exec-path', and otherwise build
 and run the server from the project with
 `zig build zx -Dziex-lsp=true -- lsp', using the nearest build.zig."
+  :type '(choice (const :tag "Automatic" nil)
+                 (repeat :tag "Command" string)))
+
+(defcustom zx-ts-mode-dap-command nil
+  "Command that starts the ZX debug adapter for Dape.
+When nil, use `zx dap' if `zx' is on `exec-path', and otherwise
+`zig build zx -- dap' with the nearest build.zig."
   :type '(choice (const :tag "Automatic" nil)
                  (repeat :tag "Command" string)))
 
@@ -326,26 +335,55 @@ does not; its title is a `string' or `identifier' child."
         (setq name-node child)))
     (and name-node (treesit-node-text name-node t))))
 
-;;; Eglot
+;;; Eglot and Dape
+
+(defun zx-ts-mode--command (command &rest build-args)
+  "Return how to run the zx CLI's COMMAND.
+Without the CLI it is built from the project, with BUILD-ARGS."
+  (if (executable-find "zx")
+      (list "zx" command)
+    (let ((root (and buffer-file-name
+                     (locate-dominating-file buffer-file-name "build.zig"))))
+      (append '("zig" "build")
+              (when root
+                (list "--build-file" (expand-file-name "build.zig" root)))
+              build-args
+              (list "zx" "--" command)))))
 
 (defun zx-ts-mode-eglot-contact (&optional _interactive)
   "Return the ZX language server command for Eglot.
 Reads `zx-ts-mode-lsp-command' on every connection, so customizing it
 takes effect without reloading."
   (or zx-ts-mode-lsp-command
-      (if (executable-find "zx")
-          '("zx" "lsp")
-        (let ((root (and buffer-file-name
-                         (locate-dominating-file buffer-file-name "build.zig"))))
-          (append '("zig" "build")
-                  (when root
-                    (list "--build-file" (expand-file-name "build.zig" root)))
-                  '("-Dziex-lsp=true" "--release=fast" "zx" "--" "lsp"))))))
+      (zx-ts-mode--command "lsp" "-Dziex-lsp=true" "--release=fast")))
 
 (with-eval-after-load 'eglot
   (when (boundp 'eglot-server-programs)
     (add-to-list 'eglot-server-programs
                  '((zx-ts-mode mdzx-ts-mode) . zx-ts-mode-eglot-contact))))
+
+(defun zx-ts-mode--dape-command (config)
+  "Fill in the command of the Dape CONFIG."
+  (let ((command (or zx-ts-mode-dap-command (zx-ts-mode--command "dap"))))
+    (plist-put (plist-put config 'command (car command))
+               'command-args (cdr command))))
+
+(defun zx-ts-mode--app-directory ()
+  "Return the directory of the nearest build.zig."
+  (expand-file-name
+   (or (locate-dominating-file default-directory "build.zig")
+       default-directory)))
+
+(with-eval-after-load 'dape
+  (when (boundp 'dape-configs)
+    (add-to-list 'dape-configs
+                 '(ziex
+                   modes (zx-ts-mode mdzx-ts-mode zig-mode zig-ts-mode)
+                   fn zx-ts-mode--dape-command
+                   command-cwd zx-ts-mode--app-directory
+                   :type "ziex"
+                   :request "attach"
+                   :cwd zx-ts-mode--app-directory))))
 
 ;;; Mode
 

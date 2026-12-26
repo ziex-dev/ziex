@@ -10,6 +10,9 @@ repository = "https://github.com/ziex-dev/ziex"
 name = "zxls"
 languages = ["ZX", "MDZX"]
 
+[debug_adapters.ziex]
+schema_path = "debug_adapter_schemas/ziex.json"
+
 [grammars.zx]
 repository = "https://github.com/ziex-dev/ziex"
 rev = "f82d013f30a75d5a304716e85bf2e5f5d9305846"

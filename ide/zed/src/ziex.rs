@@ -1,5 +1,7 @@
 use zed_extension_api::{
-    self as zed, serde_json, settings::LspSettings, LanguageServerId, Result,
+    self as zed, serde_json, settings::LspSettings, DebugAdapterBinary, DebugConfig, DebugRequest,
+    DebugScenario, DebugTaskDefinition, LanguageServerId, Result, StartDebuggingRequestArguments,
+    StartDebuggingRequestArgumentsRequest,
 };
 
 struct ZiexExtension;
@@ -92,6 +94,70 @@ impl zed::Extension for ZiexExtension {
             return Ok(Some(settings));
         }
         Ok(Some(serde_json::json!({ "zls": settings })))
+    }
+
+    fn get_dap_binary(
+        &mut self,
+        _adapter_name: String,
+        config: DebugTaskDefinition,
+        user_provided_debug_adapter_path: Option<String>,
+        worktree: &zed::Worktree,
+    ) -> Result<DebugAdapterBinary, String> {
+        let (command, arguments) =
+            match user_provided_debug_adapter_path.or_else(|| worktree.which("zx")) {
+                Some(zx) => (zx, vec!["dap".into()]),
+                None if depends_on_ziex(worktree) => (
+                    worktree
+                        .which("zig")
+                        .ok_or("the debugger needs the zx CLI or zig on PATH")?,
+                    ["build", "zx", "--", "dap"].map(String::from).to_vec(),
+                ),
+                None => return Err("the debugger needs the zx CLI on PATH".into()),
+            };
+
+        let mut configuration: serde_json::Value =
+            serde_json::from_str(&config.config).map_err(|err| err.to_string())?;
+        if let Some(object) = configuration.as_object_mut() {
+            object
+                .entry("cwd")
+                .or_insert_with(|| worktree.root_path().into());
+        }
+        Ok(DebugAdapterBinary {
+            command: Some(command),
+            arguments,
+            envs: worktree.shell_env(),
+            cwd: Some(worktree.root_path()),
+            connection: None,
+            request_args: StartDebuggingRequestArguments {
+                configuration: configuration.to_string(),
+                request: StartDebuggingRequestArgumentsRequest::Attach,
+            },
+        })
+    }
+
+    fn dap_request_kind(
+        &mut self,
+        _adapter_name: String,
+        _config: serde_json::Value,
+    ) -> Result<StartDebuggingRequestArgumentsRequest, String> {
+        Ok(StartDebuggingRequestArgumentsRequest::Attach)
+    }
+
+    fn dap_config_to_scenario(&mut self, config: DebugConfig) -> Result<DebugScenario, String> {
+        let DebugRequest::Attach(attach) = config.request else {
+            return Err("start the app with `zx dev`, then attach to it".into());
+        };
+        let mut configuration = serde_json::json!({ "request": "attach" });
+        if let Some(pid) = attach.process_id {
+            configuration["pid"] = pid.into();
+        }
+        Ok(DebugScenario {
+            label: config.label,
+            adapter: config.adapter,
+            build: None,
+            config: configuration.to_string(),
+            tcp_connection: None,
+        })
     }
 }
 

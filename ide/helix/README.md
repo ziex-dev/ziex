@@ -97,3 +97,33 @@ args = ["build", "zx", "-Dziex-lsp=true", "--release=fast", "--", "lsp"]
 ```
 
 See the [editor guide](../README.md) for the Ziex defaults.
+
+---
+
+## 5. Debugging
+
+Add the debugger to the languages in `languages.toml`, each below its own `[[language]]` entry:
+
+```toml
+[[language]]
+name = "zx"
+# ...
+
+[language.debugger]
+name = "ziex"
+transport = "stdio"
+command = "zx"
+args = ["dap"]
+
+[[language.debugger.templates]]
+name = "server"
+request = "attach"
+args = {}
+```
+
+With `zx dev` running, start Helix in the same directory, set breakpoints with `<space>Gb` and
+start with `<space>Gl`. The same `debugger` table under `name = "zig"` starts it from `.zig` files.
+
+Without the `zx` CLI, use `command = "zig"` with `args = ["build", "zx", "--", "dap"]`.
+
+See the [editor guide](../README.md#debugger) for what it needs.

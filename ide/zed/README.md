@@ -32,3 +32,22 @@ Put ZLS options under `lsp.zxls.settings`:
 ```
 
 See the [editor guide](../README.md) for the Ziex defaults.
+
+## Debugging
+
+Add the server to `.zed/debug.json`:
+
+```json
+[
+  {
+    "label": "Ziex: Debug Server",
+    "adapter": "ziex",
+    "request": "attach"
+  }
+]
+```
+
+With `zx dev` running, set breakpoints in `.zx` or `.zig` files and start it with
+`debugger: start`. Set `cwd` when `zx dev` wasn't started in the opened folder.
+
+See the [editor guide](../README.md#debugger) for what it needs.

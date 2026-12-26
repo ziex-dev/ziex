@@ -516,6 +516,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
         if (use_stable_assets) {
             const wasm_name = b.fmt("{s}.wasm", .{client_asset_stem});
+            var installed_wasm = wasm_binpath;
             if (uses_local_bindings and link_client_bindings) {
                 const js_name = b.fmt("{s}.js", .{client_asset_stem});
                 const bindings = addAsset(b, zx_cli, opts, zxjs_path, client_asset_stem, ".js");
@@ -523,15 +524,26 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
                 bindings.run.addFileArg(wasm_binpath);
                 bindings.run.setName("generate client bindings");
                 installAsset(b, bindings.dir.path(b, js_name), "_", js_name);
+                if (is_dev_build) {
+                    const mapped = addAsset(b, zx_cli, opts, wasm_binpath, client_asset_stem, ".wasm");
+                    mapped.run.addArg("--no-hash");
+                    mapped.run.setName("map client debug info");
+                    mapDebugInfo(b, mapped.run, opts);
+                    installed_wasm = mapped.dir.path(b, wasm_name);
+                }
             } else {
                 // Bindings from elsewhere load the wasm's own part of them from beside it.
                 const glue_name = b.fmt("{s}.web.js", .{client_asset_stem});
                 const glue = addAsset(b, zx_cli, opts, wasm_binpath, client_asset_stem, ".wasm");
                 glue.run.addArg("--no-hash");
+                if (is_dev_build) {
+                    mapDebugInfo(b, glue.run, opts);
+                    installed_wasm = glue.dir.path(b, wasm_name);
+                }
                 glue.run.setName("generate client bindings");
                 installAsset(b, glue.dir.path(b, glue_name), "_", glue_name);
             }
-            installAsset(b, wasm_binpath, "_", wasm_name);
+            installAsset(b, installed_wasm, "_", wasm_name);
 
             break :blk base_manifest_path;
         }
@@ -1336,6 +1348,7 @@ fn addWorkerAsset(
 
     const asset = addAsset(b, zx_cli, opts, exe.getEmittedBin(), stem, ".wasm");
     asset.run.setName(b.fmt("generate {s} bindings", .{rel}));
+    if (is_dev_build) mapDebugInfo(b, asset.run, opts);
     if (stable) {
         asset.run.addArg("--no-hash");
         // Written here, the URL keeps its path when the worker changes, so modules that embed it stay cached.
@@ -1470,6 +1483,16 @@ fn addAsset(
     run.addArgs(&.{ "--file-stem", stem, "--ext", ext, "--clean" });
     run.expectExitCode(0);
     return .{ .run = run, .dir = dir };
+}
+
+// Browsers then show the app's own sources of a wasm asset, not their transpiled copies.
+fn mapDebugInfo(b: *std.Build, run: *std.Build.Step.Run, opts: Resolved) void {
+    run.addArgs(&.{ "--map-debug", "--generated-dir" });
+    run.addDirectoryArg2(transpileStore(b, opts.site_path, true), .{ .make_absolute = true });
+    run.addArg("--source-dir");
+    run.addDirectoryArg2(opts.site_path, .{ .make_absolute = true });
+    run.addArg("--dep-file");
+    _ = run.addDepFileOutputArg2("asset.d", .{});
 }
 
 fn installAsset(b: *std.Build, src: LazyPath, subdir: []const u8, name: []const u8) void {

@@ -144,6 +144,9 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "cli_styles", .module = b.createModule(.{
                     .root_source_file = b.path("src/cli/styles.zig"),
                 }) },
+                .{ .name = "dap_apps", .module = b.createModule(.{
+                    .root_source_file = b.path("src/cli/dap/apps.zig"),
+                }) },
             },
         });
 

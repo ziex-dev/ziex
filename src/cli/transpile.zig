@@ -352,7 +352,7 @@ fn renderManifest(
     return manifest.render(arena);
 }
 
-fn writeDepFile(io: std.Io, path: []const u8, root_path: []const u8, inputs: []const []const u8) !void {
+pub fn writeDepFile(io: std.Io, path: []const u8, root_path: []const u8, inputs: []const []const u8) !void {
     var file = try Dir.cwd().createFile(io, path, .{});
     defer file.close(io);
     var buffer: [4096]u8 = undefined;

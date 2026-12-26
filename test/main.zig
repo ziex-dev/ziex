@@ -25,6 +25,7 @@ test {
     _ = @import("core/vdom.zig");
     _ = @import("core/csr.zig");
     _ = @import("core/dx.zig");
+    _ = @import("core/dwarf.zig");
     _ = @import("core/db.zig");
     _ = @import("core/telemetry.zig");
     _ = @import("core/db_postgres.zig");
@@ -50,6 +51,7 @@ test {
     _ = @import("core/websocket.zig");
     _ = @import("cli/lsp.zig");
     _ = @import("cli/dev.zig");
+    _ = @import("cli/dap.zig");
     _ = @import("util/sig.zig");
     _ = @import("core/whitespace.zig");
 }

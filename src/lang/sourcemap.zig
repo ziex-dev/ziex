@@ -215,11 +215,9 @@ pub const DecodedMap = struct {
         };
     }
 
-    /// Map a generated (.zig) position back to the source (original .zx).
-    pub fn generatedToSource(self: DecodedMap, line: i32, column: i32) ?Mapping {
+    // The last entry at or before a generated position.
+    pub fn floor(self: DecodedMap, line: i32, column: i32) ?usize {
         const entries = self.entries;
-        if (entries.len == 0) return null;
-
         var low: usize = 0;
         var high: usize = entries.len;
         while (low < high) {
@@ -231,8 +229,13 @@ pub const DecodedMap = struct {
                 high = mid;
             }
         }
-        if (low == 0) return null;
-        const idx = low - 1;
+        return if (low == 0) null else low - 1;
+    }
+
+    /// Map a generated (.zig) position back to the source (original .zx).
+    pub fn generatedToSource(self: DecodedMap, line: i32, column: i32) ?Mapping {
+        const entries = self.entries;
+        const idx = self.floor(line, column) orelse return null;
         const b = entries[idx];
 
         var clamped_col = column;
@@ -254,6 +257,69 @@ pub const DecodedMap = struct {
             .source_line = b.source_line,
             .source_column = b.source_column + col_offset,
         };
+    }
+};
+
+// As debuggers count: from 1, with 0 for an unknown one.
+pub const Position = struct { line: u64 = 0, column: u64 = 0 };
+
+/// Positions of a source's code in the file generated or copied from it, and back.
+pub const CodeMap = struct {
+    path: []const u8,
+    // Empty for a copy, where every position stays.
+    entries: []const Mapping = &.{},
+    // The generated line of each entry's first code, after any whitespace.
+    code_lines: []const i32 = &.{},
+
+    // Null without an embedded position map. `path` is as the map has it.
+    pub fn parse(arena: std.mem.Allocator, zig: []const u8) !?CodeMap {
+        const map = try PositionMap.parseEmbed(arena, zig) orelse return null;
+        if (map.source.len == 0 or map.entries.len == 0) return null;
+        const code_lines = try arena.alloc(i32, map.entries.len);
+
+        // What is generated after copied whitespace belongs to the code that follows it.
+        var offset: usize = 0;
+        var line: i32 = 0;
+        for (map.entries, code_lines, 0..) |*entry, *code_line, i| {
+            code_line.* = entry.generated_line;
+            while (line < entry.generated_line) : (line += 1) {
+                offset = (std.mem.findScalarPos(u8, zig, offset, '\n') orelse return error.InvalidMapData) + 1;
+            }
+            const at = offset + @as(usize, @intCast(entry.generated_column));
+            if (at >= zig.len or !std.ascii.isWhitespace(zig[at]) or i + 1 == map.entries.len) continue;
+            entry.source_line = map.entries[i + 1].source_line;
+            entry.source_column = map.entries[i + 1].source_column;
+            for (zig[at..]) |c| {
+                if (!std.ascii.isWhitespace(c)) break;
+                if (c == '\n') code_line.* += 1;
+            }
+        }
+        return .{ .path = map.source, .entries = map.entries, .code_lines = code_lines };
+    }
+
+    pub fn toSource(map: CodeMap, position: Position) Position {
+        if (position.line == 0 or map.entries.len == 0) return position;
+        const line = std.math.cast(i32, position.line - 1) orelse return .{};
+        const column = std.math.cast(i32, position.column -| 1) orelse return .{};
+        const decoded: DecodedMap = .{ .entries = map.entries, .allocator = undefined, .owned = false };
+        const starting = if (position.column == 0) std.mem.findScalar(i32, map.code_lines, line) else null;
+        const entry = map.entries[starting orelse decoded.floor(line, column) orelse return .{}];
+        return .{
+            .line = @intCast(entry.source_line + 1),
+            .column = if (position.column == 0) 0 else @intCast(entry.source_column + 1),
+        };
+    }
+
+    // The generated line of the first code from the source's `line` on.
+    pub fn toGeneratedLine(map: CodeMap, line: u64) ?u64 {
+        if (map.entries.len == 0) return line;
+        var best: ?struct { source: i32, generated: i32 } = null;
+        for (map.entries, map.code_lines) |entry, code_line| {
+            if (entry.source_line + 1 < line) continue;
+            if (best) |b| if (entry.source_line > b.source or (entry.source_line == b.source and code_line >= b.generated)) continue;
+            best = .{ .source = entry.source_line, .generated = code_line };
+        }
+        return if (best) |b| @intCast(b.generated + 1) else null;
     }
 };
 

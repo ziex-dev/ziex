@@ -26,7 +26,10 @@
   "activationEvents": [
     "onLanguage:zx",
     "onLanguage:mdzx",
-    "onLanguage:zig"
+    "onLanguage:zig",
+    "onDebugDynamicConfigurations:chrome",
+    "onDebugDynamicConfigurations:ziex",
+    "onDebugResolve:ziex"
   ],
   "main": "./out/extension",
   "contributes": {
@@ -137,6 +140,80 @@
         }
       }
     },
+    "breakpoints": [
+      {
+        "language": "zx"
+      },
+      {
+        "language": "mdzx"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "ziex",
+        "label": "Ziex Server",
+        "languages": [
+          "zx",
+          "mdzx"
+        ],
+        "configurationAttributes": {
+          "attach": {
+            "properties": {
+              "cwd": {
+                "type": "string",
+                "description": "Where `zx dev` was started, to tell running apps apart.",
+                "default": "${workspaceFolder}"
+              },
+              "pid": {
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "description": "The app to attach to, when `zx dev` runs several."
+              },
+              "lldbDap": {
+                "type": "string",
+                "description": "Path to lldb-dap. Found automatically when unset."
+              },
+              "initCommands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "LLDB commands to run before attaching."
+              },
+              "postRunCommands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "LLDB commands to run after attaching."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "ziex",
+            "request": "attach",
+            "name": "Ziex: Debug Server"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Ziex: Debug Server",
+            "description": "Debug the server of the app that `zx dev` runs",
+            "body": {
+              "type": "ziex",
+              "request": "attach",
+              "name": "Ziex: Debug Server"
+            }
+          }
+        ]
+      }
+    ],
     "commands": [
       {
         "command": "ziex.toggleMultilineStringLiteral",

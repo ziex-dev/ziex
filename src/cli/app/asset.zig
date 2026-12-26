@@ -1,4 +1,5 @@
 const std = @import("std");
+const dwarf = @import("lang").dwarf;
 
 const context = @import("../shared/context.zig");
 const Manifest = @import("../../build/Manifest.zig");
@@ -6,8 +7,10 @@ const hashing = @import("../../build/init/hashing.zig");
 const AddElementOptions = @import("../../Build.zig").AddElementOptions;
 const cli_args = @import("../root.zig");
 const webglue = @import("../../build/webglue.zig");
+const transpile = @import("../transpile.zig");
 
 const Invocation = context.Invocation;
+const log = std.log.scoped(.cli);
 pub const command = cli_args.@"app.asset";
 
 pub fn run(ctx: Invocation, args: anytype) !void {
@@ -47,7 +50,10 @@ pub fn run(ctx: Invocation, args: anytype) !void {
         const glue = try webglue.generate(allocator, wasm);
         const js = try std.Io.Dir.cwd().readFileAlloc(io, src_path, allocator, .unlimited);
         break :blk try std.mem.concat(allocator, u8, &.{ "{const __zx_web=", glue, ";\n", js, "\n}\n" });
-    } else null;
+    } else if (args.@"map-debug") try mapDebugInfo(allocator, io, src_path, .{
+        .generated = nonEmpty(args.@"generated-dir"),
+        .source = nonEmpty(args.@"source-dir"),
+    }, nonEmpty(args.@"dep-file")) else null;
 
     const dest_name, const href = if (no_hash) blk: {
         const name = try allocator.print("{s}{s}", .{ file_stem, file_ext });
@@ -91,7 +97,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
     // A client wasm also gets `<name>.web.js` beside it: its `__zx_web` shims,
     // loaded by init() when the bindings script didn't have them prepended.
     if (std.mem.eql(u8, file_ext, ".wasm")) {
-        const wasm = try std.Io.Dir.cwd().readFileAlloc(io, src_path, allocator, .unlimited);
+        const wasm = content orelse try std.Io.Dir.cwd().readFileAlloc(io, src_path, allocator, .unlimited);
         const glue = try webglue.generate(allocator, wasm);
         const stem = dest_name[0 .. dest_name.len - file_ext.len];
         const glue_path = try std.Io.Dir.path.join(allocator, &.{ dest_dir, try allocator.print("{s}.web.js", .{stem}) });
@@ -114,6 +120,56 @@ pub fn run(ctx: Invocation, args: anytype) !void {
 
         try manifest.commitTo(io, manifest_out.?);
     }
+}
+
+const AppDirs = struct { generated: ?[]const u8, source: ?[]const u8 };
+
+// The wasm at `path`, with the original sources in place of their transpiled copies.
+fn mapDebugInfo(arena: std.mem.Allocator, io: std.Io, path: []const u8, dirs: AppDirs, dep_file: ?[]const u8) ![]const u8 {
+    const cwd = std.Io.Dir.cwd();
+    const wasm = try cwd.readFileAlloc(io, path, arena, .unlimited);
+    var sources: dwarf.Sources = .empty;
+    const mapped = remapWasm(arena, io, wasm, dirs, &sources) catch |err| switch (err) {
+        error.OutOfMemory, error.Canceled => |e| return e,
+        else => blk: {
+            log.warn("unable to map the debug info of {s} to its sources: {t}", .{ path, err });
+            break :blk wasm;
+        },
+    };
+    // A map can change without the wasm.
+    if (dep_file) |out| try transpile.writeDepFile(io, out, "", sources.keys());
+    return mapped;
+}
+
+fn remapWasm(arena: std.mem.Allocator, io: std.Io, wasm: []const u8, dirs: AppDirs, sources: *dwarf.Sources) ![]const u8 {
+    const cwd = std.Io.Dir.cwd();
+    for (try dwarf.filePaths(arena, wasm)) |generated| {
+        const zig = cwd.readFileAlloc(io, generated, arena, .unlimited) catch |err| switch (err) {
+            error.OutOfMemory, error.Canceled => |e| return e,
+            else => continue,
+        };
+        // The marker of a map can also be in ordinary code.
+        const mapped = dwarf.Source.parse(arena, zig) catch |err| switch (err) {
+            error.OutOfMemory => |e| return e,
+            else => null,
+        };
+        var source = mapped orelse dwarf.Source{ .path = try originalPath(arena, dirs, generated) orelse continue };
+        source.path = cwd.realPathFileAlloc(io, source.path, arena) catch |err| switch (err) {
+            error.OutOfMemory, error.Canceled => |e| return e,
+            else => continue,
+        };
+        try sources.put(arena, generated, source);
+    }
+    return dwarf.remap(arena, wasm, sources);
+}
+
+// Where a `.zig` the transpiler copied is from.
+fn originalPath(arena: std.mem.Allocator, dirs: AppDirs, copy: []const u8) !?[]const u8 {
+    const Path = std.Io.Dir.path;
+    const generated = try Path.resolveAlloc(arena, &.{dirs.generated orelse return null});
+    const rest = std.mem.cutPrefix(u8, copy, generated) orelse return null;
+    if (rest.len == 0 or !Path.isSep(rest[0])) return null;
+    return try Path.join(arena, &.{ dirs.source orelse return null, rest[1..] });
 }
 
 fn nonEmpty(value: []const u8) ?[]const u8 {

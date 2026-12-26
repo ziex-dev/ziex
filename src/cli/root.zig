@@ -189,6 +189,26 @@ pub const @"app.asset": Command = .{
             .default_value = "",
             .help = "Client wasm: prepend the browser binding shims it imports to a .js asset",
         }),
+        Argument.init(.@"map-debug", bool, .{
+            .default_value = false,
+            .hidden = true,
+            .help = "Point a .wasm asset's debug info at the original sources",
+        }),
+        Argument.init(.@"generated-dir", []const u8, .{
+            .default_value = "",
+            .hidden = true,
+            .help = "With --map-debug, the absolute path of the transpiled app",
+        }),
+        Argument.init(.@"source-dir", []const u8, .{
+            .default_value = "",
+            .hidden = true,
+            .help = "With --map-debug, the app --generated-dir was transpiled from",
+        }),
+        Argument.init(.@"dep-file", []const u8, .{
+            .default_value = "",
+            .hidden = true,
+            .help = "Write a Make-format dependency file listing the files --map-debug read",
+        }),
         Argument.init(.@"href-out", []const u8, .{
             .default_value = "",
             .hidden = true,
@@ -345,6 +365,25 @@ pub const env: Command = .{
     },
 };
 
+pub const dap: Command = .{
+    .name = .dap,
+    .help_short = "Start the Ziex debug adapter",
+    .help =
+    \\Long-running stdio Debug Adapter Protocol server for code editors.
+    \\
+    \\An `attach` request debugs the server of the app `zx dev` runs, with
+    \\positions in its .zx sources, and stays attached through rebuilds.
+    \\It needs lldb-dap, from LLDB 18 or later.
+    \\
+    ,
+    .named_args = &.{
+        Argument.init(.@"lldb-dap", []const u8, .{
+            .default_value = "",
+            .help = "Path to lldb-dap (default: from Xcode, or PATH)",
+        }),
+    },
+};
+
 pub const lsp: Command = .{
     .name = .lsp,
     .help_short = "Start the Ziex language server",
@@ -430,6 +469,7 @@ pub const commands: []const Command = &.{
     diagnose,
     env,
     lsp,
+    dap,
     bundle,
     update,
     upgrade,

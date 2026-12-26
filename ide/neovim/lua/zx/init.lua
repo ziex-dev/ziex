@@ -3,6 +3,8 @@ local M = {}
 M.config = {
   -- Command for the language server; nil resolves `zx lsp`, then `zig build zx -- lsp`.
   cmd = nil,
+  -- Command for the debug adapter; nil resolves `zx dap`, then `zig build zx -- dap`.
+  dap_cmd = nil,
   -- ZLS options, sent as the `zls` settings section.
   zls_settings = {},
   inlay_hints = true,
@@ -57,18 +59,22 @@ local function parsers_missing()
   return false
 end
 
--- Prefers an installed `zx lsp`; otherwise builds and runs it from the
+-- Prefers an installed `zx`; otherwise builds and runs it from the
 -- project's build.zig.
-local function resolve_cmd(root_dir)
-  if M.config.cmd then return M.config.cmd end
-  if vim.fn.executable("zx") == 1 then return { "zx", "lsp" } end
+local function zx_cmd(root_dir, command, build_args)
+  if vim.fn.executable("zx") == 1 then return { "zx", command } end
   if vim.fn.executable("zig") == 1 then
     local cmd = { "zig", "build" }
     if root_dir then vim.list_extend(cmd, { "--build-file", root_dir .. "/build.zig" }) end
-    vim.list_extend(cmd, { "-Dziex-lsp=true", "--release=fast", "zx", "--", "lsp" })
+    vim.list_extend(cmd, build_args)
+    vim.list_extend(cmd, { "zx", "--", command })
     return cmd
   end
   return nil
+end
+
+local function resolve_cmd(root_dir)
+  return M.config.cmd or zx_cmd(root_dir, "lsp", { "-Dziex-lsp=true", "--release=fast" })
 end
 
 local function setup_lsp()
@@ -97,6 +103,37 @@ local function setup_lsp()
   vim.lsp.enable("zxls")
 end
 
+-- For nvim-dap, when it is installed.
+local function setup_dap()
+  local ok, dap = pcall(require, "dap")
+  if not ok then return end
+  dap.adapters.ziex = dap.adapters.ziex or function(callback, config)
+    local cmd = M.config.dap_cmd or zx_cmd(config.cwd, "dap", {})
+    if not cmd then
+      vim.notify("zx: neither zx nor zig found; cannot debug", vim.log.levels.ERROR)
+      return
+    end
+    callback({
+      type = "executable",
+      command = cmd[1],
+      args = vim.list_slice(cmd, 2),
+      options = { cwd = config.cwd },
+    })
+  end
+  dap.providers.configs["ziex"] = function(bufnr)
+    local ft = vim.bo[bufnr].filetype
+    if ft ~= "zx" and ft ~= "mdzx" and ft ~= "zig" then return {} end
+    return {
+      {
+        type = "ziex",
+        request = "attach",
+        name = "Ziex: Debug Server",
+        cwd = vim.fs.root(bufnr, "build.zig") or vim.fn.getcwd(),
+      },
+    }
+  end
+end
+
 local function setup_icons()
   local ok, devicons = pcall(require, "nvim-web-devicons")
   if not ok then return end
@@ -112,6 +149,7 @@ function M.setup(opts)
   configured = true
   setup_lsp()
   vim.schedule(setup_icons)
+  vim.schedule(setup_dap)
 end
 
 -- Called from the FileType autocmd; sets up with defaults when `setup` was not called.
