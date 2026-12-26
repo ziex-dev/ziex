@@ -19,7 +19,7 @@ pub fn GtmBody(allocator: zx.Allocator) ?zx.Component {
 
     return (
         <noscript @{allocator}>
-            <iframe src=`https://www.googletagmanager.com/ns.html?id={gtm_id}` height="0" width="0" style="display:none;visibility:hidden"> </iframe>
+            <iframe src=`https://www.googletagmanager.com/ns.html?id={gtm_id}` height="0" width="0" style={comptime zx.Style{ .display = .none, .visibility = .hidden }}> </iframe>
         </noscript>
     );
 }

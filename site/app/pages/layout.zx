@@ -83,7 +83,7 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
             </head>
             <body>
                 {if (false) (
-                    <div style="display:none">
+                    <div style={comptime zx.Style{ .display = .none }}>
                         <component.icon.GitHub />
                         <ui.icon.GitHub />
                         <icon.GitHub />

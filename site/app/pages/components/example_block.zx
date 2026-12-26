@@ -145,7 +145,7 @@ pub fn ExampleBlock(allocator: zx.Allocator, props: ExampleBlockProps) zx.Compon
                             <pre translate="no"><code class="language-markup">{props.html_code}</code></pre>
                         )}
                     </div>
-                    <div class="sandbox-preview-content sandbox-code-content" id={zig_content_id} style="display: none;">
+                    <div class="sandbox-preview-content sandbox-code-content" id={zig_content_id} style={comptime zx.Style{ .display = .none }}>
                         <pre translate="no"><code class="language-zig">{props.zig_code}</code></pre>
                     </div>
                 </div>

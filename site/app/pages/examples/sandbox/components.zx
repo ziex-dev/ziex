@@ -2,7 +2,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
     return (
         <main @{allocator}>
             <h2>Product Cards</h2>
-            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <div style={comptime zx.Style{ .display = .flex, .gap = .rem(1), .flex_wrap = .wrap }}>
                 <ProductCard name="Laptop" price="$999" in_stock={true} />
                 <ProductCard name="Phone" price="$699" in_stock={true} />
                 <ProductCard name="Tablet" price="$499" in_stock={false} />
@@ -19,13 +19,13 @@ const ProductCardProps = struct {
 
 fn ProductCard(allocator: zx.Allocator, props: ProductCardProps) zx.Component {
     return (
-        <div style="border: 1px solid #ccc; padding: 1rem; border-radius: 8px; min-width: 150px;" @{allocator}>
+        <div style={comptime zx.Style{ .border = .join(&.{ .px(1), .solid, .hex(0xcccccc) }), .padding = .rem(1), .border_radius = .px(8), .min_width = .px(150) }} @{allocator}>
             <h3>{props.name}</h3>
-            <p style="font-size: 1.25rem; font-weight: bold;">{props.price}</p>
+            <p style={comptime zx.Style{ .font_size = .rem(1.25), .font_weight = .bold }}>{props.price}</p>
             {if (props.in_stock) (
-                <span style="color: green;">In Stock</span>
+                <span style={comptime zx.Style{ .color = .green }}>In Stock</span>
             ) else (
-                <span style="color: red;">Out of Stock</span>
+                <span style={comptime zx.Style{ .color = .red }}>Out of Stock</span>
             )}
         </div>
     );

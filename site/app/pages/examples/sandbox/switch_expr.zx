@@ -6,9 +6,9 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             <h2>Account Status</h2>
             <div class="status">
                 {switch (status) {
-                    .active => (<span style="color: green">● Active</span>),
-                    .pending => (<span style="color: orange">● Pending</span>),
-                    .inactive => (<span style="color: red">● Inactive</span>),
+                    .active => (<span style={comptime zx.Style{ .color = .green }}>● Active</span>),
+                    .pending => (<span style={comptime zx.Style{ .color = .orange }}>● Pending</span>),
+                    .inactive => (<span style={comptime zx.Style{ .color = .red }}>● Inactive</span>),
                 }}
             </div>
             <p>

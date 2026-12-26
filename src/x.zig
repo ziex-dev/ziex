@@ -221,7 +221,15 @@ fn ContextType(comptime static: ?InitOptions) type {
         /// Returns null for values that should omit the attribute (false booleans, null optionals)
         ///
         /// `src` is the attribute's call-site `@src()` (emitted by the transpiler).
-        pub fn attr(self: *Self, comptime src: ?std.lang.SourceLocation, comptime name: []const u8, val: anytype) ?Element.Attribute {
+        // Inline so a comptime-known `zx.Style` stays known, and its CSS is a constant.
+        pub inline fn attr(self: *Self, comptime src: ?std.lang.SourceLocation, comptime name: []const u8, val: anytype) ?Element.Attribute {
+            if (comptime @TypeOf(val) == zx.Style) {
+                if (comptime prp.isComptime(@TypeOf(.{val}))) return .{ .name = name, .value = comptime styleText(val) };
+            }
+            return self.attrAny(src, name, val);
+        }
+
+        fn attrAny(self: *Self, comptime src: ?std.lang.SourceLocation, comptime name: []const u8, val: anytype) ?Element.Attribute {
             // No `val.x` here, even in branches not taken: it references `val`, and
             // so compiles the body of a browser handler into the server.
             const T = @TypeOf(val);
@@ -905,6 +913,11 @@ fn fixed(comptime e: Element) bool {
 fn freeze(comptime T: type, comptime items: []const T) []const T {
     const arr: [items.len]T = items[0..items.len].*;
     return &arr;
+}
+
+fn styleText(comptime style: zx.Style) []const u8 {
+    @setEvalBranchQuota(10_000_000);
+    return std.fmt.comptimePrint("{f}", .{style});
 }
 
 fn stateValue(state: anytype) @TypeOf(state.get()) {

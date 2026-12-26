@@ -56,7 +56,7 @@ pub fn InstallCLI(allocator: zx.Allocator, props: struct { show_init: bool = fal
                             <span class="hl-function">npm</span>
                             <span class="hl-operator"> create </span>
                             <span class="hl-variable">ziex</span>
-                            <span class="hl-comment" aria-hidden="true" style="user-select: none; -webkit-user-select: none;"> # or </span>
+                            <span class="hl-comment" aria-hidden="true" style={comptime zx.Style{ .user_select = .none, .webkit_user_select = .none }}> # or </span>
                         </div>
                         <div class="install-code">
                             <span class="install-prompt" aria-hidden="true">$ </span>

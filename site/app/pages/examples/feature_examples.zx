@@ -1206,7 +1206,7 @@ pub fn RenderTest(page: zx.Page) !zx.Component {
     _ = unwrap__learn_spread_attrs;
 
     return (
-        <div @{allocator} style="display: none">
+        <div @{allocator} style={comptime zx.Style{ .display = .none }}>
             <ControlIf is_admin={true} />
             <ControlIfOptional />
             <ControlIfError />

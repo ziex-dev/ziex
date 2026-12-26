@@ -123,6 +123,40 @@ test "at comptime" {
     try std.testing.expectEqualStrings("width: calc(100% - 48px); &:hover { display: none; } ", &css);
 }
 
+const card: S = .{ .width = .px(4), .hover = &.{ .display = .none } };
+
+test "a comptime-known style attribute isn't allocated" {
+    var fa: std.testing.FailingAllocator = .init(std.testing.allocator, .{ .fail_index = 0 });
+    var ctx = zx.x.allocInit(fa.allocator(), .{});
+
+    const known = ctx.attr(@src(), "style", card).?;
+    try std.testing.expectEqualStrings("width: 4px; &:hover { display: none; } ", known.value.?);
+    const literal = ctx.attr(@src(), "style", comptime zx.Style{ .height = .px(8) }).?;
+    try std.testing.expectEqualStrings("height: 8px; ", literal.value.?);
+    try std.testing.expect(!fa.has_induced_failure);
+}
+
+test "a runtime style attribute is formatted at runtime" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var ctx = zx.x.allocInit(arena.allocator(), .{});
+
+    var width: f32 = 6;
+    _ = &width;
+    const attr = ctx.attr(@src(), "style", zx.Style{ .width = .px(width) }).?;
+    try std.testing.expectEqualStrings("width: 6px; ", attr.value.?);
+}
+
+fn Card() zx.Component {
+    var ctx = zx.x.init(.{ .src = @src() });
+    return ctx.ele(.div, .{ .attributes = ctx.attrs(.{ctx.attr(@src(), "style", card)}) });
+}
+
+test "a comptime component can have a style" {
+    const c = comptime Card();
+    try std.testing.expectEqualStrings("width: 4px; &:hover { display: none; } ", c.element.attributes.?[0].value.?);
+}
+
 test "shorthands" {
     const style: S = .{
         .padding = .px2(10, 20),
