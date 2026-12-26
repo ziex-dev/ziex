@@ -158,7 +158,7 @@ pub const Harness = struct {
 
         var raw_buf: std.Io.Writer.Allocating = .init(arena);
         var scratch: [4096]u8 = undefined;
-        while (!httpResponseComplete(raw_buf.written())) {
+        while (!httpResponseComplete(raw_buf.written(), options.method, owned)) {
             const n = try readChunk(stream, self.io, &scratch);
             if (n == 0) break;
             try raw_buf.writer.writeAll(scratch[0..n]);
@@ -316,14 +316,18 @@ fn readChunk(stream: std.Io.net.Stream, io: std.Io, buf: []u8) !usize {
     return result.data_len;
 }
 
-fn httpResponseComplete(raw: []const u8) bool {
+// `owned` connections close after the response, so a body sent to a HEAD request shows up.
+fn httpResponseComplete(raw: []const u8, method: zx.server.Request.Method, owned: bool) bool {
     const header_end = std.mem.find(u8, raw, "\r\n\r\n") orelse return false;
     const head = raw[0..header_end];
     const body = raw[header_end + 4 ..];
 
     var lines = std.mem.splitSequence(u8, head, "\r\n");
     _ = lines.next();
+    if (method == .HEAD) return !owned;
     while (lines.next()) |line| {
+        if (std.ascii.startsWithIgnoreCase(line, "transfer-encoding:"))
+            return std.mem.eql(u8, body, "0\r\n\r\n") or std.mem.endsWith(u8, body, "\r\n0\r\n\r\n");
         if (!std.ascii.startsWithIgnoreCase(line, "content-length:")) continue;
         const v = std.mem.trim(u8, line["content-length:".len..], " \t");
         const n = std.fmt.parseInt(usize, v, 10) catch return false;

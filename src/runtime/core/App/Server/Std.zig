@@ -417,6 +417,7 @@ pub fn Backend(comptime H: type) type {
                 return .{
                     .ptr = req,
                     .write = &write,
+                    .head = &head,
                     .ssr = &ssr,
                     .file = &file,
                     .html = if (zx.platform.isBareMetal()) &html else null,
@@ -434,6 +435,18 @@ pub fn Backend(comptime H: type) type {
                     .status = Pipeline.web.status(res.status),
                     .extra_headers = try response.headers(req.arena, res),
                 });
+            }
+
+            fn head(ptr: *anyopaque, res: *Pipeline.Conn, length: ?u64) anyerror!void {
+                const req = of(ptr);
+                _ = try req.http.respondStreaming(&.{}, .{
+                    .content_length = length,
+                    .respond_options = .{
+                        .status = Pipeline.web.status(res.status),
+                        .extra_headers = try response.headers(req.arena, res),
+                    },
+                });
+                try req.http.server.out.flush();
             }
 
             fn html(
@@ -481,8 +494,6 @@ pub fn Backend(comptime H: type) type {
                         .extra_headers = try response.headers(req.arena, res),
                     },
                 });
-                // HEAD and 304 declare a length but send nothing.
-                if (found.body == .none) return req.http.server.out.flush();
                 try found.write(req.backend.io, &body.writer);
                 try body.end();
             }

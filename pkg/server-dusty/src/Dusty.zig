@@ -186,7 +186,7 @@ pub fn Backend(comptime H: type) type {
             arena: std.mem.Allocator,
 
             fn transport(self: *Request) Pipeline.Transport {
-                return .{ .ptr = self, .write = &write, .ssr = &ssr, .file = &file, .upgrade = &upgrade };
+                return .{ .ptr = self, .write = &write, .head = &head, .ssr = &ssr, .file = &file, .upgrade = &upgrade };
             }
 
             fn of(ptr: *anyopaque) *Request {
@@ -195,6 +195,14 @@ pub fn Backend(comptime H: type) type {
 
             fn write(ptr: *anyopaque, backend: *Pipeline.Conn, body: []const u8) anyerror!void {
                 try http.apply(of(ptr).res, backend, body);
+            }
+
+            fn head(ptr: *anyopaque, backend: *Pipeline.Conn, length: ?u64) anyerror!void {
+                const ctx = of(ptr);
+                try http.apply(ctx.res, backend, "");
+                if (length) |n| return ctx.res.header("Content-Length", try ctx.arena.print("{d}", .{n}));
+                var body = try ctx.res.stream(&.{});
+                try body.end();
             }
 
             fn ssr(
@@ -228,9 +236,6 @@ pub fn Backend(comptime H: type) type {
                 try http.copyHeaders(ctx.res, backend);
                 ctx.res.status = http.status(backend.status);
                 try ctx.res.header("Content-Length", try ctx.arena.print("{d}", .{found.length}));
-                // HEAD and 304 declare a length but send nothing.
-                if (found.body == .none) return;
-
                 var buf: [16 * 1024]u8 = undefined;
                 var body = try ctx.res.stream(&buf);
                 try found.write(ctx.server.io, &body.interface);

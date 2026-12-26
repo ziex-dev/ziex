@@ -70,6 +70,9 @@ pub const Transport = struct {
     ptr: *anyopaque,
 
     write: *const fn (ptr: *anyopaque, conn: *Conn, body: []const u8) anyerror!void,
+    // Send status and headers alone, for HEAD and 304. `length` is the Content-Length, null
+    // when a GET would be chunked. No other function here is called for a HEAD request.
+    head: *const fn (ptr: *anyopaque, conn: *Conn, length: ?u64) anyerror!void,
     /// Stream DOCTYPE + shell + optional async bootstrap/scripts.
     ssr: *const fn (
         ptr: *anyopaque,
@@ -77,7 +80,7 @@ pub const Transport = struct {
         shell: []const u8,
         async_components: []render.AsyncComponent,
     ) anyerror!void,
-    /// Send a static file: `length` bytes, or only that Content-Length when its body is `.none`.
+    /// Send a static file: `length` bytes. Its body is never `.none`.
     file: *const fn (ptr: *anyopaque, conn: *Conn, file: Static.Response) anyerror!void,
     /// Render straight to the connection. Used on bare metal only, where a page may not
     /// fit in memory; null elsewhere.
@@ -213,7 +216,23 @@ const Exchange = struct {
     }
 
     fn write(x: *Exchange, body: []const u8) !void {
+        if (x.request.method == .HEAD) return x.head(body.len);
         try x.transport.write(x.transport.ptr, x.conn, body);
+    }
+
+    // A Content-Length the route set itself wins: its HEAD handler has no body to measure.
+    fn head(x: *Exchange, length: ?u64) !void {
+        var len = length;
+        const headers = &x.conn.resp_headers;
+        var i: usize = 0;
+        while (i < headers.items.len) {
+            if (!std.ascii.eqlIgnoreCase(headers.items[i].name, "Content-Length")) {
+                i += 1;
+                continue;
+            }
+            len = std.fmt.parseInt(u64, headers.orderedRemove(i).value, 10) catch len;
+        }
+        try x.transport.head(x.transport.ptr, x.conn, len);
     }
 
     fn flush(x: *Exchange) !void {
@@ -231,6 +250,10 @@ const Exchange = struct {
     fn direct(x: *Exchange, component: Component) !bool {
         if (comptime !zx.platform.isBareMetal()) return false;
         const send = x.transport.html orelse return false;
+        if (x.request.method == .HEAD) {
+            try x.head(null);
+            return true;
+        }
         var c = component;
         try send(x.transport.ptr, x.conn, &c);
         return true;
@@ -247,6 +270,7 @@ const Exchange = struct {
     fn stream(x: *Exchange, component: Component) !void {
         var shell: std.Io.Writer.Allocating = .init(x.ctx.arena);
         const async_components = Router.streamComponent(x.ctx.io, component, x.ctx.arena, &shell.writer, App.base_path) catch |err| return x.fail(err);
+        if (x.request.method == .HEAD) return x.head(null);
         try x.transport.ssr(x.transport.ptr, x.conn, shell.written(), async_components);
     }
 
@@ -298,7 +322,7 @@ const Exchange = struct {
         defer file.deinit(x.ctx.io);
         x.conn.status = @backingInt(file.status);
         for (file.headers) |h| x.http.resHeaderSet(h.name, h.value);
-        try x.transport.file(x.transport.ptr, x.conn, file);
+        if (file.body == .none) try x.head(file.length) else try x.transport.file(x.transport.ptr, x.conn, file);
         return true;
     }
 

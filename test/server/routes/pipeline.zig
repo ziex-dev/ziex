@@ -49,6 +49,12 @@ pub const post_only = struct {
     }
 };
 
+pub const declared = struct {
+    pub fn HEAD(route: zx.Route) void {
+        route.response.headers.set("Content-Length", "1234");
+    }
+};
+
 pub const referrer = struct {
     pub fn GET(route: zx.Route) void {
         route.response.text(route.request.referrer);

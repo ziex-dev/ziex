@@ -274,7 +274,7 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
 
     var host: Host = .{};
     host.init();
-    // Over stdout nothing after this drops a HEAD response's body; the JS hosts do.
+    // A HEAD response has no body.
     var discard: std.Io.Writer.Discarding = .init(&.{});
 
     var page_cache: MaybePageCache = if (feat_cache)
@@ -292,7 +292,7 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
         .response = conn.response(),
         .pathname = args.pathname,
         .matched_route = matched,
-        .out = if (Host.stdio and args.method == .HEAD) &discard.writer else &host.writer,
+        .out = if (args.method == .HEAD) &discard.writer else &host.writer,
         .page_cache = &page_cache,
         .cache_status = .disabled,
     };

@@ -160,41 +160,39 @@ const Exchange = struct {
     res: *httpz.Response,
 
     fn transport(self: *Exchange) Pipeline.Transport {
-        return .{ .ptr = self, .write = &write, .ssr = &ssr, .file = &file, .upgrade = &upgrade };
+        return .{ .ptr = self, .write = &write, .head = &head, .ssr = &ssr, .file = &file, .upgrade = &upgrade };
     }
 
     fn of(ptr: *anyopaque) *Exchange {
         return @ptrCast(@alignCast(ptr));
     }
 
-    fn head(res: *httpz.Response, conn: *Pipeline.Conn) void {
+    fn apply(res: *httpz.Response, conn: *Pipeline.Conn) void {
         res.status = conn.status;
         for (conn.resp_headers.items) |h| res.header(h.name, h.value);
     }
 
     fn write(ptr: *anyopaque, conn: *Pipeline.Conn, body: []const u8) anyerror!void {
-        const self = of(ptr);
-        const res = self.res;
-        head(res, conn);
-        // httpz would send the body to a HEAD request too.
-        if (self.req.method == .HEAD) {
-            if (conn.http().resHeaderGet("Content-Length") == null) res.header("Content-Length", try res.arena.print("{d}", .{body.len}));
-            return;
-        }
+        const res = of(ptr).res;
+        apply(res, conn);
         res.body = body;
+    }
+
+    fn head(ptr: *anyopaque, conn: *Pipeline.Conn, length: ?u64) anyerror!void {
+        const res = of(ptr).res;
+        apply(res, conn);
+        if (length) |n| return res.header("Content-Length", try res.arena.print("{d}", .{n}));
+        res.chunked = true;
+        res.written = true;
+        errdefer res.conn.handover = .close;
+        try res.writeHeader();
+        // The blank line, which httpz leaves to the first chunk.
+        try res.conn.writeAll("\r\n");
     }
 
     fn ssr(ptr: *anyopaque, conn: *Pipeline.Conn, shell: []const u8, async_components: []Pipeline.AsyncComponent) anyerror!void {
         const self = of(ptr);
-        head(self.res, conn);
-        if (self.req.method == .HEAD) {
-            self.res.chunked = true;
-            self.res.written = true;
-            errdefer self.res.conn.handover = .close;
-            try self.res.writeHeader();
-            // The blank line, which httpz leaves to the first chunk.
-            return self.res.conn.writeAll("\r\n");
-        }
+        apply(self.res, conn);
         try self.res.chunk("<!DOCTYPE html>\n");
         try self.res.chunk(shell);
         if (async_components.len == 0) return;
@@ -209,11 +207,10 @@ const Exchange = struct {
     fn file(ptr: *anyopaque, conn: *Pipeline.Conn, found: Pipeline.Static.Response) anyerror!void {
         const self = of(ptr);
         const res = self.res;
-        head(res, conn);
+        apply(res, conn);
         switch (found.body) {
+            .none => unreachable,
             .bytes => |b| res.body = b,
-            // HEAD and 304 declare a length but send nothing.
-            .none => res.header("Content-Length", try res.arena.print("{d}", .{found.length})),
             // Straight to the connection, past httpz's buffered body.
             .file => {
                 res.header("Content-Length", try res.arena.print("{d}", .{found.length}));

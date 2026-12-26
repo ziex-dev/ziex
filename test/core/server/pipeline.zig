@@ -110,6 +110,22 @@ test "pipeline: HEAD answers like GET without a body" {
     }.run);
 }
 
+test "pipeline: a HEAD handler declares its own length" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const res = try h.fetch(arena, .{ .method = .HEAD, .path = "/pipeline/declared" });
+            try expectEqual(@as(u16, 200), res.status);
+            var lengths: usize = 0;
+            for (res.headers) |header| {
+                if (!std.ascii.eqlIgnoreCase(header.name, "content-length")) continue;
+                lengths += 1;
+                try expectEqualStrings("1234", header.value);
+            }
+            try expectEqual(@as(usize, 1), lengths);
+        }
+    }.run);
+}
+
 test "pipeline: the connection serves another request after HEAD" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
