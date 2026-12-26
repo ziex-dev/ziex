@@ -148,7 +148,7 @@ fn sendMessage(e: zx.client.Event) void {
 
     const doc = zx.client.web.document();
     defer doc.deinit();
-    const input = (doc.getElementById("message-input") orelse return).as(zx.client.web.HTMLInputElement);
+    const input = (doc.getElementById("message-input") orelse return).as(zx.client.web.HtmlInputElement);
     defer input.deinit();
     const text = input.value(zx.allocator) catch return;
     if (text.len == 0) return;
@@ -167,7 +167,7 @@ fn onTypingInput(_: zx.client.Event) void {
 
     const doc = zx.client.web.document();
     defer doc.deinit();
-    const input = (doc.getElementById("message-input") orelse return).as(zx.client.web.HTMLInputElement);
+    const input = (doc.getElementById("message-input") orelse return).as(zx.client.web.HtmlInputElement);
     defer input.deinit();
     const text = input.value(zx.allocator) catch return;
 

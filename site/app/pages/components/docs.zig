@@ -31,7 +31,7 @@ fn onClick(args: []const js.Value) void {
     defer target.deinit();
     const anchor = target.as(web.Element).closest(".heading-anchor") orelse return;
     defer anchor.deinit();
-    const href = anchor.as(web.HTMLAnchorElement).href(gpa) catch return;
+    const href = anchor.as(web.HtmlAnchorElement).href(gpa) catch return;
     defer gpa.free(href);
     const nav = web.window().navigator();
     defer nav.deinit();
@@ -93,7 +93,7 @@ fn setupScrollSpy() void {
     const all = doc.querySelectorAll(".sidebar a[href]:not(.sidebar-tab)");
     defer all.deinit();
     for (0..all.length()) |i| {
-        const link = (all.item(@intCast(i)) orelse continue).as(web.HTMLAnchorElement);
+        const link = (all.item(@intCast(i)) orelse continue).as(web.HtmlAnchorElement);
         const link_path = link.pathname(gpa) catch "";
         defer if (link_path.len > 0) gpa.free(link_path);
         const hash = link.hash(gpa) catch "";
@@ -106,7 +106,7 @@ fn setupScrollSpy() void {
     // Document order, so the last section above the fold wins.
     std.mem.sortUnstable(Target, targets.items, {}, struct {
         fn less(_: void, a: Target, b: Target) bool {
-            return a.el.compareDocumentPosition(b.el) & web.Node.DOCUMENT_POSITION_FOLLOWING != 0;
+            return a.el.compareDocumentPosition(b.el) & web.Node.document_position_following != 0;
         }
     }.less);
 
@@ -173,7 +173,7 @@ fn setActive(next: ?usize) void {
     for (targets.items[i].links.items) |link| {
         toggle(link, true);
         if (link.closest("details")) |d| {
-            d.as(web.HTMLDetailsElement).setOpen(true);
+            d.as(web.HtmlDetailsElement).setOpen(true);
             d.deinit();
         }
         reveal(link);

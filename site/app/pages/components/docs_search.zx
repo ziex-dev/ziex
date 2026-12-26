@@ -273,7 +273,7 @@ fn onPick(open: *zx.State(bool)) void {
 fn blurTarget(e: *zx.client.Event) void {
     const target = e.native(web.Event).target() orelse return;
     defer target.deinit();
-    target.as(web.HTMLElement).blur();
+    target.as(web.HtmlElement).blur();
 }
 
 // `/` (when not typing) and Cmd/Ctrl+K focus the search box from anywhere.
@@ -300,14 +300,14 @@ fn onShortcut(args: []const zx.client.js.Value) void {
     defer doc.deinit();
     const input = doc.getElementById("docs-search") orelse return;
     defer input.deinit();
-    input.as(web.HTMLInputElement).focus(null);
-    input.as(web.HTMLInputElement).select();
+    input.as(web.HtmlInputElement).focus(null);
+    input.as(web.HtmlInputElement).select();
 }
 
 fn typing(ev: web.KeyboardEvent) bool {
     const target = ev.target() orelse return false;
     defer target.deinit();
-    const el = target.as(web.HTMLElement);
+    const el = target.as(web.HtmlElement);
     if (el.isContentEditable()) return true;
     const tag = el.tagName(zx.allocator) catch return false;
     defer zx.allocator.free(tag);

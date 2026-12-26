@@ -42,7 +42,7 @@ fn newCopyButton(doc: web.Document, class: []const u8, label: []const u8) web.El
     const b = doc.createElement("button", null);
     b.setClassName(class);
     b.setAttribute("aria-label", label);
-    b.setInnerHTML(copy_button_html);
+    b.setInnerHtml(copy_button_html);
     return b;
 }
 
@@ -203,7 +203,7 @@ fn fallbackCopy(text: []const u8) bool {
     defer doc.deinit();
     const body = doc.body() orelse return false;
     defer body.deinit();
-    const area = doc.createElement("textarea", null).as(web.HTMLTextAreaElement);
+    const area = doc.createElement("textarea", null).as(web.HtmlTextAreaElement);
     defer area.deinit();
     area.setValue(text);
     const style = area.style();
@@ -220,7 +220,7 @@ fn fallbackCopy(text: []const u8) bool {
 fn iconDisplay(button: web.Element, selector: []const u8, value: []const u8) void {
     const icon = button.querySelector(selector) orelse return;
     defer icon.deinit();
-    const style = icon.as(web.HTMLElement).style();
+    const style = icon.as(web.HtmlElement).style();
     defer style.deinit();
     style.setProperty("display", value, null);
 }

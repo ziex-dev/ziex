@@ -11,10 +11,10 @@ pub const Shape = enum { square, rounded, round, circle };
 pub const ZiggyPlace = enum { off, top, bottom };
 
 // stage (fills the host) > box (the frame's size) > frame (clips the video) + Ziggy
-var stage: ?web.HTMLElement = null;
-var box: ?web.HTMLElement = null;
-var frame: ?web.HTMLElement = null;
-var video: ?web.HTMLVideoElement = null;
+var stage: ?web.HtmlElement = null;
+var box: ?web.HtmlElement = null;
+var frame: ?web.HtmlElement = null;
+var video: ?web.HtmlVideoElement = null;
 var stream: ?web.MediaStream = null;
 // Bumped on hide, so a request still pending when the camera is turned off is dropped.
 var gen: u32 = 0;
@@ -50,12 +50,12 @@ pub fn show(host: web.Element, shape: Shape, place: ZiggyPlace) void {
     const doc = web.document();
     defer doc.deinit();
     if (stage == null) {
-        const s = doc.createElement("div", null).as(web.HTMLElement);
-        const b = doc.createElement("div", null).as(web.HTMLElement);
+        const s = doc.createElement("div", null).as(web.HtmlElement);
+        const b = doc.createElement("div", null).as(web.HtmlElement);
         b.setClassName("studio-camera-box");
-        const f = doc.createElement("div", null).as(web.HTMLElement);
+        const f = doc.createElement("div", null).as(web.HtmlElement);
         f.setClassName("studio-camera-frame");
-        const v = doc.createElement("video", null).as(web.HTMLVideoElement);
+        const v = doc.createElement("video", null).as(web.HtmlVideoElement);
         v.setClassName("studio-camera-video");
         v.setAutoplay(true);
         v.setMuted(true);
@@ -275,7 +275,7 @@ pub fn rectOf(el: anytype) Rect {
 }
 
 pub const Feed = struct {
-    video: web.HTMLVideoElement,
+    video: web.HtmlVideoElement,
     /// The video's frame on screen, and its corner radius.
     rect: Rect,
     radius: f64,

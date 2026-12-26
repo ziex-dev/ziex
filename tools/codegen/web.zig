@@ -1,44 +1,47 @@
 //! Generates typed browser bindings from webref WebIDL (`zig build gen -- web`).
 //!
 //! Outputs:
-//!   src/runtime/client/web.zig            Zig wrappers + `__zx_web` externs
+//!   src/runtime/client/web.zig            The API, in Zig style names
+//!   src/runtime/client/web/impl.zig       Its wrappers + `__zx_web` externs, by spec name
 //!   src/runtime/client/web/shims.zig      JS shim per extern, for the per-app glue
 const std = @import("std");
+const names = @import("names.zig");
 
 // Specs whose interfaces are generated. Types from other specs still resolve,
 // but members using them fall back to `js.Value`/`anytype`.
 const allowlist = [_][]const u8{
     // DOM, HTML (incl. Canvas 2D, storage, history, workers), events
-    "dom",                    "html",                   "uievents",             "pointerevents4",
-    "touch-events",           "clipboard-apis",         "selection-api",        "fullscreen",
-    "pointerlock-2",          "keyboard-lock",          "html-media-capture",   "input-device-capabilities",
+    "dom",                    "html",                    "uievents",            "pointerevents4",
+    "touch-events",           "clipboard-apis",          "selection-api",       "fullscreen",
+    "pointerlock-2",          "keyboard-lock",           "html-media-capture",  "input-device-capabilities",
     // Layout, CSS, animation
-    "cssom-1",                "cssom-view-1",           "css-typed-om-1",       "css-font-loading-3",
-    "css-view-transitions-2", "geometry-1",             "resize-observer-1",    "intersection-observer",
-    "web-animations-1",       "web-animations-2",       "scroll-animations-1",  "mediaqueries-5",
+    "cssom-1",                "cssom-view-1",            "css-typed-om-1",      "css-font-loading-3",
+    "css-view-transitions-2", "geometry-1",              "resize-observer-1",   "intersection-observer",
+    "web-animations-1",       "web-animations-2",        "scroll-animations-1", "mediaqueries-5",
     // Graphics, media, audio
-    "webgl1",                 "webgl2",                 "webgpu",               "webaudio-1.1",
-    "mediacapture-streams",   "mediastream-recording",  "media-source-2",       "mediasession",
-    "image-capture",          "webcodecs",              "webrtc",               "speech-api",
+    "webgl1",                 "webgl2",                  "webgpu",              "webaudio-1.1",
+    "mediacapture-streams",   "mediastream-recording",   "media-source-2",      "mediasession",
+    "image-capture",          "webcodecs",               "webrtc",              "speech-api",
     // Data, network, storage
-    "fetch",                  "xhr",                    "url",                  "encoding",
-    "compression",            "streams",                "FileAPI",              "fs",
-    "file-system-access",     "entries-api",            "IndexedDB-3",          "storage",
-    "websockets",             "beacon",                 "webcrypto-2",          "web-locks",
-    "service-workers",        "push-api",               "notifications",        "permissions",
+    "fetch",                  "xhr",                     "url",                 "encoding",
+    "compression",            "streams",                 "FileAPI",             "fs",
+    "file-system-access",     "entries-api",             "IndexedDB-3",         "storage",
+    "websockets",             "beacon",                  "webcrypto-2",         "web-locks",
+    "service-workers",        "push-api",                "notifications",       "permissions",
     // Device and platform
-    "geolocation",            "screen-orientation",     "screen-wake-lock",     "vibration",
-    "gamepad",                "battery-status",         "web-share",            "eyedropper-api",
-    "webusb",                 "webhid",                 "serial",               "web-bluetooth",
+    "geolocation",            "screen-orientation",      "screen-wake-lock",    "vibration",
+    "gamepad",                "battery-status",          "web-share",           "eyedropper-api",
+    "webusb",                 "webhid",                  "serial",              "web-bluetooth",
     "webxr",                  "credential-management-1", "webauthn-3",          "payment-request",
     // Timing and scheduling
-    "hr-time-3",              "performance-timeline",   "user-timing",          "navigation-timing-2",
-    "resource-timing",        "paint-timing",           "event-timing",         "largest-contentful-paint",
-    "longtasks-1",            "requestidlecallback",    "scheduling-apis",      "console",
+    "hr-time-3",              "performance-timeline",    "user-timing",         "navigation-timing-2",
+    "resource-timing",        "paint-timing",            "event-timing",        "largest-contentful-paint",
+    "longtasks-1",            "requestidlecallback",     "scheduling-apis",     "console",
     "webidl",                 "trusted-types",
 };
 
 const out_zig = "src/runtime/client/web.zig";
+const out_impl = "src/runtime/client/web/impl.zig";
 const out_shims = "src/runtime/client/web/shims.zig";
 const out_smoke = "test/core/web_smoke.zig";
 
@@ -77,7 +80,7 @@ const Gen = struct {
     used_enums: std.StringHashMap(void),
     externs: std.StringHashMap(Extern),
     file_decls: std.StringHashMap(void),
-    // `impl_<Decl>` bodies: one wrapper per member, aliased by every interface that has it.
+    // `impl.<Decl>` bodies: one wrapper per member, aliased by every interface that has it.
     impls: std.StringHashMap(std.Io.Writer.Allocating),
     // One call per wrapper for the native smoke test.
     smoke: std.ArrayList([]const u8) = .empty,
@@ -136,22 +139,22 @@ const Gen = struct {
 
     fn named(self: *Gen, n: []const u8, depth: u8) Ty {
         const prims = [_]struct { []const u8, Kind, []const u8 }{
-            .{ "undefined", .void, "" },      .{ "void", .void, "" },
-            .{ "boolean", .bool, "" },        .{ "byte", .num, "i8" },
-            .{ "octet", .num, "u8" },         .{ "short", .num, "i16" },
-            .{ "unsigned short", .num, "u16" }, .{ "long", .num, "i32" },
-            .{ "unsigned long", .num, "u32" }, .{ "long long", .num, "f64" },
-            .{ "unsigned long long", .num, "f64" }, .{ "float", .num, "f32" },
-            .{ "unrestricted float", .num, "f32" }, .{ "double", .num, "f64" },
+            .{ "undefined", .void, "" },             .{ "void", .void, "" },
+            .{ "boolean", .bool, "" },               .{ "byte", .num, "i8" },
+            .{ "octet", .num, "u8" },                .{ "short", .num, "i16" },
+            .{ "unsigned short", .num, "u16" },      .{ "long", .num, "i32" },
+            .{ "unsigned long", .num, "u32" },       .{ "long long", .num, "f64" },
+            .{ "unsigned long long", .num, "f64" },  .{ "float", .num, "f32" },
+            .{ "unrestricted float", .num, "f32" },  .{ "double", .num, "f64" },
             .{ "unrestricted double", .num, "f64" }, .{ "DOMString", .string, "" },
-            .{ "USVString", .string, "" },    .{ "ByteString", .string, "" },
+            .{ "USVString", .string, "" },           .{ "ByteString", .string, "" },
             .{ "CSSOMString", .string, "" },
         };
         for (prims) |p| if (eql(n, p[0])) return .{ .kind = p[1], .name = p[2] };
         const views = [_][]const u8{
-            "Int8Array",    "Uint8Array",    "Uint8ClampedArray", "Int16Array",   "Uint16Array",
-            "Int32Array",   "Uint32Array",   "Float16Array",      "Float32Array", "Float64Array",
-            "BigInt64Array", "BigUint64Array", "DataView",        "ArrayBuffer",  "SharedArrayBuffer",
+            "Int8Array",     "Uint8Array",     "Uint8ClampedArray", "Int16Array",   "Uint16Array",
+            "Int32Array",    "Uint32Array",    "Float16Array",      "Float32Array", "Float64Array",
+            "BigInt64Array", "BigUint64Array", "DataView",          "ArrayBuffer",  "SharedArrayBuffer",
         };
         for (views) |v| if (eql(n, v)) return .{ .kind = .bytes, .name = if (eql(v, "SharedArrayBuffer")) "ArrayBuffer" else v };
 
@@ -213,6 +216,7 @@ const Gen = struct {
     // ------------------------------------------------------------ emission
 
     const Member = struct {
+        // The spec's name until `claim` turns it into Zig style.
         zig: []const u8,
         decl: []const u8,
         m: Json,
@@ -221,30 +225,36 @@ const Gen = struct {
         extern_name: []const u8,
     };
 
-    fn flatten(self: *Gen, iface: []const u8, out: *std.ArrayList(Member), taken: *std.StringHashMap(void)) !void {
+    // Zig name -> the spec name that took it.
+    const Taken = std.StringHashMap([]const u8);
+
+    fn flatten(self: *Gen, iface: []const u8, out: *std.ArrayList(Member), taken: *Taken) !void {
         var cur: ?[]const u8 = iface;
         var guard: u8 = 0;
+        var constants: std.ArrayList(Source) = .empty;
         while (cur) |name| : (guard += 1) {
             if (guard > 32) break;
             const d = self.def(name) orelse break;
             if (!self.generated.contains(name)) break;
             var srcs: std.ArrayList(Source) = .empty;
             try self.ownSources(name, &srcs);
-            for (srcs.items) |s| try self.addMember(s, name, out, taken);
+            for (srcs.items) |s| {
+                if (eql(strField(s.m.object, "type"), "const")) try constants.append(self.a, s) else try self.addMember(s, name, out, taken);
+            }
             const inh = d.json.object.get("inheritance") orelse break;
             cur = if (inh == .string) inh.string else null;
         }
+        // Last, so a clash renames the constant and not the method.
+        for (constants.items) |s| try self.addMember(s, iface, out, taken);
     }
 
-    fn addMember(self: *Gen, s: Source, owner: []const u8, out: *std.ArrayList(Member), taken: *std.StringHashMap(void)) !void {
+    fn addMember(self: *Gen, s: Source, owner: []const u8, out: *std.ArrayList(Member), taken: *Taken) !void {
         const o = s.m.object;
         const t = strField(o, "type");
         const static = isStatic(s.m);
         if (eql(t, "const")) {
             const n = strField(o, "name");
-            if (taken.contains(n)) return;
-            try taken.put(n, {});
-            try out.append(self.a, .{ .zig = n, .decl = s.decl, .m = s.m, .role = .constant, .static = true, .extern_name = "" });
+            try self.claim(out, taken, .{ .zig = n, .decl = s.decl, .m = s.m, .role = .constant, .static = true, .extern_name = n });
         } else if (eql(t, "constructor")) {
             // Constructors are not inherited.
             if (!eql(s.decl, owner) or hasExtAttr(s.m, "HTMLConstructor")) return;
@@ -270,6 +280,8 @@ const Gen = struct {
             // `on*` handlers: use addEventListener / template handlers instead.
             if (isEventHandler(s.m)) return;
             const n = strField(o, "name");
+            // Dashed CSS aliases (`margin-top`) of a camelCase attribute.
+            if (std.mem.findScalar(u8, n, '-') != null) return;
             const ext = try self.a.print("{s}.{s}", .{ s.decl, n });
             try self.claim(out, taken, .{ .zig = n, .decl = s.decl, .m = s.m, .role = .getter, .static = static, .extern_name = ext });
             const readonly = boolField(o, "readonly");
@@ -280,21 +292,36 @@ const Gen = struct {
         }
     }
 
-    // Child members shadow inherited ones with the same Zig name.
-    fn claim(self: *Gen, out: *std.ArrayList(Member), taken: *std.StringHashMap(void), m: Member) !void {
+    // Child members shadow inherited ones with the same spec name. Different spec names that
+    // meet in Zig style (`viewport`, `VIEWPORT`) are both kept: the later one gets a `_`.
+    fn claim(self: *Gen, out: *std.ArrayList(Member), taken: *Taken, m: Member) !void {
         var mm = m;
-        if (isReserved(mm.zig)) mm.zig = try self.a.print("{s}_", .{mm.zig});
-        if (taken.contains(mm.zig)) {
+        var spec = m.zig;
+        mm.zig = try self.zigName(m.role, spec);
+        if (taken.get(mm.zig)) |by| if (eql(by, spec)) {
             // Same member reached twice (diamond mixins): keep the first.
             for (out.items) |prev| if (eql(prev.extern_name, mm.extern_name)) return;
             // A getter colliding with an operation of the same name.
-            if (mm.role == .getter) {
-                mm.zig = try self.a.print("get{c}{s}", .{ std.ascii.toUpper(mm.zig[0]), mm.zig[1..] });
-                if (taken.contains(mm.zig)) return;
-            } else return;
+            if (mm.role != .getter) return;
+            spec = try self.a.print("get{c}{s}", .{ std.ascii.toUpper(spec[0]), spec[1..] });
+            mm.zig = try self.zigName(m.role, spec);
+        };
+        while (taken.get(mm.zig)) |by| {
+            if (eql(by, spec)) return;
+            mm.zig = try self.a.print("{s}_", .{mm.zig});
         }
-        try taken.put(mm.zig, {});
+        try taken.put(mm.zig, spec);
         try out.append(self.a, mm);
+    }
+
+    fn zigName(self: *Gen, role: @FieldType(Member, "role"), spec: []const u8) ![]const u8 {
+        return if (role == .constant) names.snake(self.a, spec) else names.camel(self.a, spec);
+    }
+
+    // Namespaces hold no state, so they are snake_case.
+    fn typeName(self: *Gen, spec: []const u8) ![]const u8 {
+        if (self.def(spec)) |d| if (eql(d.kind, "namespace")) return names.snake(self.a, spec);
+        return names.title(self.a, spec);
     }
 
     fn overloadName(self: *Gen, group: []const Json, idx: usize, base: []const u8) ![]const u8 {
@@ -305,18 +332,45 @@ const Gen = struct {
             same += 1;
         };
         if (same == 1) return self.a.print("{s}{d}", .{ base, arity });
-        return self.a.print("{s}_{d}", .{ base, idx });
+        // Told apart by the arguments the first overload doesn't have, else by their types.
+        const by_name = try self.overloadSuffix(group, idx, "name");
+        return self.a.print("{s}With{s}", .{ base, by_name orelse (try self.overloadSuffix(group, idx, "idlType")).? });
+    }
+
+    // Null when another overload of the same arity would get the same suffix.
+    fn overloadSuffix(self: *Gen, group: []const Json, idx: usize, key: []const u8) !?[]const u8 {
+        const suffix = try self.newArgs(group, idx, key);
+        if (suffix.len == 0) return null;
+        for (group[1..], 1..) |other, i| {
+            if (i != idx and argCount(other) == argCount(group[idx]) and eql(suffix, try self.newArgs(group, i, key))) return null;
+        }
+        return suffix;
+    }
+
+    fn newArgs(self: *Gen, group: []const Json, idx: usize, key: []const u8) ![]const u8 {
+        var out: std.ArrayList(u8) = .empty;
+        for (group[idx].object.get("arguments").?.array.items) |arg| {
+            const name = argKey(arg, key);
+            for (group[0].object.get("arguments").?.array.items) |first| {
+                if (eql(argKey(first, key), name)) break;
+            } else {
+                if (out.items.len > 0) try out.appendSlice(self.a, "And");
+                try out.appendSlice(self.a, try names.title(self.a, name));
+            }
+        }
+        return out.items;
     }
 
     fn emitInterface(self: *Gen, w: *std.Io.Writer, name: []const u8, namespace: bool) !void {
         var members: std.ArrayList(Member) = .empty;
-        var taken = std.StringHashMap(void).init(self.a);
-        for ([_][]const u8{ "h", "deinit", "as", "object" }) |r| try taken.put(r, {});
+        var taken: Taken = .init(self.a);
+        for ([_][]const u8{ "h", "deinit", "as", "object" }) |r| try taken.put(r, "");
         try self.flatten(name, &members, &taken);
 
         const d = self.def(name).?;
-        try w.print("\n/// {s}\n", .{strField(d.json.object, "href")});
-        try w.print("pub const {f} = struct {{\n", .{ident(name)});
+        const zig = try self.typeName(name);
+        try w.print("\n/// `{s}`: {s}\n", .{ name, strField(d.json.object, "href") });
+        try w.print("pub const {f} = struct {{\n", .{ident(zig)});
         if (!namespace) {
             try w.print(
                 \\    h: js.Value,
@@ -335,7 +389,7 @@ const Gen = struct {
                 \\        return .{{ .value = this.h }};
                 \\    }}
                 \\
-            , .{ident(name)});
+            , .{ident(zig)});
         }
 
         for (members.items) |m| {
@@ -344,21 +398,21 @@ const Gen = struct {
                 else => {
                     if (!try self.ensureImpl(m)) continue;
                     const rest = m.extern_name[m.decl.len + 1 ..];
-                    try w.print("    pub const {f} = impl_{s}.{f};\n", .{ ident(m.zig), m.decl, ident(rest) });
+                    try w.print("    pub const {f} = impl.{f}.{f};\n", .{ ident(m.zig), ident(m.decl), ident(rest) });
                 },
             }
         }
         try w.writeAll("};\n");
     }
 
-    // Emits the member's wrapper into `impl_<Decl>` once; false if unsupported.
+    // Emits the member's wrapper into `impl.<Decl>` once; false if unsupported.
     fn ensureImpl(self: *Gen, m: Member) !bool {
         if (self.externs.contains(m.extern_name)) return true;
         if (self.failed.contains(m.extern_name)) return false;
         const gop = try self.impls.getOrPut(m.decl);
         if (!gop.found_existing) gop.value_ptr.* = .init(self.a);
-        const names = try self.declNames(m.decl);
-        self.emitMember(&gop.value_ptr.writer, m, names) catch |err| switch (err) {
+        const members = try self.declNames(m.decl);
+        self.emitMember(&gop.value_ptr.writer, m, members) catch |err| switch (err) {
             error.Unsupported => {
                 try self.failed.put(m.extern_name, {});
                 return false;
@@ -368,7 +422,7 @@ const Gen = struct {
         return true;
     }
 
-    // Decl names in `impl_<Decl>`, which params must not shadow.
+    // Decl names in `impl.<Decl>`, which params must not shadow.
     fn declNames(self: *Gen, decl: []const u8) !*const std.StringHashMap(void) {
         const gop = try self.decl_names.getOrPut(decl);
         if (gop.found_existing) return gop.value_ptr;
@@ -508,12 +562,12 @@ const Gen = struct {
             },
             .@"enum" => {
                 try self.used_enums.put(ret.name, {});
-                zret = try a.print("{s}{f}", .{ if (ret.nullable) "?" else "", ident(ret.name) });
+                zret = try a.print("{s}web.{f}", .{ if (ret.nullable) "?" else "", ident(try self.typeName(ret.name)) });
                 eret = "i32";
                 body = try a.print("E_{s}.indexOf({s})", .{ ret.name, expr });
             },
             .iface => {
-                const t = if (ret.name.len > 0) try a.print("{f}", .{ident(ret.name)}) else "js.Value";
+                const t = if (ret.name.len > 0) try a.print("web.{f}", .{ident(try self.typeName(ret.name))}) else "js.Value";
                 zret = if (ret.nullable and ret.name.len > 0) try a.print("?{s}", .{t}) else t;
                 eret = "u32";
                 body = try a.print("H({s})", .{expr});
@@ -566,9 +620,9 @@ const Gen = struct {
                 try w.print("        ext.@\"{s}\"({s});\n", .{ ename, p.cargs.items });
                 try w.print("        return rt.{s}(allocator, zx_out);\n", .{if (ret.nullable) "strOpt" else "str"});
             },
-            .@"enum" => try w.print("        return rt.{s}({f}, ext.@\"{s}\"({s}));\n", .{ if (ret.nullable) "enumOpt" else "enumOf", ident(ret.name), ename, p.cargs.items }),
+            .@"enum" => try w.print("        return rt.{s}(web.{f}, ext.@\"{s}\"({s}));\n", .{ if (ret.nullable) "enumOpt" else "enumOf", ident(try self.typeName(ret.name)), ename, p.cargs.items }),
             .iface => if (ret.name.len > 0) {
-                try w.print("        return rt.{s}({f}, ext.@\"{s}\"({s}));\n", .{ if (ret.nullable) "wrapOpt" else "wrap", ident(ret.name), ename, p.cargs.items });
+                try w.print("        return rt.{s}(web.{f}, ext.@\"{s}\"({s}));\n", .{ if (ret.nullable) "wrapOpt" else "wrap", ident(try self.typeName(ret.name)), ename, p.cargs.items });
             } else {
                 try w.print("        return @fromBackingInt(ext.@\"{s}\"({s}));\n", .{ ename, p.cargs.items });
             },
@@ -578,7 +632,7 @@ const Gen = struct {
         try w.writeAll("    }\n");
 
         var call: std.Io.Writer.Allocating = .init(a);
-        try call.writer.print("web.impl_{s}.{f}(", .{ iface, ident(m.extern_name[m.decl.len + 1 ..]) });
+        try call.writer.print("web.impl.{f}.{f}(", .{ ident(iface), ident(m.extern_name[m.decl.len + 1 ..]) });
         var sfirst = true;
         if (has_self) {
             try call.writer.writeAll("s");
@@ -710,7 +764,7 @@ const Gen = struct {
             },
             .@"enum" => {
                 try self.used_enums.put(ty.name, {});
-                try p.zparams.appendSlice(a, try a.print("{f}: {f}", .{ ident(pname), ident(ty.name) }));
+                try p.zparams.appendSlice(a, try a.print("{f}: web.{f}", .{ ident(pname), ident(try self.typeName(ty.name)) }));
                 try p.cargs.appendSlice(a, try a.print("@backingInt({f})", .{ident(pname)}));
                 try p.eparams.appendSlice(a, "u32");
                 try p.sparams.appendSlice(a, try a.print("p{d}", .{i}));
@@ -741,26 +795,35 @@ const Gen = struct {
             .bool => "?bool",
             .num => try a.print("?{s}", .{ty.name}),
             .string => "?[]const u8",
-            .@"enum" => try a.print("?{f}", .{ident(ty.name)}),
+            .@"enum" => try a.print("?web.{f}", .{ident(try self.typeName(ty.name))}),
             .callback => "?js.Callback",
             else => "anytype",
         };
     }
 
     // Zig forbids params shadowing decls, so clashes get a `_` suffix.
-    fn paramName(self: *Gen, n: []const u8, scope: Scope) ![]const u8 {
-        if (scope.files.contains(n) or scope.members.contains(n) or eql(n, "this") or eql(n, "allocator") or eql(n, "ext") or eql(n, "rt") or eql(n, "js") or eql(n, "std"))
-            return self.a.print("{s}_", .{n});
+    fn paramName(self: *Gen, spec: []const u8, scope: Scope) ![]const u8 {
+        const n = try names.snake(self.a, spec);
+        const reserved = for ([_][]const u8{ "this", "allocator" }) |r| {
+            if (eql(n, r)) break true;
+        } else false;
+        if (reserved or scope.files.contains(n) or scope.members.contains(n)) return self.a.print("{s}_", .{n});
         return n;
     }
 
     fn emitEnum(self: *Gen, w: *std.Io.Writer, name: []const u8) !void {
         const d = self.def(name) orelse return;
         const values = d.json.object.get("values").?.array.items;
-        try w.print("\npub const {f} = enum(u32) {{\n", .{ident(name)});
+        const zig = try self.typeName(name);
+        if (eql(zig, name)) try w.writeAll("\n") else try w.print("\n/// `{s}`\n", .{name});
+        try w.print("pub const {f} = enum(u32) {{\n", .{ident(zig)});
+        var tags = std.StringHashMap(void).init(self.a);
         for (values) |v| {
             const s = strField(v.object, "value");
-            if (s.len == 0) try w.writeAll("    empty,\n") else try w.print("    {f},\n", .{ident(s)});
+            var tag = if (s.len == 0) "empty" else try names.snake(self.a, s);
+            while (tags.contains(tag)) tag = try self.a.print("{s}_", .{tag});
+            try tags.put(tag, {});
+            try w.print("    {f},\n", .{ident(tag)});
         }
         try w.writeAll("    _,\n\n    const strs = [_][]const u8{ ");
         for (values, 0..) |v, i| {
@@ -800,12 +863,12 @@ pub fn main(init: std.process.Init) !void {
     // Load every spec so types from outside the allowlist still resolve.
     var dir = try webref.openDir(io, "ed/idlparsed", .{ .iterate = true });
     defer dir.close(io);
-    var names: std.ArrayList([]const u8) = .empty;
+    var files: std.ArrayList([]const u8) = .empty;
     var it = dir.iterate();
-    while (try it.next(io)) |e| if (std.mem.endsWith(u8, e.name, ".json")) try names.append(a, try a.dupe(u8, e.name));
-    std.mem.sort([]const u8, names.items, {}, lessStr);
+    while (try it.next(io)) |e| if (std.mem.endsWith(u8, e.name, ".json")) try files.append(a, try a.dupe(u8, e.name));
+    std.mem.sort([]const u8, files.items, {}, lessStr);
 
-    for (names.items) |file| {
+    for (files.items) |file| {
         const spec = file[0 .. file.len - ".json".len];
         const allowed = for (allowlist) |s| {
             if (eql(s, spec)) break true;
@@ -853,23 +916,12 @@ pub fn main(init: std.process.Init) !void {
     }
     std.mem.sort([]const u8, ifaces.items, {}, lessStr);
     for (ifaces.items) |n| try g.file_decls.put(n, {});
-    for ([_][]const u8{ "std", "js", "rt", "ext", "Callback", "Promise", "window", "document", "context", "context2d", "contextWebgl2", "contextWebgpu" }) |n| try g.file_decls.put(n, {});
+    for ([_][]const u8{ "std", "js", "rt", "ext", "web" }) |n| try g.file_decls.put(n, {});
     try g.collectOverloads();
 
     // Interfaces.
     var body: std.Io.Writer.Allocating = .init(a);
     for (ifaces.items) |n| try g.emitInterface(&body.writer, n, eql(g.def(n).?.kind, "namespace"));
-
-    // Member wrappers, one struct per declaring interface or mixin.
-    var impl_names: std.ArrayList([]const u8) = .empty;
-    var iit = g.impls.keyIterator();
-    while (iit.next()) |k| try impl_names.append(a, k.*);
-    std.mem.sort([]const u8, impl_names.items, {}, lessStr);
-    for (impl_names.items) |n| {
-        try body.writer.print("\npub const impl_{s} = struct {{", .{n});
-        try body.writer.writeAll(g.impls.getPtr(n).?.written());
-        try body.writer.writeAll("};\n");
-    }
 
     // Enums referenced by generated members.
     var enum_names: std.ArrayList([]const u8) = .empty;
@@ -884,6 +936,29 @@ pub fn main(init: std.process.Init) !void {
     while (xit.next()) |k| try ext_names.append(a, k.*);
     std.mem.sort([]const u8, ext_names.items, {}, lessStr);
 
+    var impl_out: std.Io.Writer.Allocating = .init(a);
+    const iw = &impl_out.writer;
+    try iw.writeAll(
+        \\//! Generated by tools/codegen/web.zig from webref WebIDL - do not edit.
+        \\//! What `../web.zig` calls, by spec name: use the names there.
+        \\const std = @import("std");
+        \\const js = @import("../js.zig");
+        \\const rt = @import("rt.zig");
+        \\const web = @import("../web.zig");
+        \\
+    );
+
+    // Member wrappers, one struct per declaring interface or mixin.
+    var impl_names: std.ArrayList([]const u8) = .empty;
+    var iit = g.impls.keyIterator();
+    while (iit.next()) |k| try impl_names.append(a, k.*);
+    std.mem.sort([]const u8, impl_names.items, {}, lessStr);
+    for (impl_names.items) |n| {
+        try iw.print("\npub const {f} = struct {{", .{ident(n)});
+        try iw.writeAll(g.impls.getPtr(n).?.written());
+        try iw.writeAll("};\n");
+    }
+
     var out: std.Io.Writer.Allocating = .init(a);
     const w = &out.writer;
     try w.writeAll(
@@ -892,6 +967,8 @@ pub fn main(init: std.process.Init) !void {
         \\const std = @import("std");
         \\const js = @import("js.zig");
         \\const rt = @import("web/rt.zig");
+        \\
+        \\pub const impl = @import("web/impl.zig");
         \\
         \\pub const Callback = js.Callback;
         \\pub const Promise = rt.Promise;
@@ -907,48 +984,48 @@ pub fn main(init: std.process.Init) !void {
         \\}
         \\
         \\/// `canvas.getContext("2d")`, typed; null if unavailable.
-        \\pub fn context2d(canvas: anytype) ?CanvasRenderingContext2D {
-        \\    return context(CanvasRenderingContext2D, canvas, "2d", null);
+        \\pub fn context2d(canvas: anytype) ?CanvasRenderingContext2d {
+        \\    return context(CanvasRenderingContext2d, canvas, "2d", null);
         \\}
         \\
         \\/// `canvas.getContext("webgl2", options)`, typed; null if unavailable.
-        \\pub fn contextWebgl2(canvas: anytype, options: anytype) ?WebGL2RenderingContext {
-        \\    return context(WebGL2RenderingContext, canvas, "webgl2", options);
+        \\pub fn contextWebgl2(canvas: anytype, options: anytype) ?WebGl2RenderingContext {
+        \\    return context(WebGl2RenderingContext, canvas, "webgl2", options);
         \\}
         \\
         \\/// `canvas.getContext("webgpu")`, typed; null if unavailable.
-        \\pub fn contextWebgpu(canvas: anytype) ?GPUCanvasContext {
-        \\    return context(GPUCanvasContext, canvas, "webgpu", null);
+        \\pub fn contextWebgpu(canvas: anytype) ?GpuCanvasContext {
+        \\    return context(GpuCanvasContext, canvas, "webgpu", null);
         \\}
         \\
         \\fn context(comptime T: type, canvas: anytype, id: []const u8, options: anytype) ?T {
-        \\    const v = impl_HTMLCanvasElement.getContext(canvas, id, options);
+        \\    const v = impl.HTMLCanvasElement.getContext(canvas, id, options);
         \\    if (@backingInt(v) <= 1) return null;
         \\    return .{ .h = v };
         \\}
         \\
     );
     try w.writeAll(body.written());
-    try w.writeAll("\nconst ext = if (js.enabled) struct {\n");
+    try iw.writeAll("\nconst ext = if (js.enabled) struct {\n");
     for (ext_names.items) |n| {
         const x = g.externs.get(n).?;
-        try w.print("    extern \"__zx_web\" fn @\"{s}\"({s}) {s};\n", .{ n, x.params, x.ret });
+        try iw.print("    extern \"__zx_web\" fn @\"{s}\"({s}) {s};\n", .{ n, x.params, x.ret });
     }
-    try w.writeAll("} else struct {\n");
+    try iw.writeAll("} else struct {\n");
     for (ext_names.items) |n| {
         const x = g.externs.get(n).?;
-        try w.print("    fn @\"{s}\"(", .{n});
+        try iw.print("    fn @\"{s}\"(", .{n});
         var pit = std.mem.splitSequence(u8, x.params, ", ");
         var first = true;
         while (pit.next()) |pt| {
             if (pt.len == 0) continue;
-            if (!first) try w.writeAll(", ");
-            try w.print("_: {s}", .{pt});
+            if (!first) try iw.writeAll(", ");
+            try iw.print("_: {s}", .{pt});
             first = false;
         }
-        if (eql(x.ret, "void")) try w.writeAll(") void {}\n") else try w.print(") {0s} {{\n        return std.mem.zeroes({0s});\n    }}\n", .{x.ret});
+        if (eql(x.ret, "void")) try iw.writeAll(") void {}\n") else try iw.print(") {0s} {{\n        return std.mem.zeroes({0s});\n    }}\n", .{x.ret});
     }
-    try w.writeAll("};\n");
+    try iw.writeAll("};\n");
 
     // Shims, sorted for binary search.
     var s: std.Io.Writer.Allocating = .init(a);
@@ -1011,6 +1088,7 @@ pub fn main(init: std.process.Init) !void {
     try cwd.writeFile(io, .{ .sub_path = out_smoke, .data = try zigFmt(a, t.written()) });
     try cwd.createDirPath(io, "src/runtime/client/web");
     try cwd.writeFile(io, .{ .sub_path = out_zig, .data = try zigFmt(a, out.written()) });
+    try cwd.writeFile(io, .{ .sub_path = out_impl, .data = try zigFmt(a, impl_out.written()) });
     try cwd.writeFile(io, .{ .sub_path = out_shims, .data = try zigFmt(a, s.written()) });
     std.debug.print("Generated {s} ({d} interfaces, {d} externs, {d} enums) and {s}\n", .{ out_zig, ifaces.items.len, ext_names.items.len, enum_names.items.len, out_shims });
 }
@@ -1049,6 +1127,12 @@ fn isStatic(m: Json) bool {
 fn argCount(m: Json) usize {
     const args = m.object.get("arguments") orelse return 0;
     return args.array.items.len;
+}
+
+// `idlType` nests for unions and generics; those yield "".
+fn argKey(arg: Json, key: []const u8) []const u8 {
+    if (!eql(key, "idlType")) return strField(arg.object, key);
+    return strField(arg.object.get("idlType").?.object, "idlType");
 }
 
 fn indexOf(items: []const Json, m: Json) ?usize {
@@ -1091,11 +1175,6 @@ fn isEventHandler(m: Json) bool {
     const inner = t.object.get("idlType") orelse return false;
     if (inner != .string) return false;
     return std.mem.endsWith(u8, inner.string, "EventHandler");
-}
-
-fn isReserved(n: []const u8) bool {
-    for ([_][]const u8{ "h", "deinit", "as", "object" }) |r| if (eql(n, r)) return true;
-    return false;
 }
 
 // Namespaces are globals by name; interface statics hang off the constructor.

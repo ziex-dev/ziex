@@ -32,13 +32,13 @@ const js = zx.client.js;
 var started = false;
 var ready = false;
 var looping = false;
-var gpu: web.GPU = undefined;
-var device: web.GPUDevice = undefined;
-var queue: web.GPUQueue = undefined;
-var context: web.GPUCanvasContext = undefined;
-var pipeline: web.GPURenderPipeline = undefined;
-var uniforms: web.GPUBuffer = undefined;
-var bind_group: web.GPUBindGroup = undefined;
+var gpu: web.Gpu = undefined;
+var device: web.GpuDevice = undefined;
+var queue: web.GpuQueue = undefined;
+var context: web.GpuCanvasContext = undefined;
+var pipeline: web.GpuRenderPipeline = undefined;
+var uniforms: web.GpuBuffer = undefined;
+var bind_group: web.GpuBindGroup = undefined;
 var aspect: f32 = 1.5;
 var canvas_w: f32 = 720;
 var canvas_h: f32 = 420;
@@ -85,7 +85,7 @@ fn onError(_: []const js.Value) void {
 
 fn onAdapter(args: []const js.Value) void {
     if (args.len == 0 or @backingInt(args[0]) <= 1) return status("WebGPU is not available on this device.");
-    const adapter: web.GPUAdapter = .{ .h = args[0] };
+    const adapter: web.GpuAdapter = .{ .h = args[0] };
     const p = adapter.requestDevice(null);
     defer p.deinit();
     p.then(.fromFn(onDevice, .{ .once = true }), .fromFn(onError, .{ .once = true }));
@@ -100,7 +100,7 @@ fn onDevice(args: []const js.Value) void {
     defer doc.deinit();
     const canvas = doc.getElementById("webgpu-canvas") orelse return;
     defer canvas.deinit();
-    const el = canvas.as(web.HTMLCanvasElement);
+    const el = canvas.as(web.HtmlCanvasElement);
     canvas_w = @floatFromInt(el.width());
     canvas_h = @floatFromInt(el.height());
     aspect = canvas_w / canvas_h;
@@ -114,17 +114,17 @@ fn onDevice(args: []const js.Value) void {
     pipeline = device.createRenderPipeline(.{
         .layout = "auto",
         .vertex = .{ .module = module, .entryPoint = "vs_main" },
-        .fragment = .{ .module = module, .entryPoint = "fs_main", .targets = &[_]struct { format: web.GPUTextureFormat }{.{ .format = format }} },
+        .fragment = .{ .module = module, .entryPoint = "fs_main", .targets = &[_]struct { format: web.GpuTextureFormat }{.{ .format = format }} },
         .primitive = .{ .topology = "triangle-list" },
     });
 
     // time, aspect, padding: one 16-byte uniform block.
-    uniforms = device.createBuffer(.{ .size = 16, .usage = web.GPUBufferUsage.UNIFORM | web.GPUBufferUsage.COPY_DST });
+    uniforms = device.createBuffer(.{ .size = 16, .usage = web.gpu_buffer_usage.uniform | web.gpu_buffer_usage.copy_dst });
     const layout = pipeline.getBindGroupLayout(0);
     defer layout.deinit();
     bind_group = device.createBindGroup(.{
         .layout = layout,
-        .entries = &[_]struct { binding: u32, resource: struct { buffer: web.GPUBuffer } }{
+        .entries = &[_]struct { binding: u32, resource: struct { buffer: web.GpuBuffer } }{
             .{ .binding = 0, .resource = .{ .buffer = uniforms } },
         },
     });
@@ -136,7 +136,7 @@ fn onDevice(args: []const js.Value) void {
 }
 
 const Color = struct { r: f64, g: f64, b: f64, a: f64 };
-const Attachment = struct { view: web.GPUTextureView, clearValue: Color, loadOp: []const u8, storeOp: []const u8 };
+const Attachment = struct { view: web.GpuTextureView, clearValue: Color, loadOp: []const u8, storeOp: []const u8 };
 
 fn frame(args: []const js.Value) void {
     if (!ready) {
@@ -163,7 +163,7 @@ fn frame(args: []const js.Value) void {
     pass.end();
     const commands = encoder.finish(null);
     defer commands.deinit();
-    queue.submit(&[_]web.GPUCommandBuffer{commands});
+    queue.submit(&[_]web.GpuCommandBuffer{commands});
 
     frames += 1;
     if (frames == 1 or frames % 30 == 0) {

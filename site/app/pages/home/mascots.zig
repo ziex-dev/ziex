@@ -24,7 +24,7 @@ fn randRange(a: f64, b: f64) f64 {
 }
 
 fn style(el: anytype, name: []const u8, value: []const u8) void {
-    const s = el.as(web.HTMLElement).style();
+    const s = el.as(web.HtmlElement).style();
     defer s.deinit();
     s.setProperty(name, value, null);
 }
@@ -39,7 +39,7 @@ fn computed(el: anytype, prop: []const u8, buf: []u8) []const u8 {
     return buf[0..n];
 }
 
-fn classes(el: anytype) web.DOMTokenList {
+fn classes(el: anytype) web.DomTokenList {
     return el.as(web.Element).classList();
 }
 
@@ -123,7 +123,7 @@ fn setupRunners() void {
         const host = doc.createElement("div", null);
         defer host.deinit();
         host.setClassName("footer-runner section-runner");
-        host.setInnerHTML(
+        host.setInnerHtml(
             \\<div class="footer-runner-wrap"><div class="footer-runner-bubble"></div><img class="footer-runner-mascot" alt="Running Ziguana" /></div>
         );
         if (host.querySelector(".footer-runner-bubble")) |b| {
@@ -239,7 +239,7 @@ fn onRunnerClick(r: *Runner, _: []const js.Value) void {
     defer c.deinit();
     c.remove(.{ "fx-spin", "fx-shake", "fx-squish", "fx-flash" });
     // Force a reflow so the effect animation restarts.
-    _ = r.mascot.as(web.HTMLElement).offsetWidth();
+    _ = r.mascot.as(web.HtmlElement).offsetWidth();
     c.add(.{r.persona.fx});
     playSound(r.persona.sound);
 }
@@ -326,7 +326,7 @@ fn playSound(kind: Sound) void {
             const ff = formant.frequency();
             defer ff.deinit();
             ff.setValue(900);
-            const q = formant.Q();
+            const q = formant.q();
             defer q.deinit();
             q.setValue(4);
             const g = ctx.createGain();
@@ -402,7 +402,7 @@ fn playSound(kind: Sound) void {
             bp.setType(.bandpass);
             const bf = bp.frequency();
             defer bf.deinit();
-            const q = bp.Q();
+            const q = bp.q();
             defer q.deinit();
             if (kind == .bonk) {
                 bf.setValue(220);
@@ -534,8 +534,8 @@ const Path = struct {
 };
 
 const Crawler = struct {
-    target: web.HTMLElement,
-    stage: web.HTMLElement,
+    target: web.HtmlElement,
+    stage: web.HtmlElement,
     layers: [2]Layer,
     dir: f64 = 1,
     facing: f64 = 1,
@@ -684,7 +684,7 @@ fn onZiggyText(args: []const js.Value) void {
     defer targets.deinit();
     for (0..targets.length()) |i| {
         const n = targets.item(@intCast(i)) orelse continue;
-        attachZiggy(n.as(web.HTMLElement), svg);
+        attachZiggy(n.as(web.HtmlElement), svg);
     }
 }
 
@@ -705,9 +705,9 @@ fn injectStyle() void {
     head.append(.{el});
 }
 
-fn attachZiggy(target: web.HTMLElement, svg: []const u8) void {
+fn attachZiggy(target: web.HtmlElement, svg: []const u8) void {
     if (n_crawlers == crawlers.len) return;
-    const stage = (target.parentElement() orelse return).as(web.HTMLElement);
+    const stage = (target.parentElement() orelse return).as(web.HtmlElement);
     var buf: [32]u8 = undefined;
     if (std.mem.eql(u8, computed(stage, "position", &buf), "static")) style(stage, "position", "relative");
     style(stage, "isolation", "isolate");
@@ -739,7 +739,7 @@ fn attachZiggy(target: web.HTMLElement, svg: []const u8) void {
     _ = web.window().requestAnimationFrame(.bind(c, ziggyFrame, .{ .once = true }));
 }
 
-fn layer(stage: web.HTMLElement, svg: []const u8, z: u8, name: []const u8) Layer {
+fn layer(stage: web.HtmlElement, svg: []const u8, z: u8, name: []const u8) Layer {
     const doc = web.document();
     defer doc.deinit();
     const el = doc.createElement("div", null);
@@ -767,7 +767,7 @@ fn layer(stage: web.HTMLElement, svg: []const u8, z: u8, name: []const u8) Layer
         .{ "will-change", "transform" },
     };
     for (props) |kv| style(el, kv[0], kv[1]);
-    el.setInnerHTML(svg);
+    el.setInnerHtml(svg);
     const svg_el = el.firstElementChild() orelse el;
     svg_el.setAttribute("width", "100%");
     svg_el.setAttribute("height", "100%");

@@ -69,7 +69,7 @@ fn onDraw(_: *zx.client.Event) void {
     defer el.deinit();
 
     // getContext returns a union of context types; this canvas asked for "2d".
-    const c2d: web.CanvasRenderingContext2D = .{ .h = el.as(web.HTMLCanvasElement).getContext("2d", null) };
+    const c2d: web.CanvasRenderingContext2d = .{ .h = el.as(web.HtmlCanvasElement).getContext("2d", null) };
     defer c2d.deinit();
     c2d.setFillStyle("rgb(255, 0, 0)");
     c2d.fillRect(10, 10, 80, 80);

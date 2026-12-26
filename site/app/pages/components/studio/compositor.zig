@@ -196,10 +196,10 @@ fn onFrameLoad(src: *Source, _: []const js.Value) void {
 fn attachFrame(src: *Source) void {
     const f = src.frame orelse return;
     // Another origin's frame has no document here; its input stays its own.
-    const fdoc = f.as(web.HTMLIFrameElement).contentDocument() orelse return;
+    const fdoc = f.as(web.HtmlIFrameElement).contentDocument() orelse return;
     fdoc.deinit();
     // A frame not yet given a window has nothing to listen on.
-    const w = f.as(web.HTMLIFrameElement).contentWindow();
+    const w = f.as(web.HtmlIFrameElement).contentWindow();
     if (w.typeOf() != .object) return w.deinit();
     // Marked on the window, not the document: a window kept from the frame's first blank
     // page keeps its listeners, and mustn't get a second set.
@@ -306,7 +306,7 @@ fn caretPoint() ?Point {
     const tag = active.tagName(gpa) catch return null;
     defer gpa.free(tag);
     if (std.mem.eql(u8, tag, "IFRAME")) {
-        fdoc = active.as(web.HTMLIFrameElement).contentDocument() orelse return null;
+        fdoc = active.as(web.HtmlIFrameElement).contentDocument() orelse return null;
         const r = camera.rectOf(active);
         o = .{ .x = r.left, .y = r.top };
     }
@@ -387,9 +387,9 @@ const AutoZoom = struct {
 
 const Capture = struct {
     display: web.MediaStream,
-    video: web.HTMLVideoElement,
-    canvas: web.HTMLCanvasElement,
-    ctx: web.CanvasRenderingContext2D,
+    video: web.HtmlVideoElement,
+    canvas: web.HtmlCanvasElement,
+    ctx: web.CanvasRenderingContext2d,
     track: web.MediaStreamTrack,
     opts: Options,
     zoom: ?AutoZoom,
@@ -481,7 +481,7 @@ fn onCaptured(args: []const js.Value) void {
 
     const doc = web.document();
     defer doc.deinit();
-    const video = doc.createElement("video", null).as(web.HTMLVideoElement);
+    const video = doc.createElement("video", null).as(web.HtmlVideoElement);
     video.setMuted(true);
     video.setPlaysInline(true);
     video.setSrcObject(display);
@@ -499,10 +499,10 @@ fn onCaptured(args: []const js.Value) void {
     defer win.deinit();
     const area = areaOf(opts);
     const dpr = win.devicePixelRatio();
-    const canvas = doc.createElement("canvas", null).as(web.HTMLCanvasElement);
+    const canvas = doc.createElement("canvas", null).as(web.HtmlCanvasElement);
     canvas.setWidth(even(if (opts.width > 0) @floatFromInt(opts.width) else area.width * dpr));
     canvas.setHeight(even(if (opts.height > 0) @floatFromInt(opts.height) else area.height * dpr));
-    const ctx: web.CanvasRenderingContext2D = .{ .h = canvas.getContext("2d", null) };
+    const ctx: web.CanvasRenderingContext2d = .{ .h = canvas.getContext("2d", null) };
     ctx.setImageSmoothingQuality(.high);
 
     const cstream: js.Object = .{ .value = canvas.object().call(js.Value, "captureStream", .{fps}) catch return captureFailed(true) };
@@ -763,7 +763,7 @@ fn draw(c: *Capture, dt: f64, t: f64) void {
     }
 }
 
-fn drawBackdrop(ctx: web.CanvasRenderingContext2D, v: web.HTMLVideoElement, view: Rect, scale: f64, W: f64, H: f64) void {
+fn drawBackdrop(ctx: web.CanvasRenderingContext2d, v: web.HtmlVideoElement, view: Rect, scale: f64, W: f64, H: f64) void {
     const cs = @max(W / view.width, H / view.height);
     const cw = view.width * cs;
     const ch = view.height * cs;
@@ -858,7 +858,7 @@ fn smoothstep(a: f64, b: f64, x: f64) f64 {
 const Bubble = struct { x: f64, y: f64, w: f64, h: f64, r: f64 };
 
 // A camera bubble: a soft shadow and a faint ring, as much as `lift` says.
-fn drawCamera(ctx: web.CanvasRenderingContext2D, v: web.HTMLVideoElement, b: Bubble, lift: f64) void {
+fn drawCamera(ctx: web.CanvasRenderingContext2d, v: web.HtmlVideoElement, b: Bubble, lift: f64) void {
     const r = @max(0, @min(b.r, b.w / 2, b.h / 2));
     var buf: [48]u8 = undefined;
     ctx.save();
@@ -892,7 +892,7 @@ fn drawCamera(ctx: web.CanvasRenderingContext2D, v: web.HTMLVideoElement, b: Bub
 }
 
 // Mirrored and cropped to fill, as the camera shows on screen.
-fn drawCover(ctx: web.CanvasRenderingContext2D, v: web.HTMLVideoElement, b: Bubble) void {
+fn drawCover(ctx: web.CanvasRenderingContext2d, v: web.HtmlVideoElement, b: Bubble) void {
     const vw: f64 = @floatFromInt(v.videoWidth());
     const vh: f64 = @floatFromInt(v.videoHeight());
     if (vw == 0 or vh == 0) return;
@@ -913,7 +913,7 @@ var screen_latency: f64 = 0;
 var cam_latency: f64 = 0;
 var cam_watching = false;
 
-fn watchFrames(v: web.HTMLVideoElement, comptime f: fn ([]const js.Value) void) void {
+fn watchFrames(v: web.HtmlVideoElement, comptime f: fn ([]const js.Value) void) void {
     v.object().call(void, "requestVideoFrameCallback", .{js.Callback.fromFn(f, .{ .once = true })}) catch {};
 }
 
@@ -1079,15 +1079,15 @@ pub fn stopRecording() void {
 
 fn download(blob: web.Blob, mp4: bool) void {
     if (last_url) |u| {
-        web.URL.revokeObjectURL(u);
+        web.Url.revokeObjectUrl(u);
         gpa.free(u);
         last_url = null;
     }
-    const url = web.URL.createObjectURL(gpa, blob) catch return;
+    const url = web.Url.createObjectUrl(gpa, blob) catch return;
     last_url = url;
     const doc = web.document();
     defer doc.deinit();
-    const a = doc.createElement("a", null).as(web.HTMLAnchorElement);
+    const a = doc.createElement("a", null).as(web.HtmlAnchorElement);
     defer a.deinit();
     a.setHref(url);
     // A name that sorts by time.
@@ -1110,7 +1110,7 @@ fn download(blob: web.Blob, mp4: bool) void {
 var presenter: ?web.Window = null;
 // The presenter window's canvas: each frame is copied straight in, which is quicker than
 // a video element playing the canvas's stream, as that buffers.
-var presenter_ctx: ?web.CanvasRenderingContext2D = null;
+var presenter_ctx: ?web.CanvasRenderingContext2d = null;
 
 /// Opens a window showing the output, for a meeting app to share. A browser may block the
 /// window when the share picker took a while; then a second call opens it, the capture
@@ -1148,11 +1148,11 @@ fn openPresenter() void {
     doc.setTitle("Ziex output");
     const body = doc.body() orelse return;
     defer body.deinit();
-    body.setInnerHTML("");
+    body.setInnerHtml("");
     const bstyle = body.style();
     bstyle.setCssText("margin:0;background:#000;height:100vh;overflow:hidden");
     bstyle.deinit();
-    const canvas = doc.createElement("canvas", null).as(web.HTMLCanvasElement);
+    const canvas = doc.createElement("canvas", null).as(web.HtmlCanvasElement);
     defer canvas.deinit();
     canvas.setWidth(c.canvas.width());
     canvas.setHeight(c.canvas.height());

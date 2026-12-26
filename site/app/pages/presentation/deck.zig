@@ -88,7 +88,7 @@ fn isTyping() bool {
     defer doc.deinit();
     const el = doc.activeElement() orelse return false;
     defer el.deinit();
-    if (el.as(web.HTMLElement).isContentEditable()) return true;
+    if (el.as(web.HtmlElement).isContentEditable()) return true;
     const tag = el.tagName(gpa) catch return false;
     defer gpa.free(tag);
     return std.mem.eql(u8, tag, "INPUT") or std.mem.eql(u8, tag, "TEXTAREA") or std.mem.eql(u8, tag, "SELECT");

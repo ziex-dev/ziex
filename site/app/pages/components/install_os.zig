@@ -41,5 +41,5 @@ fn check(id: []const u8) void {
     defer doc.deinit();
     const el = doc.getElementById(id) orelse return;
     defer el.deinit();
-    el.as(web.HTMLInputElement).setChecked(true);
+    el.as(web.HtmlInputElement).setChecked(true);
 }

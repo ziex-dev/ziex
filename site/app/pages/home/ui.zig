@@ -67,7 +67,7 @@ fn visiblePanel(container: web.Element) ?web.Element {
     for (0..radios.length()) |i| {
         const r = radios.item(@intCast(i)) orelse continue;
         defer r.deinit();
-        if (r.as(web.HTMLInputElement).checked()) index = @intCast(i);
+        if (r.as(web.HtmlInputElement).checked()) index = @intCast(i);
     }
     const n = tab_panels.item(if (index < tab_panels.length()) index else 0) orelse return null;
     return n.as(web.Element);

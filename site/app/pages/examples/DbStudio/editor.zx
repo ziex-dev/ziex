@@ -499,12 +499,12 @@ pub fn Editor(comptime Impl: type) type {
             ui.caret.set(input.selectionStart());
         }
 
-        fn editor() ?web.HTMLTextAreaElement {
+        fn editor() ?web.HtmlTextAreaElement {
             if (!zx.platform.isClient()) return null;
             const doc = web.document();
             defer doc.deinit();
             const el = doc.getElementById(Impl.input_id) orelse return null;
-            return el.as(web.HTMLTextAreaElement);
+            return el.as(web.HtmlTextAreaElement);
         }
     };
 }

@@ -8,7 +8,7 @@ const logos = @import("logos.zig");
 
 const web = zx.client.web;
 const js = zx.client.js;
-pub const C = web.CanvasRenderingContext2D;
+pub const C = web.CanvasRenderingContext2d;
 pub const pi = std.math.pi;
 
 // The site's theme (home.css): primary, secondary, accent and its grays.
@@ -1321,7 +1321,7 @@ const scenes = [_]Scene{
 };
 
 const Canvas = struct {
-    el: web.HTMLCanvasElement,
+    el: web.HtmlCanvasElement,
     c: C,
     scene: *const Scene,
     visible: bool = false,
@@ -1463,7 +1463,7 @@ fn setupScenes(all: []const Scene) void {
 
     for (0..list.length()) |i| {
         const n = list.item(@intCast(i)) orelse continue;
-        const el = n.as(web.HTMLCanvasElement);
+        const el = n.as(web.HtmlCanvasElement);
         const id = el.getAttribute(zx.allocator, "data-feature") catch null orelse {
             n.deinit();
             continue;

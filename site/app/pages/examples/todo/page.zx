@@ -77,7 +77,7 @@ fn addTodo(e: *zx.client.Event, todos_state: *zx.State(TodoList), id_state: *zx.
 
     const doc = zx.client.web.document();
     defer doc.deinit();
-    const input = (doc.getElementById("todo-input") orelse return).as(zx.client.web.HTMLInputElement);
+    const input = (doc.getElementById("todo-input") orelse return).as(zx.client.web.HtmlInputElement);
     defer input.deinit();
     const text = input.value(zx.allocator) catch return;
     if (text.len == 0) return;

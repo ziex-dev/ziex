@@ -16,5065 +16,5055 @@ test "web bindings: interfaces resolve" {
 test "web bindings: every member compiles" {
     const s: struct { h: js.Value = .null } = .{};
     const gpa = std.testing.allocator;
-    _ = web.impl_AbortController.new();
-    _ = web.impl_AbortController.signal(s);
-    _ = web.impl_AbortSignal.abort(null);
-    _ = web.impl_AbortSignal.aborted(s);
-    _ = web.impl_AbortSignal.any(null);
-    _ = web.impl_AbortSignal.reason(s);
-    _ = web.impl_AbortSignal.timeout(0);
-    _ = web.impl_AbstractRange.collapsed(s);
-    _ = web.impl_AbstractRange.endContainer(s);
-    _ = web.impl_AbstractRange.endOffset(s);
-    _ = web.impl_AbstractRange.startContainer(s);
-    _ = web.impl_AbstractRange.startOffset(s);
-    _ = web.impl_AnalyserNode.fftSize(s);
-    _ = web.impl_AnalyserNode.frequencyBinCount(s);
-    _ = web.impl_AnalyserNode.maxDecibels(s);
-    _ = web.impl_AnalyserNode.minDecibels(s);
-    _ = web.impl_AnalyserNode.new(js.Value.null, null);
-    _ = web.impl_AnalyserNode.smoothingTimeConstant(s);
-    _ = web.impl_Animatable.animate(s, null, null);
-    _ = web.impl_Animatable.getAnimations(s, null);
-    _ = web.impl_Animation.currentTime(s);
-    _ = web.impl_Animation.effect(s);
-    _ = web.impl_Animation.finished(s);
-    _ = web.impl_Animation.new(null, null);
-    _ = web.impl_Animation.overallProgress(s);
-    _ = web.impl_Animation.pending(s);
-    _ = web.impl_Animation.playState(s);
-    _ = web.impl_Animation.playbackRate(s);
-    _ = web.impl_Animation.ready(s);
-    _ = web.impl_Animation.replaceState(s);
-    _ = web.impl_Animation.startTime(s);
-    _ = web.impl_Animation.timeline(s);
-    _ = web.impl_Animation.trigger(s);
-    _ = web.impl_AnimationEffect.getComputedTiming(s);
-    _ = web.impl_AnimationEffect.getTiming(s);
-    _ = web.impl_AnimationEffect.nextSibling(s);
-    _ = web.impl_AnimationEffect.parent(s);
-    _ = web.impl_AnimationEffect.previousSibling(s);
-    _ = web.impl_AnimationFrameProvider.requestAnimationFrame(s, js.Callback{ .id = 0 });
-    _ = web.impl_AnimationNodeList.item(s, 0);
-    _ = web.impl_AnimationNodeList.length(s);
-    _ = web.impl_AnimationPlaybackEvent.currentTime(s);
-    _ = web.impl_AnimationPlaybackEvent.new("", null);
-    _ = web.impl_AnimationPlaybackEvent.timelineTime(s);
-    _ = web.impl_AnimationTimeline.currentTime(s);
-    _ = web.impl_AnimationTimeline.duration(s);
-    _ = web.impl_AnimationTimeline.play(s, null);
-    _ = web.impl_AnimationTrigger.behavior(s);
-    _ = web.impl_AnimationTrigger.exitRangeEnd(s);
-    _ = web.impl_AnimationTrigger.exitRangeStart(s);
-    _ = web.impl_AnimationTrigger.new(null);
-    _ = web.impl_AnimationTrigger.rangeEnd(s);
-    _ = web.impl_AnimationTrigger.rangeStart(s);
-    _ = web.impl_AnimationTrigger.timeline(s);
-    _ = web.impl_Attr.ownerElement(s);
-    _ = web.impl_Attr.specified(s);
-    _ = web.impl_AudioBuffer.duration(s);
-    _ = web.impl_AudioBuffer.getChannelData(s, 0);
-    _ = web.impl_AudioBuffer.length(s);
-    _ = web.impl_AudioBuffer.new(null);
-    _ = web.impl_AudioBuffer.numberOfChannels(s);
-    _ = web.impl_AudioBuffer.sampleRate(s);
-    _ = web.impl_AudioBufferSourceNode.buffer(s);
-    _ = web.impl_AudioBufferSourceNode.detune(s);
-    _ = web.impl_AudioBufferSourceNode.loop(s);
-    _ = web.impl_AudioBufferSourceNode.loopEnd(s);
-    _ = web.impl_AudioBufferSourceNode.loopStart(s);
-    _ = web.impl_AudioBufferSourceNode.new(js.Value.null, null);
-    _ = web.impl_AudioBufferSourceNode.playbackRate(s);
-    _ = web.impl_AudioContext.@"resume"(s);
-    _ = web.impl_AudioContext.@"suspend"(s);
-    _ = web.impl_AudioContext.baseLatency(s);
-    _ = web.impl_AudioContext.close(s);
-    _ = web.impl_AudioContext.createMediaElementSource(s, js.Value.null);
-    _ = web.impl_AudioContext.createMediaStreamDestination(s);
-    _ = web.impl_AudioContext.createMediaStreamSource(s, js.Value.null);
-    _ = web.impl_AudioContext.createMediaStreamTrackSource(s, js.Value.null);
-    _ = web.impl_AudioContext.getOutputTimestamp(s);
-    _ = web.impl_AudioContext.new(null);
-    _ = web.impl_AudioContext.outputLatency(s);
-    _ = web.impl_AudioContext.playbackStats(s);
-    _ = web.impl_AudioContext.setSinkId(s, null);
-    _ = web.impl_AudioContext.sinkId(s);
-    _ = web.impl_AudioData.allocationSize(s, null);
-    _ = web.impl_AudioData.clone(s);
-    _ = web.impl_AudioData.duration(s);
-    _ = web.impl_AudioData.format(s);
-    _ = web.impl_AudioData.new(null);
-    _ = web.impl_AudioData.numberOfChannels(s);
-    _ = web.impl_AudioData.numberOfFrames(s);
-    _ = web.impl_AudioData.sampleRate(s);
-    _ = web.impl_AudioData.timestamp(s);
-    _ = web.impl_AudioDecoder.decodeQueueSize(s);
-    _ = web.impl_AudioDecoder.flush(s);
-    _ = web.impl_AudioDecoder.isConfigSupported(null);
-    _ = web.impl_AudioDecoder.new(null);
-    _ = web.impl_AudioDecoder.state(s);
-    _ = web.impl_AudioDestinationNode.maxChannelCount(s);
-    _ = web.impl_AudioEncoder.encodeQueueSize(s);
-    _ = web.impl_AudioEncoder.flush(s);
-    _ = web.impl_AudioEncoder.isConfigSupported(null);
-    _ = web.impl_AudioEncoder.new(null);
-    _ = web.impl_AudioEncoder.state(s);
-    _ = web.impl_AudioListener.forwardX(s);
-    _ = web.impl_AudioListener.forwardY(s);
-    _ = web.impl_AudioListener.forwardZ(s);
-    _ = web.impl_AudioListener.positionX(s);
-    _ = web.impl_AudioListener.positionY(s);
-    _ = web.impl_AudioListener.positionZ(s);
-    _ = web.impl_AudioListener.upX(s);
-    _ = web.impl_AudioListener.upY(s);
-    _ = web.impl_AudioListener.upZ(s);
-    _ = web.impl_AudioNode.channelCount(s);
-    _ = web.impl_AudioNode.channelCountMode(s);
-    _ = web.impl_AudioNode.channelInterpretation(s);
-    _ = web.impl_AudioNode.connect(s, js.Value.null, null, null);
-    _ = web.impl_AudioNode.context(s);
-    _ = web.impl_AudioNode.numberOfInputs(s);
-    _ = web.impl_AudioNode.numberOfOutputs(s);
-    _ = web.impl_AudioParam.automationRate(s);
-    _ = web.impl_AudioParam.cancelAndHoldAtTime(s, 0);
-    _ = web.impl_AudioParam.cancelScheduledValues(s, 0);
-    _ = web.impl_AudioParam.defaultValue(s);
-    _ = web.impl_AudioParam.exponentialRampToValueAtTime(s, 0, 0);
-    _ = web.impl_AudioParam.linearRampToValueAtTime(s, 0, 0);
-    _ = web.impl_AudioParam.maxValue(s);
-    _ = web.impl_AudioParam.minValue(s);
-    _ = web.impl_AudioParam.setTargetAtTime(s, 0, 0, 0);
-    _ = web.impl_AudioParam.setValueAtTime(s, 0, 0);
-    _ = web.impl_AudioParam.setValueCurveAtTime(s, null, 0, 0);
-    _ = web.impl_AudioParam.value(s);
-    _ = web.impl_AudioPlaybackStats.averageLatency(s);
-    _ = web.impl_AudioPlaybackStats.maximumLatency(s);
-    _ = web.impl_AudioPlaybackStats.minimumLatency(s);
-    _ = web.impl_AudioPlaybackStats.toJSON(s);
-    _ = web.impl_AudioPlaybackStats.totalDuration(s);
-    _ = web.impl_AudioPlaybackStats.underrunDuration(s);
-    _ = web.impl_AudioPlaybackStats.underrunEvents(s);
-    _ = web.impl_AudioProcessingEvent.inputBuffer(s);
-    _ = web.impl_AudioProcessingEvent.new("", null);
-    _ = web.impl_AudioProcessingEvent.outputBuffer(s);
-    _ = web.impl_AudioProcessingEvent.playbackTime(s);
-    _ = web.impl_AudioSinkInfo.type(s);
-    _ = web.impl_AudioTrack.enabled(s);
-    _ = web.impl_AudioTrack.sourceBuffer(s);
-    _ = web.impl_AudioTrackList.getTrackById(s, "");
-    _ = web.impl_AudioTrackList.length(s);
-    _ = web.impl_AudioWorklet.port(s);
-    _ = web.impl_AudioWorkletNode.new(js.Value.null, "", null);
-    _ = web.impl_AudioWorkletNode.parameters(s);
-    _ = web.impl_AudioWorkletNode.port(s);
-    _ = web.impl_AuthenticatorAssertionResponse.authenticatorData(s);
-    _ = web.impl_AuthenticatorAssertionResponse.signature(s);
-    _ = web.impl_AuthenticatorAssertionResponse.userHandle(s);
-    _ = web.impl_AuthenticatorAttestationResponse.attestationObject(s);
-    _ = web.impl_AuthenticatorAttestationResponse.getAuthenticatorData(s);
-    _ = web.impl_AuthenticatorAttestationResponse.getPublicKey(s);
-    _ = web.impl_AuthenticatorAttestationResponse.getPublicKeyAlgorithm(s);
-    _ = web.impl_AuthenticatorAttestationResponse.getTransports(s);
-    _ = web.impl_AuthenticatorResponse.clientDataJSON(s);
-    _ = web.impl_BarProp.visible(s);
-    _ = web.impl_BaseAudioContext.audioWorklet(s);
-    _ = web.impl_BaseAudioContext.createAnalyser(s);
-    _ = web.impl_BaseAudioContext.createBiquadFilter(s);
-    _ = web.impl_BaseAudioContext.createBuffer(s, 0, 0, 0);
-    _ = web.impl_BaseAudioContext.createBufferSource(s);
-    _ = web.impl_BaseAudioContext.createChannelMerger(s, null);
-    _ = web.impl_BaseAudioContext.createChannelSplitter(s, null);
-    _ = web.impl_BaseAudioContext.createConstantSource(s);
-    _ = web.impl_BaseAudioContext.createConvolver(s);
-    _ = web.impl_BaseAudioContext.createDelay(s, null);
-    _ = web.impl_BaseAudioContext.createDynamicsCompressor(s);
-    _ = web.impl_BaseAudioContext.createGain(s);
-    _ = web.impl_BaseAudioContext.createIIRFilter(s, null, null);
-    _ = web.impl_BaseAudioContext.createOscillator(s);
-    _ = web.impl_BaseAudioContext.createPanner(s);
-    _ = web.impl_BaseAudioContext.createPeriodicWave(s, null, null, null);
-    _ = web.impl_BaseAudioContext.createScriptProcessor(s, null, null, null);
-    _ = web.impl_BaseAudioContext.createStereoPanner(s);
-    _ = web.impl_BaseAudioContext.createWaveShaper(s);
-    _ = web.impl_BaseAudioContext.currentTime(s);
-    _ = web.impl_BaseAudioContext.decodeAudioData(s, null, null, null);
-    _ = web.impl_BaseAudioContext.destination(s);
-    _ = web.impl_BaseAudioContext.listener(s);
-    _ = web.impl_BaseAudioContext.renderQuantumSize(s);
-    _ = web.impl_BaseAudioContext.sampleRate(s);
-    _ = web.impl_BaseAudioContext.state(s);
-    _ = web.impl_BatteryManager.charging(s);
-    _ = web.impl_BatteryManager.chargingTime(s);
-    _ = web.impl_BatteryManager.dischargingTime(s);
-    _ = web.impl_BatteryManager.level(s);
-    _ = web.impl_BiquadFilterNode.type(s);
-    _ = web.impl_BiquadFilterNode.Q(s);
-    _ = web.impl_BiquadFilterNode.detune(s);
-    _ = web.impl_BiquadFilterNode.frequency(s);
-    _ = web.impl_BiquadFilterNode.gain(s);
-    _ = web.impl_BiquadFilterNode.new(js.Value.null, null);
-    _ = web.impl_Blob.arrayBuffer(s);
-    _ = web.impl_Blob.bytes(s);
-    _ = web.impl_Blob.new(null, null);
-    _ = web.impl_Blob.size(s);
-    _ = web.impl_Blob.slice(s, null, null, null);
-    _ = web.impl_Blob.stream(s);
-    _ = web.impl_Blob.text(s);
-    _ = web.impl_Blob.textStream(s);
-    _ = web.impl_BlobEvent.data(s);
-    _ = web.impl_BlobEvent.new("", null);
-    _ = web.impl_BlobEvent.timecode(s);
-    _ = web.impl_Bluetooth.getAvailability(s);
-    _ = web.impl_Bluetooth.getDevices(s);
-    _ = web.impl_Bluetooth.referringDevice(s);
-    _ = web.impl_Bluetooth.requestDevice(s, null);
-    _ = web.impl_BluetoothAdvertisingEvent.appearance(s);
-    _ = web.impl_BluetoothAdvertisingEvent.device(s);
-    _ = web.impl_BluetoothAdvertisingEvent.manufacturerData(s);
-    _ = web.impl_BluetoothAdvertisingEvent.new("", null);
-    _ = web.impl_BluetoothAdvertisingEvent.rssi(s);
-    _ = web.impl_BluetoothAdvertisingEvent.serviceData(s);
-    _ = web.impl_BluetoothAdvertisingEvent.txPower(s);
-    _ = web.impl_BluetoothAdvertisingEvent.uuids(s);
-    _ = web.impl_BluetoothCharacteristicProperties.authenticatedSignedWrites(s);
-    _ = web.impl_BluetoothCharacteristicProperties.broadcast(s);
-    _ = web.impl_BluetoothCharacteristicProperties.indicate(s);
-    _ = web.impl_BluetoothCharacteristicProperties.notify(s);
-    _ = web.impl_BluetoothCharacteristicProperties.read(s);
-    _ = web.impl_BluetoothCharacteristicProperties.reliableWrite(s);
-    _ = web.impl_BluetoothCharacteristicProperties.writableAuxiliaries(s);
-    _ = web.impl_BluetoothCharacteristicProperties.write(s);
-    _ = web.impl_BluetoothCharacteristicProperties.writeWithoutResponse(s);
-    _ = web.impl_BluetoothDevice.forget(s);
-    _ = web.impl_BluetoothDevice.gatt(s);
-    _ = web.impl_BluetoothDevice.watchAdvertisements(s, null);
-    _ = web.impl_BluetoothDevice.watchingAdvertisements(s);
-    _ = web.impl_BluetoothPermissionResult.devices(s);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.getDescriptor(s, null);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.getDescriptors(s, null);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.properties(s);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.readValue(s);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.service(s);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.startNotifications(s);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.stopNotifications(s);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.value(s);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.writeValue(s, null);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.writeValueWithResponse(s, null);
-    _ = web.impl_BluetoothRemoteGATTCharacteristic.writeValueWithoutResponse(s, null);
-    _ = web.impl_BluetoothRemoteGATTDescriptor.characteristic(s);
-    _ = web.impl_BluetoothRemoteGATTDescriptor.readValue(s);
-    _ = web.impl_BluetoothRemoteGATTDescriptor.value(s);
-    _ = web.impl_BluetoothRemoteGATTDescriptor.writeValue(s, null);
-    _ = web.impl_BluetoothRemoteGATTServer.connect(s);
-    _ = web.impl_BluetoothRemoteGATTServer.connected(s);
-    _ = web.impl_BluetoothRemoteGATTServer.device(s);
-    _ = web.impl_BluetoothRemoteGATTServer.getPrimaryService(s, null);
-    _ = web.impl_BluetoothRemoteGATTServer.getPrimaryServices(s, null);
-    _ = web.impl_BluetoothRemoteGATTService.device(s);
-    _ = web.impl_BluetoothRemoteGATTService.getCharacteristic(s, null);
-    _ = web.impl_BluetoothRemoteGATTService.getCharacteristics(s, null);
-    _ = web.impl_BluetoothRemoteGATTService.getIncludedService(s, null);
-    _ = web.impl_BluetoothRemoteGATTService.getIncludedServices(s, null);
-    _ = web.impl_BluetoothRemoteGATTService.isPrimary(s);
-    _ = web.impl_Body.arrayBuffer(s);
-    _ = web.impl_Body.blob(s);
-    _ = web.impl_Body.body(s);
-    _ = web.impl_Body.bodyUsed(s);
-    _ = web.impl_Body.bytes(s);
-    _ = web.impl_Body.formData(s);
-    _ = web.impl_Body.json(s);
-    _ = web.impl_Body.text(s);
-    _ = web.impl_Body.textStream(s);
-    _ = web.impl_BroadcastChannel.new("");
-    _ = web.impl_BufferedChangeEvent.addedRanges(s);
-    _ = web.impl_BufferedChangeEvent.new("", null);
-    _ = web.impl_BufferedChangeEvent.removedRanges(s);
-    _ = web.impl_ByteLengthQueuingStrategy.highWaterMark(s);
-    _ = web.impl_ByteLengthQueuingStrategy.new(null);
-    _ = web.impl_ByteLengthQueuingStrategy.size(s);
-    _ = web.impl_CSS.Hz(0);
-    _ = web.impl_CSS.Q(0);
-    _ = web.impl_CSS.cap(0);
-    _ = web.impl_CSS.ch(0);
-    _ = web.impl_CSS.cm(0);
-    _ = web.impl_CSS.cqb(0);
-    _ = web.impl_CSS.cqh(0);
-    _ = web.impl_CSS.cqi(0);
-    _ = web.impl_CSS.cqmax(0);
-    _ = web.impl_CSS.cqmin(0);
-    _ = web.impl_CSS.cqw(0);
-    _ = web.impl_CSS.deg(0);
-    _ = web.impl_CSS.dpcm(0);
-    _ = web.impl_CSS.dpi(0);
-    _ = web.impl_CSS.dppx(0);
-    _ = web.impl_CSS.dvb(0);
-    _ = web.impl_CSS.dvh(0);
-    _ = web.impl_CSS.dvi(0);
-    _ = web.impl_CSS.dvmax(0);
-    _ = web.impl_CSS.dvmin(0);
-    _ = web.impl_CSS.dvw(0);
-    _ = web.impl_CSS.em(0);
-    _ = web.impl_CSS.ex(0);
-    _ = web.impl_CSS.fr(0);
-    _ = web.impl_CSS.grad(0);
-    _ = web.impl_CSS.ic(0);
-    _ = web.impl_CSS.in(0);
-    _ = web.impl_CSS.kHz(0);
-    _ = web.impl_CSS.lh(0);
-    _ = web.impl_CSS.lvb(0);
-    _ = web.impl_CSS.lvh(0);
-    _ = web.impl_CSS.lvi(0);
-    _ = web.impl_CSS.lvmax(0);
-    _ = web.impl_CSS.lvmin(0);
-    _ = web.impl_CSS.lvw(0);
-    _ = web.impl_CSS.mm(0);
-    _ = web.impl_CSS.ms(0);
-    _ = web.impl_CSS.number(0);
-    _ = web.impl_CSS.pc(0);
-    _ = web.impl_CSS.percent(0);
-    _ = web.impl_CSS.pt(0);
-    _ = web.impl_CSS.px(0);
-    _ = web.impl_CSS.rad(0);
-    _ = web.impl_CSS.rcap(0);
-    _ = web.impl_CSS.rch(0);
-    _ = web.impl_CSS.rem(0);
-    _ = web.impl_CSS.rex(0);
-    _ = web.impl_CSS.ric(0);
-    _ = web.impl_CSS.rlh(0);
-    _ = web.impl_CSS.s(0);
-    _ = web.impl_CSS.svb(0);
-    _ = web.impl_CSS.svh(0);
-    _ = web.impl_CSS.svi(0);
-    _ = web.impl_CSS.svmax(0);
-    _ = web.impl_CSS.svmin(0);
-    _ = web.impl_CSS.svw(0);
-    _ = web.impl_CSS.turn(0);
-    _ = web.impl_CSS.vb(0);
-    _ = web.impl_CSS.vh(0);
-    _ = web.impl_CSS.vi(0);
-    _ = web.impl_CSS.vmax(0);
-    _ = web.impl_CSS.vmin(0);
-    _ = web.impl_CSS.vw(0);
-    _ = web.impl_CSSColor.alpha(s);
-    _ = web.impl_CSSColor.channels(s);
-    _ = web.impl_CSSColor.colorSpace(s);
-    _ = web.impl_CSSColor.new(null, null, null);
-    _ = web.impl_CSSColorValue.parse("");
-    _ = web.impl_CSSCustomMediaRule.query(s);
-    _ = web.impl_CSSGroupingRule.cssRules(s);
-    _ = web.impl_CSSGroupingRule.insertRule(s, "", null);
-    _ = web.impl_CSSHSL.alpha(s);
-    _ = web.impl_CSSHSL.h(s);
-    _ = web.impl_CSSHSL.l(s);
-    _ = web.impl_CSSHSL.new(null, null, null, null);
-    _ = web.impl_CSSHSL.s(s);
-    _ = web.impl_CSSHWB.alpha(s);
-    _ = web.impl_CSSHWB.b(s);
-    _ = web.impl_CSSHWB.h(s);
-    _ = web.impl_CSSHWB.new(js.Value.null, null, null, null);
-    _ = web.impl_CSSHWB.w(s);
-    _ = web.impl_CSSImportRule.media(s);
-    _ = web.impl_CSSImportRule.styleSheet(s);
-    _ = web.impl_CSSKeywordValue.new("");
-    _ = web.impl_CSSLCH.alpha(s);
-    _ = web.impl_CSSLCH.c(s);
-    _ = web.impl_CSSLCH.h(s);
-    _ = web.impl_CSSLCH.l(s);
-    _ = web.impl_CSSLCH.new(null, null, null, null);
-    _ = web.impl_CSSLab.a(s);
-    _ = web.impl_CSSLab.alpha(s);
-    _ = web.impl_CSSLab.b(s);
-    _ = web.impl_CSSLab.l(s);
-    _ = web.impl_CSSLab.new(null, null, null, null);
-    _ = web.impl_CSSMarginRule.style(s);
-    _ = web.impl_CSSMathClamp.lower(s);
-    _ = web.impl_CSSMathClamp.new(null, null, null);
-    _ = web.impl_CSSMathClamp.upper(s);
-    _ = web.impl_CSSMathClamp.value(s);
-    _ = web.impl_CSSMathInvert.new(null);
-    _ = web.impl_CSSMathInvert.value(s);
-    _ = web.impl_CSSMathMax.new(.{});
-    _ = web.impl_CSSMathMax.values(s);
-    _ = web.impl_CSSMathMin.new(.{});
-    _ = web.impl_CSSMathMin.values(s);
-    _ = web.impl_CSSMathNegate.new(null);
-    _ = web.impl_CSSMathNegate.value(s);
-    _ = web.impl_CSSMathProduct.new(.{});
-    _ = web.impl_CSSMathProduct.values(s);
-    _ = web.impl_CSSMathSum.new(.{});
-    _ = web.impl_CSSMathSum.values(s);
-    _ = web.impl_CSSMathValue.operator(s);
-    _ = web.impl_CSSMatrixComponent.matrix(s);
-    _ = web.impl_CSSMatrixComponent.new(js.Value.null, null);
-    _ = web.impl_CSSNumericArray.length(s);
-    _ = web.impl_CSSNumericValue.type(s);
-    _ = web.impl_CSSNumericValue.add(s, .{});
-    _ = web.impl_CSSNumericValue.div(s, .{});
-    _ = web.impl_CSSNumericValue.equals(s, .{});
-    _ = web.impl_CSSNumericValue.max(s, .{});
-    _ = web.impl_CSSNumericValue.min(s, .{});
-    _ = web.impl_CSSNumericValue.mul(s, .{});
-    _ = web.impl_CSSNumericValue.parse("");
-    _ = web.impl_CSSNumericValue.sub(s, .{});
-    _ = web.impl_CSSNumericValue.to(s, "");
-    _ = web.impl_CSSNumericValue.toSum(s, .{});
-    _ = web.impl_CSSOKLCH.alpha(s);
-    _ = web.impl_CSSOKLCH.c(s);
-    _ = web.impl_CSSOKLCH.h(s);
-    _ = web.impl_CSSOKLCH.l(s);
-    _ = web.impl_CSSOKLCH.new(null, null, null, null);
-    _ = web.impl_CSSOKLab.a(s);
-    _ = web.impl_CSSOKLab.alpha(s);
-    _ = web.impl_CSSOKLab.b(s);
-    _ = web.impl_CSSOKLab.l(s);
-    _ = web.impl_CSSOKLab.new(null, null, null, null);
-    _ = web.impl_CSSPageRule.style(s);
-    _ = web.impl_CSSPerspective.length(s);
-    _ = web.impl_CSSPerspective.new(null);
-    _ = web.impl_CSSRGB.alpha(s);
-    _ = web.impl_CSSRGB.b(s);
-    _ = web.impl_CSSRGB.g(s);
-    _ = web.impl_CSSRGB.new(null, null, null, null);
-    _ = web.impl_CSSRGB.r(s);
-    _ = web.impl_CSSRotate.@"new#1"(null, null, null, js.Value.null);
-    _ = web.impl_CSSRotate.angle(s);
-    _ = web.impl_CSSRotate.new(js.Value.null);
-    _ = web.impl_CSSRotate.x(s);
-    _ = web.impl_CSSRotate.y(s);
-    _ = web.impl_CSSRotate.z(s);
-    _ = web.impl_CSSRule.type(s);
-    _ = web.impl_CSSRule.parentRule(s);
-    _ = web.impl_CSSRule.parentStyleSheet(s);
-    _ = web.impl_CSSRuleList.item(s, 0);
-    _ = web.impl_CSSRuleList.length(s);
-    _ = web.impl_CSSScale.new(null, null, null);
-    _ = web.impl_CSSScale.x(s);
-    _ = web.impl_CSSScale.y(s);
-    _ = web.impl_CSSScale.z(s);
-    _ = web.impl_CSSSkew.ax(s);
-    _ = web.impl_CSSSkew.ay(s);
-    _ = web.impl_CSSSkew.new(js.Value.null, js.Value.null);
-    _ = web.impl_CSSSkewX.ax(s);
-    _ = web.impl_CSSSkewX.new(js.Value.null);
-    _ = web.impl_CSSSkewY.ay(s);
-    _ = web.impl_CSSSkewY.new(js.Value.null);
-    _ = web.impl_CSSStyleDeclaration.length(s);
-    _ = web.impl_CSSStyleDeclaration.parentRule(s);
-    _ = web.impl_CSSStyleRule.style(s);
-    _ = web.impl_CSSStyleRule.styleMap(s);
-    _ = web.impl_CSSStyleSheet.addRule(s, null, null, null);
-    _ = web.impl_CSSStyleSheet.cssRules(s);
-    _ = web.impl_CSSStyleSheet.insertRule(s, "", null);
-    _ = web.impl_CSSStyleSheet.new(null);
-    _ = web.impl_CSSStyleSheet.ownerRule(s);
-    _ = web.impl_CSSStyleSheet.replace(s, "");
-    _ = web.impl_CSSStyleSheet.rules(s);
-    _ = web.impl_CSSStyleValue.parse("", "");
-    _ = web.impl_CSSStyleValue.parseAll("", "");
-    _ = web.impl_CSSTransformComponent.is2D(s);
-    _ = web.impl_CSSTransformComponent.toMatrix(s);
-    _ = web.impl_CSSTransformValue.is2D(s);
-    _ = web.impl_CSSTransformValue.length(s);
-    _ = web.impl_CSSTransformValue.new(null);
-    _ = web.impl_CSSTransformValue.toMatrix(s);
-    _ = web.impl_CSSTranslate.new(js.Value.null, js.Value.null, null);
-    _ = web.impl_CSSTranslate.x(s);
-    _ = web.impl_CSSTranslate.y(s);
-    _ = web.impl_CSSTranslate.z(s);
-    _ = web.impl_CSSUnitValue.new(0, "");
-    _ = web.impl_CSSUnitValue.value(s);
-    _ = web.impl_CSSUnparsedValue.length(s);
-    _ = web.impl_CSSUnparsedValue.new(null);
-    _ = web.impl_CSSVariableReferenceValue.fallback(s);
-    _ = web.impl_CSSVariableReferenceValue.new("", null);
-    _ = web.impl_CSSViewTransitionRule.types(s);
-    _ = web.impl_Cache.add(s, null);
-    _ = web.impl_Cache.addAll(s, null);
-    _ = web.impl_Cache.delete(s, null, null);
-    _ = web.impl_Cache.keys(s, null, null);
-    _ = web.impl_Cache.match(s, null, null);
-    _ = web.impl_Cache.matchAll(s, null, null);
-    _ = web.impl_Cache.put(s, null, js.Value.null);
-    _ = web.impl_CacheStorage.delete(s, "");
-    _ = web.impl_CacheStorage.has(s, "");
-    _ = web.impl_CacheStorage.keys(s);
-    _ = web.impl_CacheStorage.match(s, null, null);
-    _ = web.impl_CacheStorage.open(s, "");
-    _ = web.impl_CanvasCompositing.globalAlpha(s);
-    _ = web.impl_CanvasDrawPath.@"isPointInPath#1"(s, js.Value.null, 0, 0, null);
-    _ = web.impl_CanvasDrawPath.@"isPointInStroke#1"(s, js.Value.null, 0, 0);
-    _ = web.impl_CanvasDrawPath.isPointInPath(s, 0, 0, null);
-    _ = web.impl_CanvasDrawPath.isPointInStroke(s, 0, 0);
-    _ = web.impl_CanvasFillStrokeStyles.createConicGradient(s, 0, 0, 0);
-    _ = web.impl_CanvasFillStrokeStyles.createLinearGradient(s, 0, 0, 0, 0);
-    _ = web.impl_CanvasFillStrokeStyles.createPattern(s, js.Value.null, "");
-    _ = web.impl_CanvasFillStrokeStyles.createRadialGradient(s, 0, 0, 0, 0, 0, 0);
-    _ = web.impl_CanvasFillStrokeStyles.fillStyle(s);
-    _ = web.impl_CanvasFillStrokeStyles.strokeStyle(s);
-    _ = web.impl_CanvasImageData.@"createImageData#1"(s, js.Value.null);
-    _ = web.impl_CanvasImageData.createImageData(s, 0, 0, null);
-    _ = web.impl_CanvasImageData.getImageData(s, 0, 0, 0, 0, null);
-    _ = web.impl_CanvasImageSmoothing.imageSmoothingEnabled(s);
-    _ = web.impl_CanvasImageSmoothing.imageSmoothingQuality(s);
-    _ = web.impl_CanvasPathDrawingStyles.getLineDash(s);
-    _ = web.impl_CanvasPathDrawingStyles.lineCap(s);
-    _ = web.impl_CanvasPathDrawingStyles.lineDashOffset(s);
-    _ = web.impl_CanvasPathDrawingStyles.lineJoin(s);
-    _ = web.impl_CanvasPathDrawingStyles.lineWidth(s);
-    _ = web.impl_CanvasPathDrawingStyles.miterLimit(s);
-    _ = web.impl_CanvasRenderingContext2D.canvas(s);
-    _ = web.impl_CanvasSettings.getContextAttributes(s);
-    _ = web.impl_CanvasShadowStyles.shadowBlur(s);
-    _ = web.impl_CanvasShadowStyles.shadowOffsetX(s);
-    _ = web.impl_CanvasShadowStyles.shadowOffsetY(s);
-    _ = web.impl_CanvasState.isContextLost(s);
-    _ = web.impl_CanvasText.measureText(s, "");
-    _ = web.impl_CanvasTextDrawingStyles.direction(s);
-    _ = web.impl_CanvasTextDrawingStyles.fontKerning(s);
-    _ = web.impl_CanvasTextDrawingStyles.fontStretch(s);
-    _ = web.impl_CanvasTextDrawingStyles.fontVariantCaps(s);
-    _ = web.impl_CanvasTextDrawingStyles.textAlign(s);
-    _ = web.impl_CanvasTextDrawingStyles.textBaseline(s);
-    _ = web.impl_CanvasTextDrawingStyles.textRendering(s);
-    _ = web.impl_CanvasTransform.getTransform(s);
-    _ = web.impl_CaretPosition.getClientRect(s);
-    _ = web.impl_CaretPosition.offset(s);
-    _ = web.impl_CaretPosition.offsetNode(s);
-    _ = web.impl_ChannelMergerNode.new(js.Value.null, null);
-    _ = web.impl_ChannelSplitterNode.new(js.Value.null, null);
-    _ = web.impl_ChapterInformation.artwork(s);
-    _ = web.impl_ChapterInformation.startTime(s);
-    _ = web.impl_CharacterData.length(s);
-    _ = web.impl_Clipboard.read(s, null);
-    _ = web.impl_Clipboard.readText(s);
-    _ = web.impl_Clipboard.write(s, null);
-    _ = web.impl_Clipboard.writeText(s, "");
-    _ = web.impl_ClipboardChangeEvent.changeId(s);
-    _ = web.impl_ClipboardChangeEvent.new("", null);
-    _ = web.impl_ClipboardChangeEvent.types(s);
-    _ = web.impl_ClipboardEvent.clipboardData(s);
-    _ = web.impl_ClipboardEvent.new("", null);
-    _ = web.impl_ClipboardItem.getType(s, "");
-    _ = web.impl_ClipboardItem.new(null, null);
-    _ = web.impl_ClipboardItem.presentationStyle(s);
-    _ = web.impl_ClipboardItem.supports("");
-    _ = web.impl_ClipboardItem.types(s);
-    _ = web.impl_CloseEvent.code(s);
-    _ = web.impl_CloseEvent.new("", null);
-    _ = web.impl_CloseEvent.wasClean(s);
-    _ = web.impl_CloseWatcher.new(null);
-    _ = web.impl_CommandEvent.new("", null);
-    _ = web.impl_CommandEvent.source(s);
-    _ = web.impl_Comment.new(null);
-    _ = web.impl_CompositionEvent.new("", null);
-    _ = web.impl_CompressionStream.new(@fromBackingInt(0));
-    _ = web.impl_ConstantSourceNode.new(js.Value.null, null);
-    _ = web.impl_ConstantSourceNode.offset(s);
-    _ = web.impl_ConvolverNode.buffer(s);
-    _ = web.impl_ConvolverNode.new(js.Value.null, null);
-    _ = web.impl_ConvolverNode.normalize(s);
-    _ = web.impl_CountQueuingStrategy.highWaterMark(s);
-    _ = web.impl_CountQueuingStrategy.new(null);
-    _ = web.impl_CountQueuingStrategy.size(s);
-    _ = web.impl_Credential.isConditionalMediationAvailable();
-    _ = web.impl_CredentialsContainer.create(s, null);
-    _ = web.impl_CredentialsContainer.get(s, null);
-    _ = web.impl_CredentialsContainer.preventSilentAccess(s);
-    _ = web.impl_CredentialsContainer.store(s, js.Value.null);
-    _ = web.impl_Crypto.getRandomValues(s, null);
-    _ = web.impl_Crypto.subtle(s);
-    _ = web.impl_CryptoKey.type(s);
-    _ = web.impl_CryptoKey.algorithm(s);
-    _ = web.impl_CryptoKey.extractable(s);
-    _ = web.impl_CryptoKey.usages(s);
-    _ = web.impl_CustomElementRegistry.get(s, "");
-    _ = web.impl_CustomElementRegistry.new();
-    _ = web.impl_CustomElementRegistry.whenDefined(s, "");
-    _ = web.impl_CustomEvent.detail(s);
-    _ = web.impl_CustomEvent.new("", null);
-    _ = web.impl_DOMException.code(s);
-    _ = web.impl_DOMException.new(null, null);
-    _ = web.impl_DOMImplementation.createDocument(s, null, "", null);
-    _ = web.impl_DOMImplementation.createDocumentType(s, "", "", "");
-    _ = web.impl_DOMImplementation.createHTMLDocument(s, null);
-    _ = web.impl_DOMImplementation.hasFeature(s);
-    _ = web.impl_DOMMatrix.a(s);
-    _ = web.impl_DOMMatrix.b(s);
-    _ = web.impl_DOMMatrix.c(s);
-    _ = web.impl_DOMMatrix.d(s);
-    _ = web.impl_DOMMatrix.e(s);
-    _ = web.impl_DOMMatrix.f(s);
-    _ = web.impl_DOMMatrix.fromFloat32Array(null);
-    _ = web.impl_DOMMatrix.fromFloat64Array(null);
-    _ = web.impl_DOMMatrix.fromMatrix(null);
-    _ = web.impl_DOMMatrix.invertSelf(s);
-    _ = web.impl_DOMMatrix.m11(s);
-    _ = web.impl_DOMMatrix.m12(s);
-    _ = web.impl_DOMMatrix.m13(s);
-    _ = web.impl_DOMMatrix.m14(s);
-    _ = web.impl_DOMMatrix.m21(s);
-    _ = web.impl_DOMMatrix.m22(s);
-    _ = web.impl_DOMMatrix.m23(s);
-    _ = web.impl_DOMMatrix.m24(s);
-    _ = web.impl_DOMMatrix.m31(s);
-    _ = web.impl_DOMMatrix.m32(s);
-    _ = web.impl_DOMMatrix.m33(s);
-    _ = web.impl_DOMMatrix.m34(s);
-    _ = web.impl_DOMMatrix.m41(s);
-    _ = web.impl_DOMMatrix.m42(s);
-    _ = web.impl_DOMMatrix.m43(s);
-    _ = web.impl_DOMMatrix.m44(s);
-    _ = web.impl_DOMMatrix.multiplySelf(s, null);
-    _ = web.impl_DOMMatrix.new(null);
-    _ = web.impl_DOMMatrix.preMultiplySelf(s, null);
-    _ = web.impl_DOMMatrix.rotateAxisAngleSelf(s, null, null, null, null);
-    _ = web.impl_DOMMatrix.rotateFromVectorSelf(s, null, null);
-    _ = web.impl_DOMMatrix.rotateSelf(s, null, null, null);
-    _ = web.impl_DOMMatrix.scale3dSelf(s, null, null, null, null);
-    _ = web.impl_DOMMatrix.scaleSelf(s, null, null, null, null, null, null);
-    _ = web.impl_DOMMatrix.setMatrixValue(s, "");
-    _ = web.impl_DOMMatrix.skewXSelf(s, null);
-    _ = web.impl_DOMMatrix.skewYSelf(s, null);
-    _ = web.impl_DOMMatrix.translateSelf(s, null, null, null);
-    _ = web.impl_DOMMatrixReadOnly.a(s);
-    _ = web.impl_DOMMatrixReadOnly.b(s);
-    _ = web.impl_DOMMatrixReadOnly.c(s);
-    _ = web.impl_DOMMatrixReadOnly.d(s);
-    _ = web.impl_DOMMatrixReadOnly.e(s);
-    _ = web.impl_DOMMatrixReadOnly.f(s);
-    _ = web.impl_DOMMatrixReadOnly.flipX(s);
-    _ = web.impl_DOMMatrixReadOnly.flipY(s);
-    _ = web.impl_DOMMatrixReadOnly.fromFloat32Array(null);
-    _ = web.impl_DOMMatrixReadOnly.fromFloat64Array(null);
-    _ = web.impl_DOMMatrixReadOnly.fromMatrix(null);
-    _ = web.impl_DOMMatrixReadOnly.inverse(s);
-    _ = web.impl_DOMMatrixReadOnly.is2D(s);
-    _ = web.impl_DOMMatrixReadOnly.isIdentity(s);
-    _ = web.impl_DOMMatrixReadOnly.m11(s);
-    _ = web.impl_DOMMatrixReadOnly.m12(s);
-    _ = web.impl_DOMMatrixReadOnly.m13(s);
-    _ = web.impl_DOMMatrixReadOnly.m14(s);
-    _ = web.impl_DOMMatrixReadOnly.m21(s);
-    _ = web.impl_DOMMatrixReadOnly.m22(s);
-    _ = web.impl_DOMMatrixReadOnly.m23(s);
-    _ = web.impl_DOMMatrixReadOnly.m24(s);
-    _ = web.impl_DOMMatrixReadOnly.m31(s);
-    _ = web.impl_DOMMatrixReadOnly.m32(s);
-    _ = web.impl_DOMMatrixReadOnly.m33(s);
-    _ = web.impl_DOMMatrixReadOnly.m34(s);
-    _ = web.impl_DOMMatrixReadOnly.m41(s);
-    _ = web.impl_DOMMatrixReadOnly.m42(s);
-    _ = web.impl_DOMMatrixReadOnly.m43(s);
-    _ = web.impl_DOMMatrixReadOnly.m44(s);
-    _ = web.impl_DOMMatrixReadOnly.multiply(s, null);
-    _ = web.impl_DOMMatrixReadOnly.new(null);
-    _ = web.impl_DOMMatrixReadOnly.rotate(s, null, null, null);
-    _ = web.impl_DOMMatrixReadOnly.rotateAxisAngle(s, null, null, null, null);
-    _ = web.impl_DOMMatrixReadOnly.rotateFromVector(s, null, null);
-    _ = web.impl_DOMMatrixReadOnly.scale(s, null, null, null, null, null, null);
-    _ = web.impl_DOMMatrixReadOnly.scale3d(s, null, null, null, null);
-    _ = web.impl_DOMMatrixReadOnly.scaleNonUniform(s, null, null);
-    _ = web.impl_DOMMatrixReadOnly.skewX(s, null);
-    _ = web.impl_DOMMatrixReadOnly.skewY(s, null);
-    _ = web.impl_DOMMatrixReadOnly.toFloat32Array(s);
-    _ = web.impl_DOMMatrixReadOnly.toFloat64Array(s);
-    _ = web.impl_DOMMatrixReadOnly.toJSON(s);
-    _ = web.impl_DOMMatrixReadOnly.transformPoint(s, null);
-    _ = web.impl_DOMMatrixReadOnly.translate(s, null, null, null);
-    _ = web.impl_DOMParser.new();
-    _ = web.impl_DOMParser.parseFromString(s, null, @fromBackingInt(0));
-    _ = web.impl_DOMPoint.fromPoint(null);
-    _ = web.impl_DOMPoint.new(null, null, null, null);
-    _ = web.impl_DOMPoint.w(s);
-    _ = web.impl_DOMPoint.x(s);
-    _ = web.impl_DOMPoint.y(s);
-    _ = web.impl_DOMPoint.z(s);
-    _ = web.impl_DOMPointReadOnly.fromPoint(null);
-    _ = web.impl_DOMPointReadOnly.matrixTransform(s, null);
-    _ = web.impl_DOMPointReadOnly.new(null, null, null, null);
-    _ = web.impl_DOMPointReadOnly.toJSON(s);
-    _ = web.impl_DOMPointReadOnly.w(s);
-    _ = web.impl_DOMPointReadOnly.x(s);
-    _ = web.impl_DOMPointReadOnly.y(s);
-    _ = web.impl_DOMPointReadOnly.z(s);
-    _ = web.impl_DOMQuad.fromQuad(null);
-    _ = web.impl_DOMQuad.fromRect(null);
-    _ = web.impl_DOMQuad.getBounds(s);
-    _ = web.impl_DOMQuad.new(null, null, null, null);
-    _ = web.impl_DOMQuad.p1(s);
-    _ = web.impl_DOMQuad.p2(s);
-    _ = web.impl_DOMQuad.p3(s);
-    _ = web.impl_DOMQuad.p4(s);
-    _ = web.impl_DOMQuad.toJSON(s);
-    _ = web.impl_DOMRect.fromRect(null);
-    _ = web.impl_DOMRect.height(s);
-    _ = web.impl_DOMRect.new(null, null, null, null);
-    _ = web.impl_DOMRect.width(s);
-    _ = web.impl_DOMRect.x(s);
-    _ = web.impl_DOMRect.y(s);
-    _ = web.impl_DOMRectList.item(s, 0);
-    _ = web.impl_DOMRectList.length(s);
-    _ = web.impl_DOMRectReadOnly.bottom(s);
-    _ = web.impl_DOMRectReadOnly.fromRect(null);
-    _ = web.impl_DOMRectReadOnly.height(s);
-    _ = web.impl_DOMRectReadOnly.left(s);
-    _ = web.impl_DOMRectReadOnly.new(null, null, null, null);
-    _ = web.impl_DOMRectReadOnly.right(s);
-    _ = web.impl_DOMRectReadOnly.toJSON(s);
-    _ = web.impl_DOMRectReadOnly.top(s);
-    _ = web.impl_DOMRectReadOnly.width(s);
-    _ = web.impl_DOMRectReadOnly.x(s);
-    _ = web.impl_DOMRectReadOnly.y(s);
-    _ = web.impl_DOMStringList.contains(s, "");
-    _ = web.impl_DOMStringList.length(s);
-    _ = web.impl_DOMTokenList.contains(s, "");
-    _ = web.impl_DOMTokenList.length(s);
-    _ = web.impl_DOMTokenList.replace(s, "", "");
-    _ = web.impl_DOMTokenList.supports(s, "");
-    _ = web.impl_DOMTokenList.toggle(s, "", null);
-    _ = web.impl_DataTransfer.files(s);
-    _ = web.impl_DataTransfer.items(s);
-    _ = web.impl_DataTransfer.new();
-    _ = web.impl_DataTransfer.types(s);
-    _ = web.impl_DataTransferItem.getAsFile(s);
-    _ = web.impl_DataTransferItem.getAsFileSystemHandle(s);
-    _ = web.impl_DataTransferItem.webkitGetAsEntry(s);
-    _ = web.impl_DataTransferItemList.@"add#1"(s, js.Value.null);
-    _ = web.impl_DataTransferItemList.add(s, "", "");
-    _ = web.impl_DataTransferItemList.length(s);
-    _ = web.impl_DecompressionStream.new(@fromBackingInt(0));
-    _ = web.impl_DelayNode.delayTime(s);
-    _ = web.impl_DelayNode.new(js.Value.null, null);
-    _ = web.impl_DeviceChangeEvent.devices(s);
-    _ = web.impl_DeviceChangeEvent.new("", null);
-    _ = web.impl_DeviceChangeEvent.userInsertedDevices(s);
-    _ = web.impl_Document.@"open#1"(s, "", "", "");
-    _ = web.impl_Document.activeViewTransition(s);
-    _ = web.impl_Document.adoptNode(s, js.Value.null);
-    _ = web.impl_Document.all(s);
-    _ = web.impl_Document.anchors(s);
-    _ = web.impl_Document.applets(s);
-    _ = web.impl_Document.body(s);
-    _ = web.impl_Document.caretPositionFromPoint(s, 0, 0, null);
-    _ = web.impl_Document.createAttribute(s, "");
-    _ = web.impl_Document.createAttributeNS(s, null, "");
-    _ = web.impl_Document.createCDATASection(s, "");
-    _ = web.impl_Document.createComment(s, "");
-    _ = web.impl_Document.createDocumentFragment(s);
-    _ = web.impl_Document.createElement(s, "", null);
-    _ = web.impl_Document.createElementNS(s, null, "", null);
-    _ = web.impl_Document.createEvent(s, "");
-    _ = web.impl_Document.createNodeIterator(s, js.Value.null, null, null);
-    _ = web.impl_Document.createProcessingInstruction(s, "", "");
-    _ = web.impl_Document.createRange(s);
-    _ = web.impl_Document.createTextNode(s, "");
-    _ = web.impl_Document.createTreeWalker(s, js.Value.null, null, null);
-    _ = web.impl_Document.currentScript(s);
-    _ = web.impl_Document.defaultView(s);
-    _ = web.impl_Document.doctype(s);
-    _ = web.impl_Document.documentElement(s);
-    _ = web.impl_Document.elementFromPoint(s, 0, 0);
-    _ = web.impl_Document.elementsFromPoint(s, 0, 0);
-    _ = web.impl_Document.embeds(s);
-    _ = web.impl_Document.execCommand(s, "", null, null);
-    _ = web.impl_Document.exitFullscreen(s);
-    _ = web.impl_Document.forms(s);
-    _ = web.impl_Document.fullscreen(s);
-    _ = web.impl_Document.fullscreenEnabled(s);
-    _ = web.impl_Document.getElementsByClassName(s, "");
-    _ = web.impl_Document.getElementsByName(s, "");
-    _ = web.impl_Document.getElementsByTagName(s, "");
-    _ = web.impl_Document.getElementsByTagNameNS(s, null, "");
-    _ = web.impl_Document.getSelection(s);
-    _ = web.impl_Document.hasFocus(s);
-    _ = web.impl_Document.head(s);
-    _ = web.impl_Document.hidden(s);
-    _ = web.impl_Document.images(s);
-    _ = web.impl_Document.implementation(s);
-    _ = web.impl_Document.importNode(s, js.Value.null, null);
-    _ = web.impl_Document.links(s);
-    _ = web.impl_Document.location(s);
-    _ = web.impl_Document.new();
-    _ = web.impl_Document.open(s, null, null);
-    _ = web.impl_Document.parseHTML("", null);
-    _ = web.impl_Document.parseHTMLUnsafe(null, null);
-    _ = web.impl_Document.plugins(s);
-    _ = web.impl_Document.queryCommandEnabled(s, "");
-    _ = web.impl_Document.queryCommandIndeterm(s, "");
-    _ = web.impl_Document.queryCommandState(s, "");
-    _ = web.impl_Document.queryCommandSupported(s, "");
-    _ = web.impl_Document.readyState(s);
-    _ = web.impl_Document.scripts(s);
-    _ = web.impl_Document.scrollingElement(s);
-    _ = web.impl_Document.startViewTransition(s, null);
-    _ = web.impl_Document.timeline(s);
-    _ = web.impl_Document.visibilityState(s);
-    _ = web.impl_DocumentFragment.new();
-    _ = web.impl_DocumentOrShadowRoot.activeElement(s);
-    _ = web.impl_DocumentOrShadowRoot.adoptedStyleSheets(s);
-    _ = web.impl_DocumentOrShadowRoot.customElementRegistry(s);
-    _ = web.impl_DocumentOrShadowRoot.fullscreenElement(s);
-    _ = web.impl_DocumentOrShadowRoot.getAnimations(s);
-    _ = web.impl_DocumentOrShadowRoot.pointerLockElement(s);
-    _ = web.impl_DocumentOrShadowRoot.styleSheets(s);
-    _ = web.impl_DocumentTimeline.new(null);
-    _ = web.impl_DragEvent.dataTransfer(s);
-    _ = web.impl_DragEvent.new("", null);
-    _ = web.impl_DynamicsCompressorNode.attack(s);
-    _ = web.impl_DynamicsCompressorNode.knee(s);
-    _ = web.impl_DynamicsCompressorNode.new(js.Value.null, null);
-    _ = web.impl_DynamicsCompressorNode.ratio(s);
-    _ = web.impl_DynamicsCompressorNode.reduction(s);
-    _ = web.impl_DynamicsCompressorNode.release(s);
-    _ = web.impl_DynamicsCompressorNode.threshold(s);
-    _ = web.impl_Element.@"scroll#1"(s, 0, 0);
-    _ = web.impl_Element.@"scrollBy#1"(s, 0, 0);
-    _ = web.impl_Element.@"scrollTo#1"(s, 0, 0);
-    _ = web.impl_Element.activeViewTransition(s);
-    _ = web.impl_Element.attachShadow(s, null);
-    _ = web.impl_Element.attributes(s);
-    _ = web.impl_Element.checkVisibility(s, null);
-    _ = web.impl_Element.classList(s);
-    _ = web.impl_Element.clientHeight(s);
-    _ = web.impl_Element.clientLeft(s);
-    _ = web.impl_Element.clientTop(s);
-    _ = web.impl_Element.clientWidth(s);
-    _ = web.impl_Element.closest(s, "");
-    _ = web.impl_Element.computedStyleMap(s);
-    _ = web.impl_Element.currentCSSZoom(s);
-    _ = web.impl_Element.customElementRegistry(s);
-    _ = web.impl_Element.getAttributeNames(s);
-    _ = web.impl_Element.getAttributeNode(s, "");
-    _ = web.impl_Element.getAttributeNodeNS(s, null, "");
-    _ = web.impl_Element.getBoundingClientRect(s);
-    _ = web.impl_Element.getClientRects(s);
-    _ = web.impl_Element.getElementsByClassName(s, "");
-    _ = web.impl_Element.getElementsByTagName(s, "");
-    _ = web.impl_Element.getElementsByTagNameNS(s, null, "");
-    _ = web.impl_Element.hasAttribute(s, "");
-    _ = web.impl_Element.hasAttributeNS(s, null, "");
-    _ = web.impl_Element.hasAttributes(s);
-    _ = web.impl_Element.hasPointerCapture(s, 0);
-    _ = web.impl_Element.innerHTML(s);
-    _ = web.impl_Element.insertAdjacentElement(s, "", js.Value.null);
-    _ = web.impl_Element.matches(s, "");
-    _ = web.impl_Element.outerHTML(s);
-    _ = web.impl_Element.removeAttributeNode(s, js.Value.null);
-    _ = web.impl_Element.requestFullscreen(s, null);
-    _ = web.impl_Element.requestPointerLock(s, null);
-    _ = web.impl_Element.scroll(s, null);
-    _ = web.impl_Element.scrollBy(s, null);
-    _ = web.impl_Element.scrollHeight(s);
-    _ = web.impl_Element.scrollIntoView(s, null);
-    _ = web.impl_Element.scrollLeft(s);
-    _ = web.impl_Element.scrollTo(s, null);
-    _ = web.impl_Element.scrollTop(s);
-    _ = web.impl_Element.scrollWidth(s);
-    _ = web.impl_Element.setAttributeNode(s, js.Value.null);
-    _ = web.impl_Element.setAttributeNodeNS(s, js.Value.null);
-    _ = web.impl_Element.shadowRoot(s);
-    _ = web.impl_Element.startViewTransition(s, null);
-    _ = web.impl_Element.toggleAttribute(s, "", null);
-    _ = web.impl_Element.webkitMatchesSelector(s, "");
-    _ = web.impl_ElementCSSInlineStyle.attributeStyleMap(s);
-    _ = web.impl_ElementCSSInlineStyle.style(s);
-    _ = web.impl_ElementContentEditable.isContentEditable(s);
-    _ = web.impl_ElementInternals.checkValidity(s);
-    _ = web.impl_ElementInternals.form(s);
-    _ = web.impl_ElementInternals.labels(s);
-    _ = web.impl_ElementInternals.reportValidity(s);
-    _ = web.impl_ElementInternals.shadowRoot(s);
-    _ = web.impl_ElementInternals.states(s);
-    _ = web.impl_ElementInternals.validity(s);
-    _ = web.impl_ElementInternals.willValidate(s);
-    _ = web.impl_EncodedAudioChunk.type(s);
-    _ = web.impl_EncodedAudioChunk.byteLength(s);
-    _ = web.impl_EncodedAudioChunk.duration(s);
-    _ = web.impl_EncodedAudioChunk.new(null);
-    _ = web.impl_EncodedAudioChunk.timestamp(s);
-    _ = web.impl_EncodedVideoChunk.type(s);
-    _ = web.impl_EncodedVideoChunk.byteLength(s);
-    _ = web.impl_EncodedVideoChunk.duration(s);
-    _ = web.impl_EncodedVideoChunk.new(null);
-    _ = web.impl_EncodedVideoChunk.timestamp(s);
-    _ = web.impl_ErrorEvent.@"error"(s);
-    _ = web.impl_ErrorEvent.colno(s);
-    _ = web.impl_ErrorEvent.lineno(s);
-    _ = web.impl_ErrorEvent.new("", null);
-    _ = web.impl_Event.bubbles(s);
-    _ = web.impl_Event.cancelBubble(s);
-    _ = web.impl_Event.cancelable(s);
-    _ = web.impl_Event.composed(s);
-    _ = web.impl_Event.composedPath(s);
-    _ = web.impl_Event.currentTarget(s);
-    _ = web.impl_Event.defaultPrevented(s);
-    _ = web.impl_Event.eventPhase(s);
-    _ = web.impl_Event.isTrusted(s);
-    _ = web.impl_Event.new("", null);
-    _ = web.impl_Event.returnValue(s);
-    _ = web.impl_Event.srcElement(s);
-    _ = web.impl_Event.target(s);
-    _ = web.impl_Event.timeStamp(s);
-    _ = web.impl_EventSource.new("", null);
-    _ = web.impl_EventSource.readyState(s);
-    _ = web.impl_EventSource.withCredentials(s);
-    _ = web.impl_EventTarget.dispatchEvent(s, js.Value.null);
-    _ = web.impl_EventTarget.new();
-    _ = web.impl_EyeDropper.new();
-    _ = web.impl_EyeDropper.open(s, null);
-    _ = web.impl_FederatedCredential.new(null);
-    _ = web.impl_FetchLaterResult.activated(s);
-    _ = web.impl_File.lastModified(s);
-    _ = web.impl_File.new(null, "", null);
-    _ = web.impl_FileList.item(s, 0);
-    _ = web.impl_FileList.length(s);
-    _ = web.impl_FileReader.@"error"(s);
-    _ = web.impl_FileReader.new();
-    _ = web.impl_FileReader.readyState(s);
-    _ = web.impl_FileReader.result(s);
-    _ = web.impl_FileSystem.root(s);
-    _ = web.impl_FileSystemDirectoryEntry.createReader(s);
-    _ = web.impl_FileSystemDirectoryHandle.getDirectoryHandle(s, "", null);
-    _ = web.impl_FileSystemDirectoryHandle.getFileHandle(s, "", null);
-    _ = web.impl_FileSystemDirectoryHandle.removeEntry(s, "", null);
-    _ = web.impl_FileSystemDirectoryHandle.resolve(s, js.Value.null);
-    _ = web.impl_FileSystemEntry.filesystem(s);
-    _ = web.impl_FileSystemEntry.isDirectory(s);
-    _ = web.impl_FileSystemEntry.isFile(s);
-    _ = web.impl_FileSystemFileHandle.createWritable(s, null);
-    _ = web.impl_FileSystemFileHandle.getFile(s);
-    _ = web.impl_FileSystemHandle.isSameEntry(s, js.Value.null);
-    _ = web.impl_FileSystemHandle.kind(s);
-    _ = web.impl_FileSystemHandle.queryPermission(s, null);
-    _ = web.impl_FileSystemHandle.requestPermission(s, null);
-    _ = web.impl_FileSystemWritableFileStream.seek(s, 0);
-    _ = web.impl_FileSystemWritableFileStream.truncate(s, 0);
-    _ = web.impl_FileSystemWritableFileStream.write(s, null);
-    _ = web.impl_FocusEvent.new("", null);
-    _ = web.impl_FocusEvent.relatedTarget(s);
-    _ = web.impl_FontFace.features(s);
-    _ = web.impl_FontFace.load(s);
-    _ = web.impl_FontFace.loaded(s);
-    _ = web.impl_FontFace.new("", null, null);
-    _ = web.impl_FontFace.palettes(s);
-    _ = web.impl_FontFace.status(s);
-    _ = web.impl_FontFace.variations(s);
-    _ = web.impl_FontFacePalette.length(s);
-    _ = web.impl_FontFacePalette.usableWithDarkBackground(s);
-    _ = web.impl_FontFacePalette.usableWithLightBackground(s);
-    _ = web.impl_FontFacePalettes.length(s);
-    _ = web.impl_FontFaceSet.add(s, js.Value.null);
-    _ = web.impl_FontFaceSet.check(s, "", null);
-    _ = web.impl_FontFaceSet.delete(s, js.Value.null);
-    _ = web.impl_FontFaceSet.load(s, "", null);
-    _ = web.impl_FontFaceSet.ready(s);
-    _ = web.impl_FontFaceSet.status(s);
-    _ = web.impl_FontFaceSetLoadEvent.fontfaces(s);
-    _ = web.impl_FontFaceSetLoadEvent.new("", null);
-    _ = web.impl_FontFaceSource.fonts(s);
-    _ = web.impl_FontFaceVariationAxis.defaultValue(s);
-    _ = web.impl_FontFaceVariationAxis.maximumValue(s);
-    _ = web.impl_FontFaceVariationAxis.minimumValue(s);
-    _ = web.impl_FormData.get(s, "");
-    _ = web.impl_FormData.getAll(s, "");
-    _ = web.impl_FormData.has(s, "");
-    _ = web.impl_FormData.new(null, null);
-    _ = web.impl_FormDataEvent.formData(s);
-    _ = web.impl_FormDataEvent.new("", null);
-    _ = web.impl_GPU.getPreferredCanvasFormat(s);
-    _ = web.impl_GPU.requestAdapter(s, null);
-    _ = web.impl_GPU.wgslLanguageFeatures(s);
-    _ = web.impl_GPUAdapter.features(s);
-    _ = web.impl_GPUAdapter.info(s);
-    _ = web.impl_GPUAdapter.limits(s);
-    _ = web.impl_GPUAdapter.requestDevice(s, null);
-    _ = web.impl_GPUAdapterInfo.isFallbackAdapter(s);
-    _ = web.impl_GPUAdapterInfo.subgroupMaxSize(s);
-    _ = web.impl_GPUAdapterInfo.subgroupMinSize(s);
-    _ = web.impl_GPUBuffer.getMappedRange(s, null, null);
-    _ = web.impl_GPUBuffer.mapAsync(s, 0, null, null);
-    _ = web.impl_GPUBuffer.mapState(s);
-    _ = web.impl_GPUBuffer.size(s);
-    _ = web.impl_GPUBuffer.usage(s);
-    _ = web.impl_GPUCanvasContext.canvas(s);
-    _ = web.impl_GPUCanvasContext.getConfiguration(s);
-    _ = web.impl_GPUCanvasContext.getCurrentTexture(s);
-    _ = web.impl_GPUCommandEncoder.beginComputePass(s, null);
-    _ = web.impl_GPUCommandEncoder.beginRenderPass(s, null);
-    _ = web.impl_GPUCommandEncoder.finish(s, null);
-    _ = web.impl_GPUCompilationInfo.messages(s);
-    _ = web.impl_GPUCompilationMessage.type(s);
-    _ = web.impl_GPUCompilationMessage.length(s);
-    _ = web.impl_GPUCompilationMessage.lineNum(s);
-    _ = web.impl_GPUCompilationMessage.linePos(s);
-    _ = web.impl_GPUCompilationMessage.offset(s);
-    _ = web.impl_GPUDevice.adapterInfo(s);
-    _ = web.impl_GPUDevice.createBindGroup(s, null);
-    _ = web.impl_GPUDevice.createBindGroupLayout(s, null);
-    _ = web.impl_GPUDevice.createBuffer(s, null);
-    _ = web.impl_GPUDevice.createCommandEncoder(s, null);
-    _ = web.impl_GPUDevice.createComputePipeline(s, null);
-    _ = web.impl_GPUDevice.createComputePipelineAsync(s, null);
-    _ = web.impl_GPUDevice.createPipelineLayout(s, null);
-    _ = web.impl_GPUDevice.createQuerySet(s, null);
-    _ = web.impl_GPUDevice.createRenderBundleEncoder(s, null);
-    _ = web.impl_GPUDevice.createRenderPipeline(s, null);
-    _ = web.impl_GPUDevice.createRenderPipelineAsync(s, null);
-    _ = web.impl_GPUDevice.createSampler(s, null);
-    _ = web.impl_GPUDevice.createShaderModule(s, null);
-    _ = web.impl_GPUDevice.createTexture(s, null);
-    _ = web.impl_GPUDevice.features(s);
-    _ = web.impl_GPUDevice.importExternalTexture(s, null);
-    _ = web.impl_GPUDevice.limits(s);
-    _ = web.impl_GPUDevice.lost(s);
-    _ = web.impl_GPUDevice.popErrorScope(s);
-    _ = web.impl_GPUDevice.queue(s);
-    _ = web.impl_GPUDeviceLostInfo.reason(s);
-    _ = web.impl_GPUInternalError.new("");
-    _ = web.impl_GPUOutOfMemoryError.new("");
-    _ = web.impl_GPUPipelineBase.getBindGroupLayout(s, 0);
-    _ = web.impl_GPUPipelineError.new(null, null);
-    _ = web.impl_GPUPipelineError.reason(s);
-    _ = web.impl_GPUQuerySet.type(s);
-    _ = web.impl_GPUQuerySet.count(s);
-    _ = web.impl_GPUQueue.onSubmittedWorkDone(s);
-    _ = web.impl_GPURenderBundleEncoder.finish(s, null);
-    _ = web.impl_GPUShaderModule.getCompilationInfo(s);
-    _ = web.impl_GPUSupportedLimits.maxBindGroups(s);
-    _ = web.impl_GPUSupportedLimits.maxBindGroupsPlusVertexBuffers(s);
-    _ = web.impl_GPUSupportedLimits.maxBindingsPerBindGroup(s);
-    _ = web.impl_GPUSupportedLimits.maxBufferSize(s);
-    _ = web.impl_GPUSupportedLimits.maxColorAttachmentBytesPerSample(s);
-    _ = web.impl_GPUSupportedLimits.maxColorAttachments(s);
-    _ = web.impl_GPUSupportedLimits.maxComputeInvocationsPerWorkgroup(s);
-    _ = web.impl_GPUSupportedLimits.maxComputeWorkgroupSizeX(s);
-    _ = web.impl_GPUSupportedLimits.maxComputeWorkgroupSizeY(s);
-    _ = web.impl_GPUSupportedLimits.maxComputeWorkgroupSizeZ(s);
-    _ = web.impl_GPUSupportedLimits.maxComputeWorkgroupStorageSize(s);
-    _ = web.impl_GPUSupportedLimits.maxComputeWorkgroupsPerDimension(s);
-    _ = web.impl_GPUSupportedLimits.maxDynamicStorageBuffersPerPipelineLayout(s);
-    _ = web.impl_GPUSupportedLimits.maxDynamicUniformBuffersPerPipelineLayout(s);
-    _ = web.impl_GPUSupportedLimits.maxImmediateSize(s);
-    _ = web.impl_GPUSupportedLimits.maxInterStageShaderVariables(s);
-    _ = web.impl_GPUSupportedLimits.maxSampledTexturesPerShaderStage(s);
-    _ = web.impl_GPUSupportedLimits.maxSamplersPerShaderStage(s);
-    _ = web.impl_GPUSupportedLimits.maxStorageBufferBindingSize(s);
-    _ = web.impl_GPUSupportedLimits.maxStorageBuffersInFragmentStage(s);
-    _ = web.impl_GPUSupportedLimits.maxStorageBuffersInVertexStage(s);
-    _ = web.impl_GPUSupportedLimits.maxStorageBuffersPerShaderStage(s);
-    _ = web.impl_GPUSupportedLimits.maxStorageTexturesInFragmentStage(s);
-    _ = web.impl_GPUSupportedLimits.maxStorageTexturesInVertexStage(s);
-    _ = web.impl_GPUSupportedLimits.maxStorageTexturesPerShaderStage(s);
-    _ = web.impl_GPUSupportedLimits.maxTextureArrayLayers(s);
-    _ = web.impl_GPUSupportedLimits.maxTextureDimension1D(s);
-    _ = web.impl_GPUSupportedLimits.maxTextureDimension2D(s);
-    _ = web.impl_GPUSupportedLimits.maxTextureDimension3D(s);
-    _ = web.impl_GPUSupportedLimits.maxUniformBufferBindingSize(s);
-    _ = web.impl_GPUSupportedLimits.maxUniformBuffersPerShaderStage(s);
-    _ = web.impl_GPUSupportedLimits.maxVertexAttributes(s);
-    _ = web.impl_GPUSupportedLimits.maxVertexBufferArrayStride(s);
-    _ = web.impl_GPUSupportedLimits.maxVertexBuffers(s);
-    _ = web.impl_GPUSupportedLimits.minStorageBufferOffsetAlignment(s);
-    _ = web.impl_GPUSupportedLimits.minUniformBufferOffsetAlignment(s);
-    _ = web.impl_GPUTexture.createView(s, null);
-    _ = web.impl_GPUTexture.depthOrArrayLayers(s);
-    _ = web.impl_GPUTexture.dimension(s);
-    _ = web.impl_GPUTexture.format(s);
-    _ = web.impl_GPUTexture.height(s);
-    _ = web.impl_GPUTexture.mipLevelCount(s);
-    _ = web.impl_GPUTexture.sampleCount(s);
-    _ = web.impl_GPUTexture.textureBindingViewDimension(s);
-    _ = web.impl_GPUTexture.usage(s);
-    _ = web.impl_GPUTexture.width(s);
-    _ = web.impl_GPUUncapturedErrorEvent.@"error"(s);
-    _ = web.impl_GPUUncapturedErrorEvent.new("", null);
-    _ = web.impl_GPUValidationError.new("");
-    _ = web.impl_GainNode.gain(s);
-    _ = web.impl_GainNode.new(js.Value.null, null);
-    _ = web.impl_Gamepad.axes(s);
-    _ = web.impl_Gamepad.buttons(s);
-    _ = web.impl_Gamepad.connected(s);
-    _ = web.impl_Gamepad.index(s);
-    _ = web.impl_Gamepad.mapping(s);
-    _ = web.impl_Gamepad.timestamp(s);
-    _ = web.impl_Gamepad.touches(s);
-    _ = web.impl_Gamepad.vibrationActuator(s);
-    _ = web.impl_GamepadButton.pressed(s);
-    _ = web.impl_GamepadButton.touched(s);
-    _ = web.impl_GamepadButton.value(s);
-    _ = web.impl_GamepadEvent.gamepad(s);
-    _ = web.impl_GamepadEvent.new("", null);
-    _ = web.impl_GamepadHapticActuator.effects(s);
-    _ = web.impl_GamepadHapticActuator.playEffect(s, @fromBackingInt(0), null);
-    _ = web.impl_GamepadHapticActuator.reset(s);
-    _ = web.impl_GenericTransformStream.readable(s);
-    _ = web.impl_GenericTransformStream.writable(s);
-    _ = web.impl_Geolocation.watchPosition(s, js.Callback{ .id = 0 }, null, null);
-    _ = web.impl_GeolocationCoordinates.accuracy(s);
-    _ = web.impl_GeolocationCoordinates.altitude(s);
-    _ = web.impl_GeolocationCoordinates.altitudeAccuracy(s);
-    _ = web.impl_GeolocationCoordinates.heading(s);
-    _ = web.impl_GeolocationCoordinates.latitude(s);
-    _ = web.impl_GeolocationCoordinates.longitude(s);
-    _ = web.impl_GeolocationCoordinates.speed(s);
-    _ = web.impl_GeolocationCoordinates.toJSON(s);
-    _ = web.impl_GeolocationPosition.coords(s);
-    _ = web.impl_GeolocationPosition.timestamp(s);
-    _ = web.impl_GeolocationPosition.toJSON(s);
-    _ = web.impl_GeolocationPositionError.code(s);
-    _ = web.impl_GeometryUtils.convertPointFromNode(s, null, js.Value.null, null);
-    _ = web.impl_GeometryUtils.convertQuadFromNode(s, null, js.Value.null, null);
-    _ = web.impl_GeometryUtils.convertRectFromNode(s, js.Value.null, js.Value.null, null);
-    _ = web.impl_GeometryUtils.getBoxQuads(s, null);
-    _ = web.impl_GroupEffect.children(s);
-    _ = web.impl_GroupEffect.clone(s);
-    _ = web.impl_GroupEffect.firstChild(s);
-    _ = web.impl_GroupEffect.lastChild(s);
-    _ = web.impl_GroupEffect.new(null, null);
-    _ = web.impl_HID.getDevices(s);
-    _ = web.impl_HID.requestDevice(s, null);
-    _ = web.impl_HIDConnectionEvent.device(s);
-    _ = web.impl_HIDConnectionEvent.new("", null);
-    _ = web.impl_HIDDevice.close(s);
-    _ = web.impl_HIDDevice.collections(s);
-    _ = web.impl_HIDDevice.forget(s);
-    _ = web.impl_HIDDevice.open(s);
-    _ = web.impl_HIDDevice.opened(s);
-    _ = web.impl_HIDDevice.productId(s);
-    _ = web.impl_HIDDevice.receiveFeatureReport(s, 0);
-    _ = web.impl_HIDDevice.sendFeatureReport(s, 0, null);
-    _ = web.impl_HIDDevice.sendReport(s, 0, null);
-    _ = web.impl_HIDDevice.vendorId(s);
-    _ = web.impl_HIDInputReportEvent.data(s);
-    _ = web.impl_HIDInputReportEvent.device(s);
-    _ = web.impl_HIDInputReportEvent.new("", null);
-    _ = web.impl_HIDInputReportEvent.reportId(s);
-    _ = web.impl_HTMLAllCollection.item(s, null);
-    _ = web.impl_HTMLAllCollection.length(s);
-    _ = web.impl_HTMLAllCollection.namedItem(s, "");
-    _ = web.impl_HTMLAnchorElement.relList(s);
-    _ = web.impl_HTMLAreaElement.noHref(s);
-    _ = web.impl_HTMLAreaElement.relList(s);
-    _ = web.impl_HTMLButtonElement.checkValidity(s);
-    _ = web.impl_HTMLButtonElement.commandForElement(s);
-    _ = web.impl_HTMLButtonElement.disabled(s);
-    _ = web.impl_HTMLButtonElement.form(s);
-    _ = web.impl_HTMLButtonElement.formNoValidate(s);
-    _ = web.impl_HTMLButtonElement.labels(s);
-    _ = web.impl_HTMLButtonElement.reportValidity(s);
-    _ = web.impl_HTMLButtonElement.validity(s);
-    _ = web.impl_HTMLButtonElement.willValidate(s);
-    _ = web.impl_HTMLCanvasElement.getContext(s, "", null);
-    _ = web.impl_HTMLCanvasElement.height(s);
-    _ = web.impl_HTMLCanvasElement.transferControlToOffscreen(s);
-    _ = web.impl_HTMLCanvasElement.width(s);
-    _ = web.impl_HTMLCollection.item(s, 0);
-    _ = web.impl_HTMLCollection.length(s);
-    _ = web.impl_HTMLCollection.namedItem(s, "");
-    _ = web.impl_HTMLDListElement.compact(s);
-    _ = web.impl_HTMLDataListElement.options(s);
-    _ = web.impl_HTMLDetailsElement.open(s);
-    _ = web.impl_HTMLDialogElement.open(s);
-    _ = web.impl_HTMLDirectoryElement.compact(s);
-    _ = web.impl_HTMLElement.attachInternals(s);
-    _ = web.impl_HTMLElement.autocorrect(s);
-    _ = web.impl_HTMLElement.draggable(s);
-    _ = web.impl_HTMLElement.headingOffset(s);
-    _ = web.impl_HTMLElement.headingReset(s);
-    _ = web.impl_HTMLElement.hidden(s);
-    _ = web.impl_HTMLElement.inert(s);
-    _ = web.impl_HTMLElement.offsetHeight(s);
-    _ = web.impl_HTMLElement.offsetLeft(s);
-    _ = web.impl_HTMLElement.offsetParent(s);
-    _ = web.impl_HTMLElement.offsetTop(s);
-    _ = web.impl_HTMLElement.offsetWidth(s);
-    _ = web.impl_HTMLElement.scrollParent(s);
-    _ = web.impl_HTMLElement.spellcheck(s);
-    _ = web.impl_HTMLElement.togglePopover(s, null);
-    _ = web.impl_HTMLElement.translate(s);
-    _ = web.impl_HTMLEmbedElement.getSVGDocument(s);
-    _ = web.impl_HTMLFieldSetElement.checkValidity(s);
-    _ = web.impl_HTMLFieldSetElement.disabled(s);
-    _ = web.impl_HTMLFieldSetElement.elements(s);
-    _ = web.impl_HTMLFieldSetElement.form(s);
-    _ = web.impl_HTMLFieldSetElement.reportValidity(s);
-    _ = web.impl_HTMLFieldSetElement.validity(s);
-    _ = web.impl_HTMLFieldSetElement.willValidate(s);
-    _ = web.impl_HTMLFormControlsCollection.namedItem(s, "");
-    _ = web.impl_HTMLFormElement.checkValidity(s);
-    _ = web.impl_HTMLFormElement.elements(s);
-    _ = web.impl_HTMLFormElement.length(s);
-    _ = web.impl_HTMLFormElement.noValidate(s);
-    _ = web.impl_HTMLFormElement.relList(s);
-    _ = web.impl_HTMLFormElement.reportValidity(s);
-    _ = web.impl_HTMLFrameElement.contentDocument(s);
-    _ = web.impl_HTMLFrameElement.contentWindow(s);
-    _ = web.impl_HTMLFrameElement.noResize(s);
-    _ = web.impl_HTMLHRElement.noShade(s);
-    _ = web.impl_HTMLIFrameElement.allowFullscreen(s);
-    _ = web.impl_HTMLIFrameElement.contentDocument(s);
-    _ = web.impl_HTMLIFrameElement.contentWindow(s);
-    _ = web.impl_HTMLIFrameElement.getSVGDocument(s);
-    _ = web.impl_HTMLIFrameElement.sandbox(s);
-    _ = web.impl_HTMLIFrameElement.srcdoc(s);
-    _ = web.impl_HTMLImageElement.complete(s);
-    _ = web.impl_HTMLImageElement.controls(s);
-    _ = web.impl_HTMLImageElement.decode(s);
-    _ = web.impl_HTMLImageElement.height(s);
-    _ = web.impl_HTMLImageElement.hspace(s);
-    _ = web.impl_HTMLImageElement.isMap(s);
-    _ = web.impl_HTMLImageElement.naturalHeight(s);
-    _ = web.impl_HTMLImageElement.naturalWidth(s);
-    _ = web.impl_HTMLImageElement.vspace(s);
-    _ = web.impl_HTMLImageElement.width(s);
-    _ = web.impl_HTMLImageElement.x(s);
-    _ = web.impl_HTMLImageElement.y(s);
-    _ = web.impl_HTMLInputElement.alpha(s);
-    _ = web.impl_HTMLInputElement.checkValidity(s);
-    _ = web.impl_HTMLInputElement.checked(s);
-    _ = web.impl_HTMLInputElement.defaultChecked(s);
-    _ = web.impl_HTMLInputElement.disabled(s);
-    _ = web.impl_HTMLInputElement.files(s);
-    _ = web.impl_HTMLInputElement.form(s);
-    _ = web.impl_HTMLInputElement.formNoValidate(s);
-    _ = web.impl_HTMLInputElement.height(s);
-    _ = web.impl_HTMLInputElement.indeterminate(s);
-    _ = web.impl_HTMLInputElement.labels(s);
-    _ = web.impl_HTMLInputElement.list(s);
-    _ = web.impl_HTMLInputElement.maxLength(s);
-    _ = web.impl_HTMLInputElement.minLength(s);
-    _ = web.impl_HTMLInputElement.multiple(s);
-    _ = web.impl_HTMLInputElement.readOnly(s);
-    _ = web.impl_HTMLInputElement.reportValidity(s);
-    _ = web.impl_HTMLInputElement.required(s);
-    _ = web.impl_HTMLInputElement.selectionEnd(s);
-    _ = web.impl_HTMLInputElement.selectionStart(s);
-    _ = web.impl_HTMLInputElement.size(s);
-    _ = web.impl_HTMLInputElement.validity(s);
-    _ = web.impl_HTMLInputElement.valueAsDate(s);
-    _ = web.impl_HTMLInputElement.valueAsNumber(s);
-    _ = web.impl_HTMLInputElement.webkitEntries(s);
-    _ = web.impl_HTMLInputElement.webkitdirectory(s);
-    _ = web.impl_HTMLInputElement.width(s);
-    _ = web.impl_HTMLInputElement.willValidate(s);
-    _ = web.impl_HTMLLIElement.value(s);
-    _ = web.impl_HTMLLabelElement.control(s);
-    _ = web.impl_HTMLLabelElement.form(s);
-    _ = web.impl_HTMLLegendElement.form(s);
-    _ = web.impl_HTMLLinkElement.blocking(s);
-    _ = web.impl_HTMLLinkElement.disabled(s);
-    _ = web.impl_HTMLLinkElement.relList(s);
-    _ = web.impl_HTMLLinkElement.sizes(s);
-    _ = web.impl_HTMLMapElement.areas(s);
-    _ = web.impl_HTMLMarqueeElement.hspace(s);
-    _ = web.impl_HTMLMarqueeElement.loop(s);
-    _ = web.impl_HTMLMarqueeElement.scrollAmount(s);
-    _ = web.impl_HTMLMarqueeElement.scrollDelay(s);
-    _ = web.impl_HTMLMarqueeElement.trueSpeed(s);
-    _ = web.impl_HTMLMarqueeElement.vspace(s);
-    _ = web.impl_HTMLMediaElement.@"error"(s);
-    _ = web.impl_HTMLMediaElement.addTextTrack(s, @fromBackingInt(0), null, null);
-    _ = web.impl_HTMLMediaElement.audioTracks(s);
-    _ = web.impl_HTMLMediaElement.autoplay(s);
-    _ = web.impl_HTMLMediaElement.buffered(s);
-    _ = web.impl_HTMLMediaElement.canPlayType(s, "");
-    _ = web.impl_HTMLMediaElement.controls(s);
-    _ = web.impl_HTMLMediaElement.currentTime(s);
-    _ = web.impl_HTMLMediaElement.defaultMuted(s);
-    _ = web.impl_HTMLMediaElement.defaultPlaybackRate(s);
-    _ = web.impl_HTMLMediaElement.duration(s);
-    _ = web.impl_HTMLMediaElement.ended(s);
-    _ = web.impl_HTMLMediaElement.getStartDate(s);
-    _ = web.impl_HTMLMediaElement.loop(s);
-    _ = web.impl_HTMLMediaElement.muted(s);
-    _ = web.impl_HTMLMediaElement.networkState(s);
-    _ = web.impl_HTMLMediaElement.paused(s);
-    _ = web.impl_HTMLMediaElement.play(s);
-    _ = web.impl_HTMLMediaElement.playbackRate(s);
-    _ = web.impl_HTMLMediaElement.played(s);
-    _ = web.impl_HTMLMediaElement.preservesPitch(s);
-    _ = web.impl_HTMLMediaElement.readyState(s);
-    _ = web.impl_HTMLMediaElement.seekable(s);
-    _ = web.impl_HTMLMediaElement.seeking(s);
-    _ = web.impl_HTMLMediaElement.srcObject(s);
-    _ = web.impl_HTMLMediaElement.textTracks(s);
-    _ = web.impl_HTMLMediaElement.videoTracks(s);
-    _ = web.impl_HTMLMediaElement.volume(s);
-    _ = web.impl_HTMLMenuElement.compact(s);
-    _ = web.impl_HTMLMeterElement.high(s);
-    _ = web.impl_HTMLMeterElement.labels(s);
-    _ = web.impl_HTMLMeterElement.low(s);
-    _ = web.impl_HTMLMeterElement.max(s);
-    _ = web.impl_HTMLMeterElement.min(s);
-    _ = web.impl_HTMLMeterElement.optimum(s);
-    _ = web.impl_HTMLMeterElement.value(s);
-    _ = web.impl_HTMLOListElement.compact(s);
-    _ = web.impl_HTMLOListElement.reversed(s);
-    _ = web.impl_HTMLOListElement.start(s);
-    _ = web.impl_HTMLObjectElement.checkValidity(s);
-    _ = web.impl_HTMLObjectElement.contentDocument(s);
-    _ = web.impl_HTMLObjectElement.contentWindow(s);
-    _ = web.impl_HTMLObjectElement.declare(s);
-    _ = web.impl_HTMLObjectElement.form(s);
-    _ = web.impl_HTMLObjectElement.getSVGDocument(s);
-    _ = web.impl_HTMLObjectElement.hspace(s);
-    _ = web.impl_HTMLObjectElement.reportValidity(s);
-    _ = web.impl_HTMLObjectElement.validity(s);
-    _ = web.impl_HTMLObjectElement.vspace(s);
-    _ = web.impl_HTMLObjectElement.willValidate(s);
-    _ = web.impl_HTMLOptGroupElement.disabled(s);
-    _ = web.impl_HTMLOptionElement.defaultSelected(s);
-    _ = web.impl_HTMLOptionElement.disabled(s);
-    _ = web.impl_HTMLOptionElement.form(s);
-    _ = web.impl_HTMLOptionElement.index(s);
-    _ = web.impl_HTMLOptionElement.selected(s);
-    _ = web.impl_HTMLOptionsCollection.length(s);
-    _ = web.impl_HTMLOptionsCollection.selectedIndex(s);
-    _ = web.impl_HTMLOrSVGOrMathMLElement.autofocus(s);
-    _ = web.impl_HTMLOrSVGOrMathMLElement.dataset(s);
-    _ = web.impl_HTMLOrSVGOrMathMLElement.tabIndex(s);
-    _ = web.impl_HTMLOutputElement.checkValidity(s);
-    _ = web.impl_HTMLOutputElement.form(s);
-    _ = web.impl_HTMLOutputElement.htmlFor(s);
-    _ = web.impl_HTMLOutputElement.labels(s);
-    _ = web.impl_HTMLOutputElement.reportValidity(s);
-    _ = web.impl_HTMLOutputElement.validity(s);
-    _ = web.impl_HTMLOutputElement.willValidate(s);
-    _ = web.impl_HTMLPreElement.width(s);
-    _ = web.impl_HTMLProgressElement.labels(s);
-    _ = web.impl_HTMLProgressElement.max(s);
-    _ = web.impl_HTMLProgressElement.position(s);
-    _ = web.impl_HTMLProgressElement.value(s);
-    _ = web.impl_HTMLScriptElement.@"defer"(s);
-    _ = web.impl_HTMLScriptElement.async(s);
-    _ = web.impl_HTMLScriptElement.blocking(s);
-    _ = web.impl_HTMLScriptElement.noModule(s);
-    _ = web.impl_HTMLScriptElement.supports("");
-    _ = web.impl_HTMLSelectElement.checkValidity(s);
-    _ = web.impl_HTMLSelectElement.disabled(s);
-    _ = web.impl_HTMLSelectElement.form(s);
-    _ = web.impl_HTMLSelectElement.item(s, 0);
-    _ = web.impl_HTMLSelectElement.labels(s);
-    _ = web.impl_HTMLSelectElement.length(s);
-    _ = web.impl_HTMLSelectElement.multiple(s);
-    _ = web.impl_HTMLSelectElement.namedItem(s, "");
-    _ = web.impl_HTMLSelectElement.options(s);
-    _ = web.impl_HTMLSelectElement.reportValidity(s);
-    _ = web.impl_HTMLSelectElement.required(s);
-    _ = web.impl_HTMLSelectElement.selectedIndex(s);
-    _ = web.impl_HTMLSelectElement.selectedOptions(s);
-    _ = web.impl_HTMLSelectElement.size(s);
-    _ = web.impl_HTMLSelectElement.validity(s);
-    _ = web.impl_HTMLSelectElement.willValidate(s);
-    _ = web.impl_HTMLSlotElement.assignedElements(s, null);
-    _ = web.impl_HTMLSlotElement.assignedNodes(s, null);
-    _ = web.impl_HTMLSourceElement.height(s);
-    _ = web.impl_HTMLSourceElement.width(s);
-    _ = web.impl_HTMLStyleElement.blocking(s);
-    _ = web.impl_HTMLStyleElement.disabled(s);
-    _ = web.impl_HTMLTableCellElement.cellIndex(s);
-    _ = web.impl_HTMLTableCellElement.colSpan(s);
-    _ = web.impl_HTMLTableCellElement.noWrap(s);
-    _ = web.impl_HTMLTableCellElement.rowSpan(s);
-    _ = web.impl_HTMLTableColElement.span(s);
-    _ = web.impl_HTMLTableElement.caption(s);
-    _ = web.impl_HTMLTableElement.createCaption(s);
-    _ = web.impl_HTMLTableElement.createTBody(s);
-    _ = web.impl_HTMLTableElement.createTFoot(s);
-    _ = web.impl_HTMLTableElement.createTHead(s);
-    _ = web.impl_HTMLTableElement.insertRow(s, null);
-    _ = web.impl_HTMLTableElement.rows(s);
-    _ = web.impl_HTMLTableElement.tBodies(s);
-    _ = web.impl_HTMLTableElement.tFoot(s);
-    _ = web.impl_HTMLTableElement.tHead(s);
-    _ = web.impl_HTMLTableRowElement.cells(s);
-    _ = web.impl_HTMLTableRowElement.insertCell(s, null);
-    _ = web.impl_HTMLTableRowElement.rowIndex(s);
-    _ = web.impl_HTMLTableRowElement.sectionRowIndex(s);
-    _ = web.impl_HTMLTableSectionElement.insertRow(s, null);
-    _ = web.impl_HTMLTableSectionElement.rows(s);
-    _ = web.impl_HTMLTemplateElement.content(s);
-    _ = web.impl_HTMLTemplateElement.shadowRootClonable(s);
-    _ = web.impl_HTMLTemplateElement.shadowRootDelegatesFocus(s);
-    _ = web.impl_HTMLTemplateElement.shadowRootSerializable(s);
-    _ = web.impl_HTMLTextAreaElement.checkValidity(s);
-    _ = web.impl_HTMLTextAreaElement.cols(s);
-    _ = web.impl_HTMLTextAreaElement.disabled(s);
-    _ = web.impl_HTMLTextAreaElement.form(s);
-    _ = web.impl_HTMLTextAreaElement.labels(s);
-    _ = web.impl_HTMLTextAreaElement.maxLength(s);
-    _ = web.impl_HTMLTextAreaElement.minLength(s);
-    _ = web.impl_HTMLTextAreaElement.readOnly(s);
-    _ = web.impl_HTMLTextAreaElement.reportValidity(s);
-    _ = web.impl_HTMLTextAreaElement.required(s);
-    _ = web.impl_HTMLTextAreaElement.rows(s);
-    _ = web.impl_HTMLTextAreaElement.selectionEnd(s);
-    _ = web.impl_HTMLTextAreaElement.selectionStart(s);
-    _ = web.impl_HTMLTextAreaElement.textLength(s);
-    _ = web.impl_HTMLTextAreaElement.validity(s);
-    _ = web.impl_HTMLTextAreaElement.willValidate(s);
-    _ = web.impl_HTMLTrackElement.default(s);
-    _ = web.impl_HTMLTrackElement.readyState(s);
-    _ = web.impl_HTMLTrackElement.track(s);
-    _ = web.impl_HTMLUListElement.compact(s);
-    _ = web.impl_HTMLVideoElement.height(s);
-    _ = web.impl_HTMLVideoElement.playsInline(s);
-    _ = web.impl_HTMLVideoElement.videoHeight(s);
-    _ = web.impl_HTMLVideoElement.videoWidth(s);
-    _ = web.impl_HTMLVideoElement.width(s);
-    _ = web.impl_HashChangeEvent.new("", null);
-    _ = web.impl_Headers.getSetCookie(s);
-    _ = web.impl_Headers.has(s, "");
-    _ = web.impl_Headers.new(null);
-    _ = web.impl_History.length(s);
-    _ = web.impl_History.scrollRestoration(s);
-    _ = web.impl_History.state(s);
-    _ = web.impl_IDBCursor.delete(s);
-    _ = web.impl_IDBCursor.direction(s);
-    _ = web.impl_IDBCursor.key(s);
-    _ = web.impl_IDBCursor.primaryKey(s);
-    _ = web.impl_IDBCursor.request(s);
-    _ = web.impl_IDBCursor.source(s);
-    _ = web.impl_IDBCursor.update(s, null);
-    _ = web.impl_IDBCursorWithValue.value(s);
-    _ = web.impl_IDBDatabase.createObjectStore(s, "", null);
-    _ = web.impl_IDBDatabase.objectStoreNames(s);
-    _ = web.impl_IDBDatabase.transaction(s, null, null, null);
-    _ = web.impl_IDBDatabase.version(s);
-    _ = web.impl_IDBFactory.cmp(s, null, null);
-    _ = web.impl_IDBFactory.databases(s);
-    _ = web.impl_IDBFactory.deleteDatabase(s, "");
-    _ = web.impl_IDBFactory.open(s, "", null);
-    _ = web.impl_IDBIndex.count(s, null);
-    _ = web.impl_IDBIndex.get(s, null);
-    _ = web.impl_IDBIndex.getAll(s, null, null);
-    _ = web.impl_IDBIndex.getAllKeys(s, null, null);
-    _ = web.impl_IDBIndex.getAllRecords(s, null);
-    _ = web.impl_IDBIndex.getKey(s, null);
-    _ = web.impl_IDBIndex.keyPath(s);
-    _ = web.impl_IDBIndex.multiEntry(s);
-    _ = web.impl_IDBIndex.objectStore(s);
-    _ = web.impl_IDBIndex.openCursor(s, null, null);
-    _ = web.impl_IDBIndex.openKeyCursor(s, null, null);
-    _ = web.impl_IDBIndex.unique(s);
-    _ = web.impl_IDBKeyRange.bound(null, null, null, null);
-    _ = web.impl_IDBKeyRange.includes(s, null);
-    _ = web.impl_IDBKeyRange.lower(s);
-    _ = web.impl_IDBKeyRange.lowerBound(null, null);
-    _ = web.impl_IDBKeyRange.lowerOpen(s);
-    _ = web.impl_IDBKeyRange.only(null);
-    _ = web.impl_IDBKeyRange.upper(s);
-    _ = web.impl_IDBKeyRange.upperBound(null, null);
-    _ = web.impl_IDBKeyRange.upperOpen(s);
-    _ = web.impl_IDBObjectStore.add(s, null, null);
-    _ = web.impl_IDBObjectStore.autoIncrement(s);
-    _ = web.impl_IDBObjectStore.clear(s);
-    _ = web.impl_IDBObjectStore.count(s, null);
-    _ = web.impl_IDBObjectStore.createIndex(s, "", null, null);
-    _ = web.impl_IDBObjectStore.delete(s, null);
-    _ = web.impl_IDBObjectStore.get(s, null);
-    _ = web.impl_IDBObjectStore.getAll(s, null, null);
-    _ = web.impl_IDBObjectStore.getAllKeys(s, null, null);
-    _ = web.impl_IDBObjectStore.getAllRecords(s, null);
-    _ = web.impl_IDBObjectStore.getKey(s, null);
-    _ = web.impl_IDBObjectStore.index(s, "");
-    _ = web.impl_IDBObjectStore.indexNames(s);
-    _ = web.impl_IDBObjectStore.keyPath(s);
-    _ = web.impl_IDBObjectStore.openCursor(s, null, null);
-    _ = web.impl_IDBObjectStore.openKeyCursor(s, null, null);
-    _ = web.impl_IDBObjectStore.put(s, null, null);
-    _ = web.impl_IDBObjectStore.transaction(s);
-    _ = web.impl_IDBRecord.key(s);
-    _ = web.impl_IDBRecord.primaryKey(s);
-    _ = web.impl_IDBRecord.value(s);
-    _ = web.impl_IDBRequest.@"error"(s);
-    _ = web.impl_IDBRequest.readyState(s);
-    _ = web.impl_IDBRequest.result(s);
-    _ = web.impl_IDBRequest.source(s);
-    _ = web.impl_IDBRequest.transaction(s);
-    _ = web.impl_IDBTransaction.@"error"(s);
-    _ = web.impl_IDBTransaction.db(s);
-    _ = web.impl_IDBTransaction.durability(s);
-    _ = web.impl_IDBTransaction.mode(s);
-    _ = web.impl_IDBTransaction.objectStore(s, "");
-    _ = web.impl_IDBTransaction.objectStoreNames(s);
-    _ = web.impl_IDBVersionChangeEvent.new("", null);
-    _ = web.impl_IDBVersionChangeEvent.newVersion(s);
-    _ = web.impl_IDBVersionChangeEvent.oldVersion(s);
-    _ = web.impl_IIRFilterNode.new(js.Value.null, null);
-    _ = web.impl_IdleDeadline.didTimeout(s);
-    _ = web.impl_IdleDeadline.timeRemaining(s);
-    _ = web.impl_ImageBitmap.height(s);
-    _ = web.impl_ImageBitmap.width(s);
-    _ = web.impl_ImageBitmapRenderingContext.canvas(s);
-    _ = web.impl_ImageCapture.getPhotoCapabilities(s);
-    _ = web.impl_ImageCapture.getPhotoSettings(s);
-    _ = web.impl_ImageCapture.grabFrame(s);
-    _ = web.impl_ImageCapture.new(js.Value.null);
-    _ = web.impl_ImageCapture.takePhoto(s, null);
-    _ = web.impl_ImageCapture.track(s);
-    _ = web.impl_ImageData.@"new#1"(null, 0, null, null);
-    _ = web.impl_ImageData.colorSpace(s);
-    _ = web.impl_ImageData.data(s);
-    _ = web.impl_ImageData.height(s);
-    _ = web.impl_ImageData.new(0, 0, null);
-    _ = web.impl_ImageData.pixelFormat(s);
-    _ = web.impl_ImageData.width(s);
-    _ = web.impl_ImageDecoder.complete(s);
-    _ = web.impl_ImageDecoder.completed(s);
-    _ = web.impl_ImageDecoder.decode(s, null);
-    _ = web.impl_ImageDecoder.isTypeSupported("");
-    _ = web.impl_ImageDecoder.new(null);
-    _ = web.impl_ImageDecoder.tracks(s);
-    _ = web.impl_ImageTrack.animated(s);
-    _ = web.impl_ImageTrack.frameCount(s);
-    _ = web.impl_ImageTrack.repetitionCount(s);
-    _ = web.impl_ImageTrack.selected(s);
-    _ = web.impl_ImageTrackList.length(s);
-    _ = web.impl_ImageTrackList.ready(s);
-    _ = web.impl_ImageTrackList.selectedIndex(s);
-    _ = web.impl_ImageTrackList.selectedTrack(s);
-    _ = web.impl_InputDeviceCapabilities.firesTouchEvents(s);
-    _ = web.impl_InputDeviceCapabilities.new(null);
-    _ = web.impl_InputDeviceCapabilities.pointerMovementScrolls(s);
-    _ = web.impl_InputDeviceInfo.getCapabilities(s);
-    _ = web.impl_InputEvent.isComposing(s);
-    _ = web.impl_InputEvent.new("", null);
-    _ = web.impl_IntersectionObserver.delay(s);
-    _ = web.impl_IntersectionObserver.new(js.Callback{ .id = 0 }, null);
-    _ = web.impl_IntersectionObserver.root(s);
-    _ = web.impl_IntersectionObserver.takeRecords(s);
-    _ = web.impl_IntersectionObserver.thresholds(s);
-    _ = web.impl_IntersectionObserver.trackVisibility(s);
-    _ = web.impl_IntersectionObserverEntry.boundingClientRect(s);
-    _ = web.impl_IntersectionObserverEntry.intersectionRatio(s);
-    _ = web.impl_IntersectionObserverEntry.intersectionRect(s);
-    _ = web.impl_IntersectionObserverEntry.isIntersecting(s);
-    _ = web.impl_IntersectionObserverEntry.isVisible(s);
-    _ = web.impl_IntersectionObserverEntry.new(null);
-    _ = web.impl_IntersectionObserverEntry.rootBounds(s);
-    _ = web.impl_IntersectionObserverEntry.target(s);
-    _ = web.impl_IntersectionObserverEntry.time(s);
-    _ = web.impl_Keyboard.lock(s, null);
-    _ = web.impl_KeyboardEvent.altKey(s);
-    _ = web.impl_KeyboardEvent.charCode(s);
-    _ = web.impl_KeyboardEvent.ctrlKey(s);
-    _ = web.impl_KeyboardEvent.getModifierState(s, "");
-    _ = web.impl_KeyboardEvent.isComposing(s);
-    _ = web.impl_KeyboardEvent.keyCode(s);
-    _ = web.impl_KeyboardEvent.location(s);
-    _ = web.impl_KeyboardEvent.metaKey(s);
-    _ = web.impl_KeyboardEvent.new("", null);
-    _ = web.impl_KeyboardEvent.repeat(s);
-    _ = web.impl_KeyboardEvent.shiftKey(s);
-    _ = web.impl_KeyframeEffect.@"new#1"(js.Value.null);
-    _ = web.impl_KeyframeEffect.composite(s);
-    _ = web.impl_KeyframeEffect.getKeyframes(s);
-    _ = web.impl_KeyframeEffect.iterationComposite(s);
-    _ = web.impl_KeyframeEffect.new(null, null, null);
-    _ = web.impl_KeyframeEffect.target(s);
-    _ = web.impl_LargestContentfulPaint.element(s);
-    _ = web.impl_LargestContentfulPaint.loadTime(s);
-    _ = web.impl_LargestContentfulPaint.renderTime(s);
-    _ = web.impl_LargestContentfulPaint.size(s);
-    _ = web.impl_LargestContentfulPaint.toJSON(s);
-    _ = web.impl_LinkStyle.sheet(s);
-    _ = web.impl_Location.ancestorOrigins(s);
-    _ = web.impl_Lock.mode(s);
-    _ = web.impl_LockManager.@"request#1"(s, "", null, js.Callback{ .id = 0 });
-    _ = web.impl_LockManager.query(s);
-    _ = web.impl_LockManager.request(s, "", js.Callback{ .id = 0 });
-    _ = web.impl_ManagedMediaSource.new();
-    _ = web.impl_ManagedMediaSource.streaming(s);
-    _ = web.impl_MediaDeviceInfo.kind(s);
-    _ = web.impl_MediaDeviceInfo.toJSON(s);
-    _ = web.impl_MediaDevices.enumerateDevices(s);
-    _ = web.impl_MediaDevices.getSupportedConstraints(s);
-    _ = web.impl_MediaDevices.getUserMedia(s, null);
-    _ = web.impl_MediaElementAudioSourceNode.mediaElement(s);
-    _ = web.impl_MediaElementAudioSourceNode.new(js.Value.null, null);
-    _ = web.impl_MediaError.code(s);
-    _ = web.impl_MediaList.length(s);
-    _ = web.impl_MediaMetadata.artwork(s);
-    _ = web.impl_MediaMetadata.chapterInfo(s);
-    _ = web.impl_MediaMetadata.new(null);
-    _ = web.impl_MediaQueryList.matches(s);
-    _ = web.impl_MediaQueryListEvent.matches(s);
-    _ = web.impl_MediaQueryListEvent.new("", null);
-    _ = web.impl_MediaRecorder.audioBitrateMode(s);
-    _ = web.impl_MediaRecorder.audioBitsPerSecond(s);
-    _ = web.impl_MediaRecorder.isTypeSupported("");
-    _ = web.impl_MediaRecorder.new(js.Value.null, null);
-    _ = web.impl_MediaRecorder.state(s);
-    _ = web.impl_MediaRecorder.stream(s);
-    _ = web.impl_MediaRecorder.videoBitsPerSecond(s);
-    _ = web.impl_MediaSession.metadata(s);
-    _ = web.impl_MediaSession.playbackState(s);
-    _ = web.impl_MediaSession.setCameraActive(s, false);
-    _ = web.impl_MediaSession.setMicrophoneActive(s, false);
-    _ = web.impl_MediaSession.setScreenshareActive(s, false);
-    _ = web.impl_MediaSource.activeSourceBuffers(s);
-    _ = web.impl_MediaSource.addSourceBuffer(s, "");
-    _ = web.impl_MediaSource.canConstructInDedicatedWorker();
-    _ = web.impl_MediaSource.duration(s);
-    _ = web.impl_MediaSource.isTypeSupported("");
-    _ = web.impl_MediaSource.new();
-    _ = web.impl_MediaSource.readyState(s);
-    _ = web.impl_MediaSource.sourceBuffers(s);
-    _ = web.impl_MediaStream.@"new#1"(js.Value.null);
-    _ = web.impl_MediaStream.active(s);
-    _ = web.impl_MediaStream.clone(s);
-    _ = web.impl_MediaStream.getAudioTracks(s);
-    _ = web.impl_MediaStream.getTrackById(s, "");
-    _ = web.impl_MediaStream.getTracks(s);
-    _ = web.impl_MediaStream.getVideoTracks(s);
-    _ = web.impl_MediaStream.new();
-    _ = web.impl_MediaStreamAudioDestinationNode.new(js.Value.null, null);
-    _ = web.impl_MediaStreamAudioDestinationNode.stream(s);
-    _ = web.impl_MediaStreamAudioSourceNode.mediaStream(s);
-    _ = web.impl_MediaStreamAudioSourceNode.new(js.Value.null, null);
-    _ = web.impl_MediaStreamTrack.applyConstraints(s, null);
-    _ = web.impl_MediaStreamTrack.clone(s);
-    _ = web.impl_MediaStreamTrack.enabled(s);
-    _ = web.impl_MediaStreamTrack.getCapabilities(s);
-    _ = web.impl_MediaStreamTrack.getConstraints(s);
-    _ = web.impl_MediaStreamTrack.getSettings(s);
-    _ = web.impl_MediaStreamTrack.muted(s);
-    _ = web.impl_MediaStreamTrack.readyState(s);
-    _ = web.impl_MediaStreamTrackAudioSourceNode.new(js.Value.null, null);
-    _ = web.impl_MediaStreamTrackEvent.new("", null);
-    _ = web.impl_MediaStreamTrackEvent.track(s);
-    _ = web.impl_MessageChannel.new();
-    _ = web.impl_MessageChannel.port1(s);
-    _ = web.impl_MessageChannel.port2(s);
-    _ = web.impl_MessageEvent.data(s);
-    _ = web.impl_MessageEvent.new("", null);
-    _ = web.impl_MessageEvent.ports(s);
-    _ = web.impl_MessageEvent.source(s);
-    _ = web.impl_MimeType.enabledPlugin(s);
-    _ = web.impl_MimeTypeArray.item(s, 0);
-    _ = web.impl_MimeTypeArray.length(s);
-    _ = web.impl_MimeTypeArray.namedItem(s, "");
-    _ = web.impl_MouseEvent.altKey(s);
-    _ = web.impl_MouseEvent.button(s);
-    _ = web.impl_MouseEvent.buttons(s);
-    _ = web.impl_MouseEvent.clientX(s);
-    _ = web.impl_MouseEvent.clientY(s);
-    _ = web.impl_MouseEvent.ctrlKey(s);
-    _ = web.impl_MouseEvent.getModifierState(s, "");
-    _ = web.impl_MouseEvent.layerX(s);
-    _ = web.impl_MouseEvent.layerY(s);
-    _ = web.impl_MouseEvent.metaKey(s);
-    _ = web.impl_MouseEvent.movementX(s);
-    _ = web.impl_MouseEvent.movementY(s);
-    _ = web.impl_MouseEvent.new("", null);
-    _ = web.impl_MouseEvent.offsetX(s);
-    _ = web.impl_MouseEvent.offsetY(s);
-    _ = web.impl_MouseEvent.pageX(s);
-    _ = web.impl_MouseEvent.pageY(s);
-    _ = web.impl_MouseEvent.relatedTarget(s);
-    _ = web.impl_MouseEvent.screenX(s);
-    _ = web.impl_MouseEvent.screenY(s);
-    _ = web.impl_MouseEvent.shiftKey(s);
-    _ = web.impl_MouseEvent.x(s);
-    _ = web.impl_MouseEvent.y(s);
-    _ = web.impl_MutationObserver.new(js.Callback{ .id = 0 });
-    _ = web.impl_MutationObserver.takeRecords(s);
-    _ = web.impl_MutationRecord.addedNodes(s);
-    _ = web.impl_MutationRecord.nextSibling(s);
-    _ = web.impl_MutationRecord.previousSibling(s);
-    _ = web.impl_MutationRecord.removedNodes(s);
-    _ = web.impl_MutationRecord.target(s);
-    _ = web.impl_NamedNodeMap.getNamedItem(s, "");
-    _ = web.impl_NamedNodeMap.getNamedItemNS(s, null, "");
-    _ = web.impl_NamedNodeMap.item(s, 0);
-    _ = web.impl_NamedNodeMap.length(s);
-    _ = web.impl_NamedNodeMap.removeNamedItem(s, "");
-    _ = web.impl_NamedNodeMap.removeNamedItemNS(s, null, "");
-    _ = web.impl_NamedNodeMap.setNamedItem(s, js.Value.null);
-    _ = web.impl_NamedNodeMap.setNamedItemNS(s, js.Value.null);
-    _ = web.impl_NavigateEvent.canIntercept(s);
-    _ = web.impl_NavigateEvent.destination(s);
-    _ = web.impl_NavigateEvent.formData(s);
-    _ = web.impl_NavigateEvent.hasUAVisualTransition(s);
-    _ = web.impl_NavigateEvent.hashChange(s);
-    _ = web.impl_NavigateEvent.info(s);
-    _ = web.impl_NavigateEvent.navigationType(s);
-    _ = web.impl_NavigateEvent.new("", null);
-    _ = web.impl_NavigateEvent.signal(s);
-    _ = web.impl_NavigateEvent.sourceElement(s);
-    _ = web.impl_NavigateEvent.userInitiated(s);
-    _ = web.impl_Navigation.activation(s);
-    _ = web.impl_Navigation.back(s, null);
-    _ = web.impl_Navigation.canGoBack(s);
-    _ = web.impl_Navigation.canGoForward(s);
-    _ = web.impl_Navigation.currentEntry(s);
-    _ = web.impl_Navigation.entries(s);
-    _ = web.impl_Navigation.forward(s, null);
-    _ = web.impl_Navigation.navigate(s, "", null);
-    _ = web.impl_Navigation.reload(s, null);
-    _ = web.impl_Navigation.transition(s);
-    _ = web.impl_Navigation.traverseTo(s, "", null);
-    _ = web.impl_NavigationActivation.entry(s);
-    _ = web.impl_NavigationActivation.from(s);
-    _ = web.impl_NavigationActivation.navigationType(s);
-    _ = web.impl_NavigationCurrentEntryChangeEvent.from(s);
-    _ = web.impl_NavigationCurrentEntryChangeEvent.navigationType(s);
-    _ = web.impl_NavigationCurrentEntryChangeEvent.new("", null);
-    _ = web.impl_NavigationDestination.getState(s);
-    _ = web.impl_NavigationDestination.index(s);
-    _ = web.impl_NavigationDestination.sameDocument(s);
-    _ = web.impl_NavigationHistoryEntry.getState(s);
-    _ = web.impl_NavigationHistoryEntry.index(s);
-    _ = web.impl_NavigationHistoryEntry.sameDocument(s);
-    _ = web.impl_NavigationPreloadManager.disable(s);
-    _ = web.impl_NavigationPreloadManager.enable(s);
-    _ = web.impl_NavigationPreloadManager.getState(s);
-    _ = web.impl_NavigationPreloadManager.setHeaderValue(s, "");
-    _ = web.impl_NavigationTransition.committed(s);
-    _ = web.impl_NavigationTransition.finished(s);
-    _ = web.impl_NavigationTransition.from(s);
-    _ = web.impl_NavigationTransition.navigationType(s);
-    _ = web.impl_NavigationTransition.to(s);
-    _ = web.impl_Navigator.bluetooth(s);
-    _ = web.impl_Navigator.canShare(s, null);
-    _ = web.impl_Navigator.clipboard(s);
-    _ = web.impl_Navigator.credentials(s);
-    _ = web.impl_Navigator.geolocation(s);
-    _ = web.impl_Navigator.getBattery(s);
-    _ = web.impl_Navigator.getGamepads(s);
-    _ = web.impl_Navigator.hid(s);
-    _ = web.impl_Navigator.keyboard(s);
-    _ = web.impl_Navigator.maxTouchPoints(s);
-    _ = web.impl_Navigator.mediaDevices(s);
-    _ = web.impl_Navigator.mediaSession(s);
-    _ = web.impl_Navigator.permissions(s);
-    _ = web.impl_Navigator.preferences(s);
-    _ = web.impl_Navigator.sendBeacon(s, "", null);
-    _ = web.impl_Navigator.serial(s);
-    _ = web.impl_Navigator.serviceWorker(s);
-    _ = web.impl_Navigator.share(s, null);
-    _ = web.impl_Navigator.usb(s);
-    _ = web.impl_Navigator.userActivation(s);
-    _ = web.impl_Navigator.vibrate(s, null);
-    _ = web.impl_Navigator.wakeLock(s);
-    _ = web.impl_Navigator.xr(s);
-    _ = web.impl_NavigatorConcurrentHardware.hardwareConcurrency(s);
-    _ = web.impl_NavigatorCookies.cookieEnabled(s);
-    _ = web.impl_NavigatorGPU.gpu(s);
-    _ = web.impl_NavigatorID.taintEnabled(s);
-    _ = web.impl_NavigatorLanguage.languages(s);
-    _ = web.impl_NavigatorLocks.locks(s);
-    _ = web.impl_NavigatorOnLine.onLine(s);
-    _ = web.impl_NavigatorPlugins.javaEnabled(s);
-    _ = web.impl_NavigatorPlugins.mimeTypes(s);
-    _ = web.impl_NavigatorPlugins.pdfViewerEnabled(s);
-    _ = web.impl_NavigatorPlugins.plugins(s);
-    _ = web.impl_NavigatorStorage.storage(s);
-    _ = web.impl_Node.appendChild(s, js.Value.null);
-    _ = web.impl_Node.childNodes(s);
-    _ = web.impl_Node.cloneNode(s, null);
-    _ = web.impl_Node.compareDocumentPosition(s, js.Value.null);
-    _ = web.impl_Node.contains(s, null);
-    _ = web.impl_Node.firstChild(s);
-    _ = web.impl_Node.getRootNode(s, null);
-    _ = web.impl_Node.hasChildNodes(s);
-    _ = web.impl_Node.insertBefore(s, js.Value.null, null);
-    _ = web.impl_Node.isConnected(s);
-    _ = web.impl_Node.isDefaultNamespace(s, null);
-    _ = web.impl_Node.isEqualNode(s, null);
-    _ = web.impl_Node.isSameNode(s, null);
-    _ = web.impl_Node.lastChild(s);
-    _ = web.impl_Node.nextSibling(s);
-    _ = web.impl_Node.nodeType(s);
-    _ = web.impl_Node.ownerDocument(s);
-    _ = web.impl_Node.parentElement(s);
-    _ = web.impl_Node.parentNode(s);
-    _ = web.impl_Node.previousSibling(s);
-    _ = web.impl_Node.removeChild(s, js.Value.null);
-    _ = web.impl_Node.replaceChild(s, js.Value.null, js.Value.null);
-    _ = web.impl_NodeIterator.filter(s);
-    _ = web.impl_NodeIterator.nextNode(s);
-    _ = web.impl_NodeIterator.pointerBeforeReferenceNode(s);
-    _ = web.impl_NodeIterator.previousNode(s);
-    _ = web.impl_NodeIterator.referenceNode(s);
-    _ = web.impl_NodeIterator.root(s);
-    _ = web.impl_NodeIterator.whatToShow(s);
-    _ = web.impl_NodeList.item(s, 0);
-    _ = web.impl_NodeList.length(s);
-    _ = web.impl_NonDocumentTypeChildNode.nextElementSibling(s);
-    _ = web.impl_NonDocumentTypeChildNode.previousElementSibling(s);
-    _ = web.impl_NonElementParentNode.getElementById(s, "");
-    _ = web.impl_NotRestoredReasonDetails.toJSON(s);
-    _ = web.impl_NotRestoredReasons.children(s);
-    _ = web.impl_NotRestoredReasons.reasons(s);
-    _ = web.impl_NotRestoredReasons.toJSON(s);
-    _ = web.impl_Notification.actions(s);
-    _ = web.impl_Notification.data(s);
-    _ = web.impl_Notification.dir(s);
-    _ = web.impl_Notification.maxActions();
-    _ = web.impl_Notification.new("", null);
-    _ = web.impl_Notification.permission();
-    _ = web.impl_Notification.renotify(s);
-    _ = web.impl_Notification.requestPermission(null);
-    _ = web.impl_Notification.requireInteraction(s);
-    _ = web.impl_Notification.silent(s);
-    _ = web.impl_Notification.timestamp(s);
-    _ = web.impl_Notification.vibrate(s);
-    _ = web.impl_OfflineAudioCompletionEvent.new("", null);
-    _ = web.impl_OfflineAudioCompletionEvent.renderedBuffer(s);
-    _ = web.impl_OfflineAudioContext.@"new#1"(0, 0, 0);
-    _ = web.impl_OfflineAudioContext.@"resume"(s);
-    _ = web.impl_OfflineAudioContext.@"suspend"(s, 0);
-    _ = web.impl_OfflineAudioContext.length(s);
-    _ = web.impl_OfflineAudioContext.new(null);
-    _ = web.impl_OfflineAudioContext.startRendering(s);
-    _ = web.impl_OffscreenCanvas.convertToBlob(s, null);
-    _ = web.impl_OffscreenCanvas.getContext(s, @fromBackingInt(0), null);
-    _ = web.impl_OffscreenCanvas.height(s);
-    _ = web.impl_OffscreenCanvas.new(0, 0);
-    _ = web.impl_OffscreenCanvas.transferToImageBitmap(s);
-    _ = web.impl_OffscreenCanvas.width(s);
-    _ = web.impl_OffscreenCanvasRenderingContext2D.canvas(s);
-    _ = web.impl_Origin.@"opaque"(s);
-    _ = web.impl_Origin.from(null);
-    _ = web.impl_Origin.isSameOrigin(s, js.Value.null);
-    _ = web.impl_Origin.isSameSite(s, js.Value.null);
-    _ = web.impl_Origin.new();
-    _ = web.impl_OscillatorNode.type(s);
-    _ = web.impl_OscillatorNode.detune(s);
-    _ = web.impl_OscillatorNode.frequency(s);
-    _ = web.impl_OscillatorNode.new(js.Value.null, null);
-    _ = web.impl_OverconstrainedError.new("", null);
-    _ = web.impl_PageRevealEvent.new("", null);
-    _ = web.impl_PageRevealEvent.viewTransition(s);
-    _ = web.impl_PageSwapEvent.activation(s);
-    _ = web.impl_PageSwapEvent.new("", null);
-    _ = web.impl_PageSwapEvent.viewTransition(s);
-    _ = web.impl_PageTransitionEvent.new("", null);
-    _ = web.impl_PageTransitionEvent.persisted(s);
-    _ = web.impl_PaintTimingMixin.paintTime(s);
-    _ = web.impl_PaintTimingMixin.presentationTime(s);
-    _ = web.impl_PannerNode.coneInnerAngle(s);
-    _ = web.impl_PannerNode.coneOuterAngle(s);
-    _ = web.impl_PannerNode.coneOuterGain(s);
-    _ = web.impl_PannerNode.distanceModel(s);
-    _ = web.impl_PannerNode.maxDistance(s);
-    _ = web.impl_PannerNode.new(js.Value.null, null);
-    _ = web.impl_PannerNode.orientationX(s);
-    _ = web.impl_PannerNode.orientationY(s);
-    _ = web.impl_PannerNode.orientationZ(s);
-    _ = web.impl_PannerNode.panningModel(s);
-    _ = web.impl_PannerNode.positionX(s);
-    _ = web.impl_PannerNode.positionY(s);
-    _ = web.impl_PannerNode.positionZ(s);
-    _ = web.impl_PannerNode.refDistance(s);
-    _ = web.impl_PannerNode.rolloffFactor(s);
-    _ = web.impl_ParentNode.childElementCount(s);
-    _ = web.impl_ParentNode.children(s);
-    _ = web.impl_ParentNode.firstElementChild(s);
-    _ = web.impl_ParentNode.lastElementChild(s);
-    _ = web.impl_ParentNode.querySelector(s, "");
-    _ = web.impl_ParentNode.querySelectorAll(s, "");
-    _ = web.impl_PasswordCredential.@"new#1"(null);
-    _ = web.impl_PasswordCredential.new(js.Value.null);
-    _ = web.impl_Path2D.new(null);
-    _ = web.impl_PaymentMethodChangeEvent.methodDetails(s);
-    _ = web.impl_PaymentMethodChangeEvent.new("", null);
-    _ = web.impl_PaymentRequest.abort(s);
-    _ = web.impl_PaymentRequest.canMakePayment(s);
-    _ = web.impl_PaymentRequest.new(null, null, null);
-    _ = web.impl_PaymentRequest.shippingAddress(s);
-    _ = web.impl_PaymentRequest.shippingType(s);
-    _ = web.impl_PaymentRequest.show(s, null);
-    _ = web.impl_PaymentRequestUpdateEvent.new("", null);
-    _ = web.impl_PaymentResponse.complete(s, null, null);
-    _ = web.impl_PaymentResponse.details(s);
-    _ = web.impl_PaymentResponse.retry(s, null);
-    _ = web.impl_PaymentResponse.shippingAddress(s);
-    _ = web.impl_PaymentResponse.toJSON(s);
-    _ = web.impl_Performance.eventCounts(s);
-    _ = web.impl_Performance.getEntries(s);
-    _ = web.impl_Performance.getEntriesByName(s, "", null);
-    _ = web.impl_Performance.getEntriesByType(s, "");
-    _ = web.impl_Performance.interactionCount(s);
-    _ = web.impl_Performance.mark(s, "", null);
-    _ = web.impl_Performance.measure(s, "", null, null);
-    _ = web.impl_Performance.navigation(s);
-    _ = web.impl_Performance.now(s);
-    _ = web.impl_Performance.timeOrigin(s);
-    _ = web.impl_Performance.timing(s);
-    _ = web.impl_Performance.toJSON(s);
-    _ = web.impl_PerformanceEntry.duration(s);
-    _ = web.impl_PerformanceEntry.id(s);
-    _ = web.impl_PerformanceEntry.navigationId(s);
-    _ = web.impl_PerformanceEntry.startTime(s);
-    _ = web.impl_PerformanceEntry.toJSON(s);
-    _ = web.impl_PerformanceEventTiming.cancelable(s);
-    _ = web.impl_PerformanceEventTiming.interactionId(s);
-    _ = web.impl_PerformanceEventTiming.processingEnd(s);
-    _ = web.impl_PerformanceEventTiming.processingStart(s);
-    _ = web.impl_PerformanceEventTiming.target(s);
-    _ = web.impl_PerformanceEventTiming.toJSON(s);
-    _ = web.impl_PerformanceLongTaskTiming.attribution(s);
-    _ = web.impl_PerformanceLongTaskTiming.duration(s);
-    _ = web.impl_PerformanceLongTaskTiming.startTime(s);
-    _ = web.impl_PerformanceLongTaskTiming.toJSON(s);
-    _ = web.impl_PerformanceMark.detail(s);
-    _ = web.impl_PerformanceMark.new("", null);
-    _ = web.impl_PerformanceMeasure.detail(s);
-    _ = web.impl_PerformanceNavigation.type(s);
-    _ = web.impl_PerformanceNavigation.redirectCount(s);
-    _ = web.impl_PerformanceNavigation.toJSON(s);
-    _ = web.impl_PerformanceNavigationTiming.type(s);
-    _ = web.impl_PerformanceNavigationTiming.confidence(s);
-    _ = web.impl_PerformanceNavigationTiming.criticalCHRestart(s);
-    _ = web.impl_PerformanceNavigationTiming.domComplete(s);
-    _ = web.impl_PerformanceNavigationTiming.domContentLoadedEventEnd(s);
-    _ = web.impl_PerformanceNavigationTiming.domContentLoadedEventStart(s);
-    _ = web.impl_PerformanceNavigationTiming.domInteractive(s);
-    _ = web.impl_PerformanceNavigationTiming.loadEventEnd(s);
-    _ = web.impl_PerformanceNavigationTiming.loadEventStart(s);
-    _ = web.impl_PerformanceNavigationTiming.notRestoredReasons(s);
-    _ = web.impl_PerformanceNavigationTiming.redirectCount(s);
-    _ = web.impl_PerformanceNavigationTiming.toJSON(s);
-    _ = web.impl_PerformanceNavigationTiming.unloadEventEnd(s);
-    _ = web.impl_PerformanceNavigationTiming.unloadEventStart(s);
-    _ = web.impl_PerformanceObserver.new(js.Callback{ .id = 0 });
-    _ = web.impl_PerformanceObserver.supportedEntryTypes();
-    _ = web.impl_PerformanceObserver.takeRecords(s);
-    _ = web.impl_PerformanceObserverEntryList.getEntries(s);
-    _ = web.impl_PerformanceObserverEntryList.getEntriesByName(s, "", null);
-    _ = web.impl_PerformanceObserverEntryList.getEntriesByType(s, "");
-    _ = web.impl_PerformancePaintTiming.toJSON(s);
-    _ = web.impl_PerformanceResourceTiming.connectEnd(s);
-    _ = web.impl_PerformanceResourceTiming.connectStart(s);
-    _ = web.impl_PerformanceResourceTiming.decodedBodySize(s);
-    _ = web.impl_PerformanceResourceTiming.domainLookupEnd(s);
-    _ = web.impl_PerformanceResourceTiming.domainLookupStart(s);
-    _ = web.impl_PerformanceResourceTiming.encodedBodySize(s);
-    _ = web.impl_PerformanceResourceTiming.fetchStart(s);
-    _ = web.impl_PerformanceResourceTiming.finalResponseHeadersStart(s);
-    _ = web.impl_PerformanceResourceTiming.firstInterimResponseStart(s);
-    _ = web.impl_PerformanceResourceTiming.redirectEnd(s);
-    _ = web.impl_PerformanceResourceTiming.redirectStart(s);
-    _ = web.impl_PerformanceResourceTiming.renderBlockingStatus(s);
-    _ = web.impl_PerformanceResourceTiming.requestStart(s);
-    _ = web.impl_PerformanceResourceTiming.responseEnd(s);
-    _ = web.impl_PerformanceResourceTiming.responseStart(s);
-    _ = web.impl_PerformanceResourceTiming.responseStatus(s);
-    _ = web.impl_PerformanceResourceTiming.secureConnectionStart(s);
-    _ = web.impl_PerformanceResourceTiming.toJSON(s);
-    _ = web.impl_PerformanceResourceTiming.transferSize(s);
-    _ = web.impl_PerformanceResourceTiming.workerCacheLookupStart(s);
-    _ = web.impl_PerformanceResourceTiming.workerRouterEvaluationStart(s);
-    _ = web.impl_PerformanceResourceTiming.workerStart(s);
-    _ = web.impl_PerformanceTiming.connectEnd(s);
-    _ = web.impl_PerformanceTiming.connectStart(s);
-    _ = web.impl_PerformanceTiming.domComplete(s);
-    _ = web.impl_PerformanceTiming.domContentLoadedEventEnd(s);
-    _ = web.impl_PerformanceTiming.domContentLoadedEventStart(s);
-    _ = web.impl_PerformanceTiming.domInteractive(s);
-    _ = web.impl_PerformanceTiming.domLoading(s);
-    _ = web.impl_PerformanceTiming.domainLookupEnd(s);
-    _ = web.impl_PerformanceTiming.domainLookupStart(s);
-    _ = web.impl_PerformanceTiming.fetchStart(s);
-    _ = web.impl_PerformanceTiming.loadEventEnd(s);
-    _ = web.impl_PerformanceTiming.loadEventStart(s);
-    _ = web.impl_PerformanceTiming.navigationStart(s);
-    _ = web.impl_PerformanceTiming.redirectEnd(s);
-    _ = web.impl_PerformanceTiming.redirectStart(s);
-    _ = web.impl_PerformanceTiming.requestStart(s);
-    _ = web.impl_PerformanceTiming.responseEnd(s);
-    _ = web.impl_PerformanceTiming.responseStart(s);
-    _ = web.impl_PerformanceTiming.secureConnectionStart(s);
-    _ = web.impl_PerformanceTiming.toJSON(s);
-    _ = web.impl_PerformanceTiming.unloadEventEnd(s);
-    _ = web.impl_PerformanceTiming.unloadEventStart(s);
-    _ = web.impl_PerformanceTimingConfidence.randomizedTriggerRate(s);
-    _ = web.impl_PerformanceTimingConfidence.toJSON(s);
-    _ = web.impl_PerformanceTimingConfidence.value(s);
-    _ = web.impl_PeriodicWave.new(js.Value.null, null);
-    _ = web.impl_PermissionStatus.state(s);
-    _ = web.impl_Permissions.query(s, null);
-    _ = web.impl_Plugin.item(s, 0);
-    _ = web.impl_Plugin.length(s);
-    _ = web.impl_Plugin.namedItem(s, "");
-    _ = web.impl_PluginArray.item(s, 0);
-    _ = web.impl_PluginArray.length(s);
-    _ = web.impl_PluginArray.namedItem(s, "");
-    _ = web.impl_PointerEvent.altitudeAngle(s);
-    _ = web.impl_PointerEvent.azimuthAngle(s);
-    _ = web.impl_PointerEvent.getCoalescedEvents(s);
-    _ = web.impl_PointerEvent.getPredictedEvents(s);
-    _ = web.impl_PointerEvent.height(s);
-    _ = web.impl_PointerEvent.isPrimary(s);
-    _ = web.impl_PointerEvent.new("", null);
-    _ = web.impl_PointerEvent.persistentDeviceId(s);
-    _ = web.impl_PointerEvent.pointerId(s);
-    _ = web.impl_PointerEvent.pressure(s);
-    _ = web.impl_PointerEvent.tangentialPressure(s);
-    _ = web.impl_PointerEvent.tiltX(s);
-    _ = web.impl_PointerEvent.tiltY(s);
-    _ = web.impl_PointerEvent.twist(s);
-    _ = web.impl_PointerEvent.width(s);
-    _ = web.impl_PopStateEvent.hasUAVisualTransition(s);
-    _ = web.impl_PopStateEvent.new("", null);
-    _ = web.impl_PopStateEvent.state(s);
-    _ = web.impl_PopoverTargetAttributes.popoverTargetElement(s);
-    _ = web.impl_PreferenceManager.colorScheme(s);
-    _ = web.impl_PreferenceManager.contrast(s);
-    _ = web.impl_PreferenceManager.reducedData(s);
-    _ = web.impl_PreferenceManager.reducedMotion(s);
-    _ = web.impl_PreferenceManager.reducedTransparency(s);
-    _ = web.impl_PreferenceObject.requestOverride(s, null);
-    _ = web.impl_PreferenceObject.validValues(s);
-    _ = web.impl_ProgressEvent.lengthComputable(s);
-    _ = web.impl_ProgressEvent.loaded(s);
-    _ = web.impl_ProgressEvent.new("", null);
-    _ = web.impl_ProgressEvent.total(s);
-    _ = web.impl_PromiseRejectionEvent.new("", null);
-    _ = web.impl_PromiseRejectionEvent.promise(s);
-    _ = web.impl_PromiseRejectionEvent.reason(s);
-    _ = web.impl_PublicKeyCredential.getClientCapabilities();
-    _ = web.impl_PublicKeyCredential.getClientExtensionResults(s);
-    _ = web.impl_PublicKeyCredential.isConditionalMediationAvailable();
-    _ = web.impl_PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-    _ = web.impl_PublicKeyCredential.parseCreationOptionsFromJSON(null);
-    _ = web.impl_PublicKeyCredential.parseRequestOptionsFromJSON(null);
-    _ = web.impl_PublicKeyCredential.rawId(s);
-    _ = web.impl_PublicKeyCredential.response(s);
-    _ = web.impl_PublicKeyCredential.signalAllAcceptedCredentials(null);
-    _ = web.impl_PublicKeyCredential.signalCurrentUserDetails(null);
-    _ = web.impl_PublicKeyCredential.signalUnknownCredential(null);
-    _ = web.impl_PublicKeyCredential.toJSON(s);
-    _ = web.impl_PushManager.getSubscription(s);
-    _ = web.impl_PushManager.permissionState(s, null);
-    _ = web.impl_PushManager.subscribe(s, null);
-    _ = web.impl_PushManager.supportedContentEncodings();
-    _ = web.impl_PushManagerAttribute.pushManager(s);
-    _ = web.impl_PushSubscription.expirationTime(s);
-    _ = web.impl_PushSubscription.getKey(s, @fromBackingInt(0));
-    _ = web.impl_PushSubscription.options(s);
-    _ = web.impl_PushSubscription.toJSON(s);
-    _ = web.impl_PushSubscription.unsubscribe(s);
-    _ = web.impl_PushSubscriptionOptions.applicationServerKey(s);
-    _ = web.impl_PushSubscriptionOptions.userVisibleOnly(s);
-    _ = web.impl_QuotaExceededError.new(null, null);
-    _ = web.impl_QuotaExceededError.quota(s);
-    _ = web.impl_QuotaExceededError.requested(s);
-    _ = web.impl_RTCCertificate.expires(s);
-    _ = web.impl_RTCCertificate.getFingerprints(s);
-    _ = web.impl_RTCDTMFSender.canInsertDTMF(s);
-    _ = web.impl_RTCDTMFToneChangeEvent.new("", null);
-    _ = web.impl_RTCDataChannel.binaryType(s);
-    _ = web.impl_RTCDataChannel.bufferedAmount(s);
-    _ = web.impl_RTCDataChannel.bufferedAmountLowThreshold(s);
-    _ = web.impl_RTCDataChannel.id(s);
-    _ = web.impl_RTCDataChannel.maxPacketLifeTime(s);
-    _ = web.impl_RTCDataChannel.maxRetransmits(s);
-    _ = web.impl_RTCDataChannel.negotiated(s);
-    _ = web.impl_RTCDataChannel.ordered(s);
-    _ = web.impl_RTCDataChannel.readyState(s);
-    _ = web.impl_RTCDataChannelEvent.channel(s);
-    _ = web.impl_RTCDataChannelEvent.new("", null);
-    _ = web.impl_RTCDtlsTransport.getRemoteCertificates(s);
-    _ = web.impl_RTCDtlsTransport.iceTransport(s);
-    _ = web.impl_RTCDtlsTransport.state(s);
-    _ = web.impl_RTCError.errorDetail(s);
-    _ = web.impl_RTCError.new(null, null);
-    _ = web.impl_RTCError.receivedAlert(s);
-    _ = web.impl_RTCError.sctpCauseCode(s);
-    _ = web.impl_RTCError.sdpLineNumber(s);
-    _ = web.impl_RTCError.sentAlert(s);
-    _ = web.impl_RTCErrorEvent.@"error"(s);
-    _ = web.impl_RTCErrorEvent.new("", null);
-    _ = web.impl_RTCIceCandidate.type(s);
-    _ = web.impl_RTCIceCandidate.component(s);
-    _ = web.impl_RTCIceCandidate.new(null);
-    _ = web.impl_RTCIceCandidate.port(s);
-    _ = web.impl_RTCIceCandidate.priority(s);
-    _ = web.impl_RTCIceCandidate.protocol(s);
-    _ = web.impl_RTCIceCandidate.relatedPort(s);
-    _ = web.impl_RTCIceCandidate.relayProtocol(s);
-    _ = web.impl_RTCIceCandidate.sdpMLineIndex(s);
-    _ = web.impl_RTCIceCandidate.tcpType(s);
-    _ = web.impl_RTCIceCandidate.toJSON(s);
-    _ = web.impl_RTCIceCandidatePair.local(s);
-    _ = web.impl_RTCIceCandidatePair.remote(s);
-    _ = web.impl_RTCIceTransport.component(s);
-    _ = web.impl_RTCIceTransport.gatheringState(s);
-    _ = web.impl_RTCIceTransport.getLocalCandidates(s);
-    _ = web.impl_RTCIceTransport.getLocalParameters(s);
-    _ = web.impl_RTCIceTransport.getRemoteCandidates(s);
-    _ = web.impl_RTCIceTransport.getRemoteParameters(s);
-    _ = web.impl_RTCIceTransport.getSelectedCandidatePair(s);
-    _ = web.impl_RTCIceTransport.role(s);
-    _ = web.impl_RTCIceTransport.state(s);
-    _ = web.impl_RTCPeerConnection.@"addIceCandidate#1"(s, null, js.Callback{ .id = 0 }, js.Callback{ .id = 0 });
-    _ = web.impl_RTCPeerConnection.@"createAnswer#1"(s, js.Callback{ .id = 0 }, js.Callback{ .id = 0 });
-    _ = web.impl_RTCPeerConnection.@"createOffer#1"(s, js.Callback{ .id = 0 }, js.Callback{ .id = 0 }, null);
-    _ = web.impl_RTCPeerConnection.@"setLocalDescription#1"(s, null, js.Callback{ .id = 0 }, js.Callback{ .id = 0 });
-    _ = web.impl_RTCPeerConnection.@"setRemoteDescription#1"(s, null, js.Callback{ .id = 0 }, js.Callback{ .id = 0 });
-    _ = web.impl_RTCPeerConnection.addIceCandidate(s, null);
-    _ = web.impl_RTCPeerConnection.addTrack(s, js.Value.null, .{});
-    _ = web.impl_RTCPeerConnection.addTransceiver(s, null, null);
-    _ = web.impl_RTCPeerConnection.canTrickleIceCandidates(s);
-    _ = web.impl_RTCPeerConnection.connectionState(s);
-    _ = web.impl_RTCPeerConnection.createAnswer(s, null);
-    _ = web.impl_RTCPeerConnection.createDataChannel(s, "", null);
-    _ = web.impl_RTCPeerConnection.createOffer(s, null);
-    _ = web.impl_RTCPeerConnection.currentLocalDescription(s);
-    _ = web.impl_RTCPeerConnection.currentRemoteDescription(s);
-    _ = web.impl_RTCPeerConnection.generateCertificate(null);
-    _ = web.impl_RTCPeerConnection.getConfiguration(s);
-    _ = web.impl_RTCPeerConnection.getReceivers(s);
-    _ = web.impl_RTCPeerConnection.getSenders(s);
-    _ = web.impl_RTCPeerConnection.getStats(s, null);
-    _ = web.impl_RTCPeerConnection.getTransceivers(s);
-    _ = web.impl_RTCPeerConnection.iceConnectionState(s);
-    _ = web.impl_RTCPeerConnection.iceGatheringState(s);
-    _ = web.impl_RTCPeerConnection.localDescription(s);
-    _ = web.impl_RTCPeerConnection.new(null);
-    _ = web.impl_RTCPeerConnection.pendingLocalDescription(s);
-    _ = web.impl_RTCPeerConnection.pendingRemoteDescription(s);
-    _ = web.impl_RTCPeerConnection.remoteDescription(s);
-    _ = web.impl_RTCPeerConnection.sctp(s);
-    _ = web.impl_RTCPeerConnection.setLocalDescription(s, null);
-    _ = web.impl_RTCPeerConnection.setRemoteDescription(s, null);
-    _ = web.impl_RTCPeerConnection.signalingState(s);
-    _ = web.impl_RTCPeerConnectionIceErrorEvent.errorCode(s);
-    _ = web.impl_RTCPeerConnectionIceErrorEvent.new("", null);
-    _ = web.impl_RTCPeerConnectionIceErrorEvent.port(s);
-    _ = web.impl_RTCPeerConnectionIceEvent.candidate(s);
-    _ = web.impl_RTCPeerConnectionIceEvent.new("", null);
-    _ = web.impl_RTCRtpReceiver.getCapabilities("");
-    _ = web.impl_RTCRtpReceiver.getContributingSources(s);
-    _ = web.impl_RTCRtpReceiver.getParameters(s);
-    _ = web.impl_RTCRtpReceiver.getStats(s);
-    _ = web.impl_RTCRtpReceiver.getSynchronizationSources(s);
-    _ = web.impl_RTCRtpReceiver.jitterBufferTarget(s);
-    _ = web.impl_RTCRtpReceiver.track(s);
-    _ = web.impl_RTCRtpReceiver.transport(s);
-    _ = web.impl_RTCRtpSender.dtmf(s);
-    _ = web.impl_RTCRtpSender.getCapabilities("");
-    _ = web.impl_RTCRtpSender.getParameters(s);
-    _ = web.impl_RTCRtpSender.getStats(s);
-    _ = web.impl_RTCRtpSender.replaceTrack(s, null);
-    _ = web.impl_RTCRtpSender.setParameters(s, null, null);
-    _ = web.impl_RTCRtpSender.track(s);
-    _ = web.impl_RTCRtpSender.transport(s);
-    _ = web.impl_RTCRtpTransceiver.currentDirection(s);
-    _ = web.impl_RTCRtpTransceiver.direction(s);
-    _ = web.impl_RTCRtpTransceiver.receiver(s);
-    _ = web.impl_RTCRtpTransceiver.sender(s);
-    _ = web.impl_RTCSctpTransport.maxChannels(s);
-    _ = web.impl_RTCSctpTransport.maxMessageSize(s);
-    _ = web.impl_RTCSctpTransport.state(s);
-    _ = web.impl_RTCSctpTransport.transport(s);
-    _ = web.impl_RTCSessionDescription.type(s);
-    _ = web.impl_RTCSessionDescription.new(null);
-    _ = web.impl_RTCSessionDescription.toJSON(s);
-    _ = web.impl_RTCTrackEvent.new("", null);
-    _ = web.impl_RTCTrackEvent.receiver(s);
-    _ = web.impl_RTCTrackEvent.streams(s);
-    _ = web.impl_RTCTrackEvent.track(s);
-    _ = web.impl_RTCTrackEvent.transceiver(s);
-    _ = web.impl_Range.cloneContents(s);
-    _ = web.impl_Range.cloneRange(s);
-    _ = web.impl_Range.commonAncestorContainer(s);
-    _ = web.impl_Range.compareBoundaryPoints(s, 0, js.Value.null);
-    _ = web.impl_Range.comparePoint(s, js.Value.null, 0);
-    _ = web.impl_Range.createContextualFragment(s, null);
-    _ = web.impl_Range.extractContents(s);
-    _ = web.impl_Range.getBoundingClientRect(s);
-    _ = web.impl_Range.getClientRects(s);
-    _ = web.impl_Range.intersectsNode(s, js.Value.null);
-    _ = web.impl_Range.isPointInRange(s, js.Value.null, 0);
-    _ = web.impl_Range.new();
-    _ = web.impl_ReadableByteStreamController.byobRequest(s);
-    _ = web.impl_ReadableByteStreamController.desiredSize(s);
-    _ = web.impl_ReadableStream.cancel(s, null);
-    _ = web.impl_ReadableStream.from(null);
-    _ = web.impl_ReadableStream.getReader(s, null);
-    _ = web.impl_ReadableStream.locked(s);
-    _ = web.impl_ReadableStream.new(null, null);
-    _ = web.impl_ReadableStream.pipeThrough(s, null, null);
-    _ = web.impl_ReadableStream.pipeTo(s, js.Value.null, null);
-    _ = web.impl_ReadableStream.tee(s);
-    _ = web.impl_ReadableStreamBYOBReader.new(js.Value.null);
-    _ = web.impl_ReadableStreamBYOBReader.read(s, null, null);
-    _ = web.impl_ReadableStreamBYOBRequest.view(s);
-    _ = web.impl_ReadableStreamDefaultController.desiredSize(s);
-    _ = web.impl_ReadableStreamDefaultReader.new(js.Value.null);
-    _ = web.impl_ReadableStreamDefaultReader.read(s);
-    _ = web.impl_ReadableStreamGenericReader.cancel(s, null);
-    _ = web.impl_ReadableStreamGenericReader.closed(s);
-    _ = web.impl_Request.cache(s);
-    _ = web.impl_Request.clone(s);
-    _ = web.impl_Request.credentials(s);
-    _ = web.impl_Request.destination(s);
-    _ = web.impl_Request.duplex(s);
-    _ = web.impl_Request.headers(s);
-    _ = web.impl_Request.isHistoryNavigation(s);
-    _ = web.impl_Request.isReloadNavigation(s);
-    _ = web.impl_Request.keepalive(s);
-    _ = web.impl_Request.mode(s);
-    _ = web.impl_Request.new(null, null);
-    _ = web.impl_Request.redirect(s);
-    _ = web.impl_Request.referrerPolicy(s);
-    _ = web.impl_Request.signal(s);
-    _ = web.impl_ResizeObserver.new(js.Callback{ .id = 0 });
-    _ = web.impl_ResizeObserverEntry.borderBoxSize(s);
-    _ = web.impl_ResizeObserverEntry.contentBoxSize(s);
-    _ = web.impl_ResizeObserverEntry.contentRect(s);
-    _ = web.impl_ResizeObserverEntry.devicePixelContentBoxSize(s);
-    _ = web.impl_ResizeObserverEntry.target(s);
-    _ = web.impl_ResizeObserverSize.blockSize(s);
-    _ = web.impl_ResizeObserverSize.inlineSize(s);
-    _ = web.impl_Response.@"error"();
-    _ = web.impl_Response.type(s);
-    _ = web.impl_Response.clone(s);
-    _ = web.impl_Response.headers(s);
-    _ = web.impl_Response.json(null, null);
-    _ = web.impl_Response.new(null, null);
-    _ = web.impl_Response.ok(s);
-    _ = web.impl_Response.redirect("", null);
-    _ = web.impl_Response.redirected(s);
-    _ = web.impl_Response.status(s);
-    _ = web.impl_Sanitizer.allowAttribute(s, null);
-    _ = web.impl_Sanitizer.allowElement(s, null);
-    _ = web.impl_Sanitizer.allowProcessingInstruction(s, null);
-    _ = web.impl_Sanitizer.get(s);
-    _ = web.impl_Sanitizer.new(null);
-    _ = web.impl_Sanitizer.removeAttribute(s, null);
-    _ = web.impl_Sanitizer.removeElement(s, null);
-    _ = web.impl_Sanitizer.removeProcessingInstruction(s, null);
-    _ = web.impl_Sanitizer.removeUnsafe(s);
-    _ = web.impl_Sanitizer.replaceElementWithChildren(s, null);
-    _ = web.impl_Sanitizer.setComments(s, false);
-    _ = web.impl_Sanitizer.setDataAttributes(s, false);
-    _ = web.impl_Scheduler.postTask(s, js.Callback{ .id = 0 }, null);
-    _ = web.impl_Scheduler.yield(s);
-    _ = web.impl_Screen.availHeight(s);
-    _ = web.impl_Screen.availWidth(s);
-    _ = web.impl_Screen.colorDepth(s);
-    _ = web.impl_Screen.height(s);
-    _ = web.impl_Screen.orientation(s);
-    _ = web.impl_Screen.pixelDepth(s);
-    _ = web.impl_Screen.width(s);
-    _ = web.impl_ScreenOrientation.type(s);
-    _ = web.impl_ScreenOrientation.angle(s);
-    _ = web.impl_ScreenOrientation.lock(s, @fromBackingInt(0));
-    _ = web.impl_ScriptProcessorNode.bufferSize(s);
-    _ = web.impl_ScrollTimeline.axis(s);
-    _ = web.impl_ScrollTimeline.new(null);
-    _ = web.impl_ScrollTimeline.source(s);
-    _ = web.impl_Selection.anchorNode(s);
-    _ = web.impl_Selection.anchorOffset(s);
-    _ = web.impl_Selection.containsNode(s, js.Value.null, null);
-    _ = web.impl_Selection.focusNode(s);
-    _ = web.impl_Selection.focusOffset(s);
-    _ = web.impl_Selection.getComposedRanges(s, null);
-    _ = web.impl_Selection.getRangeAt(s, 0);
-    _ = web.impl_Selection.isCollapsed(s);
-    _ = web.impl_Selection.rangeCount(s);
-    _ = web.impl_SequenceEffect.clone(s);
-    _ = web.impl_SequenceEffect.new(null, null);
-    _ = web.impl_Serial.getPorts(s);
-    _ = web.impl_Serial.requestPort(s, null);
-    _ = web.impl_SerialPort.close(s);
-    _ = web.impl_SerialPort.connected(s);
-    _ = web.impl_SerialPort.forget(s);
-    _ = web.impl_SerialPort.getInfo(s);
-    _ = web.impl_SerialPort.getSignals(s);
-    _ = web.impl_SerialPort.open(s, null);
-    _ = web.impl_SerialPort.readable(s);
-    _ = web.impl_SerialPort.setSignals(s, null);
-    _ = web.impl_SerialPort.writable(s);
-    _ = web.impl_ServiceWorker.state(s);
-    _ = web.impl_ServiceWorkerContainer.controller(s);
-    _ = web.impl_ServiceWorkerContainer.getRegistration(s, null);
-    _ = web.impl_ServiceWorkerContainer.getRegistrations(s);
-    _ = web.impl_ServiceWorkerContainer.ready(s);
-    _ = web.impl_ServiceWorkerContainer.register(s, null, null);
-    _ = web.impl_ServiceWorkerRegistration.active(s);
-    _ = web.impl_ServiceWorkerRegistration.getNotifications(s, null);
-    _ = web.impl_ServiceWorkerRegistration.installing(s);
-    _ = web.impl_ServiceWorkerRegistration.navigationPreload(s);
-    _ = web.impl_ServiceWorkerRegistration.showNotification(s, "", null);
-    _ = web.impl_ServiceWorkerRegistration.unregister(s);
-    _ = web.impl_ServiceWorkerRegistration.update(s);
-    _ = web.impl_ServiceWorkerRegistration.updateViaCache(s);
-    _ = web.impl_ServiceWorkerRegistration.waiting(s);
-    _ = web.impl_ShadowRoot.clonable(s);
-    _ = web.impl_ShadowRoot.delegatesFocus(s);
-    _ = web.impl_ShadowRoot.host(s);
-    _ = web.impl_ShadowRoot.innerHTML(s);
-    _ = web.impl_ShadowRoot.mode(s);
-    _ = web.impl_ShadowRoot.serializable(s);
-    _ = web.impl_ShadowRoot.slotAssignment(s);
-    _ = web.impl_SharedWorker.new(null, null);
-    _ = web.impl_SharedWorker.port(s);
-    _ = web.impl_Slottable.assignedSlot(s);
-    _ = web.impl_SourceBuffer.appendWindowEnd(s);
-    _ = web.impl_SourceBuffer.appendWindowStart(s);
-    _ = web.impl_SourceBuffer.audioTracks(s);
-    _ = web.impl_SourceBuffer.buffered(s);
-    _ = web.impl_SourceBuffer.mode(s);
-    _ = web.impl_SourceBuffer.textTracks(s);
-    _ = web.impl_SourceBuffer.timestampOffset(s);
-    _ = web.impl_SourceBuffer.updating(s);
-    _ = web.impl_SourceBuffer.videoTracks(s);
-    _ = web.impl_SourceBufferList.length(s);
-    _ = web.impl_SpeechGrammar.weight(s);
-    _ = web.impl_SpeechGrammarList.item(s, 0);
-    _ = web.impl_SpeechGrammarList.length(s);
-    _ = web.impl_SpeechGrammarList.new();
-    _ = web.impl_SpeechRecognition.available(null);
-    _ = web.impl_SpeechRecognition.continuous(s);
-    _ = web.impl_SpeechRecognition.grammars(s);
-    _ = web.impl_SpeechRecognition.install(null);
-    _ = web.impl_SpeechRecognition.interimResults(s);
-    _ = web.impl_SpeechRecognition.maxAlternatives(s);
-    _ = web.impl_SpeechRecognition.new();
-    _ = web.impl_SpeechRecognition.phrases(s);
-    _ = web.impl_SpeechRecognition.processLocally(s);
-    _ = web.impl_SpeechRecognition.unspokenPunctuation(s);
-    _ = web.impl_SpeechRecognitionAlternative.confidence(s);
-    _ = web.impl_SpeechRecognitionErrorEvent.@"error"(s);
-    _ = web.impl_SpeechRecognitionErrorEvent.new("", null);
-    _ = web.impl_SpeechRecognitionEvent.new("", null);
-    _ = web.impl_SpeechRecognitionEvent.resultIndex(s);
-    _ = web.impl_SpeechRecognitionEvent.results(s);
-    _ = web.impl_SpeechRecognitionPhrase.boost(s);
-    _ = web.impl_SpeechRecognitionPhrase.new("", null);
-    _ = web.impl_SpeechRecognitionResult.isFinal(s);
-    _ = web.impl_SpeechRecognitionResult.item(s, 0);
-    _ = web.impl_SpeechRecognitionResult.length(s);
-    _ = web.impl_SpeechRecognitionResultList.item(s, 0);
-    _ = web.impl_SpeechRecognitionResultList.length(s);
-    _ = web.impl_SpeechSynthesis.getVoices(s);
-    _ = web.impl_SpeechSynthesis.paused(s);
-    _ = web.impl_SpeechSynthesis.pending(s);
-    _ = web.impl_SpeechSynthesis.speaking(s);
-    _ = web.impl_SpeechSynthesisErrorEvent.@"error"(s);
-    _ = web.impl_SpeechSynthesisErrorEvent.new("", null);
-    _ = web.impl_SpeechSynthesisEvent.charIndex(s);
-    _ = web.impl_SpeechSynthesisEvent.charLength(s);
-    _ = web.impl_SpeechSynthesisEvent.elapsedTime(s);
-    _ = web.impl_SpeechSynthesisEvent.new("", null);
-    _ = web.impl_SpeechSynthesisEvent.utterance(s);
-    _ = web.impl_SpeechSynthesisUtterance.new(null);
-    _ = web.impl_SpeechSynthesisUtterance.pitch(s);
-    _ = web.impl_SpeechSynthesisUtterance.rate(s);
-    _ = web.impl_SpeechSynthesisUtterance.voice(s);
-    _ = web.impl_SpeechSynthesisUtterance.volume(s);
-    _ = web.impl_SpeechSynthesisVoice.default(s);
-    _ = web.impl_SpeechSynthesisVoice.localService(s);
-    _ = web.impl_StaticRange.new(null);
-    _ = web.impl_StereoPannerNode.new(js.Value.null, null);
-    _ = web.impl_StereoPannerNode.pan(s);
-    _ = web.impl_Storage.length(s);
-    _ = web.impl_StorageEvent.new("", null);
-    _ = web.impl_StorageEvent.storageArea(s);
-    _ = web.impl_StorageManager.estimate(s);
-    _ = web.impl_StorageManager.getDirectory(s);
-    _ = web.impl_StorageManager.persist(s);
-    _ = web.impl_StorageManager.persisted(s);
-    _ = web.impl_StylePropertyMapReadOnly.get(s, "");
-    _ = web.impl_StylePropertyMapReadOnly.getAll(s, "");
-    _ = web.impl_StylePropertyMapReadOnly.has(s, "");
-    _ = web.impl_StylePropertyMapReadOnly.size(s);
-    _ = web.impl_StyleSheet.disabled(s);
-    _ = web.impl_StyleSheet.media(s);
-    _ = web.impl_StyleSheet.ownerNode(s);
-    _ = web.impl_StyleSheet.parentStyleSheet(s);
-    _ = web.impl_StyleSheetList.item(s, 0);
-    _ = web.impl_StyleSheetList.length(s);
-    _ = web.impl_SubmitEvent.new("", null);
-    _ = web.impl_SubmitEvent.submitter(s);
-    _ = web.impl_SubtleCrypto.decrypt(s, null, js.Value.null, null);
-    _ = web.impl_SubtleCrypto.deriveBits(s, null, js.Value.null, null);
-    _ = web.impl_SubtleCrypto.deriveKey(s, null, js.Value.null, null, false, null);
-    _ = web.impl_SubtleCrypto.digest(s, null, null);
-    _ = web.impl_SubtleCrypto.encrypt(s, null, js.Value.null, null);
-    _ = web.impl_SubtleCrypto.exportKey(s, @fromBackingInt(0), js.Value.null);
-    _ = web.impl_SubtleCrypto.generateKey(s, null, false, null);
-    _ = web.impl_SubtleCrypto.importKey(s, @fromBackingInt(0), null, null, false, null);
-    _ = web.impl_SubtleCrypto.sign(s, null, js.Value.null, null);
-    _ = web.impl_SubtleCrypto.unwrapKey(s, @fromBackingInt(0), null, js.Value.null, null, null, false, null);
-    _ = web.impl_SubtleCrypto.verify(s, null, js.Value.null, null, null);
-    _ = web.impl_SubtleCrypto.wrapKey(s, @fromBackingInt(0), js.Value.null, js.Value.null, null);
-    _ = web.impl_TaskAttributionTiming.duration(s);
-    _ = web.impl_TaskAttributionTiming.startTime(s);
-    _ = web.impl_TaskAttributionTiming.toJSON(s);
-    _ = web.impl_TaskController.new(null);
-    _ = web.impl_TaskPriorityChangeEvent.new("", null);
-    _ = web.impl_TaskPriorityChangeEvent.previousPriority(s);
-    _ = web.impl_TaskSignal.any(null, null);
-    _ = web.impl_TaskSignal.priority(s);
-    _ = web.impl_Text.new(null);
-    _ = web.impl_Text.splitText(s, 0);
-    _ = web.impl_TextDecoder.new(null, null);
-    _ = web.impl_TextDecoderCommon.fatal(s);
-    _ = web.impl_TextDecoderCommon.ignoreBOM(s);
-    _ = web.impl_TextDecoderStream.new(null, null);
-    _ = web.impl_TextEncoder.encode(s, null);
-    _ = web.impl_TextEncoder.encodeInto(s, "", null);
-    _ = web.impl_TextEncoder.new();
-    _ = web.impl_TextEncoderStream.new();
-    _ = web.impl_TextMetrics.actualBoundingBoxAscent(s);
-    _ = web.impl_TextMetrics.actualBoundingBoxDescent(s);
-    _ = web.impl_TextMetrics.actualBoundingBoxLeft(s);
-    _ = web.impl_TextMetrics.actualBoundingBoxRight(s);
-    _ = web.impl_TextMetrics.alphabeticBaseline(s);
-    _ = web.impl_TextMetrics.emHeightAscent(s);
-    _ = web.impl_TextMetrics.emHeightDescent(s);
-    _ = web.impl_TextMetrics.fontBoundingBoxAscent(s);
-    _ = web.impl_TextMetrics.fontBoundingBoxDescent(s);
-    _ = web.impl_TextMetrics.hangingBaseline(s);
-    _ = web.impl_TextMetrics.ideographicBaseline(s);
-    _ = web.impl_TextMetrics.width(s);
-    _ = web.impl_TextTrack.activeCues(s);
-    _ = web.impl_TextTrack.cues(s);
-    _ = web.impl_TextTrack.kind(s);
-    _ = web.impl_TextTrack.mode(s);
-    _ = web.impl_TextTrack.sourceBuffer(s);
-    _ = web.impl_TextTrackCue.endTime(s);
-    _ = web.impl_TextTrackCue.pauseOnExit(s);
-    _ = web.impl_TextTrackCue.startTime(s);
-    _ = web.impl_TextTrackCue.track(s);
-    _ = web.impl_TextTrackCueList.getCueById(s, "");
-    _ = web.impl_TextTrackCueList.length(s);
-    _ = web.impl_TextTrackList.getTrackById(s, "");
-    _ = web.impl_TextTrackList.length(s);
-    _ = web.impl_TimeRanges.end(s, 0);
-    _ = web.impl_TimeRanges.length(s);
-    _ = web.impl_TimeRanges.start(s, 0);
-    _ = web.impl_ToggleEvent.new("", null);
-    _ = web.impl_ToggleEvent.source(s);
-    _ = web.impl_Touch.altitudeAngle(s);
-    _ = web.impl_Touch.azimuthAngle(s);
-    _ = web.impl_Touch.clientX(s);
-    _ = web.impl_Touch.clientY(s);
-    _ = web.impl_Touch.force(s);
-    _ = web.impl_Touch.identifier(s);
-    _ = web.impl_Touch.new(null);
-    _ = web.impl_Touch.pageX(s);
-    _ = web.impl_Touch.pageY(s);
-    _ = web.impl_Touch.radiusX(s);
-    _ = web.impl_Touch.radiusY(s);
-    _ = web.impl_Touch.rotationAngle(s);
-    _ = web.impl_Touch.screenX(s);
-    _ = web.impl_Touch.screenY(s);
-    _ = web.impl_Touch.target(s);
-    _ = web.impl_Touch.touchType(s);
-    _ = web.impl_TouchEvent.altKey(s);
-    _ = web.impl_TouchEvent.changedTouches(s);
-    _ = web.impl_TouchEvent.ctrlKey(s);
-    _ = web.impl_TouchEvent.getModifierState(s, "");
-    _ = web.impl_TouchEvent.metaKey(s);
-    _ = web.impl_TouchEvent.new("", null);
-    _ = web.impl_TouchEvent.shiftKey(s);
-    _ = web.impl_TouchEvent.targetTouches(s);
-    _ = web.impl_TouchEvent.touches(s);
-    _ = web.impl_TouchList.item(s, 0);
-    _ = web.impl_TouchList.length(s);
-    _ = web.impl_TrackEvent.new("", null);
-    _ = web.impl_TrackEvent.track(s);
-    _ = web.impl_TransformStream.new(null, null, null);
-    _ = web.impl_TransformStream.readable(s);
-    _ = web.impl_TransformStream.writable(s);
-    _ = web.impl_TransformStreamDefaultController.desiredSize(s);
-    _ = web.impl_TreeWalker.currentNode(s);
-    _ = web.impl_TreeWalker.filter(s);
-    _ = web.impl_TreeWalker.firstChild(s);
-    _ = web.impl_TreeWalker.lastChild(s);
-    _ = web.impl_TreeWalker.nextNode(s);
-    _ = web.impl_TreeWalker.nextSibling(s);
-    _ = web.impl_TreeWalker.parentNode(s);
-    _ = web.impl_TreeWalker.previousNode(s);
-    _ = web.impl_TreeWalker.previousSibling(s);
-    _ = web.impl_TreeWalker.root(s);
-    _ = web.impl_TreeWalker.whatToShow(s);
-    _ = web.impl_TrustedTypePolicy.createHTML(s, "", .{});
-    _ = web.impl_TrustedTypePolicy.createScript(s, "", .{});
-    _ = web.impl_TrustedTypePolicy.createScriptURL(s, "", .{});
-    _ = web.impl_TrustedTypePolicyFactory.createPolicy(s, "", null);
-    _ = web.impl_TrustedTypePolicyFactory.defaultPolicy(s);
-    _ = web.impl_TrustedTypePolicyFactory.emptyHTML(s);
-    _ = web.impl_TrustedTypePolicyFactory.emptyScript(s);
-    _ = web.impl_TrustedTypePolicyFactory.isHTML(s, null);
-    _ = web.impl_TrustedTypePolicyFactory.isScript(s, null);
-    _ = web.impl_TrustedTypePolicyFactory.isScriptURL(s, null);
-    _ = web.impl_UIEvent.detail(s);
-    _ = web.impl_UIEvent.new("", null);
-    _ = web.impl_UIEvent.sourceCapabilities(s);
-    _ = web.impl_UIEvent.view(s);
-    _ = web.impl_UIEvent.which(s);
-    _ = web.impl_URL.canParse("", null);
-    _ = web.impl_URL.new("", null);
-    _ = web.impl_URL.parse("", null);
-    _ = web.impl_URL.searchParams(s);
-    _ = web.impl_URLSearchParams.getAll(s, "");
-    _ = web.impl_URLSearchParams.has(s, "", null);
-    _ = web.impl_URLSearchParams.new(null);
-    _ = web.impl_URLSearchParams.size(s);
-    _ = web.impl_USB.getDevices(s);
-    _ = web.impl_USB.requestDevice(s, null);
-    _ = web.impl_USBAlternateInterface.alternateSetting(s);
-    _ = web.impl_USBAlternateInterface.endpoints(s);
-    _ = web.impl_USBAlternateInterface.interfaceClass(s);
-    _ = web.impl_USBAlternateInterface.interfaceProtocol(s);
-    _ = web.impl_USBAlternateInterface.interfaceSubclass(s);
-    _ = web.impl_USBAlternateInterface.new(js.Value.null, 0);
-    _ = web.impl_USBConfiguration.configurationValue(s);
-    _ = web.impl_USBConfiguration.interfaces(s);
-    _ = web.impl_USBConfiguration.new(js.Value.null, 0);
-    _ = web.impl_USBConnectionEvent.device(s);
-    _ = web.impl_USBConnectionEvent.new("", null);
-    _ = web.impl_USBDevice.claimInterface(s, 0);
-    _ = web.impl_USBDevice.clearHalt(s, @fromBackingInt(0), 0);
-    _ = web.impl_USBDevice.close(s);
-    _ = web.impl_USBDevice.configuration(s);
-    _ = web.impl_USBDevice.configurations(s);
-    _ = web.impl_USBDevice.controlTransferIn(s, null, 0);
-    _ = web.impl_USBDevice.controlTransferOut(s, null, null);
-    _ = web.impl_USBDevice.deviceClass(s);
-    _ = web.impl_USBDevice.deviceProtocol(s);
-    _ = web.impl_USBDevice.deviceSubclass(s);
-    _ = web.impl_USBDevice.deviceVersionMajor(s);
-    _ = web.impl_USBDevice.deviceVersionMinor(s);
-    _ = web.impl_USBDevice.deviceVersionSubminor(s);
-    _ = web.impl_USBDevice.forget(s);
-    _ = web.impl_USBDevice.isochronousTransferIn(s, 0, null);
-    _ = web.impl_USBDevice.isochronousTransferOut(s, 0, null, null);
-    _ = web.impl_USBDevice.open(s);
-    _ = web.impl_USBDevice.opened(s);
-    _ = web.impl_USBDevice.productId(s);
-    _ = web.impl_USBDevice.releaseInterface(s, 0);
-    _ = web.impl_USBDevice.reset(s);
-    _ = web.impl_USBDevice.selectAlternateInterface(s, 0, 0);
-    _ = web.impl_USBDevice.selectConfiguration(s, 0);
-    _ = web.impl_USBDevice.transferIn(s, 0, 0);
-    _ = web.impl_USBDevice.transferOut(s, 0, null);
-    _ = web.impl_USBDevice.usbVersionMajor(s);
-    _ = web.impl_USBDevice.usbVersionMinor(s);
-    _ = web.impl_USBDevice.usbVersionSubminor(s);
-    _ = web.impl_USBDevice.vendorId(s);
-    _ = web.impl_USBEndpoint.type(s);
-    _ = web.impl_USBEndpoint.direction(s);
-    _ = web.impl_USBEndpoint.endpointNumber(s);
-    _ = web.impl_USBEndpoint.new(js.Value.null, 0, @fromBackingInt(0));
-    _ = web.impl_USBEndpoint.packetSize(s);
-    _ = web.impl_USBInTransferResult.data(s);
-    _ = web.impl_USBInTransferResult.new(@fromBackingInt(0), null);
-    _ = web.impl_USBInTransferResult.status(s);
-    _ = web.impl_USBInterface.alternate(s);
-    _ = web.impl_USBInterface.alternates(s);
-    _ = web.impl_USBInterface.claimed(s);
-    _ = web.impl_USBInterface.interfaceNumber(s);
-    _ = web.impl_USBInterface.new(js.Value.null, 0);
-    _ = web.impl_USBIsochronousInTransferPacket.data(s);
-    _ = web.impl_USBIsochronousInTransferPacket.new(@fromBackingInt(0), null);
-    _ = web.impl_USBIsochronousInTransferPacket.status(s);
-    _ = web.impl_USBIsochronousInTransferResult.data(s);
-    _ = web.impl_USBIsochronousInTransferResult.new(null, null);
-    _ = web.impl_USBIsochronousInTransferResult.packets(s);
-    _ = web.impl_USBIsochronousOutTransferPacket.bytesWritten(s);
-    _ = web.impl_USBIsochronousOutTransferPacket.new(@fromBackingInt(0), null);
-    _ = web.impl_USBIsochronousOutTransferPacket.status(s);
-    _ = web.impl_USBIsochronousOutTransferResult.new(null);
-    _ = web.impl_USBIsochronousOutTransferResult.packets(s);
-    _ = web.impl_USBOutTransferResult.bytesWritten(s);
-    _ = web.impl_USBOutTransferResult.new(@fromBackingInt(0), null);
-    _ = web.impl_USBOutTransferResult.status(s);
-    _ = web.impl_USBPermissionResult.devices(s);
-    _ = web.impl_UserActivation.hasBeenActive(s);
-    _ = web.impl_UserActivation.isActive(s);
-    _ = web.impl_ValidityState.badInput(s);
-    _ = web.impl_ValidityState.customError(s);
-    _ = web.impl_ValidityState.patternMismatch(s);
-    _ = web.impl_ValidityState.rangeOverflow(s);
-    _ = web.impl_ValidityState.rangeUnderflow(s);
-    _ = web.impl_ValidityState.stepMismatch(s);
-    _ = web.impl_ValidityState.tooLong(s);
-    _ = web.impl_ValidityState.tooShort(s);
-    _ = web.impl_ValidityState.typeMismatch(s);
-    _ = web.impl_ValidityState.valid(s);
-    _ = web.impl_ValidityState.valueMissing(s);
-    _ = web.impl_ValueEvent.new("", null);
-    _ = web.impl_ValueEvent.value(s);
-    _ = web.impl_VideoColorSpace.fullRange(s);
-    _ = web.impl_VideoColorSpace.matrix(s);
-    _ = web.impl_VideoColorSpace.new(null);
-    _ = web.impl_VideoColorSpace.primaries(s);
-    _ = web.impl_VideoColorSpace.toJSON(s);
-    _ = web.impl_VideoColorSpace.transfer(s);
-    _ = web.impl_VideoDecoder.decodeQueueSize(s);
-    _ = web.impl_VideoDecoder.flush(s);
-    _ = web.impl_VideoDecoder.isConfigSupported(null);
-    _ = web.impl_VideoDecoder.new(null);
-    _ = web.impl_VideoDecoder.state(s);
-    _ = web.impl_VideoEncoder.encodeQueueSize(s);
-    _ = web.impl_VideoEncoder.flush(s);
-    _ = web.impl_VideoEncoder.isConfigSupported(null);
-    _ = web.impl_VideoEncoder.new(null);
-    _ = web.impl_VideoEncoder.state(s);
-    _ = web.impl_VideoFrame.@"new#1"(null, null);
-    _ = web.impl_VideoFrame.allocationSize(s, null);
-    _ = web.impl_VideoFrame.clone(s);
-    _ = web.impl_VideoFrame.codedHeight(s);
-    _ = web.impl_VideoFrame.codedRect(s);
-    _ = web.impl_VideoFrame.codedWidth(s);
-    _ = web.impl_VideoFrame.colorSpace(s);
-    _ = web.impl_VideoFrame.copyTo(s, null, null);
-    _ = web.impl_VideoFrame.displayHeight(s);
-    _ = web.impl_VideoFrame.displayWidth(s);
-    _ = web.impl_VideoFrame.duration(s);
-    _ = web.impl_VideoFrame.flip(s);
-    _ = web.impl_VideoFrame.format(s);
-    _ = web.impl_VideoFrame.metadata(s);
-    _ = web.impl_VideoFrame.new(js.Value.null, null);
-    _ = web.impl_VideoFrame.rotation(s);
-    _ = web.impl_VideoFrame.timestamp(s);
-    _ = web.impl_VideoFrame.visibleRect(s);
-    _ = web.impl_VideoTrack.selected(s);
-    _ = web.impl_VideoTrack.sourceBuffer(s);
-    _ = web.impl_VideoTrackList.getTrackById(s, "");
-    _ = web.impl_VideoTrackList.length(s);
-    _ = web.impl_VideoTrackList.selectedIndex(s);
-    _ = web.impl_ViewTimeline.endOffset(s);
-    _ = web.impl_ViewTimeline.new(null);
-    _ = web.impl_ViewTimeline.startOffset(s);
-    _ = web.impl_ViewTimeline.subject(s);
-    _ = web.impl_ViewTransition.finished(s);
-    _ = web.impl_ViewTransition.ready(s);
-    _ = web.impl_ViewTransition.transitionRoot(s);
-    _ = web.impl_ViewTransition.types(s);
-    _ = web.impl_ViewTransition.updateCallbackDone(s);
-    _ = web.impl_VisibilityStateEntry.duration(s);
-    _ = web.impl_VisibilityStateEntry.startTime(s);
-    _ = web.impl_VisualViewport.height(s);
-    _ = web.impl_VisualViewport.offsetLeft(s);
-    _ = web.impl_VisualViewport.offsetTop(s);
-    _ = web.impl_VisualViewport.pageLeft(s);
-    _ = web.impl_VisualViewport.pageTop(s);
-    _ = web.impl_VisualViewport.scale(s);
-    _ = web.impl_VisualViewport.width(s);
-    _ = web.impl_WakeLock.request(s, null);
-    _ = web.impl_WakeLockSentinel.type(s);
-    _ = web.impl_WakeLockSentinel.release(s);
-    _ = web.impl_WakeLockSentinel.released(s);
-    _ = web.impl_WaveShaperNode.curve(s);
-    _ = web.impl_WaveShaperNode.new(js.Value.null, null);
-    _ = web.impl_WaveShaperNode.oversample(s);
-    _ = web.impl_WebGL2RenderingContextBase.clientWaitSync(s, js.Value.null, 0, 0);
-    _ = web.impl_WebGL2RenderingContextBase.createQuery(s);
-    _ = web.impl_WebGL2RenderingContextBase.createSampler(s);
-    _ = web.impl_WebGL2RenderingContextBase.createTransformFeedback(s);
-    _ = web.impl_WebGL2RenderingContextBase.createVertexArray(s);
-    _ = web.impl_WebGL2RenderingContextBase.fenceSync(s, 0, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getActiveUniformBlockParameter(s, js.Value.null, 0, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getActiveUniforms(s, js.Value.null, null, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getFragDataLocation(s, js.Value.null, "");
-    _ = web.impl_WebGL2RenderingContextBase.getIndexedParameter(s, 0, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getInternalformatParameter(s, 0, 0, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getQuery(s, 0, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getQueryParameter(s, js.Value.null, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getSamplerParameter(s, js.Value.null, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getSyncParameter(s, js.Value.null, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getTransformFeedbackVarying(s, js.Value.null, 0);
-    _ = web.impl_WebGL2RenderingContextBase.getUniformBlockIndex(s, js.Value.null, "");
-    _ = web.impl_WebGL2RenderingContextBase.getUniformIndices(s, js.Value.null, null);
-    _ = web.impl_WebGL2RenderingContextBase.isQuery(s, null);
-    _ = web.impl_WebGL2RenderingContextBase.isSampler(s, null);
-    _ = web.impl_WebGL2RenderingContextBase.isSync(s, null);
-    _ = web.impl_WebGL2RenderingContextBase.isTransformFeedback(s, null);
-    _ = web.impl_WebGL2RenderingContextBase.isVertexArray(s, null);
-    _ = web.impl_WebGLActiveInfo.type(s);
-    _ = web.impl_WebGLActiveInfo.size(s);
-    _ = web.impl_WebGLContextEvent.new("", null);
-    _ = web.impl_WebGLRenderingContextBase.canvas(s);
-    _ = web.impl_WebGLRenderingContextBase.checkFramebufferStatus(s, 0);
-    _ = web.impl_WebGLRenderingContextBase.createBuffer(s);
-    _ = web.impl_WebGLRenderingContextBase.createFramebuffer(s);
-    _ = web.impl_WebGLRenderingContextBase.createProgram(s);
-    _ = web.impl_WebGLRenderingContextBase.createRenderbuffer(s);
-    _ = web.impl_WebGLRenderingContextBase.createShader(s, 0);
-    _ = web.impl_WebGLRenderingContextBase.createTexture(s);
-    _ = web.impl_WebGLRenderingContextBase.drawingBufferColorSpace(s);
-    _ = web.impl_WebGLRenderingContextBase.drawingBufferFormat(s);
-    _ = web.impl_WebGLRenderingContextBase.drawingBufferHeight(s);
-    _ = web.impl_WebGLRenderingContextBase.drawingBufferWidth(s);
-    _ = web.impl_WebGLRenderingContextBase.getActiveAttrib(s, js.Value.null, 0);
-    _ = web.impl_WebGLRenderingContextBase.getActiveUniform(s, js.Value.null, 0);
-    _ = web.impl_WebGLRenderingContextBase.getAttachedShaders(s, js.Value.null);
-    _ = web.impl_WebGLRenderingContextBase.getAttribLocation(s, js.Value.null, "");
-    _ = web.impl_WebGLRenderingContextBase.getBufferParameter(s, 0, 0);
-    _ = web.impl_WebGLRenderingContextBase.getContextAttributes(s);
-    _ = web.impl_WebGLRenderingContextBase.getError(s);
-    _ = web.impl_WebGLRenderingContextBase.getExtension(s, "");
-    _ = web.impl_WebGLRenderingContextBase.getFramebufferAttachmentParameter(s, 0, 0, 0);
-    _ = web.impl_WebGLRenderingContextBase.getParameter(s, 0);
-    _ = web.impl_WebGLRenderingContextBase.getProgramParameter(s, js.Value.null, 0);
-    _ = web.impl_WebGLRenderingContextBase.getRenderbufferParameter(s, 0, 0);
-    _ = web.impl_WebGLRenderingContextBase.getShaderParameter(s, js.Value.null, 0);
-    _ = web.impl_WebGLRenderingContextBase.getShaderPrecisionFormat(s, 0, 0);
-    _ = web.impl_WebGLRenderingContextBase.getSupportedExtensions(s);
-    _ = web.impl_WebGLRenderingContextBase.getTexParameter(s, 0, 0);
-    _ = web.impl_WebGLRenderingContextBase.getUniform(s, js.Value.null, js.Value.null);
-    _ = web.impl_WebGLRenderingContextBase.getUniformLocation(s, js.Value.null, "");
-    _ = web.impl_WebGLRenderingContextBase.getVertexAttrib(s, 0, 0);
-    _ = web.impl_WebGLRenderingContextBase.getVertexAttribOffset(s, 0, 0);
-    _ = web.impl_WebGLRenderingContextBase.isBuffer(s, null);
-    _ = web.impl_WebGLRenderingContextBase.isContextLost(s);
-    _ = web.impl_WebGLRenderingContextBase.isEnabled(s, 0);
-    _ = web.impl_WebGLRenderingContextBase.isFramebuffer(s, null);
-    _ = web.impl_WebGLRenderingContextBase.isProgram(s, null);
-    _ = web.impl_WebGLRenderingContextBase.isRenderbuffer(s, null);
-    _ = web.impl_WebGLRenderingContextBase.isShader(s, null);
-    _ = web.impl_WebGLRenderingContextBase.isTexture(s, null);
-    _ = web.impl_WebGLRenderingContextBase.makeXRCompatible(s);
-    _ = web.impl_WebGLRenderingContextBase.unpackColorSpace(s);
-    _ = web.impl_WebGLShaderPrecisionFormat.precision(s);
-    _ = web.impl_WebGLShaderPrecisionFormat.rangeMax(s);
-    _ = web.impl_WebGLShaderPrecisionFormat.rangeMin(s);
-    _ = web.impl_WebSocket.binaryType(s);
-    _ = web.impl_WebSocket.bufferedAmount(s);
-    _ = web.impl_WebSocket.new("", null);
-    _ = web.impl_WebSocket.readyState(s);
-    _ = web.impl_WheelEvent.deltaMode(s);
-    _ = web.impl_WheelEvent.deltaX(s);
-    _ = web.impl_WheelEvent.deltaY(s);
-    _ = web.impl_WheelEvent.deltaZ(s);
-    _ = web.impl_WheelEvent.momentum(s);
-    _ = web.impl_WheelEvent.new("", null);
-    _ = web.impl_Window.@"scroll#1"(s, 0, 0);
-    _ = web.impl_Window.@"scrollBy#1"(s, 0, 0);
-    _ = web.impl_Window.@"scrollTo#1"(s, 0, 0);
-    _ = web.impl_Window.clientInformation(s);
-    _ = web.impl_Window.closed(s);
-    _ = web.impl_Window.confirm(s, null);
-    _ = web.impl_Window.customElements(s);
-    _ = web.impl_Window.devicePixelRatio(s);
-    _ = web.impl_Window.document(s);
-    _ = web.impl_Window.event(s);
-    _ = web.impl_Window.external(s);
-    _ = web.impl_Window.fetchLater(s, null, null);
-    _ = web.impl_Window.frameElement(s);
-    _ = web.impl_Window.frames(s);
-    _ = web.impl_Window.getComputedStyle(s, js.Value.null, null);
-    _ = web.impl_Window.getSelection(s);
-    _ = web.impl_Window.history(s);
-    _ = web.impl_Window.innerHeight(s);
-    _ = web.impl_Window.innerWidth(s);
-    _ = web.impl_Window.length(s);
-    _ = web.impl_Window.location(s);
-    _ = web.impl_Window.locationbar(s);
-    _ = web.impl_Window.matchMedia(s, "");
-    _ = web.impl_Window.menubar(s);
-    _ = web.impl_Window.navigation(s);
-    _ = web.impl_Window.navigator(s);
-    _ = web.impl_Window.open(s, null, null, null);
-    _ = web.impl_Window.opener(s);
-    _ = web.impl_Window.originAgentCluster(s);
-    _ = web.impl_Window.outerHeight(s);
-    _ = web.impl_Window.outerWidth(s);
-    _ = web.impl_Window.pageXOffset(s);
-    _ = web.impl_Window.pageYOffset(s);
-    _ = web.impl_Window.parent(s);
-    _ = web.impl_Window.personalbar(s);
-    _ = web.impl_Window.requestIdleCallback(s, js.Callback{ .id = 0 }, null);
-    _ = web.impl_Window.screen(s);
-    _ = web.impl_Window.screenLeft(s);
-    _ = web.impl_Window.screenTop(s);
-    _ = web.impl_Window.screenX(s);
-    _ = web.impl_Window.screenY(s);
-    _ = web.impl_Window.scroll(s, null);
-    _ = web.impl_Window.scrollBy(s, null);
-    _ = web.impl_Window.scrollTo(s, null);
-    _ = web.impl_Window.scrollX(s);
-    _ = web.impl_Window.scrollY(s);
-    _ = web.impl_Window.scrollbars(s);
-    _ = web.impl_Window.self(s);
-    _ = web.impl_Window.showDirectoryPicker(s, null);
-    _ = web.impl_Window.showOpenFilePicker(s, null);
-    _ = web.impl_Window.showSaveFilePicker(s, null);
-    _ = web.impl_Window.speechSynthesis(s);
-    _ = web.impl_Window.statusbar(s);
-    _ = web.impl_Window.toolbar(s);
-    _ = web.impl_Window.top(s);
-    _ = web.impl_Window.visualViewport(s);
-    _ = web.impl_Window.window(s);
-    _ = web.impl_WindowLocalStorage.localStorage(s);
-    _ = web.impl_WindowOrWorkerGlobalScope.@"createImageBitmap#1"(s, js.Value.null, 0, 0, 0, 0, null);
-    _ = web.impl_WindowOrWorkerGlobalScope.caches(s);
-    _ = web.impl_WindowOrWorkerGlobalScope.createImageBitmap(s, js.Value.null, null);
-    _ = web.impl_WindowOrWorkerGlobalScope.crossOriginIsolated(s);
-    _ = web.impl_WindowOrWorkerGlobalScope.crypto(s);
-    _ = web.impl_WindowOrWorkerGlobalScope.fetch(s, null, null);
-    _ = web.impl_WindowOrWorkerGlobalScope.indexedDB(s);
-    _ = web.impl_WindowOrWorkerGlobalScope.isSecureContext(s);
-    _ = web.impl_WindowOrWorkerGlobalScope.performance(s);
-    _ = web.impl_WindowOrWorkerGlobalScope.scheduler(s);
-    _ = web.impl_WindowOrWorkerGlobalScope.setInterval(s, null, null, .{});
-    _ = web.impl_WindowOrWorkerGlobalScope.setTimeout(s, null, null, .{});
-    _ = web.impl_WindowOrWorkerGlobalScope.structuredClone(s, null, null);
-    _ = web.impl_WindowOrWorkerGlobalScope.trustedTypes(s);
-    _ = web.impl_WindowSessionStorage.sessionStorage(s);
-    _ = web.impl_Worker.new(null, null);
-    _ = web.impl_Worklet.addModule(s, "", null);
-    _ = web.impl_WritableStream.abort(s, null);
-    _ = web.impl_WritableStream.close(s);
-    _ = web.impl_WritableStream.getWriter(s);
-    _ = web.impl_WritableStream.locked(s);
-    _ = web.impl_WritableStream.new(null, null);
-    _ = web.impl_WritableStreamDefaultController.signal(s);
-    _ = web.impl_WritableStreamDefaultWriter.abort(s, null);
-    _ = web.impl_WritableStreamDefaultWriter.close(s);
-    _ = web.impl_WritableStreamDefaultWriter.closed(s);
-    _ = web.impl_WritableStreamDefaultWriter.desiredSize(s);
-    _ = web.impl_WritableStreamDefaultWriter.new(js.Value.null);
-    _ = web.impl_WritableStreamDefaultWriter.ready(s);
-    _ = web.impl_WritableStreamDefaultWriter.write(s, null);
-    _ = web.impl_XMLHttpRequest.new();
-    _ = web.impl_XMLHttpRequest.readyState(s);
-    _ = web.impl_XMLHttpRequest.response(s);
-    _ = web.impl_XMLHttpRequest.responseType(s);
-    _ = web.impl_XMLHttpRequest.responseXML(s);
-    _ = web.impl_XMLHttpRequest.status(s);
-    _ = web.impl_XMLHttpRequest.timeout(s);
-    _ = web.impl_XMLHttpRequest.upload(s);
-    _ = web.impl_XMLHttpRequest.withCredentials(s);
-    _ = web.impl_XMLSerializer.new();
-    _ = web.impl_XPathEvaluator.new();
-    _ = web.impl_XPathEvaluatorBase.createExpression(s, "", null);
-    _ = web.impl_XPathEvaluatorBase.createNSResolver(s, js.Value.null);
-    _ = web.impl_XPathEvaluatorBase.evaluate(s, "", js.Value.null, null, null, null);
-    _ = web.impl_XPathExpression.evaluate(s, js.Value.null, null, null);
-    _ = web.impl_XPathResult.booleanValue(s);
-    _ = web.impl_XPathResult.invalidIteratorState(s);
-    _ = web.impl_XPathResult.iterateNext(s);
-    _ = web.impl_XPathResult.numberValue(s);
-    _ = web.impl_XPathResult.resultType(s);
-    _ = web.impl_XPathResult.singleNodeValue(s);
-    _ = web.impl_XPathResult.snapshotItem(s, 0);
-    _ = web.impl_XPathResult.snapshotLength(s);
-    _ = web.impl_XRBoundedReferenceSpace.boundsGeometry(s);
-    _ = web.impl_XRFrame.getPose(s, js.Value.null, js.Value.null);
-    _ = web.impl_XRFrame.getViewerPose(s, js.Value.null);
-    _ = web.impl_XRFrame.predictedDisplayTime(s);
-    _ = web.impl_XRFrame.session(s);
-    _ = web.impl_XRInputSource.gripSpace(s);
-    _ = web.impl_XRInputSource.handedness(s);
-    _ = web.impl_XRInputSource.profiles(s);
-    _ = web.impl_XRInputSource.skipRendering(s);
-    _ = web.impl_XRInputSource.targetRayMode(s);
-    _ = web.impl_XRInputSource.targetRaySpace(s);
-    _ = web.impl_XRInputSourceArray.length(s);
-    _ = web.impl_XRInputSourceEvent.frame(s);
-    _ = web.impl_XRInputSourceEvent.inputSource(s);
-    _ = web.impl_XRInputSourceEvent.new("", null);
-    _ = web.impl_XRInputSourcesChangeEvent.added(s);
-    _ = web.impl_XRInputSourcesChangeEvent.new("", null);
-    _ = web.impl_XRInputSourcesChangeEvent.removed(s);
-    _ = web.impl_XRInputSourcesChangeEvent.session(s);
-    _ = web.impl_XRPermissionStatus.granted(s);
-    _ = web.impl_XRPose.angularVelocity(s);
-    _ = web.impl_XRPose.emulatedPosition(s);
-    _ = web.impl_XRPose.linearVelocity(s);
-    _ = web.impl_XRPose.transform(s);
-    _ = web.impl_XRReferenceSpace.getOffsetReferenceSpace(s, js.Value.null);
-    _ = web.impl_XRReferenceSpaceEvent.new("", null);
-    _ = web.impl_XRReferenceSpaceEvent.referenceSpace(s);
-    _ = web.impl_XRReferenceSpaceEvent.transform(s);
-    _ = web.impl_XRRenderState.baseLayer(s);
-    _ = web.impl_XRRenderState.depthFar(s);
-    _ = web.impl_XRRenderState.depthNear(s);
-    _ = web.impl_XRRenderState.inlineVerticalFieldOfView(s);
-    _ = web.impl_XRRenderState.passthroughFullyObscured(s);
-    _ = web.impl_XRRigidTransform.inverse(s);
-    _ = web.impl_XRRigidTransform.matrix(s);
-    _ = web.impl_XRRigidTransform.new(null, null);
-    _ = web.impl_XRRigidTransform.orientation(s);
-    _ = web.impl_XRRigidTransform.position(s);
-    _ = web.impl_XRSession.enabledFeatures(s);
-    _ = web.impl_XRSession.end(s);
-    _ = web.impl_XRSession.frameRate(s);
-    _ = web.impl_XRSession.inputSources(s);
-    _ = web.impl_XRSession.isSystemKeyboardSupported(s);
-    _ = web.impl_XRSession.renderState(s);
-    _ = web.impl_XRSession.requestAnimationFrame(s, js.Callback{ .id = 0 });
-    _ = web.impl_XRSession.requestReferenceSpace(s, @fromBackingInt(0));
-    _ = web.impl_XRSession.supportedFrameRates(s);
-    _ = web.impl_XRSession.trackedSources(s);
-    _ = web.impl_XRSession.updateTargetFrameRate(s, 0);
-    _ = web.impl_XRSession.visibilityState(s);
-    _ = web.impl_XRSessionEvent.new("", null);
-    _ = web.impl_XRSessionEvent.session(s);
-    _ = web.impl_XRSystem.isSessionSupported(s, @fromBackingInt(0));
-    _ = web.impl_XRSystem.requestSession(s, @fromBackingInt(0), null);
-    _ = web.impl_XRView.eye(s);
-    _ = web.impl_XRView.index(s);
-    _ = web.impl_XRView.recommendedViewportScale(s);
-    _ = web.impl_XRViewGeometry.projectionMatrix(s);
-    _ = web.impl_XRViewGeometry.transform(s);
-    _ = web.impl_XRViewerPose.views(s);
-    _ = web.impl_XRViewport.height(s);
-    _ = web.impl_XRViewport.width(s);
-    _ = web.impl_XRViewport.x(s);
-    _ = web.impl_XRViewport.y(s);
-    _ = web.impl_XRVisibilityMaskChangeEvent.eye(s);
-    _ = web.impl_XRVisibilityMaskChangeEvent.index(s);
-    _ = web.impl_XRVisibilityMaskChangeEvent.indices(s);
-    _ = web.impl_XRVisibilityMaskChangeEvent.new("", null);
-    _ = web.impl_XRVisibilityMaskChangeEvent.session(s);
-    _ = web.impl_XRVisibilityMaskChangeEvent.vertices(s);
-    _ = web.impl_XRWebGLLayer.antialias(s);
-    _ = web.impl_XRWebGLLayer.fixedFoveation(s);
-    _ = web.impl_XRWebGLLayer.framebuffer(s);
-    _ = web.impl_XRWebGLLayer.framebufferHeight(s);
-    _ = web.impl_XRWebGLLayer.framebufferWidth(s);
-    _ = web.impl_XRWebGLLayer.getNativeFramebufferScaleFactor(js.Value.null);
-    _ = web.impl_XRWebGLLayer.getViewport(s, js.Value.null);
-    _ = web.impl_XRWebGLLayer.ignoreDepthValues(s);
-    _ = web.impl_XRWebGLLayer.new(js.Value.null, js.Value.null, null);
-    _ = web.impl_XSLTProcessor.getParameter(s, "", "");
-    _ = web.impl_XSLTProcessor.new();
-    _ = web.impl_XSLTProcessor.transformToDocument(s, js.Value.null);
-    _ = web.impl_XSLTProcessor.transformToFragment(s, js.Value.null, js.Value.null);
-    if (web.impl_Animation.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Attr.localName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Attr.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Attr.namespaceURI(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Attr.prefix(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Attr.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_AudioTrack.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_AudioTrack.kind(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_AudioTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_AudioTrack.language(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BeforeUnloadEvent.returnValue(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Blob.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BluetoothAdvertisingEvent.name(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_BluetoothDevice.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BluetoothDevice.name(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_BluetoothRemoteGATTCharacteristic.uuid(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BluetoothRemoteGATTDescriptor.uuid(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BluetoothRemoteGATTService.uuid(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BluetoothUUID.canonicalUUID(gpa, 0)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BluetoothUUID.getCharacteristic(gpa, null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BluetoothUUID.getDescriptor(gpa, null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BluetoothUUID.getService(gpa, null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_BroadcastChannel.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSS.escape(gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSCustomMediaRule.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSImportRule.href(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSImportRule.layerName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_CSSImportRule.supportsText(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_CSSKeywordValue.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSMarginRule.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSNamespaceRule.namespaceURI(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSNamespaceRule.prefix(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.@"margin-bottom"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.@"margin-left"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.@"margin-right"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.@"margin-top"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.@"page-orientation"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.bleed(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.margin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.marginBottom(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.marginLeft(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.marginRight(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.marginTop(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.marks(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.pageOrientation(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageDescriptors.size(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSPageRule.selectorText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSRule.cssText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSStyleDeclaration.cssText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSStyleDeclaration.getPropertyPriority(s, gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSStyleDeclaration.getPropertyValue(s, gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSStyleDeclaration.item(s, gpa, 0)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSStyleDeclaration.removeProperty(s, gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSStyleProperties.cssFloat(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSStyleRule.selectorText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSUnitValue.unit(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSVariableReferenceValue.variable(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CSSViewTransitionRule.navigation(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CanvasCompositing.globalCompositeOperation(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CanvasFilters.filter(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CanvasShadowStyles.shadowColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CanvasTextDrawingStyles.font(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CanvasTextDrawingStyles.lang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CanvasTextDrawingStyles.letterSpacing(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CanvasTextDrawingStyles.wordSpacing(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ChapterInformation.title(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CharacterData.data(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CharacterData.substringData(s, gpa, 0, 0)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CloseEvent.reason(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CommandEvent.command(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CompositionEvent.data(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Credential.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Credential.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CredentialUserData.iconURL(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CredentialUserData.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Crypto.randomUUID(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_CustomElementRegistry.getName(s, gpa, js.Callback{ .id = 0 })) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_DOMException.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DOMException.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DOMStringList.item(s, gpa, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_DOMTokenList.item(s, gpa, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_DOMTokenList.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DataTransfer.dropEffect(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DataTransfer.effectAllowed(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DataTransfer.getData(s, gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_DataTransferItem.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DataTransferItem.kind(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.URL(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.alinkColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.characterSet(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.charset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.compatMode(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.contentType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.cookie(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.designMode(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.dir(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.documentURI(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.domain(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.fgColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.inputEncoding(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.lastModified(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.linkColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.queryCommandValue(s, gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.referrer(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.title(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Document.vlinkColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DocumentType.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DocumentType.publicId(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_DocumentType.systemId(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Element.className(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Element.getAttribute(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Element.getAttributeNS(s, gpa, null, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Element.getHTML(s, gpa, null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Element.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Element.localName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Element.namespaceURI(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Element.prefix(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Element.slot(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Element.tagName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ElementContentEditable.contentEditable(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ElementContentEditable.enterKeyHint(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ElementContentEditable.inputMode(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ElementInternals.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ErrorEvent.filename(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ErrorEvent.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Event.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_EventSource.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FederatedCredential.protocol(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_FederatedCredential.provider(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_File.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_File.webkitRelativePath(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FileSystem.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FileSystemEntry.fullPath(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FileSystemEntry.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FileSystemHandle.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.ascentOverride(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.descentOverride(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.display(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.family(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.featureSettings(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.lineGapOverride(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.stretch(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.style(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.unicodeRange(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.variationSettings(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFace.weight(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFaceVariationAxis.axisTag(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_FontFaceVariationAxis.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GPUAdapterInfo.architecture(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GPUAdapterInfo.description(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GPUAdapterInfo.device(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GPUAdapterInfo.vendor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GPUCompilationMessage.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GPUDeviceLostInfo.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GPUError.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GPUObjectBase.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Gamepad.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_GeolocationPositionError.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HIDDevice.productName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.charset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.coords(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.download(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.ping(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.rel(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.rev(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.shape(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAnchorElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAreaElement.alt(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAreaElement.coords(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAreaElement.download(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAreaElement.ping(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAreaElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAreaElement.rel(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLAreaElement.shape(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBRElement.clear(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBaseElement.href(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBaseElement.target(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBodyElement.aLink(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBodyElement.background(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBodyElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBodyElement.link(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBodyElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLBodyElement.vLink(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.command(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.formAction(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.formEnctype(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.formMethod(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.formTarget(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLButtonElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLCanvasElement.toDataURL(s, gpa, null, null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLDataElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLDetailsElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLDialogElement.closedBy(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLDialogElement.returnValue(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLDivElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.accessKey(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.accessKeyLabel(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.autocapitalize(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.dir(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.innerText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.lang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.outerText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.popover(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_HTMLElement.title(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLElement.writingSuggestions(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLEmbedElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLEmbedElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLEmbedElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLEmbedElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLEmbedElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLEmbedElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFieldSetElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFieldSetElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFieldSetElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFontElement.color(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFontElement.face(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFontElement.size(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.acceptCharset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.action(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.encoding(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.enctype(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.method(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.rel(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFormElement.target(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameElement.frameBorder(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameElement.longDesc(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameElement.marginHeight(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameElement.marginWidth(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameElement.scrolling(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameSetElement.cols(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLFrameSetElement.rows(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLHRElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLHRElement.color(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLHRElement.size(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLHRElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLHeadingElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLHtmlElement.version(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLHyperlinkElementUtils.href(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLHyperlinkElementUtils.target(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.allow(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.frameBorder(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.loading(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.longDesc(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.marginHeight(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.marginWidth(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.scrolling(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLIFrameElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.alt(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.border(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_HTMLImageElement.currentSrc(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.decoding(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.fetchPriority(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.loading(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.longDesc(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.lowsrc(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.sizes(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.srcset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLImageElement.useMap(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.accept(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.alt(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.capture(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.colorSpace(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.defaultValue(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.dirName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.formAction(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.formEnctype(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.formMethod(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.formTarget(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.max(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.min(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.pattern(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.placeholder(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.selectionDirection(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_HTMLInputElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.step(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.useMap(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLInputElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLIElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLabelElement.htmlFor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLegendElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.as(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.charset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_HTMLLinkElement.fetchPriority(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.href(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.hreflang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.imageSizes(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.imageSrcset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.integrity(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.rel(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.rev(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLLinkElement.target(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMapElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMarqueeElement.behavior(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMarqueeElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMarqueeElement.direction(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMarqueeElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMarqueeElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMediaElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_HTMLMediaElement.currentSrc(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMediaElement.loading(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMediaElement.preload(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMediaElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMetaElement.content(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMetaElement.httpEquiv(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMetaElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMetaElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLMetaElement.scheme(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLModElement.cite(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLModElement.dateTime(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOListElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.archive(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.border(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.code(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.codeBase(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.codeType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.data(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.standby(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.useMap(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLObjectElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOptGroupElement.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOptionElement.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOptionElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOptionElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOrSVGOrMathMLElement.nonce(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOutputElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOutputElement.defaultValue(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOutputElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOutputElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLOutputElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLParagraphElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLParamElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLParamElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLParamElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLParamElement.valueType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLQuoteElement.cite(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.charset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_HTMLScriptElement.event(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.fetchPriority(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.htmlFor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.integrity(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLScriptElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSelectElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSelectElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSelectElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSelectElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSelectElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSlotElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSourceElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSourceElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSourceElement.sizes(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSourceElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLSourceElement.srcset(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLStyleElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLStyleElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCaptionElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.abbr(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.axis(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.ch(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.chOff(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.headers(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.scope(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.vAlign(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableCellElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableColElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableColElement.ch(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableColElement.chOff(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableColElement.vAlign(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableColElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.border(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.cellPadding(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.cellSpacing(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.frame(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.rules(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.summary(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableRowElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableRowElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableRowElement.ch(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableRowElement.chOff(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableRowElement.vAlign(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableSectionElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableSectionElement.ch(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableSectionElement.chOff(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTableSectionElement.vAlign(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTemplateElement.shadowRootCustomElementRegistry(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTemplateElement.shadowRootMode(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTemplateElement.shadowRootSlotAssignment(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.defaultValue(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.dirName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.placeholder(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.selectionDirection(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTextAreaElement.wrap(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTimeElement.dateTime(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTitleElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTrackElement.kind(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTrackElement.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTrackElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLTrackElement.srclang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLUListElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HTMLVideoElement.poster(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HashChangeEvent.newURL(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HashChangeEvent.oldURL(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Headers.get(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_HyperlinkElementUtils.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.hash(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.host(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.hostname(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.hreflang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.origin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.password(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.pathname(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.port(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.search(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_HyperlinkElementUtils.username(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_IDBDatabase.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_IDBIndex.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_IDBObjectStore.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ImageDecoder.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_InputEvent.data(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_InputEvent.inputType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_IntersectionObserver.rootMargin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_IntersectionObserver.scrollMargin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_KeyboardEvent.code(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_KeyboardEvent.key(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_KeyframeEffect.pseudoElement(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_LargestContentfulPaint.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_LargestContentfulPaint.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.hash(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.host(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.hostname(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.href(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.origin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.pathname(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.port(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Location.search(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Lock.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaDeviceInfo.deviceId(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaDeviceInfo.groupId(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaDeviceInfo.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaError.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaList.item(s, gpa, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_MediaList.mediaText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaMetadata.album(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaMetadata.artist(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaMetadata.title(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaQueryList.media(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaQueryListEvent.media(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaRecorder.mimeType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaStream.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaStreamTrack.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaStreamTrack.kind(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MediaStreamTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MessageEvent.lastEventId(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MessageEvent.origin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MimeType.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MimeType.description(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MimeType.suffixes(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MutationRecord.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_MutationRecord.attributeName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_MutationRecord.attributeNamespace(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_MutationRecord.oldValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_NavigateEvent.downloadRequest(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_NavigationDestination.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigationDestination.key(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigationDestination.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigationHistoryEntry.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigationHistoryEntry.key(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigationHistoryEntry.url(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_NavigatorID.appCodeName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.appName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.appVersion(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.oscpu(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.platform(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.product(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.productSub(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.userAgent(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.vendor(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorID.vendorSub(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NavigatorLanguage.language(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Node.baseURI(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Node.lookupNamespaceURI(s, gpa, null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Node.lookupPrefix(s, gpa, null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Node.nodeName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Node.nodeValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Node.textContent(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_NotRestoredReasonDetails.reason(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_NotRestoredReasons.id(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_NotRestoredReasons.name(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_NotRestoredReasons.src(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_NotRestoredReasons.url(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Notification.badge(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Notification.body(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Notification.icon(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Notification.image(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Notification.lang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Notification.navigate(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Notification.tag(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Notification.title(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_OverconstrainedError.constraint(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PasswordCredential.password(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PaymentMethodChangeEvent.methodName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PaymentRequest.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PaymentRequest.shippingOption(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_PaymentResponse.methodName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PaymentResponse.payerEmail(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_PaymentResponse.payerName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_PaymentResponse.payerPhone(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_PaymentResponse.requestId(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PaymentResponse.shippingOption(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_PerformanceEntry.entryType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceEntry.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceEventTiming.targetSelector(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceLongTaskTiming.entryType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceLongTaskTiming.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceResourceTiming.contentEncoding(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceResourceTiming.contentType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceResourceTiming.deliveryType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceResourceTiming.initiatorType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceResourceTiming.nextHopProtocol(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceResourceTiming.workerFinalRouterSource(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PerformanceResourceTiming.workerMatchedRouterSource(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PermissionStatus.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Plugin.description(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Plugin.filename(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Plugin.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PointerEvent.pointerType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PopoverTargetAttributes.popoverTargetAction(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PreferenceObject.override(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_PreferenceObject.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ProcessingInstruction.target(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_PublicKeyCredential.authenticatorAttachment(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_PushSubscription.endpoint(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RTCDTMFSender.toneBuffer(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RTCDTMFToneChangeEvent.tone(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RTCDataChannel.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RTCDataChannel.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RTCIceCandidate.address(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCIceCandidate.candidate(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RTCIceCandidate.foundation(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCIceCandidate.relatedAddress(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCIceCandidate.sdpMid(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCIceCandidate.url(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCIceCandidate.usernameFragment(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCPeerConnectionIceErrorEvent.address(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCPeerConnectionIceErrorEvent.errorText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RTCPeerConnectionIceErrorEvent.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RTCPeerConnectionIceEvent.url(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCRtpTransceiver.mid(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_RTCSessionDescription.sdp(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_RadioNodeList.value(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Request.integrity(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Request.method(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Request.referrer(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Request.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Response.statusText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Response.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Selection.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Selection.direction(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ServiceWorker.scriptURL(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ServiceWorkerRegistration.scope(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ShadowRoot.getHTML(s, gpa, null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechGrammar.src(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechRecognition.lang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechRecognitionAlternative.transcript(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechRecognitionErrorEvent.message(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechRecognitionPhrase.phrase(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechSynthesisEvent.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechSynthesisUtterance.lang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechSynthesisUtterance.text(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechSynthesisVoice.lang(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechSynthesisVoice.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_SpeechSynthesisVoice.voiceURI(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Storage.getItem(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Storage.key(s, gpa, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_StorageEvent.key(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_StorageEvent.newValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_StorageEvent.oldValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_StorageEvent.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_StyleSheet.type(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_StyleSheet.href(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_StyleSheet.title(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_TaskAttributionTiming.containerId(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TaskAttributionTiming.containerName(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TaskAttributionTiming.containerSrc(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TaskAttributionTiming.containerType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TaskAttributionTiming.entryType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TaskAttributionTiming.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Text.wholeText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextDecoder.decode(s, gpa, null, null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextDecoderCommon.encoding(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextEncoderCommon.encoding(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextEvent.data(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextTrack.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextTrack.inBandMetadataTrackDispatchType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextTrack.language(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TextTrackCue.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ToggleEvent.newState(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_ToggleEvent.oldState(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TrustedHTML.toJSON(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TrustedScript.toJSON(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TrustedScriptURL.toJSON(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TrustedTypePolicy.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_TrustedTypePolicyFactory.getAttributeType(s, gpa, "", "", null, null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_TrustedTypePolicyFactory.getPropertyType(s, gpa, "", "", null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_URL.createObjectURL(gpa, js.Value.null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.hash(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.host(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.hostname(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.href(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.origin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.password(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.pathname(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.port(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.search(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.toJSON(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URL.username(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_URLSearchParams.get(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_USBAlternateInterface.interfaceName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_USBConfiguration.configurationName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_USBDevice.manufacturerName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_USBDevice.productName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_USBDevice.serialNumber(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_VideoTrack.id(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_VideoTrack.kind(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_VideoTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_VideoTrack.language(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_VisibilityStateEntry.entryType(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_VisibilityStateEntry.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_WebGL2RenderingContextBase.getActiveUniformBlockName(s, gpa, js.Value.null, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_WebGLActiveInfo.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_WebGLContextEvent.statusMessage(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_WebGLObject.label(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_WebGLRenderingContextBase.getProgramInfoLog(s, gpa, js.Value.null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_WebGLRenderingContextBase.getShaderInfoLog(s, gpa, js.Value.null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_WebGLRenderingContextBase.getShaderSource(s, gpa, js.Value.null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_WebSocket.extensions(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_WebSocket.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_WebSocket.url(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Window.name(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_Window.prompt(s, gpa, null, null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_Window.status(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_WindowOrWorkerGlobalScope.atob(s, gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_WindowOrWorkerGlobalScope.btoa(s, gpa, "")) |v| gpa.free(v) else |_| {}
-    if (web.impl_WindowOrWorkerGlobalScope.origin(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_XMLHttpRequest.getAllResponseHeaders(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_XMLHttpRequest.getResponseHeader(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
-    if (web.impl_XMLHttpRequest.responseText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_XMLHttpRequest.responseURL(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_XMLHttpRequest.statusText(s, gpa)) |v| gpa.free(v) else |_| {}
-    if (web.impl_XMLSerializer.serializeToString(s, gpa, js.Value.null)) |v| gpa.free(v) else |_| {}
-    if (web.impl_XPathResult.stringValue(s, gpa)) |v| gpa.free(v) else |_| {}
-    web.impl_AbortController.abort(s, null);
-    web.impl_AbortSignal.throwIfAborted(s);
-    web.impl_AnalyserNode.@"fftSize="(s, 0);
-    web.impl_AnalyserNode.@"maxDecibels="(s, 0);
-    web.impl_AnalyserNode.@"minDecibels="(s, 0);
-    web.impl_AnalyserNode.@"smoothingTimeConstant="(s, 0);
-    web.impl_AnalyserNode.getByteFrequencyData(s, null);
-    web.impl_AnalyserNode.getByteTimeDomainData(s, null);
-    web.impl_AnalyserNode.getFloatFrequencyData(s, null);
-    web.impl_AnalyserNode.getFloatTimeDomainData(s, null);
-    web.impl_Animation.@"currentTime="(s, null);
-    web.impl_Animation.@"effect="(s, null);
-    web.impl_Animation.@"id="(s, "");
-    web.impl_Animation.@"playbackRate="(s, 0);
-    web.impl_Animation.@"startTime="(s, null);
-    web.impl_Animation.@"timeline="(s, null);
-    web.impl_Animation.@"trigger="(s, null);
-    web.impl_Animation.cancel(s);
-    web.impl_Animation.commitStyles(s);
-    web.impl_Animation.finish(s);
-    web.impl_Animation.pause(s);
-    web.impl_Animation.persist(s);
-    web.impl_Animation.play(s);
-    web.impl_Animation.reverse(s);
-    web.impl_Animation.updatePlaybackRate(s, 0);
-    web.impl_AnimationEffect.after(s, .{});
-    web.impl_AnimationEffect.before(s, .{});
-    web.impl_AnimationEffect.remove(s);
-    web.impl_AnimationEffect.replace(s, .{});
-    web.impl_AnimationEffect.updateTiming(s, null);
-    web.impl_AnimationFrameProvider.cancelAnimationFrame(s, 0);
-    web.impl_AnimationTrigger.@"behavior="(s, @fromBackingInt(0));
-    web.impl_AnimationTrigger.@"exitRangeEnd="(s, null);
-    web.impl_AnimationTrigger.@"exitRangeStart="(s, null);
-    web.impl_AnimationTrigger.@"rangeEnd="(s, null);
-    web.impl_AnimationTrigger.@"rangeStart="(s, null);
-    web.impl_AnimationTrigger.@"timeline="(s, js.Value.null);
-    web.impl_Attr.@"value="(s, "");
-    web.impl_AudioBuffer.copyFromChannel(s, null, 0, null);
-    web.impl_AudioBuffer.copyToChannel(s, null, 0, null);
-    web.impl_AudioBufferSourceNode.@"buffer="(s, null);
-    web.impl_AudioBufferSourceNode.@"loop="(s, false);
-    web.impl_AudioBufferSourceNode.@"loopEnd="(s, 0);
-    web.impl_AudioBufferSourceNode.@"loopStart="(s, 0);
-    web.impl_AudioBufferSourceNode.start(s, null, null, null);
-    web.impl_AudioData.close(s);
-    web.impl_AudioData.copyTo(s, null, null);
-    web.impl_AudioDecoder.close(s);
-    web.impl_AudioDecoder.configure(s, null);
-    web.impl_AudioDecoder.decode(s, js.Value.null);
-    web.impl_AudioDecoder.reset(s);
-    web.impl_AudioEncoder.close(s);
-    web.impl_AudioEncoder.configure(s, null);
-    web.impl_AudioEncoder.encode(s, js.Value.null);
-    web.impl_AudioEncoder.reset(s);
-    web.impl_AudioListener.setOrientation(s, 0, 0, 0, 0, 0, 0);
-    web.impl_AudioListener.setPosition(s, 0, 0, 0);
-    web.impl_AudioNode.@"channelCount="(s, 0);
-    web.impl_AudioNode.@"channelCountMode="(s, @fromBackingInt(0));
-    web.impl_AudioNode.@"channelInterpretation="(s, @fromBackingInt(0));
-    web.impl_AudioNode.@"connect#1"(s, js.Value.null, null);
-    web.impl_AudioNode.@"disconnect#1"(s, 0);
-    web.impl_AudioNode.@"disconnect#2"(s, js.Value.null);
-    web.impl_AudioNode.@"disconnect#3"(s, js.Value.null, 0);
-    web.impl_AudioNode.@"disconnect#4"(s, js.Value.null, 0, 0);
-    web.impl_AudioNode.@"disconnect#5"(s, js.Value.null);
-    web.impl_AudioNode.@"disconnect#6"(s, js.Value.null, 0);
-    web.impl_AudioNode.disconnect(s);
-    web.impl_AudioParam.@"automationRate="(s, @fromBackingInt(0));
-    web.impl_AudioParam.@"value="(s, 0);
-    web.impl_AudioPlaybackStats.resetLatency(s);
-    web.impl_AudioScheduledSourceNode.start(s, null);
-    web.impl_AudioScheduledSourceNode.stop(s, null);
-    web.impl_AudioTrack.@"enabled="(s, false);
-    web.impl_BeforeUnloadEvent.@"returnValue="(s, "");
-    web.impl_BiquadFilterNode.@"type="(s, @fromBackingInt(0));
-    web.impl_BiquadFilterNode.getFrequencyResponse(s, null, null, null);
-    web.impl_BluetoothPermissionResult.@"devices="(s, null);
-    web.impl_BluetoothRemoteGATTServer.disconnect(s);
-    web.impl_BroadcastChannel.close(s);
-    web.impl_BroadcastChannel.postMessage(s, null);
-    web.impl_CSSColor.@"alpha="(s, null);
-    web.impl_CSSColor.@"channels="(s, null);
-    web.impl_CSSColor.@"colorSpace="(s, null);
-    web.impl_CSSGroupingRule.deleteRule(s, 0);
-    web.impl_CSSHSL.@"alpha="(s, null);
-    web.impl_CSSHSL.@"h="(s, null);
-    web.impl_CSSHSL.@"l="(s, null);
-    web.impl_CSSHSL.@"s="(s, null);
-    web.impl_CSSHWB.@"alpha="(s, null);
-    web.impl_CSSHWB.@"b="(s, null);
-    web.impl_CSSHWB.@"h="(s, js.Value.null);
-    web.impl_CSSHWB.@"w="(s, null);
-    web.impl_CSSKeywordValue.@"value="(s, "");
-    web.impl_CSSLCH.@"alpha="(s, null);
-    web.impl_CSSLCH.@"c="(s, null);
-    web.impl_CSSLCH.@"h="(s, null);
-    web.impl_CSSLCH.@"l="(s, null);
-    web.impl_CSSLab.@"a="(s, null);
-    web.impl_CSSLab.@"alpha="(s, null);
-    web.impl_CSSLab.@"b="(s, null);
-    web.impl_CSSLab.@"l="(s, null);
-    web.impl_CSSMatrixComponent.@"matrix="(s, js.Value.null);
-    web.impl_CSSOKLCH.@"alpha="(s, null);
-    web.impl_CSSOKLCH.@"c="(s, null);
-    web.impl_CSSOKLCH.@"h="(s, null);
-    web.impl_CSSOKLCH.@"l="(s, null);
-    web.impl_CSSOKLab.@"a="(s, null);
-    web.impl_CSSOKLab.@"alpha="(s, null);
-    web.impl_CSSOKLab.@"b="(s, null);
-    web.impl_CSSOKLab.@"l="(s, null);
-    web.impl_CSSPageDescriptors.@"bleed="(s, "");
-    web.impl_CSSPageDescriptors.@"margin-bottom="(s, "");
-    web.impl_CSSPageDescriptors.@"margin-left="(s, "");
-    web.impl_CSSPageDescriptors.@"margin-right="(s, "");
-    web.impl_CSSPageDescriptors.@"margin-top="(s, "");
-    web.impl_CSSPageDescriptors.@"margin="(s, "");
-    web.impl_CSSPageDescriptors.@"marginBottom="(s, "");
-    web.impl_CSSPageDescriptors.@"marginLeft="(s, "");
-    web.impl_CSSPageDescriptors.@"marginRight="(s, "");
-    web.impl_CSSPageDescriptors.@"marginTop="(s, "");
-    web.impl_CSSPageDescriptors.@"marks="(s, "");
-    web.impl_CSSPageDescriptors.@"page-orientation="(s, "");
-    web.impl_CSSPageDescriptors.@"pageOrientation="(s, "");
-    web.impl_CSSPageDescriptors.@"size="(s, "");
-    web.impl_CSSPageRule.@"selectorText="(s, "");
-    web.impl_CSSPerspective.@"length="(s, null);
-    web.impl_CSSRGB.@"alpha="(s, null);
-    web.impl_CSSRGB.@"b="(s, null);
-    web.impl_CSSRGB.@"g="(s, null);
-    web.impl_CSSRGB.@"r="(s, null);
-    web.impl_CSSRotate.@"angle="(s, js.Value.null);
-    web.impl_CSSRotate.@"x="(s, null);
-    web.impl_CSSRotate.@"y="(s, null);
-    web.impl_CSSRotate.@"z="(s, null);
-    web.impl_CSSRule.@"cssText="(s, "");
-    web.impl_CSSScale.@"x="(s, null);
-    web.impl_CSSScale.@"y="(s, null);
-    web.impl_CSSScale.@"z="(s, null);
-    web.impl_CSSSkew.@"ax="(s, js.Value.null);
-    web.impl_CSSSkew.@"ay="(s, js.Value.null);
-    web.impl_CSSSkewX.@"ax="(s, js.Value.null);
-    web.impl_CSSSkewY.@"ay="(s, js.Value.null);
-    web.impl_CSSStyleDeclaration.@"cssText="(s, "");
-    web.impl_CSSStyleDeclaration.setProperty(s, "", "", null);
-    web.impl_CSSStyleProperties.@"cssFloat="(s, "");
-    web.impl_CSSStyleRule.@"selectorText="(s, "");
-    web.impl_CSSStyleSheet.deleteRule(s, 0);
-    web.impl_CSSStyleSheet.removeRule(s, null);
-    web.impl_CSSStyleSheet.replaceSync(s, "");
-    web.impl_CSSTransformComponent.@"is2D="(s, false);
-    web.impl_CSSTranslate.@"x="(s, js.Value.null);
-    web.impl_CSSTranslate.@"y="(s, js.Value.null);
-    web.impl_CSSTranslate.@"z="(s, js.Value.null);
-    web.impl_CSSUnitValue.@"value="(s, 0);
-    web.impl_CSSVariableReferenceValue.@"variable="(s, "");
-    web.impl_CanvasCompositing.@"globalAlpha="(s, 0);
-    web.impl_CanvasCompositing.@"globalCompositeOperation="(s, "");
-    web.impl_CanvasDrawImage.@"drawImage#1"(s, js.Value.null, 0, 0, 0, 0);
-    web.impl_CanvasDrawImage.@"drawImage#2"(s, js.Value.null, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_CanvasDrawImage.drawImage(s, js.Value.null, 0, 0);
-    web.impl_CanvasDrawPath.@"clip#1"(s, js.Value.null, null);
-    web.impl_CanvasDrawPath.@"fill#1"(s, js.Value.null, null);
-    web.impl_CanvasDrawPath.@"stroke#1"(s, js.Value.null);
-    web.impl_CanvasDrawPath.beginPath(s);
-    web.impl_CanvasDrawPath.clip(s, null);
-    web.impl_CanvasDrawPath.fill(s, null);
-    web.impl_CanvasDrawPath.stroke(s);
-    web.impl_CanvasFillStrokeStyles.@"fillStyle="(s, null);
-    web.impl_CanvasFillStrokeStyles.@"strokeStyle="(s, null);
-    web.impl_CanvasFilters.@"filter="(s, "");
-    web.impl_CanvasGradient.addColorStop(s, 0, "");
-    web.impl_CanvasImageData.@"putImageData#1"(s, js.Value.null, 0, 0, 0, 0, 0, 0);
-    web.impl_CanvasImageData.putImageData(s, js.Value.null, 0, 0);
-    web.impl_CanvasImageSmoothing.@"imageSmoothingEnabled="(s, false);
-    web.impl_CanvasImageSmoothing.@"imageSmoothingQuality="(s, @fromBackingInt(0));
-    web.impl_CanvasPath.arc(s, 0, 0, 0, 0, 0, null);
-    web.impl_CanvasPath.arcTo(s, 0, 0, 0, 0, 0);
-    web.impl_CanvasPath.bezierCurveTo(s, 0, 0, 0, 0, 0, 0);
-    web.impl_CanvasPath.closePath(s);
-    web.impl_CanvasPath.ellipse(s, 0, 0, 0, 0, 0, 0, 0, null);
-    web.impl_CanvasPath.lineTo(s, 0, 0);
-    web.impl_CanvasPath.moveTo(s, 0, 0);
-    web.impl_CanvasPath.quadraticCurveTo(s, 0, 0, 0, 0);
-    web.impl_CanvasPath.rect(s, 0, 0, 0, 0);
-    web.impl_CanvasPath.roundRect(s, 0, 0, 0, 0, null);
-    web.impl_CanvasPathDrawingStyles.@"lineCap="(s, @fromBackingInt(0));
-    web.impl_CanvasPathDrawingStyles.@"lineDashOffset="(s, 0);
-    web.impl_CanvasPathDrawingStyles.@"lineJoin="(s, @fromBackingInt(0));
-    web.impl_CanvasPathDrawingStyles.@"lineWidth="(s, 0);
-    web.impl_CanvasPathDrawingStyles.@"miterLimit="(s, 0);
-    web.impl_CanvasPathDrawingStyles.setLineDash(s, null);
-    web.impl_CanvasPattern.setTransform(s, null);
-    web.impl_CanvasRect.clearRect(s, 0, 0, 0, 0);
-    web.impl_CanvasRect.fillRect(s, 0, 0, 0, 0);
-    web.impl_CanvasRect.strokeRect(s, 0, 0, 0, 0);
-    web.impl_CanvasShadowStyles.@"shadowBlur="(s, 0);
-    web.impl_CanvasShadowStyles.@"shadowColor="(s, "");
-    web.impl_CanvasShadowStyles.@"shadowOffsetX="(s, 0);
-    web.impl_CanvasShadowStyles.@"shadowOffsetY="(s, 0);
-    web.impl_CanvasState.reset(s);
-    web.impl_CanvasState.restore(s);
-    web.impl_CanvasState.save(s);
-    web.impl_CanvasText.fillText(s, "", 0, 0, null);
-    web.impl_CanvasText.strokeText(s, "", 0, 0, null);
-    web.impl_CanvasTextDrawingStyles.@"direction="(s, @fromBackingInt(0));
-    web.impl_CanvasTextDrawingStyles.@"font="(s, "");
-    web.impl_CanvasTextDrawingStyles.@"fontKerning="(s, @fromBackingInt(0));
-    web.impl_CanvasTextDrawingStyles.@"fontStretch="(s, @fromBackingInt(0));
-    web.impl_CanvasTextDrawingStyles.@"fontVariantCaps="(s, @fromBackingInt(0));
-    web.impl_CanvasTextDrawingStyles.@"lang="(s, "");
-    web.impl_CanvasTextDrawingStyles.@"letterSpacing="(s, "");
-    web.impl_CanvasTextDrawingStyles.@"textAlign="(s, @fromBackingInt(0));
-    web.impl_CanvasTextDrawingStyles.@"textBaseline="(s, @fromBackingInt(0));
-    web.impl_CanvasTextDrawingStyles.@"textRendering="(s, @fromBackingInt(0));
-    web.impl_CanvasTextDrawingStyles.@"wordSpacing="(s, "");
-    web.impl_CanvasTransform.@"setTransform#1"(s, null);
-    web.impl_CanvasTransform.resetTransform(s);
-    web.impl_CanvasTransform.rotate(s, 0);
-    web.impl_CanvasTransform.scale(s, 0, 0);
-    web.impl_CanvasTransform.setTransform(s, 0, 0, 0, 0, 0, 0);
-    web.impl_CanvasTransform.transform(s, 0, 0, 0, 0, 0, 0);
-    web.impl_CanvasTransform.translate(s, 0, 0);
-    web.impl_CanvasUserInterface.@"drawFocusIfNeeded#1"(s, js.Value.null, js.Value.null);
-    web.impl_CanvasUserInterface.drawFocusIfNeeded(s, js.Value.null);
-    web.impl_CharacterData.@"data="(s, "");
-    web.impl_CharacterData.appendData(s, "");
-    web.impl_CharacterData.deleteData(s, 0, 0);
-    web.impl_CharacterData.insertData(s, 0, "");
-    web.impl_CharacterData.replaceData(s, 0, 0, "");
-    web.impl_ChildNode.after(s, .{});
-    web.impl_ChildNode.before(s, .{});
-    web.impl_ChildNode.remove(s);
-    web.impl_ChildNode.replaceWith(s, .{});
-    web.impl_CloseWatcher.close(s);
-    web.impl_CloseWatcher.destroy(s);
-    web.impl_CloseWatcher.requestClose(s);
-    web.impl_CompositionEvent.initCompositionEvent(s, "", null, null, null, null);
-    web.impl_ConvolverNode.@"buffer="(s, null);
-    web.impl_ConvolverNode.@"normalize="(s, false);
-    web.impl_CustomElementRegistry.define(s, "", js.Callback{ .id = 0 }, null);
-    web.impl_CustomElementRegistry.initialize(s, js.Value.null);
-    web.impl_CustomElementRegistry.upgrade(s, js.Value.null);
-    web.impl_CustomEvent.initCustomEvent(s, "", null, null, null);
-    web.impl_DOMMatrix.@"a="(s, 0);
-    web.impl_DOMMatrix.@"b="(s, 0);
-    web.impl_DOMMatrix.@"c="(s, 0);
-    web.impl_DOMMatrix.@"d="(s, 0);
-    web.impl_DOMMatrix.@"e="(s, 0);
-    web.impl_DOMMatrix.@"f="(s, 0);
-    web.impl_DOMMatrix.@"m11="(s, 0);
-    web.impl_DOMMatrix.@"m12="(s, 0);
-    web.impl_DOMMatrix.@"m13="(s, 0);
-    web.impl_DOMMatrix.@"m14="(s, 0);
-    web.impl_DOMMatrix.@"m21="(s, 0);
-    web.impl_DOMMatrix.@"m22="(s, 0);
-    web.impl_DOMMatrix.@"m23="(s, 0);
-    web.impl_DOMMatrix.@"m24="(s, 0);
-    web.impl_DOMMatrix.@"m31="(s, 0);
-    web.impl_DOMMatrix.@"m32="(s, 0);
-    web.impl_DOMMatrix.@"m33="(s, 0);
-    web.impl_DOMMatrix.@"m34="(s, 0);
-    web.impl_DOMMatrix.@"m41="(s, 0);
-    web.impl_DOMMatrix.@"m42="(s, 0);
-    web.impl_DOMMatrix.@"m43="(s, 0);
-    web.impl_DOMMatrix.@"m44="(s, 0);
-    web.impl_DOMPoint.@"w="(s, 0);
-    web.impl_DOMPoint.@"x="(s, 0);
-    web.impl_DOMPoint.@"y="(s, 0);
-    web.impl_DOMPoint.@"z="(s, 0);
-    web.impl_DOMRect.@"height="(s, 0);
-    web.impl_DOMRect.@"width="(s, 0);
-    web.impl_DOMRect.@"x="(s, 0);
-    web.impl_DOMRect.@"y="(s, 0);
-    web.impl_DOMTokenList.@"value="(s, "");
-    web.impl_DOMTokenList.add(s, .{});
-    web.impl_DOMTokenList.remove(s, .{});
-    web.impl_DataTransfer.@"dropEffect="(s, "");
-    web.impl_DataTransfer.@"effectAllowed="(s, "");
-    web.impl_DataTransfer.clearData(s, null);
-    web.impl_DataTransfer.setData(s, "", "");
-    web.impl_DataTransfer.setDragImage(s, js.Value.null, 0, 0);
-    web.impl_DataTransferItem.getAsString(s, null);
-    web.impl_DataTransferItemList.clear(s);
-    web.impl_DataTransferItemList.remove(s, 0);
-    web.impl_Document.@"alinkColor="(s, "");
-    web.impl_Document.@"bgColor="(s, "");
-    web.impl_Document.@"body="(s, null);
-    web.impl_Document.@"cookie="(s, "");
-    web.impl_Document.@"designMode="(s, "");
-    web.impl_Document.@"dir="(s, "");
-    web.impl_Document.@"domain="(s, "");
-    web.impl_Document.@"fgColor="(s, "");
-    web.impl_Document.@"linkColor="(s, "");
-    web.impl_Document.@"title="(s, "");
-    web.impl_Document.@"vlinkColor="(s, "");
-    web.impl_Document.captureEvents(s);
-    web.impl_Document.clear(s);
-    web.impl_Document.close(s);
-    web.impl_Document.exitPointerLock(s);
-    web.impl_Document.releaseEvents(s);
-    web.impl_Document.write(s, .{});
-    web.impl_Document.writeln(s, .{});
-    web.impl_DocumentOrShadowRoot.@"adoptedStyleSheets="(s, null);
-    web.impl_Element.@"className="(s, "");
-    web.impl_Element.@"id="(s, "");
-    web.impl_Element.@"innerHTML="(s, null);
-    web.impl_Element.@"outerHTML="(s, null);
-    web.impl_Element.@"scrollLeft="(s, 0);
-    web.impl_Element.@"scrollTop="(s, 0);
-    web.impl_Element.@"slot="(s, "");
-    web.impl_Element.insertAdjacentHTML(s, "", null);
-    web.impl_Element.insertAdjacentText(s, "", "");
-    web.impl_Element.releasePointerCapture(s, 0);
-    web.impl_Element.removeAttribute(s, "");
-    web.impl_Element.removeAttributeNS(s, null, "");
-    web.impl_Element.setAttribute(s, "", null);
-    web.impl_Element.setAttributeNS(s, null, "", null);
-    web.impl_Element.setHTML(s, "", null);
-    web.impl_Element.setHTMLUnsafe(s, null, null);
-    web.impl_Element.setPointerCapture(s, 0);
-    web.impl_ElementContentEditable.@"contentEditable="(s, "");
-    web.impl_ElementContentEditable.@"enterKeyHint="(s, "");
-    web.impl_ElementContentEditable.@"inputMode="(s, "");
-    web.impl_ElementInternals.setFormValue(s, null, null);
-    web.impl_ElementInternals.setValidity(s, null, null, null);
-    web.impl_EncodedAudioChunk.copyTo(s, null);
-    web.impl_EncodedVideoChunk.copyTo(s, null);
-    web.impl_Event.@"cancelBubble="(s, false);
-    web.impl_Event.@"returnValue="(s, false);
-    web.impl_Event.initEvent(s, "", null, null);
-    web.impl_Event.preventDefault(s);
-    web.impl_Event.stopImmediatePropagation(s);
-    web.impl_Event.stopPropagation(s);
-    web.impl_EventSource.close(s);
-    web.impl_EventTarget.addEventListener(s, "", null, null);
-    web.impl_EventTarget.removeEventListener(s, "", null, null);
-    web.impl_External.AddSearchProvider(s);
-    web.impl_External.IsSearchProviderInstalled(s);
-    web.impl_FileReader.abort(s);
-    web.impl_FileReader.readAsArrayBuffer(s, js.Value.null);
-    web.impl_FileReader.readAsBinaryString(s, js.Value.null);
-    web.impl_FileReader.readAsDataURL(s, js.Value.null);
-    web.impl_FileReader.readAsText(s, js.Value.null, null);
-    web.impl_FileSystemDirectoryEntry.getDirectory(s, null, null, null, null);
-    web.impl_FileSystemDirectoryEntry.getFile(s, null, null, null, null);
-    web.impl_FileSystemDirectoryReader.readEntries(s, js.Callback{ .id = 0 }, null);
-    web.impl_FileSystemEntry.getParent(s, null, null);
-    web.impl_FileSystemFileEntry.file(s, js.Callback{ .id = 0 }, null);
-    web.impl_FontFace.@"ascentOverride="(s, "");
-    web.impl_FontFace.@"descentOverride="(s, "");
-    web.impl_FontFace.@"display="(s, "");
-    web.impl_FontFace.@"family="(s, "");
-    web.impl_FontFace.@"featureSettings="(s, "");
-    web.impl_FontFace.@"lineGapOverride="(s, "");
-    web.impl_FontFace.@"stretch="(s, "");
-    web.impl_FontFace.@"style="(s, "");
-    web.impl_FontFace.@"unicodeRange="(s, "");
-    web.impl_FontFace.@"variationSettings="(s, "");
-    web.impl_FontFace.@"weight="(s, "");
-    web.impl_FontFaceSet.clear(s);
-    web.impl_FormData.@"append#1"(s, "", js.Value.null, null);
-    web.impl_FormData.@"set#1"(s, "", js.Value.null, null);
-    web.impl_FormData.append(s, "", "");
-    web.impl_FormData.delete(s, "");
-    web.impl_FormData.set(s, "", "");
-    web.impl_GPUBindingCommandsMixin.@"setBindGroup#1"(s, 0, null, null, 0, 0);
-    web.impl_GPUBindingCommandsMixin.setBindGroup(s, 0, null, null);
-    web.impl_GPUBindingCommandsMixin.setImmediates(s, 0, null, null, null);
-    web.impl_GPUBuffer.destroy(s);
-    web.impl_GPUBuffer.unmap(s);
-    web.impl_GPUCanvasContext.configure(s, null);
-    web.impl_GPUCanvasContext.unconfigure(s);
-    web.impl_GPUCommandEncoder.@"copyBufferToBuffer#1"(s, js.Value.null, 0, js.Value.null, 0, null);
-    web.impl_GPUCommandEncoder.clearBuffer(s, js.Value.null, null, null);
-    web.impl_GPUCommandEncoder.copyBufferToBuffer(s, js.Value.null, js.Value.null, null);
-    web.impl_GPUCommandEncoder.copyBufferToTexture(s, null, null, null);
-    web.impl_GPUCommandEncoder.copyTextureToBuffer(s, null, null, null);
-    web.impl_GPUCommandEncoder.copyTextureToTexture(s, null, null, null);
-    web.impl_GPUCommandEncoder.resolveQuerySet(s, js.Value.null, 0, 0, js.Value.null, 0);
-    web.impl_GPUComputePassEncoder.dispatchWorkgroups(s, 0, null, null);
-    web.impl_GPUComputePassEncoder.dispatchWorkgroupsIndirect(s, js.Value.null, 0);
-    web.impl_GPUComputePassEncoder.end(s);
-    web.impl_GPUComputePassEncoder.setPipeline(s, js.Value.null);
-    web.impl_GPUDebugCommandsMixin.insertDebugMarker(s, "");
-    web.impl_GPUDebugCommandsMixin.popDebugGroup(s);
-    web.impl_GPUDebugCommandsMixin.pushDebugGroup(s, "");
-    web.impl_GPUDevice.destroy(s);
-    web.impl_GPUDevice.pushErrorScope(s, @fromBackingInt(0));
-    web.impl_GPUObjectBase.@"label="(s, "");
-    web.impl_GPUQuerySet.destroy(s);
-    web.impl_GPUQueue.copyExternalImageToTexture(s, null, null, null);
-    web.impl_GPUQueue.submit(s, null);
-    web.impl_GPUQueue.writeBuffer(s, js.Value.null, 0, null, null, null);
-    web.impl_GPUQueue.writeTexture(s, null, null, null, null);
-    web.impl_GPURenderCommandsMixin.draw(s, 0, null, null, null);
-    web.impl_GPURenderCommandsMixin.drawIndexed(s, 0, null, null, null, null);
-    web.impl_GPURenderCommandsMixin.drawIndexedIndirect(s, js.Value.null, 0);
-    web.impl_GPURenderCommandsMixin.drawIndirect(s, js.Value.null, 0);
-    web.impl_GPURenderCommandsMixin.setIndexBuffer(s, js.Value.null, @fromBackingInt(0), null, null);
-    web.impl_GPURenderCommandsMixin.setPipeline(s, js.Value.null);
-    web.impl_GPURenderCommandsMixin.setVertexBuffer(s, 0, null, null, null);
-    web.impl_GPURenderPassEncoder.beginOcclusionQuery(s, 0);
-    web.impl_GPURenderPassEncoder.end(s);
-    web.impl_GPURenderPassEncoder.endOcclusionQuery(s);
-    web.impl_GPURenderPassEncoder.executeBundles(s, null);
-    web.impl_GPURenderPassEncoder.setBlendConstant(s, null);
-    web.impl_GPURenderPassEncoder.setScissorRect(s, 0, 0, 0, 0);
-    web.impl_GPURenderPassEncoder.setStencilReference(s, 0);
-    web.impl_GPURenderPassEncoder.setViewport(s, 0, 0, 0, 0, 0, 0);
-    web.impl_GPUTexture.destroy(s);
-    web.impl_Geolocation.clearWatch(s, 0);
-    web.impl_Geolocation.getCurrentPosition(s, js.Callback{ .id = 0 }, null, null);
-    web.impl_GroupEffect.append(s, .{});
-    web.impl_GroupEffect.prepend(s, .{});
-    web.impl_HTMLAnchorElement.@"charset="(s, "");
-    web.impl_HTMLAnchorElement.@"coords="(s, "");
-    web.impl_HTMLAnchorElement.@"download="(s, "");
-    web.impl_HTMLAnchorElement.@"name="(s, "");
-    web.impl_HTMLAnchorElement.@"ping="(s, "");
-    web.impl_HTMLAnchorElement.@"referrerPolicy="(s, "");
-    web.impl_HTMLAnchorElement.@"rel="(s, "");
-    web.impl_HTMLAnchorElement.@"rev="(s, "");
-    web.impl_HTMLAnchorElement.@"shape="(s, "");
-    web.impl_HTMLAnchorElement.@"text="(s, "");
-    web.impl_HTMLAreaElement.@"alt="(s, "");
-    web.impl_HTMLAreaElement.@"coords="(s, "");
-    web.impl_HTMLAreaElement.@"download="(s, "");
-    web.impl_HTMLAreaElement.@"noHref="(s, false);
-    web.impl_HTMLAreaElement.@"ping="(s, "");
-    web.impl_HTMLAreaElement.@"referrerPolicy="(s, "");
-    web.impl_HTMLAreaElement.@"rel="(s, "");
-    web.impl_HTMLAreaElement.@"shape="(s, "");
-    web.impl_HTMLBRElement.@"clear="(s, "");
-    web.impl_HTMLBaseElement.@"href="(s, "");
-    web.impl_HTMLBaseElement.@"target="(s, "");
-    web.impl_HTMLBodyElement.@"aLink="(s, "");
-    web.impl_HTMLBodyElement.@"background="(s, "");
-    web.impl_HTMLBodyElement.@"bgColor="(s, "");
-    web.impl_HTMLBodyElement.@"link="(s, "");
-    web.impl_HTMLBodyElement.@"text="(s, "");
-    web.impl_HTMLBodyElement.@"vLink="(s, "");
-    web.impl_HTMLButtonElement.@"command="(s, "");
-    web.impl_HTMLButtonElement.@"commandForElement="(s, null);
-    web.impl_HTMLButtonElement.@"disabled="(s, false);
-    web.impl_HTMLButtonElement.@"formAction="(s, "");
-    web.impl_HTMLButtonElement.@"formEnctype="(s, "");
-    web.impl_HTMLButtonElement.@"formMethod="(s, "");
-    web.impl_HTMLButtonElement.@"formNoValidate="(s, false);
-    web.impl_HTMLButtonElement.@"formTarget="(s, "");
-    web.impl_HTMLButtonElement.@"name="(s, "");
-    web.impl_HTMLButtonElement.@"type="(s, "");
-    web.impl_HTMLButtonElement.@"value="(s, "");
-    web.impl_HTMLButtonElement.setCustomValidity(s, "");
-    web.impl_HTMLCanvasElement.@"height="(s, 0);
-    web.impl_HTMLCanvasElement.@"width="(s, 0);
-    web.impl_HTMLCanvasElement.toBlob(s, js.Callback{ .id = 0 }, null, null);
-    web.impl_HTMLDListElement.@"compact="(s, false);
-    web.impl_HTMLDataElement.@"value="(s, "");
-    web.impl_HTMLDetailsElement.@"name="(s, "");
-    web.impl_HTMLDetailsElement.@"open="(s, false);
-    web.impl_HTMLDialogElement.@"closedBy="(s, "");
-    web.impl_HTMLDialogElement.@"open="(s, false);
-    web.impl_HTMLDialogElement.@"returnValue="(s, "");
-    web.impl_HTMLDialogElement.close(s, null);
-    web.impl_HTMLDialogElement.requestClose(s, null);
-    web.impl_HTMLDialogElement.show(s);
-    web.impl_HTMLDialogElement.showModal(s);
-    web.impl_HTMLDirectoryElement.@"compact="(s, false);
-    web.impl_HTMLDivElement.@"align="(s, "");
-    web.impl_HTMLElement.@"accessKey="(s, "");
-    web.impl_HTMLElement.@"autocapitalize="(s, "");
-    web.impl_HTMLElement.@"autocorrect="(s, false);
-    web.impl_HTMLElement.@"dir="(s, "");
-    web.impl_HTMLElement.@"draggable="(s, false);
-    web.impl_HTMLElement.@"headingOffset="(s, 0);
-    web.impl_HTMLElement.@"headingReset="(s, false);
-    web.impl_HTMLElement.@"hidden="(s, null);
-    web.impl_HTMLElement.@"inert="(s, false);
-    web.impl_HTMLElement.@"innerText="(s, "");
-    web.impl_HTMLElement.@"lang="(s, "");
-    web.impl_HTMLElement.@"outerText="(s, "");
-    web.impl_HTMLElement.@"popover="(s, null);
-    web.impl_HTMLElement.@"spellcheck="(s, false);
-    web.impl_HTMLElement.@"title="(s, "");
-    web.impl_HTMLElement.@"translate="(s, false);
-    web.impl_HTMLElement.@"writingSuggestions="(s, "");
-    web.impl_HTMLElement.click(s);
-    web.impl_HTMLElement.hidePopover(s);
-    web.impl_HTMLElement.showPopover(s, null);
-    web.impl_HTMLEmbedElement.@"align="(s, "");
-    web.impl_HTMLEmbedElement.@"height="(s, "");
-    web.impl_HTMLEmbedElement.@"name="(s, "");
-    web.impl_HTMLEmbedElement.@"src="(s, "");
-    web.impl_HTMLEmbedElement.@"type="(s, "");
-    web.impl_HTMLEmbedElement.@"width="(s, "");
-    web.impl_HTMLFieldSetElement.@"disabled="(s, false);
-    web.impl_HTMLFieldSetElement.@"name="(s, "");
-    web.impl_HTMLFieldSetElement.setCustomValidity(s, "");
-    web.impl_HTMLFontElement.@"color="(s, "");
-    web.impl_HTMLFontElement.@"face="(s, "");
-    web.impl_HTMLFontElement.@"size="(s, "");
-    web.impl_HTMLFormElement.@"acceptCharset="(s, "");
-    web.impl_HTMLFormElement.@"action="(s, "");
-    web.impl_HTMLFormElement.@"autocomplete="(s, "");
-    web.impl_HTMLFormElement.@"encoding="(s, "");
-    web.impl_HTMLFormElement.@"enctype="(s, "");
-    web.impl_HTMLFormElement.@"method="(s, "");
-    web.impl_HTMLFormElement.@"name="(s, "");
-    web.impl_HTMLFormElement.@"noValidate="(s, false);
-    web.impl_HTMLFormElement.@"rel="(s, "");
-    web.impl_HTMLFormElement.@"target="(s, "");
-    web.impl_HTMLFormElement.requestSubmit(s, null);
-    web.impl_HTMLFormElement.reset(s);
-    web.impl_HTMLFormElement.submit(s);
-    web.impl_HTMLFrameElement.@"frameBorder="(s, "");
-    web.impl_HTMLFrameElement.@"longDesc="(s, "");
-    web.impl_HTMLFrameElement.@"marginHeight="(s, "");
-    web.impl_HTMLFrameElement.@"marginWidth="(s, "");
-    web.impl_HTMLFrameElement.@"name="(s, "");
-    web.impl_HTMLFrameElement.@"noResize="(s, false);
-    web.impl_HTMLFrameElement.@"scrolling="(s, "");
-    web.impl_HTMLFrameElement.@"src="(s, "");
-    web.impl_HTMLFrameSetElement.@"cols="(s, "");
-    web.impl_HTMLFrameSetElement.@"rows="(s, "");
-    web.impl_HTMLHRElement.@"align="(s, "");
-    web.impl_HTMLHRElement.@"color="(s, "");
-    web.impl_HTMLHRElement.@"noShade="(s, false);
-    web.impl_HTMLHRElement.@"size="(s, "");
-    web.impl_HTMLHRElement.@"width="(s, "");
-    web.impl_HTMLHeadingElement.@"align="(s, "");
-    web.impl_HTMLHtmlElement.@"version="(s, "");
-    web.impl_HTMLHyperlinkElementUtils.@"href="(s, "");
-    web.impl_HTMLHyperlinkElementUtils.@"target="(s, "");
-    web.impl_HTMLIFrameElement.@"align="(s, "");
-    web.impl_HTMLIFrameElement.@"allow="(s, "");
-    web.impl_HTMLIFrameElement.@"allowFullscreen="(s, false);
-    web.impl_HTMLIFrameElement.@"frameBorder="(s, "");
-    web.impl_HTMLIFrameElement.@"height="(s, "");
-    web.impl_HTMLIFrameElement.@"loading="(s, "");
-    web.impl_HTMLIFrameElement.@"longDesc="(s, "");
-    web.impl_HTMLIFrameElement.@"marginHeight="(s, "");
-    web.impl_HTMLIFrameElement.@"marginWidth="(s, "");
-    web.impl_HTMLIFrameElement.@"name="(s, "");
-    web.impl_HTMLIFrameElement.@"referrerPolicy="(s, "");
-    web.impl_HTMLIFrameElement.@"scrolling="(s, "");
-    web.impl_HTMLIFrameElement.@"src="(s, "");
-    web.impl_HTMLIFrameElement.@"srcdoc="(s, null);
-    web.impl_HTMLIFrameElement.@"width="(s, "");
-    web.impl_HTMLImageElement.@"align="(s, "");
-    web.impl_HTMLImageElement.@"alt="(s, "");
-    web.impl_HTMLImageElement.@"border="(s, "");
-    web.impl_HTMLImageElement.@"controls="(s, false);
-    web.impl_HTMLImageElement.@"crossOrigin="(s, null);
-    web.impl_HTMLImageElement.@"decoding="(s, "");
-    web.impl_HTMLImageElement.@"fetchPriority="(s, "");
-    web.impl_HTMLImageElement.@"height="(s, 0);
-    web.impl_HTMLImageElement.@"hspace="(s, 0);
-    web.impl_HTMLImageElement.@"isMap="(s, false);
-    web.impl_HTMLImageElement.@"loading="(s, "");
-    web.impl_HTMLImageElement.@"longDesc="(s, "");
-    web.impl_HTMLImageElement.@"lowsrc="(s, "");
-    web.impl_HTMLImageElement.@"name="(s, "");
-    web.impl_HTMLImageElement.@"referrerPolicy="(s, "");
-    web.impl_HTMLImageElement.@"sizes="(s, "");
-    web.impl_HTMLImageElement.@"src="(s, "");
-    web.impl_HTMLImageElement.@"srcset="(s, "");
-    web.impl_HTMLImageElement.@"useMap="(s, "");
-    web.impl_HTMLImageElement.@"vspace="(s, 0);
-    web.impl_HTMLImageElement.@"width="(s, 0);
-    web.impl_HTMLInputElement.@"accept="(s, "");
-    web.impl_HTMLInputElement.@"align="(s, "");
-    web.impl_HTMLInputElement.@"alpha="(s, false);
-    web.impl_HTMLInputElement.@"alt="(s, "");
-    web.impl_HTMLInputElement.@"autocomplete="(s, "");
-    web.impl_HTMLInputElement.@"capture="(s, "");
-    web.impl_HTMLInputElement.@"checked="(s, false);
-    web.impl_HTMLInputElement.@"colorSpace="(s, "");
-    web.impl_HTMLInputElement.@"defaultChecked="(s, false);
-    web.impl_HTMLInputElement.@"defaultValue="(s, "");
-    web.impl_HTMLInputElement.@"dirName="(s, "");
-    web.impl_HTMLInputElement.@"disabled="(s, false);
-    web.impl_HTMLInputElement.@"files="(s, null);
-    web.impl_HTMLInputElement.@"formAction="(s, "");
-    web.impl_HTMLInputElement.@"formEnctype="(s, "");
-    web.impl_HTMLInputElement.@"formMethod="(s, "");
-    web.impl_HTMLInputElement.@"formNoValidate="(s, false);
-    web.impl_HTMLInputElement.@"formTarget="(s, "");
-    web.impl_HTMLInputElement.@"height="(s, 0);
-    web.impl_HTMLInputElement.@"indeterminate="(s, false);
-    web.impl_HTMLInputElement.@"max="(s, "");
-    web.impl_HTMLInputElement.@"maxLength="(s, 0);
-    web.impl_HTMLInputElement.@"min="(s, "");
-    web.impl_HTMLInputElement.@"minLength="(s, 0);
-    web.impl_HTMLInputElement.@"multiple="(s, false);
-    web.impl_HTMLInputElement.@"name="(s, "");
-    web.impl_HTMLInputElement.@"pattern="(s, "");
-    web.impl_HTMLInputElement.@"placeholder="(s, "");
-    web.impl_HTMLInputElement.@"readOnly="(s, false);
-    web.impl_HTMLInputElement.@"required="(s, false);
-    web.impl_HTMLInputElement.@"selectionDirection="(s, null);
-    web.impl_HTMLInputElement.@"selectionEnd="(s, null);
-    web.impl_HTMLInputElement.@"selectionStart="(s, null);
-    web.impl_HTMLInputElement.@"setRangeText#1"(s, "", 0, 0, null);
-    web.impl_HTMLInputElement.@"size="(s, 0);
-    web.impl_HTMLInputElement.@"src="(s, "");
-    web.impl_HTMLInputElement.@"step="(s, "");
-    web.impl_HTMLInputElement.@"type="(s, "");
-    web.impl_HTMLInputElement.@"useMap="(s, "");
-    web.impl_HTMLInputElement.@"value="(s, "");
-    web.impl_HTMLInputElement.@"valueAsDate="(s, null);
-    web.impl_HTMLInputElement.@"valueAsNumber="(s, 0);
-    web.impl_HTMLInputElement.@"webkitdirectory="(s, false);
-    web.impl_HTMLInputElement.@"width="(s, 0);
-    web.impl_HTMLInputElement.select(s);
-    web.impl_HTMLInputElement.setCustomValidity(s, "");
-    web.impl_HTMLInputElement.setRangeText(s, "");
-    web.impl_HTMLInputElement.setSelectionRange(s, 0, 0, null);
-    web.impl_HTMLInputElement.showPicker(s);
-    web.impl_HTMLInputElement.stepDown(s, null);
-    web.impl_HTMLInputElement.stepUp(s, null);
-    web.impl_HTMLLIElement.@"type="(s, "");
-    web.impl_HTMLLIElement.@"value="(s, 0);
-    web.impl_HTMLLabelElement.@"htmlFor="(s, "");
-    web.impl_HTMLLegendElement.@"align="(s, "");
-    web.impl_HTMLLinkElement.@"as="(s, "");
-    web.impl_HTMLLinkElement.@"charset="(s, "");
-    web.impl_HTMLLinkElement.@"crossOrigin="(s, null);
-    web.impl_HTMLLinkElement.@"disabled="(s, false);
-    web.impl_HTMLLinkElement.@"fetchPriority="(s, "");
-    web.impl_HTMLLinkElement.@"href="(s, "");
-    web.impl_HTMLLinkElement.@"hreflang="(s, "");
-    web.impl_HTMLLinkElement.@"imageSizes="(s, "");
-    web.impl_HTMLLinkElement.@"imageSrcset="(s, "");
-    web.impl_HTMLLinkElement.@"integrity="(s, "");
-    web.impl_HTMLLinkElement.@"media="(s, "");
-    web.impl_HTMLLinkElement.@"referrerPolicy="(s, "");
-    web.impl_HTMLLinkElement.@"rel="(s, "");
-    web.impl_HTMLLinkElement.@"rev="(s, "");
-    web.impl_HTMLLinkElement.@"target="(s, "");
-    web.impl_HTMLLinkElement.@"type="(s, "");
-    web.impl_HTMLMapElement.@"name="(s, "");
-    web.impl_HTMLMarqueeElement.@"behavior="(s, "");
-    web.impl_HTMLMarqueeElement.@"bgColor="(s, "");
-    web.impl_HTMLMarqueeElement.@"direction="(s, "");
-    web.impl_HTMLMarqueeElement.@"height="(s, "");
-    web.impl_HTMLMarqueeElement.@"hspace="(s, 0);
-    web.impl_HTMLMarqueeElement.@"loop="(s, 0);
-    web.impl_HTMLMarqueeElement.@"scrollAmount="(s, 0);
-    web.impl_HTMLMarqueeElement.@"scrollDelay="(s, 0);
-    web.impl_HTMLMarqueeElement.@"trueSpeed="(s, false);
-    web.impl_HTMLMarqueeElement.@"vspace="(s, 0);
-    web.impl_HTMLMarqueeElement.@"width="(s, "");
-    web.impl_HTMLMarqueeElement.start(s);
-    web.impl_HTMLMarqueeElement.stop(s);
-    web.impl_HTMLMediaElement.@"autoplay="(s, false);
-    web.impl_HTMLMediaElement.@"controls="(s, false);
-    web.impl_HTMLMediaElement.@"crossOrigin="(s, null);
-    web.impl_HTMLMediaElement.@"currentTime="(s, 0);
-    web.impl_HTMLMediaElement.@"defaultMuted="(s, false);
-    web.impl_HTMLMediaElement.@"defaultPlaybackRate="(s, 0);
-    web.impl_HTMLMediaElement.@"loading="(s, "");
-    web.impl_HTMLMediaElement.@"loop="(s, false);
-    web.impl_HTMLMediaElement.@"muted="(s, false);
-    web.impl_HTMLMediaElement.@"playbackRate="(s, 0);
-    web.impl_HTMLMediaElement.@"preload="(s, "");
-    web.impl_HTMLMediaElement.@"preservesPitch="(s, false);
-    web.impl_HTMLMediaElement.@"src="(s, "");
-    web.impl_HTMLMediaElement.@"srcObject="(s, null);
-    web.impl_HTMLMediaElement.@"volume="(s, 0);
-    web.impl_HTMLMediaElement.fastSeek(s, 0);
-    web.impl_HTMLMediaElement.load(s);
-    web.impl_HTMLMediaElement.pause(s);
-    web.impl_HTMLMenuElement.@"compact="(s, false);
-    web.impl_HTMLMetaElement.@"content="(s, "");
-    web.impl_HTMLMetaElement.@"httpEquiv="(s, "");
-    web.impl_HTMLMetaElement.@"media="(s, "");
-    web.impl_HTMLMetaElement.@"name="(s, "");
-    web.impl_HTMLMetaElement.@"scheme="(s, "");
-    web.impl_HTMLMeterElement.@"high="(s, 0);
-    web.impl_HTMLMeterElement.@"low="(s, 0);
-    web.impl_HTMLMeterElement.@"max="(s, 0);
-    web.impl_HTMLMeterElement.@"min="(s, 0);
-    web.impl_HTMLMeterElement.@"optimum="(s, 0);
-    web.impl_HTMLMeterElement.@"value="(s, 0);
-    web.impl_HTMLModElement.@"cite="(s, "");
-    web.impl_HTMLModElement.@"dateTime="(s, "");
-    web.impl_HTMLOListElement.@"compact="(s, false);
-    web.impl_HTMLOListElement.@"reversed="(s, false);
-    web.impl_HTMLOListElement.@"start="(s, 0);
-    web.impl_HTMLOListElement.@"type="(s, "");
-    web.impl_HTMLObjectElement.@"align="(s, "");
-    web.impl_HTMLObjectElement.@"archive="(s, "");
-    web.impl_HTMLObjectElement.@"border="(s, "");
-    web.impl_HTMLObjectElement.@"code="(s, "");
-    web.impl_HTMLObjectElement.@"codeBase="(s, "");
-    web.impl_HTMLObjectElement.@"codeType="(s, "");
-    web.impl_HTMLObjectElement.@"data="(s, "");
-    web.impl_HTMLObjectElement.@"declare="(s, false);
-    web.impl_HTMLObjectElement.@"height="(s, "");
-    web.impl_HTMLObjectElement.@"hspace="(s, 0);
-    web.impl_HTMLObjectElement.@"name="(s, "");
-    web.impl_HTMLObjectElement.@"standby="(s, "");
-    web.impl_HTMLObjectElement.@"type="(s, "");
-    web.impl_HTMLObjectElement.@"useMap="(s, "");
-    web.impl_HTMLObjectElement.@"vspace="(s, 0);
-    web.impl_HTMLObjectElement.@"width="(s, "");
-    web.impl_HTMLObjectElement.setCustomValidity(s, "");
-    web.impl_HTMLOptGroupElement.@"disabled="(s, false);
-    web.impl_HTMLOptGroupElement.@"label="(s, "");
-    web.impl_HTMLOptionElement.@"defaultSelected="(s, false);
-    web.impl_HTMLOptionElement.@"disabled="(s, false);
-    web.impl_HTMLOptionElement.@"label="(s, "");
-    web.impl_HTMLOptionElement.@"selected="(s, false);
-    web.impl_HTMLOptionElement.@"text="(s, "");
-    web.impl_HTMLOptionElement.@"value="(s, "");
-    web.impl_HTMLOptionsCollection.@"length="(s, 0);
-    web.impl_HTMLOptionsCollection.@"selectedIndex="(s, 0);
-    web.impl_HTMLOptionsCollection.add(s, js.Value.null, null);
-    web.impl_HTMLOptionsCollection.remove(s, 0);
-    web.impl_HTMLOrSVGOrMathMLElement.@"autofocus="(s, false);
-    web.impl_HTMLOrSVGOrMathMLElement.@"nonce="(s, "");
-    web.impl_HTMLOrSVGOrMathMLElement.@"tabIndex="(s, 0);
-    web.impl_HTMLOrSVGOrMathMLElement.blur(s);
-    web.impl_HTMLOrSVGOrMathMLElement.focus(s, null);
-    web.impl_HTMLOutputElement.@"defaultValue="(s, "");
-    web.impl_HTMLOutputElement.@"name="(s, "");
-    web.impl_HTMLOutputElement.@"value="(s, "");
-    web.impl_HTMLOutputElement.setCustomValidity(s, "");
-    web.impl_HTMLParagraphElement.@"align="(s, "");
-    web.impl_HTMLParamElement.@"name="(s, "");
-    web.impl_HTMLParamElement.@"type="(s, "");
-    web.impl_HTMLParamElement.@"value="(s, "");
-    web.impl_HTMLParamElement.@"valueType="(s, "");
-    web.impl_HTMLPreElement.@"width="(s, 0);
-    web.impl_HTMLProgressElement.@"max="(s, 0);
-    web.impl_HTMLProgressElement.@"value="(s, 0);
-    web.impl_HTMLQuoteElement.@"cite="(s, "");
-    web.impl_HTMLScriptElement.@"async="(s, false);
-    web.impl_HTMLScriptElement.@"charset="(s, "");
-    web.impl_HTMLScriptElement.@"crossOrigin="(s, null);
-    web.impl_HTMLScriptElement.@"defer="(s, false);
-    web.impl_HTMLScriptElement.@"event="(s, "");
-    web.impl_HTMLScriptElement.@"fetchPriority="(s, "");
-    web.impl_HTMLScriptElement.@"htmlFor="(s, "");
-    web.impl_HTMLScriptElement.@"integrity="(s, "");
-    web.impl_HTMLScriptElement.@"noModule="(s, false);
-    web.impl_HTMLScriptElement.@"referrerPolicy="(s, "");
-    web.impl_HTMLScriptElement.@"src="(s, "");
-    web.impl_HTMLScriptElement.@"text="(s, "");
-    web.impl_HTMLScriptElement.@"type="(s, "");
-    web.impl_HTMLSelectElement.@"autocomplete="(s, "");
-    web.impl_HTMLSelectElement.@"disabled="(s, false);
-    web.impl_HTMLSelectElement.@"length="(s, 0);
-    web.impl_HTMLSelectElement.@"multiple="(s, false);
-    web.impl_HTMLSelectElement.@"name="(s, "");
-    web.impl_HTMLSelectElement.@"remove#1"(s, 0);
-    web.impl_HTMLSelectElement.@"required="(s, false);
-    web.impl_HTMLSelectElement.@"selectedIndex="(s, 0);
-    web.impl_HTMLSelectElement.@"size="(s, 0);
-    web.impl_HTMLSelectElement.@"value="(s, "");
-    web.impl_HTMLSelectElement.add(s, js.Value.null, null);
-    web.impl_HTMLSelectElement.remove(s);
-    web.impl_HTMLSelectElement.setCustomValidity(s, "");
-    web.impl_HTMLSelectElement.showPicker(s);
-    web.impl_HTMLSlotElement.@"name="(s, "");
-    web.impl_HTMLSlotElement.assign(s, .{});
-    web.impl_HTMLSourceElement.@"height="(s, 0);
-    web.impl_HTMLSourceElement.@"media="(s, "");
-    web.impl_HTMLSourceElement.@"sizes="(s, "");
-    web.impl_HTMLSourceElement.@"src="(s, "");
-    web.impl_HTMLSourceElement.@"srcset="(s, "");
-    web.impl_HTMLSourceElement.@"type="(s, "");
-    web.impl_HTMLSourceElement.@"width="(s, 0);
-    web.impl_HTMLStyleElement.@"disabled="(s, false);
-    web.impl_HTMLStyleElement.@"media="(s, "");
-    web.impl_HTMLStyleElement.@"type="(s, "");
-    web.impl_HTMLTableCaptionElement.@"align="(s, "");
-    web.impl_HTMLTableCellElement.@"abbr="(s, "");
-    web.impl_HTMLTableCellElement.@"align="(s, "");
-    web.impl_HTMLTableCellElement.@"axis="(s, "");
-    web.impl_HTMLTableCellElement.@"bgColor="(s, "");
-    web.impl_HTMLTableCellElement.@"ch="(s, "");
-    web.impl_HTMLTableCellElement.@"chOff="(s, "");
-    web.impl_HTMLTableCellElement.@"colSpan="(s, 0);
-    web.impl_HTMLTableCellElement.@"headers="(s, "");
-    web.impl_HTMLTableCellElement.@"height="(s, "");
-    web.impl_HTMLTableCellElement.@"noWrap="(s, false);
-    web.impl_HTMLTableCellElement.@"rowSpan="(s, 0);
-    web.impl_HTMLTableCellElement.@"scope="(s, "");
-    web.impl_HTMLTableCellElement.@"vAlign="(s, "");
-    web.impl_HTMLTableCellElement.@"width="(s, "");
-    web.impl_HTMLTableColElement.@"align="(s, "");
-    web.impl_HTMLTableColElement.@"ch="(s, "");
-    web.impl_HTMLTableColElement.@"chOff="(s, "");
-    web.impl_HTMLTableColElement.@"span="(s, 0);
-    web.impl_HTMLTableColElement.@"vAlign="(s, "");
-    web.impl_HTMLTableColElement.@"width="(s, "");
-    web.impl_HTMLTableElement.@"align="(s, "");
-    web.impl_HTMLTableElement.@"bgColor="(s, "");
-    web.impl_HTMLTableElement.@"border="(s, "");
-    web.impl_HTMLTableElement.@"caption="(s, null);
-    web.impl_HTMLTableElement.@"cellPadding="(s, "");
-    web.impl_HTMLTableElement.@"cellSpacing="(s, "");
-    web.impl_HTMLTableElement.@"frame="(s, "");
-    web.impl_HTMLTableElement.@"rules="(s, "");
-    web.impl_HTMLTableElement.@"summary="(s, "");
-    web.impl_HTMLTableElement.@"tFoot="(s, null);
-    web.impl_HTMLTableElement.@"tHead="(s, null);
-    web.impl_HTMLTableElement.@"width="(s, "");
-    web.impl_HTMLTableElement.deleteCaption(s);
-    web.impl_HTMLTableElement.deleteRow(s, 0);
-    web.impl_HTMLTableElement.deleteTFoot(s);
-    web.impl_HTMLTableElement.deleteTHead(s);
-    web.impl_HTMLTableRowElement.@"align="(s, "");
-    web.impl_HTMLTableRowElement.@"bgColor="(s, "");
-    web.impl_HTMLTableRowElement.@"ch="(s, "");
-    web.impl_HTMLTableRowElement.@"chOff="(s, "");
-    web.impl_HTMLTableRowElement.@"vAlign="(s, "");
-    web.impl_HTMLTableRowElement.deleteCell(s, 0);
-    web.impl_HTMLTableSectionElement.@"align="(s, "");
-    web.impl_HTMLTableSectionElement.@"ch="(s, "");
-    web.impl_HTMLTableSectionElement.@"chOff="(s, "");
-    web.impl_HTMLTableSectionElement.@"vAlign="(s, "");
-    web.impl_HTMLTableSectionElement.deleteRow(s, 0);
-    web.impl_HTMLTemplateElement.@"shadowRootClonable="(s, false);
-    web.impl_HTMLTemplateElement.@"shadowRootCustomElementRegistry="(s, "");
-    web.impl_HTMLTemplateElement.@"shadowRootDelegatesFocus="(s, false);
-    web.impl_HTMLTemplateElement.@"shadowRootMode="(s, "");
-    web.impl_HTMLTemplateElement.@"shadowRootSerializable="(s, false);
-    web.impl_HTMLTemplateElement.@"shadowRootSlotAssignment="(s, "");
-    web.impl_HTMLTextAreaElement.@"autocomplete="(s, "");
-    web.impl_HTMLTextAreaElement.@"cols="(s, 0);
-    web.impl_HTMLTextAreaElement.@"defaultValue="(s, "");
-    web.impl_HTMLTextAreaElement.@"dirName="(s, "");
-    web.impl_HTMLTextAreaElement.@"disabled="(s, false);
-    web.impl_HTMLTextAreaElement.@"maxLength="(s, 0);
-    web.impl_HTMLTextAreaElement.@"minLength="(s, 0);
-    web.impl_HTMLTextAreaElement.@"name="(s, "");
-    web.impl_HTMLTextAreaElement.@"placeholder="(s, "");
-    web.impl_HTMLTextAreaElement.@"readOnly="(s, false);
-    web.impl_HTMLTextAreaElement.@"required="(s, false);
-    web.impl_HTMLTextAreaElement.@"rows="(s, 0);
-    web.impl_HTMLTextAreaElement.@"selectionDirection="(s, "");
-    web.impl_HTMLTextAreaElement.@"selectionEnd="(s, 0);
-    web.impl_HTMLTextAreaElement.@"selectionStart="(s, 0);
-    web.impl_HTMLTextAreaElement.@"setRangeText#1"(s, "", 0, 0, null);
-    web.impl_HTMLTextAreaElement.@"value="(s, "");
-    web.impl_HTMLTextAreaElement.@"wrap="(s, "");
-    web.impl_HTMLTextAreaElement.select(s);
-    web.impl_HTMLTextAreaElement.setCustomValidity(s, "");
-    web.impl_HTMLTextAreaElement.setRangeText(s, "");
-    web.impl_HTMLTextAreaElement.setSelectionRange(s, 0, 0, null);
-    web.impl_HTMLTimeElement.@"dateTime="(s, "");
-    web.impl_HTMLTitleElement.@"text="(s, "");
-    web.impl_HTMLTrackElement.@"default="(s, false);
-    web.impl_HTMLTrackElement.@"kind="(s, "");
-    web.impl_HTMLTrackElement.@"label="(s, "");
-    web.impl_HTMLTrackElement.@"src="(s, "");
-    web.impl_HTMLTrackElement.@"srclang="(s, "");
-    web.impl_HTMLUListElement.@"compact="(s, false);
-    web.impl_HTMLUListElement.@"type="(s, "");
-    web.impl_HTMLVideoElement.@"height="(s, 0);
-    web.impl_HTMLVideoElement.@"playsInline="(s, false);
-    web.impl_HTMLVideoElement.@"poster="(s, "");
-    web.impl_HTMLVideoElement.@"width="(s, 0);
-    web.impl_Headers.append(s, "", "");
-    web.impl_Headers.delete(s, "");
-    web.impl_Headers.set(s, "", "");
-    web.impl_History.@"scrollRestoration="(s, @fromBackingInt(0));
-    web.impl_History.back(s);
-    web.impl_History.forward(s);
-    web.impl_History.go(s, null);
-    web.impl_History.pushState(s, null, "", null);
-    web.impl_History.replaceState(s, null, "", null);
-    web.impl_HyperlinkElementUtils.@"hash="(s, "");
-    web.impl_HyperlinkElementUtils.@"host="(s, "");
-    web.impl_HyperlinkElementUtils.@"hostname="(s, "");
-    web.impl_HyperlinkElementUtils.@"hreflang="(s, "");
-    web.impl_HyperlinkElementUtils.@"password="(s, "");
-    web.impl_HyperlinkElementUtils.@"pathname="(s, "");
-    web.impl_HyperlinkElementUtils.@"port="(s, "");
-    web.impl_HyperlinkElementUtils.@"protocol="(s, "");
-    web.impl_HyperlinkElementUtils.@"search="(s, "");
-    web.impl_HyperlinkElementUtils.@"type="(s, "");
-    web.impl_HyperlinkElementUtils.@"username="(s, "");
-    web.impl_IDBCursor.@"continue"(s, null);
-    web.impl_IDBCursor.advance(s, 0);
-    web.impl_IDBCursor.continuePrimaryKey(s, null, null);
-    web.impl_IDBDatabase.close(s);
-    web.impl_IDBDatabase.deleteObjectStore(s, "");
-    web.impl_IDBIndex.@"name="(s, "");
-    web.impl_IDBObjectStore.@"name="(s, "");
-    web.impl_IDBObjectStore.deleteIndex(s, "");
-    web.impl_IDBTransaction.abort(s);
-    web.impl_IDBTransaction.commit(s);
-    web.impl_IIRFilterNode.getFrequencyResponse(s, null, null, null);
-    web.impl_ImageBitmap.close(s);
-    web.impl_ImageBitmapRenderingContext.transferFromImageBitmap(s, null);
-    web.impl_ImageDecoder.close(s);
-    web.impl_ImageDecoder.reset(s);
-    web.impl_ImageTrack.@"selected="(s, false);
-    web.impl_IntersectionObserver.disconnect(s);
-    web.impl_IntersectionObserver.observe(s, js.Value.null);
-    web.impl_IntersectionObserver.unobserve(s, js.Value.null);
-    web.impl_Keyboard.unlock(s);
-    web.impl_KeyboardEvent.initKeyboardEvent(s, "", null, null, null, null, null, null, null, null, null);
-    web.impl_KeyframeEffect.@"composite="(s, @fromBackingInt(0));
-    web.impl_KeyframeEffect.@"iterationComposite="(s, @fromBackingInt(0));
-    web.impl_KeyframeEffect.@"pseudoElement="(s, null);
-    web.impl_KeyframeEffect.@"target="(s, null);
-    web.impl_KeyframeEffect.setKeyframes(s, null);
-    web.impl_Location.@"hash="(s, "");
-    web.impl_Location.@"host="(s, "");
-    web.impl_Location.@"hostname="(s, "");
-    web.impl_Location.@"href="(s, "");
-    web.impl_Location.@"pathname="(s, "");
-    web.impl_Location.@"port="(s, "");
-    web.impl_Location.@"protocol="(s, "");
-    web.impl_Location.@"search="(s, "");
-    web.impl_Location.assign(s, "");
-    web.impl_Location.reload(s);
-    web.impl_Location.replace(s, "");
-    web.impl_MediaList.@"mediaText="(s, "");
-    web.impl_MediaList.appendMedium(s, "");
-    web.impl_MediaList.deleteMedium(s, "");
-    web.impl_MediaMetadata.@"album="(s, "");
-    web.impl_MediaMetadata.@"artist="(s, "");
-    web.impl_MediaMetadata.@"artwork="(s, null);
-    web.impl_MediaMetadata.@"title="(s, "");
-    web.impl_MediaQueryList.addListener(s, null);
-    web.impl_MediaQueryList.removeListener(s, null);
-    web.impl_MediaRecorder.@"resume"(s);
-    web.impl_MediaRecorder.pause(s);
-    web.impl_MediaRecorder.requestData(s);
-    web.impl_MediaRecorder.start(s, null);
-    web.impl_MediaRecorder.stop(s);
-    web.impl_MediaSession.@"metadata="(s, null);
-    web.impl_MediaSession.@"playbackState="(s, @fromBackingInt(0));
-    web.impl_MediaSession.setActionHandler(s, @fromBackingInt(0), null);
-    web.impl_MediaSession.setPositionState(s, null);
-    web.impl_MediaSource.@"duration="(s, 0);
-    web.impl_MediaSource.clearLiveSeekableRange(s);
-    web.impl_MediaSource.endOfStream(s, null);
-    web.impl_MediaSource.removeSourceBuffer(s, js.Value.null);
-    web.impl_MediaSource.setLiveSeekableRange(s, 0, 0);
-    web.impl_MediaStream.addTrack(s, js.Value.null);
-    web.impl_MediaStream.removeTrack(s, js.Value.null);
-    web.impl_MediaStreamTrack.@"enabled="(s, false);
-    web.impl_MediaStreamTrack.stop(s);
-    web.impl_MessageEvent.initMessageEvent(s, "", null, null, null, null, null, null, null);
-    web.impl_MessagePort.@"postMessage#1"(s, null, null);
-    web.impl_MessagePort.close(s);
-    web.impl_MessagePort.postMessage(s, null, null);
-    web.impl_MessagePort.start(s);
-    web.impl_MouseEvent.initMouseEvent(s, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-    web.impl_MutationObserver.disconnect(s);
-    web.impl_MutationObserver.observe(s, js.Value.null, null);
-    web.impl_NavigateEvent.intercept(s, null);
-    web.impl_NavigateEvent.scroll(s);
-    web.impl_Navigation.updateCurrentEntry(s, null);
-    web.impl_NavigationPrecommitController.addHandler(s, js.Callback{ .id = 0 });
-    web.impl_NavigationPrecommitController.redirect(s, "", null);
-    web.impl_NavigatorContentUtils.registerProtocolHandler(s, "", "");
-    web.impl_NavigatorContentUtils.unregisterProtocolHandler(s, "", "");
-    web.impl_Node.@"nodeValue="(s, null);
-    web.impl_Node.@"textContent="(s, null);
-    web.impl_Node.normalize(s);
-    web.impl_NodeIterator.detach(s);
-    web.impl_Notification.close(s);
-    web.impl_OffscreenCanvas.@"height="(s, 0);
-    web.impl_OffscreenCanvas.@"width="(s, 0);
-    web.impl_OscillatorNode.@"type="(s, @fromBackingInt(0));
-    web.impl_OscillatorNode.setPeriodicWave(s, js.Value.null);
-    web.impl_PannerNode.@"coneInnerAngle="(s, 0);
-    web.impl_PannerNode.@"coneOuterAngle="(s, 0);
-    web.impl_PannerNode.@"coneOuterGain="(s, 0);
-    web.impl_PannerNode.@"distanceModel="(s, @fromBackingInt(0));
-    web.impl_PannerNode.@"maxDistance="(s, 0);
-    web.impl_PannerNode.@"panningModel="(s, @fromBackingInt(0));
-    web.impl_PannerNode.@"refDistance="(s, 0);
-    web.impl_PannerNode.@"rolloffFactor="(s, 0);
-    web.impl_PannerNode.setOrientation(s, 0, 0, 0);
-    web.impl_PannerNode.setPosition(s, 0, 0, 0);
-    web.impl_ParentNode.append(s, .{});
-    web.impl_ParentNode.moveBefore(s, js.Value.null, null);
-    web.impl_ParentNode.prepend(s, .{});
-    web.impl_ParentNode.replaceChildren(s, .{});
-    web.impl_Path2D.addPath(s, js.Value.null, null);
-    web.impl_PaymentRequestUpdateEvent.updateWith(s, null);
-    web.impl_Performance.clearMarks(s, null);
-    web.impl_Performance.clearMeasures(s, null);
-    web.impl_Performance.clearResourceTimings(s);
-    web.impl_Performance.setResourceTimingBufferSize(s, 0);
-    web.impl_PerformanceObserver.disconnect(s);
-    web.impl_PerformanceObserver.observe(s, null);
-    web.impl_PluginArray.refresh(s);
-    web.impl_PopoverTargetAttributes.@"popoverTargetAction="(s, "");
-    web.impl_PopoverTargetAttributes.@"popoverTargetElement="(s, null);
-    web.impl_PreferenceObject.clearOverride(s);
-    web.impl_RTCDTMFSender.insertDTMF(s, "", null, null);
-    web.impl_RTCDataChannel.@"binaryType="(s, @fromBackingInt(0));
-    web.impl_RTCDataChannel.@"bufferedAmountLowThreshold="(s, 0);
-    web.impl_RTCDataChannel.@"send#1"(s, js.Value.null);
-    web.impl_RTCDataChannel.@"send#2"(s, null);
-    web.impl_RTCDataChannel.@"send#3"(s, null);
-    web.impl_RTCDataChannel.close(s);
-    web.impl_RTCDataChannel.send(s, "");
-    web.impl_RTCPeerConnection.close(s);
-    web.impl_RTCPeerConnection.removeTrack(s, js.Value.null);
-    web.impl_RTCPeerConnection.restartIce(s);
-    web.impl_RTCPeerConnection.setConfiguration(s, null);
-    web.impl_RTCRtpReceiver.@"jitterBufferTarget="(s, null);
-    web.impl_RTCRtpSender.setStreams(s, .{});
-    web.impl_RTCRtpTransceiver.@"direction="(s, @fromBackingInt(0));
-    web.impl_RTCRtpTransceiver.setCodecPreferences(s, null);
-    web.impl_RTCRtpTransceiver.stop(s);
-    web.impl_RadioNodeList.@"value="(s, "");
-    web.impl_Range.collapse(s, null);
-    web.impl_Range.deleteContents(s);
-    web.impl_Range.detach(s);
-    web.impl_Range.insertNode(s, js.Value.null);
-    web.impl_Range.selectNode(s, js.Value.null);
-    web.impl_Range.selectNodeContents(s, js.Value.null);
-    web.impl_Range.setEnd(s, js.Value.null, 0);
-    web.impl_Range.setEndAfter(s, js.Value.null);
-    web.impl_Range.setEndBefore(s, js.Value.null);
-    web.impl_Range.setStart(s, js.Value.null, 0);
-    web.impl_Range.setStartAfter(s, js.Value.null);
-    web.impl_Range.setStartBefore(s, js.Value.null);
-    web.impl_Range.surroundContents(s, js.Value.null);
-    web.impl_ReadableByteStreamController.@"error"(s, null);
-    web.impl_ReadableByteStreamController.close(s);
-    web.impl_ReadableByteStreamController.enqueue(s, null);
-    web.impl_ReadableStreamBYOBReader.releaseLock(s);
-    web.impl_ReadableStreamBYOBRequest.respond(s, 0);
-    web.impl_ReadableStreamBYOBRequest.respondWithNewView(s, null);
-    web.impl_ReadableStreamDefaultController.@"error"(s, null);
-    web.impl_ReadableStreamDefaultController.close(s);
-    web.impl_ReadableStreamDefaultController.enqueue(s, null);
-    web.impl_ReadableStreamDefaultReader.releaseLock(s);
-    web.impl_ResizeObserver.disconnect(s);
-    web.impl_ResizeObserver.observe(s, js.Value.null, null);
-    web.impl_ResizeObserver.unobserve(s, js.Value.null);
-    web.impl_ScreenOrientation.unlock(s);
-    web.impl_Selection.addRange(s, js.Value.null);
-    web.impl_Selection.collapse(s, null, null);
-    web.impl_Selection.collapseToEnd(s);
-    web.impl_Selection.collapseToStart(s);
-    web.impl_Selection.deleteFromDocument(s);
-    web.impl_Selection.empty(s);
-    web.impl_Selection.extend(s, js.Value.null, null);
-    web.impl_Selection.modify(s, null, null, null);
-    web.impl_Selection.removeAllRanges(s);
-    web.impl_Selection.removeRange(s, js.Value.null);
-    web.impl_Selection.selectAllChildren(s, js.Value.null);
-    web.impl_Selection.setBaseAndExtent(s, js.Value.null, 0, js.Value.null, 0);
-    web.impl_Selection.setPosition(s, null, null);
-    web.impl_ServiceWorker.@"postMessage#1"(s, null, null);
-    web.impl_ServiceWorker.postMessage(s, null, null);
-    web.impl_ServiceWorkerContainer.startMessages(s);
-    web.impl_ShadowRoot.@"innerHTML="(s, null);
-    web.impl_ShadowRoot.setHTML(s, "", null);
-    web.impl_ShadowRoot.setHTMLUnsafe(s, null, null);
-    web.impl_SourceBuffer.@"appendWindowEnd="(s, 0);
-    web.impl_SourceBuffer.@"appendWindowStart="(s, 0);
-    web.impl_SourceBuffer.@"mode="(s, @fromBackingInt(0));
-    web.impl_SourceBuffer.@"timestampOffset="(s, 0);
-    web.impl_SourceBuffer.abort(s);
-    web.impl_SourceBuffer.appendBuffer(s, null);
-    web.impl_SourceBuffer.changeType(s, "");
-    web.impl_SourceBuffer.remove(s, 0, 0);
-    web.impl_SpeechGrammar.@"src="(s, "");
-    web.impl_SpeechGrammar.@"weight="(s, 0);
-    web.impl_SpeechGrammarList.addFromString(s, "", null);
-    web.impl_SpeechGrammarList.addFromURI(s, "", null);
-    web.impl_SpeechRecognition.@"continuous="(s, false);
-    web.impl_SpeechRecognition.@"grammars="(s, js.Value.null);
-    web.impl_SpeechRecognition.@"interimResults="(s, false);
-    web.impl_SpeechRecognition.@"lang="(s, "");
-    web.impl_SpeechRecognition.@"maxAlternatives="(s, 0);
-    web.impl_SpeechRecognition.@"phrases="(s, null);
-    web.impl_SpeechRecognition.@"processLocally="(s, false);
-    web.impl_SpeechRecognition.@"start#1"(s, js.Value.null);
-    web.impl_SpeechRecognition.@"unspokenPunctuation="(s, false);
-    web.impl_SpeechRecognition.abort(s);
-    web.impl_SpeechRecognition.start(s);
-    web.impl_SpeechRecognition.stop(s);
-    web.impl_SpeechSynthesis.@"resume"(s);
-    web.impl_SpeechSynthesis.cancel(s);
-    web.impl_SpeechSynthesis.pause(s);
-    web.impl_SpeechSynthesis.speak(s, js.Value.null);
-    web.impl_SpeechSynthesisUtterance.@"lang="(s, "");
-    web.impl_SpeechSynthesisUtterance.@"pitch="(s, 0);
-    web.impl_SpeechSynthesisUtterance.@"rate="(s, 0);
-    web.impl_SpeechSynthesisUtterance.@"text="(s, "");
-    web.impl_SpeechSynthesisUtterance.@"voice="(s, null);
-    web.impl_SpeechSynthesisUtterance.@"volume="(s, 0);
-    web.impl_Storage.clear(s);
-    web.impl_Storage.removeItem(s, "");
-    web.impl_Storage.setItem(s, "", "");
-    web.impl_StorageEvent.initStorageEvent(s, "", null, null, null, null, null, null, null);
-    web.impl_StylePropertyMap.append(s, "", .{});
-    web.impl_StylePropertyMap.clear(s);
-    web.impl_StylePropertyMap.delete(s, "");
-    web.impl_StylePropertyMap.set(s, "", .{});
-    web.impl_StyleSheet.@"disabled="(s, false);
-    web.impl_TaskController.setPriority(s, @fromBackingInt(0));
-    web.impl_TextEvent.initTextEvent(s, "", null, null, null, null);
-    web.impl_TextTrack.@"mode="(s, @fromBackingInt(0));
-    web.impl_TextTrack.addCue(s, js.Value.null);
-    web.impl_TextTrack.removeCue(s, js.Value.null);
-    web.impl_TextTrackCue.@"endTime="(s, 0);
-    web.impl_TextTrackCue.@"id="(s, "");
-    web.impl_TextTrackCue.@"pauseOnExit="(s, false);
-    web.impl_TextTrackCue.@"startTime="(s, 0);
-    web.impl_TransformStreamDefaultController.@"error"(s, null);
-    web.impl_TransformStreamDefaultController.enqueue(s, null);
-    web.impl_TransformStreamDefaultController.terminate(s);
-    web.impl_TreeWalker.@"currentNode="(s, js.Value.null);
-    web.impl_UIEvent.initUIEvent(s, "", null, null, null, null);
-    web.impl_URL.@"hash="(s, "");
-    web.impl_URL.@"host="(s, "");
-    web.impl_URL.@"hostname="(s, "");
-    web.impl_URL.@"href="(s, "");
-    web.impl_URL.@"password="(s, "");
-    web.impl_URL.@"pathname="(s, "");
-    web.impl_URL.@"port="(s, "");
-    web.impl_URL.@"protocol="(s, "");
-    web.impl_URL.@"search="(s, "");
-    web.impl_URL.@"username="(s, "");
-    web.impl_URL.revokeObjectURL("");
-    web.impl_URLSearchParams.append(s, "", "");
-    web.impl_URLSearchParams.delete(s, "", null);
-    web.impl_URLSearchParams.set(s, "", "");
-    web.impl_URLSearchParams.sort(s);
-    web.impl_USBPermissionResult.@"devices="(s, null);
-    web.impl_VideoDecoder.close(s);
-    web.impl_VideoDecoder.configure(s, null);
-    web.impl_VideoDecoder.decode(s, js.Value.null);
-    web.impl_VideoDecoder.reset(s);
-    web.impl_VideoEncoder.close(s);
-    web.impl_VideoEncoder.configure(s, null);
-    web.impl_VideoEncoder.encode(s, js.Value.null, null);
-    web.impl_VideoEncoder.reset(s);
-    web.impl_VideoFrame.close(s);
-    web.impl_VideoTrack.@"selected="(s, false);
-    web.impl_ViewTransition.skipTransition(s);
-    web.impl_ViewTransition.waitUntil(s, null);
-    web.impl_WaveShaperNode.@"curve="(s, null);
-    web.impl_WaveShaperNode.@"oversample="(s, @fromBackingInt(0));
-    web.impl_WebGL2RenderingContextBase.@"compressedTexImage3D#1"(s, 0, 0, 0, 0, 0, 0, 0, null, null, null);
-    web.impl_WebGL2RenderingContextBase.@"compressedTexSubImage3D#1"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null);
-    web.impl_WebGL2RenderingContextBase.@"texImage3D#1"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, js.Value.null);
-    web.impl_WebGL2RenderingContextBase.@"texImage3D#2"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGL2RenderingContextBase.@"texImage3D#3"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0);
-    web.impl_WebGL2RenderingContextBase.@"texSubImage3D#1"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, js.Value.null);
-    web.impl_WebGL2RenderingContextBase.@"texSubImage3D#2"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null);
-    web.impl_WebGL2RenderingContextBase.beginQuery(s, 0, js.Value.null);
-    web.impl_WebGL2RenderingContextBase.beginTransformFeedback(s, 0);
-    web.impl_WebGL2RenderingContextBase.bindBufferBase(s, 0, 0, null);
-    web.impl_WebGL2RenderingContextBase.bindBufferRange(s, 0, 0, null, 0, 0);
-    web.impl_WebGL2RenderingContextBase.bindSampler(s, 0, null);
-    web.impl_WebGL2RenderingContextBase.bindTransformFeedback(s, 0, null);
-    web.impl_WebGL2RenderingContextBase.bindVertexArray(s, null);
-    web.impl_WebGL2RenderingContextBase.blitFramebuffer(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.clearBufferfi(s, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.clearBufferfv(s, 0, 0, null, null);
-    web.impl_WebGL2RenderingContextBase.clearBufferiv(s, 0, 0, null, null);
-    web.impl_WebGL2RenderingContextBase.clearBufferuiv(s, 0, 0, null, null);
-    web.impl_WebGL2RenderingContextBase.compressedTexImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.compressedTexSubImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.copyBufferSubData(s, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.copyTexSubImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.deleteQuery(s, null);
-    web.impl_WebGL2RenderingContextBase.deleteSampler(s, null);
-    web.impl_WebGL2RenderingContextBase.deleteSync(s, null);
-    web.impl_WebGL2RenderingContextBase.deleteTransformFeedback(s, null);
-    web.impl_WebGL2RenderingContextBase.deleteVertexArray(s, null);
-    web.impl_WebGL2RenderingContextBase.drawArraysInstanced(s, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.drawBuffers(s, null);
-    web.impl_WebGL2RenderingContextBase.drawElementsInstanced(s, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.drawRangeElements(s, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.endQuery(s, 0);
-    web.impl_WebGL2RenderingContextBase.endTransformFeedback(s);
-    web.impl_WebGL2RenderingContextBase.framebufferTextureLayer(s, 0, 0, null, 0, 0);
-    web.impl_WebGL2RenderingContextBase.getBufferSubData(s, 0, 0, null, null, null);
-    web.impl_WebGL2RenderingContextBase.invalidateFramebuffer(s, 0, null);
-    web.impl_WebGL2RenderingContextBase.invalidateSubFramebuffer(s, 0, null, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.pauseTransformFeedback(s);
-    web.impl_WebGL2RenderingContextBase.readBuffer(s, 0);
-    web.impl_WebGL2RenderingContextBase.renderbufferStorageMultisample(s, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.resumeTransformFeedback(s);
-    web.impl_WebGL2RenderingContextBase.samplerParameterf(s, js.Value.null, 0, 0);
-    web.impl_WebGL2RenderingContextBase.samplerParameteri(s, js.Value.null, 0, 0);
-    web.impl_WebGL2RenderingContextBase.texImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.texStorage2D(s, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.texStorage3D(s, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.texSubImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.transformFeedbackVaryings(s, js.Value.null, null, 0);
-    web.impl_WebGL2RenderingContextBase.uniform1ui(s, null, 0);
-    web.impl_WebGL2RenderingContextBase.uniform1uiv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniform2ui(s, null, 0, 0);
-    web.impl_WebGL2RenderingContextBase.uniform2uiv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniform3ui(s, null, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.uniform3uiv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniform4ui(s, null, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.uniform4uiv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniformBlockBinding(s, js.Value.null, 0, 0);
-    web.impl_WebGL2RenderingContextBase.uniformMatrix2x3fv(s, null, false, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniformMatrix2x4fv(s, null, false, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniformMatrix3x2fv(s, null, false, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniformMatrix3x4fv(s, null, false, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniformMatrix4x2fv(s, null, false, null, null, null);
-    web.impl_WebGL2RenderingContextBase.uniformMatrix4x3fv(s, null, false, null, null, null);
-    web.impl_WebGL2RenderingContextBase.vertexAttribDivisor(s, 0, 0);
-    web.impl_WebGL2RenderingContextBase.vertexAttribI4i(s, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.vertexAttribI4iv(s, 0, null);
-    web.impl_WebGL2RenderingContextBase.vertexAttribI4ui(s, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.vertexAttribI4uiv(s, 0, null);
-    web.impl_WebGL2RenderingContextBase.vertexAttribIPointer(s, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextBase.waitSync(s, js.Value.null, 0, 0);
-    web.impl_WebGL2RenderingContextOverloads.@"bufferData#1"(s, 0, null, 0);
-    web.impl_WebGL2RenderingContextOverloads.@"bufferData#2"(s, 0, null, 0, 0, null);
-    web.impl_WebGL2RenderingContextOverloads.@"bufferSubData#1"(s, 0, 0, null, 0, null);
-    web.impl_WebGL2RenderingContextOverloads.@"compressedTexImage2D#1"(s, 0, 0, 0, 0, 0, 0, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.@"compressedTexSubImage2D#1"(s, 0, 0, 0, 0, 0, 0, 0, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.@"readPixels#1"(s, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextOverloads.@"readPixels#2"(s, 0, 0, 0, 0, 0, 0, null, 0);
-    web.impl_WebGL2RenderingContextOverloads.@"texImage2D#1"(s, 0, 0, 0, 0, 0, js.Value.null);
-    web.impl_WebGL2RenderingContextOverloads.@"texImage2D#2"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextOverloads.@"texImage2D#3"(s, 0, 0, 0, 0, 0, 0, 0, 0, js.Value.null);
-    web.impl_WebGL2RenderingContextOverloads.@"texImage2D#4"(s, 0, 0, 0, 0, 0, 0, 0, 0, null, 0);
-    web.impl_WebGL2RenderingContextOverloads.@"texSubImage2D#1"(s, 0, 0, 0, 0, 0, 0, js.Value.null);
-    web.impl_WebGL2RenderingContextOverloads.@"texSubImage2D#2"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextOverloads.@"texSubImage2D#3"(s, 0, 0, 0, 0, 0, 0, 0, 0, js.Value.null);
-    web.impl_WebGL2RenderingContextOverloads.@"texSubImage2D#4"(s, 0, 0, 0, 0, 0, 0, 0, 0, null, 0);
-    web.impl_WebGL2RenderingContextOverloads.bufferData(s, 0, 0, 0);
-    web.impl_WebGL2RenderingContextOverloads.bufferSubData(s, 0, 0, null);
-    web.impl_WebGL2RenderingContextOverloads.compressedTexImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextOverloads.compressedTexSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGL2RenderingContextOverloads.readPixels(s, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGL2RenderingContextOverloads.texImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGL2RenderingContextOverloads.texSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGL2RenderingContextOverloads.uniform1fv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniform1iv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniform2fv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniform2iv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniform3fv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniform3iv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniform4fv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniform4iv(s, null, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniformMatrix2fv(s, null, false, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniformMatrix3fv(s, null, false, null, null, null);
-    web.impl_WebGL2RenderingContextOverloads.uniformMatrix4fv(s, null, false, null, null, null);
-    web.impl_WebGLObject.@"label="(s, "");
-    web.impl_WebGLRenderingContextBase.@"drawingBufferColorSpace="(s, @fromBackingInt(0));
-    web.impl_WebGLRenderingContextBase.@"unpackColorSpace="(s, @fromBackingInt(0));
-    web.impl_WebGLRenderingContextBase.activeTexture(s, 0);
-    web.impl_WebGLRenderingContextBase.attachShader(s, js.Value.null, js.Value.null);
-    web.impl_WebGLRenderingContextBase.bindAttribLocation(s, js.Value.null, 0, "");
-    web.impl_WebGLRenderingContextBase.bindBuffer(s, 0, null);
-    web.impl_WebGLRenderingContextBase.bindFramebuffer(s, 0, null);
-    web.impl_WebGLRenderingContextBase.bindRenderbuffer(s, 0, null);
-    web.impl_WebGLRenderingContextBase.bindTexture(s, 0, null);
-    web.impl_WebGLRenderingContextBase.blendColor(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.blendEquation(s, 0);
-    web.impl_WebGLRenderingContextBase.blendEquationSeparate(s, 0, 0);
-    web.impl_WebGLRenderingContextBase.blendFunc(s, 0, 0);
-    web.impl_WebGLRenderingContextBase.blendFuncSeparate(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.clear(s, 0);
-    web.impl_WebGLRenderingContextBase.clearColor(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.clearDepth(s, 0);
-    web.impl_WebGLRenderingContextBase.clearStencil(s, 0);
-    web.impl_WebGLRenderingContextBase.colorMask(s, false, false, false, false);
-    web.impl_WebGLRenderingContextBase.compileShader(s, js.Value.null);
-    web.impl_WebGLRenderingContextBase.copyTexImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.copyTexSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.cullFace(s, 0);
-    web.impl_WebGLRenderingContextBase.deleteBuffer(s, null);
-    web.impl_WebGLRenderingContextBase.deleteFramebuffer(s, null);
-    web.impl_WebGLRenderingContextBase.deleteProgram(s, null);
-    web.impl_WebGLRenderingContextBase.deleteRenderbuffer(s, null);
-    web.impl_WebGLRenderingContextBase.deleteShader(s, null);
-    web.impl_WebGLRenderingContextBase.deleteTexture(s, null);
-    web.impl_WebGLRenderingContextBase.depthFunc(s, 0);
-    web.impl_WebGLRenderingContextBase.depthMask(s, false);
-    web.impl_WebGLRenderingContextBase.depthRange(s, 0, 0);
-    web.impl_WebGLRenderingContextBase.detachShader(s, js.Value.null, js.Value.null);
-    web.impl_WebGLRenderingContextBase.disable(s, 0);
-    web.impl_WebGLRenderingContextBase.disableVertexAttribArray(s, 0);
-    web.impl_WebGLRenderingContextBase.drawArrays(s, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.drawElements(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.drawingBufferStorage(s, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.enable(s, 0);
-    web.impl_WebGLRenderingContextBase.enableVertexAttribArray(s, 0);
-    web.impl_WebGLRenderingContextBase.finish(s);
-    web.impl_WebGLRenderingContextBase.flush(s);
-    web.impl_WebGLRenderingContextBase.framebufferRenderbuffer(s, 0, 0, 0, null);
-    web.impl_WebGLRenderingContextBase.framebufferTexture2D(s, 0, 0, 0, null, 0);
-    web.impl_WebGLRenderingContextBase.frontFace(s, 0);
-    web.impl_WebGLRenderingContextBase.generateMipmap(s, 0);
-    web.impl_WebGLRenderingContextBase.hint(s, 0, 0);
-    web.impl_WebGLRenderingContextBase.lineWidth(s, 0);
-    web.impl_WebGLRenderingContextBase.linkProgram(s, js.Value.null);
-    web.impl_WebGLRenderingContextBase.pixelStorei(s, 0, 0);
-    web.impl_WebGLRenderingContextBase.polygonOffset(s, 0, 0);
-    web.impl_WebGLRenderingContextBase.renderbufferStorage(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.sampleCoverage(s, 0, false);
-    web.impl_WebGLRenderingContextBase.scissor(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.shaderSource(s, js.Value.null, "");
-    web.impl_WebGLRenderingContextBase.stencilFunc(s, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.stencilFuncSeparate(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.stencilMask(s, 0);
-    web.impl_WebGLRenderingContextBase.stencilMaskSeparate(s, 0, 0);
-    web.impl_WebGLRenderingContextBase.stencilOp(s, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.stencilOpSeparate(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.texParameterf(s, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.texParameteri(s, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.uniform1f(s, null, 0);
-    web.impl_WebGLRenderingContextBase.uniform1i(s, null, 0);
-    web.impl_WebGLRenderingContextBase.uniform2f(s, null, 0, 0);
-    web.impl_WebGLRenderingContextBase.uniform2i(s, null, 0, 0);
-    web.impl_WebGLRenderingContextBase.uniform3f(s, null, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.uniform3i(s, null, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.uniform4f(s, null, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.uniform4i(s, null, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.useProgram(s, null);
-    web.impl_WebGLRenderingContextBase.validateProgram(s, js.Value.null);
-    web.impl_WebGLRenderingContextBase.vertexAttrib1f(s, 0, 0);
-    web.impl_WebGLRenderingContextBase.vertexAttrib1fv(s, 0, null);
-    web.impl_WebGLRenderingContextBase.vertexAttrib2f(s, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.vertexAttrib2fv(s, 0, null);
-    web.impl_WebGLRenderingContextBase.vertexAttrib3f(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.vertexAttrib3fv(s, 0, null);
-    web.impl_WebGLRenderingContextBase.vertexAttrib4f(s, 0, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextBase.vertexAttrib4fv(s, 0, null);
-    web.impl_WebGLRenderingContextBase.vertexAttribPointer(s, 0, 0, 0, false, 0, 0);
-    web.impl_WebGLRenderingContextBase.viewport(s, 0, 0, 0, 0);
-    web.impl_WebGLRenderingContextOverloads.@"bufferData#1"(s, 0, null, 0);
-    web.impl_WebGLRenderingContextOverloads.@"texImage2D#1"(s, 0, 0, 0, 0, 0, js.Value.null);
-    web.impl_WebGLRenderingContextOverloads.@"texSubImage2D#1"(s, 0, 0, 0, 0, 0, 0, js.Value.null);
-    web.impl_WebGLRenderingContextOverloads.bufferData(s, 0, 0, 0);
-    web.impl_WebGLRenderingContextOverloads.bufferSubData(s, 0, 0, null);
-    web.impl_WebGLRenderingContextOverloads.compressedTexImage2D(s, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGLRenderingContextOverloads.compressedTexSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGLRenderingContextOverloads.readPixels(s, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGLRenderingContextOverloads.texImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGLRenderingContextOverloads.texSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, null);
-    web.impl_WebGLRenderingContextOverloads.uniform1fv(s, null, null);
-    web.impl_WebGLRenderingContextOverloads.uniform1iv(s, null, null);
-    web.impl_WebGLRenderingContextOverloads.uniform2fv(s, null, null);
-    web.impl_WebGLRenderingContextOverloads.uniform2iv(s, null, null);
-    web.impl_WebGLRenderingContextOverloads.uniform3fv(s, null, null);
-    web.impl_WebGLRenderingContextOverloads.uniform3iv(s, null, null);
-    web.impl_WebGLRenderingContextOverloads.uniform4fv(s, null, null);
-    web.impl_WebGLRenderingContextOverloads.uniform4iv(s, null, null);
-    web.impl_WebGLRenderingContextOverloads.uniformMatrix2fv(s, null, false, null);
-    web.impl_WebGLRenderingContextOverloads.uniformMatrix3fv(s, null, false, null);
-    web.impl_WebGLRenderingContextOverloads.uniformMatrix4fv(s, null, false, null);
-    web.impl_WebSocket.@"binaryType="(s, @fromBackingInt(0));
-    web.impl_WebSocket.close(s, null, null);
-    web.impl_WebSocket.send(s, null);
-    web.impl_Window.@"alert#1"(s, "");
-    web.impl_Window.@"name="(s, "");
-    web.impl_Window.@"opener="(s, null);
-    web.impl_Window.@"postMessage#1"(s, null, null);
-    web.impl_Window.@"status="(s, "");
-    web.impl_Window.alert(s);
-    web.impl_Window.blur(s);
-    web.impl_Window.cancelIdleCallback(s, 0);
-    web.impl_Window.captureEvents(s);
-    web.impl_Window.close(s);
-    web.impl_Window.focus(s);
-    web.impl_Window.moveBy(s, 0, 0);
-    web.impl_Window.moveTo(s, 0, 0);
-    web.impl_Window.postMessage(s, null, "", null);
-    web.impl_Window.print(s);
-    web.impl_Window.releaseEvents(s);
-    web.impl_Window.resizeBy(s, 0, 0);
-    web.impl_Window.resizeTo(s, 0, 0);
-    web.impl_Window.stop(s);
-    web.impl_WindowOrWorkerGlobalScope.clearInterval(s, null);
-    web.impl_WindowOrWorkerGlobalScope.clearTimeout(s, null);
-    web.impl_WindowOrWorkerGlobalScope.queueMicrotask(s, js.Callback{ .id = 0 });
-    web.impl_WindowOrWorkerGlobalScope.reportError(s, null);
-    web.impl_Worker.@"postMessage#1"(s, null, null);
-    web.impl_Worker.postMessage(s, null, null);
-    web.impl_Worker.terminate(s);
-    web.impl_WritableStreamDefaultController.@"error"(s, null);
-    web.impl_WritableStreamDefaultWriter.releaseLock(s);
-    web.impl_XMLHttpRequest.@"open#1"(s, "", "", false, null, null);
-    web.impl_XMLHttpRequest.@"responseType="(s, @fromBackingInt(0));
-    web.impl_XMLHttpRequest.@"timeout="(s, 0);
-    web.impl_XMLHttpRequest.@"withCredentials="(s, false);
-    web.impl_XMLHttpRequest.abort(s);
-    web.impl_XMLHttpRequest.open(s, "", "");
-    web.impl_XMLHttpRequest.overrideMimeType(s, "");
-    web.impl_XMLHttpRequest.send(s, null);
-    web.impl_XMLHttpRequest.setRequestHeader(s, "", "");
-    web.impl_XRPermissionStatus.@"granted="(s, null);
-    web.impl_XRSession.cancelAnimationFrame(s, 0);
-    web.impl_XRSession.updateRenderState(s, null);
-    web.impl_XRView.requestViewportScale(s, null);
-    web.impl_XRWebGLLayer.@"fixedFoveation="(s, null);
-    web.impl_XSLTProcessor.clearParameters(s);
-    web.impl_XSLTProcessor.importStylesheet(s, js.Value.null);
-    web.impl_XSLTProcessor.removeParameter(s, "", "");
-    web.impl_XSLTProcessor.reset(s);
-    web.impl_XSLTProcessor.setParameter(s, "", "", null);
-    web.impl_console.@"error"(.{});
-    web.impl_console.assert(null, .{});
-    web.impl_console.clear();
-    web.impl_console.count(null);
-    web.impl_console.countReset(null);
-    web.impl_console.debug(.{});
-    web.impl_console.dir(null, null);
-    web.impl_console.dirxml(.{});
-    web.impl_console.group(.{});
-    web.impl_console.groupCollapsed(.{});
-    web.impl_console.groupEnd();
-    web.impl_console.info(.{});
-    web.impl_console.log(.{});
-    web.impl_console.table(null, null);
-    web.impl_console.time(null);
-    web.impl_console.timeEnd(null);
-    web.impl_console.timeLog(null, .{});
-    web.impl_console.trace(.{});
-    web.impl_console.warn(.{});
+    _ = web.impl.AbortController.new();
+    _ = web.impl.AbortController.signal(s);
+    _ = web.impl.AbortSignal.abort(null);
+    _ = web.impl.AbortSignal.aborted(s);
+    _ = web.impl.AbortSignal.any(null);
+    _ = web.impl.AbortSignal.reason(s);
+    _ = web.impl.AbortSignal.timeout(0);
+    _ = web.impl.AbstractRange.collapsed(s);
+    _ = web.impl.AbstractRange.endContainer(s);
+    _ = web.impl.AbstractRange.endOffset(s);
+    _ = web.impl.AbstractRange.startContainer(s);
+    _ = web.impl.AbstractRange.startOffset(s);
+    _ = web.impl.AnalyserNode.fftSize(s);
+    _ = web.impl.AnalyserNode.frequencyBinCount(s);
+    _ = web.impl.AnalyserNode.maxDecibels(s);
+    _ = web.impl.AnalyserNode.minDecibels(s);
+    _ = web.impl.AnalyserNode.new(js.Value.null, null);
+    _ = web.impl.AnalyserNode.smoothingTimeConstant(s);
+    _ = web.impl.Animatable.animate(s, null, null);
+    _ = web.impl.Animatable.getAnimations(s, null);
+    _ = web.impl.Animation.currentTime(s);
+    _ = web.impl.Animation.effect(s);
+    _ = web.impl.Animation.finished(s);
+    _ = web.impl.Animation.new(null, null);
+    _ = web.impl.Animation.overallProgress(s);
+    _ = web.impl.Animation.pending(s);
+    _ = web.impl.Animation.playState(s);
+    _ = web.impl.Animation.playbackRate(s);
+    _ = web.impl.Animation.ready(s);
+    _ = web.impl.Animation.replaceState(s);
+    _ = web.impl.Animation.startTime(s);
+    _ = web.impl.Animation.timeline(s);
+    _ = web.impl.Animation.trigger(s);
+    _ = web.impl.AnimationEffect.getComputedTiming(s);
+    _ = web.impl.AnimationEffect.getTiming(s);
+    _ = web.impl.AnimationEffect.nextSibling(s);
+    _ = web.impl.AnimationEffect.parent(s);
+    _ = web.impl.AnimationEffect.previousSibling(s);
+    _ = web.impl.AnimationFrameProvider.requestAnimationFrame(s, js.Callback{ .id = 0 });
+    _ = web.impl.AnimationNodeList.item(s, 0);
+    _ = web.impl.AnimationNodeList.length(s);
+    _ = web.impl.AnimationPlaybackEvent.currentTime(s);
+    _ = web.impl.AnimationPlaybackEvent.new("", null);
+    _ = web.impl.AnimationPlaybackEvent.timelineTime(s);
+    _ = web.impl.AnimationTimeline.currentTime(s);
+    _ = web.impl.AnimationTimeline.duration(s);
+    _ = web.impl.AnimationTimeline.play(s, null);
+    _ = web.impl.AnimationTrigger.behavior(s);
+    _ = web.impl.AnimationTrigger.exitRangeEnd(s);
+    _ = web.impl.AnimationTrigger.exitRangeStart(s);
+    _ = web.impl.AnimationTrigger.new(null);
+    _ = web.impl.AnimationTrigger.rangeEnd(s);
+    _ = web.impl.AnimationTrigger.rangeStart(s);
+    _ = web.impl.AnimationTrigger.timeline(s);
+    _ = web.impl.Attr.ownerElement(s);
+    _ = web.impl.Attr.specified(s);
+    _ = web.impl.AudioBuffer.duration(s);
+    _ = web.impl.AudioBuffer.getChannelData(s, 0);
+    _ = web.impl.AudioBuffer.length(s);
+    _ = web.impl.AudioBuffer.new(null);
+    _ = web.impl.AudioBuffer.numberOfChannels(s);
+    _ = web.impl.AudioBuffer.sampleRate(s);
+    _ = web.impl.AudioBufferSourceNode.buffer(s);
+    _ = web.impl.AudioBufferSourceNode.detune(s);
+    _ = web.impl.AudioBufferSourceNode.loop(s);
+    _ = web.impl.AudioBufferSourceNode.loopEnd(s);
+    _ = web.impl.AudioBufferSourceNode.loopStart(s);
+    _ = web.impl.AudioBufferSourceNode.new(js.Value.null, null);
+    _ = web.impl.AudioBufferSourceNode.playbackRate(s);
+    _ = web.impl.AudioContext.@"resume"(s);
+    _ = web.impl.AudioContext.@"suspend"(s);
+    _ = web.impl.AudioContext.baseLatency(s);
+    _ = web.impl.AudioContext.close(s);
+    _ = web.impl.AudioContext.createMediaElementSource(s, js.Value.null);
+    _ = web.impl.AudioContext.createMediaStreamDestination(s);
+    _ = web.impl.AudioContext.createMediaStreamSource(s, js.Value.null);
+    _ = web.impl.AudioContext.createMediaStreamTrackSource(s, js.Value.null);
+    _ = web.impl.AudioContext.getOutputTimestamp(s);
+    _ = web.impl.AudioContext.new(null);
+    _ = web.impl.AudioContext.outputLatency(s);
+    _ = web.impl.AudioContext.playbackStats(s);
+    _ = web.impl.AudioContext.setSinkId(s, null);
+    _ = web.impl.AudioContext.sinkId(s);
+    _ = web.impl.AudioData.allocationSize(s, null);
+    _ = web.impl.AudioData.clone(s);
+    _ = web.impl.AudioData.duration(s);
+    _ = web.impl.AudioData.format(s);
+    _ = web.impl.AudioData.new(null);
+    _ = web.impl.AudioData.numberOfChannels(s);
+    _ = web.impl.AudioData.numberOfFrames(s);
+    _ = web.impl.AudioData.sampleRate(s);
+    _ = web.impl.AudioData.timestamp(s);
+    _ = web.impl.AudioDecoder.decodeQueueSize(s);
+    _ = web.impl.AudioDecoder.flush(s);
+    _ = web.impl.AudioDecoder.isConfigSupported(null);
+    _ = web.impl.AudioDecoder.new(null);
+    _ = web.impl.AudioDecoder.state(s);
+    _ = web.impl.AudioDestinationNode.maxChannelCount(s);
+    _ = web.impl.AudioEncoder.encodeQueueSize(s);
+    _ = web.impl.AudioEncoder.flush(s);
+    _ = web.impl.AudioEncoder.isConfigSupported(null);
+    _ = web.impl.AudioEncoder.new(null);
+    _ = web.impl.AudioEncoder.state(s);
+    _ = web.impl.AudioListener.forwardX(s);
+    _ = web.impl.AudioListener.forwardY(s);
+    _ = web.impl.AudioListener.forwardZ(s);
+    _ = web.impl.AudioListener.positionX(s);
+    _ = web.impl.AudioListener.positionY(s);
+    _ = web.impl.AudioListener.positionZ(s);
+    _ = web.impl.AudioListener.upX(s);
+    _ = web.impl.AudioListener.upY(s);
+    _ = web.impl.AudioListener.upZ(s);
+    _ = web.impl.AudioNode.channelCount(s);
+    _ = web.impl.AudioNode.channelCountMode(s);
+    _ = web.impl.AudioNode.channelInterpretation(s);
+    _ = web.impl.AudioNode.connect(s, js.Value.null, null, null);
+    _ = web.impl.AudioNode.context(s);
+    _ = web.impl.AudioNode.numberOfInputs(s);
+    _ = web.impl.AudioNode.numberOfOutputs(s);
+    _ = web.impl.AudioParam.automationRate(s);
+    _ = web.impl.AudioParam.cancelAndHoldAtTime(s, 0);
+    _ = web.impl.AudioParam.cancelScheduledValues(s, 0);
+    _ = web.impl.AudioParam.defaultValue(s);
+    _ = web.impl.AudioParam.exponentialRampToValueAtTime(s, 0, 0);
+    _ = web.impl.AudioParam.linearRampToValueAtTime(s, 0, 0);
+    _ = web.impl.AudioParam.maxValue(s);
+    _ = web.impl.AudioParam.minValue(s);
+    _ = web.impl.AudioParam.setTargetAtTime(s, 0, 0, 0);
+    _ = web.impl.AudioParam.setValueAtTime(s, 0, 0);
+    _ = web.impl.AudioParam.setValueCurveAtTime(s, null, 0, 0);
+    _ = web.impl.AudioParam.value(s);
+    _ = web.impl.AudioPlaybackStats.averageLatency(s);
+    _ = web.impl.AudioPlaybackStats.maximumLatency(s);
+    _ = web.impl.AudioPlaybackStats.minimumLatency(s);
+    _ = web.impl.AudioPlaybackStats.toJSON(s);
+    _ = web.impl.AudioPlaybackStats.totalDuration(s);
+    _ = web.impl.AudioPlaybackStats.underrunDuration(s);
+    _ = web.impl.AudioPlaybackStats.underrunEvents(s);
+    _ = web.impl.AudioProcessingEvent.inputBuffer(s);
+    _ = web.impl.AudioProcessingEvent.new("", null);
+    _ = web.impl.AudioProcessingEvent.outputBuffer(s);
+    _ = web.impl.AudioProcessingEvent.playbackTime(s);
+    _ = web.impl.AudioSinkInfo.type(s);
+    _ = web.impl.AudioTrack.enabled(s);
+    _ = web.impl.AudioTrack.sourceBuffer(s);
+    _ = web.impl.AudioTrackList.getTrackById(s, "");
+    _ = web.impl.AudioTrackList.length(s);
+    _ = web.impl.AudioWorklet.port(s);
+    _ = web.impl.AudioWorkletNode.new(js.Value.null, "", null);
+    _ = web.impl.AudioWorkletNode.parameters(s);
+    _ = web.impl.AudioWorkletNode.port(s);
+    _ = web.impl.AuthenticatorAssertionResponse.authenticatorData(s);
+    _ = web.impl.AuthenticatorAssertionResponse.signature(s);
+    _ = web.impl.AuthenticatorAssertionResponse.userHandle(s);
+    _ = web.impl.AuthenticatorAttestationResponse.attestationObject(s);
+    _ = web.impl.AuthenticatorAttestationResponse.getAuthenticatorData(s);
+    _ = web.impl.AuthenticatorAttestationResponse.getPublicKey(s);
+    _ = web.impl.AuthenticatorAttestationResponse.getPublicKeyAlgorithm(s);
+    _ = web.impl.AuthenticatorAttestationResponse.getTransports(s);
+    _ = web.impl.AuthenticatorResponse.clientDataJSON(s);
+    _ = web.impl.BarProp.visible(s);
+    _ = web.impl.BaseAudioContext.audioWorklet(s);
+    _ = web.impl.BaseAudioContext.createAnalyser(s);
+    _ = web.impl.BaseAudioContext.createBiquadFilter(s);
+    _ = web.impl.BaseAudioContext.createBuffer(s, 0, 0, 0);
+    _ = web.impl.BaseAudioContext.createBufferSource(s);
+    _ = web.impl.BaseAudioContext.createChannelMerger(s, null);
+    _ = web.impl.BaseAudioContext.createChannelSplitter(s, null);
+    _ = web.impl.BaseAudioContext.createConstantSource(s);
+    _ = web.impl.BaseAudioContext.createConvolver(s);
+    _ = web.impl.BaseAudioContext.createDelay(s, null);
+    _ = web.impl.BaseAudioContext.createDynamicsCompressor(s);
+    _ = web.impl.BaseAudioContext.createGain(s);
+    _ = web.impl.BaseAudioContext.createIIRFilter(s, null, null);
+    _ = web.impl.BaseAudioContext.createOscillator(s);
+    _ = web.impl.BaseAudioContext.createPanner(s);
+    _ = web.impl.BaseAudioContext.createPeriodicWave(s, null, null, null);
+    _ = web.impl.BaseAudioContext.createScriptProcessor(s, null, null, null);
+    _ = web.impl.BaseAudioContext.createStereoPanner(s);
+    _ = web.impl.BaseAudioContext.createWaveShaper(s);
+    _ = web.impl.BaseAudioContext.currentTime(s);
+    _ = web.impl.BaseAudioContext.decodeAudioData(s, null, null, null);
+    _ = web.impl.BaseAudioContext.destination(s);
+    _ = web.impl.BaseAudioContext.listener(s);
+    _ = web.impl.BaseAudioContext.renderQuantumSize(s);
+    _ = web.impl.BaseAudioContext.sampleRate(s);
+    _ = web.impl.BaseAudioContext.state(s);
+    _ = web.impl.BatteryManager.charging(s);
+    _ = web.impl.BatteryManager.chargingTime(s);
+    _ = web.impl.BatteryManager.dischargingTime(s);
+    _ = web.impl.BatteryManager.level(s);
+    _ = web.impl.BiquadFilterNode.type(s);
+    _ = web.impl.BiquadFilterNode.Q(s);
+    _ = web.impl.BiquadFilterNode.detune(s);
+    _ = web.impl.BiquadFilterNode.frequency(s);
+    _ = web.impl.BiquadFilterNode.gain(s);
+    _ = web.impl.BiquadFilterNode.new(js.Value.null, null);
+    _ = web.impl.Blob.arrayBuffer(s);
+    _ = web.impl.Blob.bytes(s);
+    _ = web.impl.Blob.new(null, null);
+    _ = web.impl.Blob.size(s);
+    _ = web.impl.Blob.slice(s, null, null, null);
+    _ = web.impl.Blob.stream(s);
+    _ = web.impl.Blob.text(s);
+    _ = web.impl.Blob.textStream(s);
+    _ = web.impl.BlobEvent.data(s);
+    _ = web.impl.BlobEvent.new("", null);
+    _ = web.impl.BlobEvent.timecode(s);
+    _ = web.impl.Bluetooth.getAvailability(s);
+    _ = web.impl.Bluetooth.getDevices(s);
+    _ = web.impl.Bluetooth.referringDevice(s);
+    _ = web.impl.Bluetooth.requestDevice(s, null);
+    _ = web.impl.BluetoothAdvertisingEvent.appearance(s);
+    _ = web.impl.BluetoothAdvertisingEvent.device(s);
+    _ = web.impl.BluetoothAdvertisingEvent.manufacturerData(s);
+    _ = web.impl.BluetoothAdvertisingEvent.new("", null);
+    _ = web.impl.BluetoothAdvertisingEvent.rssi(s);
+    _ = web.impl.BluetoothAdvertisingEvent.serviceData(s);
+    _ = web.impl.BluetoothAdvertisingEvent.txPower(s);
+    _ = web.impl.BluetoothAdvertisingEvent.uuids(s);
+    _ = web.impl.BluetoothCharacteristicProperties.authenticatedSignedWrites(s);
+    _ = web.impl.BluetoothCharacteristicProperties.broadcast(s);
+    _ = web.impl.BluetoothCharacteristicProperties.indicate(s);
+    _ = web.impl.BluetoothCharacteristicProperties.notify(s);
+    _ = web.impl.BluetoothCharacteristicProperties.read(s);
+    _ = web.impl.BluetoothCharacteristicProperties.reliableWrite(s);
+    _ = web.impl.BluetoothCharacteristicProperties.writableAuxiliaries(s);
+    _ = web.impl.BluetoothCharacteristicProperties.write(s);
+    _ = web.impl.BluetoothCharacteristicProperties.writeWithoutResponse(s);
+    _ = web.impl.BluetoothDevice.forget(s);
+    _ = web.impl.BluetoothDevice.gatt(s);
+    _ = web.impl.BluetoothDevice.watchAdvertisements(s, null);
+    _ = web.impl.BluetoothDevice.watchingAdvertisements(s);
+    _ = web.impl.BluetoothPermissionResult.devices(s);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.getDescriptor(s, null);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.getDescriptors(s, null);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.properties(s);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.readValue(s);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.service(s);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.startNotifications(s);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.stopNotifications(s);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.value(s);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.writeValue(s, null);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.writeValueWithResponse(s, null);
+    _ = web.impl.BluetoothRemoteGATTCharacteristic.writeValueWithoutResponse(s, null);
+    _ = web.impl.BluetoothRemoteGATTDescriptor.characteristic(s);
+    _ = web.impl.BluetoothRemoteGATTDescriptor.readValue(s);
+    _ = web.impl.BluetoothRemoteGATTDescriptor.value(s);
+    _ = web.impl.BluetoothRemoteGATTDescriptor.writeValue(s, null);
+    _ = web.impl.BluetoothRemoteGATTServer.connect(s);
+    _ = web.impl.BluetoothRemoteGATTServer.connected(s);
+    _ = web.impl.BluetoothRemoteGATTServer.device(s);
+    _ = web.impl.BluetoothRemoteGATTServer.getPrimaryService(s, null);
+    _ = web.impl.BluetoothRemoteGATTServer.getPrimaryServices(s, null);
+    _ = web.impl.BluetoothRemoteGATTService.device(s);
+    _ = web.impl.BluetoothRemoteGATTService.getCharacteristic(s, null);
+    _ = web.impl.BluetoothRemoteGATTService.getCharacteristics(s, null);
+    _ = web.impl.BluetoothRemoteGATTService.getIncludedService(s, null);
+    _ = web.impl.BluetoothRemoteGATTService.getIncludedServices(s, null);
+    _ = web.impl.BluetoothRemoteGATTService.isPrimary(s);
+    _ = web.impl.Body.arrayBuffer(s);
+    _ = web.impl.Body.blob(s);
+    _ = web.impl.Body.body(s);
+    _ = web.impl.Body.bodyUsed(s);
+    _ = web.impl.Body.bytes(s);
+    _ = web.impl.Body.formData(s);
+    _ = web.impl.Body.json(s);
+    _ = web.impl.Body.text(s);
+    _ = web.impl.Body.textStream(s);
+    _ = web.impl.BroadcastChannel.new("");
+    _ = web.impl.BufferedChangeEvent.addedRanges(s);
+    _ = web.impl.BufferedChangeEvent.new("", null);
+    _ = web.impl.BufferedChangeEvent.removedRanges(s);
+    _ = web.impl.ByteLengthQueuingStrategy.highWaterMark(s);
+    _ = web.impl.ByteLengthQueuingStrategy.new(null);
+    _ = web.impl.ByteLengthQueuingStrategy.size(s);
+    _ = web.impl.CSS.Hz(0);
+    _ = web.impl.CSS.Q(0);
+    _ = web.impl.CSS.cap(0);
+    _ = web.impl.CSS.ch(0);
+    _ = web.impl.CSS.cm(0);
+    _ = web.impl.CSS.cqb(0);
+    _ = web.impl.CSS.cqh(0);
+    _ = web.impl.CSS.cqi(0);
+    _ = web.impl.CSS.cqmax(0);
+    _ = web.impl.CSS.cqmin(0);
+    _ = web.impl.CSS.cqw(0);
+    _ = web.impl.CSS.deg(0);
+    _ = web.impl.CSS.dpcm(0);
+    _ = web.impl.CSS.dpi(0);
+    _ = web.impl.CSS.dppx(0);
+    _ = web.impl.CSS.dvb(0);
+    _ = web.impl.CSS.dvh(0);
+    _ = web.impl.CSS.dvi(0);
+    _ = web.impl.CSS.dvmax(0);
+    _ = web.impl.CSS.dvmin(0);
+    _ = web.impl.CSS.dvw(0);
+    _ = web.impl.CSS.em(0);
+    _ = web.impl.CSS.ex(0);
+    _ = web.impl.CSS.fr(0);
+    _ = web.impl.CSS.grad(0);
+    _ = web.impl.CSS.ic(0);
+    _ = web.impl.CSS.in(0);
+    _ = web.impl.CSS.kHz(0);
+    _ = web.impl.CSS.lh(0);
+    _ = web.impl.CSS.lvb(0);
+    _ = web.impl.CSS.lvh(0);
+    _ = web.impl.CSS.lvi(0);
+    _ = web.impl.CSS.lvmax(0);
+    _ = web.impl.CSS.lvmin(0);
+    _ = web.impl.CSS.lvw(0);
+    _ = web.impl.CSS.mm(0);
+    _ = web.impl.CSS.ms(0);
+    _ = web.impl.CSS.number(0);
+    _ = web.impl.CSS.pc(0);
+    _ = web.impl.CSS.percent(0);
+    _ = web.impl.CSS.pt(0);
+    _ = web.impl.CSS.px(0);
+    _ = web.impl.CSS.rad(0);
+    _ = web.impl.CSS.rcap(0);
+    _ = web.impl.CSS.rch(0);
+    _ = web.impl.CSS.rem(0);
+    _ = web.impl.CSS.rex(0);
+    _ = web.impl.CSS.ric(0);
+    _ = web.impl.CSS.rlh(0);
+    _ = web.impl.CSS.s(0);
+    _ = web.impl.CSS.svb(0);
+    _ = web.impl.CSS.svh(0);
+    _ = web.impl.CSS.svi(0);
+    _ = web.impl.CSS.svmax(0);
+    _ = web.impl.CSS.svmin(0);
+    _ = web.impl.CSS.svw(0);
+    _ = web.impl.CSS.turn(0);
+    _ = web.impl.CSS.vb(0);
+    _ = web.impl.CSS.vh(0);
+    _ = web.impl.CSS.vi(0);
+    _ = web.impl.CSS.vmax(0);
+    _ = web.impl.CSS.vmin(0);
+    _ = web.impl.CSS.vw(0);
+    _ = web.impl.CSSColor.alpha(s);
+    _ = web.impl.CSSColor.channels(s);
+    _ = web.impl.CSSColor.colorSpace(s);
+    _ = web.impl.CSSColor.new(null, null, null);
+    _ = web.impl.CSSColorValue.parse("");
+    _ = web.impl.CSSCustomMediaRule.query(s);
+    _ = web.impl.CSSGroupingRule.cssRules(s);
+    _ = web.impl.CSSGroupingRule.insertRule(s, "", null);
+    _ = web.impl.CSSHSL.alpha(s);
+    _ = web.impl.CSSHSL.h(s);
+    _ = web.impl.CSSHSL.l(s);
+    _ = web.impl.CSSHSL.new(null, null, null, null);
+    _ = web.impl.CSSHSL.s(s);
+    _ = web.impl.CSSHWB.alpha(s);
+    _ = web.impl.CSSHWB.b(s);
+    _ = web.impl.CSSHWB.h(s);
+    _ = web.impl.CSSHWB.new(js.Value.null, null, null, null);
+    _ = web.impl.CSSHWB.w(s);
+    _ = web.impl.CSSImportRule.media(s);
+    _ = web.impl.CSSImportRule.styleSheet(s);
+    _ = web.impl.CSSKeywordValue.new("");
+    _ = web.impl.CSSLCH.alpha(s);
+    _ = web.impl.CSSLCH.c(s);
+    _ = web.impl.CSSLCH.h(s);
+    _ = web.impl.CSSLCH.l(s);
+    _ = web.impl.CSSLCH.new(null, null, null, null);
+    _ = web.impl.CSSLab.a(s);
+    _ = web.impl.CSSLab.alpha(s);
+    _ = web.impl.CSSLab.b(s);
+    _ = web.impl.CSSLab.l(s);
+    _ = web.impl.CSSLab.new(null, null, null, null);
+    _ = web.impl.CSSMarginRule.style(s);
+    _ = web.impl.CSSMathClamp.lower(s);
+    _ = web.impl.CSSMathClamp.new(null, null, null);
+    _ = web.impl.CSSMathClamp.upper(s);
+    _ = web.impl.CSSMathClamp.value(s);
+    _ = web.impl.CSSMathInvert.new(null);
+    _ = web.impl.CSSMathInvert.value(s);
+    _ = web.impl.CSSMathMax.new(.{});
+    _ = web.impl.CSSMathMax.values(s);
+    _ = web.impl.CSSMathMin.new(.{});
+    _ = web.impl.CSSMathMin.values(s);
+    _ = web.impl.CSSMathNegate.new(null);
+    _ = web.impl.CSSMathNegate.value(s);
+    _ = web.impl.CSSMathProduct.new(.{});
+    _ = web.impl.CSSMathProduct.values(s);
+    _ = web.impl.CSSMathSum.new(.{});
+    _ = web.impl.CSSMathSum.values(s);
+    _ = web.impl.CSSMathValue.operator(s);
+    _ = web.impl.CSSMatrixComponent.matrix(s);
+    _ = web.impl.CSSMatrixComponent.new(js.Value.null, null);
+    _ = web.impl.CSSNumericArray.length(s);
+    _ = web.impl.CSSNumericValue.type(s);
+    _ = web.impl.CSSNumericValue.add(s, .{});
+    _ = web.impl.CSSNumericValue.div(s, .{});
+    _ = web.impl.CSSNumericValue.equals(s, .{});
+    _ = web.impl.CSSNumericValue.max(s, .{});
+    _ = web.impl.CSSNumericValue.min(s, .{});
+    _ = web.impl.CSSNumericValue.mul(s, .{});
+    _ = web.impl.CSSNumericValue.parse("");
+    _ = web.impl.CSSNumericValue.sub(s, .{});
+    _ = web.impl.CSSNumericValue.to(s, "");
+    _ = web.impl.CSSNumericValue.toSum(s, .{});
+    _ = web.impl.CSSOKLCH.alpha(s);
+    _ = web.impl.CSSOKLCH.c(s);
+    _ = web.impl.CSSOKLCH.h(s);
+    _ = web.impl.CSSOKLCH.l(s);
+    _ = web.impl.CSSOKLCH.new(null, null, null, null);
+    _ = web.impl.CSSOKLab.a(s);
+    _ = web.impl.CSSOKLab.alpha(s);
+    _ = web.impl.CSSOKLab.b(s);
+    _ = web.impl.CSSOKLab.l(s);
+    _ = web.impl.CSSOKLab.new(null, null, null, null);
+    _ = web.impl.CSSPageRule.style(s);
+    _ = web.impl.CSSPerspective.length(s);
+    _ = web.impl.CSSPerspective.new(null);
+    _ = web.impl.CSSRGB.alpha(s);
+    _ = web.impl.CSSRGB.b(s);
+    _ = web.impl.CSSRGB.g(s);
+    _ = web.impl.CSSRGB.new(null, null, null, null);
+    _ = web.impl.CSSRGB.r(s);
+    _ = web.impl.CSSRotate.@"new#1"(null, null, null, js.Value.null);
+    _ = web.impl.CSSRotate.angle(s);
+    _ = web.impl.CSSRotate.new(js.Value.null);
+    _ = web.impl.CSSRotate.x(s);
+    _ = web.impl.CSSRotate.y(s);
+    _ = web.impl.CSSRotate.z(s);
+    _ = web.impl.CSSRule.type(s);
+    _ = web.impl.CSSRule.parentRule(s);
+    _ = web.impl.CSSRule.parentStyleSheet(s);
+    _ = web.impl.CSSRuleList.item(s, 0);
+    _ = web.impl.CSSRuleList.length(s);
+    _ = web.impl.CSSScale.new(null, null, null);
+    _ = web.impl.CSSScale.x(s);
+    _ = web.impl.CSSScale.y(s);
+    _ = web.impl.CSSScale.z(s);
+    _ = web.impl.CSSSkew.ax(s);
+    _ = web.impl.CSSSkew.ay(s);
+    _ = web.impl.CSSSkew.new(js.Value.null, js.Value.null);
+    _ = web.impl.CSSSkewX.ax(s);
+    _ = web.impl.CSSSkewX.new(js.Value.null);
+    _ = web.impl.CSSSkewY.ay(s);
+    _ = web.impl.CSSSkewY.new(js.Value.null);
+    _ = web.impl.CSSStyleDeclaration.length(s);
+    _ = web.impl.CSSStyleDeclaration.parentRule(s);
+    _ = web.impl.CSSStyleRule.style(s);
+    _ = web.impl.CSSStyleRule.styleMap(s);
+    _ = web.impl.CSSStyleSheet.addRule(s, null, null, null);
+    _ = web.impl.CSSStyleSheet.cssRules(s);
+    _ = web.impl.CSSStyleSheet.insertRule(s, "", null);
+    _ = web.impl.CSSStyleSheet.new(null);
+    _ = web.impl.CSSStyleSheet.ownerRule(s);
+    _ = web.impl.CSSStyleSheet.replace(s, "");
+    _ = web.impl.CSSStyleSheet.rules(s);
+    _ = web.impl.CSSStyleValue.parse("", "");
+    _ = web.impl.CSSStyleValue.parseAll("", "");
+    _ = web.impl.CSSTransformComponent.is2D(s);
+    _ = web.impl.CSSTransformComponent.toMatrix(s);
+    _ = web.impl.CSSTransformValue.is2D(s);
+    _ = web.impl.CSSTransformValue.length(s);
+    _ = web.impl.CSSTransformValue.new(null);
+    _ = web.impl.CSSTransformValue.toMatrix(s);
+    _ = web.impl.CSSTranslate.new(js.Value.null, js.Value.null, null);
+    _ = web.impl.CSSTranslate.x(s);
+    _ = web.impl.CSSTranslate.y(s);
+    _ = web.impl.CSSTranslate.z(s);
+    _ = web.impl.CSSUnitValue.new(0, "");
+    _ = web.impl.CSSUnitValue.value(s);
+    _ = web.impl.CSSUnparsedValue.length(s);
+    _ = web.impl.CSSUnparsedValue.new(null);
+    _ = web.impl.CSSVariableReferenceValue.fallback(s);
+    _ = web.impl.CSSVariableReferenceValue.new("", null);
+    _ = web.impl.CSSViewTransitionRule.types(s);
+    _ = web.impl.Cache.add(s, null);
+    _ = web.impl.Cache.addAll(s, null);
+    _ = web.impl.Cache.delete(s, null, null);
+    _ = web.impl.Cache.keys(s, null, null);
+    _ = web.impl.Cache.match(s, null, null);
+    _ = web.impl.Cache.matchAll(s, null, null);
+    _ = web.impl.Cache.put(s, null, js.Value.null);
+    _ = web.impl.CacheStorage.delete(s, "");
+    _ = web.impl.CacheStorage.has(s, "");
+    _ = web.impl.CacheStorage.keys(s);
+    _ = web.impl.CacheStorage.match(s, null, null);
+    _ = web.impl.CacheStorage.open(s, "");
+    _ = web.impl.CanvasCompositing.globalAlpha(s);
+    _ = web.impl.CanvasDrawPath.@"isPointInPath#1"(s, js.Value.null, 0, 0, null);
+    _ = web.impl.CanvasDrawPath.@"isPointInStroke#1"(s, js.Value.null, 0, 0);
+    _ = web.impl.CanvasDrawPath.isPointInPath(s, 0, 0, null);
+    _ = web.impl.CanvasDrawPath.isPointInStroke(s, 0, 0);
+    _ = web.impl.CanvasFillStrokeStyles.createConicGradient(s, 0, 0, 0);
+    _ = web.impl.CanvasFillStrokeStyles.createLinearGradient(s, 0, 0, 0, 0);
+    _ = web.impl.CanvasFillStrokeStyles.createPattern(s, js.Value.null, "");
+    _ = web.impl.CanvasFillStrokeStyles.createRadialGradient(s, 0, 0, 0, 0, 0, 0);
+    _ = web.impl.CanvasFillStrokeStyles.fillStyle(s);
+    _ = web.impl.CanvasFillStrokeStyles.strokeStyle(s);
+    _ = web.impl.CanvasImageData.@"createImageData#1"(s, js.Value.null);
+    _ = web.impl.CanvasImageData.createImageData(s, 0, 0, null);
+    _ = web.impl.CanvasImageData.getImageData(s, 0, 0, 0, 0, null);
+    _ = web.impl.CanvasImageSmoothing.imageSmoothingEnabled(s);
+    _ = web.impl.CanvasImageSmoothing.imageSmoothingQuality(s);
+    _ = web.impl.CanvasPathDrawingStyles.getLineDash(s);
+    _ = web.impl.CanvasPathDrawingStyles.lineCap(s);
+    _ = web.impl.CanvasPathDrawingStyles.lineDashOffset(s);
+    _ = web.impl.CanvasPathDrawingStyles.lineJoin(s);
+    _ = web.impl.CanvasPathDrawingStyles.lineWidth(s);
+    _ = web.impl.CanvasPathDrawingStyles.miterLimit(s);
+    _ = web.impl.CanvasRenderingContext2D.canvas(s);
+    _ = web.impl.CanvasSettings.getContextAttributes(s);
+    _ = web.impl.CanvasShadowStyles.shadowBlur(s);
+    _ = web.impl.CanvasShadowStyles.shadowOffsetX(s);
+    _ = web.impl.CanvasShadowStyles.shadowOffsetY(s);
+    _ = web.impl.CanvasState.isContextLost(s);
+    _ = web.impl.CanvasText.measureText(s, "");
+    _ = web.impl.CanvasTextDrawingStyles.direction(s);
+    _ = web.impl.CanvasTextDrawingStyles.fontKerning(s);
+    _ = web.impl.CanvasTextDrawingStyles.fontStretch(s);
+    _ = web.impl.CanvasTextDrawingStyles.fontVariantCaps(s);
+    _ = web.impl.CanvasTextDrawingStyles.textAlign(s);
+    _ = web.impl.CanvasTextDrawingStyles.textBaseline(s);
+    _ = web.impl.CanvasTextDrawingStyles.textRendering(s);
+    _ = web.impl.CanvasTransform.getTransform(s);
+    _ = web.impl.CaretPosition.getClientRect(s);
+    _ = web.impl.CaretPosition.offset(s);
+    _ = web.impl.CaretPosition.offsetNode(s);
+    _ = web.impl.ChannelMergerNode.new(js.Value.null, null);
+    _ = web.impl.ChannelSplitterNode.new(js.Value.null, null);
+    _ = web.impl.ChapterInformation.artwork(s);
+    _ = web.impl.ChapterInformation.startTime(s);
+    _ = web.impl.CharacterData.length(s);
+    _ = web.impl.Clipboard.read(s, null);
+    _ = web.impl.Clipboard.readText(s);
+    _ = web.impl.Clipboard.write(s, null);
+    _ = web.impl.Clipboard.writeText(s, "");
+    _ = web.impl.ClipboardChangeEvent.changeId(s);
+    _ = web.impl.ClipboardChangeEvent.new("", null);
+    _ = web.impl.ClipboardChangeEvent.types(s);
+    _ = web.impl.ClipboardEvent.clipboardData(s);
+    _ = web.impl.ClipboardEvent.new("", null);
+    _ = web.impl.ClipboardItem.getType(s, "");
+    _ = web.impl.ClipboardItem.new(null, null);
+    _ = web.impl.ClipboardItem.presentationStyle(s);
+    _ = web.impl.ClipboardItem.supports("");
+    _ = web.impl.ClipboardItem.types(s);
+    _ = web.impl.CloseEvent.code(s);
+    _ = web.impl.CloseEvent.new("", null);
+    _ = web.impl.CloseEvent.wasClean(s);
+    _ = web.impl.CloseWatcher.new(null);
+    _ = web.impl.CommandEvent.new("", null);
+    _ = web.impl.CommandEvent.source(s);
+    _ = web.impl.Comment.new(null);
+    _ = web.impl.CompositionEvent.new("", null);
+    _ = web.impl.CompressionStream.new(@fromBackingInt(0));
+    _ = web.impl.ConstantSourceNode.new(js.Value.null, null);
+    _ = web.impl.ConstantSourceNode.offset(s);
+    _ = web.impl.ConvolverNode.buffer(s);
+    _ = web.impl.ConvolverNode.new(js.Value.null, null);
+    _ = web.impl.ConvolverNode.normalize(s);
+    _ = web.impl.CountQueuingStrategy.highWaterMark(s);
+    _ = web.impl.CountQueuingStrategy.new(null);
+    _ = web.impl.CountQueuingStrategy.size(s);
+    _ = web.impl.Credential.isConditionalMediationAvailable();
+    _ = web.impl.CredentialsContainer.create(s, null);
+    _ = web.impl.CredentialsContainer.get(s, null);
+    _ = web.impl.CredentialsContainer.preventSilentAccess(s);
+    _ = web.impl.CredentialsContainer.store(s, js.Value.null);
+    _ = web.impl.Crypto.getRandomValues(s, null);
+    _ = web.impl.Crypto.subtle(s);
+    _ = web.impl.CryptoKey.type(s);
+    _ = web.impl.CryptoKey.algorithm(s);
+    _ = web.impl.CryptoKey.extractable(s);
+    _ = web.impl.CryptoKey.usages(s);
+    _ = web.impl.CustomElementRegistry.get(s, "");
+    _ = web.impl.CustomElementRegistry.new();
+    _ = web.impl.CustomElementRegistry.whenDefined(s, "");
+    _ = web.impl.CustomEvent.detail(s);
+    _ = web.impl.CustomEvent.new("", null);
+    _ = web.impl.DOMException.code(s);
+    _ = web.impl.DOMException.new(null, null);
+    _ = web.impl.DOMImplementation.createDocument(s, null, "", null);
+    _ = web.impl.DOMImplementation.createDocumentType(s, "", "", "");
+    _ = web.impl.DOMImplementation.createHTMLDocument(s, null);
+    _ = web.impl.DOMImplementation.hasFeature(s);
+    _ = web.impl.DOMMatrix.a(s);
+    _ = web.impl.DOMMatrix.b(s);
+    _ = web.impl.DOMMatrix.c(s);
+    _ = web.impl.DOMMatrix.d(s);
+    _ = web.impl.DOMMatrix.e(s);
+    _ = web.impl.DOMMatrix.f(s);
+    _ = web.impl.DOMMatrix.fromFloat32Array(null);
+    _ = web.impl.DOMMatrix.fromFloat64Array(null);
+    _ = web.impl.DOMMatrix.fromMatrix(null);
+    _ = web.impl.DOMMatrix.invertSelf(s);
+    _ = web.impl.DOMMatrix.m11(s);
+    _ = web.impl.DOMMatrix.m12(s);
+    _ = web.impl.DOMMatrix.m13(s);
+    _ = web.impl.DOMMatrix.m14(s);
+    _ = web.impl.DOMMatrix.m21(s);
+    _ = web.impl.DOMMatrix.m22(s);
+    _ = web.impl.DOMMatrix.m23(s);
+    _ = web.impl.DOMMatrix.m24(s);
+    _ = web.impl.DOMMatrix.m31(s);
+    _ = web.impl.DOMMatrix.m32(s);
+    _ = web.impl.DOMMatrix.m33(s);
+    _ = web.impl.DOMMatrix.m34(s);
+    _ = web.impl.DOMMatrix.m41(s);
+    _ = web.impl.DOMMatrix.m42(s);
+    _ = web.impl.DOMMatrix.m43(s);
+    _ = web.impl.DOMMatrix.m44(s);
+    _ = web.impl.DOMMatrix.multiplySelf(s, null);
+    _ = web.impl.DOMMatrix.new(null);
+    _ = web.impl.DOMMatrix.preMultiplySelf(s, null);
+    _ = web.impl.DOMMatrix.rotateAxisAngleSelf(s, null, null, null, null);
+    _ = web.impl.DOMMatrix.rotateFromVectorSelf(s, null, null);
+    _ = web.impl.DOMMatrix.rotateSelf(s, null, null, null);
+    _ = web.impl.DOMMatrix.scale3dSelf(s, null, null, null, null);
+    _ = web.impl.DOMMatrix.scaleSelf(s, null, null, null, null, null, null);
+    _ = web.impl.DOMMatrix.setMatrixValue(s, "");
+    _ = web.impl.DOMMatrix.skewXSelf(s, null);
+    _ = web.impl.DOMMatrix.skewYSelf(s, null);
+    _ = web.impl.DOMMatrix.translateSelf(s, null, null, null);
+    _ = web.impl.DOMMatrixReadOnly.a(s);
+    _ = web.impl.DOMMatrixReadOnly.b(s);
+    _ = web.impl.DOMMatrixReadOnly.c(s);
+    _ = web.impl.DOMMatrixReadOnly.d(s);
+    _ = web.impl.DOMMatrixReadOnly.e(s);
+    _ = web.impl.DOMMatrixReadOnly.f(s);
+    _ = web.impl.DOMMatrixReadOnly.flipX(s);
+    _ = web.impl.DOMMatrixReadOnly.flipY(s);
+    _ = web.impl.DOMMatrixReadOnly.fromFloat32Array(null);
+    _ = web.impl.DOMMatrixReadOnly.fromFloat64Array(null);
+    _ = web.impl.DOMMatrixReadOnly.fromMatrix(null);
+    _ = web.impl.DOMMatrixReadOnly.inverse(s);
+    _ = web.impl.DOMMatrixReadOnly.is2D(s);
+    _ = web.impl.DOMMatrixReadOnly.isIdentity(s);
+    _ = web.impl.DOMMatrixReadOnly.m11(s);
+    _ = web.impl.DOMMatrixReadOnly.m12(s);
+    _ = web.impl.DOMMatrixReadOnly.m13(s);
+    _ = web.impl.DOMMatrixReadOnly.m14(s);
+    _ = web.impl.DOMMatrixReadOnly.m21(s);
+    _ = web.impl.DOMMatrixReadOnly.m22(s);
+    _ = web.impl.DOMMatrixReadOnly.m23(s);
+    _ = web.impl.DOMMatrixReadOnly.m24(s);
+    _ = web.impl.DOMMatrixReadOnly.m31(s);
+    _ = web.impl.DOMMatrixReadOnly.m32(s);
+    _ = web.impl.DOMMatrixReadOnly.m33(s);
+    _ = web.impl.DOMMatrixReadOnly.m34(s);
+    _ = web.impl.DOMMatrixReadOnly.m41(s);
+    _ = web.impl.DOMMatrixReadOnly.m42(s);
+    _ = web.impl.DOMMatrixReadOnly.m43(s);
+    _ = web.impl.DOMMatrixReadOnly.m44(s);
+    _ = web.impl.DOMMatrixReadOnly.multiply(s, null);
+    _ = web.impl.DOMMatrixReadOnly.new(null);
+    _ = web.impl.DOMMatrixReadOnly.rotate(s, null, null, null);
+    _ = web.impl.DOMMatrixReadOnly.rotateAxisAngle(s, null, null, null, null);
+    _ = web.impl.DOMMatrixReadOnly.rotateFromVector(s, null, null);
+    _ = web.impl.DOMMatrixReadOnly.scale(s, null, null, null, null, null, null);
+    _ = web.impl.DOMMatrixReadOnly.scale3d(s, null, null, null, null);
+    _ = web.impl.DOMMatrixReadOnly.scaleNonUniform(s, null, null);
+    _ = web.impl.DOMMatrixReadOnly.skewX(s, null);
+    _ = web.impl.DOMMatrixReadOnly.skewY(s, null);
+    _ = web.impl.DOMMatrixReadOnly.toFloat32Array(s);
+    _ = web.impl.DOMMatrixReadOnly.toFloat64Array(s);
+    _ = web.impl.DOMMatrixReadOnly.toJSON(s);
+    _ = web.impl.DOMMatrixReadOnly.transformPoint(s, null);
+    _ = web.impl.DOMMatrixReadOnly.translate(s, null, null, null);
+    _ = web.impl.DOMParser.new();
+    _ = web.impl.DOMParser.parseFromString(s, null, @fromBackingInt(0));
+    _ = web.impl.DOMPoint.fromPoint(null);
+    _ = web.impl.DOMPoint.new(null, null, null, null);
+    _ = web.impl.DOMPoint.w(s);
+    _ = web.impl.DOMPoint.x(s);
+    _ = web.impl.DOMPoint.y(s);
+    _ = web.impl.DOMPoint.z(s);
+    _ = web.impl.DOMPointReadOnly.fromPoint(null);
+    _ = web.impl.DOMPointReadOnly.matrixTransform(s, null);
+    _ = web.impl.DOMPointReadOnly.new(null, null, null, null);
+    _ = web.impl.DOMPointReadOnly.toJSON(s);
+    _ = web.impl.DOMPointReadOnly.w(s);
+    _ = web.impl.DOMPointReadOnly.x(s);
+    _ = web.impl.DOMPointReadOnly.y(s);
+    _ = web.impl.DOMPointReadOnly.z(s);
+    _ = web.impl.DOMQuad.fromQuad(null);
+    _ = web.impl.DOMQuad.fromRect(null);
+    _ = web.impl.DOMQuad.getBounds(s);
+    _ = web.impl.DOMQuad.new(null, null, null, null);
+    _ = web.impl.DOMQuad.p1(s);
+    _ = web.impl.DOMQuad.p2(s);
+    _ = web.impl.DOMQuad.p3(s);
+    _ = web.impl.DOMQuad.p4(s);
+    _ = web.impl.DOMQuad.toJSON(s);
+    _ = web.impl.DOMRect.fromRect(null);
+    _ = web.impl.DOMRect.height(s);
+    _ = web.impl.DOMRect.new(null, null, null, null);
+    _ = web.impl.DOMRect.width(s);
+    _ = web.impl.DOMRect.x(s);
+    _ = web.impl.DOMRect.y(s);
+    _ = web.impl.DOMRectList.item(s, 0);
+    _ = web.impl.DOMRectList.length(s);
+    _ = web.impl.DOMRectReadOnly.bottom(s);
+    _ = web.impl.DOMRectReadOnly.fromRect(null);
+    _ = web.impl.DOMRectReadOnly.height(s);
+    _ = web.impl.DOMRectReadOnly.left(s);
+    _ = web.impl.DOMRectReadOnly.new(null, null, null, null);
+    _ = web.impl.DOMRectReadOnly.right(s);
+    _ = web.impl.DOMRectReadOnly.toJSON(s);
+    _ = web.impl.DOMRectReadOnly.top(s);
+    _ = web.impl.DOMRectReadOnly.width(s);
+    _ = web.impl.DOMRectReadOnly.x(s);
+    _ = web.impl.DOMRectReadOnly.y(s);
+    _ = web.impl.DOMStringList.contains(s, "");
+    _ = web.impl.DOMStringList.length(s);
+    _ = web.impl.DOMTokenList.contains(s, "");
+    _ = web.impl.DOMTokenList.length(s);
+    _ = web.impl.DOMTokenList.replace(s, "", "");
+    _ = web.impl.DOMTokenList.supports(s, "");
+    _ = web.impl.DOMTokenList.toggle(s, "", null);
+    _ = web.impl.DataTransfer.files(s);
+    _ = web.impl.DataTransfer.items(s);
+    _ = web.impl.DataTransfer.new();
+    _ = web.impl.DataTransfer.types(s);
+    _ = web.impl.DataTransferItem.getAsFile(s);
+    _ = web.impl.DataTransferItem.getAsFileSystemHandle(s);
+    _ = web.impl.DataTransferItem.webkitGetAsEntry(s);
+    _ = web.impl.DataTransferItemList.@"add#1"(s, js.Value.null);
+    _ = web.impl.DataTransferItemList.add(s, "", "");
+    _ = web.impl.DataTransferItemList.length(s);
+    _ = web.impl.DecompressionStream.new(@fromBackingInt(0));
+    _ = web.impl.DelayNode.delayTime(s);
+    _ = web.impl.DelayNode.new(js.Value.null, null);
+    _ = web.impl.DeviceChangeEvent.devices(s);
+    _ = web.impl.DeviceChangeEvent.new("", null);
+    _ = web.impl.DeviceChangeEvent.userInsertedDevices(s);
+    _ = web.impl.Document.@"open#1"(s, "", "", "");
+    _ = web.impl.Document.activeViewTransition(s);
+    _ = web.impl.Document.adoptNode(s, js.Value.null);
+    _ = web.impl.Document.all(s);
+    _ = web.impl.Document.anchors(s);
+    _ = web.impl.Document.applets(s);
+    _ = web.impl.Document.body(s);
+    _ = web.impl.Document.caretPositionFromPoint(s, 0, 0, null);
+    _ = web.impl.Document.createAttribute(s, "");
+    _ = web.impl.Document.createAttributeNS(s, null, "");
+    _ = web.impl.Document.createCDATASection(s, "");
+    _ = web.impl.Document.createComment(s, "");
+    _ = web.impl.Document.createDocumentFragment(s);
+    _ = web.impl.Document.createElement(s, "", null);
+    _ = web.impl.Document.createElementNS(s, null, "", null);
+    _ = web.impl.Document.createEvent(s, "");
+    _ = web.impl.Document.createNodeIterator(s, js.Value.null, null, null);
+    _ = web.impl.Document.createProcessingInstruction(s, "", "");
+    _ = web.impl.Document.createRange(s);
+    _ = web.impl.Document.createTextNode(s, "");
+    _ = web.impl.Document.createTreeWalker(s, js.Value.null, null, null);
+    _ = web.impl.Document.currentScript(s);
+    _ = web.impl.Document.defaultView(s);
+    _ = web.impl.Document.doctype(s);
+    _ = web.impl.Document.documentElement(s);
+    _ = web.impl.Document.elementFromPoint(s, 0, 0);
+    _ = web.impl.Document.elementsFromPoint(s, 0, 0);
+    _ = web.impl.Document.embeds(s);
+    _ = web.impl.Document.execCommand(s, "", null, null);
+    _ = web.impl.Document.exitFullscreen(s);
+    _ = web.impl.Document.forms(s);
+    _ = web.impl.Document.fullscreen(s);
+    _ = web.impl.Document.fullscreenEnabled(s);
+    _ = web.impl.Document.getElementsByClassName(s, "");
+    _ = web.impl.Document.getElementsByName(s, "");
+    _ = web.impl.Document.getElementsByTagName(s, "");
+    _ = web.impl.Document.getElementsByTagNameNS(s, null, "");
+    _ = web.impl.Document.getSelection(s);
+    _ = web.impl.Document.hasFocus(s);
+    _ = web.impl.Document.head(s);
+    _ = web.impl.Document.hidden(s);
+    _ = web.impl.Document.images(s);
+    _ = web.impl.Document.implementation(s);
+    _ = web.impl.Document.importNode(s, js.Value.null, null);
+    _ = web.impl.Document.links(s);
+    _ = web.impl.Document.location(s);
+    _ = web.impl.Document.new();
+    _ = web.impl.Document.open(s, null, null);
+    _ = web.impl.Document.parseHTML("", null);
+    _ = web.impl.Document.parseHTMLUnsafe(null, null);
+    _ = web.impl.Document.plugins(s);
+    _ = web.impl.Document.queryCommandEnabled(s, "");
+    _ = web.impl.Document.queryCommandIndeterm(s, "");
+    _ = web.impl.Document.queryCommandState(s, "");
+    _ = web.impl.Document.queryCommandSupported(s, "");
+    _ = web.impl.Document.readyState(s);
+    _ = web.impl.Document.scripts(s);
+    _ = web.impl.Document.scrollingElement(s);
+    _ = web.impl.Document.startViewTransition(s, null);
+    _ = web.impl.Document.timeline(s);
+    _ = web.impl.Document.visibilityState(s);
+    _ = web.impl.DocumentFragment.new();
+    _ = web.impl.DocumentOrShadowRoot.activeElement(s);
+    _ = web.impl.DocumentOrShadowRoot.adoptedStyleSheets(s);
+    _ = web.impl.DocumentOrShadowRoot.customElementRegistry(s);
+    _ = web.impl.DocumentOrShadowRoot.fullscreenElement(s);
+    _ = web.impl.DocumentOrShadowRoot.getAnimations(s);
+    _ = web.impl.DocumentOrShadowRoot.pointerLockElement(s);
+    _ = web.impl.DocumentOrShadowRoot.styleSheets(s);
+    _ = web.impl.DocumentTimeline.new(null);
+    _ = web.impl.DragEvent.dataTransfer(s);
+    _ = web.impl.DragEvent.new("", null);
+    _ = web.impl.DynamicsCompressorNode.attack(s);
+    _ = web.impl.DynamicsCompressorNode.knee(s);
+    _ = web.impl.DynamicsCompressorNode.new(js.Value.null, null);
+    _ = web.impl.DynamicsCompressorNode.ratio(s);
+    _ = web.impl.DynamicsCompressorNode.reduction(s);
+    _ = web.impl.DynamicsCompressorNode.release(s);
+    _ = web.impl.DynamicsCompressorNode.threshold(s);
+    _ = web.impl.Element.@"scroll#1"(s, 0, 0);
+    _ = web.impl.Element.@"scrollBy#1"(s, 0, 0);
+    _ = web.impl.Element.@"scrollTo#1"(s, 0, 0);
+    _ = web.impl.Element.activeViewTransition(s);
+    _ = web.impl.Element.attachShadow(s, null);
+    _ = web.impl.Element.attributes(s);
+    _ = web.impl.Element.checkVisibility(s, null);
+    _ = web.impl.Element.classList(s);
+    _ = web.impl.Element.clientHeight(s);
+    _ = web.impl.Element.clientLeft(s);
+    _ = web.impl.Element.clientTop(s);
+    _ = web.impl.Element.clientWidth(s);
+    _ = web.impl.Element.closest(s, "");
+    _ = web.impl.Element.computedStyleMap(s);
+    _ = web.impl.Element.currentCSSZoom(s);
+    _ = web.impl.Element.customElementRegistry(s);
+    _ = web.impl.Element.getAttributeNames(s);
+    _ = web.impl.Element.getAttributeNode(s, "");
+    _ = web.impl.Element.getAttributeNodeNS(s, null, "");
+    _ = web.impl.Element.getBoundingClientRect(s);
+    _ = web.impl.Element.getClientRects(s);
+    _ = web.impl.Element.getElementsByClassName(s, "");
+    _ = web.impl.Element.getElementsByTagName(s, "");
+    _ = web.impl.Element.getElementsByTagNameNS(s, null, "");
+    _ = web.impl.Element.hasAttribute(s, "");
+    _ = web.impl.Element.hasAttributeNS(s, null, "");
+    _ = web.impl.Element.hasAttributes(s);
+    _ = web.impl.Element.hasPointerCapture(s, 0);
+    _ = web.impl.Element.innerHTML(s);
+    _ = web.impl.Element.insertAdjacentElement(s, "", js.Value.null);
+    _ = web.impl.Element.matches(s, "");
+    _ = web.impl.Element.outerHTML(s);
+    _ = web.impl.Element.removeAttributeNode(s, js.Value.null);
+    _ = web.impl.Element.requestFullscreen(s, null);
+    _ = web.impl.Element.requestPointerLock(s, null);
+    _ = web.impl.Element.scroll(s, null);
+    _ = web.impl.Element.scrollBy(s, null);
+    _ = web.impl.Element.scrollHeight(s);
+    _ = web.impl.Element.scrollIntoView(s, null);
+    _ = web.impl.Element.scrollLeft(s);
+    _ = web.impl.Element.scrollTo(s, null);
+    _ = web.impl.Element.scrollTop(s);
+    _ = web.impl.Element.scrollWidth(s);
+    _ = web.impl.Element.setAttributeNode(s, js.Value.null);
+    _ = web.impl.Element.setAttributeNodeNS(s, js.Value.null);
+    _ = web.impl.Element.shadowRoot(s);
+    _ = web.impl.Element.startViewTransition(s, null);
+    _ = web.impl.Element.toggleAttribute(s, "", null);
+    _ = web.impl.Element.webkitMatchesSelector(s, "");
+    _ = web.impl.ElementCSSInlineStyle.attributeStyleMap(s);
+    _ = web.impl.ElementCSSInlineStyle.style(s);
+    _ = web.impl.ElementContentEditable.isContentEditable(s);
+    _ = web.impl.ElementInternals.checkValidity(s);
+    _ = web.impl.ElementInternals.form(s);
+    _ = web.impl.ElementInternals.labels(s);
+    _ = web.impl.ElementInternals.reportValidity(s);
+    _ = web.impl.ElementInternals.shadowRoot(s);
+    _ = web.impl.ElementInternals.states(s);
+    _ = web.impl.ElementInternals.validity(s);
+    _ = web.impl.ElementInternals.willValidate(s);
+    _ = web.impl.EncodedAudioChunk.type(s);
+    _ = web.impl.EncodedAudioChunk.byteLength(s);
+    _ = web.impl.EncodedAudioChunk.duration(s);
+    _ = web.impl.EncodedAudioChunk.new(null);
+    _ = web.impl.EncodedAudioChunk.timestamp(s);
+    _ = web.impl.EncodedVideoChunk.type(s);
+    _ = web.impl.EncodedVideoChunk.byteLength(s);
+    _ = web.impl.EncodedVideoChunk.duration(s);
+    _ = web.impl.EncodedVideoChunk.new(null);
+    _ = web.impl.EncodedVideoChunk.timestamp(s);
+    _ = web.impl.ErrorEvent.@"error"(s);
+    _ = web.impl.ErrorEvent.colno(s);
+    _ = web.impl.ErrorEvent.lineno(s);
+    _ = web.impl.ErrorEvent.new("", null);
+    _ = web.impl.Event.bubbles(s);
+    _ = web.impl.Event.cancelBubble(s);
+    _ = web.impl.Event.cancelable(s);
+    _ = web.impl.Event.composed(s);
+    _ = web.impl.Event.composedPath(s);
+    _ = web.impl.Event.currentTarget(s);
+    _ = web.impl.Event.defaultPrevented(s);
+    _ = web.impl.Event.eventPhase(s);
+    _ = web.impl.Event.isTrusted(s);
+    _ = web.impl.Event.new("", null);
+    _ = web.impl.Event.returnValue(s);
+    _ = web.impl.Event.srcElement(s);
+    _ = web.impl.Event.target(s);
+    _ = web.impl.Event.timeStamp(s);
+    _ = web.impl.EventSource.new("", null);
+    _ = web.impl.EventSource.readyState(s);
+    _ = web.impl.EventSource.withCredentials(s);
+    _ = web.impl.EventTarget.dispatchEvent(s, js.Value.null);
+    _ = web.impl.EventTarget.new();
+    _ = web.impl.EyeDropper.new();
+    _ = web.impl.EyeDropper.open(s, null);
+    _ = web.impl.FederatedCredential.new(null);
+    _ = web.impl.FetchLaterResult.activated(s);
+    _ = web.impl.File.lastModified(s);
+    _ = web.impl.File.new(null, "", null);
+    _ = web.impl.FileList.item(s, 0);
+    _ = web.impl.FileList.length(s);
+    _ = web.impl.FileReader.@"error"(s);
+    _ = web.impl.FileReader.new();
+    _ = web.impl.FileReader.readyState(s);
+    _ = web.impl.FileReader.result(s);
+    _ = web.impl.FileSystem.root(s);
+    _ = web.impl.FileSystemDirectoryEntry.createReader(s);
+    _ = web.impl.FileSystemDirectoryHandle.getDirectoryHandle(s, "", null);
+    _ = web.impl.FileSystemDirectoryHandle.getFileHandle(s, "", null);
+    _ = web.impl.FileSystemDirectoryHandle.removeEntry(s, "", null);
+    _ = web.impl.FileSystemDirectoryHandle.resolve(s, js.Value.null);
+    _ = web.impl.FileSystemEntry.filesystem(s);
+    _ = web.impl.FileSystemEntry.isDirectory(s);
+    _ = web.impl.FileSystemEntry.isFile(s);
+    _ = web.impl.FileSystemFileHandle.createWritable(s, null);
+    _ = web.impl.FileSystemFileHandle.getFile(s);
+    _ = web.impl.FileSystemHandle.isSameEntry(s, js.Value.null);
+    _ = web.impl.FileSystemHandle.kind(s);
+    _ = web.impl.FileSystemHandle.queryPermission(s, null);
+    _ = web.impl.FileSystemHandle.requestPermission(s, null);
+    _ = web.impl.FileSystemWritableFileStream.seek(s, 0);
+    _ = web.impl.FileSystemWritableFileStream.truncate(s, 0);
+    _ = web.impl.FileSystemWritableFileStream.write(s, null);
+    _ = web.impl.FocusEvent.new("", null);
+    _ = web.impl.FocusEvent.relatedTarget(s);
+    _ = web.impl.FontFace.features(s);
+    _ = web.impl.FontFace.load(s);
+    _ = web.impl.FontFace.loaded(s);
+    _ = web.impl.FontFace.new("", null, null);
+    _ = web.impl.FontFace.palettes(s);
+    _ = web.impl.FontFace.status(s);
+    _ = web.impl.FontFace.variations(s);
+    _ = web.impl.FontFacePalette.length(s);
+    _ = web.impl.FontFacePalette.usableWithDarkBackground(s);
+    _ = web.impl.FontFacePalette.usableWithLightBackground(s);
+    _ = web.impl.FontFacePalettes.length(s);
+    _ = web.impl.FontFaceSet.add(s, js.Value.null);
+    _ = web.impl.FontFaceSet.check(s, "", null);
+    _ = web.impl.FontFaceSet.delete(s, js.Value.null);
+    _ = web.impl.FontFaceSet.load(s, "", null);
+    _ = web.impl.FontFaceSet.ready(s);
+    _ = web.impl.FontFaceSet.status(s);
+    _ = web.impl.FontFaceSetLoadEvent.fontfaces(s);
+    _ = web.impl.FontFaceSetLoadEvent.new("", null);
+    _ = web.impl.FontFaceSource.fonts(s);
+    _ = web.impl.FontFaceVariationAxis.defaultValue(s);
+    _ = web.impl.FontFaceVariationAxis.maximumValue(s);
+    _ = web.impl.FontFaceVariationAxis.minimumValue(s);
+    _ = web.impl.FormData.get(s, "");
+    _ = web.impl.FormData.getAll(s, "");
+    _ = web.impl.FormData.has(s, "");
+    _ = web.impl.FormData.new(null, null);
+    _ = web.impl.FormDataEvent.formData(s);
+    _ = web.impl.FormDataEvent.new("", null);
+    _ = web.impl.GPU.getPreferredCanvasFormat(s);
+    _ = web.impl.GPU.requestAdapter(s, null);
+    _ = web.impl.GPU.wgslLanguageFeatures(s);
+    _ = web.impl.GPUAdapter.features(s);
+    _ = web.impl.GPUAdapter.info(s);
+    _ = web.impl.GPUAdapter.limits(s);
+    _ = web.impl.GPUAdapter.requestDevice(s, null);
+    _ = web.impl.GPUAdapterInfo.isFallbackAdapter(s);
+    _ = web.impl.GPUAdapterInfo.subgroupMaxSize(s);
+    _ = web.impl.GPUAdapterInfo.subgroupMinSize(s);
+    _ = web.impl.GPUBuffer.getMappedRange(s, null, null);
+    _ = web.impl.GPUBuffer.mapAsync(s, 0, null, null);
+    _ = web.impl.GPUBuffer.mapState(s);
+    _ = web.impl.GPUBuffer.size(s);
+    _ = web.impl.GPUBuffer.usage(s);
+    _ = web.impl.GPUCanvasContext.canvas(s);
+    _ = web.impl.GPUCanvasContext.getConfiguration(s);
+    _ = web.impl.GPUCanvasContext.getCurrentTexture(s);
+    _ = web.impl.GPUCommandEncoder.beginComputePass(s, null);
+    _ = web.impl.GPUCommandEncoder.beginRenderPass(s, null);
+    _ = web.impl.GPUCommandEncoder.finish(s, null);
+    _ = web.impl.GPUCompilationInfo.messages(s);
+    _ = web.impl.GPUCompilationMessage.type(s);
+    _ = web.impl.GPUCompilationMessage.length(s);
+    _ = web.impl.GPUCompilationMessage.lineNum(s);
+    _ = web.impl.GPUCompilationMessage.linePos(s);
+    _ = web.impl.GPUCompilationMessage.offset(s);
+    _ = web.impl.GPUDevice.adapterInfo(s);
+    _ = web.impl.GPUDevice.createBindGroup(s, null);
+    _ = web.impl.GPUDevice.createBindGroupLayout(s, null);
+    _ = web.impl.GPUDevice.createBuffer(s, null);
+    _ = web.impl.GPUDevice.createCommandEncoder(s, null);
+    _ = web.impl.GPUDevice.createComputePipeline(s, null);
+    _ = web.impl.GPUDevice.createComputePipelineAsync(s, null);
+    _ = web.impl.GPUDevice.createPipelineLayout(s, null);
+    _ = web.impl.GPUDevice.createQuerySet(s, null);
+    _ = web.impl.GPUDevice.createRenderBundleEncoder(s, null);
+    _ = web.impl.GPUDevice.createRenderPipeline(s, null);
+    _ = web.impl.GPUDevice.createRenderPipelineAsync(s, null);
+    _ = web.impl.GPUDevice.createSampler(s, null);
+    _ = web.impl.GPUDevice.createShaderModule(s, null);
+    _ = web.impl.GPUDevice.createTexture(s, null);
+    _ = web.impl.GPUDevice.features(s);
+    _ = web.impl.GPUDevice.importExternalTexture(s, null);
+    _ = web.impl.GPUDevice.limits(s);
+    _ = web.impl.GPUDevice.lost(s);
+    _ = web.impl.GPUDevice.popErrorScope(s);
+    _ = web.impl.GPUDevice.queue(s);
+    _ = web.impl.GPUDeviceLostInfo.reason(s);
+    _ = web.impl.GPUInternalError.new("");
+    _ = web.impl.GPUOutOfMemoryError.new("");
+    _ = web.impl.GPUPipelineBase.getBindGroupLayout(s, 0);
+    _ = web.impl.GPUPipelineError.new(null, null);
+    _ = web.impl.GPUPipelineError.reason(s);
+    _ = web.impl.GPUQuerySet.type(s);
+    _ = web.impl.GPUQuerySet.count(s);
+    _ = web.impl.GPUQueue.onSubmittedWorkDone(s);
+    _ = web.impl.GPURenderBundleEncoder.finish(s, null);
+    _ = web.impl.GPUShaderModule.getCompilationInfo(s);
+    _ = web.impl.GPUSupportedLimits.maxBindGroups(s);
+    _ = web.impl.GPUSupportedLimits.maxBindGroupsPlusVertexBuffers(s);
+    _ = web.impl.GPUSupportedLimits.maxBindingsPerBindGroup(s);
+    _ = web.impl.GPUSupportedLimits.maxBufferSize(s);
+    _ = web.impl.GPUSupportedLimits.maxColorAttachmentBytesPerSample(s);
+    _ = web.impl.GPUSupportedLimits.maxColorAttachments(s);
+    _ = web.impl.GPUSupportedLimits.maxComputeInvocationsPerWorkgroup(s);
+    _ = web.impl.GPUSupportedLimits.maxComputeWorkgroupSizeX(s);
+    _ = web.impl.GPUSupportedLimits.maxComputeWorkgroupSizeY(s);
+    _ = web.impl.GPUSupportedLimits.maxComputeWorkgroupSizeZ(s);
+    _ = web.impl.GPUSupportedLimits.maxComputeWorkgroupStorageSize(s);
+    _ = web.impl.GPUSupportedLimits.maxComputeWorkgroupsPerDimension(s);
+    _ = web.impl.GPUSupportedLimits.maxDynamicStorageBuffersPerPipelineLayout(s);
+    _ = web.impl.GPUSupportedLimits.maxDynamicUniformBuffersPerPipelineLayout(s);
+    _ = web.impl.GPUSupportedLimits.maxImmediateSize(s);
+    _ = web.impl.GPUSupportedLimits.maxInterStageShaderVariables(s);
+    _ = web.impl.GPUSupportedLimits.maxSampledTexturesPerShaderStage(s);
+    _ = web.impl.GPUSupportedLimits.maxSamplersPerShaderStage(s);
+    _ = web.impl.GPUSupportedLimits.maxStorageBufferBindingSize(s);
+    _ = web.impl.GPUSupportedLimits.maxStorageBuffersInFragmentStage(s);
+    _ = web.impl.GPUSupportedLimits.maxStorageBuffersInVertexStage(s);
+    _ = web.impl.GPUSupportedLimits.maxStorageBuffersPerShaderStage(s);
+    _ = web.impl.GPUSupportedLimits.maxStorageTexturesInFragmentStage(s);
+    _ = web.impl.GPUSupportedLimits.maxStorageTexturesInVertexStage(s);
+    _ = web.impl.GPUSupportedLimits.maxStorageTexturesPerShaderStage(s);
+    _ = web.impl.GPUSupportedLimits.maxTextureArrayLayers(s);
+    _ = web.impl.GPUSupportedLimits.maxTextureDimension1D(s);
+    _ = web.impl.GPUSupportedLimits.maxTextureDimension2D(s);
+    _ = web.impl.GPUSupportedLimits.maxTextureDimension3D(s);
+    _ = web.impl.GPUSupportedLimits.maxUniformBufferBindingSize(s);
+    _ = web.impl.GPUSupportedLimits.maxUniformBuffersPerShaderStage(s);
+    _ = web.impl.GPUSupportedLimits.maxVertexAttributes(s);
+    _ = web.impl.GPUSupportedLimits.maxVertexBufferArrayStride(s);
+    _ = web.impl.GPUSupportedLimits.maxVertexBuffers(s);
+    _ = web.impl.GPUSupportedLimits.minStorageBufferOffsetAlignment(s);
+    _ = web.impl.GPUSupportedLimits.minUniformBufferOffsetAlignment(s);
+    _ = web.impl.GPUTexture.createView(s, null);
+    _ = web.impl.GPUTexture.depthOrArrayLayers(s);
+    _ = web.impl.GPUTexture.dimension(s);
+    _ = web.impl.GPUTexture.format(s);
+    _ = web.impl.GPUTexture.height(s);
+    _ = web.impl.GPUTexture.mipLevelCount(s);
+    _ = web.impl.GPUTexture.sampleCount(s);
+    _ = web.impl.GPUTexture.textureBindingViewDimension(s);
+    _ = web.impl.GPUTexture.usage(s);
+    _ = web.impl.GPUTexture.width(s);
+    _ = web.impl.GPUUncapturedErrorEvent.@"error"(s);
+    _ = web.impl.GPUUncapturedErrorEvent.new("", null);
+    _ = web.impl.GPUValidationError.new("");
+    _ = web.impl.GainNode.gain(s);
+    _ = web.impl.GainNode.new(js.Value.null, null);
+    _ = web.impl.Gamepad.axes(s);
+    _ = web.impl.Gamepad.buttons(s);
+    _ = web.impl.Gamepad.connected(s);
+    _ = web.impl.Gamepad.index(s);
+    _ = web.impl.Gamepad.mapping(s);
+    _ = web.impl.Gamepad.timestamp(s);
+    _ = web.impl.Gamepad.touches(s);
+    _ = web.impl.Gamepad.vibrationActuator(s);
+    _ = web.impl.GamepadButton.pressed(s);
+    _ = web.impl.GamepadButton.touched(s);
+    _ = web.impl.GamepadButton.value(s);
+    _ = web.impl.GamepadEvent.gamepad(s);
+    _ = web.impl.GamepadEvent.new("", null);
+    _ = web.impl.GamepadHapticActuator.effects(s);
+    _ = web.impl.GamepadHapticActuator.playEffect(s, @fromBackingInt(0), null);
+    _ = web.impl.GamepadHapticActuator.reset(s);
+    _ = web.impl.GenericTransformStream.readable(s);
+    _ = web.impl.GenericTransformStream.writable(s);
+    _ = web.impl.Geolocation.watchPosition(s, js.Callback{ .id = 0 }, null, null);
+    _ = web.impl.GeolocationCoordinates.accuracy(s);
+    _ = web.impl.GeolocationCoordinates.altitude(s);
+    _ = web.impl.GeolocationCoordinates.altitudeAccuracy(s);
+    _ = web.impl.GeolocationCoordinates.heading(s);
+    _ = web.impl.GeolocationCoordinates.latitude(s);
+    _ = web.impl.GeolocationCoordinates.longitude(s);
+    _ = web.impl.GeolocationCoordinates.speed(s);
+    _ = web.impl.GeolocationCoordinates.toJSON(s);
+    _ = web.impl.GeolocationPosition.coords(s);
+    _ = web.impl.GeolocationPosition.timestamp(s);
+    _ = web.impl.GeolocationPosition.toJSON(s);
+    _ = web.impl.GeolocationPositionError.code(s);
+    _ = web.impl.GeometryUtils.convertPointFromNode(s, null, js.Value.null, null);
+    _ = web.impl.GeometryUtils.convertQuadFromNode(s, null, js.Value.null, null);
+    _ = web.impl.GeometryUtils.convertRectFromNode(s, js.Value.null, js.Value.null, null);
+    _ = web.impl.GeometryUtils.getBoxQuads(s, null);
+    _ = web.impl.GroupEffect.children(s);
+    _ = web.impl.GroupEffect.clone(s);
+    _ = web.impl.GroupEffect.firstChild(s);
+    _ = web.impl.GroupEffect.lastChild(s);
+    _ = web.impl.GroupEffect.new(null, null);
+    _ = web.impl.HID.getDevices(s);
+    _ = web.impl.HID.requestDevice(s, null);
+    _ = web.impl.HIDConnectionEvent.device(s);
+    _ = web.impl.HIDConnectionEvent.new("", null);
+    _ = web.impl.HIDDevice.close(s);
+    _ = web.impl.HIDDevice.collections(s);
+    _ = web.impl.HIDDevice.forget(s);
+    _ = web.impl.HIDDevice.open(s);
+    _ = web.impl.HIDDevice.opened(s);
+    _ = web.impl.HIDDevice.productId(s);
+    _ = web.impl.HIDDevice.receiveFeatureReport(s, 0);
+    _ = web.impl.HIDDevice.sendFeatureReport(s, 0, null);
+    _ = web.impl.HIDDevice.sendReport(s, 0, null);
+    _ = web.impl.HIDDevice.vendorId(s);
+    _ = web.impl.HIDInputReportEvent.data(s);
+    _ = web.impl.HIDInputReportEvent.device(s);
+    _ = web.impl.HIDInputReportEvent.new("", null);
+    _ = web.impl.HIDInputReportEvent.reportId(s);
+    _ = web.impl.HTMLAllCollection.item(s, null);
+    _ = web.impl.HTMLAllCollection.length(s);
+    _ = web.impl.HTMLAllCollection.namedItem(s, "");
+    _ = web.impl.HTMLAnchorElement.relList(s);
+    _ = web.impl.HTMLAreaElement.noHref(s);
+    _ = web.impl.HTMLAreaElement.relList(s);
+    _ = web.impl.HTMLButtonElement.checkValidity(s);
+    _ = web.impl.HTMLButtonElement.commandForElement(s);
+    _ = web.impl.HTMLButtonElement.disabled(s);
+    _ = web.impl.HTMLButtonElement.form(s);
+    _ = web.impl.HTMLButtonElement.formNoValidate(s);
+    _ = web.impl.HTMLButtonElement.labels(s);
+    _ = web.impl.HTMLButtonElement.reportValidity(s);
+    _ = web.impl.HTMLButtonElement.validity(s);
+    _ = web.impl.HTMLButtonElement.willValidate(s);
+    _ = web.impl.HTMLCanvasElement.getContext(s, "", null);
+    _ = web.impl.HTMLCanvasElement.height(s);
+    _ = web.impl.HTMLCanvasElement.transferControlToOffscreen(s);
+    _ = web.impl.HTMLCanvasElement.width(s);
+    _ = web.impl.HTMLCollection.item(s, 0);
+    _ = web.impl.HTMLCollection.length(s);
+    _ = web.impl.HTMLCollection.namedItem(s, "");
+    _ = web.impl.HTMLDListElement.compact(s);
+    _ = web.impl.HTMLDataListElement.options(s);
+    _ = web.impl.HTMLDetailsElement.open(s);
+    _ = web.impl.HTMLDialogElement.open(s);
+    _ = web.impl.HTMLDirectoryElement.compact(s);
+    _ = web.impl.HTMLElement.attachInternals(s);
+    _ = web.impl.HTMLElement.autocorrect(s);
+    _ = web.impl.HTMLElement.draggable(s);
+    _ = web.impl.HTMLElement.headingOffset(s);
+    _ = web.impl.HTMLElement.headingReset(s);
+    _ = web.impl.HTMLElement.hidden(s);
+    _ = web.impl.HTMLElement.inert(s);
+    _ = web.impl.HTMLElement.offsetHeight(s);
+    _ = web.impl.HTMLElement.offsetLeft(s);
+    _ = web.impl.HTMLElement.offsetParent(s);
+    _ = web.impl.HTMLElement.offsetTop(s);
+    _ = web.impl.HTMLElement.offsetWidth(s);
+    _ = web.impl.HTMLElement.scrollParent(s);
+    _ = web.impl.HTMLElement.spellcheck(s);
+    _ = web.impl.HTMLElement.togglePopover(s, null);
+    _ = web.impl.HTMLElement.translate(s);
+    _ = web.impl.HTMLEmbedElement.getSVGDocument(s);
+    _ = web.impl.HTMLFieldSetElement.checkValidity(s);
+    _ = web.impl.HTMLFieldSetElement.disabled(s);
+    _ = web.impl.HTMLFieldSetElement.elements(s);
+    _ = web.impl.HTMLFieldSetElement.form(s);
+    _ = web.impl.HTMLFieldSetElement.reportValidity(s);
+    _ = web.impl.HTMLFieldSetElement.validity(s);
+    _ = web.impl.HTMLFieldSetElement.willValidate(s);
+    _ = web.impl.HTMLFormControlsCollection.namedItem(s, "");
+    _ = web.impl.HTMLFormElement.checkValidity(s);
+    _ = web.impl.HTMLFormElement.elements(s);
+    _ = web.impl.HTMLFormElement.length(s);
+    _ = web.impl.HTMLFormElement.noValidate(s);
+    _ = web.impl.HTMLFormElement.relList(s);
+    _ = web.impl.HTMLFormElement.reportValidity(s);
+    _ = web.impl.HTMLFrameElement.contentDocument(s);
+    _ = web.impl.HTMLFrameElement.contentWindow(s);
+    _ = web.impl.HTMLFrameElement.noResize(s);
+    _ = web.impl.HTMLHRElement.noShade(s);
+    _ = web.impl.HTMLIFrameElement.allowFullscreen(s);
+    _ = web.impl.HTMLIFrameElement.contentDocument(s);
+    _ = web.impl.HTMLIFrameElement.contentWindow(s);
+    _ = web.impl.HTMLIFrameElement.getSVGDocument(s);
+    _ = web.impl.HTMLIFrameElement.sandbox(s);
+    _ = web.impl.HTMLIFrameElement.srcdoc(s);
+    _ = web.impl.HTMLImageElement.complete(s);
+    _ = web.impl.HTMLImageElement.controls(s);
+    _ = web.impl.HTMLImageElement.decode(s);
+    _ = web.impl.HTMLImageElement.height(s);
+    _ = web.impl.HTMLImageElement.hspace(s);
+    _ = web.impl.HTMLImageElement.isMap(s);
+    _ = web.impl.HTMLImageElement.naturalHeight(s);
+    _ = web.impl.HTMLImageElement.naturalWidth(s);
+    _ = web.impl.HTMLImageElement.vspace(s);
+    _ = web.impl.HTMLImageElement.width(s);
+    _ = web.impl.HTMLImageElement.x(s);
+    _ = web.impl.HTMLImageElement.y(s);
+    _ = web.impl.HTMLInputElement.alpha(s);
+    _ = web.impl.HTMLInputElement.checkValidity(s);
+    _ = web.impl.HTMLInputElement.checked(s);
+    _ = web.impl.HTMLInputElement.defaultChecked(s);
+    _ = web.impl.HTMLInputElement.disabled(s);
+    _ = web.impl.HTMLInputElement.files(s);
+    _ = web.impl.HTMLInputElement.form(s);
+    _ = web.impl.HTMLInputElement.formNoValidate(s);
+    _ = web.impl.HTMLInputElement.height(s);
+    _ = web.impl.HTMLInputElement.indeterminate(s);
+    _ = web.impl.HTMLInputElement.labels(s);
+    _ = web.impl.HTMLInputElement.list(s);
+    _ = web.impl.HTMLInputElement.maxLength(s);
+    _ = web.impl.HTMLInputElement.minLength(s);
+    _ = web.impl.HTMLInputElement.multiple(s);
+    _ = web.impl.HTMLInputElement.readOnly(s);
+    _ = web.impl.HTMLInputElement.reportValidity(s);
+    _ = web.impl.HTMLInputElement.required(s);
+    _ = web.impl.HTMLInputElement.selectionEnd(s);
+    _ = web.impl.HTMLInputElement.selectionStart(s);
+    _ = web.impl.HTMLInputElement.size(s);
+    _ = web.impl.HTMLInputElement.validity(s);
+    _ = web.impl.HTMLInputElement.valueAsDate(s);
+    _ = web.impl.HTMLInputElement.valueAsNumber(s);
+    _ = web.impl.HTMLInputElement.webkitEntries(s);
+    _ = web.impl.HTMLInputElement.webkitdirectory(s);
+    _ = web.impl.HTMLInputElement.width(s);
+    _ = web.impl.HTMLInputElement.willValidate(s);
+    _ = web.impl.HTMLLIElement.value(s);
+    _ = web.impl.HTMLLabelElement.control(s);
+    _ = web.impl.HTMLLabelElement.form(s);
+    _ = web.impl.HTMLLegendElement.form(s);
+    _ = web.impl.HTMLLinkElement.blocking(s);
+    _ = web.impl.HTMLLinkElement.disabled(s);
+    _ = web.impl.HTMLLinkElement.relList(s);
+    _ = web.impl.HTMLLinkElement.sizes(s);
+    _ = web.impl.HTMLMapElement.areas(s);
+    _ = web.impl.HTMLMarqueeElement.hspace(s);
+    _ = web.impl.HTMLMarqueeElement.loop(s);
+    _ = web.impl.HTMLMarqueeElement.scrollAmount(s);
+    _ = web.impl.HTMLMarqueeElement.scrollDelay(s);
+    _ = web.impl.HTMLMarqueeElement.trueSpeed(s);
+    _ = web.impl.HTMLMarqueeElement.vspace(s);
+    _ = web.impl.HTMLMediaElement.@"error"(s);
+    _ = web.impl.HTMLMediaElement.addTextTrack(s, @fromBackingInt(0), null, null);
+    _ = web.impl.HTMLMediaElement.audioTracks(s);
+    _ = web.impl.HTMLMediaElement.autoplay(s);
+    _ = web.impl.HTMLMediaElement.buffered(s);
+    _ = web.impl.HTMLMediaElement.canPlayType(s, "");
+    _ = web.impl.HTMLMediaElement.controls(s);
+    _ = web.impl.HTMLMediaElement.currentTime(s);
+    _ = web.impl.HTMLMediaElement.defaultMuted(s);
+    _ = web.impl.HTMLMediaElement.defaultPlaybackRate(s);
+    _ = web.impl.HTMLMediaElement.duration(s);
+    _ = web.impl.HTMLMediaElement.ended(s);
+    _ = web.impl.HTMLMediaElement.getStartDate(s);
+    _ = web.impl.HTMLMediaElement.loop(s);
+    _ = web.impl.HTMLMediaElement.muted(s);
+    _ = web.impl.HTMLMediaElement.networkState(s);
+    _ = web.impl.HTMLMediaElement.paused(s);
+    _ = web.impl.HTMLMediaElement.play(s);
+    _ = web.impl.HTMLMediaElement.playbackRate(s);
+    _ = web.impl.HTMLMediaElement.played(s);
+    _ = web.impl.HTMLMediaElement.preservesPitch(s);
+    _ = web.impl.HTMLMediaElement.readyState(s);
+    _ = web.impl.HTMLMediaElement.seekable(s);
+    _ = web.impl.HTMLMediaElement.seeking(s);
+    _ = web.impl.HTMLMediaElement.srcObject(s);
+    _ = web.impl.HTMLMediaElement.textTracks(s);
+    _ = web.impl.HTMLMediaElement.videoTracks(s);
+    _ = web.impl.HTMLMediaElement.volume(s);
+    _ = web.impl.HTMLMenuElement.compact(s);
+    _ = web.impl.HTMLMeterElement.high(s);
+    _ = web.impl.HTMLMeterElement.labels(s);
+    _ = web.impl.HTMLMeterElement.low(s);
+    _ = web.impl.HTMLMeterElement.max(s);
+    _ = web.impl.HTMLMeterElement.min(s);
+    _ = web.impl.HTMLMeterElement.optimum(s);
+    _ = web.impl.HTMLMeterElement.value(s);
+    _ = web.impl.HTMLOListElement.compact(s);
+    _ = web.impl.HTMLOListElement.reversed(s);
+    _ = web.impl.HTMLOListElement.start(s);
+    _ = web.impl.HTMLObjectElement.checkValidity(s);
+    _ = web.impl.HTMLObjectElement.contentDocument(s);
+    _ = web.impl.HTMLObjectElement.contentWindow(s);
+    _ = web.impl.HTMLObjectElement.declare(s);
+    _ = web.impl.HTMLObjectElement.form(s);
+    _ = web.impl.HTMLObjectElement.getSVGDocument(s);
+    _ = web.impl.HTMLObjectElement.hspace(s);
+    _ = web.impl.HTMLObjectElement.reportValidity(s);
+    _ = web.impl.HTMLObjectElement.validity(s);
+    _ = web.impl.HTMLObjectElement.vspace(s);
+    _ = web.impl.HTMLObjectElement.willValidate(s);
+    _ = web.impl.HTMLOptGroupElement.disabled(s);
+    _ = web.impl.HTMLOptionElement.defaultSelected(s);
+    _ = web.impl.HTMLOptionElement.disabled(s);
+    _ = web.impl.HTMLOptionElement.form(s);
+    _ = web.impl.HTMLOptionElement.index(s);
+    _ = web.impl.HTMLOptionElement.selected(s);
+    _ = web.impl.HTMLOptionsCollection.length(s);
+    _ = web.impl.HTMLOptionsCollection.selectedIndex(s);
+    _ = web.impl.HTMLOrSVGOrMathMLElement.autofocus(s);
+    _ = web.impl.HTMLOrSVGOrMathMLElement.dataset(s);
+    _ = web.impl.HTMLOrSVGOrMathMLElement.tabIndex(s);
+    _ = web.impl.HTMLOutputElement.checkValidity(s);
+    _ = web.impl.HTMLOutputElement.form(s);
+    _ = web.impl.HTMLOutputElement.htmlFor(s);
+    _ = web.impl.HTMLOutputElement.labels(s);
+    _ = web.impl.HTMLOutputElement.reportValidity(s);
+    _ = web.impl.HTMLOutputElement.validity(s);
+    _ = web.impl.HTMLOutputElement.willValidate(s);
+    _ = web.impl.HTMLPreElement.width(s);
+    _ = web.impl.HTMLProgressElement.labels(s);
+    _ = web.impl.HTMLProgressElement.max(s);
+    _ = web.impl.HTMLProgressElement.position(s);
+    _ = web.impl.HTMLProgressElement.value(s);
+    _ = web.impl.HTMLScriptElement.@"defer"(s);
+    _ = web.impl.HTMLScriptElement.async(s);
+    _ = web.impl.HTMLScriptElement.blocking(s);
+    _ = web.impl.HTMLScriptElement.noModule(s);
+    _ = web.impl.HTMLScriptElement.supports("");
+    _ = web.impl.HTMLSelectElement.checkValidity(s);
+    _ = web.impl.HTMLSelectElement.disabled(s);
+    _ = web.impl.HTMLSelectElement.form(s);
+    _ = web.impl.HTMLSelectElement.item(s, 0);
+    _ = web.impl.HTMLSelectElement.labels(s);
+    _ = web.impl.HTMLSelectElement.length(s);
+    _ = web.impl.HTMLSelectElement.multiple(s);
+    _ = web.impl.HTMLSelectElement.namedItem(s, "");
+    _ = web.impl.HTMLSelectElement.options(s);
+    _ = web.impl.HTMLSelectElement.reportValidity(s);
+    _ = web.impl.HTMLSelectElement.required(s);
+    _ = web.impl.HTMLSelectElement.selectedIndex(s);
+    _ = web.impl.HTMLSelectElement.selectedOptions(s);
+    _ = web.impl.HTMLSelectElement.size(s);
+    _ = web.impl.HTMLSelectElement.validity(s);
+    _ = web.impl.HTMLSelectElement.willValidate(s);
+    _ = web.impl.HTMLSlotElement.assignedElements(s, null);
+    _ = web.impl.HTMLSlotElement.assignedNodes(s, null);
+    _ = web.impl.HTMLSourceElement.height(s);
+    _ = web.impl.HTMLSourceElement.width(s);
+    _ = web.impl.HTMLStyleElement.blocking(s);
+    _ = web.impl.HTMLStyleElement.disabled(s);
+    _ = web.impl.HTMLTableCellElement.cellIndex(s);
+    _ = web.impl.HTMLTableCellElement.colSpan(s);
+    _ = web.impl.HTMLTableCellElement.noWrap(s);
+    _ = web.impl.HTMLTableCellElement.rowSpan(s);
+    _ = web.impl.HTMLTableColElement.span(s);
+    _ = web.impl.HTMLTableElement.caption(s);
+    _ = web.impl.HTMLTableElement.createCaption(s);
+    _ = web.impl.HTMLTableElement.createTBody(s);
+    _ = web.impl.HTMLTableElement.createTFoot(s);
+    _ = web.impl.HTMLTableElement.createTHead(s);
+    _ = web.impl.HTMLTableElement.insertRow(s, null);
+    _ = web.impl.HTMLTableElement.rows(s);
+    _ = web.impl.HTMLTableElement.tBodies(s);
+    _ = web.impl.HTMLTableElement.tFoot(s);
+    _ = web.impl.HTMLTableElement.tHead(s);
+    _ = web.impl.HTMLTableRowElement.cells(s);
+    _ = web.impl.HTMLTableRowElement.insertCell(s, null);
+    _ = web.impl.HTMLTableRowElement.rowIndex(s);
+    _ = web.impl.HTMLTableRowElement.sectionRowIndex(s);
+    _ = web.impl.HTMLTableSectionElement.insertRow(s, null);
+    _ = web.impl.HTMLTableSectionElement.rows(s);
+    _ = web.impl.HTMLTemplateElement.content(s);
+    _ = web.impl.HTMLTemplateElement.shadowRootClonable(s);
+    _ = web.impl.HTMLTemplateElement.shadowRootDelegatesFocus(s);
+    _ = web.impl.HTMLTemplateElement.shadowRootSerializable(s);
+    _ = web.impl.HTMLTextAreaElement.checkValidity(s);
+    _ = web.impl.HTMLTextAreaElement.cols(s);
+    _ = web.impl.HTMLTextAreaElement.disabled(s);
+    _ = web.impl.HTMLTextAreaElement.form(s);
+    _ = web.impl.HTMLTextAreaElement.labels(s);
+    _ = web.impl.HTMLTextAreaElement.maxLength(s);
+    _ = web.impl.HTMLTextAreaElement.minLength(s);
+    _ = web.impl.HTMLTextAreaElement.readOnly(s);
+    _ = web.impl.HTMLTextAreaElement.reportValidity(s);
+    _ = web.impl.HTMLTextAreaElement.required(s);
+    _ = web.impl.HTMLTextAreaElement.rows(s);
+    _ = web.impl.HTMLTextAreaElement.selectionEnd(s);
+    _ = web.impl.HTMLTextAreaElement.selectionStart(s);
+    _ = web.impl.HTMLTextAreaElement.textLength(s);
+    _ = web.impl.HTMLTextAreaElement.validity(s);
+    _ = web.impl.HTMLTextAreaElement.willValidate(s);
+    _ = web.impl.HTMLTrackElement.default(s);
+    _ = web.impl.HTMLTrackElement.readyState(s);
+    _ = web.impl.HTMLTrackElement.track(s);
+    _ = web.impl.HTMLUListElement.compact(s);
+    _ = web.impl.HTMLVideoElement.height(s);
+    _ = web.impl.HTMLVideoElement.playsInline(s);
+    _ = web.impl.HTMLVideoElement.videoHeight(s);
+    _ = web.impl.HTMLVideoElement.videoWidth(s);
+    _ = web.impl.HTMLVideoElement.width(s);
+    _ = web.impl.HashChangeEvent.new("", null);
+    _ = web.impl.Headers.getSetCookie(s);
+    _ = web.impl.Headers.has(s, "");
+    _ = web.impl.Headers.new(null);
+    _ = web.impl.History.length(s);
+    _ = web.impl.History.scrollRestoration(s);
+    _ = web.impl.History.state(s);
+    _ = web.impl.IDBCursor.delete(s);
+    _ = web.impl.IDBCursor.direction(s);
+    _ = web.impl.IDBCursor.key(s);
+    _ = web.impl.IDBCursor.primaryKey(s);
+    _ = web.impl.IDBCursor.request(s);
+    _ = web.impl.IDBCursor.source(s);
+    _ = web.impl.IDBCursor.update(s, null);
+    _ = web.impl.IDBCursorWithValue.value(s);
+    _ = web.impl.IDBDatabase.createObjectStore(s, "", null);
+    _ = web.impl.IDBDatabase.objectStoreNames(s);
+    _ = web.impl.IDBDatabase.transaction(s, null, null, null);
+    _ = web.impl.IDBDatabase.version(s);
+    _ = web.impl.IDBFactory.cmp(s, null, null);
+    _ = web.impl.IDBFactory.databases(s);
+    _ = web.impl.IDBFactory.deleteDatabase(s, "");
+    _ = web.impl.IDBFactory.open(s, "", null);
+    _ = web.impl.IDBIndex.count(s, null);
+    _ = web.impl.IDBIndex.get(s, null);
+    _ = web.impl.IDBIndex.getAll(s, null, null);
+    _ = web.impl.IDBIndex.getAllKeys(s, null, null);
+    _ = web.impl.IDBIndex.getAllRecords(s, null);
+    _ = web.impl.IDBIndex.getKey(s, null);
+    _ = web.impl.IDBIndex.keyPath(s);
+    _ = web.impl.IDBIndex.multiEntry(s);
+    _ = web.impl.IDBIndex.objectStore(s);
+    _ = web.impl.IDBIndex.openCursor(s, null, null);
+    _ = web.impl.IDBIndex.openKeyCursor(s, null, null);
+    _ = web.impl.IDBIndex.unique(s);
+    _ = web.impl.IDBKeyRange.bound(null, null, null, null);
+    _ = web.impl.IDBKeyRange.includes(s, null);
+    _ = web.impl.IDBKeyRange.lower(s);
+    _ = web.impl.IDBKeyRange.lowerBound(null, null);
+    _ = web.impl.IDBKeyRange.lowerOpen(s);
+    _ = web.impl.IDBKeyRange.only(null);
+    _ = web.impl.IDBKeyRange.upper(s);
+    _ = web.impl.IDBKeyRange.upperBound(null, null);
+    _ = web.impl.IDBKeyRange.upperOpen(s);
+    _ = web.impl.IDBObjectStore.add(s, null, null);
+    _ = web.impl.IDBObjectStore.autoIncrement(s);
+    _ = web.impl.IDBObjectStore.clear(s);
+    _ = web.impl.IDBObjectStore.count(s, null);
+    _ = web.impl.IDBObjectStore.createIndex(s, "", null, null);
+    _ = web.impl.IDBObjectStore.delete(s, null);
+    _ = web.impl.IDBObjectStore.get(s, null);
+    _ = web.impl.IDBObjectStore.getAll(s, null, null);
+    _ = web.impl.IDBObjectStore.getAllKeys(s, null, null);
+    _ = web.impl.IDBObjectStore.getAllRecords(s, null);
+    _ = web.impl.IDBObjectStore.getKey(s, null);
+    _ = web.impl.IDBObjectStore.index(s, "");
+    _ = web.impl.IDBObjectStore.indexNames(s);
+    _ = web.impl.IDBObjectStore.keyPath(s);
+    _ = web.impl.IDBObjectStore.openCursor(s, null, null);
+    _ = web.impl.IDBObjectStore.openKeyCursor(s, null, null);
+    _ = web.impl.IDBObjectStore.put(s, null, null);
+    _ = web.impl.IDBObjectStore.transaction(s);
+    _ = web.impl.IDBRecord.key(s);
+    _ = web.impl.IDBRecord.primaryKey(s);
+    _ = web.impl.IDBRecord.value(s);
+    _ = web.impl.IDBRequest.@"error"(s);
+    _ = web.impl.IDBRequest.readyState(s);
+    _ = web.impl.IDBRequest.result(s);
+    _ = web.impl.IDBRequest.source(s);
+    _ = web.impl.IDBRequest.transaction(s);
+    _ = web.impl.IDBTransaction.@"error"(s);
+    _ = web.impl.IDBTransaction.db(s);
+    _ = web.impl.IDBTransaction.durability(s);
+    _ = web.impl.IDBTransaction.mode(s);
+    _ = web.impl.IDBTransaction.objectStore(s, "");
+    _ = web.impl.IDBTransaction.objectStoreNames(s);
+    _ = web.impl.IDBVersionChangeEvent.new("", null);
+    _ = web.impl.IDBVersionChangeEvent.newVersion(s);
+    _ = web.impl.IDBVersionChangeEvent.oldVersion(s);
+    _ = web.impl.IIRFilterNode.new(js.Value.null, null);
+    _ = web.impl.IdleDeadline.didTimeout(s);
+    _ = web.impl.IdleDeadline.timeRemaining(s);
+    _ = web.impl.ImageBitmap.height(s);
+    _ = web.impl.ImageBitmap.width(s);
+    _ = web.impl.ImageBitmapRenderingContext.canvas(s);
+    _ = web.impl.ImageCapture.getPhotoCapabilities(s);
+    _ = web.impl.ImageCapture.getPhotoSettings(s);
+    _ = web.impl.ImageCapture.grabFrame(s);
+    _ = web.impl.ImageCapture.new(js.Value.null);
+    _ = web.impl.ImageCapture.takePhoto(s, null);
+    _ = web.impl.ImageCapture.track(s);
+    _ = web.impl.ImageData.@"new#1"(null, 0, null, null);
+    _ = web.impl.ImageData.colorSpace(s);
+    _ = web.impl.ImageData.data(s);
+    _ = web.impl.ImageData.height(s);
+    _ = web.impl.ImageData.new(0, 0, null);
+    _ = web.impl.ImageData.pixelFormat(s);
+    _ = web.impl.ImageData.width(s);
+    _ = web.impl.ImageDecoder.complete(s);
+    _ = web.impl.ImageDecoder.completed(s);
+    _ = web.impl.ImageDecoder.decode(s, null);
+    _ = web.impl.ImageDecoder.isTypeSupported("");
+    _ = web.impl.ImageDecoder.new(null);
+    _ = web.impl.ImageDecoder.tracks(s);
+    _ = web.impl.ImageTrack.animated(s);
+    _ = web.impl.ImageTrack.frameCount(s);
+    _ = web.impl.ImageTrack.repetitionCount(s);
+    _ = web.impl.ImageTrack.selected(s);
+    _ = web.impl.ImageTrackList.length(s);
+    _ = web.impl.ImageTrackList.ready(s);
+    _ = web.impl.ImageTrackList.selectedIndex(s);
+    _ = web.impl.ImageTrackList.selectedTrack(s);
+    _ = web.impl.InputDeviceCapabilities.firesTouchEvents(s);
+    _ = web.impl.InputDeviceCapabilities.new(null);
+    _ = web.impl.InputDeviceCapabilities.pointerMovementScrolls(s);
+    _ = web.impl.InputDeviceInfo.getCapabilities(s);
+    _ = web.impl.InputEvent.isComposing(s);
+    _ = web.impl.InputEvent.new("", null);
+    _ = web.impl.IntersectionObserver.delay(s);
+    _ = web.impl.IntersectionObserver.new(js.Callback{ .id = 0 }, null);
+    _ = web.impl.IntersectionObserver.root(s);
+    _ = web.impl.IntersectionObserver.takeRecords(s);
+    _ = web.impl.IntersectionObserver.thresholds(s);
+    _ = web.impl.IntersectionObserver.trackVisibility(s);
+    _ = web.impl.IntersectionObserverEntry.boundingClientRect(s);
+    _ = web.impl.IntersectionObserverEntry.intersectionRatio(s);
+    _ = web.impl.IntersectionObserverEntry.intersectionRect(s);
+    _ = web.impl.IntersectionObserverEntry.isIntersecting(s);
+    _ = web.impl.IntersectionObserverEntry.isVisible(s);
+    _ = web.impl.IntersectionObserverEntry.new(null);
+    _ = web.impl.IntersectionObserverEntry.rootBounds(s);
+    _ = web.impl.IntersectionObserverEntry.target(s);
+    _ = web.impl.IntersectionObserverEntry.time(s);
+    _ = web.impl.Keyboard.lock(s, null);
+    _ = web.impl.KeyboardEvent.altKey(s);
+    _ = web.impl.KeyboardEvent.charCode(s);
+    _ = web.impl.KeyboardEvent.ctrlKey(s);
+    _ = web.impl.KeyboardEvent.getModifierState(s, "");
+    _ = web.impl.KeyboardEvent.isComposing(s);
+    _ = web.impl.KeyboardEvent.keyCode(s);
+    _ = web.impl.KeyboardEvent.location(s);
+    _ = web.impl.KeyboardEvent.metaKey(s);
+    _ = web.impl.KeyboardEvent.new("", null);
+    _ = web.impl.KeyboardEvent.repeat(s);
+    _ = web.impl.KeyboardEvent.shiftKey(s);
+    _ = web.impl.KeyframeEffect.@"new#1"(js.Value.null);
+    _ = web.impl.KeyframeEffect.composite(s);
+    _ = web.impl.KeyframeEffect.getKeyframes(s);
+    _ = web.impl.KeyframeEffect.iterationComposite(s);
+    _ = web.impl.KeyframeEffect.new(null, null, null);
+    _ = web.impl.KeyframeEffect.target(s);
+    _ = web.impl.LargestContentfulPaint.element(s);
+    _ = web.impl.LargestContentfulPaint.loadTime(s);
+    _ = web.impl.LargestContentfulPaint.renderTime(s);
+    _ = web.impl.LargestContentfulPaint.size(s);
+    _ = web.impl.LargestContentfulPaint.toJSON(s);
+    _ = web.impl.LinkStyle.sheet(s);
+    _ = web.impl.Location.ancestorOrigins(s);
+    _ = web.impl.Lock.mode(s);
+    _ = web.impl.LockManager.@"request#1"(s, "", null, js.Callback{ .id = 0 });
+    _ = web.impl.LockManager.query(s);
+    _ = web.impl.LockManager.request(s, "", js.Callback{ .id = 0 });
+    _ = web.impl.ManagedMediaSource.new();
+    _ = web.impl.ManagedMediaSource.streaming(s);
+    _ = web.impl.MediaDeviceInfo.kind(s);
+    _ = web.impl.MediaDeviceInfo.toJSON(s);
+    _ = web.impl.MediaDevices.enumerateDevices(s);
+    _ = web.impl.MediaDevices.getSupportedConstraints(s);
+    _ = web.impl.MediaDevices.getUserMedia(s, null);
+    _ = web.impl.MediaElementAudioSourceNode.mediaElement(s);
+    _ = web.impl.MediaElementAudioSourceNode.new(js.Value.null, null);
+    _ = web.impl.MediaError.code(s);
+    _ = web.impl.MediaList.length(s);
+    _ = web.impl.MediaMetadata.artwork(s);
+    _ = web.impl.MediaMetadata.chapterInfo(s);
+    _ = web.impl.MediaMetadata.new(null);
+    _ = web.impl.MediaQueryList.matches(s);
+    _ = web.impl.MediaQueryListEvent.matches(s);
+    _ = web.impl.MediaQueryListEvent.new("", null);
+    _ = web.impl.MediaRecorder.audioBitrateMode(s);
+    _ = web.impl.MediaRecorder.audioBitsPerSecond(s);
+    _ = web.impl.MediaRecorder.isTypeSupported("");
+    _ = web.impl.MediaRecorder.new(js.Value.null, null);
+    _ = web.impl.MediaRecorder.state(s);
+    _ = web.impl.MediaRecorder.stream(s);
+    _ = web.impl.MediaRecorder.videoBitsPerSecond(s);
+    _ = web.impl.MediaSession.metadata(s);
+    _ = web.impl.MediaSession.playbackState(s);
+    _ = web.impl.MediaSession.setCameraActive(s, false);
+    _ = web.impl.MediaSession.setMicrophoneActive(s, false);
+    _ = web.impl.MediaSession.setScreenshareActive(s, false);
+    _ = web.impl.MediaSource.activeSourceBuffers(s);
+    _ = web.impl.MediaSource.addSourceBuffer(s, "");
+    _ = web.impl.MediaSource.canConstructInDedicatedWorker();
+    _ = web.impl.MediaSource.duration(s);
+    _ = web.impl.MediaSource.isTypeSupported("");
+    _ = web.impl.MediaSource.new();
+    _ = web.impl.MediaSource.readyState(s);
+    _ = web.impl.MediaSource.sourceBuffers(s);
+    _ = web.impl.MediaStream.@"new#1"(js.Value.null);
+    _ = web.impl.MediaStream.active(s);
+    _ = web.impl.MediaStream.clone(s);
+    _ = web.impl.MediaStream.getAudioTracks(s);
+    _ = web.impl.MediaStream.getTrackById(s, "");
+    _ = web.impl.MediaStream.getTracks(s);
+    _ = web.impl.MediaStream.getVideoTracks(s);
+    _ = web.impl.MediaStream.new();
+    _ = web.impl.MediaStreamAudioDestinationNode.new(js.Value.null, null);
+    _ = web.impl.MediaStreamAudioDestinationNode.stream(s);
+    _ = web.impl.MediaStreamAudioSourceNode.mediaStream(s);
+    _ = web.impl.MediaStreamAudioSourceNode.new(js.Value.null, null);
+    _ = web.impl.MediaStreamTrack.applyConstraints(s, null);
+    _ = web.impl.MediaStreamTrack.clone(s);
+    _ = web.impl.MediaStreamTrack.enabled(s);
+    _ = web.impl.MediaStreamTrack.getCapabilities(s);
+    _ = web.impl.MediaStreamTrack.getConstraints(s);
+    _ = web.impl.MediaStreamTrack.getSettings(s);
+    _ = web.impl.MediaStreamTrack.muted(s);
+    _ = web.impl.MediaStreamTrack.readyState(s);
+    _ = web.impl.MediaStreamTrackAudioSourceNode.new(js.Value.null, null);
+    _ = web.impl.MediaStreamTrackEvent.new("", null);
+    _ = web.impl.MediaStreamTrackEvent.track(s);
+    _ = web.impl.MessageChannel.new();
+    _ = web.impl.MessageChannel.port1(s);
+    _ = web.impl.MessageChannel.port2(s);
+    _ = web.impl.MessageEvent.data(s);
+    _ = web.impl.MessageEvent.new("", null);
+    _ = web.impl.MessageEvent.ports(s);
+    _ = web.impl.MessageEvent.source(s);
+    _ = web.impl.MimeType.enabledPlugin(s);
+    _ = web.impl.MimeTypeArray.item(s, 0);
+    _ = web.impl.MimeTypeArray.length(s);
+    _ = web.impl.MimeTypeArray.namedItem(s, "");
+    _ = web.impl.MouseEvent.altKey(s);
+    _ = web.impl.MouseEvent.button(s);
+    _ = web.impl.MouseEvent.buttons(s);
+    _ = web.impl.MouseEvent.clientX(s);
+    _ = web.impl.MouseEvent.clientY(s);
+    _ = web.impl.MouseEvent.ctrlKey(s);
+    _ = web.impl.MouseEvent.getModifierState(s, "");
+    _ = web.impl.MouseEvent.layerX(s);
+    _ = web.impl.MouseEvent.layerY(s);
+    _ = web.impl.MouseEvent.metaKey(s);
+    _ = web.impl.MouseEvent.movementX(s);
+    _ = web.impl.MouseEvent.movementY(s);
+    _ = web.impl.MouseEvent.new("", null);
+    _ = web.impl.MouseEvent.offsetX(s);
+    _ = web.impl.MouseEvent.offsetY(s);
+    _ = web.impl.MouseEvent.pageX(s);
+    _ = web.impl.MouseEvent.pageY(s);
+    _ = web.impl.MouseEvent.relatedTarget(s);
+    _ = web.impl.MouseEvent.screenX(s);
+    _ = web.impl.MouseEvent.screenY(s);
+    _ = web.impl.MouseEvent.shiftKey(s);
+    _ = web.impl.MouseEvent.x(s);
+    _ = web.impl.MouseEvent.y(s);
+    _ = web.impl.MutationObserver.new(js.Callback{ .id = 0 });
+    _ = web.impl.MutationObserver.takeRecords(s);
+    _ = web.impl.MutationRecord.addedNodes(s);
+    _ = web.impl.MutationRecord.nextSibling(s);
+    _ = web.impl.MutationRecord.previousSibling(s);
+    _ = web.impl.MutationRecord.removedNodes(s);
+    _ = web.impl.MutationRecord.target(s);
+    _ = web.impl.NamedNodeMap.getNamedItem(s, "");
+    _ = web.impl.NamedNodeMap.getNamedItemNS(s, null, "");
+    _ = web.impl.NamedNodeMap.item(s, 0);
+    _ = web.impl.NamedNodeMap.length(s);
+    _ = web.impl.NamedNodeMap.removeNamedItem(s, "");
+    _ = web.impl.NamedNodeMap.removeNamedItemNS(s, null, "");
+    _ = web.impl.NamedNodeMap.setNamedItem(s, js.Value.null);
+    _ = web.impl.NamedNodeMap.setNamedItemNS(s, js.Value.null);
+    _ = web.impl.NavigateEvent.canIntercept(s);
+    _ = web.impl.NavigateEvent.destination(s);
+    _ = web.impl.NavigateEvent.formData(s);
+    _ = web.impl.NavigateEvent.hasUAVisualTransition(s);
+    _ = web.impl.NavigateEvent.hashChange(s);
+    _ = web.impl.NavigateEvent.info(s);
+    _ = web.impl.NavigateEvent.navigationType(s);
+    _ = web.impl.NavigateEvent.new("", null);
+    _ = web.impl.NavigateEvent.signal(s);
+    _ = web.impl.NavigateEvent.sourceElement(s);
+    _ = web.impl.NavigateEvent.userInitiated(s);
+    _ = web.impl.Navigation.activation(s);
+    _ = web.impl.Navigation.back(s, null);
+    _ = web.impl.Navigation.canGoBack(s);
+    _ = web.impl.Navigation.canGoForward(s);
+    _ = web.impl.Navigation.currentEntry(s);
+    _ = web.impl.Navigation.entries(s);
+    _ = web.impl.Navigation.forward(s, null);
+    _ = web.impl.Navigation.navigate(s, "", null);
+    _ = web.impl.Navigation.reload(s, null);
+    _ = web.impl.Navigation.transition(s);
+    _ = web.impl.Navigation.traverseTo(s, "", null);
+    _ = web.impl.NavigationActivation.entry(s);
+    _ = web.impl.NavigationActivation.from(s);
+    _ = web.impl.NavigationActivation.navigationType(s);
+    _ = web.impl.NavigationCurrentEntryChangeEvent.from(s);
+    _ = web.impl.NavigationCurrentEntryChangeEvent.navigationType(s);
+    _ = web.impl.NavigationCurrentEntryChangeEvent.new("", null);
+    _ = web.impl.NavigationDestination.getState(s);
+    _ = web.impl.NavigationDestination.index(s);
+    _ = web.impl.NavigationDestination.sameDocument(s);
+    _ = web.impl.NavigationHistoryEntry.getState(s);
+    _ = web.impl.NavigationHistoryEntry.index(s);
+    _ = web.impl.NavigationHistoryEntry.sameDocument(s);
+    _ = web.impl.NavigationPreloadManager.disable(s);
+    _ = web.impl.NavigationPreloadManager.enable(s);
+    _ = web.impl.NavigationPreloadManager.getState(s);
+    _ = web.impl.NavigationPreloadManager.setHeaderValue(s, "");
+    _ = web.impl.NavigationTransition.committed(s);
+    _ = web.impl.NavigationTransition.finished(s);
+    _ = web.impl.NavigationTransition.from(s);
+    _ = web.impl.NavigationTransition.navigationType(s);
+    _ = web.impl.NavigationTransition.to(s);
+    _ = web.impl.Navigator.bluetooth(s);
+    _ = web.impl.Navigator.canShare(s, null);
+    _ = web.impl.Navigator.clipboard(s);
+    _ = web.impl.Navigator.credentials(s);
+    _ = web.impl.Navigator.geolocation(s);
+    _ = web.impl.Navigator.getBattery(s);
+    _ = web.impl.Navigator.getGamepads(s);
+    _ = web.impl.Navigator.hid(s);
+    _ = web.impl.Navigator.keyboard(s);
+    _ = web.impl.Navigator.maxTouchPoints(s);
+    _ = web.impl.Navigator.mediaDevices(s);
+    _ = web.impl.Navigator.mediaSession(s);
+    _ = web.impl.Navigator.permissions(s);
+    _ = web.impl.Navigator.preferences(s);
+    _ = web.impl.Navigator.sendBeacon(s, "", null);
+    _ = web.impl.Navigator.serial(s);
+    _ = web.impl.Navigator.serviceWorker(s);
+    _ = web.impl.Navigator.share(s, null);
+    _ = web.impl.Navigator.usb(s);
+    _ = web.impl.Navigator.userActivation(s);
+    _ = web.impl.Navigator.vibrate(s, null);
+    _ = web.impl.Navigator.wakeLock(s);
+    _ = web.impl.Navigator.xr(s);
+    _ = web.impl.NavigatorConcurrentHardware.hardwareConcurrency(s);
+    _ = web.impl.NavigatorCookies.cookieEnabled(s);
+    _ = web.impl.NavigatorGPU.gpu(s);
+    _ = web.impl.NavigatorID.taintEnabled(s);
+    _ = web.impl.NavigatorLanguage.languages(s);
+    _ = web.impl.NavigatorLocks.locks(s);
+    _ = web.impl.NavigatorOnLine.onLine(s);
+    _ = web.impl.NavigatorPlugins.javaEnabled(s);
+    _ = web.impl.NavigatorPlugins.mimeTypes(s);
+    _ = web.impl.NavigatorPlugins.pdfViewerEnabled(s);
+    _ = web.impl.NavigatorPlugins.plugins(s);
+    _ = web.impl.NavigatorStorage.storage(s);
+    _ = web.impl.Node.appendChild(s, js.Value.null);
+    _ = web.impl.Node.childNodes(s);
+    _ = web.impl.Node.cloneNode(s, null);
+    _ = web.impl.Node.compareDocumentPosition(s, js.Value.null);
+    _ = web.impl.Node.contains(s, null);
+    _ = web.impl.Node.firstChild(s);
+    _ = web.impl.Node.getRootNode(s, null);
+    _ = web.impl.Node.hasChildNodes(s);
+    _ = web.impl.Node.insertBefore(s, js.Value.null, null);
+    _ = web.impl.Node.isConnected(s);
+    _ = web.impl.Node.isDefaultNamespace(s, null);
+    _ = web.impl.Node.isEqualNode(s, null);
+    _ = web.impl.Node.isSameNode(s, null);
+    _ = web.impl.Node.lastChild(s);
+    _ = web.impl.Node.nextSibling(s);
+    _ = web.impl.Node.nodeType(s);
+    _ = web.impl.Node.ownerDocument(s);
+    _ = web.impl.Node.parentElement(s);
+    _ = web.impl.Node.parentNode(s);
+    _ = web.impl.Node.previousSibling(s);
+    _ = web.impl.Node.removeChild(s, js.Value.null);
+    _ = web.impl.Node.replaceChild(s, js.Value.null, js.Value.null);
+    _ = web.impl.NodeIterator.filter(s);
+    _ = web.impl.NodeIterator.nextNode(s);
+    _ = web.impl.NodeIterator.pointerBeforeReferenceNode(s);
+    _ = web.impl.NodeIterator.previousNode(s);
+    _ = web.impl.NodeIterator.referenceNode(s);
+    _ = web.impl.NodeIterator.root(s);
+    _ = web.impl.NodeIterator.whatToShow(s);
+    _ = web.impl.NodeList.item(s, 0);
+    _ = web.impl.NodeList.length(s);
+    _ = web.impl.NonDocumentTypeChildNode.nextElementSibling(s);
+    _ = web.impl.NonDocumentTypeChildNode.previousElementSibling(s);
+    _ = web.impl.NonElementParentNode.getElementById(s, "");
+    _ = web.impl.NotRestoredReasonDetails.toJSON(s);
+    _ = web.impl.NotRestoredReasons.children(s);
+    _ = web.impl.NotRestoredReasons.reasons(s);
+    _ = web.impl.NotRestoredReasons.toJSON(s);
+    _ = web.impl.Notification.actions(s);
+    _ = web.impl.Notification.data(s);
+    _ = web.impl.Notification.dir(s);
+    _ = web.impl.Notification.maxActions();
+    _ = web.impl.Notification.new("", null);
+    _ = web.impl.Notification.permission();
+    _ = web.impl.Notification.renotify(s);
+    _ = web.impl.Notification.requestPermission(null);
+    _ = web.impl.Notification.requireInteraction(s);
+    _ = web.impl.Notification.silent(s);
+    _ = web.impl.Notification.timestamp(s);
+    _ = web.impl.Notification.vibrate(s);
+    _ = web.impl.OfflineAudioCompletionEvent.new("", null);
+    _ = web.impl.OfflineAudioCompletionEvent.renderedBuffer(s);
+    _ = web.impl.OfflineAudioContext.@"new#1"(0, 0, 0);
+    _ = web.impl.OfflineAudioContext.@"resume"(s);
+    _ = web.impl.OfflineAudioContext.@"suspend"(s, 0);
+    _ = web.impl.OfflineAudioContext.length(s);
+    _ = web.impl.OfflineAudioContext.new(null);
+    _ = web.impl.OfflineAudioContext.startRendering(s);
+    _ = web.impl.OffscreenCanvas.convertToBlob(s, null);
+    _ = web.impl.OffscreenCanvas.getContext(s, @fromBackingInt(0), null);
+    _ = web.impl.OffscreenCanvas.height(s);
+    _ = web.impl.OffscreenCanvas.new(0, 0);
+    _ = web.impl.OffscreenCanvas.transferToImageBitmap(s);
+    _ = web.impl.OffscreenCanvas.width(s);
+    _ = web.impl.OffscreenCanvasRenderingContext2D.canvas(s);
+    _ = web.impl.Origin.@"opaque"(s);
+    _ = web.impl.Origin.from(null);
+    _ = web.impl.Origin.isSameOrigin(s, js.Value.null);
+    _ = web.impl.Origin.isSameSite(s, js.Value.null);
+    _ = web.impl.Origin.new();
+    _ = web.impl.OscillatorNode.type(s);
+    _ = web.impl.OscillatorNode.detune(s);
+    _ = web.impl.OscillatorNode.frequency(s);
+    _ = web.impl.OscillatorNode.new(js.Value.null, null);
+    _ = web.impl.OverconstrainedError.new("", null);
+    _ = web.impl.PageRevealEvent.new("", null);
+    _ = web.impl.PageRevealEvent.viewTransition(s);
+    _ = web.impl.PageSwapEvent.activation(s);
+    _ = web.impl.PageSwapEvent.new("", null);
+    _ = web.impl.PageSwapEvent.viewTransition(s);
+    _ = web.impl.PageTransitionEvent.new("", null);
+    _ = web.impl.PageTransitionEvent.persisted(s);
+    _ = web.impl.PaintTimingMixin.paintTime(s);
+    _ = web.impl.PaintTimingMixin.presentationTime(s);
+    _ = web.impl.PannerNode.coneInnerAngle(s);
+    _ = web.impl.PannerNode.coneOuterAngle(s);
+    _ = web.impl.PannerNode.coneOuterGain(s);
+    _ = web.impl.PannerNode.distanceModel(s);
+    _ = web.impl.PannerNode.maxDistance(s);
+    _ = web.impl.PannerNode.new(js.Value.null, null);
+    _ = web.impl.PannerNode.orientationX(s);
+    _ = web.impl.PannerNode.orientationY(s);
+    _ = web.impl.PannerNode.orientationZ(s);
+    _ = web.impl.PannerNode.panningModel(s);
+    _ = web.impl.PannerNode.positionX(s);
+    _ = web.impl.PannerNode.positionY(s);
+    _ = web.impl.PannerNode.positionZ(s);
+    _ = web.impl.PannerNode.refDistance(s);
+    _ = web.impl.PannerNode.rolloffFactor(s);
+    _ = web.impl.ParentNode.childElementCount(s);
+    _ = web.impl.ParentNode.children(s);
+    _ = web.impl.ParentNode.firstElementChild(s);
+    _ = web.impl.ParentNode.lastElementChild(s);
+    _ = web.impl.ParentNode.querySelector(s, "");
+    _ = web.impl.ParentNode.querySelectorAll(s, "");
+    _ = web.impl.PasswordCredential.@"new#1"(null);
+    _ = web.impl.PasswordCredential.new(js.Value.null);
+    _ = web.impl.Path2D.new(null);
+    _ = web.impl.PaymentMethodChangeEvent.methodDetails(s);
+    _ = web.impl.PaymentMethodChangeEvent.new("", null);
+    _ = web.impl.PaymentRequest.abort(s);
+    _ = web.impl.PaymentRequest.canMakePayment(s);
+    _ = web.impl.PaymentRequest.new(null, null, null);
+    _ = web.impl.PaymentRequest.shippingAddress(s);
+    _ = web.impl.PaymentRequest.shippingType(s);
+    _ = web.impl.PaymentRequest.show(s, null);
+    _ = web.impl.PaymentRequestUpdateEvent.new("", null);
+    _ = web.impl.PaymentResponse.complete(s, null, null);
+    _ = web.impl.PaymentResponse.details(s);
+    _ = web.impl.PaymentResponse.retry(s, null);
+    _ = web.impl.PaymentResponse.shippingAddress(s);
+    _ = web.impl.PaymentResponse.toJSON(s);
+    _ = web.impl.Performance.eventCounts(s);
+    _ = web.impl.Performance.getEntries(s);
+    _ = web.impl.Performance.getEntriesByName(s, "", null);
+    _ = web.impl.Performance.getEntriesByType(s, "");
+    _ = web.impl.Performance.interactionCount(s);
+    _ = web.impl.Performance.mark(s, "", null);
+    _ = web.impl.Performance.measure(s, "", null, null);
+    _ = web.impl.Performance.navigation(s);
+    _ = web.impl.Performance.now(s);
+    _ = web.impl.Performance.timeOrigin(s);
+    _ = web.impl.Performance.timing(s);
+    _ = web.impl.Performance.toJSON(s);
+    _ = web.impl.PerformanceEntry.duration(s);
+    _ = web.impl.PerformanceEntry.id(s);
+    _ = web.impl.PerformanceEntry.navigationId(s);
+    _ = web.impl.PerformanceEntry.startTime(s);
+    _ = web.impl.PerformanceEntry.toJSON(s);
+    _ = web.impl.PerformanceEventTiming.cancelable(s);
+    _ = web.impl.PerformanceEventTiming.interactionId(s);
+    _ = web.impl.PerformanceEventTiming.processingEnd(s);
+    _ = web.impl.PerformanceEventTiming.processingStart(s);
+    _ = web.impl.PerformanceEventTiming.target(s);
+    _ = web.impl.PerformanceEventTiming.toJSON(s);
+    _ = web.impl.PerformanceLongTaskTiming.attribution(s);
+    _ = web.impl.PerformanceLongTaskTiming.duration(s);
+    _ = web.impl.PerformanceLongTaskTiming.startTime(s);
+    _ = web.impl.PerformanceLongTaskTiming.toJSON(s);
+    _ = web.impl.PerformanceMark.detail(s);
+    _ = web.impl.PerformanceMark.new("", null);
+    _ = web.impl.PerformanceMeasure.detail(s);
+    _ = web.impl.PerformanceNavigation.type(s);
+    _ = web.impl.PerformanceNavigation.redirectCount(s);
+    _ = web.impl.PerformanceNavigation.toJSON(s);
+    _ = web.impl.PerformanceNavigationTiming.type(s);
+    _ = web.impl.PerformanceNavigationTiming.confidence(s);
+    _ = web.impl.PerformanceNavigationTiming.criticalCHRestart(s);
+    _ = web.impl.PerformanceNavigationTiming.domComplete(s);
+    _ = web.impl.PerformanceNavigationTiming.domContentLoadedEventEnd(s);
+    _ = web.impl.PerformanceNavigationTiming.domContentLoadedEventStart(s);
+    _ = web.impl.PerformanceNavigationTiming.domInteractive(s);
+    _ = web.impl.PerformanceNavigationTiming.loadEventEnd(s);
+    _ = web.impl.PerformanceNavigationTiming.loadEventStart(s);
+    _ = web.impl.PerformanceNavigationTiming.notRestoredReasons(s);
+    _ = web.impl.PerformanceNavigationTiming.redirectCount(s);
+    _ = web.impl.PerformanceNavigationTiming.toJSON(s);
+    _ = web.impl.PerformanceNavigationTiming.unloadEventEnd(s);
+    _ = web.impl.PerformanceNavigationTiming.unloadEventStart(s);
+    _ = web.impl.PerformanceObserver.new(js.Callback{ .id = 0 });
+    _ = web.impl.PerformanceObserver.supportedEntryTypes();
+    _ = web.impl.PerformanceObserver.takeRecords(s);
+    _ = web.impl.PerformanceObserverEntryList.getEntries(s);
+    _ = web.impl.PerformanceObserverEntryList.getEntriesByName(s, "", null);
+    _ = web.impl.PerformanceObserverEntryList.getEntriesByType(s, "");
+    _ = web.impl.PerformancePaintTiming.toJSON(s);
+    _ = web.impl.PerformanceResourceTiming.connectEnd(s);
+    _ = web.impl.PerformanceResourceTiming.connectStart(s);
+    _ = web.impl.PerformanceResourceTiming.decodedBodySize(s);
+    _ = web.impl.PerformanceResourceTiming.domainLookupEnd(s);
+    _ = web.impl.PerformanceResourceTiming.domainLookupStart(s);
+    _ = web.impl.PerformanceResourceTiming.encodedBodySize(s);
+    _ = web.impl.PerformanceResourceTiming.fetchStart(s);
+    _ = web.impl.PerformanceResourceTiming.finalResponseHeadersStart(s);
+    _ = web.impl.PerformanceResourceTiming.firstInterimResponseStart(s);
+    _ = web.impl.PerformanceResourceTiming.redirectEnd(s);
+    _ = web.impl.PerformanceResourceTiming.redirectStart(s);
+    _ = web.impl.PerformanceResourceTiming.renderBlockingStatus(s);
+    _ = web.impl.PerformanceResourceTiming.requestStart(s);
+    _ = web.impl.PerformanceResourceTiming.responseEnd(s);
+    _ = web.impl.PerformanceResourceTiming.responseStart(s);
+    _ = web.impl.PerformanceResourceTiming.responseStatus(s);
+    _ = web.impl.PerformanceResourceTiming.secureConnectionStart(s);
+    _ = web.impl.PerformanceResourceTiming.toJSON(s);
+    _ = web.impl.PerformanceResourceTiming.transferSize(s);
+    _ = web.impl.PerformanceResourceTiming.workerCacheLookupStart(s);
+    _ = web.impl.PerformanceResourceTiming.workerRouterEvaluationStart(s);
+    _ = web.impl.PerformanceResourceTiming.workerStart(s);
+    _ = web.impl.PerformanceTiming.connectEnd(s);
+    _ = web.impl.PerformanceTiming.connectStart(s);
+    _ = web.impl.PerformanceTiming.domComplete(s);
+    _ = web.impl.PerformanceTiming.domContentLoadedEventEnd(s);
+    _ = web.impl.PerformanceTiming.domContentLoadedEventStart(s);
+    _ = web.impl.PerformanceTiming.domInteractive(s);
+    _ = web.impl.PerformanceTiming.domLoading(s);
+    _ = web.impl.PerformanceTiming.domainLookupEnd(s);
+    _ = web.impl.PerformanceTiming.domainLookupStart(s);
+    _ = web.impl.PerformanceTiming.fetchStart(s);
+    _ = web.impl.PerformanceTiming.loadEventEnd(s);
+    _ = web.impl.PerformanceTiming.loadEventStart(s);
+    _ = web.impl.PerformanceTiming.navigationStart(s);
+    _ = web.impl.PerformanceTiming.redirectEnd(s);
+    _ = web.impl.PerformanceTiming.redirectStart(s);
+    _ = web.impl.PerformanceTiming.requestStart(s);
+    _ = web.impl.PerformanceTiming.responseEnd(s);
+    _ = web.impl.PerformanceTiming.responseStart(s);
+    _ = web.impl.PerformanceTiming.secureConnectionStart(s);
+    _ = web.impl.PerformanceTiming.toJSON(s);
+    _ = web.impl.PerformanceTiming.unloadEventEnd(s);
+    _ = web.impl.PerformanceTiming.unloadEventStart(s);
+    _ = web.impl.PerformanceTimingConfidence.randomizedTriggerRate(s);
+    _ = web.impl.PerformanceTimingConfidence.toJSON(s);
+    _ = web.impl.PerformanceTimingConfidence.value(s);
+    _ = web.impl.PeriodicWave.new(js.Value.null, null);
+    _ = web.impl.PermissionStatus.state(s);
+    _ = web.impl.Permissions.query(s, null);
+    _ = web.impl.Plugin.item(s, 0);
+    _ = web.impl.Plugin.length(s);
+    _ = web.impl.Plugin.namedItem(s, "");
+    _ = web.impl.PluginArray.item(s, 0);
+    _ = web.impl.PluginArray.length(s);
+    _ = web.impl.PluginArray.namedItem(s, "");
+    _ = web.impl.PointerEvent.altitudeAngle(s);
+    _ = web.impl.PointerEvent.azimuthAngle(s);
+    _ = web.impl.PointerEvent.getCoalescedEvents(s);
+    _ = web.impl.PointerEvent.getPredictedEvents(s);
+    _ = web.impl.PointerEvent.height(s);
+    _ = web.impl.PointerEvent.isPrimary(s);
+    _ = web.impl.PointerEvent.new("", null);
+    _ = web.impl.PointerEvent.persistentDeviceId(s);
+    _ = web.impl.PointerEvent.pointerId(s);
+    _ = web.impl.PointerEvent.pressure(s);
+    _ = web.impl.PointerEvent.tangentialPressure(s);
+    _ = web.impl.PointerEvent.tiltX(s);
+    _ = web.impl.PointerEvent.tiltY(s);
+    _ = web.impl.PointerEvent.twist(s);
+    _ = web.impl.PointerEvent.width(s);
+    _ = web.impl.PopStateEvent.hasUAVisualTransition(s);
+    _ = web.impl.PopStateEvent.new("", null);
+    _ = web.impl.PopStateEvent.state(s);
+    _ = web.impl.PopoverTargetAttributes.popoverTargetElement(s);
+    _ = web.impl.PreferenceManager.colorScheme(s);
+    _ = web.impl.PreferenceManager.contrast(s);
+    _ = web.impl.PreferenceManager.reducedData(s);
+    _ = web.impl.PreferenceManager.reducedMotion(s);
+    _ = web.impl.PreferenceManager.reducedTransparency(s);
+    _ = web.impl.PreferenceObject.requestOverride(s, null);
+    _ = web.impl.PreferenceObject.validValues(s);
+    _ = web.impl.ProgressEvent.lengthComputable(s);
+    _ = web.impl.ProgressEvent.loaded(s);
+    _ = web.impl.ProgressEvent.new("", null);
+    _ = web.impl.ProgressEvent.total(s);
+    _ = web.impl.PromiseRejectionEvent.new("", null);
+    _ = web.impl.PromiseRejectionEvent.promise(s);
+    _ = web.impl.PromiseRejectionEvent.reason(s);
+    _ = web.impl.PublicKeyCredential.getClientCapabilities();
+    _ = web.impl.PublicKeyCredential.getClientExtensionResults(s);
+    _ = web.impl.PublicKeyCredential.isConditionalMediationAvailable();
+    _ = web.impl.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    _ = web.impl.PublicKeyCredential.parseCreationOptionsFromJSON(null);
+    _ = web.impl.PublicKeyCredential.parseRequestOptionsFromJSON(null);
+    _ = web.impl.PublicKeyCredential.rawId(s);
+    _ = web.impl.PublicKeyCredential.response(s);
+    _ = web.impl.PublicKeyCredential.signalAllAcceptedCredentials(null);
+    _ = web.impl.PublicKeyCredential.signalCurrentUserDetails(null);
+    _ = web.impl.PublicKeyCredential.signalUnknownCredential(null);
+    _ = web.impl.PublicKeyCredential.toJSON(s);
+    _ = web.impl.PushManager.getSubscription(s);
+    _ = web.impl.PushManager.permissionState(s, null);
+    _ = web.impl.PushManager.subscribe(s, null);
+    _ = web.impl.PushManager.supportedContentEncodings();
+    _ = web.impl.PushManagerAttribute.pushManager(s);
+    _ = web.impl.PushSubscription.expirationTime(s);
+    _ = web.impl.PushSubscription.getKey(s, @fromBackingInt(0));
+    _ = web.impl.PushSubscription.options(s);
+    _ = web.impl.PushSubscription.toJSON(s);
+    _ = web.impl.PushSubscription.unsubscribe(s);
+    _ = web.impl.PushSubscriptionOptions.applicationServerKey(s);
+    _ = web.impl.PushSubscriptionOptions.userVisibleOnly(s);
+    _ = web.impl.QuotaExceededError.new(null, null);
+    _ = web.impl.QuotaExceededError.quota(s);
+    _ = web.impl.QuotaExceededError.requested(s);
+    _ = web.impl.RTCCertificate.expires(s);
+    _ = web.impl.RTCCertificate.getFingerprints(s);
+    _ = web.impl.RTCDTMFSender.canInsertDTMF(s);
+    _ = web.impl.RTCDTMFToneChangeEvent.new("", null);
+    _ = web.impl.RTCDataChannel.binaryType(s);
+    _ = web.impl.RTCDataChannel.bufferedAmount(s);
+    _ = web.impl.RTCDataChannel.bufferedAmountLowThreshold(s);
+    _ = web.impl.RTCDataChannel.id(s);
+    _ = web.impl.RTCDataChannel.maxPacketLifeTime(s);
+    _ = web.impl.RTCDataChannel.maxRetransmits(s);
+    _ = web.impl.RTCDataChannel.negotiated(s);
+    _ = web.impl.RTCDataChannel.ordered(s);
+    _ = web.impl.RTCDataChannel.readyState(s);
+    _ = web.impl.RTCDataChannelEvent.channel(s);
+    _ = web.impl.RTCDataChannelEvent.new("", null);
+    _ = web.impl.RTCDtlsTransport.getRemoteCertificates(s);
+    _ = web.impl.RTCDtlsTransport.iceTransport(s);
+    _ = web.impl.RTCDtlsTransport.state(s);
+    _ = web.impl.RTCError.errorDetail(s);
+    _ = web.impl.RTCError.new(null, null);
+    _ = web.impl.RTCError.receivedAlert(s);
+    _ = web.impl.RTCError.sctpCauseCode(s);
+    _ = web.impl.RTCError.sdpLineNumber(s);
+    _ = web.impl.RTCError.sentAlert(s);
+    _ = web.impl.RTCErrorEvent.@"error"(s);
+    _ = web.impl.RTCErrorEvent.new("", null);
+    _ = web.impl.RTCIceCandidate.type(s);
+    _ = web.impl.RTCIceCandidate.component(s);
+    _ = web.impl.RTCIceCandidate.new(null);
+    _ = web.impl.RTCIceCandidate.port(s);
+    _ = web.impl.RTCIceCandidate.priority(s);
+    _ = web.impl.RTCIceCandidate.protocol(s);
+    _ = web.impl.RTCIceCandidate.relatedPort(s);
+    _ = web.impl.RTCIceCandidate.relayProtocol(s);
+    _ = web.impl.RTCIceCandidate.sdpMLineIndex(s);
+    _ = web.impl.RTCIceCandidate.tcpType(s);
+    _ = web.impl.RTCIceCandidate.toJSON(s);
+    _ = web.impl.RTCIceCandidatePair.local(s);
+    _ = web.impl.RTCIceCandidatePair.remote(s);
+    _ = web.impl.RTCIceTransport.component(s);
+    _ = web.impl.RTCIceTransport.gatheringState(s);
+    _ = web.impl.RTCIceTransport.getLocalCandidates(s);
+    _ = web.impl.RTCIceTransport.getLocalParameters(s);
+    _ = web.impl.RTCIceTransport.getRemoteCandidates(s);
+    _ = web.impl.RTCIceTransport.getRemoteParameters(s);
+    _ = web.impl.RTCIceTransport.getSelectedCandidatePair(s);
+    _ = web.impl.RTCIceTransport.role(s);
+    _ = web.impl.RTCIceTransport.state(s);
+    _ = web.impl.RTCPeerConnection.@"addIceCandidate#1"(s, null, js.Callback{ .id = 0 }, js.Callback{ .id = 0 });
+    _ = web.impl.RTCPeerConnection.@"createAnswer#1"(s, js.Callback{ .id = 0 }, js.Callback{ .id = 0 });
+    _ = web.impl.RTCPeerConnection.@"createOffer#1"(s, js.Callback{ .id = 0 }, js.Callback{ .id = 0 }, null);
+    _ = web.impl.RTCPeerConnection.@"setLocalDescription#1"(s, null, js.Callback{ .id = 0 }, js.Callback{ .id = 0 });
+    _ = web.impl.RTCPeerConnection.@"setRemoteDescription#1"(s, null, js.Callback{ .id = 0 }, js.Callback{ .id = 0 });
+    _ = web.impl.RTCPeerConnection.addIceCandidate(s, null);
+    _ = web.impl.RTCPeerConnection.addTrack(s, js.Value.null, .{});
+    _ = web.impl.RTCPeerConnection.addTransceiver(s, null, null);
+    _ = web.impl.RTCPeerConnection.canTrickleIceCandidates(s);
+    _ = web.impl.RTCPeerConnection.connectionState(s);
+    _ = web.impl.RTCPeerConnection.createAnswer(s, null);
+    _ = web.impl.RTCPeerConnection.createDataChannel(s, "", null);
+    _ = web.impl.RTCPeerConnection.createOffer(s, null);
+    _ = web.impl.RTCPeerConnection.currentLocalDescription(s);
+    _ = web.impl.RTCPeerConnection.currentRemoteDescription(s);
+    _ = web.impl.RTCPeerConnection.generateCertificate(null);
+    _ = web.impl.RTCPeerConnection.getConfiguration(s);
+    _ = web.impl.RTCPeerConnection.getReceivers(s);
+    _ = web.impl.RTCPeerConnection.getSenders(s);
+    _ = web.impl.RTCPeerConnection.getStats(s, null);
+    _ = web.impl.RTCPeerConnection.getTransceivers(s);
+    _ = web.impl.RTCPeerConnection.iceConnectionState(s);
+    _ = web.impl.RTCPeerConnection.iceGatheringState(s);
+    _ = web.impl.RTCPeerConnection.localDescription(s);
+    _ = web.impl.RTCPeerConnection.new(null);
+    _ = web.impl.RTCPeerConnection.pendingLocalDescription(s);
+    _ = web.impl.RTCPeerConnection.pendingRemoteDescription(s);
+    _ = web.impl.RTCPeerConnection.remoteDescription(s);
+    _ = web.impl.RTCPeerConnection.sctp(s);
+    _ = web.impl.RTCPeerConnection.setLocalDescription(s, null);
+    _ = web.impl.RTCPeerConnection.setRemoteDescription(s, null);
+    _ = web.impl.RTCPeerConnection.signalingState(s);
+    _ = web.impl.RTCPeerConnectionIceErrorEvent.errorCode(s);
+    _ = web.impl.RTCPeerConnectionIceErrorEvent.new("", null);
+    _ = web.impl.RTCPeerConnectionIceErrorEvent.port(s);
+    _ = web.impl.RTCPeerConnectionIceEvent.candidate(s);
+    _ = web.impl.RTCPeerConnectionIceEvent.new("", null);
+    _ = web.impl.RTCRtpReceiver.getCapabilities("");
+    _ = web.impl.RTCRtpReceiver.getContributingSources(s);
+    _ = web.impl.RTCRtpReceiver.getParameters(s);
+    _ = web.impl.RTCRtpReceiver.getStats(s);
+    _ = web.impl.RTCRtpReceiver.getSynchronizationSources(s);
+    _ = web.impl.RTCRtpReceiver.jitterBufferTarget(s);
+    _ = web.impl.RTCRtpReceiver.track(s);
+    _ = web.impl.RTCRtpReceiver.transport(s);
+    _ = web.impl.RTCRtpSender.dtmf(s);
+    _ = web.impl.RTCRtpSender.getCapabilities("");
+    _ = web.impl.RTCRtpSender.getParameters(s);
+    _ = web.impl.RTCRtpSender.getStats(s);
+    _ = web.impl.RTCRtpSender.replaceTrack(s, null);
+    _ = web.impl.RTCRtpSender.setParameters(s, null, null);
+    _ = web.impl.RTCRtpSender.track(s);
+    _ = web.impl.RTCRtpSender.transport(s);
+    _ = web.impl.RTCRtpTransceiver.currentDirection(s);
+    _ = web.impl.RTCRtpTransceiver.direction(s);
+    _ = web.impl.RTCRtpTransceiver.receiver(s);
+    _ = web.impl.RTCRtpTransceiver.sender(s);
+    _ = web.impl.RTCSctpTransport.maxChannels(s);
+    _ = web.impl.RTCSctpTransport.maxMessageSize(s);
+    _ = web.impl.RTCSctpTransport.state(s);
+    _ = web.impl.RTCSctpTransport.transport(s);
+    _ = web.impl.RTCSessionDescription.type(s);
+    _ = web.impl.RTCSessionDescription.new(null);
+    _ = web.impl.RTCSessionDescription.toJSON(s);
+    _ = web.impl.RTCTrackEvent.new("", null);
+    _ = web.impl.RTCTrackEvent.receiver(s);
+    _ = web.impl.RTCTrackEvent.streams(s);
+    _ = web.impl.RTCTrackEvent.track(s);
+    _ = web.impl.RTCTrackEvent.transceiver(s);
+    _ = web.impl.Range.cloneContents(s);
+    _ = web.impl.Range.cloneRange(s);
+    _ = web.impl.Range.commonAncestorContainer(s);
+    _ = web.impl.Range.compareBoundaryPoints(s, 0, js.Value.null);
+    _ = web.impl.Range.comparePoint(s, js.Value.null, 0);
+    _ = web.impl.Range.createContextualFragment(s, null);
+    _ = web.impl.Range.extractContents(s);
+    _ = web.impl.Range.getBoundingClientRect(s);
+    _ = web.impl.Range.getClientRects(s);
+    _ = web.impl.Range.intersectsNode(s, js.Value.null);
+    _ = web.impl.Range.isPointInRange(s, js.Value.null, 0);
+    _ = web.impl.Range.new();
+    _ = web.impl.ReadableByteStreamController.byobRequest(s);
+    _ = web.impl.ReadableByteStreamController.desiredSize(s);
+    _ = web.impl.ReadableStream.cancel(s, null);
+    _ = web.impl.ReadableStream.from(null);
+    _ = web.impl.ReadableStream.getReader(s, null);
+    _ = web.impl.ReadableStream.locked(s);
+    _ = web.impl.ReadableStream.new(null, null);
+    _ = web.impl.ReadableStream.pipeThrough(s, null, null);
+    _ = web.impl.ReadableStream.pipeTo(s, js.Value.null, null);
+    _ = web.impl.ReadableStream.tee(s);
+    _ = web.impl.ReadableStreamBYOBReader.new(js.Value.null);
+    _ = web.impl.ReadableStreamBYOBReader.read(s, null, null);
+    _ = web.impl.ReadableStreamBYOBRequest.view(s);
+    _ = web.impl.ReadableStreamDefaultController.desiredSize(s);
+    _ = web.impl.ReadableStreamDefaultReader.new(js.Value.null);
+    _ = web.impl.ReadableStreamDefaultReader.read(s);
+    _ = web.impl.ReadableStreamGenericReader.cancel(s, null);
+    _ = web.impl.ReadableStreamGenericReader.closed(s);
+    _ = web.impl.Request.cache(s);
+    _ = web.impl.Request.clone(s);
+    _ = web.impl.Request.credentials(s);
+    _ = web.impl.Request.destination(s);
+    _ = web.impl.Request.duplex(s);
+    _ = web.impl.Request.headers(s);
+    _ = web.impl.Request.isHistoryNavigation(s);
+    _ = web.impl.Request.isReloadNavigation(s);
+    _ = web.impl.Request.keepalive(s);
+    _ = web.impl.Request.mode(s);
+    _ = web.impl.Request.new(null, null);
+    _ = web.impl.Request.redirect(s);
+    _ = web.impl.Request.referrerPolicy(s);
+    _ = web.impl.Request.signal(s);
+    _ = web.impl.ResizeObserver.new(js.Callback{ .id = 0 });
+    _ = web.impl.ResizeObserverEntry.borderBoxSize(s);
+    _ = web.impl.ResizeObserverEntry.contentBoxSize(s);
+    _ = web.impl.ResizeObserverEntry.contentRect(s);
+    _ = web.impl.ResizeObserverEntry.devicePixelContentBoxSize(s);
+    _ = web.impl.ResizeObserverEntry.target(s);
+    _ = web.impl.ResizeObserverSize.blockSize(s);
+    _ = web.impl.ResizeObserverSize.inlineSize(s);
+    _ = web.impl.Response.@"error"();
+    _ = web.impl.Response.type(s);
+    _ = web.impl.Response.clone(s);
+    _ = web.impl.Response.headers(s);
+    _ = web.impl.Response.json(null, null);
+    _ = web.impl.Response.new(null, null);
+    _ = web.impl.Response.ok(s);
+    _ = web.impl.Response.redirect("", null);
+    _ = web.impl.Response.redirected(s);
+    _ = web.impl.Response.status(s);
+    _ = web.impl.Sanitizer.allowAttribute(s, null);
+    _ = web.impl.Sanitizer.allowElement(s, null);
+    _ = web.impl.Sanitizer.allowProcessingInstruction(s, null);
+    _ = web.impl.Sanitizer.get(s);
+    _ = web.impl.Sanitizer.new(null);
+    _ = web.impl.Sanitizer.removeAttribute(s, null);
+    _ = web.impl.Sanitizer.removeElement(s, null);
+    _ = web.impl.Sanitizer.removeProcessingInstruction(s, null);
+    _ = web.impl.Sanitizer.removeUnsafe(s);
+    _ = web.impl.Sanitizer.replaceElementWithChildren(s, null);
+    _ = web.impl.Sanitizer.setComments(s, false);
+    _ = web.impl.Sanitizer.setDataAttributes(s, false);
+    _ = web.impl.Scheduler.postTask(s, js.Callback{ .id = 0 }, null);
+    _ = web.impl.Scheduler.yield(s);
+    _ = web.impl.Screen.availHeight(s);
+    _ = web.impl.Screen.availWidth(s);
+    _ = web.impl.Screen.colorDepth(s);
+    _ = web.impl.Screen.height(s);
+    _ = web.impl.Screen.orientation(s);
+    _ = web.impl.Screen.pixelDepth(s);
+    _ = web.impl.Screen.width(s);
+    _ = web.impl.ScreenOrientation.type(s);
+    _ = web.impl.ScreenOrientation.angle(s);
+    _ = web.impl.ScreenOrientation.lock(s, @fromBackingInt(0));
+    _ = web.impl.ScriptProcessorNode.bufferSize(s);
+    _ = web.impl.ScrollTimeline.axis(s);
+    _ = web.impl.ScrollTimeline.new(null);
+    _ = web.impl.ScrollTimeline.source(s);
+    _ = web.impl.Selection.anchorNode(s);
+    _ = web.impl.Selection.anchorOffset(s);
+    _ = web.impl.Selection.containsNode(s, js.Value.null, null);
+    _ = web.impl.Selection.focusNode(s);
+    _ = web.impl.Selection.focusOffset(s);
+    _ = web.impl.Selection.getComposedRanges(s, null);
+    _ = web.impl.Selection.getRangeAt(s, 0);
+    _ = web.impl.Selection.isCollapsed(s);
+    _ = web.impl.Selection.rangeCount(s);
+    _ = web.impl.SequenceEffect.clone(s);
+    _ = web.impl.SequenceEffect.new(null, null);
+    _ = web.impl.Serial.getPorts(s);
+    _ = web.impl.Serial.requestPort(s, null);
+    _ = web.impl.SerialPort.close(s);
+    _ = web.impl.SerialPort.connected(s);
+    _ = web.impl.SerialPort.forget(s);
+    _ = web.impl.SerialPort.getInfo(s);
+    _ = web.impl.SerialPort.getSignals(s);
+    _ = web.impl.SerialPort.open(s, null);
+    _ = web.impl.SerialPort.readable(s);
+    _ = web.impl.SerialPort.setSignals(s, null);
+    _ = web.impl.SerialPort.writable(s);
+    _ = web.impl.ServiceWorker.state(s);
+    _ = web.impl.ServiceWorkerContainer.controller(s);
+    _ = web.impl.ServiceWorkerContainer.getRegistration(s, null);
+    _ = web.impl.ServiceWorkerContainer.getRegistrations(s);
+    _ = web.impl.ServiceWorkerContainer.ready(s);
+    _ = web.impl.ServiceWorkerContainer.register(s, null, null);
+    _ = web.impl.ServiceWorkerRegistration.active(s);
+    _ = web.impl.ServiceWorkerRegistration.getNotifications(s, null);
+    _ = web.impl.ServiceWorkerRegistration.installing(s);
+    _ = web.impl.ServiceWorkerRegistration.navigationPreload(s);
+    _ = web.impl.ServiceWorkerRegistration.showNotification(s, "", null);
+    _ = web.impl.ServiceWorkerRegistration.unregister(s);
+    _ = web.impl.ServiceWorkerRegistration.update(s);
+    _ = web.impl.ServiceWorkerRegistration.updateViaCache(s);
+    _ = web.impl.ServiceWorkerRegistration.waiting(s);
+    _ = web.impl.ShadowRoot.clonable(s);
+    _ = web.impl.ShadowRoot.delegatesFocus(s);
+    _ = web.impl.ShadowRoot.host(s);
+    _ = web.impl.ShadowRoot.innerHTML(s);
+    _ = web.impl.ShadowRoot.mode(s);
+    _ = web.impl.ShadowRoot.serializable(s);
+    _ = web.impl.ShadowRoot.slotAssignment(s);
+    _ = web.impl.SharedWorker.new(null, null);
+    _ = web.impl.SharedWorker.port(s);
+    _ = web.impl.Slottable.assignedSlot(s);
+    _ = web.impl.SourceBuffer.appendWindowEnd(s);
+    _ = web.impl.SourceBuffer.appendWindowStart(s);
+    _ = web.impl.SourceBuffer.audioTracks(s);
+    _ = web.impl.SourceBuffer.buffered(s);
+    _ = web.impl.SourceBuffer.mode(s);
+    _ = web.impl.SourceBuffer.textTracks(s);
+    _ = web.impl.SourceBuffer.timestampOffset(s);
+    _ = web.impl.SourceBuffer.updating(s);
+    _ = web.impl.SourceBuffer.videoTracks(s);
+    _ = web.impl.SourceBufferList.length(s);
+    _ = web.impl.SpeechGrammar.weight(s);
+    _ = web.impl.SpeechGrammarList.item(s, 0);
+    _ = web.impl.SpeechGrammarList.length(s);
+    _ = web.impl.SpeechGrammarList.new();
+    _ = web.impl.SpeechRecognition.available(null);
+    _ = web.impl.SpeechRecognition.continuous(s);
+    _ = web.impl.SpeechRecognition.grammars(s);
+    _ = web.impl.SpeechRecognition.install(null);
+    _ = web.impl.SpeechRecognition.interimResults(s);
+    _ = web.impl.SpeechRecognition.maxAlternatives(s);
+    _ = web.impl.SpeechRecognition.new();
+    _ = web.impl.SpeechRecognition.phrases(s);
+    _ = web.impl.SpeechRecognition.processLocally(s);
+    _ = web.impl.SpeechRecognition.unspokenPunctuation(s);
+    _ = web.impl.SpeechRecognitionAlternative.confidence(s);
+    _ = web.impl.SpeechRecognitionErrorEvent.@"error"(s);
+    _ = web.impl.SpeechRecognitionErrorEvent.new("", null);
+    _ = web.impl.SpeechRecognitionEvent.new("", null);
+    _ = web.impl.SpeechRecognitionEvent.resultIndex(s);
+    _ = web.impl.SpeechRecognitionEvent.results(s);
+    _ = web.impl.SpeechRecognitionPhrase.boost(s);
+    _ = web.impl.SpeechRecognitionPhrase.new("", null);
+    _ = web.impl.SpeechRecognitionResult.isFinal(s);
+    _ = web.impl.SpeechRecognitionResult.item(s, 0);
+    _ = web.impl.SpeechRecognitionResult.length(s);
+    _ = web.impl.SpeechRecognitionResultList.item(s, 0);
+    _ = web.impl.SpeechRecognitionResultList.length(s);
+    _ = web.impl.SpeechSynthesis.getVoices(s);
+    _ = web.impl.SpeechSynthesis.paused(s);
+    _ = web.impl.SpeechSynthesis.pending(s);
+    _ = web.impl.SpeechSynthesis.speaking(s);
+    _ = web.impl.SpeechSynthesisErrorEvent.@"error"(s);
+    _ = web.impl.SpeechSynthesisErrorEvent.new("", null);
+    _ = web.impl.SpeechSynthesisEvent.charIndex(s);
+    _ = web.impl.SpeechSynthesisEvent.charLength(s);
+    _ = web.impl.SpeechSynthesisEvent.elapsedTime(s);
+    _ = web.impl.SpeechSynthesisEvent.new("", null);
+    _ = web.impl.SpeechSynthesisEvent.utterance(s);
+    _ = web.impl.SpeechSynthesisUtterance.new(null);
+    _ = web.impl.SpeechSynthesisUtterance.pitch(s);
+    _ = web.impl.SpeechSynthesisUtterance.rate(s);
+    _ = web.impl.SpeechSynthesisUtterance.voice(s);
+    _ = web.impl.SpeechSynthesisUtterance.volume(s);
+    _ = web.impl.SpeechSynthesisVoice.default(s);
+    _ = web.impl.SpeechSynthesisVoice.localService(s);
+    _ = web.impl.StaticRange.new(null);
+    _ = web.impl.StereoPannerNode.new(js.Value.null, null);
+    _ = web.impl.StereoPannerNode.pan(s);
+    _ = web.impl.Storage.length(s);
+    _ = web.impl.StorageEvent.new("", null);
+    _ = web.impl.StorageEvent.storageArea(s);
+    _ = web.impl.StorageManager.estimate(s);
+    _ = web.impl.StorageManager.getDirectory(s);
+    _ = web.impl.StorageManager.persist(s);
+    _ = web.impl.StorageManager.persisted(s);
+    _ = web.impl.StylePropertyMapReadOnly.get(s, "");
+    _ = web.impl.StylePropertyMapReadOnly.getAll(s, "");
+    _ = web.impl.StylePropertyMapReadOnly.has(s, "");
+    _ = web.impl.StylePropertyMapReadOnly.size(s);
+    _ = web.impl.StyleSheet.disabled(s);
+    _ = web.impl.StyleSheet.media(s);
+    _ = web.impl.StyleSheet.ownerNode(s);
+    _ = web.impl.StyleSheet.parentStyleSheet(s);
+    _ = web.impl.StyleSheetList.item(s, 0);
+    _ = web.impl.StyleSheetList.length(s);
+    _ = web.impl.SubmitEvent.new("", null);
+    _ = web.impl.SubmitEvent.submitter(s);
+    _ = web.impl.SubtleCrypto.decrypt(s, null, js.Value.null, null);
+    _ = web.impl.SubtleCrypto.deriveBits(s, null, js.Value.null, null);
+    _ = web.impl.SubtleCrypto.deriveKey(s, null, js.Value.null, null, false, null);
+    _ = web.impl.SubtleCrypto.digest(s, null, null);
+    _ = web.impl.SubtleCrypto.encrypt(s, null, js.Value.null, null);
+    _ = web.impl.SubtleCrypto.exportKey(s, @fromBackingInt(0), js.Value.null);
+    _ = web.impl.SubtleCrypto.generateKey(s, null, false, null);
+    _ = web.impl.SubtleCrypto.importKey(s, @fromBackingInt(0), null, null, false, null);
+    _ = web.impl.SubtleCrypto.sign(s, null, js.Value.null, null);
+    _ = web.impl.SubtleCrypto.unwrapKey(s, @fromBackingInt(0), null, js.Value.null, null, null, false, null);
+    _ = web.impl.SubtleCrypto.verify(s, null, js.Value.null, null, null);
+    _ = web.impl.SubtleCrypto.wrapKey(s, @fromBackingInt(0), js.Value.null, js.Value.null, null);
+    _ = web.impl.TaskAttributionTiming.duration(s);
+    _ = web.impl.TaskAttributionTiming.startTime(s);
+    _ = web.impl.TaskAttributionTiming.toJSON(s);
+    _ = web.impl.TaskController.new(null);
+    _ = web.impl.TaskPriorityChangeEvent.new("", null);
+    _ = web.impl.TaskPriorityChangeEvent.previousPriority(s);
+    _ = web.impl.TaskSignal.any(null, null);
+    _ = web.impl.TaskSignal.priority(s);
+    _ = web.impl.Text.new(null);
+    _ = web.impl.Text.splitText(s, 0);
+    _ = web.impl.TextDecoder.new(null, null);
+    _ = web.impl.TextDecoderCommon.fatal(s);
+    _ = web.impl.TextDecoderCommon.ignoreBOM(s);
+    _ = web.impl.TextDecoderStream.new(null, null);
+    _ = web.impl.TextEncoder.encode(s, null);
+    _ = web.impl.TextEncoder.encodeInto(s, "", null);
+    _ = web.impl.TextEncoder.new();
+    _ = web.impl.TextEncoderStream.new();
+    _ = web.impl.TextMetrics.actualBoundingBoxAscent(s);
+    _ = web.impl.TextMetrics.actualBoundingBoxDescent(s);
+    _ = web.impl.TextMetrics.actualBoundingBoxLeft(s);
+    _ = web.impl.TextMetrics.actualBoundingBoxRight(s);
+    _ = web.impl.TextMetrics.alphabeticBaseline(s);
+    _ = web.impl.TextMetrics.emHeightAscent(s);
+    _ = web.impl.TextMetrics.emHeightDescent(s);
+    _ = web.impl.TextMetrics.fontBoundingBoxAscent(s);
+    _ = web.impl.TextMetrics.fontBoundingBoxDescent(s);
+    _ = web.impl.TextMetrics.hangingBaseline(s);
+    _ = web.impl.TextMetrics.ideographicBaseline(s);
+    _ = web.impl.TextMetrics.width(s);
+    _ = web.impl.TextTrack.activeCues(s);
+    _ = web.impl.TextTrack.cues(s);
+    _ = web.impl.TextTrack.kind(s);
+    _ = web.impl.TextTrack.mode(s);
+    _ = web.impl.TextTrack.sourceBuffer(s);
+    _ = web.impl.TextTrackCue.endTime(s);
+    _ = web.impl.TextTrackCue.pauseOnExit(s);
+    _ = web.impl.TextTrackCue.startTime(s);
+    _ = web.impl.TextTrackCue.track(s);
+    _ = web.impl.TextTrackCueList.getCueById(s, "");
+    _ = web.impl.TextTrackCueList.length(s);
+    _ = web.impl.TextTrackList.getTrackById(s, "");
+    _ = web.impl.TextTrackList.length(s);
+    _ = web.impl.TimeRanges.end(s, 0);
+    _ = web.impl.TimeRanges.length(s);
+    _ = web.impl.TimeRanges.start(s, 0);
+    _ = web.impl.ToggleEvent.new("", null);
+    _ = web.impl.ToggleEvent.source(s);
+    _ = web.impl.Touch.altitudeAngle(s);
+    _ = web.impl.Touch.azimuthAngle(s);
+    _ = web.impl.Touch.clientX(s);
+    _ = web.impl.Touch.clientY(s);
+    _ = web.impl.Touch.force(s);
+    _ = web.impl.Touch.identifier(s);
+    _ = web.impl.Touch.new(null);
+    _ = web.impl.Touch.pageX(s);
+    _ = web.impl.Touch.pageY(s);
+    _ = web.impl.Touch.radiusX(s);
+    _ = web.impl.Touch.radiusY(s);
+    _ = web.impl.Touch.rotationAngle(s);
+    _ = web.impl.Touch.screenX(s);
+    _ = web.impl.Touch.screenY(s);
+    _ = web.impl.Touch.target(s);
+    _ = web.impl.Touch.touchType(s);
+    _ = web.impl.TouchEvent.altKey(s);
+    _ = web.impl.TouchEvent.changedTouches(s);
+    _ = web.impl.TouchEvent.ctrlKey(s);
+    _ = web.impl.TouchEvent.getModifierState(s, "");
+    _ = web.impl.TouchEvent.metaKey(s);
+    _ = web.impl.TouchEvent.new("", null);
+    _ = web.impl.TouchEvent.shiftKey(s);
+    _ = web.impl.TouchEvent.targetTouches(s);
+    _ = web.impl.TouchEvent.touches(s);
+    _ = web.impl.TouchList.item(s, 0);
+    _ = web.impl.TouchList.length(s);
+    _ = web.impl.TrackEvent.new("", null);
+    _ = web.impl.TrackEvent.track(s);
+    _ = web.impl.TransformStream.new(null, null, null);
+    _ = web.impl.TransformStream.readable(s);
+    _ = web.impl.TransformStream.writable(s);
+    _ = web.impl.TransformStreamDefaultController.desiredSize(s);
+    _ = web.impl.TreeWalker.currentNode(s);
+    _ = web.impl.TreeWalker.filter(s);
+    _ = web.impl.TreeWalker.firstChild(s);
+    _ = web.impl.TreeWalker.lastChild(s);
+    _ = web.impl.TreeWalker.nextNode(s);
+    _ = web.impl.TreeWalker.nextSibling(s);
+    _ = web.impl.TreeWalker.parentNode(s);
+    _ = web.impl.TreeWalker.previousNode(s);
+    _ = web.impl.TreeWalker.previousSibling(s);
+    _ = web.impl.TreeWalker.root(s);
+    _ = web.impl.TreeWalker.whatToShow(s);
+    _ = web.impl.TrustedTypePolicy.createHTML(s, "", .{});
+    _ = web.impl.TrustedTypePolicy.createScript(s, "", .{});
+    _ = web.impl.TrustedTypePolicy.createScriptURL(s, "", .{});
+    _ = web.impl.TrustedTypePolicyFactory.createPolicy(s, "", null);
+    _ = web.impl.TrustedTypePolicyFactory.defaultPolicy(s);
+    _ = web.impl.TrustedTypePolicyFactory.emptyHTML(s);
+    _ = web.impl.TrustedTypePolicyFactory.emptyScript(s);
+    _ = web.impl.TrustedTypePolicyFactory.isHTML(s, null);
+    _ = web.impl.TrustedTypePolicyFactory.isScript(s, null);
+    _ = web.impl.TrustedTypePolicyFactory.isScriptURL(s, null);
+    _ = web.impl.UIEvent.detail(s);
+    _ = web.impl.UIEvent.new("", null);
+    _ = web.impl.UIEvent.sourceCapabilities(s);
+    _ = web.impl.UIEvent.view(s);
+    _ = web.impl.UIEvent.which(s);
+    _ = web.impl.URL.canParse("", null);
+    _ = web.impl.URL.new("", null);
+    _ = web.impl.URL.parse("", null);
+    _ = web.impl.URL.searchParams(s);
+    _ = web.impl.URLSearchParams.getAll(s, "");
+    _ = web.impl.URLSearchParams.has(s, "", null);
+    _ = web.impl.URLSearchParams.new(null);
+    _ = web.impl.URLSearchParams.size(s);
+    _ = web.impl.USB.getDevices(s);
+    _ = web.impl.USB.requestDevice(s, null);
+    _ = web.impl.USBAlternateInterface.alternateSetting(s);
+    _ = web.impl.USBAlternateInterface.endpoints(s);
+    _ = web.impl.USBAlternateInterface.interfaceClass(s);
+    _ = web.impl.USBAlternateInterface.interfaceProtocol(s);
+    _ = web.impl.USBAlternateInterface.interfaceSubclass(s);
+    _ = web.impl.USBAlternateInterface.new(js.Value.null, 0);
+    _ = web.impl.USBConfiguration.configurationValue(s);
+    _ = web.impl.USBConfiguration.interfaces(s);
+    _ = web.impl.USBConfiguration.new(js.Value.null, 0);
+    _ = web.impl.USBConnectionEvent.device(s);
+    _ = web.impl.USBConnectionEvent.new("", null);
+    _ = web.impl.USBDevice.claimInterface(s, 0);
+    _ = web.impl.USBDevice.clearHalt(s, @fromBackingInt(0), 0);
+    _ = web.impl.USBDevice.close(s);
+    _ = web.impl.USBDevice.configuration(s);
+    _ = web.impl.USBDevice.configurations(s);
+    _ = web.impl.USBDevice.controlTransferIn(s, null, 0);
+    _ = web.impl.USBDevice.controlTransferOut(s, null, null);
+    _ = web.impl.USBDevice.deviceClass(s);
+    _ = web.impl.USBDevice.deviceProtocol(s);
+    _ = web.impl.USBDevice.deviceSubclass(s);
+    _ = web.impl.USBDevice.deviceVersionMajor(s);
+    _ = web.impl.USBDevice.deviceVersionMinor(s);
+    _ = web.impl.USBDevice.deviceVersionSubminor(s);
+    _ = web.impl.USBDevice.forget(s);
+    _ = web.impl.USBDevice.isochronousTransferIn(s, 0, null);
+    _ = web.impl.USBDevice.isochronousTransferOut(s, 0, null, null);
+    _ = web.impl.USBDevice.open(s);
+    _ = web.impl.USBDevice.opened(s);
+    _ = web.impl.USBDevice.productId(s);
+    _ = web.impl.USBDevice.releaseInterface(s, 0);
+    _ = web.impl.USBDevice.reset(s);
+    _ = web.impl.USBDevice.selectAlternateInterface(s, 0, 0);
+    _ = web.impl.USBDevice.selectConfiguration(s, 0);
+    _ = web.impl.USBDevice.transferIn(s, 0, 0);
+    _ = web.impl.USBDevice.transferOut(s, 0, null);
+    _ = web.impl.USBDevice.usbVersionMajor(s);
+    _ = web.impl.USBDevice.usbVersionMinor(s);
+    _ = web.impl.USBDevice.usbVersionSubminor(s);
+    _ = web.impl.USBDevice.vendorId(s);
+    _ = web.impl.USBEndpoint.type(s);
+    _ = web.impl.USBEndpoint.direction(s);
+    _ = web.impl.USBEndpoint.endpointNumber(s);
+    _ = web.impl.USBEndpoint.new(js.Value.null, 0, @fromBackingInt(0));
+    _ = web.impl.USBEndpoint.packetSize(s);
+    _ = web.impl.USBInTransferResult.data(s);
+    _ = web.impl.USBInTransferResult.new(@fromBackingInt(0), null);
+    _ = web.impl.USBInTransferResult.status(s);
+    _ = web.impl.USBInterface.alternate(s);
+    _ = web.impl.USBInterface.alternates(s);
+    _ = web.impl.USBInterface.claimed(s);
+    _ = web.impl.USBInterface.interfaceNumber(s);
+    _ = web.impl.USBInterface.new(js.Value.null, 0);
+    _ = web.impl.USBIsochronousInTransferPacket.data(s);
+    _ = web.impl.USBIsochronousInTransferPacket.new(@fromBackingInt(0), null);
+    _ = web.impl.USBIsochronousInTransferPacket.status(s);
+    _ = web.impl.USBIsochronousInTransferResult.data(s);
+    _ = web.impl.USBIsochronousInTransferResult.new(null, null);
+    _ = web.impl.USBIsochronousInTransferResult.packets(s);
+    _ = web.impl.USBIsochronousOutTransferPacket.bytesWritten(s);
+    _ = web.impl.USBIsochronousOutTransferPacket.new(@fromBackingInt(0), null);
+    _ = web.impl.USBIsochronousOutTransferPacket.status(s);
+    _ = web.impl.USBIsochronousOutTransferResult.new(null);
+    _ = web.impl.USBIsochronousOutTransferResult.packets(s);
+    _ = web.impl.USBOutTransferResult.bytesWritten(s);
+    _ = web.impl.USBOutTransferResult.new(@fromBackingInt(0), null);
+    _ = web.impl.USBOutTransferResult.status(s);
+    _ = web.impl.USBPermissionResult.devices(s);
+    _ = web.impl.UserActivation.hasBeenActive(s);
+    _ = web.impl.UserActivation.isActive(s);
+    _ = web.impl.ValidityState.badInput(s);
+    _ = web.impl.ValidityState.customError(s);
+    _ = web.impl.ValidityState.patternMismatch(s);
+    _ = web.impl.ValidityState.rangeOverflow(s);
+    _ = web.impl.ValidityState.rangeUnderflow(s);
+    _ = web.impl.ValidityState.stepMismatch(s);
+    _ = web.impl.ValidityState.tooLong(s);
+    _ = web.impl.ValidityState.tooShort(s);
+    _ = web.impl.ValidityState.typeMismatch(s);
+    _ = web.impl.ValidityState.valid(s);
+    _ = web.impl.ValidityState.valueMissing(s);
+    _ = web.impl.ValueEvent.new("", null);
+    _ = web.impl.ValueEvent.value(s);
+    _ = web.impl.VideoColorSpace.fullRange(s);
+    _ = web.impl.VideoColorSpace.matrix(s);
+    _ = web.impl.VideoColorSpace.new(null);
+    _ = web.impl.VideoColorSpace.primaries(s);
+    _ = web.impl.VideoColorSpace.toJSON(s);
+    _ = web.impl.VideoColorSpace.transfer(s);
+    _ = web.impl.VideoDecoder.decodeQueueSize(s);
+    _ = web.impl.VideoDecoder.flush(s);
+    _ = web.impl.VideoDecoder.isConfigSupported(null);
+    _ = web.impl.VideoDecoder.new(null);
+    _ = web.impl.VideoDecoder.state(s);
+    _ = web.impl.VideoEncoder.encodeQueueSize(s);
+    _ = web.impl.VideoEncoder.flush(s);
+    _ = web.impl.VideoEncoder.isConfigSupported(null);
+    _ = web.impl.VideoEncoder.new(null);
+    _ = web.impl.VideoEncoder.state(s);
+    _ = web.impl.VideoFrame.@"new#1"(null, null);
+    _ = web.impl.VideoFrame.allocationSize(s, null);
+    _ = web.impl.VideoFrame.clone(s);
+    _ = web.impl.VideoFrame.codedHeight(s);
+    _ = web.impl.VideoFrame.codedRect(s);
+    _ = web.impl.VideoFrame.codedWidth(s);
+    _ = web.impl.VideoFrame.colorSpace(s);
+    _ = web.impl.VideoFrame.copyTo(s, null, null);
+    _ = web.impl.VideoFrame.displayHeight(s);
+    _ = web.impl.VideoFrame.displayWidth(s);
+    _ = web.impl.VideoFrame.duration(s);
+    _ = web.impl.VideoFrame.flip(s);
+    _ = web.impl.VideoFrame.format(s);
+    _ = web.impl.VideoFrame.metadata(s);
+    _ = web.impl.VideoFrame.new(js.Value.null, null);
+    _ = web.impl.VideoFrame.rotation(s);
+    _ = web.impl.VideoFrame.timestamp(s);
+    _ = web.impl.VideoFrame.visibleRect(s);
+    _ = web.impl.VideoTrack.selected(s);
+    _ = web.impl.VideoTrack.sourceBuffer(s);
+    _ = web.impl.VideoTrackList.getTrackById(s, "");
+    _ = web.impl.VideoTrackList.length(s);
+    _ = web.impl.VideoTrackList.selectedIndex(s);
+    _ = web.impl.ViewTimeline.endOffset(s);
+    _ = web.impl.ViewTimeline.new(null);
+    _ = web.impl.ViewTimeline.startOffset(s);
+    _ = web.impl.ViewTimeline.subject(s);
+    _ = web.impl.ViewTransition.finished(s);
+    _ = web.impl.ViewTransition.ready(s);
+    _ = web.impl.ViewTransition.transitionRoot(s);
+    _ = web.impl.ViewTransition.types(s);
+    _ = web.impl.ViewTransition.updateCallbackDone(s);
+    _ = web.impl.VisibilityStateEntry.duration(s);
+    _ = web.impl.VisibilityStateEntry.startTime(s);
+    _ = web.impl.VisualViewport.height(s);
+    _ = web.impl.VisualViewport.offsetLeft(s);
+    _ = web.impl.VisualViewport.offsetTop(s);
+    _ = web.impl.VisualViewport.pageLeft(s);
+    _ = web.impl.VisualViewport.pageTop(s);
+    _ = web.impl.VisualViewport.scale(s);
+    _ = web.impl.VisualViewport.width(s);
+    _ = web.impl.WakeLock.request(s, null);
+    _ = web.impl.WakeLockSentinel.type(s);
+    _ = web.impl.WakeLockSentinel.release(s);
+    _ = web.impl.WakeLockSentinel.released(s);
+    _ = web.impl.WaveShaperNode.curve(s);
+    _ = web.impl.WaveShaperNode.new(js.Value.null, null);
+    _ = web.impl.WaveShaperNode.oversample(s);
+    _ = web.impl.WebGL2RenderingContextBase.clientWaitSync(s, js.Value.null, 0, 0);
+    _ = web.impl.WebGL2RenderingContextBase.createQuery(s);
+    _ = web.impl.WebGL2RenderingContextBase.createSampler(s);
+    _ = web.impl.WebGL2RenderingContextBase.createTransformFeedback(s);
+    _ = web.impl.WebGL2RenderingContextBase.createVertexArray(s);
+    _ = web.impl.WebGL2RenderingContextBase.fenceSync(s, 0, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getActiveUniformBlockParameter(s, js.Value.null, 0, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getActiveUniforms(s, js.Value.null, null, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getFragDataLocation(s, js.Value.null, "");
+    _ = web.impl.WebGL2RenderingContextBase.getIndexedParameter(s, 0, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getInternalformatParameter(s, 0, 0, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getQuery(s, 0, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getQueryParameter(s, js.Value.null, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getSamplerParameter(s, js.Value.null, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getSyncParameter(s, js.Value.null, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getTransformFeedbackVarying(s, js.Value.null, 0);
+    _ = web.impl.WebGL2RenderingContextBase.getUniformBlockIndex(s, js.Value.null, "");
+    _ = web.impl.WebGL2RenderingContextBase.getUniformIndices(s, js.Value.null, null);
+    _ = web.impl.WebGL2RenderingContextBase.isQuery(s, null);
+    _ = web.impl.WebGL2RenderingContextBase.isSampler(s, null);
+    _ = web.impl.WebGL2RenderingContextBase.isSync(s, null);
+    _ = web.impl.WebGL2RenderingContextBase.isTransformFeedback(s, null);
+    _ = web.impl.WebGL2RenderingContextBase.isVertexArray(s, null);
+    _ = web.impl.WebGLActiveInfo.type(s);
+    _ = web.impl.WebGLActiveInfo.size(s);
+    _ = web.impl.WebGLContextEvent.new("", null);
+    _ = web.impl.WebGLRenderingContextBase.canvas(s);
+    _ = web.impl.WebGLRenderingContextBase.checkFramebufferStatus(s, 0);
+    _ = web.impl.WebGLRenderingContextBase.createBuffer(s);
+    _ = web.impl.WebGLRenderingContextBase.createFramebuffer(s);
+    _ = web.impl.WebGLRenderingContextBase.createProgram(s);
+    _ = web.impl.WebGLRenderingContextBase.createRenderbuffer(s);
+    _ = web.impl.WebGLRenderingContextBase.createShader(s, 0);
+    _ = web.impl.WebGLRenderingContextBase.createTexture(s);
+    _ = web.impl.WebGLRenderingContextBase.drawingBufferColorSpace(s);
+    _ = web.impl.WebGLRenderingContextBase.drawingBufferFormat(s);
+    _ = web.impl.WebGLRenderingContextBase.drawingBufferHeight(s);
+    _ = web.impl.WebGLRenderingContextBase.drawingBufferWidth(s);
+    _ = web.impl.WebGLRenderingContextBase.getActiveAttrib(s, js.Value.null, 0);
+    _ = web.impl.WebGLRenderingContextBase.getActiveUniform(s, js.Value.null, 0);
+    _ = web.impl.WebGLRenderingContextBase.getAttachedShaders(s, js.Value.null);
+    _ = web.impl.WebGLRenderingContextBase.getAttribLocation(s, js.Value.null, "");
+    _ = web.impl.WebGLRenderingContextBase.getBufferParameter(s, 0, 0);
+    _ = web.impl.WebGLRenderingContextBase.getContextAttributes(s);
+    _ = web.impl.WebGLRenderingContextBase.getError(s);
+    _ = web.impl.WebGLRenderingContextBase.getExtension(s, "");
+    _ = web.impl.WebGLRenderingContextBase.getFramebufferAttachmentParameter(s, 0, 0, 0);
+    _ = web.impl.WebGLRenderingContextBase.getParameter(s, 0);
+    _ = web.impl.WebGLRenderingContextBase.getProgramParameter(s, js.Value.null, 0);
+    _ = web.impl.WebGLRenderingContextBase.getRenderbufferParameter(s, 0, 0);
+    _ = web.impl.WebGLRenderingContextBase.getShaderParameter(s, js.Value.null, 0);
+    _ = web.impl.WebGLRenderingContextBase.getShaderPrecisionFormat(s, 0, 0);
+    _ = web.impl.WebGLRenderingContextBase.getSupportedExtensions(s);
+    _ = web.impl.WebGLRenderingContextBase.getTexParameter(s, 0, 0);
+    _ = web.impl.WebGLRenderingContextBase.getUniform(s, js.Value.null, js.Value.null);
+    _ = web.impl.WebGLRenderingContextBase.getUniformLocation(s, js.Value.null, "");
+    _ = web.impl.WebGLRenderingContextBase.getVertexAttrib(s, 0, 0);
+    _ = web.impl.WebGLRenderingContextBase.getVertexAttribOffset(s, 0, 0);
+    _ = web.impl.WebGLRenderingContextBase.isBuffer(s, null);
+    _ = web.impl.WebGLRenderingContextBase.isContextLost(s);
+    _ = web.impl.WebGLRenderingContextBase.isEnabled(s, 0);
+    _ = web.impl.WebGLRenderingContextBase.isFramebuffer(s, null);
+    _ = web.impl.WebGLRenderingContextBase.isProgram(s, null);
+    _ = web.impl.WebGLRenderingContextBase.isRenderbuffer(s, null);
+    _ = web.impl.WebGLRenderingContextBase.isShader(s, null);
+    _ = web.impl.WebGLRenderingContextBase.isTexture(s, null);
+    _ = web.impl.WebGLRenderingContextBase.makeXRCompatible(s);
+    _ = web.impl.WebGLRenderingContextBase.unpackColorSpace(s);
+    _ = web.impl.WebGLShaderPrecisionFormat.precision(s);
+    _ = web.impl.WebGLShaderPrecisionFormat.rangeMax(s);
+    _ = web.impl.WebGLShaderPrecisionFormat.rangeMin(s);
+    _ = web.impl.WebSocket.binaryType(s);
+    _ = web.impl.WebSocket.bufferedAmount(s);
+    _ = web.impl.WebSocket.new("", null);
+    _ = web.impl.WebSocket.readyState(s);
+    _ = web.impl.WheelEvent.deltaMode(s);
+    _ = web.impl.WheelEvent.deltaX(s);
+    _ = web.impl.WheelEvent.deltaY(s);
+    _ = web.impl.WheelEvent.deltaZ(s);
+    _ = web.impl.WheelEvent.momentum(s);
+    _ = web.impl.WheelEvent.new("", null);
+    _ = web.impl.Window.@"scroll#1"(s, 0, 0);
+    _ = web.impl.Window.@"scrollBy#1"(s, 0, 0);
+    _ = web.impl.Window.@"scrollTo#1"(s, 0, 0);
+    _ = web.impl.Window.clientInformation(s);
+    _ = web.impl.Window.closed(s);
+    _ = web.impl.Window.confirm(s, null);
+    _ = web.impl.Window.customElements(s);
+    _ = web.impl.Window.devicePixelRatio(s);
+    _ = web.impl.Window.document(s);
+    _ = web.impl.Window.event(s);
+    _ = web.impl.Window.external(s);
+    _ = web.impl.Window.fetchLater(s, null, null);
+    _ = web.impl.Window.frameElement(s);
+    _ = web.impl.Window.frames(s);
+    _ = web.impl.Window.getComputedStyle(s, js.Value.null, null);
+    _ = web.impl.Window.getSelection(s);
+    _ = web.impl.Window.history(s);
+    _ = web.impl.Window.innerHeight(s);
+    _ = web.impl.Window.innerWidth(s);
+    _ = web.impl.Window.length(s);
+    _ = web.impl.Window.location(s);
+    _ = web.impl.Window.locationbar(s);
+    _ = web.impl.Window.matchMedia(s, "");
+    _ = web.impl.Window.menubar(s);
+    _ = web.impl.Window.navigation(s);
+    _ = web.impl.Window.navigator(s);
+    _ = web.impl.Window.open(s, null, null, null);
+    _ = web.impl.Window.opener(s);
+    _ = web.impl.Window.originAgentCluster(s);
+    _ = web.impl.Window.outerHeight(s);
+    _ = web.impl.Window.outerWidth(s);
+    _ = web.impl.Window.pageXOffset(s);
+    _ = web.impl.Window.pageYOffset(s);
+    _ = web.impl.Window.parent(s);
+    _ = web.impl.Window.personalbar(s);
+    _ = web.impl.Window.requestIdleCallback(s, js.Callback{ .id = 0 }, null);
+    _ = web.impl.Window.screen(s);
+    _ = web.impl.Window.screenLeft(s);
+    _ = web.impl.Window.screenTop(s);
+    _ = web.impl.Window.screenX(s);
+    _ = web.impl.Window.screenY(s);
+    _ = web.impl.Window.scroll(s, null);
+    _ = web.impl.Window.scrollBy(s, null);
+    _ = web.impl.Window.scrollTo(s, null);
+    _ = web.impl.Window.scrollX(s);
+    _ = web.impl.Window.scrollY(s);
+    _ = web.impl.Window.scrollbars(s);
+    _ = web.impl.Window.self(s);
+    _ = web.impl.Window.showDirectoryPicker(s, null);
+    _ = web.impl.Window.showOpenFilePicker(s, null);
+    _ = web.impl.Window.showSaveFilePicker(s, null);
+    _ = web.impl.Window.speechSynthesis(s);
+    _ = web.impl.Window.statusbar(s);
+    _ = web.impl.Window.toolbar(s);
+    _ = web.impl.Window.top(s);
+    _ = web.impl.Window.visualViewport(s);
+    _ = web.impl.Window.window(s);
+    _ = web.impl.WindowLocalStorage.localStorage(s);
+    _ = web.impl.WindowOrWorkerGlobalScope.@"createImageBitmap#1"(s, js.Value.null, 0, 0, 0, 0, null);
+    _ = web.impl.WindowOrWorkerGlobalScope.caches(s);
+    _ = web.impl.WindowOrWorkerGlobalScope.createImageBitmap(s, js.Value.null, null);
+    _ = web.impl.WindowOrWorkerGlobalScope.crossOriginIsolated(s);
+    _ = web.impl.WindowOrWorkerGlobalScope.crypto(s);
+    _ = web.impl.WindowOrWorkerGlobalScope.fetch(s, null, null);
+    _ = web.impl.WindowOrWorkerGlobalScope.indexedDB(s);
+    _ = web.impl.WindowOrWorkerGlobalScope.isSecureContext(s);
+    _ = web.impl.WindowOrWorkerGlobalScope.performance(s);
+    _ = web.impl.WindowOrWorkerGlobalScope.scheduler(s);
+    _ = web.impl.WindowOrWorkerGlobalScope.setInterval(s, null, null, .{});
+    _ = web.impl.WindowOrWorkerGlobalScope.setTimeout(s, null, null, .{});
+    _ = web.impl.WindowOrWorkerGlobalScope.structuredClone(s, null, null);
+    _ = web.impl.WindowOrWorkerGlobalScope.trustedTypes(s);
+    _ = web.impl.WindowSessionStorage.sessionStorage(s);
+    _ = web.impl.Worker.new(null, null);
+    _ = web.impl.Worklet.addModule(s, "", null);
+    _ = web.impl.WritableStream.abort(s, null);
+    _ = web.impl.WritableStream.close(s);
+    _ = web.impl.WritableStream.getWriter(s);
+    _ = web.impl.WritableStream.locked(s);
+    _ = web.impl.WritableStream.new(null, null);
+    _ = web.impl.WritableStreamDefaultController.signal(s);
+    _ = web.impl.WritableStreamDefaultWriter.abort(s, null);
+    _ = web.impl.WritableStreamDefaultWriter.close(s);
+    _ = web.impl.WritableStreamDefaultWriter.closed(s);
+    _ = web.impl.WritableStreamDefaultWriter.desiredSize(s);
+    _ = web.impl.WritableStreamDefaultWriter.new(js.Value.null);
+    _ = web.impl.WritableStreamDefaultWriter.ready(s);
+    _ = web.impl.WritableStreamDefaultWriter.write(s, null);
+    _ = web.impl.XMLHttpRequest.new();
+    _ = web.impl.XMLHttpRequest.readyState(s);
+    _ = web.impl.XMLHttpRequest.response(s);
+    _ = web.impl.XMLHttpRequest.responseType(s);
+    _ = web.impl.XMLHttpRequest.responseXML(s);
+    _ = web.impl.XMLHttpRequest.status(s);
+    _ = web.impl.XMLHttpRequest.timeout(s);
+    _ = web.impl.XMLHttpRequest.upload(s);
+    _ = web.impl.XMLHttpRequest.withCredentials(s);
+    _ = web.impl.XMLSerializer.new();
+    _ = web.impl.XPathEvaluator.new();
+    _ = web.impl.XPathEvaluatorBase.createExpression(s, "", null);
+    _ = web.impl.XPathEvaluatorBase.createNSResolver(s, js.Value.null);
+    _ = web.impl.XPathEvaluatorBase.evaluate(s, "", js.Value.null, null, null, null);
+    _ = web.impl.XPathExpression.evaluate(s, js.Value.null, null, null);
+    _ = web.impl.XPathResult.booleanValue(s);
+    _ = web.impl.XPathResult.invalidIteratorState(s);
+    _ = web.impl.XPathResult.iterateNext(s);
+    _ = web.impl.XPathResult.numberValue(s);
+    _ = web.impl.XPathResult.resultType(s);
+    _ = web.impl.XPathResult.singleNodeValue(s);
+    _ = web.impl.XPathResult.snapshotItem(s, 0);
+    _ = web.impl.XPathResult.snapshotLength(s);
+    _ = web.impl.XRBoundedReferenceSpace.boundsGeometry(s);
+    _ = web.impl.XRFrame.getPose(s, js.Value.null, js.Value.null);
+    _ = web.impl.XRFrame.getViewerPose(s, js.Value.null);
+    _ = web.impl.XRFrame.predictedDisplayTime(s);
+    _ = web.impl.XRFrame.session(s);
+    _ = web.impl.XRInputSource.gripSpace(s);
+    _ = web.impl.XRInputSource.handedness(s);
+    _ = web.impl.XRInputSource.profiles(s);
+    _ = web.impl.XRInputSource.skipRendering(s);
+    _ = web.impl.XRInputSource.targetRayMode(s);
+    _ = web.impl.XRInputSource.targetRaySpace(s);
+    _ = web.impl.XRInputSourceArray.length(s);
+    _ = web.impl.XRInputSourceEvent.frame(s);
+    _ = web.impl.XRInputSourceEvent.inputSource(s);
+    _ = web.impl.XRInputSourceEvent.new("", null);
+    _ = web.impl.XRInputSourcesChangeEvent.added(s);
+    _ = web.impl.XRInputSourcesChangeEvent.new("", null);
+    _ = web.impl.XRInputSourcesChangeEvent.removed(s);
+    _ = web.impl.XRInputSourcesChangeEvent.session(s);
+    _ = web.impl.XRPermissionStatus.granted(s);
+    _ = web.impl.XRPose.angularVelocity(s);
+    _ = web.impl.XRPose.emulatedPosition(s);
+    _ = web.impl.XRPose.linearVelocity(s);
+    _ = web.impl.XRPose.transform(s);
+    _ = web.impl.XRReferenceSpace.getOffsetReferenceSpace(s, js.Value.null);
+    _ = web.impl.XRReferenceSpaceEvent.new("", null);
+    _ = web.impl.XRReferenceSpaceEvent.referenceSpace(s);
+    _ = web.impl.XRReferenceSpaceEvent.transform(s);
+    _ = web.impl.XRRenderState.baseLayer(s);
+    _ = web.impl.XRRenderState.depthFar(s);
+    _ = web.impl.XRRenderState.depthNear(s);
+    _ = web.impl.XRRenderState.inlineVerticalFieldOfView(s);
+    _ = web.impl.XRRenderState.passthroughFullyObscured(s);
+    _ = web.impl.XRRigidTransform.inverse(s);
+    _ = web.impl.XRRigidTransform.matrix(s);
+    _ = web.impl.XRRigidTransform.new(null, null);
+    _ = web.impl.XRRigidTransform.orientation(s);
+    _ = web.impl.XRRigidTransform.position(s);
+    _ = web.impl.XRSession.enabledFeatures(s);
+    _ = web.impl.XRSession.end(s);
+    _ = web.impl.XRSession.frameRate(s);
+    _ = web.impl.XRSession.inputSources(s);
+    _ = web.impl.XRSession.isSystemKeyboardSupported(s);
+    _ = web.impl.XRSession.renderState(s);
+    _ = web.impl.XRSession.requestAnimationFrame(s, js.Callback{ .id = 0 });
+    _ = web.impl.XRSession.requestReferenceSpace(s, @fromBackingInt(0));
+    _ = web.impl.XRSession.supportedFrameRates(s);
+    _ = web.impl.XRSession.trackedSources(s);
+    _ = web.impl.XRSession.updateTargetFrameRate(s, 0);
+    _ = web.impl.XRSession.visibilityState(s);
+    _ = web.impl.XRSessionEvent.new("", null);
+    _ = web.impl.XRSessionEvent.session(s);
+    _ = web.impl.XRSystem.isSessionSupported(s, @fromBackingInt(0));
+    _ = web.impl.XRSystem.requestSession(s, @fromBackingInt(0), null);
+    _ = web.impl.XRView.eye(s);
+    _ = web.impl.XRView.index(s);
+    _ = web.impl.XRView.recommendedViewportScale(s);
+    _ = web.impl.XRViewGeometry.projectionMatrix(s);
+    _ = web.impl.XRViewGeometry.transform(s);
+    _ = web.impl.XRViewerPose.views(s);
+    _ = web.impl.XRViewport.height(s);
+    _ = web.impl.XRViewport.width(s);
+    _ = web.impl.XRViewport.x(s);
+    _ = web.impl.XRViewport.y(s);
+    _ = web.impl.XRVisibilityMaskChangeEvent.eye(s);
+    _ = web.impl.XRVisibilityMaskChangeEvent.index(s);
+    _ = web.impl.XRVisibilityMaskChangeEvent.indices(s);
+    _ = web.impl.XRVisibilityMaskChangeEvent.new("", null);
+    _ = web.impl.XRVisibilityMaskChangeEvent.session(s);
+    _ = web.impl.XRVisibilityMaskChangeEvent.vertices(s);
+    _ = web.impl.XRWebGLLayer.antialias(s);
+    _ = web.impl.XRWebGLLayer.fixedFoveation(s);
+    _ = web.impl.XRWebGLLayer.framebuffer(s);
+    _ = web.impl.XRWebGLLayer.framebufferHeight(s);
+    _ = web.impl.XRWebGLLayer.framebufferWidth(s);
+    _ = web.impl.XRWebGLLayer.getNativeFramebufferScaleFactor(js.Value.null);
+    _ = web.impl.XRWebGLLayer.getViewport(s, js.Value.null);
+    _ = web.impl.XRWebGLLayer.ignoreDepthValues(s);
+    _ = web.impl.XRWebGLLayer.new(js.Value.null, js.Value.null, null);
+    _ = web.impl.XSLTProcessor.getParameter(s, "", "");
+    _ = web.impl.XSLTProcessor.new();
+    _ = web.impl.XSLTProcessor.transformToDocument(s, js.Value.null);
+    _ = web.impl.XSLTProcessor.transformToFragment(s, js.Value.null, js.Value.null);
+    if (web.impl.Animation.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Attr.localName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Attr.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Attr.namespaceURI(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Attr.prefix(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Attr.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.AudioTrack.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.AudioTrack.kind(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.AudioTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.AudioTrack.language(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BeforeUnloadEvent.returnValue(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Blob.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BluetoothAdvertisingEvent.name(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.BluetoothDevice.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BluetoothDevice.name(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.BluetoothRemoteGATTCharacteristic.uuid(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BluetoothRemoteGATTDescriptor.uuid(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BluetoothRemoteGATTService.uuid(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BluetoothUUID.canonicalUUID(gpa, 0)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BluetoothUUID.getCharacteristic(gpa, null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BluetoothUUID.getDescriptor(gpa, null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BluetoothUUID.getService(gpa, null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.BroadcastChannel.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSS.escape(gpa, "")) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSCustomMediaRule.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSImportRule.href(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSImportRule.layerName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.CSSImportRule.supportsText(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.CSSKeywordValue.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSMarginRule.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSNamespaceRule.namespaceURI(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSNamespaceRule.prefix(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.bleed(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.margin(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.marginBottom(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.marginLeft(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.marginRight(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.marginTop(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.marks(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.pageOrientation(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageDescriptors.size(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSPageRule.selectorText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSRule.cssText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSStyleDeclaration.cssText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSStyleDeclaration.getPropertyPriority(s, gpa, "")) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSStyleDeclaration.getPropertyValue(s, gpa, "")) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSStyleDeclaration.item(s, gpa, 0)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSStyleDeclaration.removeProperty(s, gpa, "")) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSStyleProperties.cssFloat(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSStyleRule.selectorText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSUnitValue.unit(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSVariableReferenceValue.variable(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CSSViewTransitionRule.navigation(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CanvasCompositing.globalCompositeOperation(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CanvasFilters.filter(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CanvasShadowStyles.shadowColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CanvasTextDrawingStyles.font(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CanvasTextDrawingStyles.lang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CanvasTextDrawingStyles.letterSpacing(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CanvasTextDrawingStyles.wordSpacing(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ChapterInformation.title(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CharacterData.data(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CharacterData.substringData(s, gpa, 0, 0)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CloseEvent.reason(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CommandEvent.command(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CompositionEvent.data(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Credential.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Credential.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CredentialUserData.iconURL(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CredentialUserData.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Crypto.randomUUID(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.CustomElementRegistry.getName(s, gpa, js.Callback{ .id = 0 })) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.DOMException.message(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DOMException.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DOMStringList.item(s, gpa, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.DOMTokenList.item(s, gpa, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.DOMTokenList.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DataTransfer.dropEffect(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DataTransfer.effectAllowed(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DataTransfer.getData(s, gpa, "")) |v| gpa.free(v) else |_| {}
+    if (web.impl.DataTransferItem.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DataTransferItem.kind(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.URL(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.alinkColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.characterSet(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.charset(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.compatMode(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.contentType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.cookie(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.designMode(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.dir(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.documentURI(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.domain(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.fgColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.inputEncoding(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.lastModified(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.linkColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.queryCommandValue(s, gpa, "")) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.referrer(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.title(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Document.vlinkColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DocumentType.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DocumentType.publicId(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.DocumentType.systemId(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Element.className(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Element.getAttribute(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Element.getAttributeNS(s, gpa, null, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Element.getHTML(s, gpa, null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Element.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Element.localName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Element.namespaceURI(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Element.prefix(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Element.slot(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Element.tagName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ElementContentEditable.contentEditable(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ElementContentEditable.enterKeyHint(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ElementContentEditable.inputMode(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ElementInternals.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ErrorEvent.filename(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ErrorEvent.message(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Event.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.EventSource.url(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FederatedCredential.protocol(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.FederatedCredential.provider(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.File.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.File.webkitRelativePath(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FileSystem.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FileSystemEntry.fullPath(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FileSystemEntry.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FileSystemHandle.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.ascentOverride(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.descentOverride(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.display(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.family(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.featureSettings(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.lineGapOverride(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.stretch(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.style(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.unicodeRange(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.variationSettings(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFace.weight(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFaceVariationAxis.axisTag(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.FontFaceVariationAxis.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GPUAdapterInfo.architecture(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GPUAdapterInfo.description(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GPUAdapterInfo.device(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GPUAdapterInfo.vendor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GPUCompilationMessage.message(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GPUDeviceLostInfo.message(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GPUError.message(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GPUObjectBase.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Gamepad.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.GeolocationPositionError.message(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HIDDevice.productName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.charset(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.coords(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.download(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.ping(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.rel(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.rev(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.shape(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAnchorElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAreaElement.alt(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAreaElement.coords(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAreaElement.download(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAreaElement.ping(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAreaElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAreaElement.rel(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLAreaElement.shape(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBRElement.clear(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBaseElement.href(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBaseElement.target(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBodyElement.aLink(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBodyElement.background(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBodyElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBodyElement.link(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBodyElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLBodyElement.vLink(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.command(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.formAction(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.formEnctype(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.formMethod(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.formTarget(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLButtonElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLCanvasElement.toDataURL(s, gpa, null, null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLDataElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLDetailsElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLDialogElement.closedBy(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLDialogElement.returnValue(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLDivElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.accessKey(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.accessKeyLabel(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.autocapitalize(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.dir(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.innerText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.lang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.outerText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.popover(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.HTMLElement.title(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLElement.writingSuggestions(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLEmbedElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLEmbedElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLEmbedElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLEmbedElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLEmbedElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLEmbedElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFieldSetElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFieldSetElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFieldSetElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFontElement.color(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFontElement.face(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFontElement.size(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.acceptCharset(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.action(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.encoding(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.enctype(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.method(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.rel(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFormElement.target(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameElement.frameBorder(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameElement.longDesc(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameElement.marginHeight(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameElement.marginWidth(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameElement.scrolling(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameSetElement.cols(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLFrameSetElement.rows(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLHRElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLHRElement.color(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLHRElement.size(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLHRElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLHeadingElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLHtmlElement.version(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLHyperlinkElementUtils.href(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLHyperlinkElementUtils.target(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.allow(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.frameBorder(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.loading(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.longDesc(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.marginHeight(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.marginWidth(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.scrolling(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLIFrameElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.alt(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.border(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.HTMLImageElement.currentSrc(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.decoding(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.fetchPriority(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.loading(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.longDesc(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.lowsrc(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.sizes(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.srcset(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLImageElement.useMap(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.accept(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.alt(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.capture(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.colorSpace(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.defaultValue(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.dirName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.formAction(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.formEnctype(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.formMethod(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.formTarget(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.max(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.min(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.pattern(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.placeholder(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.selectionDirection(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.HTMLInputElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.step(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.useMap(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLInputElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLIElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLabelElement.htmlFor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLegendElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.as(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.charset(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.HTMLLinkElement.fetchPriority(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.href(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.hreflang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.imageSizes(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.imageSrcset(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.integrity(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.rel(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.rev(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLLinkElement.target(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMapElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMarqueeElement.behavior(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMarqueeElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMarqueeElement.direction(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMarqueeElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMarqueeElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMediaElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.HTMLMediaElement.currentSrc(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMediaElement.loading(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMediaElement.preload(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMediaElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMetaElement.content(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMetaElement.httpEquiv(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMetaElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMetaElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLMetaElement.scheme(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLModElement.cite(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLModElement.dateTime(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOListElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.archive(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.border(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.code(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.codeBase(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.codeType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.data(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.standby(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.useMap(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLObjectElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOptGroupElement.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOptionElement.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOptionElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOptionElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOrSVGOrMathMLElement.nonce(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOutputElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOutputElement.defaultValue(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOutputElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOutputElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLOutputElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLParagraphElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLParamElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLParamElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLParamElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLParamElement.valueType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLQuoteElement.cite(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.charset(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.crossOrigin(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.HTMLScriptElement.event(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.fetchPriority(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.htmlFor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.integrity(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.referrerPolicy(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLScriptElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSelectElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSelectElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSelectElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSelectElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSelectElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSlotElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSourceElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSourceElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSourceElement.sizes(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSourceElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLSourceElement.srcset(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLStyleElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLStyleElement.media(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCaptionElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.abbr(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.axis(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.ch(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.chOff(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.headers(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.height(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.scope(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.vAlign(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableCellElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableColElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableColElement.ch(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableColElement.chOff(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableColElement.vAlign(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableColElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.border(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.cellPadding(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.cellSpacing(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.frame(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.rules(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.summary(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableElement.width(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableRowElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableRowElement.bgColor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableRowElement.ch(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableRowElement.chOff(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableRowElement.vAlign(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableSectionElement.@"align"(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableSectionElement.ch(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableSectionElement.chOff(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTableSectionElement.vAlign(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTemplateElement.shadowRootCustomElementRegistry(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTemplateElement.shadowRootMode(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTemplateElement.shadowRootSlotAssignment(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.autocomplete(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.defaultValue(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.dirName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.placeholder(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.selectionDirection(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.validationMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTextAreaElement.wrap(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTimeElement.dateTime(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTitleElement.text(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTrackElement.kind(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTrackElement.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTrackElement.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLTrackElement.srclang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLUListElement.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HTMLVideoElement.poster(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HashChangeEvent.newURL(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HashChangeEvent.oldURL(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Headers.get(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.HyperlinkElementUtils.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.hash(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.host(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.hostname(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.hreflang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.origin(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.password(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.pathname(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.port(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.search(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.HyperlinkElementUtils.username(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.IDBDatabase.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.IDBIndex.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.IDBObjectStore.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ImageDecoder.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.InputEvent.data(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.InputEvent.inputType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.IntersectionObserver.rootMargin(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.IntersectionObserver.scrollMargin(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.KeyboardEvent.code(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.KeyboardEvent.key(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.KeyframeEffect.pseudoElement(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.LargestContentfulPaint.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.LargestContentfulPaint.url(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.hash(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.host(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.hostname(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.href(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.origin(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.pathname(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.port(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Location.search(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Lock.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaDeviceInfo.deviceId(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaDeviceInfo.groupId(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaDeviceInfo.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaError.message(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaList.item(s, gpa, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.MediaList.mediaText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaMetadata.album(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaMetadata.artist(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaMetadata.title(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaQueryList.media(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaQueryListEvent.media(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaRecorder.mimeType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaStream.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaStreamTrack.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaStreamTrack.kind(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MediaStreamTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MessageEvent.lastEventId(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MessageEvent.origin(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MimeType.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MimeType.description(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MimeType.suffixes(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MutationRecord.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.MutationRecord.attributeName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.MutationRecord.attributeNamespace(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.MutationRecord.oldValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.NavigateEvent.downloadRequest(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.NavigationDestination.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigationDestination.key(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigationDestination.url(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigationHistoryEntry.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigationHistoryEntry.key(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigationHistoryEntry.url(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.NavigatorID.appCodeName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.appName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.appVersion(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.oscpu(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.platform(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.product(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.productSub(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.userAgent(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.vendor(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorID.vendorSub(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NavigatorLanguage.language(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Node.baseURI(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Node.lookupNamespaceURI(s, gpa, null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Node.lookupPrefix(s, gpa, null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Node.nodeName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Node.nodeValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Node.textContent(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.NotRestoredReasonDetails.reason(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.NotRestoredReasons.id(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.NotRestoredReasons.name(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.NotRestoredReasons.src(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.NotRestoredReasons.url(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Notification.badge(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Notification.body(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Notification.icon(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Notification.image(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Notification.lang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Notification.navigate(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Notification.tag(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Notification.title(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.OverconstrainedError.constraint(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PasswordCredential.password(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PaymentMethodChangeEvent.methodName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PaymentRequest.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PaymentRequest.shippingOption(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.PaymentResponse.methodName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PaymentResponse.payerEmail(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.PaymentResponse.payerName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.PaymentResponse.payerPhone(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.PaymentResponse.requestId(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PaymentResponse.shippingOption(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.PerformanceEntry.entryType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceEntry.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceEventTiming.targetSelector(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceLongTaskTiming.entryType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceLongTaskTiming.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceResourceTiming.contentEncoding(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceResourceTiming.contentType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceResourceTiming.deliveryType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceResourceTiming.initiatorType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceResourceTiming.nextHopProtocol(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceResourceTiming.workerFinalRouterSource(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PerformanceResourceTiming.workerMatchedRouterSource(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PermissionStatus.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Plugin.description(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Plugin.filename(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Plugin.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PointerEvent.pointerType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PopoverTargetAttributes.popoverTargetAction(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PreferenceObject.override(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.PreferenceObject.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ProcessingInstruction.target(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.PublicKeyCredential.authenticatorAttachment(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.PushSubscription.endpoint(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RTCDTMFSender.toneBuffer(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RTCDTMFToneChangeEvent.tone(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RTCDataChannel.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RTCDataChannel.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RTCIceCandidate.address(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCIceCandidate.candidate(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RTCIceCandidate.foundation(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCIceCandidate.relatedAddress(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCIceCandidate.sdpMid(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCIceCandidate.url(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCIceCandidate.usernameFragment(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCPeerConnectionIceErrorEvent.address(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCPeerConnectionIceErrorEvent.errorText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RTCPeerConnectionIceErrorEvent.url(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RTCPeerConnectionIceEvent.url(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCRtpTransceiver.mid(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.RTCSessionDescription.sdp(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.RadioNodeList.value(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Request.integrity(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Request.method(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Request.referrer(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Request.url(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Response.statusText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Response.url(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Selection.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Selection.direction(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ServiceWorker.scriptURL(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ServiceWorkerRegistration.scope(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ShadowRoot.getHTML(s, gpa, null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechGrammar.src(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechRecognition.lang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechRecognitionAlternative.transcript(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechRecognitionErrorEvent.message(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechRecognitionPhrase.phrase(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechSynthesisEvent.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechSynthesisUtterance.lang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechSynthesisUtterance.text(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechSynthesisVoice.lang(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechSynthesisVoice.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.SpeechSynthesisVoice.voiceURI(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Storage.getItem(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Storage.key(s, gpa, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.StorageEvent.key(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.StorageEvent.newValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.StorageEvent.oldValue(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.StorageEvent.url(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.StyleSheet.type(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.StyleSheet.href(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.StyleSheet.title(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.TaskAttributionTiming.containerId(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TaskAttributionTiming.containerName(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TaskAttributionTiming.containerSrc(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TaskAttributionTiming.containerType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TaskAttributionTiming.entryType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TaskAttributionTiming.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Text.wholeText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextDecoder.decode(s, gpa, null, null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextDecoderCommon.encoding(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextEncoderCommon.encoding(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextEvent.data(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextTrack.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextTrack.inBandMetadataTrackDispatchType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextTrack.language(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TextTrackCue.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ToggleEvent.newState(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.ToggleEvent.oldState(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TrustedHTML.toJSON(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TrustedScript.toJSON(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TrustedScriptURL.toJSON(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TrustedTypePolicy.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.TrustedTypePolicyFactory.getAttributeType(s, gpa, "", "", null, null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.TrustedTypePolicyFactory.getPropertyType(s, gpa, "", "", null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.URL.createObjectURL(gpa, js.Value.null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.hash(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.host(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.hostname(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.href(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.origin(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.password(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.pathname(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.port(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.search(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.toJSON(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URL.username(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.URLSearchParams.get(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.USBAlternateInterface.interfaceName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.USBConfiguration.configurationName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.USBDevice.manufacturerName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.USBDevice.productName(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.USBDevice.serialNumber(s, gpa)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.VideoTrack.id(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.VideoTrack.kind(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.VideoTrack.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.VideoTrack.language(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.VisibilityStateEntry.entryType(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.VisibilityStateEntry.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.WebGL2RenderingContextBase.getActiveUniformBlockName(s, gpa, js.Value.null, 0)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.WebGLActiveInfo.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.WebGLContextEvent.statusMessage(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.WebGLObject.label(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.WebGLRenderingContextBase.getProgramInfoLog(s, gpa, js.Value.null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.WebGLRenderingContextBase.getShaderInfoLog(s, gpa, js.Value.null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.WebGLRenderingContextBase.getShaderSource(s, gpa, js.Value.null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.WebSocket.extensions(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.WebSocket.protocol(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.WebSocket.url(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Window.name(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.Window.prompt(s, gpa, null, null)) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.Window.status(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.WindowOrWorkerGlobalScope.atob(s, gpa, "")) |v| gpa.free(v) else |_| {}
+    if (web.impl.WindowOrWorkerGlobalScope.btoa(s, gpa, "")) |v| gpa.free(v) else |_| {}
+    if (web.impl.WindowOrWorkerGlobalScope.origin(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.XMLHttpRequest.getAllResponseHeaders(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.XMLHttpRequest.getResponseHeader(s, gpa, "")) |v| (if (v) |b| gpa.free(b)) else |_| {}
+    if (web.impl.XMLHttpRequest.responseText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.XMLHttpRequest.responseURL(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.XMLHttpRequest.statusText(s, gpa)) |v| gpa.free(v) else |_| {}
+    if (web.impl.XMLSerializer.serializeToString(s, gpa, js.Value.null)) |v| gpa.free(v) else |_| {}
+    if (web.impl.XPathResult.stringValue(s, gpa)) |v| gpa.free(v) else |_| {}
+    web.impl.AbortController.abort(s, null);
+    web.impl.AbortSignal.throwIfAborted(s);
+    web.impl.AnalyserNode.@"fftSize="(s, 0);
+    web.impl.AnalyserNode.@"maxDecibels="(s, 0);
+    web.impl.AnalyserNode.@"minDecibels="(s, 0);
+    web.impl.AnalyserNode.@"smoothingTimeConstant="(s, 0);
+    web.impl.AnalyserNode.getByteFrequencyData(s, null);
+    web.impl.AnalyserNode.getByteTimeDomainData(s, null);
+    web.impl.AnalyserNode.getFloatFrequencyData(s, null);
+    web.impl.AnalyserNode.getFloatTimeDomainData(s, null);
+    web.impl.Animation.@"currentTime="(s, null);
+    web.impl.Animation.@"effect="(s, null);
+    web.impl.Animation.@"id="(s, "");
+    web.impl.Animation.@"playbackRate="(s, 0);
+    web.impl.Animation.@"startTime="(s, null);
+    web.impl.Animation.@"timeline="(s, null);
+    web.impl.Animation.@"trigger="(s, null);
+    web.impl.Animation.cancel(s);
+    web.impl.Animation.commitStyles(s);
+    web.impl.Animation.finish(s);
+    web.impl.Animation.pause(s);
+    web.impl.Animation.persist(s);
+    web.impl.Animation.play(s);
+    web.impl.Animation.reverse(s);
+    web.impl.Animation.updatePlaybackRate(s, 0);
+    web.impl.AnimationEffect.after(s, .{});
+    web.impl.AnimationEffect.before(s, .{});
+    web.impl.AnimationEffect.remove(s);
+    web.impl.AnimationEffect.replace(s, .{});
+    web.impl.AnimationEffect.updateTiming(s, null);
+    web.impl.AnimationFrameProvider.cancelAnimationFrame(s, 0);
+    web.impl.AnimationTrigger.@"behavior="(s, @fromBackingInt(0));
+    web.impl.AnimationTrigger.@"exitRangeEnd="(s, null);
+    web.impl.AnimationTrigger.@"exitRangeStart="(s, null);
+    web.impl.AnimationTrigger.@"rangeEnd="(s, null);
+    web.impl.AnimationTrigger.@"rangeStart="(s, null);
+    web.impl.AnimationTrigger.@"timeline="(s, js.Value.null);
+    web.impl.Attr.@"value="(s, "");
+    web.impl.AudioBuffer.copyFromChannel(s, null, 0, null);
+    web.impl.AudioBuffer.copyToChannel(s, null, 0, null);
+    web.impl.AudioBufferSourceNode.@"buffer="(s, null);
+    web.impl.AudioBufferSourceNode.@"loop="(s, false);
+    web.impl.AudioBufferSourceNode.@"loopEnd="(s, 0);
+    web.impl.AudioBufferSourceNode.@"loopStart="(s, 0);
+    web.impl.AudioBufferSourceNode.start(s, null, null, null);
+    web.impl.AudioData.close(s);
+    web.impl.AudioData.copyTo(s, null, null);
+    web.impl.AudioDecoder.close(s);
+    web.impl.AudioDecoder.configure(s, null);
+    web.impl.AudioDecoder.decode(s, js.Value.null);
+    web.impl.AudioDecoder.reset(s);
+    web.impl.AudioEncoder.close(s);
+    web.impl.AudioEncoder.configure(s, null);
+    web.impl.AudioEncoder.encode(s, js.Value.null);
+    web.impl.AudioEncoder.reset(s);
+    web.impl.AudioListener.setOrientation(s, 0, 0, 0, 0, 0, 0);
+    web.impl.AudioListener.setPosition(s, 0, 0, 0);
+    web.impl.AudioNode.@"channelCount="(s, 0);
+    web.impl.AudioNode.@"channelCountMode="(s, @fromBackingInt(0));
+    web.impl.AudioNode.@"channelInterpretation="(s, @fromBackingInt(0));
+    web.impl.AudioNode.@"connect#1"(s, js.Value.null, null);
+    web.impl.AudioNode.@"disconnect#1"(s, 0);
+    web.impl.AudioNode.@"disconnect#2"(s, js.Value.null);
+    web.impl.AudioNode.@"disconnect#3"(s, js.Value.null, 0);
+    web.impl.AudioNode.@"disconnect#4"(s, js.Value.null, 0, 0);
+    web.impl.AudioNode.@"disconnect#5"(s, js.Value.null);
+    web.impl.AudioNode.@"disconnect#6"(s, js.Value.null, 0);
+    web.impl.AudioNode.disconnect(s);
+    web.impl.AudioParam.@"automationRate="(s, @fromBackingInt(0));
+    web.impl.AudioParam.@"value="(s, 0);
+    web.impl.AudioPlaybackStats.resetLatency(s);
+    web.impl.AudioScheduledSourceNode.start(s, null);
+    web.impl.AudioScheduledSourceNode.stop(s, null);
+    web.impl.AudioTrack.@"enabled="(s, false);
+    web.impl.BeforeUnloadEvent.@"returnValue="(s, "");
+    web.impl.BiquadFilterNode.@"type="(s, @fromBackingInt(0));
+    web.impl.BiquadFilterNode.getFrequencyResponse(s, null, null, null);
+    web.impl.BluetoothPermissionResult.@"devices="(s, null);
+    web.impl.BluetoothRemoteGATTServer.disconnect(s);
+    web.impl.BroadcastChannel.close(s);
+    web.impl.BroadcastChannel.postMessage(s, null);
+    web.impl.CSSColor.@"alpha="(s, null);
+    web.impl.CSSColor.@"channels="(s, null);
+    web.impl.CSSColor.@"colorSpace="(s, null);
+    web.impl.CSSGroupingRule.deleteRule(s, 0);
+    web.impl.CSSHSL.@"alpha="(s, null);
+    web.impl.CSSHSL.@"h="(s, null);
+    web.impl.CSSHSL.@"l="(s, null);
+    web.impl.CSSHSL.@"s="(s, null);
+    web.impl.CSSHWB.@"alpha="(s, null);
+    web.impl.CSSHWB.@"b="(s, null);
+    web.impl.CSSHWB.@"h="(s, js.Value.null);
+    web.impl.CSSHWB.@"w="(s, null);
+    web.impl.CSSKeywordValue.@"value="(s, "");
+    web.impl.CSSLCH.@"alpha="(s, null);
+    web.impl.CSSLCH.@"c="(s, null);
+    web.impl.CSSLCH.@"h="(s, null);
+    web.impl.CSSLCH.@"l="(s, null);
+    web.impl.CSSLab.@"a="(s, null);
+    web.impl.CSSLab.@"alpha="(s, null);
+    web.impl.CSSLab.@"b="(s, null);
+    web.impl.CSSLab.@"l="(s, null);
+    web.impl.CSSMatrixComponent.@"matrix="(s, js.Value.null);
+    web.impl.CSSOKLCH.@"alpha="(s, null);
+    web.impl.CSSOKLCH.@"c="(s, null);
+    web.impl.CSSOKLCH.@"h="(s, null);
+    web.impl.CSSOKLCH.@"l="(s, null);
+    web.impl.CSSOKLab.@"a="(s, null);
+    web.impl.CSSOKLab.@"alpha="(s, null);
+    web.impl.CSSOKLab.@"b="(s, null);
+    web.impl.CSSOKLab.@"l="(s, null);
+    web.impl.CSSPageDescriptors.@"bleed="(s, "");
+    web.impl.CSSPageDescriptors.@"margin="(s, "");
+    web.impl.CSSPageDescriptors.@"marginBottom="(s, "");
+    web.impl.CSSPageDescriptors.@"marginLeft="(s, "");
+    web.impl.CSSPageDescriptors.@"marginRight="(s, "");
+    web.impl.CSSPageDescriptors.@"marginTop="(s, "");
+    web.impl.CSSPageDescriptors.@"marks="(s, "");
+    web.impl.CSSPageDescriptors.@"pageOrientation="(s, "");
+    web.impl.CSSPageDescriptors.@"size="(s, "");
+    web.impl.CSSPageRule.@"selectorText="(s, "");
+    web.impl.CSSPerspective.@"length="(s, null);
+    web.impl.CSSRGB.@"alpha="(s, null);
+    web.impl.CSSRGB.@"b="(s, null);
+    web.impl.CSSRGB.@"g="(s, null);
+    web.impl.CSSRGB.@"r="(s, null);
+    web.impl.CSSRotate.@"angle="(s, js.Value.null);
+    web.impl.CSSRotate.@"x="(s, null);
+    web.impl.CSSRotate.@"y="(s, null);
+    web.impl.CSSRotate.@"z="(s, null);
+    web.impl.CSSRule.@"cssText="(s, "");
+    web.impl.CSSScale.@"x="(s, null);
+    web.impl.CSSScale.@"y="(s, null);
+    web.impl.CSSScale.@"z="(s, null);
+    web.impl.CSSSkew.@"ax="(s, js.Value.null);
+    web.impl.CSSSkew.@"ay="(s, js.Value.null);
+    web.impl.CSSSkewX.@"ax="(s, js.Value.null);
+    web.impl.CSSSkewY.@"ay="(s, js.Value.null);
+    web.impl.CSSStyleDeclaration.@"cssText="(s, "");
+    web.impl.CSSStyleDeclaration.setProperty(s, "", "", null);
+    web.impl.CSSStyleProperties.@"cssFloat="(s, "");
+    web.impl.CSSStyleRule.@"selectorText="(s, "");
+    web.impl.CSSStyleSheet.deleteRule(s, 0);
+    web.impl.CSSStyleSheet.removeRule(s, null);
+    web.impl.CSSStyleSheet.replaceSync(s, "");
+    web.impl.CSSTransformComponent.@"is2D="(s, false);
+    web.impl.CSSTranslate.@"x="(s, js.Value.null);
+    web.impl.CSSTranslate.@"y="(s, js.Value.null);
+    web.impl.CSSTranslate.@"z="(s, js.Value.null);
+    web.impl.CSSUnitValue.@"value="(s, 0);
+    web.impl.CSSVariableReferenceValue.@"variable="(s, "");
+    web.impl.CanvasCompositing.@"globalAlpha="(s, 0);
+    web.impl.CanvasCompositing.@"globalCompositeOperation="(s, "");
+    web.impl.CanvasDrawImage.@"drawImage#1"(s, js.Value.null, 0, 0, 0, 0);
+    web.impl.CanvasDrawImage.@"drawImage#2"(s, js.Value.null, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.CanvasDrawImage.drawImage(s, js.Value.null, 0, 0);
+    web.impl.CanvasDrawPath.@"clip#1"(s, js.Value.null, null);
+    web.impl.CanvasDrawPath.@"fill#1"(s, js.Value.null, null);
+    web.impl.CanvasDrawPath.@"stroke#1"(s, js.Value.null);
+    web.impl.CanvasDrawPath.beginPath(s);
+    web.impl.CanvasDrawPath.clip(s, null);
+    web.impl.CanvasDrawPath.fill(s, null);
+    web.impl.CanvasDrawPath.stroke(s);
+    web.impl.CanvasFillStrokeStyles.@"fillStyle="(s, null);
+    web.impl.CanvasFillStrokeStyles.@"strokeStyle="(s, null);
+    web.impl.CanvasFilters.@"filter="(s, "");
+    web.impl.CanvasGradient.addColorStop(s, 0, "");
+    web.impl.CanvasImageData.@"putImageData#1"(s, js.Value.null, 0, 0, 0, 0, 0, 0);
+    web.impl.CanvasImageData.putImageData(s, js.Value.null, 0, 0);
+    web.impl.CanvasImageSmoothing.@"imageSmoothingEnabled="(s, false);
+    web.impl.CanvasImageSmoothing.@"imageSmoothingQuality="(s, @fromBackingInt(0));
+    web.impl.CanvasPath.arc(s, 0, 0, 0, 0, 0, null);
+    web.impl.CanvasPath.arcTo(s, 0, 0, 0, 0, 0);
+    web.impl.CanvasPath.bezierCurveTo(s, 0, 0, 0, 0, 0, 0);
+    web.impl.CanvasPath.closePath(s);
+    web.impl.CanvasPath.ellipse(s, 0, 0, 0, 0, 0, 0, 0, null);
+    web.impl.CanvasPath.lineTo(s, 0, 0);
+    web.impl.CanvasPath.moveTo(s, 0, 0);
+    web.impl.CanvasPath.quadraticCurveTo(s, 0, 0, 0, 0);
+    web.impl.CanvasPath.rect(s, 0, 0, 0, 0);
+    web.impl.CanvasPath.roundRect(s, 0, 0, 0, 0, null);
+    web.impl.CanvasPathDrawingStyles.@"lineCap="(s, @fromBackingInt(0));
+    web.impl.CanvasPathDrawingStyles.@"lineDashOffset="(s, 0);
+    web.impl.CanvasPathDrawingStyles.@"lineJoin="(s, @fromBackingInt(0));
+    web.impl.CanvasPathDrawingStyles.@"lineWidth="(s, 0);
+    web.impl.CanvasPathDrawingStyles.@"miterLimit="(s, 0);
+    web.impl.CanvasPathDrawingStyles.setLineDash(s, null);
+    web.impl.CanvasPattern.setTransform(s, null);
+    web.impl.CanvasRect.clearRect(s, 0, 0, 0, 0);
+    web.impl.CanvasRect.fillRect(s, 0, 0, 0, 0);
+    web.impl.CanvasRect.strokeRect(s, 0, 0, 0, 0);
+    web.impl.CanvasShadowStyles.@"shadowBlur="(s, 0);
+    web.impl.CanvasShadowStyles.@"shadowColor="(s, "");
+    web.impl.CanvasShadowStyles.@"shadowOffsetX="(s, 0);
+    web.impl.CanvasShadowStyles.@"shadowOffsetY="(s, 0);
+    web.impl.CanvasState.reset(s);
+    web.impl.CanvasState.restore(s);
+    web.impl.CanvasState.save(s);
+    web.impl.CanvasText.fillText(s, "", 0, 0, null);
+    web.impl.CanvasText.strokeText(s, "", 0, 0, null);
+    web.impl.CanvasTextDrawingStyles.@"direction="(s, @fromBackingInt(0));
+    web.impl.CanvasTextDrawingStyles.@"font="(s, "");
+    web.impl.CanvasTextDrawingStyles.@"fontKerning="(s, @fromBackingInt(0));
+    web.impl.CanvasTextDrawingStyles.@"fontStretch="(s, @fromBackingInt(0));
+    web.impl.CanvasTextDrawingStyles.@"fontVariantCaps="(s, @fromBackingInt(0));
+    web.impl.CanvasTextDrawingStyles.@"lang="(s, "");
+    web.impl.CanvasTextDrawingStyles.@"letterSpacing="(s, "");
+    web.impl.CanvasTextDrawingStyles.@"textAlign="(s, @fromBackingInt(0));
+    web.impl.CanvasTextDrawingStyles.@"textBaseline="(s, @fromBackingInt(0));
+    web.impl.CanvasTextDrawingStyles.@"textRendering="(s, @fromBackingInt(0));
+    web.impl.CanvasTextDrawingStyles.@"wordSpacing="(s, "");
+    web.impl.CanvasTransform.@"setTransform#1"(s, null);
+    web.impl.CanvasTransform.resetTransform(s);
+    web.impl.CanvasTransform.rotate(s, 0);
+    web.impl.CanvasTransform.scale(s, 0, 0);
+    web.impl.CanvasTransform.setTransform(s, 0, 0, 0, 0, 0, 0);
+    web.impl.CanvasTransform.transform(s, 0, 0, 0, 0, 0, 0);
+    web.impl.CanvasTransform.translate(s, 0, 0);
+    web.impl.CanvasUserInterface.@"drawFocusIfNeeded#1"(s, js.Value.null, js.Value.null);
+    web.impl.CanvasUserInterface.drawFocusIfNeeded(s, js.Value.null);
+    web.impl.CharacterData.@"data="(s, "");
+    web.impl.CharacterData.appendData(s, "");
+    web.impl.CharacterData.deleteData(s, 0, 0);
+    web.impl.CharacterData.insertData(s, 0, "");
+    web.impl.CharacterData.replaceData(s, 0, 0, "");
+    web.impl.ChildNode.after(s, .{});
+    web.impl.ChildNode.before(s, .{});
+    web.impl.ChildNode.remove(s);
+    web.impl.ChildNode.replaceWith(s, .{});
+    web.impl.CloseWatcher.close(s);
+    web.impl.CloseWatcher.destroy(s);
+    web.impl.CloseWatcher.requestClose(s);
+    web.impl.CompositionEvent.initCompositionEvent(s, "", null, null, null, null);
+    web.impl.ConvolverNode.@"buffer="(s, null);
+    web.impl.ConvolverNode.@"normalize="(s, false);
+    web.impl.CustomElementRegistry.define(s, "", js.Callback{ .id = 0 }, null);
+    web.impl.CustomElementRegistry.initialize(s, js.Value.null);
+    web.impl.CustomElementRegistry.upgrade(s, js.Value.null);
+    web.impl.CustomEvent.initCustomEvent(s, "", null, null, null);
+    web.impl.DOMMatrix.@"a="(s, 0);
+    web.impl.DOMMatrix.@"b="(s, 0);
+    web.impl.DOMMatrix.@"c="(s, 0);
+    web.impl.DOMMatrix.@"d="(s, 0);
+    web.impl.DOMMatrix.@"e="(s, 0);
+    web.impl.DOMMatrix.@"f="(s, 0);
+    web.impl.DOMMatrix.@"m11="(s, 0);
+    web.impl.DOMMatrix.@"m12="(s, 0);
+    web.impl.DOMMatrix.@"m13="(s, 0);
+    web.impl.DOMMatrix.@"m14="(s, 0);
+    web.impl.DOMMatrix.@"m21="(s, 0);
+    web.impl.DOMMatrix.@"m22="(s, 0);
+    web.impl.DOMMatrix.@"m23="(s, 0);
+    web.impl.DOMMatrix.@"m24="(s, 0);
+    web.impl.DOMMatrix.@"m31="(s, 0);
+    web.impl.DOMMatrix.@"m32="(s, 0);
+    web.impl.DOMMatrix.@"m33="(s, 0);
+    web.impl.DOMMatrix.@"m34="(s, 0);
+    web.impl.DOMMatrix.@"m41="(s, 0);
+    web.impl.DOMMatrix.@"m42="(s, 0);
+    web.impl.DOMMatrix.@"m43="(s, 0);
+    web.impl.DOMMatrix.@"m44="(s, 0);
+    web.impl.DOMPoint.@"w="(s, 0);
+    web.impl.DOMPoint.@"x="(s, 0);
+    web.impl.DOMPoint.@"y="(s, 0);
+    web.impl.DOMPoint.@"z="(s, 0);
+    web.impl.DOMRect.@"height="(s, 0);
+    web.impl.DOMRect.@"width="(s, 0);
+    web.impl.DOMRect.@"x="(s, 0);
+    web.impl.DOMRect.@"y="(s, 0);
+    web.impl.DOMTokenList.@"value="(s, "");
+    web.impl.DOMTokenList.add(s, .{});
+    web.impl.DOMTokenList.remove(s, .{});
+    web.impl.DataTransfer.@"dropEffect="(s, "");
+    web.impl.DataTransfer.@"effectAllowed="(s, "");
+    web.impl.DataTransfer.clearData(s, null);
+    web.impl.DataTransfer.setData(s, "", "");
+    web.impl.DataTransfer.setDragImage(s, js.Value.null, 0, 0);
+    web.impl.DataTransferItem.getAsString(s, null);
+    web.impl.DataTransferItemList.clear(s);
+    web.impl.DataTransferItemList.remove(s, 0);
+    web.impl.Document.@"alinkColor="(s, "");
+    web.impl.Document.@"bgColor="(s, "");
+    web.impl.Document.@"body="(s, null);
+    web.impl.Document.@"cookie="(s, "");
+    web.impl.Document.@"designMode="(s, "");
+    web.impl.Document.@"dir="(s, "");
+    web.impl.Document.@"domain="(s, "");
+    web.impl.Document.@"fgColor="(s, "");
+    web.impl.Document.@"linkColor="(s, "");
+    web.impl.Document.@"title="(s, "");
+    web.impl.Document.@"vlinkColor="(s, "");
+    web.impl.Document.captureEvents(s);
+    web.impl.Document.clear(s);
+    web.impl.Document.close(s);
+    web.impl.Document.exitPointerLock(s);
+    web.impl.Document.releaseEvents(s);
+    web.impl.Document.write(s, .{});
+    web.impl.Document.writeln(s, .{});
+    web.impl.DocumentOrShadowRoot.@"adoptedStyleSheets="(s, null);
+    web.impl.Element.@"className="(s, "");
+    web.impl.Element.@"id="(s, "");
+    web.impl.Element.@"innerHTML="(s, null);
+    web.impl.Element.@"outerHTML="(s, null);
+    web.impl.Element.@"scrollLeft="(s, 0);
+    web.impl.Element.@"scrollTop="(s, 0);
+    web.impl.Element.@"slot="(s, "");
+    web.impl.Element.insertAdjacentHTML(s, "", null);
+    web.impl.Element.insertAdjacentText(s, "", "");
+    web.impl.Element.releasePointerCapture(s, 0);
+    web.impl.Element.removeAttribute(s, "");
+    web.impl.Element.removeAttributeNS(s, null, "");
+    web.impl.Element.setAttribute(s, "", null);
+    web.impl.Element.setAttributeNS(s, null, "", null);
+    web.impl.Element.setHTML(s, "", null);
+    web.impl.Element.setHTMLUnsafe(s, null, null);
+    web.impl.Element.setPointerCapture(s, 0);
+    web.impl.ElementContentEditable.@"contentEditable="(s, "");
+    web.impl.ElementContentEditable.@"enterKeyHint="(s, "");
+    web.impl.ElementContentEditable.@"inputMode="(s, "");
+    web.impl.ElementInternals.setFormValue(s, null, null);
+    web.impl.ElementInternals.setValidity(s, null, null, null);
+    web.impl.EncodedAudioChunk.copyTo(s, null);
+    web.impl.EncodedVideoChunk.copyTo(s, null);
+    web.impl.Event.@"cancelBubble="(s, false);
+    web.impl.Event.@"returnValue="(s, false);
+    web.impl.Event.initEvent(s, "", null, null);
+    web.impl.Event.preventDefault(s);
+    web.impl.Event.stopImmediatePropagation(s);
+    web.impl.Event.stopPropagation(s);
+    web.impl.EventSource.close(s);
+    web.impl.EventTarget.addEventListener(s, "", null, null);
+    web.impl.EventTarget.removeEventListener(s, "", null, null);
+    web.impl.External.AddSearchProvider(s);
+    web.impl.External.IsSearchProviderInstalled(s);
+    web.impl.FileReader.abort(s);
+    web.impl.FileReader.readAsArrayBuffer(s, js.Value.null);
+    web.impl.FileReader.readAsBinaryString(s, js.Value.null);
+    web.impl.FileReader.readAsDataURL(s, js.Value.null);
+    web.impl.FileReader.readAsText(s, js.Value.null, null);
+    web.impl.FileSystemDirectoryEntry.getDirectory(s, null, null, null, null);
+    web.impl.FileSystemDirectoryEntry.getFile(s, null, null, null, null);
+    web.impl.FileSystemDirectoryReader.readEntries(s, js.Callback{ .id = 0 }, null);
+    web.impl.FileSystemEntry.getParent(s, null, null);
+    web.impl.FileSystemFileEntry.file(s, js.Callback{ .id = 0 }, null);
+    web.impl.FontFace.@"ascentOverride="(s, "");
+    web.impl.FontFace.@"descentOverride="(s, "");
+    web.impl.FontFace.@"display="(s, "");
+    web.impl.FontFace.@"family="(s, "");
+    web.impl.FontFace.@"featureSettings="(s, "");
+    web.impl.FontFace.@"lineGapOverride="(s, "");
+    web.impl.FontFace.@"stretch="(s, "");
+    web.impl.FontFace.@"style="(s, "");
+    web.impl.FontFace.@"unicodeRange="(s, "");
+    web.impl.FontFace.@"variationSettings="(s, "");
+    web.impl.FontFace.@"weight="(s, "");
+    web.impl.FontFaceSet.clear(s);
+    web.impl.FormData.@"append#1"(s, "", js.Value.null, null);
+    web.impl.FormData.@"set#1"(s, "", js.Value.null, null);
+    web.impl.FormData.append(s, "", "");
+    web.impl.FormData.delete(s, "");
+    web.impl.FormData.set(s, "", "");
+    web.impl.GPUBindingCommandsMixin.@"setBindGroup#1"(s, 0, null, null, 0, 0);
+    web.impl.GPUBindingCommandsMixin.setBindGroup(s, 0, null, null);
+    web.impl.GPUBindingCommandsMixin.setImmediates(s, 0, null, null, null);
+    web.impl.GPUBuffer.destroy(s);
+    web.impl.GPUBuffer.unmap(s);
+    web.impl.GPUCanvasContext.configure(s, null);
+    web.impl.GPUCanvasContext.unconfigure(s);
+    web.impl.GPUCommandEncoder.@"copyBufferToBuffer#1"(s, js.Value.null, 0, js.Value.null, 0, null);
+    web.impl.GPUCommandEncoder.clearBuffer(s, js.Value.null, null, null);
+    web.impl.GPUCommandEncoder.copyBufferToBuffer(s, js.Value.null, js.Value.null, null);
+    web.impl.GPUCommandEncoder.copyBufferToTexture(s, null, null, null);
+    web.impl.GPUCommandEncoder.copyTextureToBuffer(s, null, null, null);
+    web.impl.GPUCommandEncoder.copyTextureToTexture(s, null, null, null);
+    web.impl.GPUCommandEncoder.resolveQuerySet(s, js.Value.null, 0, 0, js.Value.null, 0);
+    web.impl.GPUComputePassEncoder.dispatchWorkgroups(s, 0, null, null);
+    web.impl.GPUComputePassEncoder.dispatchWorkgroupsIndirect(s, js.Value.null, 0);
+    web.impl.GPUComputePassEncoder.end(s);
+    web.impl.GPUComputePassEncoder.setPipeline(s, js.Value.null);
+    web.impl.GPUDebugCommandsMixin.insertDebugMarker(s, "");
+    web.impl.GPUDebugCommandsMixin.popDebugGroup(s);
+    web.impl.GPUDebugCommandsMixin.pushDebugGroup(s, "");
+    web.impl.GPUDevice.destroy(s);
+    web.impl.GPUDevice.pushErrorScope(s, @fromBackingInt(0));
+    web.impl.GPUObjectBase.@"label="(s, "");
+    web.impl.GPUQuerySet.destroy(s);
+    web.impl.GPUQueue.copyExternalImageToTexture(s, null, null, null);
+    web.impl.GPUQueue.submit(s, null);
+    web.impl.GPUQueue.writeBuffer(s, js.Value.null, 0, null, null, null);
+    web.impl.GPUQueue.writeTexture(s, null, null, null, null);
+    web.impl.GPURenderCommandsMixin.draw(s, 0, null, null, null);
+    web.impl.GPURenderCommandsMixin.drawIndexed(s, 0, null, null, null, null);
+    web.impl.GPURenderCommandsMixin.drawIndexedIndirect(s, js.Value.null, 0);
+    web.impl.GPURenderCommandsMixin.drawIndirect(s, js.Value.null, 0);
+    web.impl.GPURenderCommandsMixin.setIndexBuffer(s, js.Value.null, @fromBackingInt(0), null, null);
+    web.impl.GPURenderCommandsMixin.setPipeline(s, js.Value.null);
+    web.impl.GPURenderCommandsMixin.setVertexBuffer(s, 0, null, null, null);
+    web.impl.GPURenderPassEncoder.beginOcclusionQuery(s, 0);
+    web.impl.GPURenderPassEncoder.end(s);
+    web.impl.GPURenderPassEncoder.endOcclusionQuery(s);
+    web.impl.GPURenderPassEncoder.executeBundles(s, null);
+    web.impl.GPURenderPassEncoder.setBlendConstant(s, null);
+    web.impl.GPURenderPassEncoder.setScissorRect(s, 0, 0, 0, 0);
+    web.impl.GPURenderPassEncoder.setStencilReference(s, 0);
+    web.impl.GPURenderPassEncoder.setViewport(s, 0, 0, 0, 0, 0, 0);
+    web.impl.GPUTexture.destroy(s);
+    web.impl.Geolocation.clearWatch(s, 0);
+    web.impl.Geolocation.getCurrentPosition(s, js.Callback{ .id = 0 }, null, null);
+    web.impl.GroupEffect.append(s, .{});
+    web.impl.GroupEffect.prepend(s, .{});
+    web.impl.HTMLAnchorElement.@"charset="(s, "");
+    web.impl.HTMLAnchorElement.@"coords="(s, "");
+    web.impl.HTMLAnchorElement.@"download="(s, "");
+    web.impl.HTMLAnchorElement.@"name="(s, "");
+    web.impl.HTMLAnchorElement.@"ping="(s, "");
+    web.impl.HTMLAnchorElement.@"referrerPolicy="(s, "");
+    web.impl.HTMLAnchorElement.@"rel="(s, "");
+    web.impl.HTMLAnchorElement.@"rev="(s, "");
+    web.impl.HTMLAnchorElement.@"shape="(s, "");
+    web.impl.HTMLAnchorElement.@"text="(s, "");
+    web.impl.HTMLAreaElement.@"alt="(s, "");
+    web.impl.HTMLAreaElement.@"coords="(s, "");
+    web.impl.HTMLAreaElement.@"download="(s, "");
+    web.impl.HTMLAreaElement.@"noHref="(s, false);
+    web.impl.HTMLAreaElement.@"ping="(s, "");
+    web.impl.HTMLAreaElement.@"referrerPolicy="(s, "");
+    web.impl.HTMLAreaElement.@"rel="(s, "");
+    web.impl.HTMLAreaElement.@"shape="(s, "");
+    web.impl.HTMLBRElement.@"clear="(s, "");
+    web.impl.HTMLBaseElement.@"href="(s, "");
+    web.impl.HTMLBaseElement.@"target="(s, "");
+    web.impl.HTMLBodyElement.@"aLink="(s, "");
+    web.impl.HTMLBodyElement.@"background="(s, "");
+    web.impl.HTMLBodyElement.@"bgColor="(s, "");
+    web.impl.HTMLBodyElement.@"link="(s, "");
+    web.impl.HTMLBodyElement.@"text="(s, "");
+    web.impl.HTMLBodyElement.@"vLink="(s, "");
+    web.impl.HTMLButtonElement.@"command="(s, "");
+    web.impl.HTMLButtonElement.@"commandForElement="(s, null);
+    web.impl.HTMLButtonElement.@"disabled="(s, false);
+    web.impl.HTMLButtonElement.@"formAction="(s, "");
+    web.impl.HTMLButtonElement.@"formEnctype="(s, "");
+    web.impl.HTMLButtonElement.@"formMethod="(s, "");
+    web.impl.HTMLButtonElement.@"formNoValidate="(s, false);
+    web.impl.HTMLButtonElement.@"formTarget="(s, "");
+    web.impl.HTMLButtonElement.@"name="(s, "");
+    web.impl.HTMLButtonElement.@"type="(s, "");
+    web.impl.HTMLButtonElement.@"value="(s, "");
+    web.impl.HTMLButtonElement.setCustomValidity(s, "");
+    web.impl.HTMLCanvasElement.@"height="(s, 0);
+    web.impl.HTMLCanvasElement.@"width="(s, 0);
+    web.impl.HTMLCanvasElement.toBlob(s, js.Callback{ .id = 0 }, null, null);
+    web.impl.HTMLDListElement.@"compact="(s, false);
+    web.impl.HTMLDataElement.@"value="(s, "");
+    web.impl.HTMLDetailsElement.@"name="(s, "");
+    web.impl.HTMLDetailsElement.@"open="(s, false);
+    web.impl.HTMLDialogElement.@"closedBy="(s, "");
+    web.impl.HTMLDialogElement.@"open="(s, false);
+    web.impl.HTMLDialogElement.@"returnValue="(s, "");
+    web.impl.HTMLDialogElement.close(s, null);
+    web.impl.HTMLDialogElement.requestClose(s, null);
+    web.impl.HTMLDialogElement.show(s);
+    web.impl.HTMLDialogElement.showModal(s);
+    web.impl.HTMLDirectoryElement.@"compact="(s, false);
+    web.impl.HTMLDivElement.@"align="(s, "");
+    web.impl.HTMLElement.@"accessKey="(s, "");
+    web.impl.HTMLElement.@"autocapitalize="(s, "");
+    web.impl.HTMLElement.@"autocorrect="(s, false);
+    web.impl.HTMLElement.@"dir="(s, "");
+    web.impl.HTMLElement.@"draggable="(s, false);
+    web.impl.HTMLElement.@"headingOffset="(s, 0);
+    web.impl.HTMLElement.@"headingReset="(s, false);
+    web.impl.HTMLElement.@"hidden="(s, null);
+    web.impl.HTMLElement.@"inert="(s, false);
+    web.impl.HTMLElement.@"innerText="(s, "");
+    web.impl.HTMLElement.@"lang="(s, "");
+    web.impl.HTMLElement.@"outerText="(s, "");
+    web.impl.HTMLElement.@"popover="(s, null);
+    web.impl.HTMLElement.@"spellcheck="(s, false);
+    web.impl.HTMLElement.@"title="(s, "");
+    web.impl.HTMLElement.@"translate="(s, false);
+    web.impl.HTMLElement.@"writingSuggestions="(s, "");
+    web.impl.HTMLElement.click(s);
+    web.impl.HTMLElement.hidePopover(s);
+    web.impl.HTMLElement.showPopover(s, null);
+    web.impl.HTMLEmbedElement.@"align="(s, "");
+    web.impl.HTMLEmbedElement.@"height="(s, "");
+    web.impl.HTMLEmbedElement.@"name="(s, "");
+    web.impl.HTMLEmbedElement.@"src="(s, "");
+    web.impl.HTMLEmbedElement.@"type="(s, "");
+    web.impl.HTMLEmbedElement.@"width="(s, "");
+    web.impl.HTMLFieldSetElement.@"disabled="(s, false);
+    web.impl.HTMLFieldSetElement.@"name="(s, "");
+    web.impl.HTMLFieldSetElement.setCustomValidity(s, "");
+    web.impl.HTMLFontElement.@"color="(s, "");
+    web.impl.HTMLFontElement.@"face="(s, "");
+    web.impl.HTMLFontElement.@"size="(s, "");
+    web.impl.HTMLFormElement.@"acceptCharset="(s, "");
+    web.impl.HTMLFormElement.@"action="(s, "");
+    web.impl.HTMLFormElement.@"autocomplete="(s, "");
+    web.impl.HTMLFormElement.@"encoding="(s, "");
+    web.impl.HTMLFormElement.@"enctype="(s, "");
+    web.impl.HTMLFormElement.@"method="(s, "");
+    web.impl.HTMLFormElement.@"name="(s, "");
+    web.impl.HTMLFormElement.@"noValidate="(s, false);
+    web.impl.HTMLFormElement.@"rel="(s, "");
+    web.impl.HTMLFormElement.@"target="(s, "");
+    web.impl.HTMLFormElement.requestSubmit(s, null);
+    web.impl.HTMLFormElement.reset(s);
+    web.impl.HTMLFormElement.submit(s);
+    web.impl.HTMLFrameElement.@"frameBorder="(s, "");
+    web.impl.HTMLFrameElement.@"longDesc="(s, "");
+    web.impl.HTMLFrameElement.@"marginHeight="(s, "");
+    web.impl.HTMLFrameElement.@"marginWidth="(s, "");
+    web.impl.HTMLFrameElement.@"name="(s, "");
+    web.impl.HTMLFrameElement.@"noResize="(s, false);
+    web.impl.HTMLFrameElement.@"scrolling="(s, "");
+    web.impl.HTMLFrameElement.@"src="(s, "");
+    web.impl.HTMLFrameSetElement.@"cols="(s, "");
+    web.impl.HTMLFrameSetElement.@"rows="(s, "");
+    web.impl.HTMLHRElement.@"align="(s, "");
+    web.impl.HTMLHRElement.@"color="(s, "");
+    web.impl.HTMLHRElement.@"noShade="(s, false);
+    web.impl.HTMLHRElement.@"size="(s, "");
+    web.impl.HTMLHRElement.@"width="(s, "");
+    web.impl.HTMLHeadingElement.@"align="(s, "");
+    web.impl.HTMLHtmlElement.@"version="(s, "");
+    web.impl.HTMLHyperlinkElementUtils.@"href="(s, "");
+    web.impl.HTMLHyperlinkElementUtils.@"target="(s, "");
+    web.impl.HTMLIFrameElement.@"align="(s, "");
+    web.impl.HTMLIFrameElement.@"allow="(s, "");
+    web.impl.HTMLIFrameElement.@"allowFullscreen="(s, false);
+    web.impl.HTMLIFrameElement.@"frameBorder="(s, "");
+    web.impl.HTMLIFrameElement.@"height="(s, "");
+    web.impl.HTMLIFrameElement.@"loading="(s, "");
+    web.impl.HTMLIFrameElement.@"longDesc="(s, "");
+    web.impl.HTMLIFrameElement.@"marginHeight="(s, "");
+    web.impl.HTMLIFrameElement.@"marginWidth="(s, "");
+    web.impl.HTMLIFrameElement.@"name="(s, "");
+    web.impl.HTMLIFrameElement.@"referrerPolicy="(s, "");
+    web.impl.HTMLIFrameElement.@"scrolling="(s, "");
+    web.impl.HTMLIFrameElement.@"src="(s, "");
+    web.impl.HTMLIFrameElement.@"srcdoc="(s, null);
+    web.impl.HTMLIFrameElement.@"width="(s, "");
+    web.impl.HTMLImageElement.@"align="(s, "");
+    web.impl.HTMLImageElement.@"alt="(s, "");
+    web.impl.HTMLImageElement.@"border="(s, "");
+    web.impl.HTMLImageElement.@"controls="(s, false);
+    web.impl.HTMLImageElement.@"crossOrigin="(s, null);
+    web.impl.HTMLImageElement.@"decoding="(s, "");
+    web.impl.HTMLImageElement.@"fetchPriority="(s, "");
+    web.impl.HTMLImageElement.@"height="(s, 0);
+    web.impl.HTMLImageElement.@"hspace="(s, 0);
+    web.impl.HTMLImageElement.@"isMap="(s, false);
+    web.impl.HTMLImageElement.@"loading="(s, "");
+    web.impl.HTMLImageElement.@"longDesc="(s, "");
+    web.impl.HTMLImageElement.@"lowsrc="(s, "");
+    web.impl.HTMLImageElement.@"name="(s, "");
+    web.impl.HTMLImageElement.@"referrerPolicy="(s, "");
+    web.impl.HTMLImageElement.@"sizes="(s, "");
+    web.impl.HTMLImageElement.@"src="(s, "");
+    web.impl.HTMLImageElement.@"srcset="(s, "");
+    web.impl.HTMLImageElement.@"useMap="(s, "");
+    web.impl.HTMLImageElement.@"vspace="(s, 0);
+    web.impl.HTMLImageElement.@"width="(s, 0);
+    web.impl.HTMLInputElement.@"accept="(s, "");
+    web.impl.HTMLInputElement.@"align="(s, "");
+    web.impl.HTMLInputElement.@"alpha="(s, false);
+    web.impl.HTMLInputElement.@"alt="(s, "");
+    web.impl.HTMLInputElement.@"autocomplete="(s, "");
+    web.impl.HTMLInputElement.@"capture="(s, "");
+    web.impl.HTMLInputElement.@"checked="(s, false);
+    web.impl.HTMLInputElement.@"colorSpace="(s, "");
+    web.impl.HTMLInputElement.@"defaultChecked="(s, false);
+    web.impl.HTMLInputElement.@"defaultValue="(s, "");
+    web.impl.HTMLInputElement.@"dirName="(s, "");
+    web.impl.HTMLInputElement.@"disabled="(s, false);
+    web.impl.HTMLInputElement.@"files="(s, null);
+    web.impl.HTMLInputElement.@"formAction="(s, "");
+    web.impl.HTMLInputElement.@"formEnctype="(s, "");
+    web.impl.HTMLInputElement.@"formMethod="(s, "");
+    web.impl.HTMLInputElement.@"formNoValidate="(s, false);
+    web.impl.HTMLInputElement.@"formTarget="(s, "");
+    web.impl.HTMLInputElement.@"height="(s, 0);
+    web.impl.HTMLInputElement.@"indeterminate="(s, false);
+    web.impl.HTMLInputElement.@"max="(s, "");
+    web.impl.HTMLInputElement.@"maxLength="(s, 0);
+    web.impl.HTMLInputElement.@"min="(s, "");
+    web.impl.HTMLInputElement.@"minLength="(s, 0);
+    web.impl.HTMLInputElement.@"multiple="(s, false);
+    web.impl.HTMLInputElement.@"name="(s, "");
+    web.impl.HTMLInputElement.@"pattern="(s, "");
+    web.impl.HTMLInputElement.@"placeholder="(s, "");
+    web.impl.HTMLInputElement.@"readOnly="(s, false);
+    web.impl.HTMLInputElement.@"required="(s, false);
+    web.impl.HTMLInputElement.@"selectionDirection="(s, null);
+    web.impl.HTMLInputElement.@"selectionEnd="(s, null);
+    web.impl.HTMLInputElement.@"selectionStart="(s, null);
+    web.impl.HTMLInputElement.@"setRangeText#1"(s, "", 0, 0, null);
+    web.impl.HTMLInputElement.@"size="(s, 0);
+    web.impl.HTMLInputElement.@"src="(s, "");
+    web.impl.HTMLInputElement.@"step="(s, "");
+    web.impl.HTMLInputElement.@"type="(s, "");
+    web.impl.HTMLInputElement.@"useMap="(s, "");
+    web.impl.HTMLInputElement.@"value="(s, "");
+    web.impl.HTMLInputElement.@"valueAsDate="(s, null);
+    web.impl.HTMLInputElement.@"valueAsNumber="(s, 0);
+    web.impl.HTMLInputElement.@"webkitdirectory="(s, false);
+    web.impl.HTMLInputElement.@"width="(s, 0);
+    web.impl.HTMLInputElement.select(s);
+    web.impl.HTMLInputElement.setCustomValidity(s, "");
+    web.impl.HTMLInputElement.setRangeText(s, "");
+    web.impl.HTMLInputElement.setSelectionRange(s, 0, 0, null);
+    web.impl.HTMLInputElement.showPicker(s);
+    web.impl.HTMLInputElement.stepDown(s, null);
+    web.impl.HTMLInputElement.stepUp(s, null);
+    web.impl.HTMLLIElement.@"type="(s, "");
+    web.impl.HTMLLIElement.@"value="(s, 0);
+    web.impl.HTMLLabelElement.@"htmlFor="(s, "");
+    web.impl.HTMLLegendElement.@"align="(s, "");
+    web.impl.HTMLLinkElement.@"as="(s, "");
+    web.impl.HTMLLinkElement.@"charset="(s, "");
+    web.impl.HTMLLinkElement.@"crossOrigin="(s, null);
+    web.impl.HTMLLinkElement.@"disabled="(s, false);
+    web.impl.HTMLLinkElement.@"fetchPriority="(s, "");
+    web.impl.HTMLLinkElement.@"href="(s, "");
+    web.impl.HTMLLinkElement.@"hreflang="(s, "");
+    web.impl.HTMLLinkElement.@"imageSizes="(s, "");
+    web.impl.HTMLLinkElement.@"imageSrcset="(s, "");
+    web.impl.HTMLLinkElement.@"integrity="(s, "");
+    web.impl.HTMLLinkElement.@"media="(s, "");
+    web.impl.HTMLLinkElement.@"referrerPolicy="(s, "");
+    web.impl.HTMLLinkElement.@"rel="(s, "");
+    web.impl.HTMLLinkElement.@"rev="(s, "");
+    web.impl.HTMLLinkElement.@"target="(s, "");
+    web.impl.HTMLLinkElement.@"type="(s, "");
+    web.impl.HTMLMapElement.@"name="(s, "");
+    web.impl.HTMLMarqueeElement.@"behavior="(s, "");
+    web.impl.HTMLMarqueeElement.@"bgColor="(s, "");
+    web.impl.HTMLMarqueeElement.@"direction="(s, "");
+    web.impl.HTMLMarqueeElement.@"height="(s, "");
+    web.impl.HTMLMarqueeElement.@"hspace="(s, 0);
+    web.impl.HTMLMarqueeElement.@"loop="(s, 0);
+    web.impl.HTMLMarqueeElement.@"scrollAmount="(s, 0);
+    web.impl.HTMLMarqueeElement.@"scrollDelay="(s, 0);
+    web.impl.HTMLMarqueeElement.@"trueSpeed="(s, false);
+    web.impl.HTMLMarqueeElement.@"vspace="(s, 0);
+    web.impl.HTMLMarqueeElement.@"width="(s, "");
+    web.impl.HTMLMarqueeElement.start(s);
+    web.impl.HTMLMarqueeElement.stop(s);
+    web.impl.HTMLMediaElement.@"autoplay="(s, false);
+    web.impl.HTMLMediaElement.@"controls="(s, false);
+    web.impl.HTMLMediaElement.@"crossOrigin="(s, null);
+    web.impl.HTMLMediaElement.@"currentTime="(s, 0);
+    web.impl.HTMLMediaElement.@"defaultMuted="(s, false);
+    web.impl.HTMLMediaElement.@"defaultPlaybackRate="(s, 0);
+    web.impl.HTMLMediaElement.@"loading="(s, "");
+    web.impl.HTMLMediaElement.@"loop="(s, false);
+    web.impl.HTMLMediaElement.@"muted="(s, false);
+    web.impl.HTMLMediaElement.@"playbackRate="(s, 0);
+    web.impl.HTMLMediaElement.@"preload="(s, "");
+    web.impl.HTMLMediaElement.@"preservesPitch="(s, false);
+    web.impl.HTMLMediaElement.@"src="(s, "");
+    web.impl.HTMLMediaElement.@"srcObject="(s, null);
+    web.impl.HTMLMediaElement.@"volume="(s, 0);
+    web.impl.HTMLMediaElement.fastSeek(s, 0);
+    web.impl.HTMLMediaElement.load(s);
+    web.impl.HTMLMediaElement.pause(s);
+    web.impl.HTMLMenuElement.@"compact="(s, false);
+    web.impl.HTMLMetaElement.@"content="(s, "");
+    web.impl.HTMLMetaElement.@"httpEquiv="(s, "");
+    web.impl.HTMLMetaElement.@"media="(s, "");
+    web.impl.HTMLMetaElement.@"name="(s, "");
+    web.impl.HTMLMetaElement.@"scheme="(s, "");
+    web.impl.HTMLMeterElement.@"high="(s, 0);
+    web.impl.HTMLMeterElement.@"low="(s, 0);
+    web.impl.HTMLMeterElement.@"max="(s, 0);
+    web.impl.HTMLMeterElement.@"min="(s, 0);
+    web.impl.HTMLMeterElement.@"optimum="(s, 0);
+    web.impl.HTMLMeterElement.@"value="(s, 0);
+    web.impl.HTMLModElement.@"cite="(s, "");
+    web.impl.HTMLModElement.@"dateTime="(s, "");
+    web.impl.HTMLOListElement.@"compact="(s, false);
+    web.impl.HTMLOListElement.@"reversed="(s, false);
+    web.impl.HTMLOListElement.@"start="(s, 0);
+    web.impl.HTMLOListElement.@"type="(s, "");
+    web.impl.HTMLObjectElement.@"align="(s, "");
+    web.impl.HTMLObjectElement.@"archive="(s, "");
+    web.impl.HTMLObjectElement.@"border="(s, "");
+    web.impl.HTMLObjectElement.@"code="(s, "");
+    web.impl.HTMLObjectElement.@"codeBase="(s, "");
+    web.impl.HTMLObjectElement.@"codeType="(s, "");
+    web.impl.HTMLObjectElement.@"data="(s, "");
+    web.impl.HTMLObjectElement.@"declare="(s, false);
+    web.impl.HTMLObjectElement.@"height="(s, "");
+    web.impl.HTMLObjectElement.@"hspace="(s, 0);
+    web.impl.HTMLObjectElement.@"name="(s, "");
+    web.impl.HTMLObjectElement.@"standby="(s, "");
+    web.impl.HTMLObjectElement.@"type="(s, "");
+    web.impl.HTMLObjectElement.@"useMap="(s, "");
+    web.impl.HTMLObjectElement.@"vspace="(s, 0);
+    web.impl.HTMLObjectElement.@"width="(s, "");
+    web.impl.HTMLObjectElement.setCustomValidity(s, "");
+    web.impl.HTMLOptGroupElement.@"disabled="(s, false);
+    web.impl.HTMLOptGroupElement.@"label="(s, "");
+    web.impl.HTMLOptionElement.@"defaultSelected="(s, false);
+    web.impl.HTMLOptionElement.@"disabled="(s, false);
+    web.impl.HTMLOptionElement.@"label="(s, "");
+    web.impl.HTMLOptionElement.@"selected="(s, false);
+    web.impl.HTMLOptionElement.@"text="(s, "");
+    web.impl.HTMLOptionElement.@"value="(s, "");
+    web.impl.HTMLOptionsCollection.@"length="(s, 0);
+    web.impl.HTMLOptionsCollection.@"selectedIndex="(s, 0);
+    web.impl.HTMLOptionsCollection.add(s, js.Value.null, null);
+    web.impl.HTMLOptionsCollection.remove(s, 0);
+    web.impl.HTMLOrSVGOrMathMLElement.@"autofocus="(s, false);
+    web.impl.HTMLOrSVGOrMathMLElement.@"nonce="(s, "");
+    web.impl.HTMLOrSVGOrMathMLElement.@"tabIndex="(s, 0);
+    web.impl.HTMLOrSVGOrMathMLElement.blur(s);
+    web.impl.HTMLOrSVGOrMathMLElement.focus(s, null);
+    web.impl.HTMLOutputElement.@"defaultValue="(s, "");
+    web.impl.HTMLOutputElement.@"name="(s, "");
+    web.impl.HTMLOutputElement.@"value="(s, "");
+    web.impl.HTMLOutputElement.setCustomValidity(s, "");
+    web.impl.HTMLParagraphElement.@"align="(s, "");
+    web.impl.HTMLParamElement.@"name="(s, "");
+    web.impl.HTMLParamElement.@"type="(s, "");
+    web.impl.HTMLParamElement.@"value="(s, "");
+    web.impl.HTMLParamElement.@"valueType="(s, "");
+    web.impl.HTMLPreElement.@"width="(s, 0);
+    web.impl.HTMLProgressElement.@"max="(s, 0);
+    web.impl.HTMLProgressElement.@"value="(s, 0);
+    web.impl.HTMLQuoteElement.@"cite="(s, "");
+    web.impl.HTMLScriptElement.@"async="(s, false);
+    web.impl.HTMLScriptElement.@"charset="(s, "");
+    web.impl.HTMLScriptElement.@"crossOrigin="(s, null);
+    web.impl.HTMLScriptElement.@"defer="(s, false);
+    web.impl.HTMLScriptElement.@"event="(s, "");
+    web.impl.HTMLScriptElement.@"fetchPriority="(s, "");
+    web.impl.HTMLScriptElement.@"htmlFor="(s, "");
+    web.impl.HTMLScriptElement.@"integrity="(s, "");
+    web.impl.HTMLScriptElement.@"noModule="(s, false);
+    web.impl.HTMLScriptElement.@"referrerPolicy="(s, "");
+    web.impl.HTMLScriptElement.@"src="(s, "");
+    web.impl.HTMLScriptElement.@"text="(s, "");
+    web.impl.HTMLScriptElement.@"type="(s, "");
+    web.impl.HTMLSelectElement.@"autocomplete="(s, "");
+    web.impl.HTMLSelectElement.@"disabled="(s, false);
+    web.impl.HTMLSelectElement.@"length="(s, 0);
+    web.impl.HTMLSelectElement.@"multiple="(s, false);
+    web.impl.HTMLSelectElement.@"name="(s, "");
+    web.impl.HTMLSelectElement.@"remove#1"(s, 0);
+    web.impl.HTMLSelectElement.@"required="(s, false);
+    web.impl.HTMLSelectElement.@"selectedIndex="(s, 0);
+    web.impl.HTMLSelectElement.@"size="(s, 0);
+    web.impl.HTMLSelectElement.@"value="(s, "");
+    web.impl.HTMLSelectElement.add(s, js.Value.null, null);
+    web.impl.HTMLSelectElement.remove(s);
+    web.impl.HTMLSelectElement.setCustomValidity(s, "");
+    web.impl.HTMLSelectElement.showPicker(s);
+    web.impl.HTMLSlotElement.@"name="(s, "");
+    web.impl.HTMLSlotElement.assign(s, .{});
+    web.impl.HTMLSourceElement.@"height="(s, 0);
+    web.impl.HTMLSourceElement.@"media="(s, "");
+    web.impl.HTMLSourceElement.@"sizes="(s, "");
+    web.impl.HTMLSourceElement.@"src="(s, "");
+    web.impl.HTMLSourceElement.@"srcset="(s, "");
+    web.impl.HTMLSourceElement.@"type="(s, "");
+    web.impl.HTMLSourceElement.@"width="(s, 0);
+    web.impl.HTMLStyleElement.@"disabled="(s, false);
+    web.impl.HTMLStyleElement.@"media="(s, "");
+    web.impl.HTMLStyleElement.@"type="(s, "");
+    web.impl.HTMLTableCaptionElement.@"align="(s, "");
+    web.impl.HTMLTableCellElement.@"abbr="(s, "");
+    web.impl.HTMLTableCellElement.@"align="(s, "");
+    web.impl.HTMLTableCellElement.@"axis="(s, "");
+    web.impl.HTMLTableCellElement.@"bgColor="(s, "");
+    web.impl.HTMLTableCellElement.@"ch="(s, "");
+    web.impl.HTMLTableCellElement.@"chOff="(s, "");
+    web.impl.HTMLTableCellElement.@"colSpan="(s, 0);
+    web.impl.HTMLTableCellElement.@"headers="(s, "");
+    web.impl.HTMLTableCellElement.@"height="(s, "");
+    web.impl.HTMLTableCellElement.@"noWrap="(s, false);
+    web.impl.HTMLTableCellElement.@"rowSpan="(s, 0);
+    web.impl.HTMLTableCellElement.@"scope="(s, "");
+    web.impl.HTMLTableCellElement.@"vAlign="(s, "");
+    web.impl.HTMLTableCellElement.@"width="(s, "");
+    web.impl.HTMLTableColElement.@"align="(s, "");
+    web.impl.HTMLTableColElement.@"ch="(s, "");
+    web.impl.HTMLTableColElement.@"chOff="(s, "");
+    web.impl.HTMLTableColElement.@"span="(s, 0);
+    web.impl.HTMLTableColElement.@"vAlign="(s, "");
+    web.impl.HTMLTableColElement.@"width="(s, "");
+    web.impl.HTMLTableElement.@"align="(s, "");
+    web.impl.HTMLTableElement.@"bgColor="(s, "");
+    web.impl.HTMLTableElement.@"border="(s, "");
+    web.impl.HTMLTableElement.@"caption="(s, null);
+    web.impl.HTMLTableElement.@"cellPadding="(s, "");
+    web.impl.HTMLTableElement.@"cellSpacing="(s, "");
+    web.impl.HTMLTableElement.@"frame="(s, "");
+    web.impl.HTMLTableElement.@"rules="(s, "");
+    web.impl.HTMLTableElement.@"summary="(s, "");
+    web.impl.HTMLTableElement.@"tFoot="(s, null);
+    web.impl.HTMLTableElement.@"tHead="(s, null);
+    web.impl.HTMLTableElement.@"width="(s, "");
+    web.impl.HTMLTableElement.deleteCaption(s);
+    web.impl.HTMLTableElement.deleteRow(s, 0);
+    web.impl.HTMLTableElement.deleteTFoot(s);
+    web.impl.HTMLTableElement.deleteTHead(s);
+    web.impl.HTMLTableRowElement.@"align="(s, "");
+    web.impl.HTMLTableRowElement.@"bgColor="(s, "");
+    web.impl.HTMLTableRowElement.@"ch="(s, "");
+    web.impl.HTMLTableRowElement.@"chOff="(s, "");
+    web.impl.HTMLTableRowElement.@"vAlign="(s, "");
+    web.impl.HTMLTableRowElement.deleteCell(s, 0);
+    web.impl.HTMLTableSectionElement.@"align="(s, "");
+    web.impl.HTMLTableSectionElement.@"ch="(s, "");
+    web.impl.HTMLTableSectionElement.@"chOff="(s, "");
+    web.impl.HTMLTableSectionElement.@"vAlign="(s, "");
+    web.impl.HTMLTableSectionElement.deleteRow(s, 0);
+    web.impl.HTMLTemplateElement.@"shadowRootClonable="(s, false);
+    web.impl.HTMLTemplateElement.@"shadowRootCustomElementRegistry="(s, "");
+    web.impl.HTMLTemplateElement.@"shadowRootDelegatesFocus="(s, false);
+    web.impl.HTMLTemplateElement.@"shadowRootMode="(s, "");
+    web.impl.HTMLTemplateElement.@"shadowRootSerializable="(s, false);
+    web.impl.HTMLTemplateElement.@"shadowRootSlotAssignment="(s, "");
+    web.impl.HTMLTextAreaElement.@"autocomplete="(s, "");
+    web.impl.HTMLTextAreaElement.@"cols="(s, 0);
+    web.impl.HTMLTextAreaElement.@"defaultValue="(s, "");
+    web.impl.HTMLTextAreaElement.@"dirName="(s, "");
+    web.impl.HTMLTextAreaElement.@"disabled="(s, false);
+    web.impl.HTMLTextAreaElement.@"maxLength="(s, 0);
+    web.impl.HTMLTextAreaElement.@"minLength="(s, 0);
+    web.impl.HTMLTextAreaElement.@"name="(s, "");
+    web.impl.HTMLTextAreaElement.@"placeholder="(s, "");
+    web.impl.HTMLTextAreaElement.@"readOnly="(s, false);
+    web.impl.HTMLTextAreaElement.@"required="(s, false);
+    web.impl.HTMLTextAreaElement.@"rows="(s, 0);
+    web.impl.HTMLTextAreaElement.@"selectionDirection="(s, "");
+    web.impl.HTMLTextAreaElement.@"selectionEnd="(s, 0);
+    web.impl.HTMLTextAreaElement.@"selectionStart="(s, 0);
+    web.impl.HTMLTextAreaElement.@"setRangeText#1"(s, "", 0, 0, null);
+    web.impl.HTMLTextAreaElement.@"value="(s, "");
+    web.impl.HTMLTextAreaElement.@"wrap="(s, "");
+    web.impl.HTMLTextAreaElement.select(s);
+    web.impl.HTMLTextAreaElement.setCustomValidity(s, "");
+    web.impl.HTMLTextAreaElement.setRangeText(s, "");
+    web.impl.HTMLTextAreaElement.setSelectionRange(s, 0, 0, null);
+    web.impl.HTMLTimeElement.@"dateTime="(s, "");
+    web.impl.HTMLTitleElement.@"text="(s, "");
+    web.impl.HTMLTrackElement.@"default="(s, false);
+    web.impl.HTMLTrackElement.@"kind="(s, "");
+    web.impl.HTMLTrackElement.@"label="(s, "");
+    web.impl.HTMLTrackElement.@"src="(s, "");
+    web.impl.HTMLTrackElement.@"srclang="(s, "");
+    web.impl.HTMLUListElement.@"compact="(s, false);
+    web.impl.HTMLUListElement.@"type="(s, "");
+    web.impl.HTMLVideoElement.@"height="(s, 0);
+    web.impl.HTMLVideoElement.@"playsInline="(s, false);
+    web.impl.HTMLVideoElement.@"poster="(s, "");
+    web.impl.HTMLVideoElement.@"width="(s, 0);
+    web.impl.Headers.append(s, "", "");
+    web.impl.Headers.delete(s, "");
+    web.impl.Headers.set(s, "", "");
+    web.impl.History.@"scrollRestoration="(s, @fromBackingInt(0));
+    web.impl.History.back(s);
+    web.impl.History.forward(s);
+    web.impl.History.go(s, null);
+    web.impl.History.pushState(s, null, "", null);
+    web.impl.History.replaceState(s, null, "", null);
+    web.impl.HyperlinkElementUtils.@"hash="(s, "");
+    web.impl.HyperlinkElementUtils.@"host="(s, "");
+    web.impl.HyperlinkElementUtils.@"hostname="(s, "");
+    web.impl.HyperlinkElementUtils.@"hreflang="(s, "");
+    web.impl.HyperlinkElementUtils.@"password="(s, "");
+    web.impl.HyperlinkElementUtils.@"pathname="(s, "");
+    web.impl.HyperlinkElementUtils.@"port="(s, "");
+    web.impl.HyperlinkElementUtils.@"protocol="(s, "");
+    web.impl.HyperlinkElementUtils.@"search="(s, "");
+    web.impl.HyperlinkElementUtils.@"type="(s, "");
+    web.impl.HyperlinkElementUtils.@"username="(s, "");
+    web.impl.IDBCursor.@"continue"(s, null);
+    web.impl.IDBCursor.advance(s, 0);
+    web.impl.IDBCursor.continuePrimaryKey(s, null, null);
+    web.impl.IDBDatabase.close(s);
+    web.impl.IDBDatabase.deleteObjectStore(s, "");
+    web.impl.IDBIndex.@"name="(s, "");
+    web.impl.IDBObjectStore.@"name="(s, "");
+    web.impl.IDBObjectStore.deleteIndex(s, "");
+    web.impl.IDBTransaction.abort(s);
+    web.impl.IDBTransaction.commit(s);
+    web.impl.IIRFilterNode.getFrequencyResponse(s, null, null, null);
+    web.impl.ImageBitmap.close(s);
+    web.impl.ImageBitmapRenderingContext.transferFromImageBitmap(s, null);
+    web.impl.ImageDecoder.close(s);
+    web.impl.ImageDecoder.reset(s);
+    web.impl.ImageTrack.@"selected="(s, false);
+    web.impl.IntersectionObserver.disconnect(s);
+    web.impl.IntersectionObserver.observe(s, js.Value.null);
+    web.impl.IntersectionObserver.unobserve(s, js.Value.null);
+    web.impl.Keyboard.unlock(s);
+    web.impl.KeyboardEvent.initKeyboardEvent(s, "", null, null, null, null, null, null, null, null, null);
+    web.impl.KeyframeEffect.@"composite="(s, @fromBackingInt(0));
+    web.impl.KeyframeEffect.@"iterationComposite="(s, @fromBackingInt(0));
+    web.impl.KeyframeEffect.@"pseudoElement="(s, null);
+    web.impl.KeyframeEffect.@"target="(s, null);
+    web.impl.KeyframeEffect.setKeyframes(s, null);
+    web.impl.Location.@"hash="(s, "");
+    web.impl.Location.@"host="(s, "");
+    web.impl.Location.@"hostname="(s, "");
+    web.impl.Location.@"href="(s, "");
+    web.impl.Location.@"pathname="(s, "");
+    web.impl.Location.@"port="(s, "");
+    web.impl.Location.@"protocol="(s, "");
+    web.impl.Location.@"search="(s, "");
+    web.impl.Location.assign(s, "");
+    web.impl.Location.reload(s);
+    web.impl.Location.replace(s, "");
+    web.impl.MediaList.@"mediaText="(s, "");
+    web.impl.MediaList.appendMedium(s, "");
+    web.impl.MediaList.deleteMedium(s, "");
+    web.impl.MediaMetadata.@"album="(s, "");
+    web.impl.MediaMetadata.@"artist="(s, "");
+    web.impl.MediaMetadata.@"artwork="(s, null);
+    web.impl.MediaMetadata.@"title="(s, "");
+    web.impl.MediaQueryList.addListener(s, null);
+    web.impl.MediaQueryList.removeListener(s, null);
+    web.impl.MediaRecorder.@"resume"(s);
+    web.impl.MediaRecorder.pause(s);
+    web.impl.MediaRecorder.requestData(s);
+    web.impl.MediaRecorder.start(s, null);
+    web.impl.MediaRecorder.stop(s);
+    web.impl.MediaSession.@"metadata="(s, null);
+    web.impl.MediaSession.@"playbackState="(s, @fromBackingInt(0));
+    web.impl.MediaSession.setActionHandler(s, @fromBackingInt(0), null);
+    web.impl.MediaSession.setPositionState(s, null);
+    web.impl.MediaSource.@"duration="(s, 0);
+    web.impl.MediaSource.clearLiveSeekableRange(s);
+    web.impl.MediaSource.endOfStream(s, null);
+    web.impl.MediaSource.removeSourceBuffer(s, js.Value.null);
+    web.impl.MediaSource.setLiveSeekableRange(s, 0, 0);
+    web.impl.MediaStream.addTrack(s, js.Value.null);
+    web.impl.MediaStream.removeTrack(s, js.Value.null);
+    web.impl.MediaStreamTrack.@"enabled="(s, false);
+    web.impl.MediaStreamTrack.stop(s);
+    web.impl.MessageEvent.initMessageEvent(s, "", null, null, null, null, null, null, null);
+    web.impl.MessagePort.@"postMessage#1"(s, null, null);
+    web.impl.MessagePort.close(s);
+    web.impl.MessagePort.postMessage(s, null, null);
+    web.impl.MessagePort.start(s);
+    web.impl.MouseEvent.initMouseEvent(s, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    web.impl.MutationObserver.disconnect(s);
+    web.impl.MutationObserver.observe(s, js.Value.null, null);
+    web.impl.NavigateEvent.intercept(s, null);
+    web.impl.NavigateEvent.scroll(s);
+    web.impl.Navigation.updateCurrentEntry(s, null);
+    web.impl.NavigationPrecommitController.addHandler(s, js.Callback{ .id = 0 });
+    web.impl.NavigationPrecommitController.redirect(s, "", null);
+    web.impl.NavigatorContentUtils.registerProtocolHandler(s, "", "");
+    web.impl.NavigatorContentUtils.unregisterProtocolHandler(s, "", "");
+    web.impl.Node.@"nodeValue="(s, null);
+    web.impl.Node.@"textContent="(s, null);
+    web.impl.Node.normalize(s);
+    web.impl.NodeIterator.detach(s);
+    web.impl.Notification.close(s);
+    web.impl.OffscreenCanvas.@"height="(s, 0);
+    web.impl.OffscreenCanvas.@"width="(s, 0);
+    web.impl.OscillatorNode.@"type="(s, @fromBackingInt(0));
+    web.impl.OscillatorNode.setPeriodicWave(s, js.Value.null);
+    web.impl.PannerNode.@"coneInnerAngle="(s, 0);
+    web.impl.PannerNode.@"coneOuterAngle="(s, 0);
+    web.impl.PannerNode.@"coneOuterGain="(s, 0);
+    web.impl.PannerNode.@"distanceModel="(s, @fromBackingInt(0));
+    web.impl.PannerNode.@"maxDistance="(s, 0);
+    web.impl.PannerNode.@"panningModel="(s, @fromBackingInt(0));
+    web.impl.PannerNode.@"refDistance="(s, 0);
+    web.impl.PannerNode.@"rolloffFactor="(s, 0);
+    web.impl.PannerNode.setOrientation(s, 0, 0, 0);
+    web.impl.PannerNode.setPosition(s, 0, 0, 0);
+    web.impl.ParentNode.append(s, .{});
+    web.impl.ParentNode.moveBefore(s, js.Value.null, null);
+    web.impl.ParentNode.prepend(s, .{});
+    web.impl.ParentNode.replaceChildren(s, .{});
+    web.impl.Path2D.addPath(s, js.Value.null, null);
+    web.impl.PaymentRequestUpdateEvent.updateWith(s, null);
+    web.impl.Performance.clearMarks(s, null);
+    web.impl.Performance.clearMeasures(s, null);
+    web.impl.Performance.clearResourceTimings(s);
+    web.impl.Performance.setResourceTimingBufferSize(s, 0);
+    web.impl.PerformanceObserver.disconnect(s);
+    web.impl.PerformanceObserver.observe(s, null);
+    web.impl.PluginArray.refresh(s);
+    web.impl.PopoverTargetAttributes.@"popoverTargetAction="(s, "");
+    web.impl.PopoverTargetAttributes.@"popoverTargetElement="(s, null);
+    web.impl.PreferenceObject.clearOverride(s);
+    web.impl.RTCDTMFSender.insertDTMF(s, "", null, null);
+    web.impl.RTCDataChannel.@"binaryType="(s, @fromBackingInt(0));
+    web.impl.RTCDataChannel.@"bufferedAmountLowThreshold="(s, 0);
+    web.impl.RTCDataChannel.@"send#1"(s, js.Value.null);
+    web.impl.RTCDataChannel.@"send#2"(s, null);
+    web.impl.RTCDataChannel.@"send#3"(s, null);
+    web.impl.RTCDataChannel.close(s);
+    web.impl.RTCDataChannel.send(s, "");
+    web.impl.RTCPeerConnection.close(s);
+    web.impl.RTCPeerConnection.removeTrack(s, js.Value.null);
+    web.impl.RTCPeerConnection.restartIce(s);
+    web.impl.RTCPeerConnection.setConfiguration(s, null);
+    web.impl.RTCRtpReceiver.@"jitterBufferTarget="(s, null);
+    web.impl.RTCRtpSender.setStreams(s, .{});
+    web.impl.RTCRtpTransceiver.@"direction="(s, @fromBackingInt(0));
+    web.impl.RTCRtpTransceiver.setCodecPreferences(s, null);
+    web.impl.RTCRtpTransceiver.stop(s);
+    web.impl.RadioNodeList.@"value="(s, "");
+    web.impl.Range.collapse(s, null);
+    web.impl.Range.deleteContents(s);
+    web.impl.Range.detach(s);
+    web.impl.Range.insertNode(s, js.Value.null);
+    web.impl.Range.selectNode(s, js.Value.null);
+    web.impl.Range.selectNodeContents(s, js.Value.null);
+    web.impl.Range.setEnd(s, js.Value.null, 0);
+    web.impl.Range.setEndAfter(s, js.Value.null);
+    web.impl.Range.setEndBefore(s, js.Value.null);
+    web.impl.Range.setStart(s, js.Value.null, 0);
+    web.impl.Range.setStartAfter(s, js.Value.null);
+    web.impl.Range.setStartBefore(s, js.Value.null);
+    web.impl.Range.surroundContents(s, js.Value.null);
+    web.impl.ReadableByteStreamController.@"error"(s, null);
+    web.impl.ReadableByteStreamController.close(s);
+    web.impl.ReadableByteStreamController.enqueue(s, null);
+    web.impl.ReadableStreamBYOBReader.releaseLock(s);
+    web.impl.ReadableStreamBYOBRequest.respond(s, 0);
+    web.impl.ReadableStreamBYOBRequest.respondWithNewView(s, null);
+    web.impl.ReadableStreamDefaultController.@"error"(s, null);
+    web.impl.ReadableStreamDefaultController.close(s);
+    web.impl.ReadableStreamDefaultController.enqueue(s, null);
+    web.impl.ReadableStreamDefaultReader.releaseLock(s);
+    web.impl.ResizeObserver.disconnect(s);
+    web.impl.ResizeObserver.observe(s, js.Value.null, null);
+    web.impl.ResizeObserver.unobserve(s, js.Value.null);
+    web.impl.ScreenOrientation.unlock(s);
+    web.impl.Selection.addRange(s, js.Value.null);
+    web.impl.Selection.collapse(s, null, null);
+    web.impl.Selection.collapseToEnd(s);
+    web.impl.Selection.collapseToStart(s);
+    web.impl.Selection.deleteFromDocument(s);
+    web.impl.Selection.empty(s);
+    web.impl.Selection.extend(s, js.Value.null, null);
+    web.impl.Selection.modify(s, null, null, null);
+    web.impl.Selection.removeAllRanges(s);
+    web.impl.Selection.removeRange(s, js.Value.null);
+    web.impl.Selection.selectAllChildren(s, js.Value.null);
+    web.impl.Selection.setBaseAndExtent(s, js.Value.null, 0, js.Value.null, 0);
+    web.impl.Selection.setPosition(s, null, null);
+    web.impl.ServiceWorker.@"postMessage#1"(s, null, null);
+    web.impl.ServiceWorker.postMessage(s, null, null);
+    web.impl.ServiceWorkerContainer.startMessages(s);
+    web.impl.ShadowRoot.@"innerHTML="(s, null);
+    web.impl.ShadowRoot.setHTML(s, "", null);
+    web.impl.ShadowRoot.setHTMLUnsafe(s, null, null);
+    web.impl.SourceBuffer.@"appendWindowEnd="(s, 0);
+    web.impl.SourceBuffer.@"appendWindowStart="(s, 0);
+    web.impl.SourceBuffer.@"mode="(s, @fromBackingInt(0));
+    web.impl.SourceBuffer.@"timestampOffset="(s, 0);
+    web.impl.SourceBuffer.abort(s);
+    web.impl.SourceBuffer.appendBuffer(s, null);
+    web.impl.SourceBuffer.changeType(s, "");
+    web.impl.SourceBuffer.remove(s, 0, 0);
+    web.impl.SpeechGrammar.@"src="(s, "");
+    web.impl.SpeechGrammar.@"weight="(s, 0);
+    web.impl.SpeechGrammarList.addFromString(s, "", null);
+    web.impl.SpeechGrammarList.addFromURI(s, "", null);
+    web.impl.SpeechRecognition.@"continuous="(s, false);
+    web.impl.SpeechRecognition.@"grammars="(s, js.Value.null);
+    web.impl.SpeechRecognition.@"interimResults="(s, false);
+    web.impl.SpeechRecognition.@"lang="(s, "");
+    web.impl.SpeechRecognition.@"maxAlternatives="(s, 0);
+    web.impl.SpeechRecognition.@"phrases="(s, null);
+    web.impl.SpeechRecognition.@"processLocally="(s, false);
+    web.impl.SpeechRecognition.@"start#1"(s, js.Value.null);
+    web.impl.SpeechRecognition.@"unspokenPunctuation="(s, false);
+    web.impl.SpeechRecognition.abort(s);
+    web.impl.SpeechRecognition.start(s);
+    web.impl.SpeechRecognition.stop(s);
+    web.impl.SpeechSynthesis.@"resume"(s);
+    web.impl.SpeechSynthesis.cancel(s);
+    web.impl.SpeechSynthesis.pause(s);
+    web.impl.SpeechSynthesis.speak(s, js.Value.null);
+    web.impl.SpeechSynthesisUtterance.@"lang="(s, "");
+    web.impl.SpeechSynthesisUtterance.@"pitch="(s, 0);
+    web.impl.SpeechSynthesisUtterance.@"rate="(s, 0);
+    web.impl.SpeechSynthesisUtterance.@"text="(s, "");
+    web.impl.SpeechSynthesisUtterance.@"voice="(s, null);
+    web.impl.SpeechSynthesisUtterance.@"volume="(s, 0);
+    web.impl.Storage.clear(s);
+    web.impl.Storage.removeItem(s, "");
+    web.impl.Storage.setItem(s, "", "");
+    web.impl.StorageEvent.initStorageEvent(s, "", null, null, null, null, null, null, null);
+    web.impl.StylePropertyMap.append(s, "", .{});
+    web.impl.StylePropertyMap.clear(s);
+    web.impl.StylePropertyMap.delete(s, "");
+    web.impl.StylePropertyMap.set(s, "", .{});
+    web.impl.StyleSheet.@"disabled="(s, false);
+    web.impl.TaskController.setPriority(s, @fromBackingInt(0));
+    web.impl.TextEvent.initTextEvent(s, "", null, null, null, null);
+    web.impl.TextTrack.@"mode="(s, @fromBackingInt(0));
+    web.impl.TextTrack.addCue(s, js.Value.null);
+    web.impl.TextTrack.removeCue(s, js.Value.null);
+    web.impl.TextTrackCue.@"endTime="(s, 0);
+    web.impl.TextTrackCue.@"id="(s, "");
+    web.impl.TextTrackCue.@"pauseOnExit="(s, false);
+    web.impl.TextTrackCue.@"startTime="(s, 0);
+    web.impl.TransformStreamDefaultController.@"error"(s, null);
+    web.impl.TransformStreamDefaultController.enqueue(s, null);
+    web.impl.TransformStreamDefaultController.terminate(s);
+    web.impl.TreeWalker.@"currentNode="(s, js.Value.null);
+    web.impl.UIEvent.initUIEvent(s, "", null, null, null, null);
+    web.impl.URL.@"hash="(s, "");
+    web.impl.URL.@"host="(s, "");
+    web.impl.URL.@"hostname="(s, "");
+    web.impl.URL.@"href="(s, "");
+    web.impl.URL.@"password="(s, "");
+    web.impl.URL.@"pathname="(s, "");
+    web.impl.URL.@"port="(s, "");
+    web.impl.URL.@"protocol="(s, "");
+    web.impl.URL.@"search="(s, "");
+    web.impl.URL.@"username="(s, "");
+    web.impl.URL.revokeObjectURL("");
+    web.impl.URLSearchParams.append(s, "", "");
+    web.impl.URLSearchParams.delete(s, "", null);
+    web.impl.URLSearchParams.set(s, "", "");
+    web.impl.URLSearchParams.sort(s);
+    web.impl.USBPermissionResult.@"devices="(s, null);
+    web.impl.VideoDecoder.close(s);
+    web.impl.VideoDecoder.configure(s, null);
+    web.impl.VideoDecoder.decode(s, js.Value.null);
+    web.impl.VideoDecoder.reset(s);
+    web.impl.VideoEncoder.close(s);
+    web.impl.VideoEncoder.configure(s, null);
+    web.impl.VideoEncoder.encode(s, js.Value.null, null);
+    web.impl.VideoEncoder.reset(s);
+    web.impl.VideoFrame.close(s);
+    web.impl.VideoTrack.@"selected="(s, false);
+    web.impl.ViewTransition.skipTransition(s);
+    web.impl.ViewTransition.waitUntil(s, null);
+    web.impl.WaveShaperNode.@"curve="(s, null);
+    web.impl.WaveShaperNode.@"oversample="(s, @fromBackingInt(0));
+    web.impl.WebGL2RenderingContextBase.@"compressedTexImage3D#1"(s, 0, 0, 0, 0, 0, 0, 0, null, null, null);
+    web.impl.WebGL2RenderingContextBase.@"compressedTexSubImage3D#1"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null);
+    web.impl.WebGL2RenderingContextBase.@"texImage3D#1"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, js.Value.null);
+    web.impl.WebGL2RenderingContextBase.@"texImage3D#2"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGL2RenderingContextBase.@"texImage3D#3"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0);
+    web.impl.WebGL2RenderingContextBase.@"texSubImage3D#1"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, js.Value.null);
+    web.impl.WebGL2RenderingContextBase.@"texSubImage3D#2"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null);
+    web.impl.WebGL2RenderingContextBase.beginQuery(s, 0, js.Value.null);
+    web.impl.WebGL2RenderingContextBase.beginTransformFeedback(s, 0);
+    web.impl.WebGL2RenderingContextBase.bindBufferBase(s, 0, 0, null);
+    web.impl.WebGL2RenderingContextBase.bindBufferRange(s, 0, 0, null, 0, 0);
+    web.impl.WebGL2RenderingContextBase.bindSampler(s, 0, null);
+    web.impl.WebGL2RenderingContextBase.bindTransformFeedback(s, 0, null);
+    web.impl.WebGL2RenderingContextBase.bindVertexArray(s, null);
+    web.impl.WebGL2RenderingContextBase.blitFramebuffer(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.clearBufferfi(s, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.clearBufferfv(s, 0, 0, null, null);
+    web.impl.WebGL2RenderingContextBase.clearBufferiv(s, 0, 0, null, null);
+    web.impl.WebGL2RenderingContextBase.clearBufferuiv(s, 0, 0, null, null);
+    web.impl.WebGL2RenderingContextBase.compressedTexImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.compressedTexSubImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.copyBufferSubData(s, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.copyTexSubImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.deleteQuery(s, null);
+    web.impl.WebGL2RenderingContextBase.deleteSampler(s, null);
+    web.impl.WebGL2RenderingContextBase.deleteSync(s, null);
+    web.impl.WebGL2RenderingContextBase.deleteTransformFeedback(s, null);
+    web.impl.WebGL2RenderingContextBase.deleteVertexArray(s, null);
+    web.impl.WebGL2RenderingContextBase.drawArraysInstanced(s, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.drawBuffers(s, null);
+    web.impl.WebGL2RenderingContextBase.drawElementsInstanced(s, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.drawRangeElements(s, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.endQuery(s, 0);
+    web.impl.WebGL2RenderingContextBase.endTransformFeedback(s);
+    web.impl.WebGL2RenderingContextBase.framebufferTextureLayer(s, 0, 0, null, 0, 0);
+    web.impl.WebGL2RenderingContextBase.getBufferSubData(s, 0, 0, null, null, null);
+    web.impl.WebGL2RenderingContextBase.invalidateFramebuffer(s, 0, null);
+    web.impl.WebGL2RenderingContextBase.invalidateSubFramebuffer(s, 0, null, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.pauseTransformFeedback(s);
+    web.impl.WebGL2RenderingContextBase.readBuffer(s, 0);
+    web.impl.WebGL2RenderingContextBase.renderbufferStorageMultisample(s, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.resumeTransformFeedback(s);
+    web.impl.WebGL2RenderingContextBase.samplerParameterf(s, js.Value.null, 0, 0);
+    web.impl.WebGL2RenderingContextBase.samplerParameteri(s, js.Value.null, 0, 0);
+    web.impl.WebGL2RenderingContextBase.texImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.texStorage2D(s, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.texStorage3D(s, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.texSubImage3D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.transformFeedbackVaryings(s, js.Value.null, null, 0);
+    web.impl.WebGL2RenderingContextBase.uniform1ui(s, null, 0);
+    web.impl.WebGL2RenderingContextBase.uniform1uiv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniform2ui(s, null, 0, 0);
+    web.impl.WebGL2RenderingContextBase.uniform2uiv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniform3ui(s, null, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.uniform3uiv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniform4ui(s, null, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.uniform4uiv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniformBlockBinding(s, js.Value.null, 0, 0);
+    web.impl.WebGL2RenderingContextBase.uniformMatrix2x3fv(s, null, false, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniformMatrix2x4fv(s, null, false, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniformMatrix3x2fv(s, null, false, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniformMatrix3x4fv(s, null, false, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniformMatrix4x2fv(s, null, false, null, null, null);
+    web.impl.WebGL2RenderingContextBase.uniformMatrix4x3fv(s, null, false, null, null, null);
+    web.impl.WebGL2RenderingContextBase.vertexAttribDivisor(s, 0, 0);
+    web.impl.WebGL2RenderingContextBase.vertexAttribI4i(s, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.vertexAttribI4iv(s, 0, null);
+    web.impl.WebGL2RenderingContextBase.vertexAttribI4ui(s, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.vertexAttribI4uiv(s, 0, null);
+    web.impl.WebGL2RenderingContextBase.vertexAttribIPointer(s, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextBase.waitSync(s, js.Value.null, 0, 0);
+    web.impl.WebGL2RenderingContextOverloads.@"bufferData#1"(s, 0, null, 0);
+    web.impl.WebGL2RenderingContextOverloads.@"bufferData#2"(s, 0, null, 0, 0, null);
+    web.impl.WebGL2RenderingContextOverloads.@"bufferSubData#1"(s, 0, 0, null, 0, null);
+    web.impl.WebGL2RenderingContextOverloads.@"compressedTexImage2D#1"(s, 0, 0, 0, 0, 0, 0, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.@"compressedTexSubImage2D#1"(s, 0, 0, 0, 0, 0, 0, 0, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.@"readPixels#1"(s, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextOverloads.@"readPixels#2"(s, 0, 0, 0, 0, 0, 0, null, 0);
+    web.impl.WebGL2RenderingContextOverloads.@"texImage2D#1"(s, 0, 0, 0, 0, 0, js.Value.null);
+    web.impl.WebGL2RenderingContextOverloads.@"texImage2D#2"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextOverloads.@"texImage2D#3"(s, 0, 0, 0, 0, 0, 0, 0, 0, js.Value.null);
+    web.impl.WebGL2RenderingContextOverloads.@"texImage2D#4"(s, 0, 0, 0, 0, 0, 0, 0, 0, null, 0);
+    web.impl.WebGL2RenderingContextOverloads.@"texSubImage2D#1"(s, 0, 0, 0, 0, 0, 0, js.Value.null);
+    web.impl.WebGL2RenderingContextOverloads.@"texSubImage2D#2"(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextOverloads.@"texSubImage2D#3"(s, 0, 0, 0, 0, 0, 0, 0, 0, js.Value.null);
+    web.impl.WebGL2RenderingContextOverloads.@"texSubImage2D#4"(s, 0, 0, 0, 0, 0, 0, 0, 0, null, 0);
+    web.impl.WebGL2RenderingContextOverloads.bufferData(s, 0, 0, 0);
+    web.impl.WebGL2RenderingContextOverloads.bufferSubData(s, 0, 0, null);
+    web.impl.WebGL2RenderingContextOverloads.compressedTexImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextOverloads.compressedTexSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGL2RenderingContextOverloads.readPixels(s, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGL2RenderingContextOverloads.texImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGL2RenderingContextOverloads.texSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGL2RenderingContextOverloads.uniform1fv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniform1iv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniform2fv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniform2iv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniform3fv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniform3iv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniform4fv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniform4iv(s, null, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniformMatrix2fv(s, null, false, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniformMatrix3fv(s, null, false, null, null, null);
+    web.impl.WebGL2RenderingContextOverloads.uniformMatrix4fv(s, null, false, null, null, null);
+    web.impl.WebGLObject.@"label="(s, "");
+    web.impl.WebGLRenderingContextBase.@"drawingBufferColorSpace="(s, @fromBackingInt(0));
+    web.impl.WebGLRenderingContextBase.@"unpackColorSpace="(s, @fromBackingInt(0));
+    web.impl.WebGLRenderingContextBase.activeTexture(s, 0);
+    web.impl.WebGLRenderingContextBase.attachShader(s, js.Value.null, js.Value.null);
+    web.impl.WebGLRenderingContextBase.bindAttribLocation(s, js.Value.null, 0, "");
+    web.impl.WebGLRenderingContextBase.bindBuffer(s, 0, null);
+    web.impl.WebGLRenderingContextBase.bindFramebuffer(s, 0, null);
+    web.impl.WebGLRenderingContextBase.bindRenderbuffer(s, 0, null);
+    web.impl.WebGLRenderingContextBase.bindTexture(s, 0, null);
+    web.impl.WebGLRenderingContextBase.blendColor(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.blendEquation(s, 0);
+    web.impl.WebGLRenderingContextBase.blendEquationSeparate(s, 0, 0);
+    web.impl.WebGLRenderingContextBase.blendFunc(s, 0, 0);
+    web.impl.WebGLRenderingContextBase.blendFuncSeparate(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.clear(s, 0);
+    web.impl.WebGLRenderingContextBase.clearColor(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.clearDepth(s, 0);
+    web.impl.WebGLRenderingContextBase.clearStencil(s, 0);
+    web.impl.WebGLRenderingContextBase.colorMask(s, false, false, false, false);
+    web.impl.WebGLRenderingContextBase.compileShader(s, js.Value.null);
+    web.impl.WebGLRenderingContextBase.copyTexImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.copyTexSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.cullFace(s, 0);
+    web.impl.WebGLRenderingContextBase.deleteBuffer(s, null);
+    web.impl.WebGLRenderingContextBase.deleteFramebuffer(s, null);
+    web.impl.WebGLRenderingContextBase.deleteProgram(s, null);
+    web.impl.WebGLRenderingContextBase.deleteRenderbuffer(s, null);
+    web.impl.WebGLRenderingContextBase.deleteShader(s, null);
+    web.impl.WebGLRenderingContextBase.deleteTexture(s, null);
+    web.impl.WebGLRenderingContextBase.depthFunc(s, 0);
+    web.impl.WebGLRenderingContextBase.depthMask(s, false);
+    web.impl.WebGLRenderingContextBase.depthRange(s, 0, 0);
+    web.impl.WebGLRenderingContextBase.detachShader(s, js.Value.null, js.Value.null);
+    web.impl.WebGLRenderingContextBase.disable(s, 0);
+    web.impl.WebGLRenderingContextBase.disableVertexAttribArray(s, 0);
+    web.impl.WebGLRenderingContextBase.drawArrays(s, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.drawElements(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.drawingBufferStorage(s, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.enable(s, 0);
+    web.impl.WebGLRenderingContextBase.enableVertexAttribArray(s, 0);
+    web.impl.WebGLRenderingContextBase.finish(s);
+    web.impl.WebGLRenderingContextBase.flush(s);
+    web.impl.WebGLRenderingContextBase.framebufferRenderbuffer(s, 0, 0, 0, null);
+    web.impl.WebGLRenderingContextBase.framebufferTexture2D(s, 0, 0, 0, null, 0);
+    web.impl.WebGLRenderingContextBase.frontFace(s, 0);
+    web.impl.WebGLRenderingContextBase.generateMipmap(s, 0);
+    web.impl.WebGLRenderingContextBase.hint(s, 0, 0);
+    web.impl.WebGLRenderingContextBase.lineWidth(s, 0);
+    web.impl.WebGLRenderingContextBase.linkProgram(s, js.Value.null);
+    web.impl.WebGLRenderingContextBase.pixelStorei(s, 0, 0);
+    web.impl.WebGLRenderingContextBase.polygonOffset(s, 0, 0);
+    web.impl.WebGLRenderingContextBase.renderbufferStorage(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.sampleCoverage(s, 0, false);
+    web.impl.WebGLRenderingContextBase.scissor(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.shaderSource(s, js.Value.null, "");
+    web.impl.WebGLRenderingContextBase.stencilFunc(s, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.stencilFuncSeparate(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.stencilMask(s, 0);
+    web.impl.WebGLRenderingContextBase.stencilMaskSeparate(s, 0, 0);
+    web.impl.WebGLRenderingContextBase.stencilOp(s, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.stencilOpSeparate(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.texParameterf(s, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.texParameteri(s, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.uniform1f(s, null, 0);
+    web.impl.WebGLRenderingContextBase.uniform1i(s, null, 0);
+    web.impl.WebGLRenderingContextBase.uniform2f(s, null, 0, 0);
+    web.impl.WebGLRenderingContextBase.uniform2i(s, null, 0, 0);
+    web.impl.WebGLRenderingContextBase.uniform3f(s, null, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.uniform3i(s, null, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.uniform4f(s, null, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.uniform4i(s, null, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.useProgram(s, null);
+    web.impl.WebGLRenderingContextBase.validateProgram(s, js.Value.null);
+    web.impl.WebGLRenderingContextBase.vertexAttrib1f(s, 0, 0);
+    web.impl.WebGLRenderingContextBase.vertexAttrib1fv(s, 0, null);
+    web.impl.WebGLRenderingContextBase.vertexAttrib2f(s, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.vertexAttrib2fv(s, 0, null);
+    web.impl.WebGLRenderingContextBase.vertexAttrib3f(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.vertexAttrib3fv(s, 0, null);
+    web.impl.WebGLRenderingContextBase.vertexAttrib4f(s, 0, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextBase.vertexAttrib4fv(s, 0, null);
+    web.impl.WebGLRenderingContextBase.vertexAttribPointer(s, 0, 0, 0, false, 0, 0);
+    web.impl.WebGLRenderingContextBase.viewport(s, 0, 0, 0, 0);
+    web.impl.WebGLRenderingContextOverloads.@"bufferData#1"(s, 0, null, 0);
+    web.impl.WebGLRenderingContextOverloads.@"texImage2D#1"(s, 0, 0, 0, 0, 0, js.Value.null);
+    web.impl.WebGLRenderingContextOverloads.@"texSubImage2D#1"(s, 0, 0, 0, 0, 0, 0, js.Value.null);
+    web.impl.WebGLRenderingContextOverloads.bufferData(s, 0, 0, 0);
+    web.impl.WebGLRenderingContextOverloads.bufferSubData(s, 0, 0, null);
+    web.impl.WebGLRenderingContextOverloads.compressedTexImage2D(s, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGLRenderingContextOverloads.compressedTexSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGLRenderingContextOverloads.readPixels(s, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGLRenderingContextOverloads.texImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGLRenderingContextOverloads.texSubImage2D(s, 0, 0, 0, 0, 0, 0, 0, 0, null);
+    web.impl.WebGLRenderingContextOverloads.uniform1fv(s, null, null);
+    web.impl.WebGLRenderingContextOverloads.uniform1iv(s, null, null);
+    web.impl.WebGLRenderingContextOverloads.uniform2fv(s, null, null);
+    web.impl.WebGLRenderingContextOverloads.uniform2iv(s, null, null);
+    web.impl.WebGLRenderingContextOverloads.uniform3fv(s, null, null);
+    web.impl.WebGLRenderingContextOverloads.uniform3iv(s, null, null);
+    web.impl.WebGLRenderingContextOverloads.uniform4fv(s, null, null);
+    web.impl.WebGLRenderingContextOverloads.uniform4iv(s, null, null);
+    web.impl.WebGLRenderingContextOverloads.uniformMatrix2fv(s, null, false, null);
+    web.impl.WebGLRenderingContextOverloads.uniformMatrix3fv(s, null, false, null);
+    web.impl.WebGLRenderingContextOverloads.uniformMatrix4fv(s, null, false, null);
+    web.impl.WebSocket.@"binaryType="(s, @fromBackingInt(0));
+    web.impl.WebSocket.close(s, null, null);
+    web.impl.WebSocket.send(s, null);
+    web.impl.Window.@"alert#1"(s, "");
+    web.impl.Window.@"name="(s, "");
+    web.impl.Window.@"opener="(s, null);
+    web.impl.Window.@"postMessage#1"(s, null, null);
+    web.impl.Window.@"status="(s, "");
+    web.impl.Window.alert(s);
+    web.impl.Window.blur(s);
+    web.impl.Window.cancelIdleCallback(s, 0);
+    web.impl.Window.captureEvents(s);
+    web.impl.Window.close(s);
+    web.impl.Window.focus(s);
+    web.impl.Window.moveBy(s, 0, 0);
+    web.impl.Window.moveTo(s, 0, 0);
+    web.impl.Window.postMessage(s, null, "", null);
+    web.impl.Window.print(s);
+    web.impl.Window.releaseEvents(s);
+    web.impl.Window.resizeBy(s, 0, 0);
+    web.impl.Window.resizeTo(s, 0, 0);
+    web.impl.Window.stop(s);
+    web.impl.WindowOrWorkerGlobalScope.clearInterval(s, null);
+    web.impl.WindowOrWorkerGlobalScope.clearTimeout(s, null);
+    web.impl.WindowOrWorkerGlobalScope.queueMicrotask(s, js.Callback{ .id = 0 });
+    web.impl.WindowOrWorkerGlobalScope.reportError(s, null);
+    web.impl.Worker.@"postMessage#1"(s, null, null);
+    web.impl.Worker.postMessage(s, null, null);
+    web.impl.Worker.terminate(s);
+    web.impl.WritableStreamDefaultController.@"error"(s, null);
+    web.impl.WritableStreamDefaultWriter.releaseLock(s);
+    web.impl.XMLHttpRequest.@"open#1"(s, "", "", false, null, null);
+    web.impl.XMLHttpRequest.@"responseType="(s, @fromBackingInt(0));
+    web.impl.XMLHttpRequest.@"timeout="(s, 0);
+    web.impl.XMLHttpRequest.@"withCredentials="(s, false);
+    web.impl.XMLHttpRequest.abort(s);
+    web.impl.XMLHttpRequest.open(s, "", "");
+    web.impl.XMLHttpRequest.overrideMimeType(s, "");
+    web.impl.XMLHttpRequest.send(s, null);
+    web.impl.XMLHttpRequest.setRequestHeader(s, "", "");
+    web.impl.XRPermissionStatus.@"granted="(s, null);
+    web.impl.XRSession.cancelAnimationFrame(s, 0);
+    web.impl.XRSession.updateRenderState(s, null);
+    web.impl.XRView.requestViewportScale(s, null);
+    web.impl.XRWebGLLayer.@"fixedFoveation="(s, null);
+    web.impl.XSLTProcessor.clearParameters(s);
+    web.impl.XSLTProcessor.importStylesheet(s, js.Value.null);
+    web.impl.XSLTProcessor.removeParameter(s, "", "");
+    web.impl.XSLTProcessor.reset(s);
+    web.impl.XSLTProcessor.setParameter(s, "", "", null);
+    web.impl.console.@"error"(.{});
+    web.impl.console.assert(null, .{});
+    web.impl.console.clear();
+    web.impl.console.count(null);
+    web.impl.console.countReset(null);
+    web.impl.console.debug(.{});
+    web.impl.console.dir(null, null);
+    web.impl.console.dirxml(.{});
+    web.impl.console.group(.{});
+    web.impl.console.groupCollapsed(.{});
+    web.impl.console.groupEnd();
+    web.impl.console.info(.{});
+    web.impl.console.log(.{});
+    web.impl.console.table(null, null);
+    web.impl.console.time(null);
+    web.impl.console.timeEnd(null);
+    web.impl.console.timeLog(null, .{});
+    web.impl.console.trace(.{});
+    web.impl.console.warn(.{});
 }

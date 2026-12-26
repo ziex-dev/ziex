@@ -23,6 +23,7 @@
         "helper.zig",
         "html_docs.zig",
         "mcp.zig",
+        "names.zig",
         "web.zig",
     },
 }

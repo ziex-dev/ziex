@@ -70,7 +70,7 @@ fn run(_: zx.client.Event) void {
 
     var sum: u64 = 0;
     t = now();
-    for (0..n) |_| sum += canvas.as(web.HTMLCanvasElement).width();
+    for (0..n) |_| sum += canvas.as(web.HtmlCanvasElement).width();
     const get_direct = now() - t;
 
     t = now();

@@ -19,8 +19,8 @@ const Prefs = struct {
 
 const store_key = "ziex-studio-deck";
 var prefs: Prefs = .{};
-var host: ?web.HTMLElement = null;
-var toast_el: ?web.HTMLElement = null;
+var host: ?web.HtmlElement = null;
+var toast_el: ?web.HtmlElement = null;
 var toast_timer: ?i32 = null;
 
 pub fn setup() void {
@@ -70,7 +70,7 @@ fn apply() void {
     const doc = web.document();
     defer doc.deinit();
     const h = host orelse blk: {
-        const el = doc.createElement("div", null).as(web.HTMLElement);
+        const el = doc.createElement("div", null).as(web.HtmlElement);
         if (doc.body()) |body| {
             defer body.deinit();
             _ = body.appendChild(el);
@@ -180,7 +180,7 @@ fn toast(text: []const u8) void {
     const doc = web.document();
     defer doc.deinit();
     const el = toast_el orelse blk: {
-        const e = doc.createElement("div", null).as(web.HTMLElement);
+        const e = doc.createElement("div", null).as(web.HtmlElement);
         e.setClassName("studio-toast");
         if (doc.body()) |body| {
             defer body.deinit();

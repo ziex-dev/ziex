@@ -144,7 +144,7 @@ fn saveClientKey(_: zx.client.Event) void {
     if (zx.platform.role != .client) return;
     const doc = zx.client.web.document();
     defer doc.deinit();
-    const input = (doc.getElementById("ai-api-key") orelse return).as(zx.client.web.HTMLInputElement);
+    const input = (doc.getElementById("ai-api-key") orelse return).as(zx.client.web.HtmlInputElement);
     defer input.deinit();
     const raw = input.value(zx.allocator) catch return;
     const key = std.mem.trim(u8, raw, " \t\r\n");
@@ -207,7 +207,7 @@ fn startRequest(io: std.Io, mode: Mode) void {
 
     const doc = zx.client.web.document();
     defer doc.deinit();
-    const input = (doc.getElementById("ai-prompt") orelse return).as(zx.client.web.HTMLInputElement);
+    const input = (doc.getElementById("ai-prompt") orelse return).as(zx.client.web.HtmlInputElement);
     defer input.deinit();
     const prompt_raw = input.value(zx.allocator) catch return;
     const prompt = std.mem.trim(u8, prompt_raw, " \t\r\n");

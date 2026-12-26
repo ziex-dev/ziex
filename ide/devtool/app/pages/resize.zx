@@ -52,7 +52,7 @@ fn onMove(e: zx.client.Event) void {
     defer doc.deinit();
     const root = doc.documentElement() orelse return;
     defer root.deinit();
-    const style = root.as(web.HTMLElement).style();
+    const style = root.as(web.HtmlElement).style();
     defer style.deinit();
     var buf: [32]u8 = undefined;
     style.setProperty("--zx-tree-pane-pct", std.fmt.bufPrint(&buf, "{d:.1}", .{pct}) catch return, null);

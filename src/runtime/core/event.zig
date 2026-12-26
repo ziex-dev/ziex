@@ -98,7 +98,7 @@ pub const BackgroundFetch = struct {
     time_stamp: f64 = 0,
 };
 
-pub const BackgroundFetchUpdateUI = struct {
+pub const BackgroundFetchUpdateUi = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -652,7 +652,7 @@ pub const FormData = struct {
     time_stamp: f64 = 0,
 };
 
-pub const GPUUncapturedError = struct {
+pub const GpuUncapturedError = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -682,7 +682,7 @@ pub const Gamepad = struct {
     time_stamp: f64 = 0,
 };
 
-pub const HIDConnection = struct {
+pub const HidConnection = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -697,7 +697,7 @@ pub const HIDConnection = struct {
     time_stamp: f64 = 0,
 };
 
-pub const HIDInputReport = struct {
+pub const HidInputReport = struct {
     report_id: u8 = 0,
     target: ?Target = null,
     src_element: ?Target = null,
@@ -730,7 +730,7 @@ pub const HashChange = struct {
     time_stamp: f64 = 0,
 };
 
-pub const IDBVersionChange = struct {
+pub const IdbVersionChange = struct {
     old_version: u64 = 0,
     new_version: ?u64 = null,
     target: ?Target = null,
@@ -826,7 +826,7 @@ pub const Keyboard = struct {
     time_stamp: f64 = 0,
 };
 
-pub const MIDIConnection = struct {
+pub const MidiConnection = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -841,7 +841,7 @@ pub const MIDIConnection = struct {
     time_stamp: f64 = 0,
 };
 
-pub const MIDIMessage = struct {
+pub const MidiMessage = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -974,7 +974,7 @@ pub const Mouse = struct {
     time_stamp: f64 = 0,
 };
 
-pub const NDEFReading = struct {
+pub const NdefReading = struct {
     serial_number: []const u8 = "",
     target: ?Target = null,
     src_element: ?Target = null,
@@ -1377,7 +1377,7 @@ pub const PushSubscriptionChange = struct {
     time_stamp: f64 = 0,
 };
 
-pub const RTCDTMFToneChange = struct {
+pub const RtcDtmfToneChange = struct {
     tone: []const u8 = "",
     target: ?Target = null,
     src_element: ?Target = null,
@@ -1393,7 +1393,7 @@ pub const RTCDTMFToneChange = struct {
     time_stamp: f64 = 0,
 };
 
-pub const RTCDataChannel = struct {
+pub const RtcDataChannel = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -1408,7 +1408,7 @@ pub const RTCDataChannel = struct {
     time_stamp: f64 = 0,
 };
 
-pub const RTCError = struct {
+pub const RtcError = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -1423,7 +1423,7 @@ pub const RTCError = struct {
     time_stamp: f64 = 0,
 };
 
-pub const RTCPeerConnectionIceError = struct {
+pub const RtcPeerConnectionIceError = struct {
     address: ?[]const u8 = null,
     port: ?u16 = null,
     url: []const u8 = "",
@@ -1443,7 +1443,7 @@ pub const RTCPeerConnectionIceError = struct {
     time_stamp: f64 = 0,
 };
 
-pub const RTCPeerConnectionIce = struct {
+pub const RtcPeerConnectionIce = struct {
     url: ?[]const u8 = null,
     target: ?Target = null,
     src_element: ?Target = null,
@@ -1459,7 +1459,7 @@ pub const RTCPeerConnectionIce = struct {
     time_stamp: f64 = 0,
 };
 
-pub const RTCTrack = struct {
+pub const RtcTrack = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -1474,7 +1474,7 @@ pub const RTCTrack = struct {
     time_stamp: f64 = 0,
 };
 
-pub const RTCTransform = struct {
+pub const RtcTransform = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -1840,7 +1840,7 @@ pub const Transition = struct {
     time_stamp: f64 = 0,
 };
 
-pub const UI = struct {
+pub const Ui = struct {
     detail: i32 = 0,
     which: u32 = 0,
     target: ?Target = null,
@@ -1857,7 +1857,7 @@ pub const UI = struct {
     time_stamp: f64 = 0,
 };
 
-pub const USBConnection = struct {
+pub const UsbConnection = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -1887,7 +1887,7 @@ pub const Value = struct {
     time_stamp: f64 = 0,
 };
 
-pub const WebGLContext = struct {
+pub const WebGlContext = struct {
     status_message: []const u8 = "",
     target: ?Target = null,
     src_element: ?Target = null,
@@ -1962,7 +1962,7 @@ pub const WindowControlsOverlayGeometryChange = struct {
     time_stamp: f64 = 0,
 };
 
-pub const XRInputSource = struct {
+pub const XrInputSource = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -1977,7 +1977,7 @@ pub const XRInputSource = struct {
     time_stamp: f64 = 0,
 };
 
-pub const XRInputSourcesChange = struct {
+pub const XrInputSourcesChange = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -1992,7 +1992,7 @@ pub const XRInputSourcesChange = struct {
     time_stamp: f64 = 0,
 };
 
-pub const XRLayer = struct {
+pub const XrLayer = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -2007,7 +2007,7 @@ pub const XRLayer = struct {
     time_stamp: f64 = 0,
 };
 
-pub const XRReferenceSpace = struct {
+pub const XrReferenceSpace = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -2022,7 +2022,7 @@ pub const XRReferenceSpace = struct {
     time_stamp: f64 = 0,
 };
 
-pub const XRSession = struct {
+pub const XrSession = struct {
     target: ?Target = null,
     src_element: ?Target = null,
     current_target: ?Target = null,
@@ -2037,7 +2037,7 @@ pub const XRSession = struct {
     time_stamp: f64 = 0,
 };
 
-pub const XRVisibilityMaskChange = struct {
+pub const XrVisibilityMaskChange = struct {
     index: u32 = 0,
     target: ?Target = null,
     src_element: ?Target = null,
@@ -2734,7 +2734,7 @@ const by_name: std.StaticStringMap(Kind) = .initComptime(kvs: {
 /// The DOM interface an event has, e.g. `Interface(.keydown) == Keyboard`; `Base` for custom events.
 pub fn Interface(comptime tag: Kind.Tag) type {
     return switch (tag) {
-        .DOMActivate => UI,
+        .DOMActivate => Ui,
         .DOMContentLoaded => Base,
         .DOMFocusIn => Focus,
         .DOMFocusOut => Focus,
@@ -2757,17 +2757,17 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .availabilitychanged => Value,
         .backgroundfetchabort => BackgroundFetch,
         .backgroundfetchclick => BackgroundFetch,
-        .backgroundfetchfail => BackgroundFetchUpdateUI,
-        .backgroundfetchsuccess => BackgroundFetchUpdateUI,
+        .backgroundfetchfail => BackgroundFetchUpdateUi,
+        .backgroundfetchsuccess => BackgroundFetchUpdateUi,
         .beforeinput => Input,
         .beforeinstallprompt => BeforeInstallPrompt,
         .beforematch => Base,
         .beforeprint => Base,
         .beforetoggle => Toggle,
         .beforeunload => BeforeUnload,
-        .beforexrselect => XRSession,
+        .beforexrselect => XrSession,
         .begin => Time,
-        .blocked => IDBVersionChange,
+        .blocked => IdbVersionChange,
         .blur => Focus,
         .boundary => SpeechSynthesis,
         .bufferedamountlow => Base,
@@ -2811,7 +2811,7 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .currentscreenchange => Base,
         .cut => Clipboard,
         .dataavailable => Blob,
-        .datachannel => RTCDataChannel,
+        .datachannel => RtcDataChannel,
         .dblclick => Mouse,
         .dequeue => Base,
         .devicechange => DeviceChange,
@@ -2846,7 +2846,7 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .focusin => Focus,
         .focusout => Focus,
         .formdata => FormData,
-        .frameratechange => XRSession,
+        .frameratechange => XrSession,
         .freeze => Base,
         .fullscreenchange => Base,
         .fullscreenerror => Base,
@@ -2857,13 +2857,13 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .geometrychange => Base,
         .gotpointercapture => Pointer,
         .hashchange => HashChange,
-        .icecandidate => RTCPeerConnectionIce,
-        .icecandidateerror => RTCPeerConnectionIceError,
+        .icecandidate => RtcPeerConnectionIce,
+        .icecandidateerror => RtcPeerConnectionIceError,
         .iceconnectionstatechange => Base,
         .icegatheringstatechange => Base,
         .input => Input,
-        .inputreport => HIDInputReport,
-        .inputsourceschange => XRInputSourcesChange,
+        .inputreport => HidInputReport,
+        .inputsourceschange => XrInputSourcesChange,
         .install => Install,
         .invalid => Base,
         .isolationchange => Base,
@@ -2890,7 +2890,7 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .mark => SpeechSynthesis,
         .message => Message,
         .messageerror => Message,
-        .midimessage => MIDIMessage,
+        .midimessage => MidiMessage,
         .mousedown => Mouse,
         .mouseenter => Mouse,
         .mouseleave => Mouse,
@@ -2950,7 +2950,7 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .reading => Base,
         .readingerror => Base,
         .readystatechange => Base,
-        .redraw => XRLayer,
+        .redraw => XrLayer,
         .reflectionchange => Base,
         .rejectionhandled => PromiseRejection,
         .release => Base,
@@ -2963,7 +2963,7 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .resourcetimingbufferfull => Base,
         .result => SpeechRecognition,
         .@"resume" => Base,
-        .rtctransform => RTCTransform,
+        .rtctransform => RtcTransform,
         .screenschange => Base,
         .scroll => Base,
         .scrollend => Base,
@@ -2972,7 +2972,7 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .seeking => Base,
         .select => Base,
         .selectedcandidatepairchange => Base,
-        .selectend => XRInputSource,
+        .selectend => XrInputSource,
         .selectionchange => Base,
         .selectstart => Base,
         .serviceadded => Base,
@@ -2991,9 +2991,9 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .sourceopen => Base,
         .speechend => Base,
         .speechstart => Base,
-        .squeeze => XRInputSource,
-        .squeezeend => XRInputSource,
-        .squeezestart => XRInputSource,
+        .squeeze => XrInputSource,
+        .squeezeend => XrInputSource,
+        .squeezestart => XrInputSource,
         .stalled => Base,
         .start => Base,
         .startstreaming => Base,
@@ -3011,19 +3011,19 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .timeout => Progress,
         .timeupdate => Base,
         .toggle => Toggle,
-        .tonechange => RTCDTMFToneChange,
+        .tonechange => RtcDtmfToneChange,
         .toolchange => Base,
         .touchcancel => Touch,
         .touchend => Touch,
         .touchmove => Touch,
         .touchstart => Touch,
-        .track => RTCTrack,
-        .trackedsourceschange => XRInputSourcesChange,
+        .track => RtcTrack,
+        .trackedsourceschange => XrInputSourcesChange,
         .transitioncancel => Transition,
         .transitionend => Transition,
         .transitionrun => Transition,
         .transitionstart => Transition,
-        .uncapturederror => GPUUncapturedError,
+        .uncapturederror => GpuUncapturedError,
         .unhandledrejection => PromiseRejection,
         .unload => Base,
         .unmute => Base,
@@ -3031,18 +3031,18 @@ pub fn Interface(comptime tag: Kind.Tag) type {
         .updateend => Base,
         .updatefound => Base,
         .updatestart => Base,
-        .upgradeneeded => IDBVersionChange,
+        .upgradeneeded => IdbVersionChange,
         .validationstatuschange => Base,
-        .versionchange => IDBVersionChange,
+        .versionchange => IdbVersionChange,
         .visibilitychange => Base,
-        .visibilitymaskchange => XRVisibilityMaskChange,
+        .visibilitymaskchange => XrVisibilityMaskChange,
         .voiceschanged => Base,
         .volumechange => Base,
         .waiting => Base,
         .waitingforkey => Base,
-        .webglcontextcreationerror => WebGLContext,
-        .webglcontextlost => WebGLContext,
-        .webglcontextrestored => WebGLContext,
+        .webglcontextcreationerror => WebGlContext,
+        .webglcontextlost => WebGlContext,
+        .webglcontextrestored => WebGlContext,
         .wheel => Wheel,
         .zoomlevelchange => Base,
         .custom => Base,

@@ -128,11 +128,11 @@ fn now() f64 {
 }
 
 pub const Ziggy = struct {
-    box: web.HTMLElement,
+    box: web.HtmlElement,
     place: Place,
     alive: bool = false,
     layers: [2]?Layer = .{ null, null },
-    bubble: ?web.HTMLElement = null,
+    bubble: ?web.HtmlElement = null,
     bubble_until: f64 = 0,
     s: f64 = -1,
     dir: f64 = 1,
@@ -158,7 +158,7 @@ pub const Ziggy = struct {
         const doc = web.document();
         defer doc.deinit();
         if (z.bubble == null) {
-            const b = doc.createElement("div", null).as(web.HTMLElement);
+            const b = doc.createElement("div", null).as(web.HtmlElement);
             b.setClassName("studio-ziggy-bubble");
             if (z.place == .bar) b.setAttribute("aria-hidden", "true") else b.setAttribute("role", "status");
             _ = z.box.appendChild(b);
@@ -181,7 +181,7 @@ pub const Ziggy = struct {
                 el.setAttribute("role", "img");
                 el.setAttribute("aria-label", "Ziggy the Ziguana");
             }
-            el.setInnerHTML(svg);
+            el.setInnerHtml(svg);
             const svg_el = el.firstElementChild() orelse el;
             svg_el.setAttribute("width", "100%");
             svg_el.setAttribute("height", "100%");
@@ -333,7 +333,7 @@ pub const Ziggy = struct {
         const doc = web.document();
         defer doc.deinit();
         for (0..18) |_| {
-            const c = doc.createElement("span", null).as(web.HTMLElement);
+            const c = doc.createElement("span", null).as(web.HtmlElement);
             defer c.deinit();
             c.setClassName("studio-confetti");
             // Upward, from about Ziggy's middle: it stands upright in both places.
@@ -404,7 +404,7 @@ pub const Ziggy = struct {
             sz, sz * aspect, sz * foot_x, sz * aspect * foot_y, x - sz * foot_x, y - sz * aspect * foot_y, pt.a, z.facing,
         }) catch return;
         for (z.layers) |slot| if (slot) |l| {
-            const style = l.el.as(web.HTMLElement).style();
+            const style = l.el.as(web.HtmlElement).style();
             defer style.deinit();
             style.setCssText(css);
         };
@@ -448,7 +448,7 @@ fn removeTarget(args: []const js.Value) void {
 }
 
 /// The camera frame's corner radius in px (a percentage is of `w`).
-pub fn frameRadius(box: web.HTMLElement, w: f64) f64 {
+pub fn frameRadius(box: web.HtmlElement, w: f64) f64 {
     const frame = box.querySelector(".studio-camera-frame") orelse return 0;
     defer frame.deinit();
     const cs = web.window().getComputedStyle(frame, null);
@@ -468,10 +468,10 @@ pub const Depth = enum { behind, over };
 // One image per pose: the svg's CSS animations run in an image, and the canvas draws
 // its current frame. Kept in the page (off screen), so the animations keep running.
 // `front`: only the near legs, as the page draws over the top edge (studio.css).
-var pose_images: [2]std.EnumArray(Pose, ?web.HTMLImageElement) = .{ .initFill(null), .initFill(null) };
+var pose_images: [2]std.EnumArray(Pose, ?web.HtmlImageElement) = .{ .initFill(null), .initFill(null) };
 const front_style = "<style>.ziggy-rig > :not(.ziggy-leg-near):not(.ziggy-leg-rear) { visibility: hidden; }</style></svg>";
 
-fn poseImage(pose: Pose, front: bool) ?web.HTMLImageElement {
+fn poseImage(pose: Pose, front: bool) ?web.HtmlImageElement {
     const images = &pose_images[@intFromBool(front)];
     if (images.get(pose)) |img| return if (img.complete() and img.naturalWidth() > 0) img else null;
     const svg = svg_text orelse return null;
@@ -495,7 +495,7 @@ fn poseImage(pose: Pose, front: bool) ?web.HTMLImageElement {
 
     const doc = web.document();
     defer doc.deinit();
-    const img = doc.createElement("img", null).as(web.HTMLImageElement);
+    const img = doc.createElement("img", null).as(web.HtmlImageElement);
     img.setAttribute("aria-hidden", "true");
     img.setAttribute("alt", "");
     img.setAttribute("style", "position:fixed;left:-10000px;top:0;width:64px;height:54px;pointer-events:none");
@@ -513,7 +513,7 @@ fn poseImage(pose: Pose, front: bool) ?web.HTMLImageElement {
 /// facing and mood, scaled to the frame, layered as on the page: on top, Ziggy goes
 /// `behind` the camera with its near legs `over` the edge; on the floor, `over` it,
 /// inside. The bubble goes `over`.
-pub fn drawOnCamera(ctx: web.CanvasRenderingContext2D, frame: Frame, depth: Depth) void {
+pub fn drawOnCamera(ctx: web.CanvasRenderingContext2d, frame: Frame, depth: Depth) void {
     const slot = slots.getPtr(.camera);
     if (!slot.on) return;
     const z = &slot.z;
@@ -616,7 +616,7 @@ fn lerp(a: f64, b: f64, t: f64) f64 {
 }
 
 // The page's bubble (studio.css), drawn: centered on Ziggy within the frame.
-fn drawBubble(ctx: web.CanvasRenderingContext2D, frame: Frame, text: []const u8, x: f64, y: f64, below: bool, k: f64) void {
+fn drawBubble(ctx: web.CanvasRenderingContext2d, frame: Frame, text: []const u8, x: f64, y: f64, below: bool, k: f64) void {
     var buf: [64]u8 = undefined;
     ctx.save();
     ctx.setFont(std.mem.print(&buf, "600 {d:.1}px system-ui, sans-serif", .{11 * k}) catch "600 11px sans-serif");
@@ -642,7 +642,7 @@ const Slot = struct { z: Ziggy = undefined, on: bool = false };
 var slots: std.EnumArray(Which, Slot) = .initFill(.{});
 
 /// Shows Ziggy on `box` (the handle is kept), or moves it to another `place`.
-pub fn show(which: Which, box: web.HTMLElement, place: Place) void {
+pub fn show(which: Which, box: web.HtmlElement, place: Place) void {
     const slot = slots.getPtr(which);
     if (slot.on) {
         // A box taken out of the page was replaced: start again on the new one.

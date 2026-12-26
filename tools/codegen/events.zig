@@ -1,5 +1,6 @@
 const std = @import("std");
 const astgen = @import("astgen.zig");
+const names = @import("names.zig");
 
 // WebIDL primitive -> Zig type mapping.
 // Returns null to signal "skip this field" for unsupported types.
@@ -121,10 +122,10 @@ const Interface = struct {
 
 const out_path = "src/runtime/core/event.zig";
 
-// `KeyboardEvent` -> `Keyboard`; the bare `Event` is `Base`.
-fn structName(iface: []const u8) []const u8 {
+// `KeyboardEvent` -> `Keyboard`, `XRSessionEvent` -> `XrSession`; the bare `Event` is `Base`.
+fn structName(a: std.mem.Allocator, iface: []const u8) ![]const u8 {
     if (eql(iface, "Event")) return "Base";
-    return iface[0 .. iface.len - "Event".len];
+    return names.title(a, iface[0 .. iface.len - "Event".len]);
 }
 
 // An event name as a Zig identifier, `@"..."`-quoted when it has to be.
@@ -333,7 +334,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     for (iface_names.items) |iface_name| {
         const iface = interfaces.get(iface_name).?;
         if (iface.fields.items.len == 0) continue;
-        const container = try file.addStruct(structName(iface.name));
+        const container = try file.addStruct(try structName(a, iface.name));
         for (iface.fields.items) |field| {
             // The type is the event's `Kind`, sent beside the data.
             if (eql(field.name, "type")) continue;
@@ -364,7 +365,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
         const iface_name = entry.value_ptr.*;
         if (!interfaces.contains(iface_name)) continue;
         if (interfaces.get(iface_name).?.fields.items.len == 0) continue;
-        try pairs.append(a, .{ .ev = ev_name, .iface = structName(iface_name) });
+        try pairs.append(a, .{ .ev = ev_name, .iface = try structName(a, iface_name) });
     }
     std.mem.sort(Pair, pairs.items, {}, struct {
         fn lt(_: void, l: Pair, r: Pair) bool {

@@ -62,7 +62,7 @@ pub fn applyUrlConfig(allocator: std.mem.Allocator) bool {
     defer location.deinit();
     const search = location.search(allocator) catch return false;
     defer allocator.free(search);
-    const params = web.URLSearchParams.new(search);
+    const params = web.UrlSearchParams.new(search);
     defer params.deinit();
 
     if (params.get(allocator, "host") catch null) |host| {

@@ -1411,7 +1411,7 @@ fn syncBarZiggy() void {
     const doc = web.document();
     defer doc.deinit();
     const el = doc.getElementById("pg-bar-ziggy") orelse return studio.ziggy.hide(.bar);
-    studio.ziggy.show(.bar, el.as(web.HTMLElement), .bar);
+    studio.ziggy.show(.bar, el.as(web.HtmlElement), .bar);
 }
 
 // Runs after each render: the host div comes and goes with the panel and settings.
@@ -1457,7 +1457,7 @@ fn onCameraResize(e: *zx.client.Event) void {
     model.settings.camera_width = @intFromFloat(width);
     const cam = doc.getElementById("pg-camera") orelse return;
     defer cam.deinit();
-    const style = cam.as(web.HTMLElement).style();
+    const style = cam.as(web.HtmlElement).style();
     defer style.deinit();
     var buf: [32]u8 = undefined;
     style.setProperty("width", std.mem.print(&buf, "{d}px", .{model.settings.camera_width}) catch return, null);
@@ -1481,7 +1481,7 @@ fn onCameraPaneResize(e: *zx.client.Event) void {
     model.settings.camera_pane_width = @intFromFloat(width);
     const cam = doc.getElementById("pg-camera") orelse return;
     defer cam.deinit();
-    const style = cam.as(web.HTMLElement).style();
+    const style = cam.as(web.HtmlElement).style();
     defer style.deinit();
     var buf: [32]u8 = undefined;
     style.setProperty("width", std.mem.print(&buf, "{d}px", .{model.settings.camera_pane_width}) catch return, null);
@@ -2986,7 +2986,7 @@ fn urlBarPath() []const u8 {
     defer doc.deinit();
     const el = doc.getElementById("pg-url") orelse return currentPath();
     defer el.deinit();
-    const raw = el.as(web.HTMLInputElement).value(gpa) catch return currentPath();
+    const raw = el.as(web.HtmlInputElement).value(gpa) catch return currentPath();
     return normalizePath(raw);
 }
 
@@ -3074,7 +3074,7 @@ fn onSplitMove(e: *zx.client.Event) void {
 fn setFlex(doc: web.Document, id: []const u8, value: []const u8) void {
     const el = doc.getElementById(id) orelse return;
     defer el.deinit();
-    const style = el.as(web.HTMLElement).style();
+    const style = el.as(web.HtmlElement).style();
     defer style.deinit();
     style.setProperty("flex", value, null);
 }
@@ -3113,7 +3113,7 @@ fn onPanelResize(e: *zx.client.Event) void {
     model.panel_height = @intFromFloat(height);
     const panel = doc.getElementById("pg-terminal") orelse return;
     defer panel.deinit();
-    const style = panel.as(web.HTMLElement).style();
+    const style = panel.as(web.HtmlElement).style();
     defer style.deinit();
     var buf: [32]u8 = undefined;
     style.setProperty("height", std.mem.print(&buf, "{d}px", .{model.panel_height}) catch return, null);
