@@ -15,6 +15,7 @@ const Page = zx.Page;
 const Static = zx.Static;
 
 pub const Socket = @import("Socket.zig");
+pub const Schema = @import("schema.zig").Schema;
 
 request: Request,
 response: Response,
