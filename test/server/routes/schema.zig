@@ -21,7 +21,7 @@ pub fn GET(route: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .query = Us
 }
 
 pub fn POST(route: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .body = NewUser }, .response = Responses })) !void {
-    const new_user = schema.request.body() catch |err| {
+    const new_user = schema.request.body(.{ .json = .{} }) catch |err| {
         route.response.setStatus(.bad_request);
         return route.response.text(@errorName(err));
     };
@@ -30,6 +30,10 @@ pub fn POST(route: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .body = Ne
     }
     route.response.headers.set("x-route", "plain");
     try schema.response.json(User{ .id = new_user.age, .name = new_user.name });
+}
+
+pub fn PUT(_: zx.Route, schema: zx.Route.Schema(.{ .request = .{ .body = NewUser }, .response = NewUser })) !void {
+    try schema.response.json(try schema.request.body(.{ .json = .{ .ignore_unknown_fields = true } }));
 }
 
 pub fn PATCH(_: zx.Route, schema: zx.Route.Schema(.{ .response = []const User })) !void {

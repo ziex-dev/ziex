@@ -15,6 +15,11 @@ pub const Options = struct {
     response: ?type = null,
 };
 
+/// How `schema.request.body` parses the body.
+pub const Format = union(enum) {
+    json: std.json.ParseOptions,
+};
+
 /// Types a route's request and response; goes in any slot after `route`, or replaces it:
 ///
 /// ```zig
@@ -22,7 +27,7 @@ pub const Options = struct {
 ///     .request = .{ .body = NewUser },
 ///     .response = union(enum) { created: User, not_found: Error },
 /// })) !void {
-///     const new_user = try schema.request.body();
+///     const new_user = try schema.request.body(.{ .json = .{} });
 ///     try schema.response.json(User{ .name = new_user.name }); // 201
 /// }
 /// ```
@@ -55,10 +60,15 @@ pub fn Schema(comptime schema_options: Options) type {
             const Body = options.request.body orelse void;
             const Query = options.request.query orelse void;
 
-            /// Fields not in the type are an error, as in `std.json`.
-            pub fn body(self: TypedRequest) std.json.ParseError(std.json.Scanner)!Body {
+            /// Fails with `UnsupportedMediaType` when the `Content-Type` isn't the given format.
+            pub fn body(self: TypedRequest, format: Format) (std.json.ParseError(std.json.Scanner) || error{UnsupportedMediaType})!Body {
                 if (options.request.body == null) @compileError("the schema declares no `.request.body`");
-                return std.json.parseFromSliceLeaky(Body, self.inner.arena, self.inner.text() orelse "", .{});
+                switch (format) {
+                    .json => |parse_options| {
+                        if (!isJson(self.inner.headers.get("content-type") orelse "")) return error.UnsupportedMediaType;
+                        return std.json.parseFromSliceLeaky(Body, self.inner.arena, self.inner.text() orelse "", parse_options);
+                    },
+                }
             }
 
             /// A missing parameter takes the field's default, else null when optional.
@@ -106,6 +116,14 @@ pub fn Schema(comptime schema_options: Options) type {
 
 pub fn isSchema(comptime T: type) bool {
     return @typeInfo(T) == .@"struct" and @hasDecl(T, "options") and @TypeOf(T.options) == Options;
+}
+
+// `application/json` or `application/*+json`, with or without parameters.
+fn isJson(content_type: []const u8) bool {
+    const end = std.mem.findScalar(u8, content_type, ';') orelse content_type.len;
+    const media_type = std.mem.trim(u8, content_type[0..end], " \t");
+    if (std.ascii.eqlIgnoreCase(media_type, "application/json")) return true;
+    return std.ascii.startsWithIgnoreCase(media_type, "application/") and std.ascii.endsWithIgnoreCase(media_type, "+json");
 }
 
 fn isResponses(comptime R: type) bool {

@@ -12,12 +12,14 @@ const expect = std.testing.expect;
 const expectEqual = std.testing.expectEqual;
 const expectEqualStrings = std.testing.expectEqualStrings;
 
+const json_type = [_]zx.testing.Header{.{ .name = "Content-Type", .value = "application/json" }};
+
 const backends = @import("backends.zig").all;
 
 test "schema > body is typed and the value's type picks the status" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .payload = "{\"name\":\"ada\"}" });
+            const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .headers = &json_type, .payload = "{\"name\":\"ada\"}" });
             try expectEqual(201, res.status);
             try expectEqualStrings("{\"id\":18,\"name\":\"ada\"}", res.body);
             try expect(std.mem.find(u8, res.header("content-type").?, "application/json") != null);
@@ -29,7 +31,7 @@ test "schema > body is typed and the value's type picks the status" {
 test "schema > a named response picks between statuses sharing a type" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {
-            var res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .payload = "{\"name\":\"taken\"}" });
+            var res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .headers = &json_type, .payload = "{\"name\":\"taken\"}" });
             try expectEqual(409, res.status);
             try expectEqualStrings("{\"message\":\"name taken\"}", res.body);
 
@@ -70,10 +72,43 @@ test "schema > body passes the parse error to the handler" {
                 .{ "{\"name\":\"ada\",\"extra\":1}", "UnknownField" },
                 .{ "{\"name\":\"ada\",\"age\":300}", "Overflow" },
             }) |case| {
-                const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .payload = case[0] });
+                const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .headers = &json_type, .payload = case[0] });
                 try expectEqual(400, res.status);
                 try expectEqualStrings(case[1], res.body);
             }
+        }
+    }.run);
+}
+
+test "schema > body takes the JSON parse options" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const res = try h.fetch(arena, .{ .method = .PUT, .path = "/schema", .headers = &json_type, .payload = "{\"name\":\"ada\",\"extra\":1}" });
+            try expectEqual(200, res.status);
+            try expectEqualStrings("{\"name\":\"ada\",\"age\":18}", res.body);
+        }
+    }.run);
+}
+
+test "schema > body needs a JSON content type" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const payload = "{\"name\":\"ada\"}";
+            for ([_]struct { []const u8, u16 }{
+                .{ "application/json; charset=utf-8", 201 },
+                .{ "Application/JSON", 201 },
+                .{ "application/merge-patch+json", 201 },
+                .{ "text/plain", 400 },
+                .{ "application/jsonp", 400 },
+            }) |case| {
+                const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .headers = &.{.{ .name = "Content-Type", .value = case[0] }}, .payload = payload });
+                try expectEqual(case[1], res.status);
+                if (case[1] == 400) try expectEqualStrings("UnsupportedMediaType", res.body);
+            }
+
+            const res = try h.fetch(arena, .{ .method = .POST, .path = "/schema", .payload = payload });
+            try expectEqual(400, res.status);
+            try expectEqualStrings("UnsupportedMediaType", res.body);
         }
     }.run);
 }
