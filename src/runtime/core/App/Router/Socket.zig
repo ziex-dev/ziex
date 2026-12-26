@@ -15,16 +15,17 @@
 const Socket = @This();
 
 const std = @import("std");
-const websocket = @import("../../websocket.zig");
+const zx = @import("../../../../root.zig");
+
+const Allocator = std.mem.Allocator;
+const websocket = zx.websocket;
 
 pub const Message = websocket.Message;
-pub const Options = websocket.Socket.Options;
+pub const Options = websocket.Conn.Options;
 
-conn: websocket.Socket,
-// Lives as long as the app.
-allocator: std.mem.Allocator,
-// Freed when the handler returns.
-arena: std.mem.Allocator,
+conn: websocket.Conn,
+allocator: Allocator,
+arena: Allocator,
 io: std.Io,
 
 pub fn send(socket: Socket, message: Message) !void {

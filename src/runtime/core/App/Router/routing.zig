@@ -1,98 +1,23 @@
 const std = @import("std");
 const zx = @import("../../../../root.zig");
 
-const Request = @import("../../http/Request.zig");
-const Response = @import("../../http/Response.zig");
-const Client = @import("../../http/Client.zig");
-const Telemetry = @import("../../Telemetry.zig");
 const bake = @import("../../bake.zig");
-const websocket = @import("../../websocket.zig");
-const route_options = @import("options.zig");
+
+const Request = zx.http.Request;
+const Telemetry = zx.Telemetry;
+const Page = zx.Page;
+const Layout = zx.Layout;
 
 // The request's trace, or a new one on `zx.telemetry` outside a server request.
-fn traceOf(request: Request, io: std.Io) Telemetry.Trace {
+pub fn traceOf(request: Request, io: std.Io) Telemetry.Trace {
     return request.trace orelse zx.telemetry.trace(io);
 }
 
-/// String key/values shared by a request's layouts and page, as `ctx.data`.
-const RequestStore = struct {
-    const Backing = struct {
-        arena: std.mem.Allocator,
-        map: std.StringHashMapUnmanaged([]const u8) = .empty,
-    };
-
-    store: ?*Backing = null,
-
-    pub fn init(arena: std.mem.Allocator) RequestStore {
-        const store = arena.create(Backing) catch return .{};
-        store.* = .{ .arena = arena };
-        return .{ .store = store };
+// `cast` copies by `To`'s fields, so one only on `Page` would be dropped silently.
+comptime {
+    for (@typeInfo(Page).@"struct".field_names) |name| {
+        if (!@hasField(Layout, name)) @compileError("zx.Layout is missing zx.Page's field: " ++ name);
     }
-
-    pub fn set(self: RequestStore, key: []const u8, value: []const u8) void {
-        const store = self.store orelse return;
-        const gop = store.map.getOrPut(store.arena, key) catch return;
-        if (!gop.found_existing) {
-            gop.key_ptr.* = store.arena.dupe(u8, key) catch {
-                _ = store.map.remove(key);
-                return;
-            };
-        }
-        gop.value_ptr.* = store.arena.dupe(u8, value) catch return;
-    }
-
-    pub fn get(self: RequestStore, key: []const u8) ?[]const u8 {
-        const store = self.store orelse return null;
-        return store.map.get(key);
-    }
-};
-
-pub const Page = Base(.page);
-pub const Layout = Base(.layout);
-
-const Kind = enum { page, layout };
-
-// One shape for both; distinct types so each carries its own `Options`.
-fn Base(comptime kind: Kind) type {
-    return struct {
-        const Self = @This();
-
-        pub const Options = switch (kind) {
-            .page => route_options.Page,
-            .layout => route_options.Layout,
-        };
-        pub const Store = RequestStore;
-
-        /// The incoming request, use this to access request body, headers, query, etc.
-        request: Request,
-        /// The outgoing response, use this to populate response body, status, headers, etc.
-        response: Response,
-        /// Global allocator passed from the app, only cleared when the app is deinitialized.
-        allocator: std.mem.Allocator,
-        /// Arena allocator cleared automatically after the request is processed.
-        arena: std.mem.Allocator,
-        /// The app's Io: `Config.io`, else `zx.io.of(init)`.
-        io: std.Io,
-        // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
-        trace: Telemetry.Trace = .none,
-        /// Request-scoped page metadata shared with layouts (title, description, etc.).
-        data: RequestStore = .{},
-
-        pub fn init(request: Request, response: Response, allocator: std.mem.Allocator, io: std.Io) Self {
-            return .{
-                .request = request,
-                .response = response,
-                .allocator = allocator,
-                .arena = request.arena,
-                .io = io,
-                .trace = traceOf(request, io),
-                .data = RequestStore.init(request.arena),
-            };
-        }
-
-        pub const fetch = Fetch(Self).fetch;
-        pub const fetchThen = Fetch(Self).fetchThen;
-    };
 }
 
 /// The same request as another route kind, e.g. a page's handed to its layouts.
@@ -151,71 +76,4 @@ pub fn callPage(comptime func: anytype, ctx: Page) anyerror!zx.Component {
 pub fn callLayout(comptime func: anytype, ctx: Layout, children: zx.Component) zx.Component {
     if (@typeInfo(@TypeOf(func)).@"fn".param_types.len == 1) return zx.x.fillSlot(ctx.arena, comptime zx.x.slotted(func), children);
     return func(ctx, children);
-}
-
-pub const Route = struct {
-    const Self = @This();
-
-    pub const Options = route_options.Route;
-    pub const Socket = @import("Socket.zig");
-
-    request: Request,
-    response: Response,
-    socket: websocket.Socket,
-    allocator: std.mem.Allocator,
-    arena: std.mem.Allocator,
-    io: std.Io,
-    // Where spans for this request go: `ctx.trace.start(...)`, `zx.db.traced(ctx.trace)`.
-    trace: Telemetry.Trace = .none,
-
-    pub fn init(request: Request, response: Response, allocator: std.mem.Allocator, io: std.Io) Self {
-        return .{
-            .request = request,
-            .response = response,
-            .socket = .{},
-            .allocator = allocator,
-            .arena = request.arena,
-            .io = io,
-            .trace = traceOf(request, io),
-        };
-    }
-
-    pub fn initWithSocket(request: Request, response: Response, socket: websocket.Socket, allocator: std.mem.Allocator, io: std.Io) Self {
-        return .{
-            .request = request,
-            .response = response,
-            .socket = socket,
-            .allocator = allocator,
-            .arena = request.arena,
-            .io = io,
-            .trace = traceOf(request, io),
-        };
-    }
-
-    pub const fetch = Fetch(Self).fetch;
-    pub const fetchThen = Fetch(Self).fetchThen;
-};
-
-/// `fetch` / `fetchThen` for any context with an `io` field and an `arena` (or `allocator`)
-/// that outlives the call.
-pub fn Fetch(comptime Ctx: type) type {
-    return struct {
-        fn client(self: *const Ctx) Client {
-            const allocator = if (@hasField(Ctx, "arena")) self.arena else self.allocator;
-            return .{ .io = self.io, .allocator = allocator };
-        }
-
-        /// In the browser this suspends the calling handler (JSPI) until the response arrives.
-        pub fn fetch(self: *const Ctx, options: Client.FetchOptions) Client.Error!Client.Result {
-            var c = client(self);
-            defer c.deinit();
-            return c.fetch(options);
-        }
-
-        pub fn fetchThen(self: *const Ctx, options: Client.FetchOptions, context: anytype, comptime callback: fn (@TypeOf(context), Client.Error!Client.Result) void) void {
-            var c = client(self);
-            defer c.deinit();
-            c.fetchThen(options, context, callback);
-        }
-    };
 }

@@ -112,7 +112,8 @@ pub fn resolveCustomHandler(
         .PUT => handlers.put orelse handlers.handler,
         .DELETE => handlers.delete orelse handlers.handler,
         .PATCH => handlers.patch orelse handlers.handler,
-        .HEAD => handlers.head orelse handlers.handler,
+        // Without its own handler, HEAD runs GET's; the backend sends no body.
+        .HEAD => handlers.head orelse handlers.handler orelse handlers.get,
         .OPTIONS => handlers.options orelse handlers.handler,
         else => blk: {
             if (handlers.custom_methods) |custom_methods| {
@@ -278,7 +279,8 @@ pub fn resolveRouteHandler(handlers: ServerApp.RouteHandlers, method: zx.server.
         .PUT => handlers.put orelse handlers.handler,
         .DELETE => handlers.delete orelse handlers.handler,
         .PATCH => handlers.patch orelse handlers.handler,
-        .HEAD => handlers.head orelse handlers.handler,
+        // Without its own handler, HEAD runs GET's; the backend sends no body.
+        .HEAD => handlers.head orelse handlers.handler orelse handlers.get,
         .OPTIONS => handlers.options orelse handlers.handler,
         else => handlers.handler,
     };
@@ -476,7 +478,7 @@ pub const HandleOptions = struct {
     app_ctx: ?*anyopaque = null,
     /// When the route has a socket handler, the caller supplies a Socket bound
     /// to the same backend so `handle` can dispatch the upgrade.
-    socket: zx.websocket.Socket = .{},
+    socket: zx.websocket.Conn = .{},
 };
 
 pub const Outcome = union(enum) {

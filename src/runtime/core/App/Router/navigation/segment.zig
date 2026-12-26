@@ -11,13 +11,13 @@ const zx = @import("../../../../../root.zig");
 const tree = @import("../../../tree.zig");
 const handlers = @import("../../../../server/handlers.zig");
 const PageCache = @import("../../../../server/PageCache.zig");
-const Router = @import("../../Router.zig");
 const navigation = @import("../navigation.zig");
 
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
-const Request = zx.server.Request;
-const Response = zx.server.Response;
+const Request = zx.http.Request;
+const Response = zx.http.Response;
+const Router = zx.Router;
 const raw = navigation.raw;
 
 pub fn markHead(arena: Allocator, io: std.Io, page: *Component) void {

@@ -1,9 +1,9 @@
 const std = @import("std");
 const zx = @import("../../../../root.zig");
-const Build = @import("../../../../Build.zig");
 const tree = @import("../../tree.zig");
 
 const Allocator = std.mem.Allocator;
+const Build = zx.Build;
 const Component = zx.Component;
 
 const manifest: Build.Manifest.App = @import("manifest");

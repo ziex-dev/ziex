@@ -10,7 +10,7 @@
 ///     try socket.send(message);
 /// }
 /// ```
-const Socket = @This();
+const Conn = @This();
 
 const std = @import("std");
 const Transport = @import("../http/Transport.zig");
@@ -27,12 +27,12 @@ pub const Options = struct {
 
 /// Completes the upgrade. `data` is copied and handed to the `Socket*`
 /// handlers as their last parameter.
-pub fn upgrade(socket: Socket, data: anytype) !void {
-    if (!socket.attached) return;
+pub fn upgrade(conn: Conn, data: anytype) !void {
+    if (!conn.attached) return;
     if (@TypeOf(data) == void) {
-        try socket.transport.wsUpgrade(null);
+        try conn.transport.wsUpgrade(null);
     } else {
-        try socket.transport.wsUpgrade(std.mem.asBytes(&data));
+        try conn.transport.wsUpgrade(std.mem.asBytes(&data));
     }
 }
 
@@ -41,23 +41,23 @@ pub fn upgrade(socket: Socket, data: anytype) !void {
 /// ```zig
 /// try socket.send(.{ .text = "Hello!" });
 /// ```
-pub fn send(socket: Socket, message: Message) !void {
-    if (!socket.attached) return;
-    try socket.transport.wsSend(message);
+pub fn send(conn: Conn, message: Message) !void {
+    if (!conn.attached) return;
+    try conn.transport.wsSend(message);
 }
 
-pub fn read(socket: Socket) ?Message {
-    if (!socket.attached) return null;
-    return socket.transport.wsRead();
+pub fn read(conn: Conn) ?Message {
+    if (!conn.attached) return null;
+    return conn.transport.wsRead();
 }
 
-pub fn close(socket: Socket) void {
-    if (!socket.attached) return;
-    socket.transport.wsClose(1000);
+pub fn close(conn: Conn) void {
+    if (!conn.attached) return;
+    conn.transport.wsClose(1000);
 }
 
-pub fn isUpgraded(socket: Socket) bool {
-    return socket.attached;
+pub fn isUpgraded(conn: Conn) bool {
+    return conn.attached;
 }
 
 /// Subscribes to `topic`; many sockets can share one.
@@ -65,14 +65,14 @@ pub fn isUpgraded(socket: Socket) bool {
 /// ```zig
 /// socket.subscribe("chat-room");
 /// ```
-pub fn subscribe(socket: Socket, topic: []const u8) void {
-    if (!socket.attached) return;
-    socket.transport.wsSubscribe(topic);
+pub fn subscribe(conn: Conn, topic: []const u8) void {
+    if (!conn.attached) return;
+    conn.transport.wsSubscribe(topic);
 }
 
-pub fn unsubscribe(socket: Socket, topic: []const u8) void {
-    if (!socket.attached) return;
-    socket.transport.wsUnsubscribe(topic);
+pub fn unsubscribe(conn: Conn, topic: []const u8) void {
+    if (!conn.attached) return;
+    conn.transport.wsUnsubscribe(topic);
 }
 
 /// Sends `message` to every subscriber of `topic` except this socket (see
@@ -81,20 +81,20 @@ pub fn unsubscribe(socket: Socket, topic: []const u8) void {
 /// ```zig
 /// const sent = socket.publish("chat-room", "Hello everyone!");
 /// ```
-pub fn publish(socket: Socket, topic: []const u8, message: []const u8) usize {
-    if (!socket.attached) return 0;
-    return socket.transport.wsPublish(topic, message);
+pub fn publish(conn: Conn, topic: []const u8, message: []const u8) usize {
+    if (!conn.attached) return 0;
+    return conn.transport.wsPublish(topic, message);
 }
 
-pub fn isSubscribed(socket: Socket, topic: []const u8) bool {
-    if (!socket.attached) return false;
-    return socket.transport.wsIsSubscribed(topic);
+pub fn isSubscribed(conn: Conn, topic: []const u8) bool {
+    if (!conn.attached) return false;
+    return conn.transport.wsIsSubscribed(topic);
 }
 
 /// ```zig
 /// socket.configure(.{ .publish_to_self = true });
 /// ```
-pub fn configure(socket: Socket, options: Options) void {
-    if (!socket.attached) return;
-    socket.transport.wsSetPublishToSelf(options.publish_to_self);
+pub fn configure(conn: Conn, options: Options) void {
+    if (!conn.attached) return;
+    conn.transport.wsSetPublishToSelf(options.publish_to_self);
 }

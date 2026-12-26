@@ -83,7 +83,7 @@ fn html(page: zx.Page, component: zx.Component) []const u8 {
 }
 
 fn layoutHtml(page: zx.Page) []const u8 {
-    const layout_ctx = zx.Layout.init(page.request, page.response, page.allocator, page.io);
+    const layout_ctx = zx.Router.cast(zx.Layout, page);
     return html(page, examples.Layout(layout_ctx, zx.Component{ .text = "Hello, World!" }));
 }
 

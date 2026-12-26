@@ -3,7 +3,7 @@ const testing = std.testing;
 const io = testing.io;
 
 const page =
-    \\pub fn Page(ctx: zx.PageContext) zx.Component {
+    \\pub fn Page(ctx: zx.Page) zx.Component {
     \\    return (<main @allocator={ctx.arena}><Card /></main>);
     \\}
     \\const Card = @import("../card.zx").Card;
@@ -25,7 +25,7 @@ const App = struct {
         errdefer app.deinit();
         try app.write("app/pages/page.zx", page);
         try app.write("app/pages/note.txt", "note");
-        try app.write("app/pages/blog/[id]/page.zx", "pub fn Page(ctx: zx.PageContext) zx.Component {\n    return (<p @allocator={ctx.arena}>post</p>);\n}\nconst zx = @import(\"zx\");\n");
+        try app.write("app/pages/blog/[id]/page.zx", "pub fn Page(ctx: zx.Page) zx.Component {\n    return (<p @allocator={ctx.arena}>post</p>);\n}\nconst zx = @import(\"zx\");\n");
         try app.write("app/card.zx", card);
         try app.write("app/util.zig", "pub const greeting = \"hi\";\n");
         try app.write("app/unused.zx", card);
@@ -105,7 +105,7 @@ test "the browser's app file leaves out pages without client components" {
     try app.expectContains("out/__$app.client.zig", "pub const modules = .{};");
 
     try app.write("app/pages/blog/[id]/page.zx",
-        \\pub fn Page(ctx: zx.PageContext) zx.Component {
+        \\pub fn Page(ctx: zx.Page) zx.Component {
         \\    return (<Counter @allocator={ctx.arena} @client />);
         \\}
         \\pub const Counter = @import("../../../card.zx").Card;
@@ -122,7 +122,7 @@ test "an app may have its own app.zig" {
     defer app.deinit();
     try app.write("app/app.zig", "pub const title = \"Mine\";\n");
     try app.write("app/pages/page.zx",
-        \\pub fn Page(ctx: zx.PageContext) zx.Component {
+        \\pub fn Page(ctx: zx.Page) zx.Component {
         \\    return (<h1 @allocator={ctx.arena}>{app.title}</h1>);
         \\}
         \\const app = @import("../app.zig");

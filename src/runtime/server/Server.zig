@@ -230,7 +230,7 @@ pub const App = struct {
     /// Socket message handler function type for WebSocket connections
     /// Called for each message received from the client
     pub const SocketHandler = *const fn (
-        socket: zx.websocket.Socket,
+        socket: zx.websocket.Conn,
         message: zx.websocket.Message,
         upgrade_data: ?[]const u8,
         allocator: std.mem.Allocator,
@@ -241,7 +241,7 @@ pub const App = struct {
     /// Socket open handler function type (optional)
     /// Called once when the WebSocket connection is established
     pub const SocketOpenHandler = *const fn (
-        socket: zx.websocket.Socket,
+        socket: zx.websocket.Conn,
         upgrade_data: ?[]const u8,
         allocator: std.mem.Allocator,
         arena: std.mem.Allocator,
@@ -251,7 +251,7 @@ pub const App = struct {
     /// Socket close handler function type (optional)
     /// Called once when the WebSocket connection is closed
     pub const SocketCloseHandler = *const fn (
-        socket: zx.websocket.Socket,
+        socket: zx.websocket.Conn,
         upgrade_data: ?[]const u8,
         allocator: std.mem.Allocator,
         io: std.Io,
@@ -376,7 +376,7 @@ pub const App = struct {
 
     fn wrapSocket(comptime func: anytype) SocketHandler {
         return struct {
-            fn wrapper(conn: zx.websocket.Socket, message: zx.websocket.Message, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) void {
+            fn wrapper(conn: zx.websocket.Conn, message: zx.websocket.Message, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) void {
                 callSocket(func, conn, .{message}, upgrade_data, allocator, io) catch |err|
                     std.log.err("Socket handler error: {t}", .{err});
             }
@@ -385,7 +385,7 @@ pub const App = struct {
 
     fn wrapSocketOpen(comptime func: anytype) SocketOpenHandler {
         return struct {
-            fn wrapper(conn: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) void {
+            fn wrapper(conn: zx.websocket.Conn, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, _: std.mem.Allocator, io: std.Io) void {
                 callSocket(func, conn, .{}, upgrade_data, allocator, io) catch |err| {
                     std.log.err("SocketOpen handler error: {t}", .{err});
                     // Internal error: the socket may be half set up.
@@ -397,7 +397,7 @@ pub const App = struct {
 
     fn wrapSocketClose(comptime func: anytype) SocketCloseHandler {
         return struct {
-            fn wrapper(conn: zx.websocket.Socket, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, io: std.Io) void {
+            fn wrapper(conn: zx.websocket.Conn, upgrade_data: ?[]const u8, allocator: std.mem.Allocator, io: std.Io) void {
                 callSocket(func, conn, .{}, upgrade_data, allocator, io) catch |err|
                     std.log.err("SocketClose handler error: {t}", .{err});
             }
@@ -407,7 +407,7 @@ pub const App = struct {
     // Calls `func(socket, event..., data)`; handlers may leave out the trailing upgrade data.
     fn callSocket(
         comptime func: anytype,
-        conn: zx.websocket.Socket,
+        conn: zx.websocket.Conn,
         event: anytype,
         upgrade_data: ?[]const u8,
         allocator: std.mem.Allocator,
@@ -630,7 +630,7 @@ pub const App = struct {
         navigation: zx.Page.Options.Navigation = .native,
 
         /// Prefer `page_opts.static` over `route_opts.static` when both are set.
-        pub fn staticFn(self: *const Route) ?zx.StaticFn {
+        pub fn staticFn(self: *const Route) ?zx.Static.Fn {
             if (self.page_opts) |page_opts| {
                 if (page_opts.static) |s| return s;
             }
@@ -653,7 +653,7 @@ pub const App = struct {
         }
 
         /// Run the route's `static` fn and return ZON-ready param sets, or null if unset.
-        pub fn resolveStaticParams(self: *const Route, allocator: Allocator, io: std.Io) !?[]const []const zx.StaticParam {
+        pub fn resolveStaticParams(self: *const Route, allocator: Allocator, io: std.Io) !?[]const []const zx.Static.Param {
             const static_fn = self.staticFn() orelse return null;
             var ctx = zx.Static.init(allocator, io);
             try static_fn(&ctx);

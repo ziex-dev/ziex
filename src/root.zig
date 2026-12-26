@@ -7,8 +7,6 @@ const builtin = @import("builtin");
 
 const plfm = @import("platform.zig");
 
-const routing = @import("runtime/core/App/Router/routing.zig");
-const opts = @import("runtime/core/App/Router/options.zig");
 const reactivity = @import("runtime/client/reactivity.zig");
 const app_mod = @import("runtime/core/App.zig");
 
@@ -51,36 +49,36 @@ pub const State = state.State;
 pub const States = state.States;
 
 // --- Handler arguments --- //
-pub const Page = routing.Page;
-pub const Layout = routing.Layout;
-pub const Route = routing.Route;
+pub const Page = @import("runtime/core/App/Router/Page.zig");
+pub const Layout = @import("runtime/core/App/Router/Layout.zig");
+pub const Route = @import("runtime/core/App/Router/Route.zig");
 pub const Proxy = @import("runtime/core/App/Router/Proxy.zig");
 pub const Hooks = @import("runtime/core/Hooks.zig");
-pub const Static = opts.Static;
-pub const StaticParams = opts.StaticParams;
-pub const StaticParam = opts.StaticParam;
-pub const StaticFn = opts.StaticFn;
+pub const Static = @import("runtime/core/App/Router/Static.zig");
 
 // --- Deprecated: old names, to be removed --- //
-pub const PageOptions = Page.Options;
-pub const LayoutOptions = Layout.Options;
-pub const NotFoundOptions = Page.Options;
+pub const PageOptions = @compileError("zx.PageOptions is gone: use `zx.Page.Options`");
+pub const LayoutOptions = @compileError("zx.LayoutOptions is gone: use `zx.Layout.Options`");
+pub const NotFoundOptions = @compileError("zx.NotFoundOptions is gone: use `zx.Page.Options`");
 pub const ErrorOptions = @compileError("zx.ErrorOptions is gone: error pages take no options");
-pub const RouteOptions = Route.Options;
-pub const PageData = Page.Store;
-pub const PageContext = Page;
-pub const LayoutContext = Layout;
-pub const NotFoundContext = Page;
+pub const RouteOptions = @compileError("zx.RouteOptions is gone: use `zx.Route.Options`");
+pub const PageData = @compileError("zx.PageData is gone: use `zx.Page.Store`");
+pub const PageContext = @compileError("zx.PageContext is gone: use `zx.Page`");
+pub const LayoutContext = @compileError("zx.LayoutContext is gone: use `zx.Layout`");
+pub const NotFoundContext = @compileError("zx.NotFoundContext is gone: use `zx.Page`");
 pub const ErrorContext = @compileError("zx.ErrorContext is gone: use `pub fn Error(page: zx.Page, err: anyerror) zx.Component`");
-pub const RouteContext = Route;
-pub const ProxyContext = Proxy;
+pub const RouteContext = @compileError("zx.RouteContext is gone: use `zx.Route`");
+pub const ProxyContext = @compileError("zx.ProxyContext is gone: use `zx.Proxy`");
 pub const SocketMessage = @compileError("zx.SocketMessage is gone: use `pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message, data: T) !void`, `data` optional");
 pub const SocketOpen = @compileError("zx.SocketOpen is gone: use `pub fn SocketOpen(socket: zx.Route.Socket, data: T) !void`, `data` optional");
 pub const SocketClose = @compileError("zx.SocketClose is gone: use `pub fn SocketClose(socket: zx.Route.Socket, data: T) void`, `data` optional");
 pub const SocketContext = @compileError("zx.SocketContext is gone: use `pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message, data: T) !void`, `data` optional");
 pub const SocketOpenContext = @compileError("zx.SocketOpenContext is gone: use `pub fn SocketOpen(socket: zx.Route.Socket, data: T) !void`, `data` optional");
 pub const SocketCloseContext = @compileError("zx.SocketCloseContext is gone: use `pub fn SocketClose(socket: zx.Route.Socket, data: T) void`, `data` optional");
-pub const StaticContext = Static;
+pub const StaticParams = @compileError("zx.StaticParams is gone: use `zx.Static.Params`");
+pub const StaticParam = @compileError("zx.StaticParam is gone: use `zx.Static.Param`");
+pub const StaticFn = @compileError("zx.StaticFn is gone: use `zx.Static.Fn`");
+pub const StaticContext = @compileError("zx.StaticContext is gone: use `zx.Static`");
 pub const StateContext = @compileError("zx.StateContext is gone: bind states with `hooks.bind(f, .{state})`");
 
 pub const attr = @import("attributes.zig").builtin;
@@ -137,7 +135,7 @@ pub const mcp = @import("runtime/core/mcp.zig");
 pub const allocator = app_mod.allocator;
 pub const io = @import("runtime/core/io.zig");
 pub const platform: Platform = plfm.platform;
-pub const std_options = opts.std_options;
+pub const std_options = @import("runtime/core/std_options.zig").std_options;
 
 // --- Styling --- //
 pub const style = @import("style/root.zig");

@@ -14,10 +14,9 @@ const Proxy = @This();
 const std = @import("std");
 const zx = @import("../../../../root.zig");
 
-const Request = @import("../../http/Request.zig");
-const Response = @import("../../http/Response.zig");
-
-const Allocator = zx.Allocator;
+const Allocator = std.mem.Allocator;
+const Request = zx.http.Request;
+const Response = zx.http.Response;
 
 request: Request,
 response: Response,

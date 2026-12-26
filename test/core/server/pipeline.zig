@@ -87,6 +87,55 @@ test "pipeline: referrer comes from the Referer header" {
     }.run);
 }
 
+test "pipeline: HEAD answers like GET without a body" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            for ([_][]const u8{ "/nav/a", "/pipeline/referrer", "/pipeline/streamed" }) |path| {
+                const headers: []const zx.testing.Header = &.{.{ .name = "Referer", .value = "http://localhost/from" }};
+                const get = try h.fetch(arena, .{ .path = path, .headers = headers });
+                try expect(get.body.len > 0);
+                const head = try h.fetch(arena, .{ .method = .HEAD, .path = path, .headers = headers });
+                try expectEqual(@as(u16, 200), head.status);
+                try expectEqualStrings("", head.body);
+                try expectEqualStrings(get.header("content-type") orelse "", head.header("content-type") orelse "");
+                if (get.header("content-length")) |length| try expectEqualStrings(length, head.header("content-length").?);
+            }
+            const missing = try h.fetch(arena, .{ .method = .HEAD, .path = "/no-such-page" });
+            try expectEqual(@as(u16, 404), missing.status);
+            try expectEqualStrings("", missing.body);
+            // Only POST here: nothing for HEAD to run.
+            const post_only = try h.fetch(arena, .{ .method = .HEAD, .path = "/pipeline/post" });
+            try expectEqual(@as(u16, 404), post_only.status);
+        }
+    }.run);
+}
+
+test "pipeline: the connection serves another request after HEAD" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const keep: []const zx.testing.Header = &.{.{ .name = "Connection", .value = "keep-alive" }};
+            for ([_][]const u8{ "/nav/a", "/pipeline/streamed" }) |path| {
+                var stream = try h.connect();
+                defer stream.close(io);
+                // A body sent after these headers would be read as the next response.
+                const head = try arena.print("HEAD {s} HTTP/1.1\r\nHost: localhost\r\n\r\n", .{path});
+                var writer = stream.writer(io, &.{});
+                try writer.interface.writeAll(head);
+                try writer.interface.flush();
+                var buf: [4096]u8 = undefined;
+                var reader = stream.reader(io, &buf);
+                while (true) {
+                    const line = try reader.interface.takeDelimiterInclusive('\n');
+                    if (std.mem.eql(u8, line, "\r\n")) break;
+                }
+                const next = try h.fetch(arena, .{ .path = "/assets/routed/other.txt", .headers = keep, .stream = &stream });
+                try expectEqual(@as(u16, 200), next.status);
+                try expectEqualStrings("route", next.body);
+            }
+        }
+    }.run);
+}
+
 fn forEachBackend(comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();

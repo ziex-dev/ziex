@@ -5,7 +5,7 @@ const builtin = @import("builtin");
 const util = @import("shared/util.zig");
 const context = @import("shared/context.zig");
 const Server = @import("../runtime/server/Server.zig");
-const options_mod = @import("../runtime/core/App/Router/options.zig");
+const Static = @import("../runtime/core/App/Router/Static.zig");
 const DevServer = @import("dev/DevServer.zig");
 const tui = @import("../tui/main.zig");
 const ManifestApp = @import("../build/Manifest.zig").App;
@@ -591,7 +591,7 @@ fn fetchStaticParams(io: std.Io, allocator: std.mem.Allocator, host: []const u8,
     var parse_arena = std.heap.ArenaAllocator.init(allocator);
     defer parse_arena.deinit();
     var parse_diagnostics: std.zon.parse.Diagnostics = undefined;
-    const parsed = std.zon.parse.fromSlice([]const []const options_mod.StaticParam, .{
+    const parsed = std.zon.parse.fromSlice([]const []const Static.Param, .{
         .gpa = allocator,
         .arena = parse_arena.allocator(),
         .source = response_z,
@@ -626,7 +626,7 @@ fn fetchStaticParams(io: std.Io, allocator: std.mem.Allocator, host: []const u8,
 }
 
 /// Replace `:param` and `*` dynamic segments in a route path with actual values.
-fn expandDynamicPath(allocator: std.mem.Allocator, route_path: []const u8, params: []const options_mod.StaticParam) ![]const u8 {
+fn expandDynamicPath(allocator: std.mem.Allocator, route_path: []const u8, params: []const Static.Param) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(allocator);
 
@@ -681,7 +681,7 @@ fn killExportApp(child: *std.process.Child, io: std.Io) void {
     child.kill(io);
 }
 
-fn findStaticParamValue(params: []const options_mod.StaticParam, key: []const u8) ?[]const u8 {
+fn findStaticParamValue(params: []const Static.Param, key: []const u8) ?[]const u8 {
     for (params) |param| {
         if (std.mem.eql(u8, param.key, key)) return param.value;
     }

@@ -1,18 +1,16 @@
 const std = @import("std");
-const builtin = @import("builtin");
 const zx = @import("../../../../root.zig");
+
+const server_dispatch = @import("../../../server/dispatch.zig");
+const injections = @import("injections.zig");
+const navigation = @import("navigation.zig");
+const routing = @import("routing.zig");
 
 const Router = zx.Router;
 const Component = zx.Component;
 const Allocator = std.mem.Allocator;
-const Request = @import("../../http/Request.zig");
-const Response = @import("../../http/Response.zig");
-const server_dispatch = @import("../../../server/dispatch.zig");
-const render = @import("../../../server/render.zig");
-const injections = @import("injections.zig");
-const navigation = @import("navigation.zig");
-const routing = @import("routing.zig");
-const tree = @import("../../tree.zig");
+const Request = zx.http.Request;
+const Response = zx.http.Response;
 
 pub const ServerApp = zx.server.App;
 pub const Route = ServerApp.Route;
@@ -72,6 +70,11 @@ pub fn pageAnswers(route: *const Route, request: Request) bool {
 
 fn pageMethodAllowed(route: *const Route, method: Request.Method) bool {
     if (method == .GET) return true;
+    // Answered like GET, unless a route.zig beside the page takes it.
+    if (method == .HEAD) {
+        const handlers = route.route orelse return true;
+        if (handlers.head == null and handlers.handler == null) return true;
+    }
 
     const methods = if (route.page_opts) |opts| opts.methods else &[_]zx.Page.Options.Method{.GET};
     for (methods) |m| {
@@ -200,7 +203,7 @@ pub fn handleApi(
     io: std.Io,
     app_ctx: ?*anyopaque,
     proxy_state_ptr: ?*const anyopaque,
-    socket: zx.websocket.Socket,
+    socket: zx.websocket.Conn,
 ) ApiResult {
     const handlers = route.route orelse return .not_found;
 
@@ -208,13 +211,9 @@ pub fn handleApi(
     const route_fn = Router.resolveCustomHandler(handlers, request.method, request.method_name) orelse return .not_found;
 
     const app_ptr: ?*const anyopaque = if (app_ctx) |p| @ptrCast(p) else null;
-    if (handlers.socket != null) {
-        const routectx = zx.Route.initWithSocket(request, response, socket, allocator, io);
-        route_fn(routectx, app_ptr, proxy_state_ptr) catch |err| return .{ .handler_error = err };
-    } else {
-        const routectx = zx.Route.init(request, response, allocator, io);
-        route_fn(routectx, app_ptr, proxy_state_ptr) catch |err| return .{ .handler_error = err };
-    }
+    var routectx = zx.Route.init(request, response, allocator, io);
+    if (handlers.socket != null) routectx.socket = socket;
+    route_fn(routectx, app_ptr, proxy_state_ptr) catch |err| return .{ .handler_error = err };
 
     return .handled;
 }

@@ -78,7 +78,7 @@ pub fn socketEvent(
 
     const match = Router.matchRoute(path, .{ .match = .exact }) orelse return;
     const handlers = match.route.route orelse return;
-    const socket: zx.websocket.Socket = .{
+    const socket: zx.websocket.Conn = .{
         .transport = .{ .userdata = @ptrFromInt(id), .vtable = &HostSocket.vtable },
         .attached = true,
     };
@@ -274,6 +274,8 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
 
     var host: Host = .{};
     host.init();
+    // Over stdout nothing after this drops a HEAD response's body; the JS hosts do.
+    var discard: std.Io.Writer.Discarding = .init(&.{});
 
     var page_cache: MaybePageCache = if (feat_cache)
         try PageCache.initKv(io, allocator, zx.kv.scoped(.@"page-cache"), AppConfig.Cache{})
@@ -290,7 +292,7 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
         .response = conn.response(),
         .pathname = args.pathname,
         .matched_route = matched,
-        .out = &host.writer,
+        .out = if (Host.stdio and args.method == .HEAD) &discard.writer else &host.writer,
         .page_cache = &page_cache,
         .cache_status = .disabled,
     };
@@ -301,7 +303,7 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
     }
 
     const handlers = if (matched) |r| r.route else null;
-    const socket: zx.websocket.Socket = if (handlers != null and handlers.?.socket != null)
+    const socket: zx.websocket.Conn = if (handlers != null and handlers.?.socket != null)
         .{ .transport = ctx.http, .attached = true }
     else
         .{};
@@ -359,7 +361,7 @@ fn readStdin(allocator: std.mem.Allocator, io: std.Io) ![]u8 {
     return body.toOwnedSlice();
 }
 
-fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers, socket: zx.websocket.Socket) void {
+fn runWebSocket(ctx: *const Ctx, handlers: core_handler.ServerApp.RouteHandlers, socket: zx.websocket.Conn) void {
     ext.ws.upgrade();
     const upgrade_data = ctx.conn.upgrade_data;
     const allocator = ctx.allocator;

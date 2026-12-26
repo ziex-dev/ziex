@@ -173,14 +173,28 @@ const Exchange = struct {
     }
 
     fn write(ptr: *anyopaque, conn: *Pipeline.Conn, body: []const u8) anyerror!void {
-        const res = of(ptr).res;
+        const self = of(ptr);
+        const res = self.res;
         head(res, conn);
+        // httpz would send the body to a HEAD request too.
+        if (self.req.method == .HEAD) {
+            if (conn.http().resHeaderGet("Content-Length") == null) res.header("Content-Length", try res.arena.print("{d}", .{body.len}));
+            return;
+        }
         res.body = body;
     }
 
     fn ssr(ptr: *anyopaque, conn: *Pipeline.Conn, shell: []const u8, async_components: []Pipeline.AsyncComponent) anyerror!void {
         const self = of(ptr);
         head(self.res, conn);
+        if (self.req.method == .HEAD) {
+            self.res.chunked = true;
+            self.res.written = true;
+            errdefer self.res.conn.handover = .close;
+            try self.res.writeHeader();
+            // The blank line, which httpz leaves to the first chunk.
+            return self.res.conn.writeAll("\r\n");
+        }
         try self.res.chunk("<!DOCTYPE html>\n");
         try self.res.chunk(shell);
         if (async_components.len == 0) return;

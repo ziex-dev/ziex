@@ -1,12 +1,12 @@
 // `.speculative` and `.segment` navigation. Static exports have no server for them: `.native`.
 const std = @import("std");
 const zx = @import("../../../../root.zig");
-const App = @import("../../App.zig");
 
 pub const segment = @import("navigation/segment.zig");
 pub const speculative = @import("navigation/speculative.zig");
 
 const Allocator = std.mem.Allocator;
+const App = zx.App;
 const Component = zx.Component;
 
 pub const Mode = zx.Page.Options.Navigation;

@@ -25,7 +25,7 @@ pub const PageCache = @import("../../../server/PageCache.zig");
 pub const Pinger = @import("Pinger.zig");
 pub const PubSub = @import("PubSub.zig");
 pub const Static = @import("Static.zig");
-pub const Socket = zx.websocket.Socket;
+pub const Socket = zx.websocket.Conn;
 pub const RouteHandlers = server_meta.App.RouteHandlers;
 pub const Meta = server_meta.App;
 

@@ -389,33 +389,6 @@ test "fetchThen > errors reach the callback" {
     try std.testing.expectEqual(error.InvalidUrl, captured.err.?);
 }
 
-// --- Context helpers --- //
-
-test "ctx > fetch uses the request arena" {
-    var harness = try Harness.start(.default, gpa, io, .{});
-    defer harness.stop();
-
-    var arena_state = std.heap.ArenaAllocator.init(gpa);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-
-    const ctx = zx.Route.init(
-        zx.server.Request.init(.{ .arena = arena }),
-        zx.server.Response.init(.{ .arena = arena }),
-        gpa,
-        io,
-    );
-
-    const target = try arena.print("http://127.0.0.1:{d}/echo?q=ctx", .{harness.tcp.?.port});
-    // No deinit: the arena owns the result.
-    const res = try ctx.fetch(.{ .url = target });
-    try std.testing.expectEqualStrings("ctx", res.body);
-
-    var captured: Captured = .{};
-    ctx.fetchThen(.{ .url = target }, &captured, Captured.onDone);
-    try std.testing.expectEqualStrings("ctx", captured.body[0..captured.body_len]);
-}
-
 // --- zx.io --- //
 
 test "io > default is shared and usable" {

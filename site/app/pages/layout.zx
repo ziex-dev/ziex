@@ -6,8 +6,8 @@ const keywords = "zig, zx, ziex, web framework, jsx, full-stack, ssr, ssg, wasm,
 
 pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     const path = layout.request.pathname;
-    const page_title = layout.data.get("title") orelse title;
-    const page_description = layout.data.get("description") orelse description;
+    const page_title = layout.store.get("title") orelse title;
+    const page_description = layout.store.get("description") orelse description;
 
     if (std.mem.eql(u8, path, "/overview") or
         std.mem.eql(u8, path, "/time") or

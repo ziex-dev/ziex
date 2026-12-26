@@ -35,6 +35,20 @@ fn Failing(comptime err: anyerror) type {
 pub const broken = Failing(error.Broken);
 pub const missing = Failing(error.NotFound);
 
+pub const streamed = struct {
+    pub const options: zx.Page.Options = .{ .rendering = .streamed };
+
+    pub fn Page(ctx: zx.Page) zx.Component {
+        return text(ctx.arena, "streamed");
+    }
+};
+
+pub const post_only = struct {
+    pub fn POST(route: zx.Route) void {
+        route.response.text("posted");
+    }
+};
+
 pub const referrer = struct {
     pub fn GET(route: zx.Route) void {
         route.response.text(route.request.referrer);

@@ -110,32 +110,32 @@ test "page ctx > has allocator and arena fields" {
     _ = ctx.allocator;
     _ = ctx.arena;
     _ = ctx.io;
-    _ = ctx.data;
+    _ = ctx.store;
 }
 
-test "page data > get returns null when unset" {
+test "page store > get returns null when unset" {
     var buffer: [4096]u8 = undefined;
     var fba = std.heap.FixedBufferAllocator.init(&buffer);
     const alloc = fba.allocator();
 
-    const data = zx.Page.Store.init(alloc);
-    try std.testing.expect(data.get("title") == null);
+    const store = zx.Page.Store.init(alloc);
+    try std.testing.expect(store.get("title") == null);
 }
 
-test "page data > set then get round-trips and overwrites" {
+test "page store > set then get round-trips and overwrites" {
     var buffer: [4096]u8 = undefined;
     var fba = std.heap.FixedBufferAllocator.init(&buffer);
     const alloc = fba.allocator();
 
-    const data = zx.Page.Store.init(alloc);
-    data.set("title", "Hello");
-    try std.testing.expectEqualStrings("Hello", data.get("title").?);
+    const store = zx.Page.Store.init(alloc);
+    store.set("title", "Hello");
+    try std.testing.expectEqualStrings("Hello", store.get("title").?);
 
-    data.set("title", "World");
-    try std.testing.expectEqualStrings("World", data.get("title").?);
+    store.set("title", "World");
+    try std.testing.expectEqualStrings("World", store.get("title").?);
 }
 
-test "page data > shared store visible across page and layout contexts" {
+test "page store > shared store visible across page and layout contexts" {
     var buffer: [4096]u8 = undefined;
     var fba = std.heap.FixedBufferAllocator.init(&buffer);
     const alloc = fba.allocator();
@@ -144,14 +144,14 @@ test "page data > shared store visible across page and layout contexts" {
     const page_ctx = Page.init(rr.req, rr.res, alloc, std.testing.io);
     const layout_ctx = zx.Router.cast(Layout, page_ctx);
 
-    page_ctx.data.set("title", "From page");
-    page_ctx.data.set("description", "Meta");
+    page_ctx.store.set("title", "From page");
+    page_ctx.store.set("description", "Meta");
 
-    try std.testing.expectEqualStrings("From page", layout_ctx.data.get("title").?);
-    try std.testing.expectEqualStrings("Meta", layout_ctx.data.get("description").?);
+    try std.testing.expectEqualStrings("From page", layout_ctx.store.get("title").?);
+    try std.testing.expectEqualStrings("Meta", layout_ctx.store.get("description").?);
 }
 
-test "page data > separate init contexts do not share" {
+test "page store > separate init contexts do not share" {
     var buffer: [4096]u8 = undefined;
     var fba = std.heap.FixedBufferAllocator.init(&buffer);
     const alloc = fba.allocator();
@@ -160,8 +160,8 @@ test "page data > separate init contexts do not share" {
     const a = Page.init(rr.req, rr.res, alloc, std.testing.io);
     const b = Page.init(rr.req, rr.res, alloc, std.testing.io);
 
-    a.data.set("title", "only-a");
-    try std.testing.expect(b.data.get("title") == null);
+    a.store.set("title", "only-a");
+    try std.testing.expect(b.store.get("title") == null);
 }
 
 test "meta > page injects app/state positional values" {
@@ -189,7 +189,7 @@ test "meta > layout injects app/state positional values" {
 
     const rr = makeReqRes(alloc);
     const layout_fn = ServerApp.layout(LayoutModule);
-    const ctx = zx.Layout.init(rr.req, rr.res, alloc, std.testing.io);
+    const ctx = zx.Router.cast(zx.Layout, zx.Page.init(rr.req, rr.res, alloc, std.testing.io));
 
     var app = AppCtx{ .port = 9000 };
     var state = StateCtx{ .count = 7 };

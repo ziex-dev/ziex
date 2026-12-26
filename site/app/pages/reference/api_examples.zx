@@ -101,14 +101,14 @@ pub const Navigation__options = zx.Layout.Options{ .navigation = .segment };
 
 // --- page data ---
 pub fn Data__Page(page: zx.Page) zx.Component {
-    page.data.set("title", "Orders");
+    page.store.set("title", "Orders");
     return (<h1 @allocator={page.arena}>Orders</h1>);
 }
 
 pub fn Data__Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     return (
         <html @allocator={layout.arena}>
-            <head><title>{layout.data.get("title") orelse "My app"}</title></head>
+            <head><title>{layout.store.get("title") orelse "My app"}</title></head>
             <body>{children}</body>
         </html>
     );
