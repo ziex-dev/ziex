@@ -3,7 +3,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
 
     return (
         <main @allocator={allocator}>
-            {while (i < 3) : (i +=1) (<p>{i}</p>)}
+            {while (i < 3) : (i += 1) (<p>{i}</p>)}
         </main>
     );
 }

@@ -9,10 +9,13 @@ fn expectFormatted(source: [:0]const u8, expected: []const u8) !void {
 }
 
 fn expectTranspiled(source: [:0]const u8, needles: []const []const u8) !void {
-    var result = try lang.Ast.parse(testing.allocator, source, .{});
-    defer result.deinit(testing.allocator);
+    const parsed = try lang.Ast.parse(testing.allocator, source, .{});
+    defer parsed.deinit();
+    const result = parsed.value;
     try testing.expectEqual(0, result.diagnostics.items.len);
-    try testing.expectEqual(0, result.zig_ast.errors.len);
+    var zig: std.zig.Ast = try .parse(testing.allocator, result.zig_source, .{ .mode = .zig });
+    defer zig.deinit(testing.allocator);
+    try testing.expectEqual(0, zig.errors.len);
     for (needles) |needle| {
         if (std.mem.find(u8, result.zig_source, needle) != null) continue;
         std.debug.print("no `{s}` in:\n{s}\n", .{ needle, result.zig_source });

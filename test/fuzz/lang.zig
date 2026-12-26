@@ -12,10 +12,10 @@ test "fuzz: zx transpile" {
             const source = buf[0..n :0];
             const gpa = std.testing.allocator;
 
-            var zx_result = lang.Ast.parse(gpa, source, .{ .map = .inlined, .path = "page.zx" }) catch return;
-            zx_result.deinit(gpa);
-            var md_result = lang.Ast.parse(gpa, source, .{ .lang = .mdzx, .path = "page.mdzx" }) catch return;
-            md_result.deinit(gpa);
+            const zx_result = lang.Ast.parse(gpa, source, .{ .map = .inlined, .path = "page.zx" }) catch return;
+            zx_result.deinit();
+            const md_result = lang.Ast.parse(gpa, source, .{ .lang = .mdzx, .path = "page.mdzx" }) catch return;
+            md_result.deinit();
         }
     }.run, .{ .corpus = util.seeds(&.{
         @embedFile("../data/control_flow/if.zx"),

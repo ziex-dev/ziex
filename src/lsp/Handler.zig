@@ -361,7 +361,7 @@ fn diagnose(handler: *Handler, uri: []const u8, doc: *const Document) !void {
     }
     // Broken Markdown leaves broken ZX.
     if (markdown_errors.len == 0) {
-        var result = try lang.Ast.transpile(arena, arena, &doc.tree, .{ .map = .inlined });
+        const result = try lang.Ast.transpile(arena, &doc.tree, .{ .map = .inlined });
         try handler.appendDiagnostics(arena, &out, doc, "zx", result.diagnostics.items);
         try handler.appendDiagnostics(arena, &out, doc, "zig", collectAstCheckDiagnostics(arena, &result) catch &.{});
         if (handler.propsResolver(arena, uri, doc)) |resolver| {
@@ -402,11 +402,12 @@ fn appendDiagnostics(
 // Run AstGen on the transpiled Zig (as `zig ast-check` / ZLS would) and map
 // its errors (unused locals, redeclarations, ...) back to `.zx` positions.
 // ZLS only sees raw `.zx` text it cannot parse, so it can't report these itself.
-fn collectAstCheckDiagnostics(arena: std.mem.Allocator, result: *const lang.Ast.ParseResult) ![]const lang.Ast.check.Diagnostic {
-    if (result.diagnostics.hasErrors() or result.zig_ast.errors.len != 0) return &.{};
+fn collectAstCheckDiagnostics(arena: std.mem.Allocator, result: *const lang.Ast.Result) ![]const lang.Ast.check.Diagnostic {
+    if (result.diagnostics.hasErrors()) return &.{};
     const map = result.sourcemap orelse return &.{};
 
-    const tree = result.zig_ast;
+    const tree: std.zig.Ast = try .parse(arena, result.zig_source, .{ .mode = .zig });
+    if (tree.errors.len != 0) return &.{};
     const zir = try std.zig.AstGen.generate(arena, tree);
     if (!zir.hasCompileErrors()) return &.{};
 

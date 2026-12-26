@@ -230,11 +230,12 @@ test "sm > e2e error position maps back to correct zx token" {
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
 
-    var result = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "page.zx" });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "page.zx" });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     const map = result.sourcemap orelse return error.NoSourceMap;
-    const zig = result.zx_source;
+    const zig = result.zig_source;
 
     const expr_pos = std.mem.find(u8, zig, "_zx.expr(greeting") orelse return error.TokenNotFound;
     const greeting_pos = expr_pos + "_zx.expr(".len;
@@ -256,12 +257,13 @@ test "sm > an error in a component call maps to its element" {
         \\    );
         \\}
     ;
-    var result = try lang.Ast.parse(allocator, source, .{ .map = .inlined, .path = "page.zx" });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source, .{ .map = .inlined, .path = "page.zx" });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     const map = result.sourcemap orelse return error.NoSourceMap;
-    const call = std.mem.find(u8, result.zx_source, "_zx.cmp(") orelse return error.TokenNotFound;
-    const at = offsetToLineCol(result.zx_source, call + "_zx.cmp".len);
+    const call = std.mem.find(u8, result.zig_source, "_zx.cmp(") orelse return error.TokenNotFound;
+    const at = offsetToLineCol(result.zig_source, call + "_zx.cmp".len);
     try expectRemap(map, at.line, at.column, source, "<Card");
 }
 
@@ -314,29 +316,30 @@ test "sm > e2e simple element transpilation" {
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
 
-    var result = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     try testing.expect(result.sourcemap != null);
     const map = result.sourcemap.?;
     try testing.expect(map.entries.len > 0);
-    const raw_zig = result.zx_source;
+    const zig = result.zig_source;
 
     const pub_mapping = map.sourceToGenerated(0, 0).?;
     try testing.expectEqual(@as(i32, 0), pub_mapping.generated_line);
     try testing.expectEqual(@as(i32, 0), pub_mapping.generated_column);
 
-    const gen_offset = sourcemap.lineColToOffset(raw_zig, pub_mapping.generated_line, pub_mapping.generated_column);
+    const gen_offset = sourcemap.lineColToOffset(zig, pub_mapping.generated_line, pub_mapping.generated_column);
     try testing.expect(gen_offset != null);
     if (gen_offset) |off| {
-        try testing.expect(std.mem.startsWith(u8, raw_zig[off..], "pub"));
+        try testing.expect(std.mem.startsWith(u8, zig[off..], "pub"));
     }
 
     const const_mapping = map.sourceToGenerated(6, 0).?;
-    const const_offset = sourcemap.lineColToOffset(raw_zig, const_mapping.generated_line, const_mapping.generated_column);
+    const const_offset = sourcemap.lineColToOffset(zig, const_mapping.generated_line, const_mapping.generated_column);
     try testing.expect(const_offset != null);
     if (const_offset) |off| {
-        try testing.expect(std.mem.startsWith(u8, raw_zig[off..], "const"));
+        try testing.expect(std.mem.startsWith(u8, zig[off..], "const"));
     }
 }
 
@@ -353,8 +356,9 @@ test "sm > e2e gen to src roundtrip for zig code" {
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
 
-    var result = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     try testing.expect(result.sourcemap != null);
     const map = result.sourcemap.?;
@@ -384,22 +388,23 @@ test "sm > e2e expression in element" {
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
 
-    var result = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     try testing.expect(result.sourcemap != null);
     const map = result.sourcemap.?;
-    const raw_zig = result.zx_source;
+    const zig = result.zig_source;
 
     const name_mapping = map.sourceToGenerated(1, 4).?;
-    const name_offset = sourcemap.lineColToOffset(raw_zig, name_mapping.generated_line, name_mapping.generated_column);
+    const name_offset = sourcemap.lineColToOffset(zig, name_mapping.generated_line, name_mapping.generated_column);
     try testing.expect(name_offset != null);
     if (name_offset) |off| {
-        try testing.expect(std.mem.startsWith(u8, raw_zig[off..], "const"));
+        try testing.expect(std.mem.startsWith(u8, zig[off..], "const"));
     }
 
     const expr_mapping = map.sourceToGenerated(3, 17).?;
-    const expr_offset = sourcemap.lineColToOffset(raw_zig, expr_mapping.generated_line, expr_mapping.generated_column);
+    const expr_offset = sourcemap.lineColToOffset(zig, expr_mapping.generated_line, expr_mapping.generated_column);
     try testing.expect(expr_offset != null);
 }
 
@@ -422,11 +427,12 @@ test "sm > e2e alloc init allocator expr remaps to @allocator value" {
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
 
-    var result = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "layout.zx" });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "layout.zx" });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     const map = result.sourcemap orelse return error.NoSourceMap;
-    const zig = result.zx_source;
+    const zig = result.zig_source;
 
     const alloc_init = std.mem.find(u8, zig, "allocInit(") orelse return error.TokenNotFound;
     const arg_pos = alloc_init + "allocInit(".len;
@@ -443,11 +449,12 @@ test "sm > e2e token remap for if expression condition" {
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
 
-    var result = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "test/data/control_flow/if_only.zx" });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "test/data/control_flow/if_only.zx" });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     const map = result.sourcemap orelse return error.NoSourceMap;
-    const zig = result.zx_source;
+    const zig = result.zig_source;
 
     // Find `if (is_logged_in)` in generated Zig (not the const decl).
     const search = "if (is_logged_in)";
@@ -473,11 +480,12 @@ test "sm > e2e token remap for nested element tags" {
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
 
-    var result = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "test/data/element/nested.zx" });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "test/data/element/nested.zx" });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     const map = result.sourcemap orelse return error.NoSourceMap;
-    const zig = result.zx_source;
+    const zig = result.zig_source;
 
     // Remap each mapped gen position that points at a tag-like snippet back to that snippet.
     for (map.entries) |entry| {
@@ -506,25 +514,26 @@ test "sm > diagnostics remap via embed" {
     const source_z = try allocator.dupeSentinel(u8, source, 0);
     defer allocator.free(source_z);
 
-    var result = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "app/pages/page.zx" });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = "app/pages/page.zx" });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     var map_ref = &(result.sourcemap orelse return error.NoSourceMap);
     const embed = try map_ref.formatEmbed(allocator);
     defer allocator.free(embed);
 
-    const zig_with_embed = try allocator.print("{s}\n{s}", .{ result.zx_source, embed });
+    const zig_with_embed = try allocator.print("{s}\n{s}", .{ result.zig_source, embed });
     defer allocator.free(zig_with_embed);
 
-    var parsed = (try sourcemap.PositionMap.parseEmbed(allocator, zig_with_embed)).?;
-    defer parsed.deinit();
+    var embedded = (try sourcemap.PositionMap.parseEmbed(allocator, zig_with_embed)).?;
+    defer embedded.deinit();
 
-    try testing.expectEqualStrings("app/pages/page.zx", parsed.source);
+    try testing.expectEqualStrings("app/pages/page.zx", embedded.source);
 
     // Find missing_ident in generated zig and remap like Diagnostics would (1-based).
-    const ident_pos = std.mem.find(u8, result.zx_source, "missing_ident") orelse return error.TokenNotFound;
-    const gen_lc = offsetToLineCol(result.zx_source, ident_pos);
-    const mapped = parsed.generatedToSource(gen_lc.line, gen_lc.column).?;
+    const ident_pos = std.mem.find(u8, result.zig_source, "missing_ident") orelse return error.TokenNotFound;
+    const gen_lc = offsetToLineCol(result.zig_source, ident_pos);
+    const mapped = embedded.generatedToSource(gen_lc.line, gen_lc.column).?;
     const src_off = sourcemap.lineColToOffset(source, mapped.source_line, mapped.source_column).?;
     try testing.expect(std.mem.startsWith(u8, source[src_off..], "missing_ident"));
 
@@ -545,21 +554,22 @@ test "sm > all test files produce valid position maps" {
         const source_z = try allocator.dupeSentinel(u8, source, 0);
         defer allocator.free(source_z);
 
-        var result = lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = tf.zx_path }) catch continue;
-        defer result.deinit(allocator);
+        const parsed = lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = tf.zx_path }) catch continue;
+        defer parsed.deinit();
+        const result = parsed.value;
 
         if (result.sourcemap) |sm| {
             try testing.expect(sm.entries.len > 0);
 
-            const raw_zig = result.zx_source;
+            const zig = result.zig_source;
             for (sm.entries) |entry| {
-                const gen_offset = sourcemap.lineColToOffset(raw_zig, entry.generated_line, entry.generated_column);
+                const gen_offset = sourcemap.lineColToOffset(zig, entry.generated_line, entry.generated_column);
                 if (gen_offset == null) {
-                    std.debug.print("FAIL: {s}: mapping gen {d}:{d} is out of bounds (raw_zig len={d})\n", .{
+                    std.debug.print("FAIL: {s}: mapping gen {d}:{d} is out of bounds (zig len={d})\n", .{
                         tf.zx_path,
                         entry.generated_line,
                         entry.generated_column,
-                        raw_zig.len,
+                        zig.len,
                     });
                     return error.MappingOutOfBounds;
                 }
@@ -593,14 +603,15 @@ test "sm > golden file mappings" {
         const source_z = try allocator.dupeSentinel(u8, source, 0);
         defer allocator.free(source_z);
 
-        var result = lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = tf.zx_path }) catch |err| {
+        const parsed = lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = tf.zx_path }) catch |err| {
             std.debug.print("SKIP: {s}: parse error: {}\n", .{ tf.zx_path, err });
             continue;
         };
-        defer result.deinit(allocator);
+        defer parsed.deinit();
+        const result = parsed.value;
 
         const sm = result.sourcemap orelse continue;
-        const actual = try sm.formatHuman(allocator, source, result.zx_source);
+        const actual = try sm.formatHuman(allocator, source, result.zig_source);
         defer allocator.free(actual);
 
         const map_path = tf.map_path;
@@ -652,12 +663,13 @@ test "sm > generate position map debug files" {
         const source_z = try allocator.dupeSentinel(u8, source, 0);
         defer allocator.free(source_z);
 
-        var result = lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = tf.zx_path }) catch continue;
-        defer result.deinit(allocator);
+        const parsed = lang.Ast.parse(allocator, source_z, .{ .map = .inlined, .path = tf.zx_path }) catch continue;
+        defer parsed.deinit();
+        const result = parsed.value;
 
         const sm = result.sourcemap orelse continue;
 
-        const human = try sm.formatHuman(allocator, source, result.zx_source);
+        const human = try sm.formatHuman(allocator, source, result.zig_source);
         defer allocator.free(human);
 
         const map_path = try allocator.print(".zig-cache/tmp/.zx/sourcemap-debug/{s}.map", .{tf.name});
@@ -672,7 +684,7 @@ test "sm > generate position map debug files" {
         const embed = try embed_map.formatEmbed(allocator);
         defer allocator.free(embed);
 
-        const inline_zig = try allocator.print("{s}\n{s}", .{ result.zx_source, embed });
+        const inline_zig = try allocator.print("{s}\n{s}", .{ result.zig_source, embed });
         defer allocator.free(inline_zig);
 
         const zig_path = try allocator.print(".zig-cache/tmp/.zx/sourcemap-debug/{s}.zig", .{tf.name});

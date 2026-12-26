@@ -48,7 +48,7 @@ fn module(arena: std.mem.Allocator, line: []const u8, info: []const u8, abbrev: 
 }
 
 fn sources(arena: std.mem.Allocator) !dwarf.Sources {
-    const result = try lang.Ast.parse(arena, zx, .{ .path = "app/page.zx", .map = .inlined });
+    const result = (try lang.Ast.parse(arena, zx, .{ .path = "app/page.zx", .map = .inlined })).value;
     const zig = try std.mem.concat(arena, u8, &.{ result.zig_source, "\n", try result.sourcemap.?.formatEmbed(arena) });
     var list: dwarf.Sources = .empty;
     var source = (try dwarf.Source.parse(arena, zig)).?;

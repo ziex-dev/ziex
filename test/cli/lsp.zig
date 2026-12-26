@@ -628,8 +628,9 @@ test "text > diagnostic columns are re-encoded" {
         \\    return (<p @allocator={a}>Café <blnk>x</blnk></p>);
         \\}
     ;
-    var result = try lang.Ast.parse(allocator, src, .{});
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, src, .{});
+    defer parsed.deinit();
+    const result = parsed.value;
 
     try testing.expect(result.diagnostics.items.len > 0);
     const d = result.diagnostics.items[0];

@@ -25,7 +25,8 @@ path: ?[]const u8,
 // Every function, to tell where `@src()` is allowed and which names are taken.
 functions: []const Span,
 in_function: bool = false,
-indent: u32 = 0,
+// In spaces.
+indent: usize = 0,
 loop_count: u32 = 0,
 // The builder variable of the current function.
 zx: []const u8 = "_zx",
@@ -43,7 +44,7 @@ pub const Options = struct {
 };
 
 pub const Result = struct {
-    source: []const u8,
+    source: [:0]const u8,
     sourcemap: ?sourcemap.SourceMap,
     client_components: []const ClientComponentMetadata,
 };
@@ -88,7 +89,7 @@ pub fn transpile(arena: Allocator, tree: *const Parse, options: Options) !Result
 
     if (self.map) |*map| map.source = options.path orelse "";
     return .{
-        .source = self.out.items,
+        .source = try self.out.toOwnedSliceSentinel(arena, 0),
         .sourcemap = if (self.map) |*map| try map.build() else null,
         .client_components = self.client_components.items,
     };
@@ -136,7 +137,32 @@ fn writeSpan(self: *Transpile, span: Span) Error!void {
 }
 
 fn writeIndent(self: *Transpile) Error!void {
-    try self.out.appendNTimes(self.arena, ' ', self.indent * 4);
+    try self.out.appendNTimes(self.arena, ' ', self.indent);
+}
+
+// Starts the lines between two braces, for `closeLines`.
+fn openLines(self: *Transpile) Error!usize {
+    try self.write("\n");
+    self.indent += 4;
+    return self.out.items.len;
+}
+
+// Without any lines, the braces stay together.
+fn closeLines(self: *Transpile, body: usize) Error!void {
+    self.indent -= 4;
+    if (self.out.items.len == body) self.out.items.len -= 1 else try self.writeIndent();
+}
+
+// Of the line being written, which copied Zig may have started.
+fn lineIndent(self: *const Transpile) usize {
+    const start = if (std.mem.findScalarLast(u8, self.out.items, '\n')) |newline| newline + 1 else 0;
+    var indent: usize = 0;
+    for (self.out.items[start..]) |c| switch (c) {
+        ' ' => indent += 1,
+        '\t' => indent += 4,
+        else => break,
+    };
+    return indent;
 }
 
 fn writeCode(self: *Transpile, code: *const Code) Error!void {
@@ -210,10 +236,11 @@ fn writeReturn(self: *Transpile, code: *const Code, token: TokenIndex) Error!?To
     }
     if (ast.tokenTag(at + 1) != .semicolon) return null;
 
-    const outer = .{ self.has_builder, self.zx, self.in_function };
+    const outer = .{ self.has_builder, self.zx, self.in_function, self.indent };
     defer {
-        self.has_builder, self.zx, self.in_function = outer;
+        self.has_builder, self.zx, self.in_function, self.indent = outer;
     }
+    self.indent = self.lineIndent();
     try self.enterMarkup(block.span.start);
     try self.writeBuilder(block.element);
     try self.writeIndent();
@@ -289,12 +316,15 @@ fn nextLoop(self: *Transpile) u32 {
 }
 
 fn writeBlock(self: *Transpile, block: *const Block) Error!void {
+    const outer_indent = self.indent;
+    defer self.indent = outer_indent;
+    self.indent = self.lineIndent();
     if (self.has_builder) return self.writeElement(block.element, false);
 
     try self.enterMarkup(block.span.start);
     const n = self.nextLoop();
     try self.print("{s}_ele_blk_{d}: {{\n", .{ self.zx, n });
-    self.indent += 1;
+    self.indent += 4;
     try self.writeIndent();
     try self.writeBuilder(block.element);
     try self.writeIndent();
@@ -302,7 +332,7 @@ fn writeBlock(self: *Transpile, block: *const Block) Error!void {
     try self.writeElement(block.element, false);
     self.has_builder = false;
     try self.write(";\n");
-    self.indent -= 1;
+    self.indent -= 4;
     try self.writeIndent();
     try self.write("}");
 }
@@ -317,16 +347,15 @@ fn writeElement(self: *Transpile, element: *const Element, in_pre: bool) Error!v
     try self.writeTag(element, ".", tag);
 
     try self.writeIndent();
-    try self.write(".{\n");
-    self.indent += 1;
+    try self.write(".{");
+    const body = try self.openLines();
     if (is_custom) {
         try self.writeIndent();
         try self.print(".custom_tag = \"{s}\",\n", .{name});
     }
     try self.writeAttributes(element);
     try self.writeChildren(element, element.kind != .fragment and (in_pre or std.mem.eql(u8, name, "pre")));
-    self.indent -= 1;
-    try self.writeIndent();
+    try self.closeLines(body);
     try self.write("},\n");
     try self.endCall(element);
 }
@@ -338,7 +367,7 @@ fn writeCall(self: *Transpile, method: []const u8, element: *const Element) Erro
     try self.addMapping(self.outer_paren orelse element.span.start);
     self.outer_paren = null;
     try self.write("(\n");
-    self.indent += 1;
+    self.indent += 4;
 }
 
 // Mapped to both tags, so that either leads to the generated name.
@@ -355,7 +384,7 @@ fn writeTag(self: *Transpile, element: *const Element, prefix: []const u8, name:
 }
 
 fn endCall(self: *Transpile, element: *const Element) Error!void {
-    self.indent -= 1;
+    self.indent -= 4;
     try self.writeIndent();
     try self.writeMapped(")", element.span.end);
 }
@@ -439,45 +468,59 @@ fn writeProps(self: *Transpile, element: *const Element, children: []const Child
     if (spread_count == 0 or has_props) {
         if (spread_count > 0) try self.write(", ");
         try self.write(".{");
-        self.indent += 1;
+        // As the tag has them: on one line or on their own.
+        const is_multiline = std.mem.findScalar(u8, self.tree.text(element.openTag()), '\n') != null;
+        if (is_multiline) self.indent += 4;
         is_first = true;
         for (element.attributes) |attribute| {
             if (attribute.kind == .spread or attribute.kind.isBuiltin()) continue;
-            try self.write(if (is_first) "\n" else ",\n");
+            try self.separateProp(is_first, is_multiline);
             is_first = false;
-            try self.writeIndent();
             try self.write(".");
             try self.writeSpan(attribute.name);
             try self.write(" = ");
             try self.writeValue(attribute);
         }
         if (has_children) {
-            try self.write(if (is_first) "\n" else ",\n");
+            try self.separateProp(is_first, is_multiline);
             is_first = false;
-            try self.writeIndent();
             try self.write(".children = ");
             try self.writeChildrenProp(children);
         }
-        self.indent -= 1;
+        if (is_multiline) self.indent -= 4;
         if (!is_first) {
-            try self.write("\n");
-            try self.writeIndent();
+            try self.write(if (is_multiline) ",\n" else " ");
+            if (is_multiline) try self.writeIndent();
         }
         try self.write("}");
     }
     if (is_merged) try self.write(")");
 }
 
+fn separateProp(self: *Transpile, is_first: bool, is_multiline: bool) Error!void {
+    if (!is_first) try self.write(",");
+    try self.write(if (is_multiline) "\n" else " ");
+    if (is_multiline) try self.writeIndent();
+}
+
 fn writeChildrenProp(self: *Transpile, children: []const Child) Error!void {
     var count: usize = 0;
     for (children) |child| count += @intFromBool(child != .comment);
-    if (count > 1) try self.print("{0s}.ele(.fragment, .{{ .children = {0s}.chs(.{{", .{self.zx});
+    if (count > 1) {
+        try self.print("{0s}.ele(.fragment, .{{ .children = {0s}.chs(.{{\n", .{self.zx});
+        self.indent += 4;
+    }
     for (children) |child| {
         if (!self.isRendered(child, false)) continue;
+        if (count > 1) try self.writeIndent();
         try self.writeChild(child, false, true);
-        if (count > 1) try self.write(", ");
+        if (count > 1) try self.write(",\n");
     }
-    if (count > 1) try self.write("}) })");
+    if (count > 1) {
+        self.indent -= 4;
+        try self.writeIndent();
+        try self.write("}) })");
+    }
 }
 
 fn writeAttributes(self: *Transpile, element: *const Element) Error!void {
@@ -498,7 +541,7 @@ fn writeAttributes(self: *Transpile, element: *const Element) Error!void {
 
     try self.writeIndent();
     try self.print(".attributes = {s}.{s}(.{{\n", .{ self.zx, if (has_spread) "attrsM" else "attrs" });
-    self.indent += 1;
+    self.indent += 4;
     for (element.attributes) |attribute| {
         if (attribute.kind.isBuiltin()) continue;
         try self.writeIndent();
@@ -511,8 +554,8 @@ fn writeAttributes(self: *Transpile, element: *const Element) Error!void {
             try self.writeAttributeName(attribute);
             try self.write("\", ");
             try self.writeFormat(template);
-            try self.write(", .{\n");
-            self.indent += 1;
+            try self.write(", .{");
+            const body = try self.openLines();
             for (template.parts) |part| {
                 if (part != .expr) continue;
                 try self.writeIndent();
@@ -520,8 +563,7 @@ fn writeAttributes(self: *Transpile, element: *const Element) Error!void {
                 try self.writeCode(part.expr.code);
                 try self.write("),\n");
             }
-            self.indent -= 1;
-            try self.writeIndent();
+            try self.closeLines(body);
             try self.write("}");
         } else {
             try self.print("{s}.attr({s}, \"", .{ self.zx, if (self.in_function) "@src()" else "null" });
@@ -531,7 +573,7 @@ fn writeAttributes(self: *Transpile, element: *const Element) Error!void {
         }
         try self.write("),\n");
     }
-    self.indent -= 1;
+    self.indent -= 4;
     try self.writeIndent();
     try self.write("}),\n");
 }
@@ -558,7 +600,10 @@ fn writeValue(self: *Transpile, attribute: Attribute) Error!void {
             try self.print("{s}.propf(", .{self.zx});
             try self.writeFormat(template);
             try self.write(", .{");
-            var separator: []const u8 = " ";
+            var expr_count: usize = 0;
+            for (template.parts) |part| expr_count += @intFromBool(part == .expr);
+            const padding = if (expr_count > 1) " " else "";
+            var separator: []const u8 = padding;
             for (template.parts) |part| {
                 if (part != .expr) continue;
                 try self.print("{s}{s}.propv(", .{ separator, self.zx });
@@ -566,7 +611,7 @@ fn writeValue(self: *Transpile, attribute: Attribute) Error!void {
                 try self.write(")");
                 separator = ", ";
             }
-            try self.write(" })");
+            try self.print("{s}}})", .{padding});
         },
     }
 }
@@ -614,16 +659,15 @@ fn writeChildren(self: *Transpile, element: *const Element, in_pre: bool) Error!
     } else return;
 
     try self.writeIndent();
-    try self.print(".children = {s}.chs(.{{\n", .{self.zx});
-    self.indent += 1;
+    try self.print(".children = {s}.chs(.{{", .{self.zx});
+    const body = try self.openLines();
     for (element.children, 0..) |child, i| {
         if (!self.isRendered(child, in_pre)) continue;
         try self.writeIndent();
         try self.writeChild(child, in_pre, i == last);
         try self.write(",\n");
     }
-    self.indent -= 1;
-    try self.writeIndent();
+    try self.closeLines(body);
     try self.write("}),\n");
 }
 
@@ -670,14 +714,14 @@ fn writeChildNode(self: *Transpile, code: *const Code, node: Node.Index) Error!v
     switch (code.ast.nodeTag(node)) {
         .multiline_string_literal => {
             try self.printMapped("{s}.expr(\n", .{self.zx}, code.nodeSpan(node).start);
-            self.indent += 1;
+            self.indent += 4;
             const first, const last = code.ast.nodeData(node).token_and_token;
             for (first..last + 1) |token| {
                 try self.writeIndent();
                 try self.writeSpan(code.tokenSpan(@intCast(token)));
                 try self.write("\n");
             }
-            self.indent -= 1;
+            self.indent -= 4;
             try self.writeIndent();
             try self.write(")");
         },
@@ -734,9 +778,29 @@ fn writeBranch(self: *Transpile, code: *const Code, node: Node.Index) Error!void
 }
 
 fn writeGroup(self: *Transpile, code: *const Code, node: Node.Index) Error!void {
-    try self.print("{0s}.ele(.fragment, .{{ .children = {0s}.chs(.{{\n(", .{self.zx});
+    try self.print("{s}.ele(\n", .{self.zx});
+    self.indent += 4;
+    try self.writeIndent();
+    try self.write(".fragment,\n");
+    try self.writeIndent();
+    try self.write(".{\n");
+    self.indent += 4;
+    try self.writeIndent();
+    try self.print(".children = {s}.chs(.{{\n", .{self.zx});
+    self.indent += 4;
+    try self.writeIndent();
+    try self.write("(");
     try self.writeChildNode(code, code.ast.nodeData(node).node_and_token[0]);
-    try self.write("),}),},)");
+    try self.write("),\n");
+    self.indent -= 4;
+    try self.writeIndent();
+    try self.write("}),\n");
+    self.indent -= 4;
+    try self.writeIndent();
+    try self.write("},\n");
+    self.indent -= 4;
+    try self.writeIndent();
+    try self.write(")");
 }
 
 fn writeLoopValue(self: *Transpile, code: *const Code, node: Node.Index) Error!void {
@@ -751,7 +815,7 @@ fn writeFor(self: *Transpile, code: *const Code, full: std.zig.Ast.full.For) Err
     const else_expr = full.ast.else_expr.unwrap();
 
     try self.print("{s}_for_blk_{d}: {{\n", names);
-    self.indent += 1;
+    self.indent += 4;
     try self.writeIndent();
     try self.print("const _{0s}_children_{1d} = {0s}.chsN(", names);
     try self.writeForLen(code, full.ast.inputs);
@@ -775,12 +839,12 @@ fn writeFor(self: *Transpile, code: *const Code, full: std.zig.Ast.full.For) Err
     try self.write("0..) |");
     try self.writeSpan(.{ .start = payload.start + 1, .end = payload.end - 1 });
     try self.print(", {s}_i_{d}| {{\n", names);
-    self.indent += 1;
+    self.indent += 4;
     try self.writeIndent();
     try self.print("_{0s}_children_{1d}[{0s}_i_{1d}] = ", names);
     try self.writeLoopValue(code, full.ast.then_expr);
     try self.write(";\n");
-    self.indent -= 1;
+    self.indent -= 4;
     try self.writeIndent();
     try self.write("}\n");
 
@@ -792,7 +856,7 @@ fn writeFor(self: *Transpile, code: *const Code, full: std.zig.Ast.full.For) Err
     }
     try self.writeIndent();
     try self.print("break :{0s}_for_blk_{1d} {0s}.ele(.fragment, .{{ .children = _{0s}_children_{1d} }});\n", names);
-    self.indent -= 1;
+    self.indent -= 4;
     try self.writeIndent();
     try self.write("}");
 }
@@ -835,7 +899,7 @@ fn writeWhile(self: *Transpile, code: *const Code, full: std.zig.Ast.full.While)
     const names = .{ self.zx, n };
 
     try self.printMapped("{s}_whl_blk_{d}: {{\n", names, code.tokenSpan(full.ast.while_token).start);
-    self.indent += 1;
+    self.indent += 4;
     try self.writeIndent();
     try self.print("var _{s}_list_{d} = @import(\"std\").ArrayList(@import(\"zx\").Component).empty;\n", names);
     try self.writeIndent();
@@ -858,19 +922,19 @@ fn writeWhile(self: *Transpile, code: *const Code, full: std.zig.Ast.full.While)
     try self.write("\n");
     try self.writeIndent();
     try self.print("break :{0s}_whl_blk_{1d} {0s}.ele(.fragment, .{{ .children = _{0s}_list_{1d}.items }});\n", names);
-    self.indent -= 1;
+    self.indent -= 4;
     try self.writeIndent();
     try self.write("}");
 }
 
 fn writeAppend(self: *Transpile, code: *const Code, node: Node.Index, names: struct { []const u8, u32 }) Error!void {
     try self.write("{\n");
-    self.indent += 1;
+    self.indent += 4;
     try self.writeIndent();
     try self.print("_{0s}_list_{1d}.append({0s}.getAlloc(), ", names);
     try self.writeLoopValue(code, node);
     try self.write(") catch unreachable;\n");
-    self.indent -= 1;
+    self.indent -= 4;
     try self.writeIndent();
     try self.write("}");
 }
@@ -880,20 +944,17 @@ fn writeSwitch(self: *Transpile, code: *const Code, full: std.zig.Ast.full.Switc
     try self.write(" (");
     try self.writeNode(code, full.ast.condition);
     try self.write(") {\n");
-    self.indent += 1;
+    self.indent += 4;
     for (full.ast.cases) |node| {
         const case = code.ast.fullSwitchCase(node).?;
         try self.writeIndent();
         try self.writeSpan(code.caseSpan(case));
         try self.write(" => ");
-        if (case.payload_token) |token| {
-            try self.write(" ");
-            try self.writeSpan(code.payloadSpan(token));
-        }
+        if (case.payload_token) |token| try self.writePayload(code, token);
         try self.writeCaseValue(code, case.ast.target_expr);
         try self.write(",\n");
     }
-    self.indent -= 1;
+    self.indent -= 4;
     try self.writeIndent();
     try self.write("}");
 }

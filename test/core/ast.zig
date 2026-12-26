@@ -489,8 +489,9 @@ fn test_transpile_inner(comptime file_path: []const u8, comptime no_expect: bool
     defer allocator.free(source_z);
 
     // Parse and transpile with file path for Client support
-    var result = try lang.Ast.parse(allocator, source_z, .{ .path = full_file_path });
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source_z, .{ .path = full_file_path });
+    defer parsed.deinit();
+    const result = parsed.value;
 
     // Check for SS=1 environment variable
     if (test_util.isSnapshotMode()) {

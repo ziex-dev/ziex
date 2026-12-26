@@ -169,8 +169,9 @@ test "ast > parse valid" {
         \\const zx = @import("zx");
     ;
 
-    var result = try lang.Ast.parse(allocator, source, .{});
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source, .{});
+    defer parsed.deinit();
+    const result = parsed.value;
 
     try testing.expect(!result.diagnostics.hasErrors());
     try testing.expectEqual(0, result.diagnostics.items.len);
@@ -183,8 +184,9 @@ test "ast > parse invalid" {
         \\(<div>)
     ;
 
-    var result = try lang.Ast.parse(allocator, source, .{});
-    defer result.deinit(allocator);
+    const parsed = try lang.Ast.parse(allocator, source, .{});
+    defer parsed.deinit();
+    const result = parsed.value;
 
     try testing.expect(result.diagnostics.hasErrors());
     try testing.expect(result.diagnostics.items.len > 0);

@@ -22,7 +22,6 @@ components: []const Component = &.{},
 
 pub const Import = struct {
     path: []const u8,
-    node: Ast.Node.Index,
     // The name it is `pub` under.
     name: ?[]const u8 = null,
 };
@@ -69,11 +68,14 @@ pub fn load(
         .zig = contents,
     };
     if (isMarkup(path)) {
-        const result = try source.transpile(arena, scratch, contents, options);
-        try source.collect(arena, scratch, io, root, &result.zig_ast);
+        const tree: lang.Parse = try .parse(scratch, contents, if (std.mem.endsWith(u8, path, ".mdzx")) .mdzx else if (std.mem.endsWith(u8, path, ".md")) .md else .zx);
+        try source.transpile(arena, scratch, &tree, options);
+        const asts = try scratch.alloc(*const Ast, tree.codes.len);
+        for (asts, tree.codes) |*ast, code| ast.* = &code.ast;
+        try source.collect(arena, scratch, io, root, asts);
     } else if (std.mem.endsWith(u8, path, ".zig")) {
         const ast: Ast = try .parse(scratch, contents, .{ .mode = .zig });
-        try source.collect(arena, scratch, io, root, &ast);
+        try source.collect(arena, scratch, io, root, &.{&ast});
     }
     return source;
 }
@@ -93,17 +95,13 @@ fn transpile(
     source: *Source,
     arena: Allocator,
     scratch: Allocator,
-    contents: [:0]const u8,
+    tree: *const lang.Parse,
     options: Options,
-) !lang.Ast.ParseResult {
-    const result = try lang.Ast.parse(scratch, contents, .{
-        .path = source.label,
-        .map = options.map,
-        .lang = if (std.mem.endsWith(u8, source.path, ".mdzx")) .mdzx else if (std.mem.endsWith(u8, source.path, ".md")) .md else .zx,
-    });
+) !void {
+    const result = try lang.Ast.transpile(scratch, tree, .{ .path = source.label, .map = options.map });
 
-    const components = try arena.alloc(Component, result.client_components.items.len);
-    for (components, result.client_components.items) |*component, parsed| component.* = .{
+    const components = try arena.alloc(Component, result.client_components.len);
+    for (components, result.client_components) |*component, parsed| component.* = .{
         .id = try arena.dupe(u8, parsed.id),
         .name = try arena.dupe(u8, parsed.name),
     };
@@ -114,14 +112,14 @@ fn transpile(
         .none, .file => try arena.dupe(u8, zig),
         .inlined => try std.mem.concat(arena, u8, &.{ zig, "\n", try result.sourcemap.?.formatEmbed(scratch) }),
     };
-    if (options.map == .file) source.map = try result.sourcemap.?.formatHuman(arena, contents, zig);
-    return result;
+    if (options.map == .file) source.map = try result.sourcemap.?.formatHuman(arena, source.contents, zig);
 }
 
-fn collect(source: *Source, arena: Allocator, scratch: Allocator, io: std.Io, root: []const u8, ast: *const Ast) !void {
+// `asts` hold all of the source's Zig, its top level first.
+fn collect(source: *Source, arena: Allocator, scratch: Allocator, io: std.Io, root: []const u8, asts: []const *const Ast) !void {
     var imports: std.ArrayList(Import) = .empty;
     var embeds: std.ArrayList(Embed) = .empty;
-    for (0..ast.nodes.len) |i| {
+    for (asts, 0..) |ast, ast_index| for (0..ast.nodes.len) |i| {
         const node: Ast.Node.Index = @fromBackingInt(@intCast(i));
         switch (ast.nodeTag(node)) {
             .builtin_call_two, .builtin_call_two_comma => {},
@@ -142,8 +140,13 @@ fn collect(source: *Source, arena: Allocator, scratch: Allocator, io: std.Io, ro
         const path = try resolveWithin(arena, Dir.path.dirnamePosix(source.path) orelse "", literal) orelse continue;
 
         if (is_import) {
-            const target = try find(arena, io, root, path) orelse continue;
-            try imports.append(arena, .{ .path = target, .node = node });
+            // Markup imports what other markup turns into.
+            const imported = if (isMarkup(source.path)) try outputPath(arena, path) else path;
+            const target = try find(arena, io, root, imported) orelse continue;
+            try imports.append(arena, .{
+                .path = target,
+                .name = if (ast_index == 0) try publicName(arena, ast, node) else null,
+            });
         } else {
             const contents = Dir.cwd().readFileAlloc(io, try Dir.path.join(scratch, &.{ root, path }), arena, .unlimited) catch |err| switch (err) {
                 error.OutOfMemory, error.Canceled => |e| return e,
@@ -151,18 +154,19 @@ fn collect(source: *Source, arena: Allocator, scratch: Allocator, io: std.Io, ro
             };
             try embeds.append(arena, .{ .path = path, .contents = contents });
         }
-    }
-
-    for (ast.rootDecls()) |decl| {
-        const variable = ast.fullVarDecl(decl) orelse continue;
-        if (variable.visib_token == null) continue;
-        const value = variable.ast.init_node.unwrap() orelse continue;
-        for (imports.items) |*import| {
-            if (import.node == value) import.name = try arena.dupe(u8, ast.tokenSlice(variable.ast.mut_token + 1));
-        }
-    }
+    };
     source.imports = imports.items;
     source.embeds = embeds.items;
+}
+
+// `name` for the value of a top level `pub const name = …`.
+fn publicName(arena: Allocator, ast: *const Ast, value: Ast.Node.Index) !?[]const u8 {
+    for (ast.rootDecls()) |decl| {
+        const variable = ast.fullVarDecl(decl) orelse continue;
+        if (variable.visib_token == null or variable.ast.init_node.unwrap() != value) continue;
+        return try arena.dupe(u8, ast.tokenSlice(variable.ast.mut_token + 1));
+    }
+    return null;
 }
 
 // The file behind an import of `path`: the markup a `.zig` is made from, or `path` itself.
