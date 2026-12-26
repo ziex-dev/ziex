@@ -1,10 +1,13 @@
 const Response = @This();
 
 const std = @import("std");
-const http = @import("../http.zig");
-const Transport = @import("Transport.zig");
+const zx = @import("../../../root.zig");
+
+const http = zx.http;
+const Transport = zx.http.Transport;
 
 pub const CookieOptions = http.CookieOptions;
+pub const ContentType = http.ContentType;
 
 /// The Headers object associated with the response.
 ///
@@ -150,127 +153,3 @@ pub fn init(options: Init) Response {
         .cookies = .{ .transport = options.transport },
     };
 }
-
-/// Common MIME content types.
-///
-/// MDN: https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/MIME_types/Common_types
-///
-pub const ContentType = enum {
-    // Application types
-    @"application/gzip",
-    @"application/javascript",
-    @"application/json",
-    @"application/octet-stream",
-    @"application/pdf",
-    @"application/wasm",
-    @"application/xhtml+xml",
-    @"application/xml",
-    @"application/x-www-form-urlencoded",
-
-    // Audio types
-    @"audio/aac",
-    @"audio/mpeg",
-    @"audio/ogg",
-    @"audio/wav",
-    @"audio/webm",
-
-    // Font types
-    @"font/otf",
-    @"font/ttf",
-    @"font/woff",
-    @"font/woff2",
-
-    // Image types
-    @"image/avif",
-    @"image/bmp",
-    @"image/gif",
-    @"image/jpeg",
-    @"image/png",
-    @"image/svg+xml",
-    @"image/x-icon",
-    @"image/tiff",
-    @"image/webp",
-
-    // Multipart types
-    @"multipart/form-data",
-
-    // Text types
-    @"text/css",
-    @"text/csv",
-    @"text/html",
-    @"text/javascript",
-    @"text/markdown",
-    @"text/plain",
-    @"text/xml",
-
-    // Video types
-    @"video/mp4",
-    @"video/mpeg",
-    @"video/ogg",
-    @"video/webm",
-    @"video/x-msvideo",
-
-    /// The type for a file name's extension, or null when it isn't one listed here.
-    pub fn fromPath(path: []const u8) ?ContentType {
-        const ext = std.Io.Dir.path.extension(path);
-        for (extensions) |e| if (std.ascii.eqlIgnoreCase(ext, e[0])) return e[1];
-        return null;
-    }
-
-    /// Whether the type is text, so its `Content-Type` can name a charset.
-    pub fn isText(ct: ContentType) bool {
-        return switch (ct) {
-            .@"application/javascript",
-            .@"application/json",
-            .@"application/xhtml+xml",
-            .@"application/xml",
-            .@"image/svg+xml",
-            => true,
-            else => std.mem.startsWith(u8, @tagName(ct), "text/"),
-        };
-    }
-
-    const extensions = [_]struct { []const u8, ContentType }{
-        .{ ".html", .@"text/html" },
-        .{ ".htm", .@"text/html" },
-        .{ ".xhtml", .@"application/xhtml+xml" },
-        .{ ".css", .@"text/css" },
-        .{ ".js", .@"text/javascript" },
-        .{ ".mjs", .@"text/javascript" },
-        .{ ".json", .@"application/json" },
-        .{ ".map", .@"application/json" },
-        .{ ".txt", .@"text/plain" },
-        .{ ".md", .@"text/markdown" },
-        .{ ".csv", .@"text/csv" },
-        .{ ".xml", .@"application/xml" },
-        .{ ".wasm", .@"application/wasm" },
-        .{ ".pdf", .@"application/pdf" },
-        .{ ".gz", .@"application/gzip" },
-        .{ ".svg", .@"image/svg+xml" },
-        .{ ".png", .@"image/png" },
-        .{ ".jpg", .@"image/jpeg" },
-        .{ ".jpeg", .@"image/jpeg" },
-        .{ ".gif", .@"image/gif" },
-        .{ ".webp", .@"image/webp" },
-        .{ ".avif", .@"image/avif" },
-        .{ ".bmp", .@"image/bmp" },
-        .{ ".tif", .@"image/tiff" },
-        .{ ".tiff", .@"image/tiff" },
-        .{ ".ico", .@"image/x-icon" },
-        .{ ".woff", .@"font/woff" },
-        .{ ".woff2", .@"font/woff2" },
-        .{ ".ttf", .@"font/ttf" },
-        .{ ".otf", .@"font/otf" },
-        .{ ".mp3", .@"audio/mpeg" },
-        .{ ".wav", .@"audio/wav" },
-        .{ ".aac", .@"audio/aac" },
-        .{ ".ogg", .@"audio/ogg" },
-        .{ ".oga", .@"audio/ogg" },
-        .{ ".weba", .@"audio/webm" },
-        .{ ".mp4", .@"video/mp4" },
-        .{ ".mpeg", .@"video/mpeg" },
-        .{ ".ogv", .@"video/ogg" },
-        .{ ".webm", .@"video/webm" },
-        .{ ".avi", .@"video/x-msvideo" },
-    };
-};

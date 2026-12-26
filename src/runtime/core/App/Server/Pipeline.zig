@@ -289,7 +289,7 @@ const Exchange = struct {
         if (try x.direct(c)) return;
         const body = x.html(c) catch |err| {
             std.log.err("rendering the {d} page of {s}: {t}", .{ x.conn.status, x.path, err });
-            return x.write(if (x.conn.status == 404) "404 Not Found" else "500 Internal Server Error");
+            return x.write(try x.ctx.arena.print("{f}", .{x.response}));
         };
         try x.write(body);
     }

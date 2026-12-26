@@ -6,6 +6,8 @@
 const std = @import("std");
 const zx = @import("../../root.zig");
 
+const schema = @import("../core/App/Router/schema.zig");
+
 const Component = zx.Component;
 
 pub fn page(comptime path: []const u8, comptime M: type) void {
@@ -72,8 +74,23 @@ pub fn route(comptime path: []const u8, comptime M: type) void {
         if (std.mem.eql(u8, name, "Route") or isAllUpper(name)) {
             const f = fnInfo(@TypeOf(@field(M, name))) orelse continue;
             const sig = "pub fn " ++ name ++ "(route: zx.Route) !void";
-            params(path, M, name, sig, f, 1, 3);
-            first(path, M, name, sig, f, zx.Route, "zx.Route");
+            var schemas: usize = 0;
+            for (f.param_types) |maybe| {
+                const P = maybe orelse fail(path, M, name, sig, "must not take a generic parameter");
+                if (schema.isSchema(P)) schemas += 1;
+                const Child = switch (@typeInfo(P)) {
+                    .pointer => |p| p.child,
+                    .optional => |o| o.child,
+                    else => continue,
+                };
+                if (schema.isSchema(Child)) fail(path, M, name, sig, "must take `zx.Route.Schema` by value");
+            }
+            if (schemas > 1) fail(path, M, name, sig, "must take one `zx.Route.Schema`");
+            // The schema holds the route, so it can come first in its place.
+            const schema_first = f.param_types.len > 0 and schema.isSchema(f.param_types[0].?);
+            params(path, M, name, sig, f, 1, if (schema_first) 3 else 3 + schemas);
+            for (f.param_types[1..]) |P| if (P == zx.Route) fail(path, M, name, sig, "must take `zx.Route` first");
+            if (!schema_first) first(path, M, name, sig, f, zx.Route, "zx.Route");
             returns(path, M, name, sig, f, .void_or_error);
         }
     }

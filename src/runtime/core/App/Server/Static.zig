@@ -4,9 +4,11 @@
 //! conditional 304s, single byte ranges, and a Cache-Control on every response.
 const std = @import("std");
 const builtin = @import("builtin");
+const zx = @import("../../../../root.zig");
 const embedded = @import("zx_static");
-const parseHttpDate = @import("../../Bucket/S3/xml.zig").parseHttpDate;
-const ContentType = @import("../../http.zig").Response.ContentType;
+
+const parseHttpDate = zx.Bucket.S3.xml.parseHttpDate;
+const ContentType = zx.http.ContentType;
 
 const Header = std.http.Header;
 

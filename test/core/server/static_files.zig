@@ -173,13 +173,43 @@ test "Static.clean" {
 }
 
 test "ContentType.fromPath and Static.mime" {
-    try expectEqual(zx.http.Response.ContentType.@"image/png", zx.http.Response.ContentType.fromPath("/a/b.PNG").?);
-    try expectEqual(null, zx.http.Response.ContentType.fromPath("/a/b.unknown"));
-    try expectEqual(null, zx.http.Response.ContentType.fromPath("/a/noext"));
+    try expectEqual(zx.http.ContentType.@"image/png", zx.http.ContentType.fromPath("/a/b.PNG").?);
+    try expectEqual(null, zx.http.ContentType.fromPath("/a/b.unknown"));
+    try expectEqual(null, zx.http.ContentType.fromPath("/a/noext"));
     try expectEqualStrings("text/javascript; charset=utf-8", Static.mime("/assets/app.mjs"));
     try expectEqualStrings("image/svg+xml; charset=utf-8", Static.mime("/logo.svg"));
     try expectEqualStrings("application/wasm", Static.mime("/assets/_/app.wasm"));
     try expectEqualStrings("application/octet-stream", Static.mime("/file.bin"));
+}
+
+test "ContentType > reads a Content-Type header" {
+    const ContentType = zx.http.ContentType;
+    try expectEqualStrings("text/html", ContentType.essence(" text/html ; charset=utf-8"));
+    try expectEqualStrings("", ContentType.essence(" ; charset=utf-8"));
+    try expectEqual(ContentType.@"multipart/form-data", ContentType.fromHeader("Multipart/Form-Data; boundary=x").?);
+    try expectEqual(null, ContentType.fromHeader("application/x-www-form-urlencodedfoo"));
+    try expectEqual(null, ContentType.fromHeader(""));
+    for ([_][]const u8{ "application/json", "Text/JSON; charset=utf-8", "model/gltf+json" }) |h| try expect(ContentType.isJson(h));
+    for ([_][]const u8{ "", "json", "/x+json", "application/jsonp", "text/plain; a=b+json" }) |h| try expect(!ContentType.isJson(h));
+}
+
+test "ContentType > picks how a form body is read" {
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const parts = "--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n--x--\r\n";
+    for ([_]struct { []const u8, []const u8, ?[]const u8 }{
+        .{ "Multipart/Form-Data; boundary=x", parts, "1" },
+        .{ "text/plain; note=multipart/form-data; boundary=x", parts, null },
+        .{ "Application/X-WWW-Form-Urlencoded; charset=utf-8", "a=1", "1" },
+        .{ "application/x-www-form-urlencodedfoo", "a=1", null },
+    }) |case| {
+        var conn: zx.http.Conn = .init(arena_state.allocator());
+        conn.headers = &.{.{ .name = "Content-Type", .value = case[0] }};
+        conn.content_type = case[0];
+        conn.body = case[1];
+        const value = conn.request(.POST, "/", "/").form().get("a");
+        try std.testing.expectEqualDeep(case[2], value);
+    }
 }
 
 test "Static.httpDate" {

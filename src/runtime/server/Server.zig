@@ -6,6 +6,7 @@ const zx = @import("../../root.zig");
 const constants = @import("../core/constants.zig");
 const AppConfig = @import("../core/App/Config.zig");
 const validate = @import("validate.zig");
+const schema = @import("../core/App/Router/schema.zig");
 const routing = @import("../core/App/Router/routing.zig");
 
 const Allocator = std.mem.Allocator;
@@ -465,30 +466,34 @@ pub const App = struct {
     }
 
     /// Wrapper to allow routes to return void or !void.
-    /// Route function shape: `(ctx: zx.Route, app?: App, state?: State)` - positional.
+    /// Route function shape: `(ctx?: zx.Route, app?: App, state?: State)`. `app` and `state` are
+    /// positional; a `zx.Route.Schema(...)` is found by type and can sit in any slot.
     fn wrapRoute(comptime routeFn: anytype) RouteHandler {
         const fn_info = @typeInfo(@TypeOf(routeFn)).@"fn";
         const R = fn_info.return_type.?;
-        const n_params = fn_info.param_types.len;
 
         return struct {
             fn wrapper(ctx: zx.Route, app_ptr: ?*const anyopaque, state_ptr: ?*const anyopaque) anyerror!void {
-                if (n_params == 1) {
-                    if (R == void) routeFn(ctx) else try routeFn(ctx);
-                    return;
+                comptime var types: [fn_info.param_types.len]type = undefined;
+                inline for (fn_info.param_types, 0..) |P, i| types[i] = P.?;
+
+                var args: @Tuple(&types) = undefined;
+                comptime var injected: usize = 0;
+                inline for (types, 0..) |T, i| {
+                    if (T == zx.Route) {
+                        args[i] = ctx;
+                    } else if (comptime schema.isSchema(T)) {
+                        args[i] = .init(ctx);
+                    } else {
+                        args[i] = switch (injected) {
+                            0 => try injectApp(T, app_ptr),
+                            1 => try injectState(T, state_ptr),
+                            else => @compileError("Route function takes at most (ctx, app?, state?) and a zx.Route.Schema"),
+                        };
+                        injected += 1;
+                    }
                 }
-                if (n_params == 2) {
-                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
-                    if (R == void) routeFn(ctx, app_with_ctx) else try routeFn(ctx, app_with_ctx);
-                    return;
-                }
-                if (n_params == 3) {
-                    const app_with_ctx = try injectApp(fn_info.param_types[1].?, app_ptr);
-                    const state = try injectState(fn_info.param_types[2].?, state_ptr);
-                    if (R == void) routeFn(ctx, app_with_ctx, state) else try routeFn(ctx, app_with_ctx, state);
-                    return;
-                }
-                @compileError("Route function must have 1-3 parameters: (ctx, app?, state?)");
+                if (R == void) @call(.auto, routeFn, args) else try @call(.auto, routeFn, args);
             }
         }.wrapper;
     }

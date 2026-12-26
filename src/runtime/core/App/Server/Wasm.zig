@@ -480,7 +480,7 @@ fn writeFlushed(out: *std.Io.Writer, bytes: []const u8) anyerror!void {
     try out.flush();
 }
 
-// null err: 404, otherwise 500.
+// null err: 404, otherwise its `errorStatus`.
 fn writeErrorBody(ctx: *const Ctx, err: ?anyerror) !void {
     const component = if (err) |e|
         core_handler.prepareError(ctx.http, ctx.pathname, ctx.request, ctx.response, ctx.allocator, ctx.io, null, e)
