@@ -3,7 +3,10 @@ const testing = std.testing;
 const lang = @import("lang");
 const dwarf = lang.dwarf;
 
-const generated = "/cache/app/page.zig";
+// As the line table's directory and name are joined, with the system's separators.
+fn generatedPath(arena: std.mem.Allocator, name: []const u8) ![]const u8 {
+    return std.Io.Dir.path.resolveAlloc(arena, &.{ "/cache", name });
+}
 
 // `return` is on line 2 of the .zx and on line 3 of the Zig, after the builder.
 const zx = "fn a() void {\n    return (<p />);\n}\n";
@@ -51,7 +54,7 @@ fn sources(arena: std.mem.Allocator) !dwarf.Sources {
     var source = (try dwarf.Source.parse(arena, zig)).?;
     try testing.expectEqualStrings("app/page.zx", source.path);
     source.path = "/app/page.zx";
-    try list.put(arena, generated, source);
+    try list.put(arena, try generatedPath(arena, "app/page.zig"), source);
     return list;
 }
 
@@ -83,7 +86,7 @@ test "dwarf > lines, calls and offsets point at the .zx" {
 
     const paths = try dwarf.filePaths(arena, wasm);
     try testing.expectEqual(2, paths.len);
-    try testing.expectEqualStrings(generated, paths[0]);
+    try testing.expectEqualStrings(try generatedPath(arena, "app/page.zig"), paths[0]);
 
     const list = try sources(arena);
     // The builder and `return` are both line 2: +1, then +0 with the same advance.
@@ -108,7 +111,7 @@ test "dwarf > a copied file keeps its lines" {
     const program = [_]u8{ 5, 5, next_line, next_line } ++ end;
     const wasm = try module(arena, try lineUnit(arena, "app/util.zig\x00\x01\x00\x00", &program), "", "");
     var list: dwarf.Sources = .empty;
-    try list.put(arena, "/cache/app/util.zig", .{ .path = "/app/util.zig" });
+    try list.put(arena, try generatedPath(arena, "app/util.zig"), .{ .path = "/app/util.zig" });
     const expected = try module(arena, try lineUnit(arena, "/app/util.zig\x00\x00\x00\x00", &program), "", "");
     try testing.expectEqualSlices(u8, expected, try dwarf.remap(arena, wasm, &list));
 }
@@ -127,8 +130,9 @@ test "dwarf > a wasm without debug info stays as it is" {
 test "dwarf > lines map both ways, past copied whitespace" {
     var arena_instance: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_instance.deinit();
-    const list = try sources(arena_instance.allocator());
-    const map = list.get(generated).?;
+    const arena = arena_instance.allocator();
+    const list = try sources(arena);
+    const map = list.get(try generatedPath(arena, "app/page.zig")).?;
     try testing.expectEqual(1, map.toGeneratedLine(1));
     try testing.expectEqual(2, map.toSource(.{ .line = 3 }).line);
     const line = map.toGeneratedLine(2).?;
