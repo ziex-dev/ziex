@@ -205,7 +205,21 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     }
     try table.writer.writeByte('}');
 
-    _ = try style_struct.addMethod(fa, "", "format", "(self: Style, w: *std.Io.Writer) std.Io.Writer.Error!void", "return core.formatStyle(self, selectors, w);");
+    _ = try style_struct.addMethod(fa, "", "format", "(self: *const Style, w: *std.Io.Writer) std.Io.Writer.Error!void", "return core.formatStyle(self, selectors, w);");
+
+    var prop_union: std.Io.Writer.Allocating = .init(a);
+    try prop_union.writer.writeAll("union(enum) {\n");
+    for (prop_data.keys()) |name| {
+        try prop_union.writer.print("    {s}: {s},\n", .{ try cleanName(a, name, .snake), try cleanName(a, name, .pascal) });
+    }
+    try prop_union.writer.writeAll(
+        \\
+        \\    pub fn format(self: Prop, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        \\        return core.formatProp(&self, w);
+        \\    }
+        \\}
+    );
+    _ = try file.addConst("Prop", "", prop_union.written());
     _ = try file.addConst("Nested", "", "struct { []const u8, Style }");
     _ = try file.addConst("selectors", "", table.written());
 

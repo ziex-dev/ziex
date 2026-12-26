@@ -27,7 +27,7 @@ pub fn ProgressDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
 
             <div class="demo-panel timer-output">
                 <div class="progress-track">
-                    <div class="progress-fill" style=`width:{progress}%`></div>
+                    <div class="progress-fill" style={zx.style.Prop{ .width = .percent(@floatFromInt(progress.get())) }}></div>
                 </div>
                 <span class="timer-count">{progress}%</span>
             </div>

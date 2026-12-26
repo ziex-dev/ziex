@@ -147,6 +147,33 @@ test "a runtime style attribute is formatted at runtime" {
     try std.testing.expectEqualStrings("width: 6px; ", attr.value.?);
 }
 
+test "a property on its own" {
+    const Prop = zx.style.Prop;
+    var buffer: [64]u8 = undefined;
+    try std.testing.expectEqualStrings("-webkit-box-flex: 1; ", try std.fmt.bufPrint(&buffer, "{f}", .{Prop{ .webkit_box_flex = .number(1) }}));
+    try std.testing.expect(@sizeOf(Prop) <= 64);
+}
+
+test "a list of styles is written in order" {
+    const Prop = zx.style.Prop;
+    var ctx = zx.x.allocInit(std.testing.allocator, .{});
+    var width: f32 = 6;
+    _ = &width;
+
+    const attr = ctx.attr(@src(), "style", .{ Prop{ .width = .px(width) }, card, zx.Style{ .height = .px(width) } }).?;
+    defer std.testing.allocator.free(attr.value.?);
+    try std.testing.expectEqualStrings("width: 6px; width: 4px; &:hover { display: none; } height: 6px; ", attr.value.?);
+}
+
+test "a comptime-known list of styles isn't allocated" {
+    var fa: std.testing.FailingAllocator = .init(std.testing.allocator, .{ .fail_index = 0 });
+    var ctx = zx.x.allocInit(fa.allocator(), .{});
+
+    const attr = ctx.attr(@src(), "style", .{ comptime zx.Style{ .height = .px(8) }, comptime zx.style.Prop{ .width = .px(5) } }).?;
+    try std.testing.expectEqualStrings("height: 8px; width: 5px; ", attr.value.?);
+    try std.testing.expect(!fa.has_induced_failure);
+}
+
 fn Card() zx.Component {
     var ctx = zx.x.init(.{ .src = @src() });
     return ctx.ele(.div, .{ .attributes = ctx.attrs(.{ctx.attr(@src(), "style", card)}) });

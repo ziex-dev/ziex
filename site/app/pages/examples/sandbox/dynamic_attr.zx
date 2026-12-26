@@ -9,11 +9,13 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             <button class={if (is_dark) "btn-dark" else "btn-light"}>
                 Click Me
             </button>
-            <div style=`width: {size}px; height: {size}px; background: #3b82f6; border-radius: 4px;`> </div>
+            <div style={.{ box, zx.style.Prop{ .width = .px(size) }, zx.style.Prop{ .height = .px(size) } }}> </div>
             <p>Hello, <span id={user_name}>{user_name}</span>!</p>
         </main>
     );
 }
+
+const box: zx.Style = .{ .background = .hex(0x3b82f6), .border_radius = .px(4) };
 
 const std = @import("std");
 const zx = @import("zx");

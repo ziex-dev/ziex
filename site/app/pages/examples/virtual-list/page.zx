@@ -56,7 +56,7 @@ pub fn VirtualGrid(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     <span class="vg-num">Amount</span>
                 </div>
                 <div class="vg-scroll" onscroll={onScroll}>
-                    <div style={allocator.print("height: {d}px", .{spacer_px}) catch ""}>
+                    <div style={comptime zx.Style{ .height = .px(spacer_px) }}>
                         <div class="vg-window">
                             <div style={allocator.print("transform: translateY({d:.2}px)", .{shift}) catch ""}>
                                 {for (start..end) |pos| (<Row index={rowAt(@intCast(pos))} tick={tick.get()} />)}

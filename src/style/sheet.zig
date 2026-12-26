@@ -77,7 +77,7 @@ pub fn write(gpa: Allocator, comptime M: type, w: *Writer) !void {
 // Nested rules are written out in full, for browsers without CSS nesting.
 fn writeRule(arena: Allocator, selector: []const u8, style: *const Style, w: *Writer) anyerror!void {
     var declarations: Writer.Allocating = .init(arena);
-    try core.formatDeclarations(style.*, properties.selectors, &declarations.writer);
+    try core.formatDeclarations(style, properties.selectors, &declarations.writer);
     const text = std.mem.trimEnd(u8, declarations.written(), " ");
     if (selector.len == 0) {
         try w.writeAll(text);

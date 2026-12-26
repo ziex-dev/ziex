@@ -364,7 +364,8 @@ pub const Any = struct {
 pub const Variable = struct { []const u8, Any };
 
 // Writes declarations first, then nested rules, as CSS nesting needs. `selectors` maps
-// the fields of `style` that hold a nested style to what they select.
+// the fields of `style` that hold a nested style to what they select. `style` is a pointer,
+// as a style is too large to copy.
 pub fn formatStyle(style: anytype, comptime selectors: anytype, w: *Writer) Writer.Error!void {
     try formatDeclarations(style, selectors, w);
     try formatSelected(style, selectors, '&', w);
@@ -374,15 +375,15 @@ pub fn formatStyle(style: anytype, comptime selectors: anytype, w: *Writer) Writ
 }
 
 pub fn formatDeclarations(style: anytype, comptime selectors: anytype, w: *Writer) Writer.Error!void {
-    @setEvalBranchQuota(20_000);
+    @setEvalBranchQuota(500_000);
     for (style.vars) |variable| {
         try w.print("--{s}: ", .{variable[0]});
         try variable[1].format(w);
         try w.writeAll("; ");
     }
-    inline for (@typeInfo(@TypeOf(style)).@"struct".field_names) |name| {
+    inline for (@typeInfo(@TypeOf(style.*)).@"struct".field_names) |name| {
         if (comptime isReserved(name) or @hasField(@TypeOf(selectors), name)) continue;
-        if (@field(style, name)) |*value| try formatDeclaration(name, &value.value, w);
+        if (@field(style, name)) |*value| try formatDeclaration(comptime cssName(name), &value.value, w);
     }
     if (style.extra) |text| try w.writeAll(text);
 }
@@ -396,8 +397,16 @@ fn formatSelected(style: anytype, comptime selectors: anytype, comptime start: u
     }
 }
 
+// Writes the declaration of a `Prop`, a union with a tag for each property.
+pub fn formatProp(prop: anytype, w: *Writer) Writer.Error!void {
+    @setEvalBranchQuota(500_000);
+    switch (prop.*) {
+        inline else => |*value, tag| try formatDeclaration(comptime cssName(@tagName(tag)), &value.value, w),
+    }
+}
+
 noinline fn formatDeclaration(name: []const u8, value: *const Value, w: *Writer) Writer.Error!void {
-    try formatName(name, w);
+    try w.writeAll(name);
     try w.writeAll(": ");
     try value.format(w);
     try w.writeAll("; ");
@@ -414,6 +423,16 @@ fn isReserved(name: []const u8) bool {
         if (std.mem.eql(u8, name, reserved)) return true;
     }
     return false;
+}
+
+fn cssName(comptime name: []const u8) []const u8 {
+    comptime {
+        var buffer: [name.len + 1]u8 = undefined;
+        var w: Writer = .fixed(&buffer);
+        formatName(name, &w) catch unreachable;
+        const final = buffer[0..w.end].*;
+        return &final;
+    }
 }
 
 // Writes a Zig name as its CSS one: `webkit_box_flex` is `-webkit-box-flex`. An underscore

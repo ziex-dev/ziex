@@ -553,7 +553,7 @@ fn HoverCard(allocator: zx.Allocator, props: struct { hover: Hover, tables: []co
     const h = props.hover;
     const lines = hoverLines(allocator, props.tables, h.kind, h.name);
     return (
-        <div @{allocator} class="studio-hover" style=`left: {h.x + 12}px; top: {h.y + 18}px`>
+        <div @{allocator} class="studio-hover" style={.{ zx.style.Prop{ .left = .px(@floatFromInt(h.x + 12)) }, zx.style.Prop{ .top = .px(@floatFromInt(h.y + 18)) } }}>
             <div class="studio-hover-title">
                 <span class="tok-keyword">{@tagName(h.kind)}</span> <span class={tokenClass(h.kind, false)}>{h.name}</span>
             </div>

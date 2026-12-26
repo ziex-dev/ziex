@@ -314,9 +314,10 @@ pub fn createTodo(form: struct { title: []const u8 }, saved: *zx.State(bool)) vo
 
 // --- inline style ---
 pub fn Style__Bar(allocator: zx.Allocator, props: struct { percent: f32 }) zx.Component {
-    const fill: zx.Style = .{ .width = .percent(props.percent), .height = .px(8) };
-    return (<div @{allocator} style={fill}></div>);
+    return (<div @{allocator} style={.{ bar, zx.style.Prop{ .width = .percent(props.percent) } }}></div>);
 }
+
+const bar: zx.Style = .{ .height = .px(8), .background_color = .hex(0x4ade80) };
 
 // --- prerender ---
 pub const Prerender__options = zx.Page.Options{ .rendering = .prerendered };
@@ -353,7 +354,7 @@ comptime {
             &Kv__remember,                          &Db__overview,        &Bucket__POST,   &Bucket__GET,        &Email__sendReceipt,
             &Ai__summarize,                         &AiStream__GET,       &Flag__Page,     &Secrets__stripeKey, &Auth__Route,
             &Auth__Proxy,                           &Telemetry__POST,     &Mcp__Route,     &Ws__connect,
-            &TodoForm,                              &Style__Bar,          &Main__main,     &Prerender__options, &@import("snippets/shop/shop.zx").Page,
+            &TodoForm,                              &Style__Bar,          &Main__main,     &Prerender__options, &@import("snippets/shop/page.zx").Page,
             &@import("snippets/about.mdzx").render,
         };
     } else _ = &onRead;

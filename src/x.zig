@@ -221,12 +221,30 @@ fn ContextType(comptime static: ?InitOptions) type {
         /// Returns null for values that should omit the attribute (false booleans, null optionals)
         ///
         /// `src` is the attribute's call-site `@src()` (emitted by the transpiler).
-        // Inline so a comptime-known `zx.Style` stays known, and its CSS is a constant.
+        // Inline so comptime-known styles stay known, and their CSS is a constant.
         pub inline fn attr(self: *Self, comptime src: ?std.lang.SourceLocation, comptime name: []const u8, val: anytype) ?Element.Attribute {
-            if (comptime @TypeOf(val) == zx.Style) {
+            // No `&val` here: like `val.x` below, it compiles a browser handler into the server.
+            const T = @TypeOf(val);
+            const is_list = comptime std.mem.eql(u8, name, "style") and isTuple(T);
+            if (comptime is_list or T == zx.Style or T == zx.style.Prop) {
                 if (comptime prp.isComptime(@TypeOf(.{val}))) return .{ .name = name, .value = comptime styleText(val) };
             }
+            if (is_list) return .{ .name = name, .value = self.styleList(val) };
             return self.attrAny(src, name, val);
+        }
+
+        fn styleList(self: *Self, styles: anytype) []const u8 {
+            var css: std.Io.Writer.Allocating = .init(self.getAlloc());
+            const info = @typeInfo(@TypeOf(styles)).@"struct";
+            inline for (info.field_names, info.field_types, info.field_attrs) |field, T, field_attr| {
+                comptime checkStyle(T);
+                if (field_attr.@"comptime") {
+                    css.writer.writeAll(comptime styleText(field_attr.defaultValue(T).?)) catch @panic("OOM");
+                } else {
+                    @field(styles, field).format(&css.writer) catch @panic("OOM");
+                }
+            }
+            return css.toOwnedSlice() catch @panic("OOM");
         }
 
         fn attrAny(self: *Self, comptime src: ?std.lang.SourceLocation, comptime name: []const u8, val: anytype) ?Element.Attribute {
@@ -915,9 +933,23 @@ fn freeze(comptime T: type, comptime items: []const T) []const T {
     return &arr;
 }
 
-fn styleText(comptime style: zx.Style) []const u8 {
+fn styleText(comptime style: anytype) []const u8 {
     @setEvalBranchQuota(10_000_000);
-    return std.fmt.comptimePrint("{f}", .{style});
+    if (!isTuple(@TypeOf(style))) {
+        checkStyle(@TypeOf(style));
+        return std.fmt.comptimePrint("{f}", .{style});
+    }
+    var out: []const u8 = "";
+    for (0..style.len) |i| out = out ++ styleText(style[i]);
+    return out;
+}
+
+fn isTuple(comptime T: type) bool {
+    return @typeInfo(T) == .@"struct" and @typeInfo(T).@"struct".is_tuple;
+}
+
+fn checkStyle(comptime T: type) void {
+    if (T != zx.Style and T != zx.style.Prop) @compileError("a style list takes zx.Style and zx.style.Prop, not " ++ @typeName(T));
 }
 
 fn stateValue(state: anytype) @TypeOf(state.get()) {

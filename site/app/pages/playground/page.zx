@@ -403,7 +403,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                     {if (model.panel_open) (
                         <div class="pg-hsplitter" aria-hidden="true" onpointerdown={hooks.bind(onPanelResizeStart, .{})} onpointermove={hooks.bind(onPanelResize, .{})} onpointerup={hooks.bind(onPanelResizeEnd, .{})}></div>
                     )}
-                    <div class={if (model.panel_open) "pg-terminal" else "pg-terminal collapsed"} id="pg-terminal" style={panelStyle(allocator)}>
+                    <div class={if (model.panel_open) "pg-terminal" else "pg-terminal collapsed"} id="pg-terminal" style={panelStyle()}>
                         <div class="pg-terminal-header" title="Show/Hide output" onclick={hooks.bind(onTogglePanel, .{})}>
                             <div class="pg-terminal-title">
                                 <span class={if (model.failed) "pg-terminal-title-dot is-error" else "pg-terminal-title-dot"}></span>
@@ -435,7 +435,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                     <div class="pg-vsplitter" aria-hidden="true" onpointerdown={hooks.bind(onCameraResizeStart, .{})} onpointermove={hooks.bind(onCameraResize, .{})} onpointerup={hooks.bind(onCameraResizeEnd, .{})}></div>
                                 )}
                                 // The camera's video is added by components/studio/camera.zig.
-                                {if (cameraInTerminal()) (<div class="pg-terminal-camera" id="pg-camera" aria-label="Camera" style={cameraStyle(allocator)}></div>)}
+                                {if (cameraInTerminal()) (<div class="pg-terminal-camera" id="pg-camera" aria-label="Camera" style={cameraStyle()}></div>)}
                             </div>
                         )}
                     </div>
@@ -446,7 +446,7 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                 )}
                 {if (cameraInPane()) (
                     // The camera's video is added by components/studio/camera.zig.
-                    <div class="pg-camera-pane" id="pg-camera" aria-label="Camera" style={cameraPaneStyle(allocator)}></div>
+                    <div class="pg-camera-pane" id="pg-camera" aria-label="Camera" style={cameraPaneStyle()}></div>
                 )}
             </div>
         </div>
@@ -1429,8 +1429,8 @@ fn syncCamera() void {
     camera_shown = true;
 }
 
-fn cameraStyle(a: std.mem.Allocator) []const u8 {
-    return a.print("width: {d}px", .{model.settings.camera_width}) catch "";
+fn cameraStyle() zx.style.Prop {
+    return .{ .width = .px(@floatFromInt(model.settings.camera_width)) };
 }
 
 var camera_dragging = false;
@@ -1463,8 +1463,8 @@ fn onCameraResize(e: *zx.client.Event) void {
     style.setProperty("width", std.mem.print(&buf, "{d}px", .{model.settings.camera_width}) catch return, null);
 }
 
-fn cameraPaneStyle(a: std.mem.Allocator) []const u8 {
-    return a.print("width: {d}px", .{model.settings.camera_pane_width}) catch "";
+fn cameraPaneStyle() zx.style.Prop {
+    return .{ .width = .px(@floatFromInt(model.settings.camera_pane_width)) };
 }
 
 fn onCameraPaneResize(e: *zx.client.Event) void {
@@ -3087,8 +3087,8 @@ fn onSplitEnd(_: *zx.client.Event) void {
 
 var panel_dragging = false;
 
-fn panelStyle(a: std.mem.Allocator) []const u8 {
-    return a.print("height: {d}px", .{model.panel_height}) catch "";
+fn panelStyle() zx.style.Prop {
+    return .{ .height = .px(@floatFromInt(model.panel_height)) };
 }
 
 fn onPanelResizeStart(e: *zx.client.Event) void {

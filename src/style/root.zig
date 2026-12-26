@@ -10,6 +10,7 @@ pub const Variable = core.Variable;
 
 pub const Style = properties.Style;
 pub const Nested = properties.Nested;
+pub const Prop = properties.Prop;
 pub const Color = properties.Color;
 
 pub const css = sheet.css;

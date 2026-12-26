@@ -8,7 +8,7 @@ const api_docs = @import("../reference/api_docs.zig");
 const api_src = @embedFile("../reference/api_examples.zx");
 const build_src = @embedFile("../reference/build_examples.zig");
 const shop_style_src = @embedFile("../reference/snippets/shop/style.zig");
-const shop_src = @embedFile("../reference/snippets/shop/shop.zx");
+const shop_src = @embedFile("../reference/snippets/shop/page.zx");
 const symbols = @import("../reference/symbols.zig");
 
 const ExampleBlock = @import("../components/example_block.zx").ExampleBlock;

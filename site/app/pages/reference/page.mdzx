@@ -9,7 +9,7 @@ const examples_src = @embedFile("../examples/feature_examples.zx");
 const conventions_src = @embedFile("file_conventions.zx");
 const api_src = @embedFile("api_examples.zx");
 const build_src = @embedFile("build_examples.zig");
-const shop_src = @embedFile("snippets/shop/shop.zx");
+const shop_src = @embedFile("snippets/shop/page.zx");
 const shop_style_src = @embedFile("snippets/shop/style.zig");
 const about_src = @embedFile("snippets/about.mdzx");
 const greeting_src = @embedFile("snippets/greeting.mdzx");
@@ -433,6 +433,10 @@ For a library's styles, pass its module in the [`app.styles`](#build-options) bu
 ### Inline Styles {#inline-styles}
 
 <CodeBlock code={api(ctx, "inline style")} />
+
+- **Compile time**: a top-level `zx.Style` or a `comptime zx.Style{ … }` becomes a plain string in the binary.
+- **Several styles**: pass them as `.{ a, b }`. Later ones win.
+- **Values computed at render time**: use `zx.style.Prop`, which holds one property and is much cheaper than a `zx.Style`.
 
 ## Markdown Pages <Experimental /> {#mdzx}
 
