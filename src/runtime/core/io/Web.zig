@@ -439,7 +439,7 @@ fn writeConsole(header: []const u8, data: []const []const u8, splat: usize) usiz
 
 fn console(bytes: []const u8) usize {
     const line = std.mem.trimEnd(u8, bytes, "\n");
-    if (line.len > 0) @import("../../wasm/browser.zig").log(0, line.ptr, line.len);
+    if (line.len > 0) host.log(.err, line);
     return bytes.len;
 }
 

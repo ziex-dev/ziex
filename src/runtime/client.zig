@@ -3,8 +3,8 @@ pub const Action = @import("client/Action.zig");
 pub const events = @compileError("zx.client.events is gone: use zx.event, e.g. `zx.event.Keyboard`");
 pub const jsx = @import("client/jsx.zig").component;
 /// Typed browser APIs generated from WebIDL (`zig build gen -- web`).
-pub const web = @import("client/web.zig");
-pub const Callback = web.Callback;
+pub const web = if (js.enabled) @import("client/web.zig") else @compileError("zx.client.web is browser-only: guard with `if (zx.platform.isClient())`");
+pub const Callback = js.Callback;
 
 pub const js = @import("client/js.zig");
 pub const rerender = @import("client/reactivity.zig").rerender;

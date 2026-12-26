@@ -249,15 +249,6 @@ export function createJsImports(
                 return 0;
             }
         },
-        apply(f: number, self: number, args: number, n: number, out: number, mode: number): number {
-            try {
-                writeRaw(out, Reflect.apply(deref(f) as Function, deref(self), readArgs(args, n)), mode);
-                return 1;
-            } catch {
-                writeRaw(out, undefined, mode);
-                return 0;
-            }
-        },
         construct(f: number, args: number, n: number, out: number): number {
             try {
                 writeRaw(out, Reflect.construct(deref(f) as Function, readArgs(args, n)), M_HANDLE);

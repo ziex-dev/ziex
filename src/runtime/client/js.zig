@@ -42,7 +42,6 @@ const ext = if (is_client) struct {
     extern "__zx_js" fn get(h: u32, np: [*]const u8, nl: usize, out: *Raw, mode: Mode) void;
     extern "__zx_js" fn set(h: u32, np: [*]const u8, nl: usize, v: *const Raw) void;
     extern "__zx_js" fn call(h: u32, np: [*]const u8, nl: usize, args: [*]const Raw, n: usize, out: *Raw, mode: Mode) bool;
-    extern "__zx_js" fn apply(f: u32, this: u32, args: [*]const Raw, n: usize, out: *Raw, mode: Mode) bool;
     extern "__zx_js" fn construct(f: u32, args: [*]const Raw, n: usize, out: *Raw) bool;
     extern "__zx_js" fn read(h: u32, out: *Raw, mode: Mode) void;
     extern "__zx_js" fn toRef(v: *const Raw) u32;
@@ -66,10 +65,6 @@ const ext = if (is_client) struct {
     }
     fn set(_: u32, _: [*]const u8, _: usize, _: *const Raw) void {}
     fn call(_: u32, _: [*]const u8, _: usize, _: [*]const Raw, _: usize, out: *Raw, _: Mode) bool {
-        out.* = Raw.undef;
-        return false;
-    }
-    fn apply(_: u32, _: u32, _: [*]const Raw, _: usize, out: *Raw, _: Mode) bool {
         out.* = Raw.undef;
         return false;
     }
@@ -175,15 +170,6 @@ pub const Value = enum(u32) {
     pub fn set(self: Value, n: []const u8, v: Value) !void {
         const r = refRaw(v);
         ext.set(@backingInt(self), n.ptr, n.len, &r);
-    }
-
-    pub fn apply(self: Value, this: Value, args: []Value) !Value {
-        var buf: [16]Raw = undefined;
-        if (args.len > buf.len) return Error.InvalidType;
-        for (args, 0..) |a, i| buf[i] = refRaw(a);
-        var out: Raw = undefined;
-        if (!ext.apply(@backingInt(self), @backingInt(this), &buf, args.len, &out, .handle)) return Error.JsException;
-        return fromHandleRaw(out);
     }
 
     pub fn new(self: Value, args: []Value) !Value {

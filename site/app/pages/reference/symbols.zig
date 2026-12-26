@@ -93,6 +93,8 @@ fn resolve(comptime path: []const u8) ??index.Loc {
         while (end < path.len and (path[end] == '_' or std.ascii.isAlphanumeric(path[end]))) end += 1;
         const name = path[start..end];
         const C = container(parent) orelse return null;
+        // A compile error on the server, so its names come from the index.
+        if (C == zx_module.client and std.mem.eql(u8, name, "web")) return resolveWeb(path[end..]);
         if (@hasDecl(C, name)) {
             const D = @TypeOf(@field(C, name));
             if (D == type) {
@@ -117,6 +119,13 @@ fn resolve(comptime path: []const u8) ??index.Loc {
         }
     }
     return @as(?index.Loc, loc);
+}
+
+// `rest` follows `zx.client.web`; only its first name is checked.
+fn resolveWeb(comptime rest: []const u8) ??index.Loc {
+    var end: usize = @min(rest.len, 1);
+    while (end < rest.len and (rest[end] == '_' or std.ascii.isAlphanumeric(rest[end]))) end += 1;
+    return @as(?index.Loc, lookup("runtime.client.web" ++ rest[0..end]) orelse return null);
 }
 
 fn container(comptime T: type) ?type {

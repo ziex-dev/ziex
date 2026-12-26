@@ -228,6 +228,18 @@ pub fn build(b: *std.Build) !void {
             tests_run.step.dependOn(&install_client.step);
             test_build_step.dependOn(&install_client.step);
             b.step("client-fixture", "Build test/client's wasm").dependOn(&install_client.step);
+
+            // Compile check of every `zx.client.web` binding; they need a browser to run.
+            const web_smoke = b.addExecutable(.{ .name = "web_smoke", .root_module = b.createModule(.{
+                .root_source_file = b.path("test/client/web_smoke.zig"),
+                .target = client_target,
+                .optimize = client_optimize,
+                .imports = &.{.{ .name = "zx", .module = client_zx }},
+            }) });
+            web_smoke.entry = .disabled;
+            test_step.dependOn(&web_smoke.step);
+            test_build_step.dependOn(&web_smoke.step);
+            b.step("web-smoke", "Compile every browser binding").dependOn(&web_smoke.step);
         }
 
         const edge_step = b.step("edge-fixture", "Build test/edge's wasm");

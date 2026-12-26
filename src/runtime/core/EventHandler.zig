@@ -186,6 +186,9 @@ pub fn wrap(comptime func: anytype) Self {
         }
     }
 
+    // Browser code: leave the body out of server builds.
+    if (comptime !is_client) return clientStub();
+
     const Wrapper = struct {
         fn wrapper(ctx: *anyopaque, event: zx.client.Event) void {
             _ = ctx;

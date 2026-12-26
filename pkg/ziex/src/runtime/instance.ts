@@ -1,6 +1,5 @@
-import { ServerBridge, baseImports } from "./bridge";
 import { createRequestHandlers } from "./request";
-import { bindWasmAlloc, memoryIO, type WasmAllocRef } from "./mem";
+import { bindWasmAlloc, logMessage, memoryIO, type WasmAllocRef } from "./mem";
 import { createFetchHandlers, type AssetsFetcher } from "./fetch";
 import { createIoHandlers } from "./io";
 import { createKvHandlers } from "./kv/handlers";
@@ -51,11 +50,15 @@ function createSysHandlers(onPark?: () => void): Handlers {
 
 const levelNames = ["error", "warning", "info", "debug"];
 
-// `std.log`'s default format, `level: message`.
-function logImport(memory: () => WebAssembly.Memory, log: (line: string) => void) {
+// `log` gets `std.log`'s default format, `level: message`; without it, lines go to the console.
+function logImport(memory: () => WebAssembly.Memory, log?: (line: string) => void) {
     const { readString } = memoryIO(memory);
     return {
-        log: (level: number, ptr: number, len: number) => log(`${levelNames[level] ?? "info"}: ${readString(ptr, len)}`),
+        log: (level: number, ptr: number, len: number) => {
+            const message = readString(ptr, len);
+            if (log) log(`${levelNames[level] ?? "info"}: ${message}`);
+            else logMessage(level, message);
+        },
     };
 }
 
@@ -97,7 +100,6 @@ export function instantiate(opts: InstantiateOptions): Instance {
 
     let wasmMemory: WebAssembly.Memory = null!;
     const memory = () => wasmMemory;
-    const bridgeRef: [ServerBridge | null] = [null];
     const allocRef: WasmAllocRef = [null];
     // Calls that suspend at once (the request, its tasks) each need their own stack.
     const gate = createSuspendGate();
@@ -124,12 +126,11 @@ export function instantiate(opts: InstantiateOptions): Instance {
 
     const importObject: WebAssembly.Imports = {
         ...opts.imports?.(memory),
-        __zx: { ...baseImports(bridgeRef), ...(opts.log && logImport(memory, opts.log)), ...createHostImports(handlers, gate) },
+        __zx: { ...logImport(memory, opts.log), ...createHostImports(handlers, gate) },
     };
 
     const instance = new WebAssembly.Instance(opts.module, importObject);
     wasmMemory = instance.exports.memory as WebAssembly.Memory;
-    bridgeRef[0] = new ServerBridge(instance.exports);
     bindWasmAlloc(allocRef, instance.exports);
     const callback = instance.exports.__zx_cb as ((...args: any[]) => void) | undefined;
     if (gate && callback) {

@@ -116,8 +116,6 @@ pub const Promise = struct {
     }
 };
 
-const ext = if (js.enabled) struct {
+const ext = struct {
     extern "__zx_web" fn @"$.then"(p: u32, ok: u32, err: u32) void;
-} else struct {
-    fn @"$.then"(_: u32, _: u32, _: u32) void {}
 };

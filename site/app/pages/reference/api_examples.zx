@@ -352,11 +352,11 @@ comptime {
             &Static__options,                       &Navigation__options, &Data__Page,     &Data__Layout,       &State__Proxy,
             &Kv__remember,                          &Db__overview,        &Bucket__POST,   &Bucket__GET,        &Email__sendReceipt,
             &Ai__summarize,                         &AiStream__GET,       &Flag__Page,     &Secrets__stripeKey, &Auth__Route,
-            &Auth__Proxy,                           &Telemetry__POST,     &Mcp__Route,     &Ws__connect,        &onRead,
+            &Auth__Proxy,                           &Telemetry__POST,     &Mcp__Route,     &Ws__connect,
             &TodoForm,                              &Style__Bar,          &Main__main,     &Prerender__options, &@import("snippets/shop/shop.zx").Page,
             &@import("snippets/about.mdzx").render,
         };
-    }
+    } else _ = &onRead;
 }
 
 const std = @import("std");

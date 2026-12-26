@@ -15,6 +15,7 @@ const core_vdom = @import("../core/vdom.zig");
 const reactivity = @import("reactivity.zig");
 const Marker = @import("Marker.zig");
 const js = @import("js.zig");
+const host = @import("../wasm/imports.zig");
 const handlers = @import("../server/handlers.zig");
 const BlockArena = zx.heap.BlockArena;
 const SlabAllocator = zx.heap.SlabAllocator;
@@ -529,7 +530,7 @@ pub fn report(parts: []const []const u8, err: ?anyerror) void {
         @memcpy(msg[i..][0..2], ": ");
         @memcpy(msg[i + 2 ..], name);
     }
-    @import("../wasm/browser.zig").log(0, msg.ptr, msg.len);
+    host.log(.err, msg);
 }
 
 /// Browser `std.log` sink via `__zx.log`.
@@ -539,14 +540,8 @@ pub fn logFn(
     comptime format: []const u8,
     args: anytype,
 ) void {
-    const level: u8 = switch (message_level) {
-        .err => 0,
-        .warn => 1,
-        .info => 2,
-        .debug => 3,
-    };
     const prefix = if (scope == .default) "" else "(" ++ @tagName(scope) ++ ") ";
     const msg = zx.allocator.print(prefix ++ format, args) catch return;
     defer zx.allocator.free(msg);
-    @import("../wasm/browser.zig").log(level, msg.ptr, msg.len);
+    host.log(message_level, msg);
 }

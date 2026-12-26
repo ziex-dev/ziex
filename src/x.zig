@@ -222,10 +222,12 @@ fn ContextType(comptime static: ?InitOptions) type {
         ///
         /// `src` is the attribute's call-site `@src()` (emitted by the transpiler).
         pub fn attr(self: *Self, comptime src: ?std.lang.SourceLocation, comptime name: []const u8, val: anytype) ?Element.Attribute {
+            // No `val.x` here, even in branches not taken: it references `val`, and
+            // so compiles the body of a browser handler into the server.
             const T = @TypeOf(val);
 
             if (comptime isStatePointer(T)) {
-                return self.attr(src, name, val.get());
+                return self.attr(src, name, stateValue(val));
             }
 
             return switch (@typeInfo(T)) {
@@ -300,7 +302,8 @@ fn ContextType(comptime static: ?InitOptions) type {
                     }
                     break :blk .{ .name = name, .handler = self.boxHandler(handler) };
                 } else if (T == zx.ActionHandle) blk: {
-                    var handler = val.handler;
+                    const handle: zx.ActionHandle = val;
+                    var handler = handle.handler;
                     if (src) |s| {
                         handler.stampId(self.getAlloc(), comptime Id.extendId(null, s, 0));
                     }
@@ -902,6 +905,10 @@ fn fixed(comptime e: Element) bool {
 fn freeze(comptime T: type, comptime items: []const T) []const T {
     const arr: [items.len]T = items[0..items.len].*;
     return &arr;
+}
+
+fn stateValue(state: anytype) @TypeOf(state.get()) {
+    return state.get();
 }
 
 fn attrsMComptime(comptime inputs: anytype) []const Element.Attribute {

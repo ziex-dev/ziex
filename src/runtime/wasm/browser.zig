@@ -27,12 +27,6 @@ pub extern "__zx" fn formData(event_ref: u32, out_ptr: *[*]u8) usize;
 /// bound states as `__$states` when there are any; the reply arrives through `__zx_cb`.
 pub extern "__zx" fn submitForm(vnode_id: u64, id_ptr: [*]const u8, id_len: usize, states_ptr: [*]const u8, states_len: usize, fetch_id: u64) void;
 
-/// `HTMLFormElement.reset()` on form `vnode_id`.
-pub extern "__zx" fn resetForm(vnode_id: u64) void;
-
-/// Logs to the JS console. level: 0 error, 1 warn, 2 info, 3 debug.
-pub extern "__zx" fn log(level: u8, ptr: [*]const u8, len: usize) void;
-
 /// Completes through `__zx_cb` (`fetch_success` / `fetch_error`) with `callback_id`.
 pub extern "__zx" fn fetch(
     url_ptr: [*]const u8,

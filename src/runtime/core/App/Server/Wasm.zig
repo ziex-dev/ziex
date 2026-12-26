@@ -526,5 +526,5 @@ pub fn logFn(
     const prefix = if (scope == .default) "" else "(" ++ @tagName(scope) ++ ") ";
     const msg = zx.allocator.print(prefix ++ format, args) catch return;
     defer zx.allocator.free(msg);
-    ext.log(level, msg);
+    imports.log(level, msg);
 }

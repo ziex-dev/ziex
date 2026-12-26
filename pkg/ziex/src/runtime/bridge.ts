@@ -1,7 +1,7 @@
-// Callback fetch and logging shared by the browser and server bridges.
+// Callback fetch and logging for the client wasm (pages and workers). Servers use only host ops.
 import { CallbackType_FetchSuccess, CallbackType_FetchError } from "./constants";
 import { fetchMeta, performFetch } from "./fetch";
-import { logMessage, memoryIO, textEncoder, type MemoryIO } from "./mem";
+import { logMessage, textEncoder, type MemoryIO } from "./mem";
 
 /** Unified host→guest callback: (type, id, a, b, c). Extra args are msg-specific. */
 export type CallbackHandler = (callbackType: number, id: bigint, a: bigint, b: bigint, c: bigint) => unknown;
@@ -88,25 +88,10 @@ export class BaseBridge {
     }
 }
 
-/** The `__zx` imports every bridge provides. */
+/** The `__zx` imports of a bridge. */
 export function baseImports(bridgeRef: [BaseBridge | null]) {
     return {
         log: (level: number, ptr: number, len: number) => bridgeRef[0]?.log(level, ptr, len),
         fetch: (...args: Parameters<BaseBridge["fetchAsync"]>) => bridgeRef[0]?.fetchAsync(...args),
     };
-}
-
-/**
- * Server bridge: no browser globals and no `__zx_js` interop.
- * Each instance owns its memory, so several can run side by side.
- */
-export class ServerBridge extends BaseBridge {
-    constructor(exports: WebAssembly.Exports) {
-        const memory = exports.memory as WebAssembly.Memory;
-        super(
-            memoryIO(() => memory),
-            exports.__zx_alloc as (size: number) => number,
-            exports.__zx_cb as CallbackHandler | undefined,
-        );
-    }
 }

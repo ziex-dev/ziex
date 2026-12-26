@@ -4,10 +4,6 @@ const builtin = @import("builtin");
 
 const host = @import("../../wasm/imports.zig");
 
-const zx_ext = struct {
-    extern "__zx" fn log(level: u8, ptr: [*]const u8, len: usize) void;
-};
-
 pub const ws = struct {
     pub fn upgrade() void {
         if (zx.platform.isWasm()) _ = host.call(.ws_upgrade, .{});
@@ -115,14 +111,3 @@ pub const sys = struct {
         if (zx.platform.isWasm()) _ = host.wait(.sys_park, .{});
     }
 };
-
-pub fn log(level: std.log.Level, message: []const u8) void {
-    if (!zx.platform.isWasm()) return;
-    const code: u8 = switch (level) {
-        .err => 0,
-        .warn => 1,
-        .info => 2,
-        .debug => 3,
-    };
-    zx_ext.log(code, message.ptr, message.len);
-}

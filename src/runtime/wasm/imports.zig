@@ -1,5 +1,5 @@
-// Guest-to-host calls. Every host function goes through `__zx.call` (never
-// suspends) or `__zx.wait` (may suspend via JSPI), selected by `Op`.
+// Guest-to-host calls. Every host function but `__zx.log` goes through `__zx.call`
+// (never suspends) or `__zx.wait` (may suspend via JSPI), selected by `Op`.
 // Arguments are packed into seven u32 slots: slices take two (ptr, len) and
 // 64-bit integers two (lo, hi).
 const std = @import("std");
@@ -107,6 +107,11 @@ pub fn wait(op: Op, args: anytype) i32 {
     return ext.wait(@backingInt(op), s[0], s[1], s[2], s[3], s[4], s[5], s[6]);
 }
 
+/// A line for the host's console, or its log.
+pub fn log(level: std.log.Level, line: []const u8) void {
+    ext.log(@backingInt(level), line.ptr, line.len);
+}
+
 /// The `io.Web.concurrent` task whose code is running. Cleared while it waits, so
 /// calls that run meanwhile don't inherit it.
 pub var task: ?*anyopaque = null;
@@ -186,6 +191,8 @@ pub const bindings = builtin.cpu.arch.isWasm() and app_opts.role == .server and 
 const ext = if (builtin.cpu.arch.isWasm() and !stdio) struct {
     extern "__zx" fn call(op: u32, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32) i32;
     extern "__zx" fn wait(op: u32, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32) i32;
+    // level: 0 error, 1 warn, 2 info, 3 debug.
+    extern "__zx" fn log(level: u32, ptr: [*]const u8, len: usize) void;
 } else struct {
     // Native and plain-WASI builds never reach a host; this only lets them compile code that could.
     fn call(_: u32, _: u32, _: u32, _: u32, _: u32, _: u32, _: u32, _: u32) i32 {
@@ -194,4 +201,5 @@ const ext = if (builtin.cpu.arch.isWasm() and !stdio) struct {
     fn wait(_: u32, _: u32, _: u32, _: u32, _: u32, _: u32, _: u32, _: u32) i32 {
         return unsupported;
     }
+    fn log(_: u32, _: [*]const u8, _: usize) void {}
 };

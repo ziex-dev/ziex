@@ -7,6 +7,7 @@ const dom_cmd = @import("dom_cmd.zig");
 const ext = @import("../wasm/browser.zig");
 const reactivity = @import("reactivity.zig");
 const Client = @import("Client.zig");
+const js = @import("js.zig");
 const delegation = @import("delegation.zig");
 
 const app_opts = @import("app_opts");
@@ -204,14 +205,15 @@ fn listenHandlers(vnode_id: u64, element: zx.Element) void {
 
 /// Callback context for form action responses (state round-trip and/or settle).
 const FormActionReply = struct {
-    vnode_id: u64,
+    /// The form to reset, when the policy asks for it.
+    form: ?js.Object,
     /// Owned copy: the handler's states live in a render arena.
     bound_states: []zx.EventHandler.Bound,
     pending_state: ?*anyopaque,
     on_settle: ?*const fn (zx.ActionHandle.Outcome) void,
     reset_policy: zx.ActionHandle.Reset,
 
-    fn create(vnode_id: u64, handler: zx.EventHandler) ?*FormActionReply {
+    fn create(handler: zx.EventHandler, event: zx.client.Event) ?*FormActionReply {
         const gpa = zx.allocator;
         const reply = gpa.create(FormActionReply) catch return null;
         const bound_states = gpa.dupe(zx.EventHandler.Bound, handler.bound_states) catch {
@@ -219,7 +221,7 @@ const FormActionReply = struct {
             return null;
         };
         reply.* = .{
-            .vnode_id = vnode_id,
+            .form = if (handler.reset_policy == .none) null else event.currentTarget(),
             .bound_states = bound_states,
             .pending_state = handler.pending_state,
             .on_settle = handler.on_settle,
@@ -229,6 +231,7 @@ const FormActionReply = struct {
     }
 
     fn deinit(self: *FormActionReply) void {
+        if (self.form) |form| form.deinit();
         zx.allocator.free(self.bound_states);
         zx.allocator.destroy(self);
     }
@@ -257,7 +260,9 @@ fn onFormActionResponse(ctx_ptr: *anyopaque, result: zx.http.Client.Error!zx.htt
         .on_success => outcome == .ok,
         .on_complete => true,
     };
-    if (should_reset) ext.resetForm(reply.vnode_id);
+    if (should_reset) {
+        if (reply.form) |form| form.call(void, "reset", .{}) catch {};
+    }
     if (reply.on_settle) |settle| settle(outcome);
 }
 
@@ -277,7 +282,7 @@ pub fn submitFormAction(vnode_id: u64, handler: zx.EventHandler, event: zx.clien
         pending.value = true;
     }
 
-    const reply = FormActionReply.create(vnode_id, handler) orelse {
+    const reply = FormActionReply.create(handler, event) orelse {
         if (handler.pending_state) |ps| pendingFromOpaque(ps).set(false);
         return;
     };

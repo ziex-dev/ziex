@@ -36,7 +36,7 @@ export { runWorker } from "./worker";
 /**
  * Browser Ziex Bridge - extends ZxBridgeCore with DOM, WebSocket, and form-action support.
  * Import this from environments that have access to browser globals.
- * Servers use `ServerBridge` (`runtime/bridge.ts`).
+ * Servers use `runtime/instance.ts`.
  */
 export class ZxBridge extends ZxBridgeCore {
     #websockets: Map<bigint, WebSocket> = new Map();
@@ -224,10 +224,6 @@ export class ZxBridge extends ZxBridgeCore {
                     if (!(form instanceof HTMLFormElement)) return;
                     const states = statesLen > 0 ? readString(statesPtr, statesLen) : null;
                     bridgeRef[0]?.submitForm(form, readString(idPtr, idLen), states, fetchId);
-                },
-                resetForm: (vnodeId: bigint): void => {
-                    const form = domNodes.get(Number(vnodeId));
-                    if (form instanceof HTMLFormElement) form.reset();
                 },
             },
         };

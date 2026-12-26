@@ -75,8 +75,8 @@ fn addDecls(index: *Index, path: []const u8, source: [:0]const u8) !void {
     const file = try arena.dupe(u8, path[0 .. path.len - ".zig".len]);
     std.mem.replaceScalar(u8, file, '/', '.');
     try index.decls.put(arena, file, .{ .path = path, .line = 1 });
-    // Generated bindings and CSS properties: tens of thousands of names, linked as a file.
-    if (source.len > 256 * 1024) return;
+    // Generated bindings and CSS properties have tens of thousands of members: only their top level.
+    const top_only = source.len > 256 * 1024;
 
     const Level = struct { path: []const u8, name: ?[]const u8 = null };
     var levels: std.ArrayList(Level) = .empty;
@@ -110,10 +110,10 @@ fn addDecls(index: *Index, path: []const u8, source: [:0]const u8) !void {
                 if (parens == 0) {
                     level.name = text;
                     const is_generic = prev == .keyword_fn and std.ascii.isUpper(text[0]);
-                    if (is_pub or is_generic) try addDecl(index, level.path, text, path, line);
+                    if ((is_pub or is_generic) and !(top_only and levels.items.len > 1)) try addDecl(index, level.path, text, path, line);
                 }
                 is_pub = false;
-            } else if (parens == 0 and source[token.loc.end] == ':') switch (prev) {
+            } else if (parens == 0 and !top_only and source[token.loc.end] == ':') switch (prev) {
                 .l_brace, .comma, .semicolon, .r_brace, .doc_comment, .container_doc_comment => try addDecl(index, level.path, text, path, line),
                 else => {},
             },
