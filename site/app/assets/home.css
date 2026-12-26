@@ -32,6 +32,11 @@ body {
     overflow-x: hidden;
 }
 
+/* Mobile browsers can still pan past the body's overflow; clip keeps sticky working. */
+.home {
+    overflow-x: clip;
+}
+
 .hero {
     background: var(--zx-bg);
     border-bottom: 1px solid var(--zx-border);
@@ -780,6 +785,7 @@ body {
 
     .nav-links {
         justify-self: end;
+        gap: 0;
     }
 
     .nav-link {
@@ -787,8 +793,12 @@ body {
         font-size: .8rem;
     }
 
+    .nav-actions {
+        gap: 0;
+    }
+
     .nav-icon-link {
-        display: none;
+        width: 32px;
     }
 }
 
