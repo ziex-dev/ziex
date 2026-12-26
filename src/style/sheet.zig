@@ -6,7 +6,7 @@ const Writer = std.Io.Writer;
 const Style = properties.Style;
 const Nested = properties.Nested;
 
-// The class names of a `style.zig`: `zx.css(@import("style.zig")).button`. They come from
+// The class names of a `style.zig`: `zx.style.css(@import("style.zig")).button`. They come from
 // the file and the declaration, so the rules aren't compiled into the app.
 pub fn css(comptime M: type) Classes(M) {
     return .{};
@@ -25,7 +25,10 @@ fn Classes(comptime M: type) type {
         attrs[n] = .{ .default_value_ptr = @ptrCast(&name) };
         n += 1;
     }
-    return @Struct(.auto, null, names[0..n], &@as([n]type, @splat([]const u8)), attrs[0..n]);
+    if (@typeInfo(M).@"struct".field_names.len == 0)
+        return @Struct(.auto, null, names[0..n], &@as([n]type, @splat([]const u8)), attrs[0..n]);
+    // For ZLS, which can't evaluate `@Struct`: the LSP gives it `M` with the classes as fields.
+    return M;
 }
 
 // `pages/login/style.zig`'s `button_primary` is `login-button-primary`, unless the file
@@ -43,9 +46,7 @@ pub fn className(comptime M: type, comptime decl: []const u8) []const u8 {
 fn pathPrefix(comptime type_name: []const u8) []const u8 {
     comptime {
         const path = std.mem.cutPrefix(u8, type_name, "pages.") orelse type_name;
-        // `__css` is the transpiler's names-only copy of `style.zig`.
-        const file = if (std.mem.endsWith(u8, path, "__css")) "__css" else "style";
-        const dir = std.mem.cutSuffix(u8, path, file) orelse path ++ ".";
+        const dir = std.mem.cutSuffix(u8, path, "style") orelse path ++ ".";
         var out: []const u8 = "";
         for (dir) |c| switch (c) {
             'a'...'z', 'A'...'Z', '0'...'9', '_' => out = out ++ .{c},

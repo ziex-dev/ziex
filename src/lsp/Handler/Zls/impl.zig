@@ -59,6 +59,7 @@ const vtable: Handler.VTable = .{
     .notification = notification,
     .onResponse = onResponse,
     .modulePath = modulePath,
+    .openSource = openSource,
 };
 
 pub fn create(options: Zls.CreateOptions) Zls.CreateError!Zls.Backing {
@@ -300,6 +301,13 @@ fn modulePath(ptr: *anyopaque, name: []const u8) ?[]const u8 {
         if (std.mem.eql(u8, module.name, name)) return module.path;
     }
     return null;
+}
+
+fn openSource(ptr: *anyopaque, arena: std.mem.Allocator, document_uri: []const u8) ?[]const u8 {
+    const impl: *Impl = @ptrCast(@alignCast(ptr));
+    const uri = zls.Uri.parse(arena, document_uri) catch return null;
+    const handle = impl.server.document_store.getHandle(uri) orelse return null;
+    return if (handle.lsp_synced) handle.tree.source else null;
 }
 
 fn onResponse(

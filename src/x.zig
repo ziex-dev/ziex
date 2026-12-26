@@ -240,6 +240,8 @@ fn ContextType(comptime static: ?InitOptions) type {
                 comptime checkStyle(T);
                 if (field_attr.@"comptime") {
                     css.writer.writeAll(comptime styleText(field_attr.defaultValue(T).?)) catch @panic("OOM");
+                } else if (@typeInfo(T) == .optional) {
+                    if (@field(styles, field)) |*style| style.format(&css.writer) catch @panic("OOM");
                 } else {
                     @field(styles, field).format(&css.writer) catch @panic("OOM");
                 }
@@ -935,8 +937,11 @@ fn freeze(comptime T: type, comptime items: []const T) []const T {
 
 fn styleText(comptime style: anytype) []const u8 {
     @setEvalBranchQuota(10_000_000);
-    if (!isTuple(@TypeOf(style))) {
-        checkStyle(@TypeOf(style));
+    const T = @TypeOf(style);
+    if (!isTuple(T)) {
+        checkStyle(T);
+        if (T == @TypeOf(null)) return "";
+        if (@typeInfo(T) == .optional) return if (style) |s| styleText(s) else "";
         return std.fmt.comptimePrint("{f}", .{style});
     }
     var out: []const u8 = "";
@@ -949,7 +954,8 @@ fn isTuple(comptime T: type) bool {
 }
 
 fn checkStyle(comptime T: type) void {
-    if (T != zx.Style and T != zx.style.Prop) @compileError("a style list takes zx.Style and zx.style.Prop, not " ++ @typeName(T));
+    const S = if (@typeInfo(T) == .optional) @typeInfo(T).optional.child else T;
+    if (S != zx.Style and S != zx.style.Prop and S != @TypeOf(null)) @compileError("a style list takes zx.Style and zx.style.Prop, not " ++ @typeName(T));
 }
 
 fn stateValue(state: anytype) @TypeOf(state.get()) {

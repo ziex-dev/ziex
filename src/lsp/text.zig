@@ -1,6 +1,7 @@
 const std = @import("std");
 const lsp = @import("lsp");
 const lang = @import("lang");
+const styles = @import("features/styles.zig");
 const isComponent = lang.Ast.check.elements.isComponent;
 
 pub const Encoding = lsp.offsets.Encoding;
@@ -71,6 +72,7 @@ pub fn zlsView(allocator: std.mem.Allocator, tree: *const lang.Parse) ![]u8 {
             showComponents(tuple, tree, block.element, block.element.span.start);
         }
     }
+    styles.importFields(out);
     return out;
 }
 

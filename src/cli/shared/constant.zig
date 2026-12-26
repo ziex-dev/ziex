@@ -13,10 +13,6 @@ pub const styles_filename = "__$app.styles.zig";
 // its contents change.
 pub const manifest_filename = "__$app.manifest.zon";
 
-// Only the names in the `style.zig` beside it. Pages import this instead, so editing a rule
-// doesn't recompile the app. As long as "style.zig", which keeps source positions.
-pub const style_names_filename = "__css.zig";
-
 // Whether a `style.zig` is a stylesheet, and not some other code with that name.
 pub fn isStylesheet(source: []const u8) bool {
     return std.mem.find(u8, source, "zx.Style") != null or std.mem.find(u8, source, "zx.style") != null;

@@ -1,4 +1,4 @@
-const css = zx.css(@import("style.zig"));
+const css = zx.style.css(@import("style.zig"));
 
 pub fn Page(page: zx.Page) zx.Component {
     return (<article @allocator={page.arena} class={css.card}>...</article>);

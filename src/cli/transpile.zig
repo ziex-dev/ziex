@@ -4,7 +4,6 @@ const app = @import("transpile/app.zig");
 const client = @import("transpile/client.zig");
 const cli_args = @import("root.zig");
 const constant = @import("shared/constant.zig");
-const styles = @import("styles.zig");
 const Invocation = @import("shared/context.zig").Invocation;
 const Manifest = @import("../build/Manifest.zig");
 const Source = @import("transpile/Source.zig");
@@ -111,7 +110,7 @@ fn transpile(gpa: Allocator, arena: Allocator, io: std.Io, kind: std.Io.File.Kin
     const sources = try loadSources(gpa, arena, io, .{
         .dir = root_path,
         .paths = if (is_app) try findRoots(arena, io, options) else &.{Dir.path.basename(options.path)},
-        .options = .{ .map = options.map, .style_names = options.roots != null },
+        .options = .{ .map = options.map },
     });
 
     var files: Files = .empty;
@@ -321,9 +320,7 @@ fn hashInputs(arena: Allocator, seed: u32, inputs: std.StringArrayHashMapUnmanag
     for (paths) |path| {
         const contents = inputs.get(path).?;
         hash.update(path);
-        // Like a `.css` file, a stylesheet's rules don't make it another build.
-        const is_sheet = std.mem.eql(u8, Dir.path.basenamePosix(path), "style.zig") and constant.isStylesheet(contents);
-        hash.update(if (is_sheet) try styles.names(arena, contents) orelse contents else contents);
+        hash.update(contents);
     }
     return hash.final();
 }

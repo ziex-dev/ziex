@@ -4,7 +4,6 @@ const Source = @This();
 
 const std = @import("std");
 const lang = @import("lang");
-const styles = @import("../styles.zig");
 
 const Allocator = std.mem.Allocator;
 const Ast = std.zig.Ast;
@@ -42,8 +41,6 @@ pub const MapMode = lang.Ast.ParseOptions.MapMode;
 
 pub const Options = struct {
     map: MapMode = .none,
-    // An app's pages import the names-only version of a `style.zig`.
-    style_names: bool = false,
 };
 
 const markup_extensions = [_][]const u8{ ".zx", ".mdzx", ".md" };
@@ -112,10 +109,7 @@ fn transpile(
     };
     source.components = components;
 
-    const zig = if (options.style_names and std.mem.eql(u8, result.zig_ast.source, result.zig_source))
-        try styles.importNames(scratch, &result.zig_ast)
-    else
-        result.zig_source;
+    const zig = result.zig_source;
     source.zig = switch (options.map) {
         .none, .file => try arena.dupe(u8, zig),
         .inlined => try std.mem.concat(arena, u8, &.{ zig, "\n", try result.sourcemap.?.formatEmbed(scratch) }),

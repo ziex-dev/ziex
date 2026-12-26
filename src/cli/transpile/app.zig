@@ -1,6 +1,5 @@
 const std = @import("std");
 const constant = @import("../shared/constant.zig");
-const styles = @import("../styles.zig");
 const transpile = @import("../transpile.zig");
 const Manifest = @import("../../build/Manifest.zig");
 const WorkerName = @import("../../runtime/core/Worker/name.zig");
@@ -214,9 +213,6 @@ fn putStyles(arena: Allocator, files: *Files, paths: []const []const u8) !void {
         if (!std.mem.eql(u8, path.basenamePosix(file), "style.zig")) continue;
         const source = files.get(file).?.?;
         if (constant.isStylesheet(source)) try sheets.append(arena, file);
-        // With a syntax error the last good names stay; the stylesheet's own build reports it.
-        const names_path = try std.mem.concat(arena, u8, &.{ file[0 .. file.len - "style.zig".len], constant.style_names_filename });
-        try files.put(arena, names_path, try styles.names(arena, source));
     }
     // Outer files first, so a page's rules win over its parents'.
     std.mem.sort([]const u8, sheets.items, {}, struct {

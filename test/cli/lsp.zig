@@ -744,6 +744,49 @@ test "zlsView turns markup blocks into tuples of their Zig code" {
     }
 }
 
+test "styles > ZLS sees the fields of an imported style.zig" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    try testing.expectEqualStrings(
+        \\const css = classes(@import("../__css.zig"));
+        \\const style = @import("style.zig");
+        \\const other = zx.style.css(@import("my_style.zig"));
+        \\const both = f(@import("style.zig"), 1);
+    , try zlsView(arena_state.allocator(),
+        \\const css = classes(@import("../style.zig"));
+        \\const style = @import("style.zig");
+        \\const other = zx.style.css(@import("my_style.zig"));
+        \\const both = f(@import("style.zig"), 1);
+    ));
+}
+
+test "styles > a class is a string field at the same place" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    try testing.expectEqualStrings(
+        \\
+        \\          btn: []const u8,
+        \\
+        \\
+        \\          card: []const u8,
+    , try html.styles.fields(arena_state.allocator(),
+        \\pub const prefix = "kit-";
+        \\pub const btn: zx.Style = .{
+        \\    .display = .flex,
+        \\};
+        \\pub const card: zx.Style = .{};
+        \\const zx = @import("zx");
+    ));
+}
+
+test "styles > results name the style.zig" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    var hover: ?struct { value: []const u8 } = .{ .value = "@import(\"__css.zig\") (__css) [__css](file:///a/__css.zig#L1) block__css" };
+    try html.styles.toSheet(arena_state.allocator(), &hover);
+    try testing.expectEqualStrings("@import(\"style.zig\") (style) [style](file:///a/style.zig#L1) block__css", hover.?.value);
+}
+
 test "zlsView of a component parses as Zig" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();

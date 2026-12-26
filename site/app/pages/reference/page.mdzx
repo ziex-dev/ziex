@@ -435,7 +435,7 @@ For a library's styles, pass its module in the [`app.styles`](#build-options) bu
 <CodeBlock code={api(ctx, "inline style")} />
 
 - **Compile time**: a top-level `zx.Style` or a `comptime zx.Style{ … }` becomes a plain string in the binary.
-- **Several styles**: pass them as `.{ a, b }`. Later ones win.
+- **Several styles**: pass them as `.{ a, b }`. Later ones win, and `null` is skipped: `.{ card, if (active) highlight else null }`.
 - **Values computed at render time**: use `zx.style.Prop`, which holds one property and is much cheaper than a `zx.Style`.
 
 ## Markdown Pages <Experimental /> {#mdzx}

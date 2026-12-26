@@ -8,6 +8,7 @@ const zx_info = @import("zx_info");
 const html_hover = @import("features/hover.zig");
 const html_complete = @import("features/autocomplete.zig");
 const props = @import("features/props.zig");
+const styles = @import("features/styles.zig");
 const text = @import("text.zig");
 const markup_tokens = @import("features/markup_tokens.zig");
 const mdzx = @import("mdzx.zig");
@@ -109,6 +110,9 @@ pub const VTable = struct {
 
     // The root file of the module that `@import(name)` finds.
     modulePath: *const fn (ptr: *anyopaque, name: []const u8) ?[]const u8,
+
+    // The text of a document that is open in the editor.
+    openSource: *const fn (ptr: *anyopaque, arena: std.mem.Allocator, uri: []const u8) ?[]const u8,
 };
 
 fn destroyNoop(_: *anyopaque) void {}
@@ -138,12 +142,17 @@ fn modulePathNoop(_: *anyopaque, _: []const u8) ?[]const u8 {
     return null;
 }
 
+fn openSourceNoop(_: *anyopaque, _: std.mem.Allocator, _: []const u8) ?[]const u8 {
+    return null;
+}
+
 pub const noop_vtable: VTable = .{
     .destroy = destroyNoop,
     .request = requestNoop,
     .notification = notificationNoop,
     .onResponse = onResponseNoop,
     .modulePath = modulePathNoop,
+    .openSource = openSourceNoop,
 };
 
 // Sentinel backing used when no Zig language server is attached.
@@ -154,6 +163,8 @@ transport: *lsp.Transport,
 io: std.Io,
 offset_encoding: lsp.offsets.Encoding,
 documents: std.StringHashMap(Document),
+// The version ZLS has of the fields of each `style.zig`, by the URI of the latter.
+sheets: std.StringHashMapUnmanaged(i32) = .empty,
 checker: Checker,
 ptr: *anyopaque,
 vtable: *const VTable,
@@ -192,6 +203,9 @@ pub fn deinit(handler: *Handler) void {
         entry.value_ptr.deinit(handler.allocator);
     }
     handler.documents.deinit();
+    var sheets = handler.sheets.keyIterator();
+    while (sheets.next()) |uri| handler.allocator.free(uri.*);
+    handler.sheets.deinit(handler.allocator);
     if (handler.ptr != noop_ptr) {
         handler.vtable.destroy(handler.ptr);
     }
@@ -216,6 +230,7 @@ fn request(
     const Result = lsp.ResultType(method);
     var result: Result = emptyResult(Result);
     handler.vtable.request(handler.ptr, arena, method, @ptrCast(&params), @ptrCast(&result)) catch return emptyResult(Result);
+    styles.toSheet(arena, &result) catch return emptyResult(Result);
     return result;
 }
 
@@ -265,19 +280,58 @@ fn openImports(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, sou
     while (std.mem.cut(u8, rest, "@import(\"")) |import| {
         const name, rest = std.mem.cut(u8, import[1], "\")") orelse return;
         if (isZxUri(name)) handler.openImport(arena, dir, name);
+        if (styles.isSheet(name)) {
+            const sheet = importUri(handler, arena, dir, name) orelse continue;
+            handler.updateSheet(arena, sheet) catch |err| std.log.warn("could not read {s}: {t}", .{ sheet, err });
+        }
     }
 }
 
-fn openImport(handler: *Handler, arena: std.mem.Allocator, dir: []const u8, name: []const u8) void {
-    const joined = std.Io.Dir.path.join(arena, &.{ dir, name }) catch return;
+// Gives ZLS the fields of the `style.zig` at `uri`.
+fn updateSheet(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) !void {
+    const source = handler.vtable.openSource(handler.ptr, arena, uri) orelse
+        try std.Io.Dir.cwd().readFileAlloc(handler.io, uriToPath(uri).?, arena, .limited(4 << 20));
+    const fields = try styles.fields(arena, source);
+    const fields_uri = try styles.fieldsPath(arena, uri);
+
+    if (handler.sheets.getPtr(uri)) |version| {
+        version.* += 1;
+        return handler.notify(arena, "textDocument/didChange", .{
+            .textDocument = .{ .uri = fields_uri, .version = version.* },
+            .contentChanges = &.{.{ .text_document_content_change_whole_document = .{ .text = fields } }},
+        });
+    }
+    const key = try handler.allocator.dupe(u8, uri);
+    errdefer handler.allocator.free(key);
+    try handler.sheets.put(handler.allocator, key, 0);
+    handler.notify(arena, "textDocument/didOpen", .{ .textDocument = .{
+        .uri = fields_uri,
+        .languageId = .{ .custom_value = "zig" },
+        .version = 0,
+        .text = fields,
+    } });
+}
+
+// After ZLS has a change to the file at `uri`.
+fn sheetChanged(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) void {
+    if (!handler.sheets.contains(uri)) return;
+    handler.updateSheet(arena, uri) catch |err| std.log.warn("could not read {s}: {t}", .{ uri, err });
+}
+
+fn importUri(handler: *Handler, arena: std.mem.Allocator, dir: []const u8, name: []const u8) ?[]const u8 {
+    const joined = std.Io.Dir.path.join(arena, &.{ dir, name }) catch return null;
     const path = switch (builtin.os.tag) {
         .wasi, .freestanding => joined,
-        else => std.Io.Dir.cwd().realPathFileAlloc(handler.io, joined, arena) catch return,
+        else => std.Io.Dir.cwd().realPathFileAlloc(handler.io, joined, arena) catch return null,
     };
-    const uri = arena.print("file://{s}", .{path}) catch return;
+    return arena.print("file://{s}", .{path}) catch null;
+}
+
+fn openImport(handler: *Handler, arena: std.mem.Allocator, dir: []const u8, name: []const u8) void {
+    const uri = importUri(handler, arena, dir, name) orelse return;
     if (handler.documents.contains(uri)) return;
 
-    const source = std.Io.Dir.cwd().readFileAlloc(handler.io, path, arena, .limited(4 << 20)) catch return;
+    const source = std.Io.Dir.cwd().readFileAlloc(handler.io, uriToPath(uri).?, arena, .limited(4 << 20)) catch return;
     handler.notify(arena, "textDocument/didOpen", .{ .textDocument = .{
         .uri = uri,
         .languageId = .{ .custom_value = "zig" },
@@ -600,7 +654,10 @@ pub fn @"textDocument/didOpen"(
     params: lsp.types.flat.DidOpenTextDocumentParams,
 ) !void {
     const document = params.textDocument;
-    if (!isZxUri(document.uri)) return handler.notify(arena, "textDocument/didOpen", params);
+    if (!isZxUri(document.uri)) {
+        handler.notify(arena, "textDocument/didOpen", params);
+        return handler.sheetChanged(arena, document.uri);
+    }
     handler.notify(arena, "textDocument/didOpen", .{ .textDocument = .{
         .uri = document.uri,
         .languageId = .{ .custom_value = "zig" },
@@ -615,7 +672,10 @@ pub fn @"textDocument/didChange"(
     params: lsp.types.flat.DidChangeTextDocumentParams,
 ) !void {
     const uri = params.textDocument.uri;
-    if (!isZxUri(uri)) return handler.notify(arena, "textDocument/didChange", params);
+    if (!isZxUri(uri)) {
+        handler.notify(arena, "textDocument/didChange", params);
+        return handler.sheetChanged(arena, uri);
+    }
 
     var source: []const u8 = if (handler.documents.get(uri)) |doc| doc.source else "";
     for (params.contentChanges) |change| {
@@ -665,6 +725,7 @@ pub fn @"textDocument/didClose"(
         doc.deinit(handler.allocator);
     }
     handler.notify(arena, "textDocument/didClose", params);
+    handler.sheetChanged(arena, params.textDocument.uri);
 }
 
 // -- Request handlers --
@@ -961,6 +1022,7 @@ pub fn @"workspace/didChangeWatchedFiles"(
     params: lsp.types.flat.DidChangeWatchedFilesParams,
 ) !void {
     handler.notify(arena, "workspace/didChangeWatchedFiles", params);
+    for (params.changes) |change| handler.sheetChanged(arena, change.uri);
 }
 
 pub fn @"workspace/didChangeWorkspaceFolders"(

@@ -165,6 +165,24 @@ test "a list of styles is written in order" {
     try std.testing.expectEqualStrings("width: 6px; width: 4px; &:hover { display: none; } height: 6px; ", attr.value.?);
 }
 
+test "a list of styles skips null" {
+    const Prop = zx.style.Prop;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var ctx = zx.x.allocInit(arena.allocator(), .{});
+
+    for ([_]bool{ true, false }, [_][]const u8{ "width: 4px; &:hover { display: none; } left: 1px; ", "" }) |active, expected| {
+        const attr = ctx.attr(@src(), "style", .{
+            if (active) card else null,
+            if (active) Prop{ .left = .px(1) } else null,
+        }).?;
+        try std.testing.expectEqualStrings(expected, attr.value.?);
+    }
+
+    const known = ctx.attr(@src(), "style", .{ @as(?S, card), @as(?S, null), null }).?;
+    try std.testing.expectEqualStrings("width: 4px; &:hover { display: none; } ", known.value.?);
+}
+
 test "a comptime-known list of styles isn't allocated" {
     var fa: std.testing.FailingAllocator = .init(std.testing.allocator, .{ .fail_index = 0 });
     var ctx = zx.x.allocInit(fa.allocator(), .{});
@@ -257,6 +275,6 @@ test "a stylesheet has every rule in full" {
 }
 
 test "css gives a declaration's class" {
-    try std.testing.expectEqualStrings("kit-btn-primary", zx.css(sheet).btn_primary);
-    try std.testing.expect(!@hasField(@TypeOf(zx.css(sheet)), "prefix"));
+    try std.testing.expectEqualStrings("kit-btn-primary", zx.style.css(sheet).btn_primary);
+    try std.testing.expect(!@hasField(@TypeOf(zx.style.css(sheet)), "prefix"));
 }
