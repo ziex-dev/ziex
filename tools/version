@@ -177,13 +177,13 @@ if [ -f "$ZED_EXTENSION_TOML" ]; then
     echo "Updated ide/zed/extension.toml"
 fi
 
-# ide/vscode/package.json (uses 0.1.N format since VSCode rejects prerelease tags)
+# ide/vscode/package.json (uses X.Y.N format since VSCode rejects prerelease tags)
 VSCODE_PACKAGE_JSON="$PROJECT_ROOT/ide/vscode/package.json"
 if [ -f "$VSCODE_PACKAGE_JSON" ]; then
     VSCODE_DEV_NUMBER=$(echo "${NEW_VERSION%%+*}" | grep -oE '[a-zA-Z]+\.([0-9]+)$' | grep -oE '[0-9]+$')
     if [ -n "$VSCODE_DEV_NUMBER" ]; then
-        VSCODE_VERSION="0.1.$VSCODE_DEV_NUMBER"
-        sed -i.bak -E "s/\"version\": \"0\\.1\\.[0-9]+\"/\"version\": \"$VSCODE_VERSION\"/" "$VSCODE_PACKAGE_JSON"
+        VSCODE_VERSION="$(echo "$NEW_VERSION" | cut -d. -f1,2).$VSCODE_DEV_NUMBER"
+        sed -i.bak -E "s/\"version\": \"[0-9]+\\.[0-9]+\\.[0-9]+\"/\"version\": \"$VSCODE_VERSION\"/" "$VSCODE_PACKAGE_JSON"
         rm -f "$VSCODE_PACKAGE_JSON.bak"
         echo "Updated ide/vscode/package.json -> $VSCODE_VERSION"
     fi

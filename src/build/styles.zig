@@ -1,6 +1,6 @@
 //! Writes the stylesheet of the `style.zig` files in the `styles` module:
 //!
-//!     zx-styles <out.css>
+//!     styles <out.css>
 const std = @import("std");
 const zx = @import("zx");
 const files = @import("styles").files;

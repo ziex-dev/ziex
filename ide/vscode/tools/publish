@@ -34,10 +34,10 @@ to_vscode_version() {
   local n
   n=$(echo "${raw%%+*}" | grep -oE '[a-zA-Z]+\.([0-9]+)$' | grep -oE '[0-9]+$' || true)
   if [ -n "$n" ]; then
-    echo "0.1.$n"
+    echo "$(echo "$raw" | cut -d. -f1,2).$n"
     return
   fi
-  echo "Error: cannot map version '$1' to VS Code format 0.1.N" >&2
+  echo "Error: cannot map version '$1' to VS Code format X.Y.N" >&2
   exit 1
 }
 

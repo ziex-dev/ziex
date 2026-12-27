@@ -1277,7 +1277,7 @@ fn addStylesheet(
     styles: *std.Build.Module,
     after: ?*std.Build.Step,
 ) LazyPath {
-    const exe = b.addExecutable(.{ .name = "zx-styles", .root_module = b.createModule(.{
+    const exe = b.addExecutable(.{ .name = "styles", .root_module = b.createModule(.{
         .root_source_file = zx_dep.path("src/build/styles.zig"),
         .target = b.graph.host,
         .optimize = .debug,
