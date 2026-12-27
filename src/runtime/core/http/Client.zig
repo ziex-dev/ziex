@@ -129,7 +129,7 @@ pub fn fetch(client: *Client, options: FetchOptions) Error!Result {
 }
 
 /// Sends the request and calls `callback` with the result. The result is only
-/// valid during the call; copy what you need.
+/// valid during the call and freed after it: copy what you need, don't `deinit` it.
 ///
 /// ```zig
 /// client.fetchThen(.{ .url = "/api" }, &state, onDone);

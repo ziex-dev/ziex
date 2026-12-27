@@ -1,0 +1,81 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena} class="example-page">
+            <Header title="Email">The form's action runs on the server and sends the message with zx.email.</Header>
+            <EmailForm @client />
+        </main>
+    );
+}
+
+const Result = struct { ok: bool = false, message: []const u8 = "" };
+
+pub fn EmailForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const result = hooks.state(Result, .{});
+    const r = result.get();
+
+    return (
+        <section @{allocator}>
+            <form action={hooks.bind(send, .{result})}>
+                <label>
+                    To
+                    <input type="email" name="to" placeholder="ada@example.com" required />
+                </label>
+                <label>
+                    Subject
+                    <input name="subject" value="Hello from Ziex" required />
+                </label>
+                <label>
+                    Message
+                    <textarea name="message" rows="5" required></textarea>
+                </label>
+                <button type="submit">Send</button>
+            </form>
+            {if (r.message.len > 0) (
+                <p class={if (r.ok) "example-status example-success" else "example-status example-error"} role="status">{r.message}</p>
+            )}
+        </section>
+    );
+}
+
+// Resend's test sender: it only delivers to the address of the account that owns the API key,
+// so visitors can't use this page to mail anyone else.
+const from: zx.Email.Address = .{ .email = "onboarding@resend.dev", .name = "Ziex" };
+
+pub fn send(a: *zx.server.Action, result: *zx.State(Result)) void {
+    const data = a.form(struct { to: []const u8, subject: []const u8, message: []const u8 });
+
+    const to = zx.Email.Address.parse(data.to) catch return result.set(.{ .message = "That isn't an email address." });
+    _ = zx.email.send(a.arena, .{
+        .from = from,
+        .to = &.{to},
+        .subject = data.subject,
+        .text = data.message,
+        .html = htmlOf(a.arena, data.message) catch return,
+    }) catch |err| return result.set(.{ .message = switch (err) {
+        error.Unauthorized => "Set RESEND_API_KEY on the server to send email.",
+        error.RateLimited => "Too many emails for now. Try again later.",
+        else => a.arena.print("Couldn't send the email ({t}).", .{err}) catch return,
+    } });
+
+    result.set(.{ .ok = true, .message = a.arena.print("Sent to {s}.", .{to.email}) catch return });
+}
+
+// The same message for clients that show HTML, escaped by the renderer.
+fn htmlOf(arena: zx.Allocator, message: []const u8) ![]const u8 {
+    var lines: std.ArrayList([]const u8) = .empty;
+    var it = std.mem.splitScalar(u8, message, '\n');
+    while (it.next()) |line| try lines.append(arena, std.mem.trimEnd(u8, line, "\r"));
+
+    const body = (
+        <div @allocator={arena} style="font-family: sans-serif; line-height: 1.5">
+            {for (lines.items) |line| (<>{line}<br /></>)}
+        </div>
+    );
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try body.render(&out.writer, .{});
+    return out.written();
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const Header = @import("../header.zx").Header;

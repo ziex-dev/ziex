@@ -2,24 +2,19 @@
 // The database lives in OPFS, so it survives reloads.
 const std = @import("std");
 const zx = @import("zx");
-const DbStudio = @import("../../DbStudio.zig");
-const studio: DbStudio = .{ .engine = .sqlite };
+const backend = @import("../../DbStudio/backend.zig");
+const storage = zx.util.devtool.storage;
 
 var db: zx.Db = undefined;
 
 pub fn init() !void {
     db = try zx.Db.open(zx.allocator, zx.io.Web.io(), try .parse("sqlite:db/repl.db"), .{});
-    try studio.seed(&db);
+    try backend.seed(.sqlite, &db);
 }
 
-pub fn run(gpa: std.mem.Allocator, src: []const u8) ![]const DbStudio.Result {
-    return DbStudio.execAll(&db, gpa, zx.io.Web.io(), src);
-}
-
-pub fn schema(gpa: std.mem.Allocator) ![]const DbStudio.Table {
-    return studio.schema(&db, gpa);
-}
-
-pub fn check(gpa: std.mem.Allocator, src: []const u8) !?DbStudio.Diagnostic {
-    return studio.diagnose(&db, gpa, src);
+// Answers one of the studio's requests, JSON both ways.
+pub fn call(gpa: std.mem.Allocator, json: []const u8) ![]const u8 {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    return gpa.dupe(u8, storage.answer(&db, arena.allocator(), zx.io.Web.io(), .sqlite, json));
 }

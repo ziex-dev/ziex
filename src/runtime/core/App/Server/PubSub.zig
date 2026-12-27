@@ -63,7 +63,12 @@ pub const Subscriber = struct {
         try self.writeFn(self.ctx, message);
     }
 
-    fn release(self: *Subscriber, io: Io) void {
+    // Keeps it alive until `release`; it must still be attached.
+    pub fn hold(self: *Subscriber) void {
+        _ = self.refs.fetchAdd(1, .monotonic);
+    }
+
+    pub fn release(self: *Subscriber, io: Io) void {
         if (self.refs.fetchSub(1, .release) == closing | 1) io.futexWake(u32, &self.refs.raw, 1);
     }
 
@@ -233,7 +238,7 @@ pub const Hub = struct {
         var iter = set.keyIterator();
         for (targets) |*target| {
             target.* = iter.next().?.*;
-            _ = target.*.refs.fetchAdd(1, .monotonic);
+            target.*.hold();
         }
         return targets;
     }

@@ -15,6 +15,11 @@ namespace: []const u8 = "default",
 allocator: std.mem.Allocator,
 io: std.Io,
 memory: ?*Mem.Cache(Entry) = null,
+// Told about each access; the devtool sets it in dev.
+observer: ?*const Observer = null,
+
+pub const Access = enum { hit, miss, write, delete };
+pub const Observer = fn (access: Access, namespace: []const u8, key: []const u8) void;
 
 pub const PutOptions = Kv.PutOptions;
 
@@ -79,7 +84,12 @@ pub fn scoped(self: Cache, comptime ns: @EnumLiteral()) Cache {
         .allocator = self.allocator,
         .io = self.io,
         .memory = self.memory,
+        .observer = self.observer,
     };
+}
+
+fn observe(self: Cache, access: Access, key: []const u8) void {
+    if (self.observer) |f| f(access, self.namespace, key);
 }
 
 fn boundBackend(self: Cache) Kv {
@@ -91,6 +101,12 @@ fn boundBackend(self: Cache) Kv {
 }
 
 pub fn get(self: Cache, allocator: std.mem.Allocator, key: []const u8) !?[]u8 {
+    const found = try self.lookup(allocator, key);
+    self.observe(if (found == null) .miss else .hit, key);
+    return found;
+}
+
+fn lookup(self: Cache, allocator: std.mem.Allocator, key: []const u8) !?[]u8 {
     const io = self.io;
     const memory = self.memory orelse return error.Unavailable;
 
@@ -140,6 +156,7 @@ pub fn put(self: Cache, key: []const u8, value: []const u8, options: PutOptions)
     const scoped_key = try scopedKey(allocator, self.namespace, key);
     defer allocator.free(scoped_key);
     try putMemoryEntryLocked(self, scoped_key, value, ttlFromOptions(io, options));
+    self.observe(.write, key);
 }
 
 pub fn putAs(self: Cache, key: []const u8, value: anytype, options: PutOptions) !void {
@@ -164,6 +181,7 @@ pub fn delete(self: Cache, key: []const u8) !bool {
     const existing = try backend.get(allocator, key);
     defer if (existing) |bytes| allocator.free(bytes);
     try backend.delete(key);
+    self.observe(.delete, key);
     return memory_deleted or existing != null;
 }
 
@@ -220,6 +238,7 @@ pub fn deletePrefix(self: Cache, prefix: []const u8) !usize {
         const scoped_key = try scopedKey(allocator, self.namespace, key);
         defer allocator.free(scoped_key);
         _ = memory.del(scoped_key);
+        self.observe(.delete, key);
         deleted += 1;
     }
 

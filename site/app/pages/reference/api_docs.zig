@@ -42,7 +42,7 @@ pub const layout_options = fields(zx.Layout.Options, .{
     .navigation = "Default navigation for every page below this layout. A page's own setting wins.",
 });
 pub const route_options = fields(zx.Route.Options, .{
-    .rendering = "Only `prerender` and `dynamic` apply. Not inherited from layouts.",
+    .rendering = "How the route renders. With `.streamed`, each `response.write` is sent right away, so set the status and headers first. Not inherited from layouts.",
 });
 
 pub fn fields(comptime T: type, comptime overrides: anytype) []const Field {

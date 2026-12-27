@@ -707,10 +707,6 @@ body {
     color: #d4d4d4;
 }
 
-.pg-browser-response-body .cm-editor {
-    height: 100%;
-}
-
 .pg-browser-response-headers {
     flex: 0 0 auto;
     margin: 0;
@@ -988,15 +984,14 @@ body {
     }
 }
 
-/* ─── Editor (CodeMirror, see pages/playground/editor) ─── */
+/* ─── Editor (see pages/playground/editor) ─── */
 
 .pg-ide-root {
     display: contents;
 }
 
-.pg-code .cm-editor {
-    height: 100%;
-}
+/* Opaque, as long lines scroll under it. */
+.pg-ide .zxe { --zxe-gutter-background: var(--zx-code-bg); }
 
 /* docs.css styles every <pre>. */
 :where(.pg-ide) pre {
@@ -1066,262 +1061,6 @@ body {
 
 .pg-terminal-title-dot.is-error {
     background: #ef4444;
-}
-
-.cm-tooltip.cm-tooltip-hover {
-    background: #252526;
-    color: #cccccc;
-    border: 1px solid #454545;
-    border-radius: 3px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
-    max-width: min(500px, calc(100vw - 32px));
-    max-height: min(280px, 45vh);
-    overflow: auto;
-    z-index: 2000;
-}
-
-.cm-tooltip.cm-tooltip-hover > .cm-tooltip-section,
-.cm-lsp-hover-tooltip,
-.cm-tooltip .cm-lsp-documentation {
-    max-width: 100%;
-    overflow: visible;
-    padding: 6px 10px;
-    box-sizing: border-box;
-    white-space: normal;
-    word-break: break-word;
-    font-size: 13px;
-    line-height: 1.45;
-    color: #cccccc;
-    background: transparent;
-    border: none;
-}
-
-.cm-tooltip .cm-lsp-documentation p {
-    margin: 0.45em 0;
-}
-
-.cm-tooltip .cm-lsp-documentation p:first-child {
-    margin-top: 0;
-}
-
-.cm-tooltip .cm-lsp-documentation p:last-child {
-    margin-bottom: 0;
-}
-
-.cm-tooltip .cm-lsp-documentation pre,
-.cm-tooltip .cm-lsp-documentation pre[class*="language-"] {
-    margin: 0;
-    padding: 0;
-    background: transparent !important;
-    border: none;
-    border-radius: 0;
-    overflow-x: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-    font-size: 12px;
-    line-height: 1.4;
-    color: #d4d4d4;
-}
-
-.cm-tooltip .cm-lsp-documentation pre code,
-.cm-tooltip .cm-lsp-documentation pre code[class*="language-"],
-.cm-tooltip .cm-lsp-documentation code[class*="language-"] {
-    background: transparent !important;
-    border: none;
-    padding: 0;
-    margin: 0;
-    display: inline;
-    white-space: inherit;
-    color: inherit;
-    font-size: inherit;
-    border-radius: 0;
-}
-
-.cm-tooltip .cm-lsp-documentation code,
-.cm-tooltip .cm-lsp-documentation .code {
-    background: transparent;
-    color: #ce9178;
-    padding: 0;
-    border-radius: 0;
-    border: none;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-    font-size: 0.92em;
-    white-space: pre-wrap;
-    display: inline;
-    margin: 0;
-}
-
-.cm-tooltip .cm-lsp-documentation a {
-    color: var(--zx-primary, #4ade80);
-    text-decoration: none;
-    word-break: break-word;
-}
-
-.cm-tooltip .cm-lsp-documentation a:hover {
-    text-decoration: underline;
-}
-
-.cm-tooltip .cm-lsp-documentation ul {
-    margin: 0.4em 0 0.4em 1.1em;
-    padding: 0;
-}
-
-.cm-tooltip .cm-lsp-documentation li {
-    margin: 0.15em 0;
-    padding: 0;
-}
-
-.cm-editor .cm-selectionBackground,
-.cm-editor.cm-focused .cm-selectionBackground {
-    background: rgba(74, 222, 128, 0.18) !important;
-}
-
-.cm-editor .cm-content ::selection {
-    background: rgba(74, 222, 128, 0.18);
-}
-
-.cm-editor .cm-line ::selection {
-    background: rgba(74, 222, 128, 0.18);
-}
-
-.cm-editor .cm-gutters {
-    background: var(--zx-code-bg);
-    color: rgba(255, 255, 255, 0.18);
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
-    font-variant-numeric: tabular-nums;
-    z-index: 10;
-}
-
-.cm-editor .cm-gutter {
-    background: transparent;
-}
-
-.cm-editor .cm-lineNumbers .cm-gutterElement {
-    padding-left: 18px !important;
-    padding-right: 4px !important;
-    min-width: 24px !important;
-}
-
-.cm-editor .cm-foldGutter .cm-gutterElement {
-    padding-left: 2px !important;
-    padding-right: 8px !important;
-    width: 20px !important;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.cm-editor .cm-gutterElement {
-    color: rgba(255, 255, 255, 0.18);
-    font-size: 0.75rem;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-}
-
-.cm-editor .cm-activeLineGutter {
-    background: transparent;
-    color: rgba(255, 255, 255, 0.45);
-}
-
-.cm-editor {
-    height: 100%;
-}
-
-:root {
-    --code-background-color: #0b0f14;
-    --code-text-color: #eeffff;
-}
-
-/* Also over the HTML highlighting of commented-out markup (`// <p>...</p>`). */
-.st-comment,
-.st-comment * {
-    color: #7a9aa8 !important;
-    font-style: italic;
-}
-
-.st-keyword {
-    color: #c792ea;
-    font-weight: bold;
-}
-
-.st-number,
-.st-keywordLiteral {
-    color: #f78c6c;
-}
-
-.st-string {
-    color: #c3e88d;
-}
-
-.st-escapeSequence {
-    color: #eeffff;
-}
-
-.st-label {
-    color: #c792ea;
-    font-style: italic;
-}
-
-.st-builtin {
-    color: #82aaff;
-}
-
-.st-parameter {
-    color: #f78c6c;
-    font-style: italic;
-}
-
-.st-type,
-.st-typeParameter,
-.st-enum,
-.st-class,
-.st-struct {
-    color: #ffcb6b;
-    font-weight: bold;
-}
-
-.st-function,
-.st-method {
-    color: #82aaff;
-    font-weight: bold;
-}
-
-.st-method {
-    font-style: italic;
-}
-
-.st-operator {
-    color: #89ddff;
-}
-
-.st-variable {
-    color: #eeffff;
-}
-
-.st-namespace,
-.st-module {
-    color: #ffcb6b;
-}
-
-.st-property,
-.st-enumMember {
-    color: #eeffff;
-}
-
-.st-macro {
-    color: #82aaff;
-}
-
-.st-modifier {
-    color: #c792ea;
-}
-
-.st-tag {
-    color: #f07178;
-}
-
-.st-attribute {
-    color: #f78c6c;
 }
 
 /* ─── Preview toolbar ─── */
@@ -1512,10 +1251,6 @@ body {
     z-index: 1;
     overflow: hidden;
     background: var(--zx-code-bg, #0d1117);
-}
-
-.pg-browser-zig .cm-editor {
-    height: 100%;
 }
 
 .pg-browser-zig .pg-linked {

@@ -201,7 +201,7 @@ fn invoke(
     }
 
     var out: [*]u8 = undefined;
-    const n = host.wait(.worker_call, .{ url, index, aw.written(), &out, @intFromEnum(instances) });
+    const n = host.wait(.worker_call, .{ url, index, aw.written(), &out, @backingInt(instances) });
     if (n < 0) return if (n == host.unsupported) error.WorkerUnavailable else error.WorkerFailed;
     // The host allocates the reply with `__zx_alloc`.
     const reply = out[0..@intCast(n)];
@@ -266,6 +266,28 @@ pub const Options = struct {
         one = 1,
     };
 };
+
+// `{zx.Worker.preload(M)}` in a page starts `M`'s worker as soon as the page's script runs,
+// while the client wasm still loads. Without it the worker starts on the first call.
+pub fn preload(comptime M: type) zx.Component {
+    const assets = @import("zx_worker_assets");
+    // No client wasm, so nothing to call it.
+    if (!assets.built) return .none;
+    const attributes = comptime blk: {
+        const opts = optionsOf(M);
+        var list: []const zx.Element.Attribute = &.{
+            .{ .name = "rel", .value = preload_rel },
+            .{ .name = "href", .value = assets.href(@typeName(M)) },
+        };
+        if (opts.instances == .one) list = list ++ .{zx.Element.Attribute{ .name = "data-instances", .value = "one" }};
+        if (opts.calls == .post) list = list ++ .{zx.Element.Attribute{ .name = "data-calls", .value = "post" }};
+        break :blk list;
+    };
+    return .{ .element = .{ .tag = .link, .attributes = attributes } };
+}
+
+// Read by `startPreloaded` in `pkg/ziex/src/wasm/worker.ts`.
+const preload_rel = "zx-worker";
 
 fn optionsOf(comptime M: type) Options {
     if (@hasDecl(M, "options") and @TypeOf(M.options) == Options) return M.options;
@@ -334,7 +356,7 @@ fn post(comptime M: type, comptime url: []const u8, comptime n: [:0]const u8, ar
         }
     };
     const cb = js.Callback.init(@ptrFromInt(@intFromPtr(done)), Reply.onReply, .{ .once = true });
-    const rc = host.call(.worker_post, .{ url, indexOf(M, n), aw.written(), cb.id, @intFromEnum(optionsOf(M).instances) });
+    const rc = host.call(.worker_post, .{ url, indexOf(M, n), aw.written(), cb.id, @backingInt(optionsOf(M).instances) });
     if (rc < 0) {
         cb.release();
         done(if (rc == host.unsupported) error.WorkerUnavailable else error.WorkerFailed);

@@ -63,5 +63,15 @@ pub fn configure(b: *std.Build, zx_mod: *std.Build.Module, options: Options) *st
         .root_source_file = b.addWriteFiles().add("static.zig", @import("static.zig").stub(b.allocator, &.{})),
     }));
 
+    zx_mod.addImport("zx_worker_assets", b.createModule(.{
+        .root_source_file = b.addWriteFiles().add("worker_assets.zig",
+            \\pub const built = true;
+            \\pub fn href(comptime _: []const u8) []const u8 {
+            \\    return "/worker.wasm";
+            \\}
+            \\
+        ),
+    }));
+
     return app_mod;
 }

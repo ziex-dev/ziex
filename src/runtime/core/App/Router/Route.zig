@@ -38,7 +38,8 @@ pub fn init(request: Request, response: Response, allocator: Allocator, io: std.
 }
 
 pub const Options = struct {
-    /// Only `prerender` and `dynamic` apply; not inherited from layouts.
+    /// Not inherited from layouts. With `.streamed`, each `response.write` is sent right away,
+    /// as is each flush of `response.writer()`; set the status and headers before the first.
     rendering: ?Page.Options.Rendering = null,
     caching: ?zx.attr.Caching = null,
     static: ?Static.Fn = null,

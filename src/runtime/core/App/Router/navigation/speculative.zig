@@ -4,6 +4,7 @@ const zx = @import("../../../../../root.zig");
 const tree = @import("../../../tree.zig");
 const server = @import("../../../../server/Server.zig");
 const navigation = @import("../navigation.zig");
+const selector = @import("selector.zig");
 
 const Allocator = std.mem.Allocator;
 const Component = zx.Component;
@@ -34,19 +35,18 @@ fn pick(rule: ?Speculative.Rule) Pick {
 fn script(comptime prefetch: Pick, comptime prerender: Pick) []const u8 {
     @setEvalBranchQuota(1_000_000);
     const base = navigation.base;
-    var skip: []const u8 = json(base ++ "/.well-known/*");
+    // A selector, as Safari matches URL patterns against every link on each change of the page.
+    var links: []const u8 = "[href^=\"" ++ base ++ "/\"]:not([href^=\"//\"],[data-reload]," ++ selector.to(base ++ "/.well-known/*");
     var prerendered: []const u8 = "";
     for (server.app.routes) |r| {
-        if (r.page == null and r.route != null) skip = skip ++ "," ++ json(base ++ r.path);
+        if (r.page == null and r.route != null) links = links ++ "," ++ selector.to(base ++ r.path);
         if (r.page != null and r.rendering.prerender) {
             prerendered = prerendered ++ (if (prerendered.len > 0) "," else "") ++ json(base ++ r.path);
         }
     }
     var actions: []const u8 = "";
     if (prefetch != .off) actions = actions ++
-        "\"prefetch\":[{\"where\":{\"and\":[{\"href_matches\":" ++ json(base ++ "/*") ++ "}," ++
-        "{\"not\":{\"href_matches\":[" ++ skip ++ "]}}," ++
-        "{\"not\":{\"selector_matches\":\"[data-reload]\"}}]},\"eagerness\":\"" ++ @tagName(prefetch) ++ "\"}]";
+        "\"prefetch\":[{\"where\":{\"selector_matches\":" ++ json(links ++ ")") ++ "},\"eagerness\":\"" ++ @tagName(prefetch) ++ "\"}]";
     if (prerender != .off and prerendered.len > 0) actions = actions ++
         (if (actions.len > 0) "," else "") ++
         "\"prerender\":[{\"where\":{\"href_matches\":[" ++ prerendered ++ "]},\"eagerness\":\"" ++ @tagName(prerender) ++ "\"}]";

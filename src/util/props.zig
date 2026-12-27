@@ -66,7 +66,10 @@ pub fn zxon(allocator: std.mem.Allocator, props: anytype) ?[]const u8 {
 
     if (info != .@"struct") return null;
     if (info.@"struct".field_types.len == 0) return null;
-    if (!comptime serializable(T)) return null;
+    inline for (info.@"struct".field_types) |field_type| {
+        // Written as null, since a handler can't leave its side.
+        if (field_type != ?zx.EventHandler and !comptime serializable(field_type)) return null;
+    }
 
     var aw = std.Io.Writer.Allocating.init(allocator);
     zxon_mod.serialize(props, &aw.writer, .{}) catch {

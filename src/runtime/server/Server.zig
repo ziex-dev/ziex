@@ -746,7 +746,7 @@ fn withoutStatic(opts: anytype, omit: bool) @TypeOf(opts) {
 fn resolveRendering(comptime path: []const u8, comptime route: anytype) zx.Page.Options.Rendering {
     @setEvalBranchQuota(100_000);
     if (route.page) |page| {
-        if (getOptions(page, zx.Page.Options)) |o| if (o.rendering) |r| return checkRendering(path, r, false);
+        if (getOptions(page, zx.Page.Options)) |o| if (o.rendering) |r| return checkRendering(path, r);
 
         var best: ?zx.Page.Options.Rendering = null;
         var best_len: usize = 0;
@@ -760,17 +760,16 @@ fn resolveRendering(comptime path: []const u8, comptime route: anytype) zx.Page.
                 best_len = ancestor.path.len;
             }
         }
-        if (best) |r| return checkRendering(path, r, false);
+        if (best) |r| return checkRendering(path, r);
     }
     if (route.route) |rt| {
-        if (getOptions(rt, zx.Route.Options)) |o| if (o.rendering) |r| return checkRendering(path, r, true);
+        if (getOptions(rt, zx.Route.Options)) |o| if (o.rendering) |r| return checkRendering(path, r);
     }
     return .default;
 }
 
-fn checkRendering(comptime path: []const u8, comptime r: zx.Page.Options.Rendering, comptime is_api: bool) zx.Page.Options.Rendering {
+fn checkRendering(comptime path: []const u8, comptime r: zx.Page.Options.Rendering) zx.Page.Options.Rendering {
     if (r.prerender and r.dynamic) @compileError(path ++ ": rendering cannot set both `prerender` and `dynamic`");
-    if (is_api and r.stream) @compileError(path ++ ": `stream` only applies to pages, not route.zig");
     return r;
 }
 

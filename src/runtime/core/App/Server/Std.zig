@@ -3,6 +3,8 @@ const Std = @This();
 
 const std = @import("std");
 const builtin = @import("builtin");
+const is_dev = @import("../../App.zig").mode == .dev;
+const Services = @import("Services.zig");
 
 const zx = @import("../../../../root.zig");
 const Server = @import("../Server.zig");
@@ -383,6 +385,7 @@ pub fn Backend(comptime H: type) type {
                 .http = request,
                 .conn = conn,
                 .arena = arena,
+                .path = Pipeline.web.target(target).path,
                 .ws_key = ws_key,
             };
             const result = try Pipeline.serve(.{
@@ -410,8 +413,11 @@ pub fn Backend(comptime H: type) type {
             http: *std.http.Server.Request,
             conn: *Connection,
             arena: std.mem.Allocator,
+            path: []const u8,
             ws_key: ?[]const u8,
             upgraded: bool = false,
+            // The body of a streamed route.
+            live_body: std.http.BodyWriter = undefined,
 
             fn transport(req: *Request) Pipeline.Transport {
                 return .{
@@ -421,8 +427,26 @@ pub fn Backend(comptime H: type) type {
                     .ssr = &ssr,
                     .file = &file,
                     .html = if (zx.platform.isBareMetal()) &html else null,
+                    .live = &live,
                     .upgrade = &upgrade,
                 };
+            }
+
+            fn live(ptr: *anyopaque) Pipeline.Live.Backend {
+                return .{ .ptr = ptr, .start = &liveStart, .send = &liveSend, .end = &liveEnd };
+            }
+
+            fn liveStart(ptr: *anyopaque, res: *Pipeline.Conn) anyerror!void {
+                const req = of(ptr);
+                req.live_body = try req.respondStreaming(res);
+            }
+
+            fn liveSend(ptr: *anyopaque, bytes: []const u8) anyerror!void {
+                try response.chunk(&of(ptr).live_body, bytes);
+            }
+
+            fn liveEnd(ptr: *anyopaque) anyerror!void {
+                try of(ptr).live_body.end();
             }
 
             fn of(ptr: *anyopaque) *Request {
@@ -531,6 +555,7 @@ pub fn Backend(comptime H: type) type {
                     handlers,
                     upgrade_data,
                 );
+                if (comptime is_dev) Services.opened(&socket.subscriber, req.path);
                 req.conn.socket = socket;
                 backend.pinger.add(backend.io, &socket.peer);
                 req.upgraded = true;
@@ -1153,6 +1178,8 @@ const WebSocket = struct {
 
     fn destroy(self: *WebSocket) void {
         self.pinger.remove(self.io, &self.peer);
+        // Before the wait below, so the devtool can't start another write.
+        if (comptime is_dev) Services.closed(&self.subscriber);
         self.subscriber.unsubscribeAll();
         if (self.upgrade_data) |data| self.gpa.free(data);
         self.gpa.destroy(self);
@@ -1191,6 +1218,7 @@ const WebSocket = struct {
                     .{ .binary = message.data }
                 else
                     .{ .text = message.data };
+                if (comptime is_dev) Services.exchanged(&self.subscriber, .in, data);
                 self.handleMessage(&arena, data);
             }
             if (self.ws.input.bufferedLen() == 0) return true;
@@ -1237,6 +1265,11 @@ const WebSocket = struct {
     }
 
     fn write(self: *WebSocket, data: []const u8, opcode: std.http.Server.WebSocket.Opcode) !void {
+        if (comptime is_dev) switch (opcode) {
+            .text => Services.exchanged(&self.subscriber, .out, .{ .text = data }),
+            .binary => Services.exchanged(&self.subscriber, .out, .{ .binary = data }),
+            else => {},
+        };
         self.write_mutex.lockUncancelable(self.io);
         defer self.write_mutex.unlock(self.io);
         try self.ws.writeMessage(data, opcode);

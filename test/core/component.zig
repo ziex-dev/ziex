@@ -202,6 +202,27 @@ test "devtool > serialize includes props via dump_props" {
     try testing.expect(std.mem.find(u8, out, "label") != null);
 }
 
+test "devtool > outline has a line per component" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    var zx_ctx = zx.x.allocInit(a, .{});
+    const island = zx_ctx.cmp(
+        WithHooks,
+        .{},
+        .{ .name = "WithHooks", .client = .{ .name = "WithHooks", .id = "z" } },
+        .{ .label = "Hello", .initial = 42 },
+    );
+
+    var aw = std.Io.Writer.Allocating.init(a);
+    try zx.util.devtool.outline(island, &aw.writer, .{});
+    const line = std.mem.sliceTo(aw.written(), '\n');
+    try testing.expect(std.mem.startsWith(u8, line, "WithHooks @client "));
+    try testing.expectEqual(1, std.mem.count(u8, line, "@client"));
+    try testing.expect(std.mem.find(u8, line, "Hello") != null);
+}
+
 test "fn > dump_props returns json" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();

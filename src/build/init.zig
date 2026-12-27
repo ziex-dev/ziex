@@ -495,8 +495,10 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
                 worker_entries.print(b.allocator, "    .{{ \"{s}\", @embedFile(\"{d}.href\") }},\n", .{ type_name, i }) catch @panic("OOM");
             }
         }
-        wasm_app_module.addImport("zx_worker_assets", b.createModule(.{
+        const worker_assets_mod = b.createModule(.{
             .root_source_file = worker_assets.add("worker_assets.zig", b.fmt(
+                \\pub const built = true;
+                \\
                 \\// `worker.zig` type name -> URL of its wasm.
                 \\pub fn href(comptime type_name: []const u8) []const u8 {{
                 \\    inline for (entries) |entry| {{
@@ -509,7 +511,10 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
                 \\{s}}};
                 \\
             , .{worker_entries.items})),
-        }));
+        });
+        wasm_app_module.addImport("zx_worker_assets", worker_assets_mod);
+        // For `zx.Worker.preload` in the server's HTML.
+        zx_module.addImport("zx_worker_assets", worker_assets_mod);
 
         const wasm_binpath = wasm_exe.getEmittedBin();
         const zxjs_path = opts.ziex_js_root.path(b, if (is_dev_build) "wasm/init.dev.js" else "wasm/init.js");
@@ -576,7 +581,12 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         exe.step.dependOn(&wasm_asset_run.run.step);
 
         break :blk wasm_asset_run.manifest_out;
-    } else base_manifest_path;
+    } else blk: {
+        zx_module.addImport("zx_worker_assets", b.createModule(.{
+            .root_source_file = b.addWriteFiles().add("worker_assets.zig", "pub const built = false;\n"),
+        }));
+        break :blk base_manifest_path;
+    };
 
     const router_manifest_path = if (link_client_bindings and !use_stable_assets) blk: {
         const router = addStaticAssetRun(b, zx_cli, opts, assets_manifest_path, router_src, router_href_stem, router_stem, ".js", .router);

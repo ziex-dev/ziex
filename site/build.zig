@@ -34,6 +34,7 @@ pub fn build(b: *std.Build) !void {
         .cache = .enabled,
         .flag = .{ .server = .{ .provider = .kv } },
         .ai = .{ .server = .{ .provider = .openai } },
+        .email = .{ .server = .{ .provider = .resend } },
     };
     const app_client: ziex.InitOptions.ClientOptions = .{
         .bindings = .{
@@ -88,7 +89,7 @@ pub fn build(b: *std.Build) !void {
         const pg_init_js = ziex_js_files.getDirectory().path(b, "wasm/init.js");
 
         const playground_assets = b.addNamedWriteFiles("playground_assets");
-        _ = playground_assets.addCopyFile(zx_exe.getEmittedBin(), b.fmt("zx-{s}-{s}.wasm", .{ ziex.info.version, id }));
+        _ = playground_assets.addCopyFile(growsInSteps(b, zx_exe.getEmittedBin()), b.fmt("zx-{s}-{s}.wasm", .{ ziex.info.version, id }));
         _ = playground_assets.addCopyFile(pg_init_js, "init.js");
         _ = playground_assets.addCopyFile(ziex_js_files.getDirectory().path(b, "runtime/sandbox.js"), b.fmt("sandbox-{s}-{s}.js", .{ ziex.info.version, id }));
 
@@ -119,7 +120,7 @@ pub fn build(b: *std.Build) !void {
             for ([_][]const u8{ "ubsan_rt.zig", "compiler_rt.zig", "c.zig", "fuzzer.zig", "zig.h", "compiler/test_runner.zig", "compiler/configurer.zig" }) |f|
                 _ = sources.addCopyFile(lib.path(b, f), b.fmt("lib/{s}", .{f}));
 
-            _ = playground_assets.addCopyFile(zig_exe.getEmittedBin(), b.fmt("zig-{s}.wasm", .{playground_zig_version}));
+            _ = playground_assets.addCopyFile(growsInSteps(b, zig_exe.getEmittedBin()), b.fmt("zig-{s}-grow.wasm", .{playground_zig_version}));
             _ = playground_assets.addCopyFile(lib_compiler_rt.getEmittedBin(), b.fmt("libcompiler_rt-{s}.a", .{playground_zig_version}));
         } else zigc: {
             // Don't return early on a cold cache: later options (-Dziex-config) must still be declared.
@@ -145,8 +146,8 @@ pub fn build(b: *std.Build) !void {
                 _ = sources.addCopyFile(zigc_lib.path(f), b.fmt("lib/{s}", .{f}));
 
             _ = playground_assets.addCopyFile(
-                zigc_wasm.path("bin/zig.wasm"),
-                b.fmt("zig-{s}.wasm", .{playground_zig_version}),
+                growsInSteps(b, zigc_wasm.path("bin/zig.wasm")),
+                b.fmt("zig-{s}-grow.wasm", .{playground_zig_version}),
             );
             _ = playground_assets.addCopyFile(
                 lib_compiler_rt.getEmittedBin(),
@@ -226,6 +227,14 @@ pub fn build(b: *std.Build) !void {
     // hash the bytes at comptime for its `?v=`. Generated files are added below.
     const assets_mirror = b.addWriteFiles();
     _ = assets_mirror.addCopyDirectory(b.path("app/assets"), ".", .{});
+    const ui_dep = b.dependency("ui", .{});
+    const studio_css = ui_dep.namedLazyPath("studio.css");
+    _ = assets_mirror.addCopyFile(studio_css, "ui/studio.css");
+    b.default_step.dependOn(&b.addInstallFile(studio_css, "static/assets/ui/studio.css").step);
+    const editor_css = ui_dep.namedLazyPath("editor.css");
+    _ = assets_mirror.addCopyFile(editor_css, "ui/editor.css");
+    b.default_step.dependOn(&b.addInstallFile(editor_css, "static/assets/ui/editor.css").step);
+    zx.addImport("editor_core", ui_dep.module("editor_core"));
     zx.addImport("static_assets", b.createModule(.{
         .root_source_file = assets_mirror.add("static_assets.zig",
             \\pub fn bytes(comptime path: []const u8) []const u8 {
@@ -240,14 +249,19 @@ pub fn build(b: *std.Build) !void {
 
     // Server only: C libraries and the server runtime.
     const server = zx.platform(.server).?;
-    // The SQL studio tokenizes in a Web Worker (app/pages/examples/DbStudio/worker.zig).
-    if (zx.worker("pages/examples/DbStudio")) |worker| {
-        const ts_mod = b.dependency("tree_sitter", .{ .target = worker.target, .optimize = worker.optimize }).module("tree_sitter");
-        const sql_mod = addTreeSitterSqlModule(b, worker.target, worker.optimize);
-        worker.linkLibc(ts_mod);
-        worker.linkLibc(sql_mod);
-        worker.addImport("tree_sitter", ts_mod);
-        worker.addImport("tree_sitter_sql", sql_mod);
+    // Editors highlight with tree-sitter in Web Workers, which link its C.
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ "pages/playground/syntax", &.{ "zx", "css", "html", "json", "javascript" } },
+        .{ "pages/examples/DbStudio", &.{"sql"} },
+    }) |entry| {
+        const worker = zx.worker(entry[0]) orelse continue;
+        // Parsing takes several times longer unoptimized.
+        const syntax_optimize: std.lang.Optimize = if (worker.optimize == .debug) .safe else worker.optimize;
+        const dep = b.dependency("ui", .{ .target = worker.libcTarget(), .optimize = syntax_optimize, .grammars = entry[1] });
+        const syntax = dep.module("syntax");
+        worker.linkLibc(syntax);
+        worker.addImport("syntax", syntax);
+        worker.addImport("editor_core", dep.module("editor_core"));
     }
     const lunasvg = b.dependency("lunasvg", .{ .optimize = optimize, .target = server.libcTarget() }).module("lunasvg");
     server.linkLibc(lunasvg);
@@ -268,10 +282,12 @@ pub fn build(b: *std.Build) !void {
         // multifile
         zx.addComponentImport("component", .{ .root_source_file = b.path("component/main.zx") });
         // from deps
-        const ui_dep = b.dependency("ui", .{});
         const ui_mod = ui_dep.module("ui");
         ui_mod.addImport("zx", zx.zx_module);
+        const editor_mod = ui_dep.module("editor");
+        editor_mod.addImport("zx", zx.zx_module);
         zx.addImport("ui", ui_mod);
+        zx.addImport("editor", editor_mod);
 
         // templates/_base pages, mounted under /template
         const template_path = b.path("../templates/_base/app/pages");
@@ -318,27 +334,7 @@ pub fn build(b: *std.Build) !void {
         b.default_step.dependOn(&css_install.step);
     }
 
-    // The playground's editor island (CodeMirror) and the preview's request hook.
     if (true) {
-        const editor = esbuild.addBuild(b, .{
-            .name = "playground_editor",
-            .config = .{
-                .entrypoints = &.{b.path("app/pages/playground/editor/editor.ts")},
-                .format = .esm,
-                .splitting = false,
-                .platform = .browser,
-                .minify = optimize != .debug,
-            },
-        });
-        npm_install.dependOn(&editor.run.step);
-        const install_editor = b.addInstallDirectory(.{
-            .source_dir = editor.dir,
-            .install_dir = .prefix,
-            .install_subdir = "static/assets/playground",
-        });
-        install_editor.step.name = "install playground editor";
-        b.default_step.dependOn(&install_editor.step);
-
         // Routes the preview's own requests (fetch, links, forms) to the playground page.
         const pg_preview = esbuild.addBuild(b, .{
             .name = "playground_preview",
@@ -438,8 +434,18 @@ fn addMaker(b: *std.Build, lib: std.Build.LazyPath, target: std.Build.ResolvedTa
         }),
         .zig_lib_dir = patched,
     });
-    _ = out.addCopyFile(exe.getEmittedBin(), b.fmt("maker-{s}-{s}.wasm", .{ ziex.info.version, assetId(b, .small) }));
+    _ = out.addCopyFile(growsInSteps(b, exe.getEmittedBin()), b.fmt("maker-{s}-{s}.wasm", .{ ziex.info.version, assetId(b, .small) }));
     return patched;
+}
+
+// Safari may copy a program's whole memory each time it grows, which made builds take a minute.
+fn growsInSteps(b: *std.Build, wasm: std.Build.LazyPath) std.Build.LazyPath {
+    const run = b.addRunArtifact(b.addExecutable(.{
+        .name = "grow",
+        .root_module = b.createModule(.{ .root_source_file = b.path("app/playground/maker/grow.zig"), .target = b.graph.host }),
+    }));
+    run.addFileArg(wasm);
+    return run.addOutputFileArg2("grown.wasm", .{});
 }
 
 // Cache-busting id: hash of the sources packed into / compiled for the playground and client assets
@@ -543,6 +549,7 @@ fn addDocsSql(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
                 .{ .name = "sql", .module = b.createModule(.{
                     .root_source_file = b.path("app/pages/examples/DbStudio/sql.zig"),
                     .imports = &.{
+                        .{ .name = "sql_token", .module = b.dependency("ui", .{}).module("sql_token") },
                         .{ .name = "tree_sitter", .module = b.dependency("tree_sitter", .{ .target = host }).module("tree_sitter") },
                         .{ .name = "tree_sitter_sql", .module = addTreeSitterSqlModule(b, host, .debug) },
                     },

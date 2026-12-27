@@ -9,6 +9,7 @@ const zxon = @This();
 
 const std = @import("std");
 const scan = @import("scan.zig");
+const EventHandler = @import("../root.zig").EventHandler;
 
 /// Options for serialize/parse - reserved for future use.
 pub const Options = struct {};
@@ -31,6 +32,8 @@ pub fn serialize(value: anytype, writer: *std.Io.Writer, options: Options) anyer
 
 fn writeValue(comptime T: type, value: T, w: *std.Io.Writer) anyerror!void {
     if (T == Raw) return w.writeAll(value.bytes);
+    // A handler can't leave its side, so the other one gets none.
+    if (T == ?EventHandler) return w.writeAll("null");
     switch (@typeInfo(T)) {
         .@"struct" => |s| {
             try w.writeByte('[');
@@ -127,6 +130,7 @@ pub fn parse(comptime T: type, allocator: std.mem.Allocator, data: []const u8, o
 
 fn readValue(comptime T: type, allocator: std.mem.Allocator, d: []const u8, p: *usize) anyerror!T {
     if (T == Raw) return readRaw(d, p);
+    if (T == ?EventHandler) return if (literal(d, p, "null")) null else error.UnsupportedType;
     switch (@typeInfo(T)) {
         .@"struct" => |s| {
             if (peek(d, p) != '[') return error.ExpectedArrayStart;

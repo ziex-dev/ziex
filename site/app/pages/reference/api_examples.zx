@@ -189,6 +189,8 @@ pub fn Ai__summarize(arena: zx.Allocator, article: []const u8) ![]const u8 {
 }
 
 // --- ai stream ---
+pub const AiStream__options = zx.Route.Options{ .rendering = .streamed };
+
 pub fn AiStream__GET(route: zx.Route) !void {
     const stream = try zx.ai.gen.stream(route.arena, .{
         .model = "gpt-4o-mini",
@@ -352,7 +354,7 @@ comptime {
             &Form__POST,                            &Redirect__GET,       &Http__loadRepo, &Streaming__Page,    &Streaming__options,
             &Static__options,                       &Navigation__options, &Data__Page,     &Data__Layout,       &State__Proxy,
             &Kv__remember,                          &Db__overview,        &Bucket__POST,   &Bucket__GET,        &Email__sendReceipt,
-            &Ai__summarize,                         &AiStream__GET,       &Flag__Page,     &Secrets__stripeKey, &Auth__Route,
+            &Ai__summarize,                         &AiStream__GET, &AiStream__options,       &Flag__Page,     &Secrets__stripeKey, &Auth__Route,
             &Auth__Proxy,                           &Telemetry__POST,     &Mcp__Route,     &Ws__connect,
             &TodoForm,                              &Style__Bar,          &Main__main,     &Prerender__options, &@import("snippets/shop/page.zx").Page,
             &@import("snippets/about.mdzx").render,

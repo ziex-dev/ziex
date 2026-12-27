@@ -73,3 +73,16 @@ test "comptimeKey > formats the key field" {
     try testing.expectEqual(null, props.comptimeKey(.{ .title = "x" }));
     try testing.expectEqualStrings("42", props.comptimeKey(.{ .key = 42 }).?);
 }
+
+test "zxon > a handler among the props leaves the others" {
+    const Handled = struct { title: []const u8, onsubmit: ?zx.EventHandler = null, count: i32 = 0 };
+    const text = props.zxon(testing.allocator, Handled{ .title = "x", .count = 7 }).?;
+    defer testing.allocator.free(text);
+    try testing.expectEqualStrings("[\"x\",null,7]", text);
+
+    const read = try zx.util.zxon.parse(Handled, testing.allocator, text, .{});
+    defer testing.allocator.free(read.title);
+    try testing.expectEqualStrings("x", read.title);
+    try testing.expectEqual(null, read.onsubmit);
+    try testing.expectEqual(7, read.count);
+}

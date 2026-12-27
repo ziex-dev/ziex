@@ -2,10 +2,10 @@
 const std = @import("std");
 const ts = @import("tree_sitter");
 const ts_sql = @import("tree_sitter_sql");
-const Token = @import("token.zig").Token;
+const Token = @import("sql_token").Token;
 
 pub const Parser = ts.Parser;
-const Kind = @import("token.zig").Kind;
+const Kind = @import("sql_token").Kind;
 
 pub fn createParser() !*Parser {
     const parser = Parser.create();

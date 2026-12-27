@@ -62,7 +62,7 @@ fn typing() bool {
     const el = doc.activeElement() orelse return false;
     defer el.deinit();
     if (el.as(web.HtmlElement).isContentEditable()) return true;
-    if (el.closest(".cm-editor")) |ed| {
+    if (el.closest(".zxe")) |ed| {
         ed.deinit();
         return true;
     }

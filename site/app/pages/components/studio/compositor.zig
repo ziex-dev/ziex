@@ -271,7 +271,7 @@ fn onPointerDown(src: *Source, args: []const js.Value) void {
     }
     input.focus = at;
     input.last_zoom = now();
-    input.caret = if (el.closest(".cm-editor")) |ed| blk: {
+    input.caret = if (el.closest(".zxe")) |ed| blk: {
         ed.deinit();
         break :blk true;
     } else false;
@@ -312,9 +312,9 @@ fn caretPoint() ?Point {
     }
     const inner = if (fdoc) |d| d.activeElement() orelse return null else active.as(web.Element);
     defer if (fdoc != null) inner.deinit();
-    const editor = inner.closest(".cm-editor") orelse return null;
+    const editor = inner.closest(".zxe") orelse return null;
     defer editor.deinit();
-    const cursor = editor.querySelector(".cm-cursor-primary, .cm-cursor") orelse return null;
+    const cursor = editor.querySelector(".zxe-cursor") orelse return null;
     defer cursor.deinit();
     const r = camera.rectOf(cursor);
     if (r.height <= 0) return null;

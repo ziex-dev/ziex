@@ -1,11 +1,13 @@
 const std = @import("std");
 const zx = @import("zx");
-const DbStudio = @import("../../DbStudio.zig");
+const DbStudio = @import("ui").studio.Db;
+const backend = @import("../../DbStudio/backend.zig");
 
 pub const title = "SQLite Studio (server)";
 pub const subtitle = "zx.Db.Wasm (Cloudflare D1) on wasi, zx.Db.Sqlite natively, over server events.";
 pub const input_id = "sqlite-server-input";
 pub const studio: DbStudio = .{ .engine = if (zx.platform.isWasmServer()) .d1 else .sqlite };
+pub const highlighter = backend.highlighter;
 
 var mu: std.Io.Mutex = .init;
 var cached: ?zx.Db = null;
@@ -15,7 +17,7 @@ const reset_key = "examples:d1:reset";
 const reset_every: std.Io.Duration = .fromSeconds(60 * 60);
 const check_every_s = 60;
 
-const persistent = DbStudio.persistent;
+const persistent = backend.persistent;
 
 pub fn open(io: std.Io) !zx.Db {
     if (comptime !zx.platform.isServer()) return error.Unsupported;
@@ -28,7 +30,7 @@ pub fn open(io: std.Io) !zx.Db {
             try zx.Db.open(persistent, io, try .parse("binding://DB_STUDIO"), .{ .telemetry = zx.telemetry })
         else
             try zx.Db.open(persistent, io, try .parse("sqlite::memory:"), .{ .telemetry = zx.telemetry });
-        try studio.seed(&database);
+        try backend.seed(studio.engine, &database);
         cached = database;
         break :blk database;
     };
@@ -63,5 +65,5 @@ fn maybeReset(gpa: std.mem.Allocator, database: *zx.Db) !void {
         const sql = try arena.print("DROP {s} IF EXISTS \"{s}\"", .{ obj.text("type"), name });
         _ = database.run(sql, .empty) catch {};
     };
-    try studio.seed(database);
+    try backend.seed(studio.engine, database);
 }

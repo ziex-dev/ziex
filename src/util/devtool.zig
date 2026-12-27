@@ -6,6 +6,16 @@ const Allocator = std.mem.Allocator;
 
 // OTLP traces laid out for a flamegraph; the overlay and ide/devtool share it.
 pub const trace = @import("devtool/trace.zig");
+// What the Storage panel, the dev app and the inspected page say to each other.
+pub const storage = @import("devtool/storage.zig");
+pub const sql = @import("devtool/sql.zig");
+// The same for the Services panel: email, flags, cache and live connections.
+pub const services = @import("devtool/services.zig");
+// What `zx dev` tells the Bundle panel.
+pub const Bundle = @import("devtool/Bundle.zig");
+// The MCP server `zx dev` runs for coding agents.
+pub const Mcp = @import("devtool/Mcp.zig");
+pub const origin = @import("devtool/origin.zig");
 // The dev overlay, compiled into the client wasm in dev builds only.
 pub const Overlay = @import("devtool/Overlay.zig");
 
@@ -28,6 +38,14 @@ pub fn formatWithOptions(component: zx.Component, w: *std.Io.Writer, options: Se
 
     var serializable = try ComponentSerializable.init(allocator, component, options);
     try serializable.serialize(w);
+}
+
+// The same tree as indented text, for coding agents.
+pub fn outline(component: zx.Component, w: *std.Io.Writer, options: SerializeOptions) anyerror!void {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const root = try ComponentSerializable.init(arena.allocator(), component, options);
+    try root.writeOutline(w, 0);
 }
 
 pub fn namedBoundary(allocator: Allocator, name: []const u8, child: zx.Component) zx.Component {
@@ -206,6 +224,39 @@ pub const ComponentSerializable = struct {
     line: u32 = 0,
     /// True when this node is a `@client` island boundary.
     client: bool = false,
+
+    fn writeOutline(self: ComponentSerializable, w: *std.Io.Writer, depth: usize) !void {
+        var inner = depth;
+        if (self.component != null or self.tag != null) {
+            inner += 1;
+            try w.splatByteAll(' ', depth * 2);
+            if (self.component) |name| try w.writeAll(name) else try w.print("<{t}>", .{self.tag.?});
+            if (self.client) try w.writeAll(" @client");
+            for (self.builtins orelse &.{}) |b| {
+                if (self.client and std.mem.eql(u8, b.name, "client")) continue;
+                try w.print(" @{s}={s}", .{ b.name, b.value });
+            }
+            for (self.attributes orelse &.{}) |a| try w.print(" {s}=\"{s}\"", .{ a.name, clip(a.value orelse "") });
+            for (self.props orelse &.{}) |p| try w.print(" {s}={{{s}}}", .{ p.key, clip(p.value) });
+            for (self.actions orelse &.{}) |a| try w.print(" {s}", .{a.key});
+            if (self.source) |source| try w.print("  ({s}:{d})", .{ source, self.line });
+            try w.writeByte('\n');
+        } else if (self.text) |text| {
+            const shown = std.mem.trim(u8, text, " \n\t");
+            if (shown.len > 0) {
+                try w.splatByteAll(' ', depth * 2);
+                try w.print("\"{s}\"\n", .{clip(shown)});
+            }
+        }
+        for (self.children orelse &.{}) |child| try child.writeOutline(w, inner);
+    }
+
+    // One line's worth, on a character boundary.
+    fn clip(text: []const u8) []const u8 {
+        var end = @min(text.len, std.mem.findScalar(u8, text, '\n') orelse text.len, 120);
+        while (end > 0 and end < text.len and text[end] & 0xc0 == 0x80) end -= 1;
+        return text[0..end];
+    }
 
     /// Convert Element.Attribute slice to serializable form (strips handlers).
     fn serializeAttributes(allocator: Allocator, attrs: ?[]const zx.Element.Attribute) !?[]const AttributeSerializable {

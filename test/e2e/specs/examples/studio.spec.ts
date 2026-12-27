@@ -17,13 +17,19 @@ for (const studio of studios) {
       await page.goto(studio.path);
       await waitForIslands(page);
       await expect(page.locator('.studio-table', { hasText: 'customers' })).toBeVisible();
-      return page.locator('.studio-code > textarea');
+      return page.getByRole('textbox', { name: 'SQL' });
+    };
+
+    const write = async (page: Page, sql: string) => {
+      await page.getByRole('textbox', { name: 'SQL' }).click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type(sql);
     };
 
     test('opens and filters tables', async ({ page }) => {
       const editor = await open(page);
       await page.locator('.studio-table', { hasText: 'customers' }).click();
-      await expect(editor).toHaveValue(`SELECT * FROM customers LIMIT 100;`);
+      await expect(editor).toHaveText('SELECT * FROM customers LIMIT 100;');
       await expect(page.locator('.studio-grid th')).toHaveText(['id', 'name', 'email']);
       await expect(page.locator('.studio-grid td', { hasText: /^Ada$/ })).toBeVisible();
       await expect(page.locator('.studio-diagnostic')).toBeHidden();
@@ -36,29 +42,25 @@ for (const studio of studios) {
       const editor = await open(page);
       await editor.click();
       await page.keyboard.type('SELECT id, na');
-      await expect(page.locator('.studio-suggest button.active')).toContainText('name');
+      await expect(page.getByRole('option', { selected: true })).toContainText('name');
       await page.keyboard.press('Enter');
       await page.keyboard.type(' FROM customers');
-      await expect(editor).toHaveValue('SELECT id, name FROM customers');
-      await expect(page.locator('.studio-highlight .tok-keyword').first()).toHaveText('SELECT');
+      await expect(editor).toHaveText('SELECT id, name FROM customers');
+      await expect(editor.locator('.tok-keyword').first()).toHaveText('SELECT');
 
-      // The highlight layer sits under the textarea, so hover by position.
-      const table = page.locator('.studio-highlight .tok-table');
-      await expect(table).toHaveText('customers');
-      await expect(async () => {
-        const box = (await table.boundingBox())!;
-        await page.mouse.move(box.x + 1, box.y + 1);
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await expect(page.locator('.studio-hover')).toContainText('table customers', { timeout: 1000 });
-      }).toPass();
-      await expect(page.locator('.studio-hover')).toContainText('email');
+      await page.keyboard.press('Escape');
+      // Exact, for the word itself: until it's highlighted, only the whole line has that text.
+      await editor.getByText('customers', { exact: true }).hover();
+      const tip = page.getByRole('tooltip');
+      await expect(tip).toContainText('table customers');
+      await expect(tip).toContainText('email');
     });
 
     test('reports DB errors in place and runs each statement', async ({ page }) => {
       const editor = await open(page);
-      await editor.fill('SELECT id FROM customers;\nSELECT age FROM customers;');
+      await write(page, 'SELECT id FROM customers;\nSELECT age FROM customers;');
       await expect(page.locator('.studio-diagnostic')).toContainText(studio.missing);
-      await expect(page.locator('.squiggle')).toHaveText(['age']);
+      await expect(editor.locator('.zxe-error')).toHaveText(['age']);
 
       await editor.press('ControlOrMeta+Enter');
       await expect(page.locator('.studio-result-tabs button')).toHaveText(['Result 1', 'Result 2']);
@@ -71,22 +73,55 @@ for (const studio of studios) {
       await expect(page.locator('.studio-grid th')).toHaveText(['id']);
     });
 
+    test('edits rows and warns before dropping a table', async ({ page }) => {
+      await open(page);
+      // Its own table: the server's database is shared with the other tests.
+      const table = `pets_${Date.now()}_${test.info().workerIndex}`;
+      await write(page, `CREATE TABLE ${table} (id INTEGER PRIMARY KEY, name VARCHAR(20));\nINSERT INTO ${table} VALUES (1, 'Rex'), (2, 'Tom');`);
+      await page.locator('.studio-run').click();
+      const row = page.locator('.studio-table', { hasText: table });
+      await row.click();
+
+      const cell = page.locator('.studio-grid td', { hasText: /^Rex$/ });
+      await cell.dblclick();
+      const input = page.getByRole('textbox', { name: 'Value' });
+      await expect(input).toHaveValue('Rex');
+      await input.fill('Max');
+      await input.press('Enter');
+      await expect(page.getByText('1 unsaved change(s)')).toBeVisible();
+      await page.getByRole('button', { name: 'Apply' }).click();
+      await expect(page.getByText('Saved 1 row(s)')).toBeVisible();
+      await expect(page.locator('.studio-grid td', { hasText: /^Max$/ })).toBeVisible();
+
+      const filter = page.getByRole('textbox', { name: 'Filter name' });
+      await filter.fill('tom');
+      await filter.press('Enter');
+      await expect(page.locator('.studio-grid td', { hasText: /^Max$/ })).toBeHidden();
+      await expect(page.locator('.studio-grid td', { hasText: /^Tom$/ })).toBeVisible();
+
+      await write(page, `DROP TABLE ${table};`);
+      await page.locator('.studio-run').click();
+      await expect(page.getByRole('alert')).toContainText("can't be undone");
+      await page.getByRole('button', { name: 'Run anyway' }).click();
+      await expect(row).toBeHidden();
+    });
+
     test('keeps query tabs across reloads', async ({ page }) => {
       const editor = await open(page);
-      await editor.fill('SELECT 1;');
+      await write(page, 'SELECT 1;');
       await page.getByRole('button', { name: 'New query' }).click();
-      await editor.fill('SELECT 2 AS two;');
+      await write(page, 'SELECT 2 AS two;');
       const tabs = page.locator('.studio-tab > button:first-child');
       await expect(tabs).toHaveText(['Query 1', 'Query 2']);
-      // Saving is queued before tokenizing, so these tokens mean the tabs are stored.
-      await expect(page.locator('.studio-highlight .tok-keyword')).toHaveText(['SELECT', 'AS']);
+      // Highlighted in a later task than the one that stores the tabs.
+      await expect(editor.locator('.tok-keyword')).toHaveText(['SELECT', 'AS']);
 
       await page.reload();
       await waitForIslands(page);
       await expect(tabs).toHaveText(['Query 1', 'Query 2']);
-      await expect(editor).toHaveValue('SELECT 2 AS two;');
+      await expect(editor).toHaveText('SELECT 2 AS two;');
       await page.locator('.studio-tab > button', { hasText: 'Query 1' }).click();
-      await expect(editor).toHaveValue('SELECT 1;');
+      await expect(editor).toHaveText('SELECT 1;');
     });
   });
 }

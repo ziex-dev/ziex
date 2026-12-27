@@ -359,7 +359,25 @@ See the <a href=`{zx.info.repository}/tree/main/ide#language-server` target="_bl
 
 ### Browser DevTools {#browser-devtools}
 
-The [Ziex DevTools](https://chromewebstore.google.com/detail/ziex-devtools/efnedneccooengjfmahlnmicgkalnopj) extension adds a Ziex panel to the DevTools of Chrome and other Chromium browsers.
+The [Ziex DevTools](https://chromewebstore.google.com/detail/ziex-devtools/efnedneccooengjfmahlnmicgkalnopj) extension adds a Ziex panel to the DevTools of Chrome and other Chromium browsers. While `zx dev` runs, it shows:
+
+- **Components**, **Routes** and **Network:** what a page is made of and what each request did
+- **Storage:** the database, KV, cache, bucket and files, on the server and in the browser
+- **Services:** emails your app sent, feature flags with overrides, cache hits and misses, and open WebSockets
+- **Bundle:** how much client wasm each file adds, and what changed since the last build
+
+> [!NOTE]
+> **Emails:** in `zx dev`, `zx.email` catches messages instead of delivering them. Turn on "Also deliver for real" in the Services panel to send them too.
+
+### Coding Agents {#coding-agents}
+
+`zx dev` is also an MCP server, so a coding agent can check its own work: build errors, rendered components, requests, stored data, emails and bundle size. In Claude Code:
+
+```sh
+claude mcp add --transport http ziex http://localhost:3000/.well-known/_zx/mcp
+```
+
+Other agents take the same URL as a Streamable HTTP server.
 
 ## Components {#creating-components}
 

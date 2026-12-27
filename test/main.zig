@@ -41,6 +41,8 @@ test {
     _ = @import("core/flag.zig");
     _ = @import("core/email.zig");
     _ = @import("core/bucket.zig");
+    _ = @import("core/storage.zig");
+    _ = @import("core/services.zig");
     _ = @import("core/auth.zig");
     _ = @import("core/mcp.zig");
     _ = @import("core/stream.zig");
@@ -51,6 +53,8 @@ test {
     _ = @import("core/websocket.zig");
     _ = @import("cli/lsp.zig");
     _ = @import("cli/dev.zig");
+    _ = @import("cli/bundle.zig");
+    _ = @import("cli/mcp.zig");
     _ = @import("cli/dap.zig");
     _ = @import("util/sig.zig");
     _ = @import("core/whitespace.zig");

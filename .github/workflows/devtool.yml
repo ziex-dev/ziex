@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'ide/devtool/**/*'
+      - 'pkg/ui/**/*'
       - '.github/workflows/devtool.yml'
 
   workflow_dispatch:

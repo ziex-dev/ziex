@@ -394,6 +394,8 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
             if (wasm_server) try initBucket(alloc, io, data_dir);
         }
 
+        if (comptime wasm_server) initDevtoolStorage();
+
         return cfg;
     }
 
@@ -439,6 +441,13 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
 
     resolved.data_dir = data_dir;
     resolved.static_dir = static_dir;
+    initDevtoolStorage();
+    // Last, over the services set up above. Edge servers don't answer the devtool, so they keep theirs.
+    if (comptime mode == .dev) Devtool.Services.start(io, .{
+        .data_dir = data_dir,
+        .email = app_opts.feat_email_server,
+        .flag = app_opts.feat_flag_server,
+    });
 
     if (cfg.server.thread_pool.count == null) {
         const cpus = if (comptime zx.platform.os == .freestanding)
@@ -612,6 +621,25 @@ fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, data_dir: ?[
     zx.telemetry = Tel.fanout.telemetry();
 }
 
+// What the devtool's Storage panel can't tell from `zx.db`, `zx.kv` and `zx.cache` themselves.
+fn initDevtoolStorage() void {
+    if (mode != .dev) return;
+    Devtool.Storage.env = .{
+        .data_dir = resolved.data_dir,
+        .kv_dir = resolved.kv_subdir,
+        .cache_dir = resolved.cache_subdir,
+        .engine = if (resolved.db_url) |url| engine: {
+            const uri = std.Uri.parse(url) catch break :engine null;
+            break :engine switch (zx.Db.Backend.fromScheme(uri.scheme) orelse break :engine null) {
+                .sqlite => .sqlite,
+                .postgres => .postgres,
+                .mysql => .mysql,
+                .binding => .d1,
+            };
+        } else null,
+    };
+}
+
 fn warnTelemetry(target: zx.Telemetry.Otlp.Target, err: anyerror) void {
     const to = switch (target) {
         inline else => |to| to,
@@ -695,6 +723,9 @@ fn freeResolved(alloc: std.mem.Allocator) void {
         env.deinit();
         secrets_env = null;
     }
+
+    Devtool.Storage.env = .{};
+    if (comptime mode == .dev and !wasm_server) Devtool.Services.stop();
 
     if (resolved.data_dir == null) return;
 

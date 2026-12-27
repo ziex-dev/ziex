@@ -10,47 +10,45 @@ pub const options: zx.Page.Options = .{
     .caching = .tag("2m"),
 };
 
-pub const Studio = studio_ui.Editor(Local).Studio;
+pub const Studio = studio.Editor(Local).Studio;
 
-// Everything runs in the worker; calls go through `studio_ui.queue` (they suspend the page).
+// Everything runs in the worker.
 const Local = struct {
     pub const input_id = "sqlite-client-input";
+    pub const highlighter = backend.highlighter;
+    pub const client = studio.Remote.Client(send);
+    pub const side: studio.Remote.Side = .browser;
+    pub const source = "db";
 
-    var s: studio_ui.States = undefined;
+    pub fn engine() studio.Db.Engine {
+        return .sqlite;
+    }
 
-    pub fn handlers(hooks: *zx.Hooks, states: studio_ui.States) studio_ui.Handlers {
-        // Per instance, not a global: client navigation remounts the island.
-        const loaded = hooks.state(bool, false);
-        if (zx.platform.isClient()) {
-            s = states;
-            if (!loaded.value) {
-                loaded.value = true;
-                studio_ui.queue.push(&refresh);
-            }
+    var calls: studio.Remote.Calls = .{};
+
+    fn send(_: studio.Remote.Side, id: u32, json: []const u8) void {
+        calls.push(id, json) catch return client.receive(id, null);
+        studio.queue.push(&pump);
+    }
+
+    // Waiting for the worker suspends the page's Zig code, so this runs from the queue.
+    fn pump() void {
+        while (calls.next()) |call| {
+            defer zx.allocator.free(call.json);
+            const body = repl.call(zx.allocator, call.json) catch |err| {
+                std.log.err("sqlite: {t}", .{err});
+                client.receive(call.id, null);
+                continue;
+            };
+            defer zx.allocator.free(body);
+            client.receive(call.id, body);
         }
-        return .{ .check = studio_ui.queued(check), .run = studio_ui.queued(run), .refresh = studio_ui.queued(refresh) };
-    }
-
-    fn check() void {
-        s.diagnostic.set(repl.check(zx.allocator, s.text.get()) catch |err| .{ .message = @errorName(err) });
-    }
-
-    fn run() void {
-        defer s.running.set(false);
-        const results = repl.run(zx.allocator, s.query.get()) catch |err|
-            return s.results.set(zx.allocator.dupe(DbStudio.Result, &.{.{ .err = .{ .message = @errorName(err) } }}) catch &.{});
-        s.results.set(results);
-        refresh();
-    }
-
-    fn refresh() void {
-        s.tables.set(repl.schema(zx.allocator) catch |err| return std.log.err("sqlite schema: {t}", .{err}));
     }
 };
 
 const repl = zx.worker(@import("worker.zig"));
-const studio_ui = @import("../../DbStudio/editor.zx");
-const DbStudio = @import("../../DbStudio.zig");
+const studio = @import("ui").studio;
+const backend = @import("../../DbStudio/backend.zig");
 const zx = @import("zx");
 const std = @import("std");
 const Header = @import("../../header.zx").Header;

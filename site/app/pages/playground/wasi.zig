@@ -85,16 +85,20 @@ fn nextIno() u64 {
     return ino_counter;
 }
 
-/// Unpacks the files of a `.tar.gz` into `root`. `Node` has no symlinks.
+/// Unpacks the files of a `.tar.gz` into `root`.
 pub fn untarGz(root: *Node, tgz: []const u8) !void {
     var in: std.Io.Reader = .fixed(tgz);
     const window = try gpa.alloc(u8, std.compress.flate.max_window_len);
     defer gpa.free(window);
     var gz: std.compress.flate.Decompress = .init(&in, .gzip, window);
+    return untar(root, &gz.reader);
+}
 
+/// Unpacks the files of a `.tar` into `root`. `Node` has no symlinks.
+pub fn untar(root: *Node, tar: *std.Io.Reader) !void {
     var name_buf: [4096]u8 = undefined;
     var link_buf: [4096]u8 = undefined;
-    var it: std.tar.Iterator = .init(&gz.reader, .{ .file_name_buffer = &name_buf, .link_name_buffer = &link_buf });
+    var it: std.tar.Iterator = .init(tar, .{ .file_name_buffer = &name_buf, .link_name_buffer = &link_buf });
     var content: std.ArrayList(u8) = .empty;
     defer content.deinit(gpa);
     while (try it.next()) |entry| {

@@ -225,6 +225,14 @@ pub fn diffWithComponent(self: *VTree, gpa: zx.Allocator, scratch: zx.Allocator,
     return d.patches.items;
 }
 
+/// `diffWithComponent` for an unresolved root. Null when it became another type, which
+/// takes a new tree.
+pub fn update(self: *VTree, gpa: zx.Allocator, scratch: zx.Allocator, component: zx.Component) !?[]const Patch {
+    const resolved = try resolveComponent(scratch, component, current_component_owner, 0);
+    if (!areComponentsSameType(self.vtree.component, resolved)) return null;
+    return try self.diffWithComponent(gpa, scratch, resolved);
+}
+
 const Diff = struct {
     gpa: zx.Allocator,
     scratch: zx.Allocator,

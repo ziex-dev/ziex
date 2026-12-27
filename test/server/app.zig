@@ -15,6 +15,7 @@ pub const auth_app = @import("routes/auth/app.zig");
 pub const mcp_oauth = @import("routes/mcp_oauth.zig");
 const proxy = @import("routes/proxy.zig");
 pub const pipeline = @import("routes/pipeline.zig");
+pub const routes_streamed = @import("routes/streamed.zig");
 
 pub const routes = [_]zx.App.Route{
     .{ .path = "/", .route = @import("routes/root.zig") },
@@ -24,6 +25,7 @@ pub const routes = [_]zx.App.Route{
     .{ .path = "/schema", .route = @import("routes/schema.zig") },
     .{ .path = "/redirect", .route = @import("routes/redirect.zig") },
     .{ .path = "/slow", .route = @import("routes/slow.zig") },
+    .{ .path = "/streamed", .route = routes_streamed },
     .{ .path = "/ws", .route = @import("routes/ws.zig") },
     .{ .path = "/ai/openai/chat/completions", .route = @import("routes/ai/openai_chat.zig") },
     .{ .path = "/ai/openai/images/generations", .route = @import("routes/ai/openai_images.zig") },
@@ -75,6 +77,7 @@ pub const RoutePaths = enum {
     @"/schema",
     @"/redirect",
     @"/slow",
+    @"/streamed",
     @"/ws",
     @"/ai/openai/chat/completions",
     @"/ai/openai/images/generations",

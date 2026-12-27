@@ -14,6 +14,7 @@ on:
       - 'pkg/plugin-esbuild/**'
       - 'pkg/tree-sitter-zx/**'
       - 'pkg/tree-sitter-mdzx/**'
+      - 'pkg/ui/**'
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/ci.yml'
@@ -31,6 +32,7 @@ on:
       - 'pkg/plugin-esbuild/**'
       - 'pkg/tree-sitter-zx/**'
       - 'pkg/tree-sitter-mdzx/**'
+      - 'pkg/ui/**'
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/ci.yml'
@@ -87,14 +89,14 @@ jobs:
       run: ./zig-out/bin/zx --help
       shell: bash
 
-  # For editors; nothing in the main build uses the grammars.
-  grammar:
-    name: Test (${{ matrix.grammar }})
+  # Not covered by the main build, or only in part.
+  package:
+    name: Test (${{ matrix.package }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        grammar: [ tree-sitter-zx, tree-sitter-mdzx ]
+        package: [ tree-sitter-zx, tree-sitter-mdzx, ui ]
 
     steps:
     - name: Checkout code
@@ -103,10 +105,10 @@ jobs:
     - name: Setup Zig
       uses: ./.github/actions/setup-zig
       with:
-        cache-key: ${{ matrix.grammar }}
+        cache-key: ${{ matrix.package }}
 
     - name: Test
-      working-directory: pkg/${{ matrix.grammar }}
+      working-directory: pkg/${{ matrix.package }}
       run: zig build test
 
   create-ziex:

@@ -369,6 +369,8 @@ fn runNative(ctx: Invocation, args: anytype) !void {
             .built => |build_duration_ms| {
                 const urls = static_files.changed(io) catch &.{};
                 defer freeUrls(allocator, urls);
+                // Once the page has been told, so it doesn't wait for this.
+                defer dev_server.measureBundle(urls);
                 const recovered = had_errors;
                 had_errors = false;
 

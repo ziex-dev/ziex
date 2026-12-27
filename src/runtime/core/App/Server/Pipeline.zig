@@ -19,6 +19,7 @@ const Router = zx.Router;
 
 pub const Config = AppConfig;
 pub const Conn = zx.http.Conn;
+pub const Live = @import("../../http/Live.zig");
 pub const Component = zx.Component;
 pub const HeaderEntry = Conn.HeaderEntry;
 pub const PageCache = @import("../../../server/PageCache.zig");
@@ -85,6 +86,8 @@ pub const Transport = struct {
     /// Render straight to the connection. Used on bare metal only, where a page may not
     /// fit in memory; null elsewhere.
     html: ?*const fn (ptr: *anyopaque, conn: *Conn, component: *Component) anyerror!void = null,
+    /// Send the body of a streamed route as it is written. Null: whole, once the handler returns.
+    live: ?*const fn (ptr: *anyopaque) Live.Backend = null,
     /// Run WebSocket handshake + open/message/close. Null → 501 on upgrade.
     upgrade: ?*const fn (
         ptr: *anyopaque,
@@ -166,6 +169,11 @@ const Exchange = struct {
 
         if (comptime feat_cache) if (!is_devtool_req) if (x.ctx.page_cache) |cache| {
             x.cache_status = cache.tryServe(x.request, x.response);
+            if (comptime is_dev) switch (x.cache_status) {
+                .hit => Devtool.Services.pageAccess(.hit, x.request.pathname),
+                .miss => Devtool.Services.pageAccess(.miss, x.request.pathname),
+                .skip, .disabled => {},
+            };
             if (x.cache_status == .hit) {
                 try x.flush();
                 return .{};
@@ -173,6 +181,13 @@ const Exchange = struct {
         };
 
         const handlers = if (x.route) |r| r.route else null;
+        var live: Live = undefined;
+        const streams = !is_static and x.request.method != .HEAD and x.transport.live != null and core_handler.streamsBody(x.route);
+        if (streams) {
+            live = .init(x.conn, x.transport.live.?(x.transport.ptr), try x.ctx.arena.alloc(u8, 1024));
+            x.conn.live = &live;
+        }
+        defer x.conn.live = null;
         const result = Router.handle(.{ .is_dev = is_dev }, .{
             .http = x.http,
             .request = x.request,
@@ -185,11 +200,19 @@ const Exchange = struct {
             .base_path = App.base_path,
             .app_ctx = x.ctx.app_ctx,
             .socket = if (handlers != null and handlers.?.socket != null) .{ .transport = x.http, .attached = true } else .{},
+            .started = if (streams) &live.started else null,
         }) catch |err| {
+            if (streams and live.started) return err;
             try x.fail(err);
             return .{};
         };
         x.proxy = proxyOf(result.proxy);
+        if (result.outcome == .aborted) {
+            // The connection closes without the last chunk, so the client knows it's cut short.
+            std.log.err("streaming {s}: {t}", .{ x.path, result.outcome.aborted });
+            return .{ .keep_http = false };
+        }
+        if (streams and try live.finish()) return .{};
 
         switch (result.outcome) {
             .response_ready => {
@@ -202,11 +225,16 @@ const Exchange = struct {
                         try x.devtoolComponents(c.component);
                         return .{};
                     }
+                    if (Devtool.isOutlineMode(x.http.reqHeaderGet(Devtool.header_mode))) {
+                        try x.devtoolOutline(c.component);
+                        return .{};
+                    }
                 }
                 if (x.http.resHeaderGet("Content-Type") == null) x.conn.setContentTypeStr("text/html");
                 if (c.streaming) try x.stream(c.component) else try x.page(c.component);
             },
             .ws_upgraded => return x.upgrade(handlers),
+            .aborted => unreachable,
             .not_found => |nf| {
                 if (!files_first) if (try x.staticFile()) return .{};
                 try x.fallback(nf.component);
@@ -350,12 +378,13 @@ const Exchange = struct {
         switch (action) {
             .none => unreachable,
             .empty => try x.flush(),
-            .meta, .info => {
+            .meta, .routes, .info => {
                 var out: std.Io.Writer.Allocating = .init(arena);
-                if (action == .meta)
-                    try Devtool.writeMeta(arena, &app_meta, x.ctx.config.server, &out.writer)
-                else
-                    try Devtool.writeInfo(arena, &app_meta, x.ctx.config.server, &out.writer);
+                switch (action) {
+                    .meta => try Devtool.writeMeta(arena, &app_meta, x.ctx.config.server, &out.writer),
+                    .routes => try Devtool.writeRoutes(arena, &app_meta, x.ctx.config.server, &out.writer),
+                    else => try Devtool.writeInfo(arena, &app_meta, x.ctx.config.server, &out.writer),
+                }
                 x.conn.setContentTypeStr("application/json");
                 try x.write(out.written());
             },
@@ -364,6 +393,20 @@ const Exchange = struct {
                 http.resHeaderSet(Devtool.header_offset, try arena.print("{d}", .{result.offset}));
                 x.conn.setContentTypeStr("application/json");
                 try x.write(result.body);
+            },
+            .storage, .services => {
+                if (x.request.method != .POST or !zx.util.devtool.origin.trusted(http.reqHeaderGet("origin"))) {
+                    x.conn.status = 403;
+                    try x.write("{\"err\":\"Forbidden\"}");
+                    return true;
+                }
+                const text = http.reqText() orelse "";
+                const body = if (action == .storage)
+                    try Devtool.Storage.handle(arena, x.ctx.io, text)
+                else
+                    try Devtool.Services.handle(arena, x.ctx.io, text, x.ctx.page_cache);
+                x.conn.setContentTypeStr("application/json");
+                try x.write(body);
             },
             .continue_render => return false,
         }
@@ -375,6 +418,13 @@ const Exchange = struct {
         var out: std.Io.Writer.Allocating = .init(x.ctx.arena);
         try Devtool.writeComponents(component, Devtool.componentOptions(x.http, x.ctx.io), &out.writer);
         x.conn.setContentTypeStr("application/json");
+        try x.write(out.written());
+    }
+
+    fn devtoolOutline(x: *Exchange, component: Component) !void {
+        var out: std.Io.Writer.Allocating = .init(x.ctx.arena);
+        try zx.util.devtool.outline(component, &out.writer, Devtool.componentOptions(x.http, x.ctx.io));
+        x.conn.setContentTypeStr("text/plain; charset=utf-8");
         try x.write(out.written());
     }
 

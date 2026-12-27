@@ -11,6 +11,7 @@ const expectEqual = std.testing.expectEqual;
 const expectEqualStrings = std.testing.expectEqualStrings;
 
 const backends = @import("../backends.zig").tcp;
+const streamed = @import("app").routes_streamed;
 
 test "pipeline: a page with caching is rendered once" {
     try forEachBackend(struct {
@@ -148,6 +149,49 @@ test "pipeline: the connection serves another request after HEAD" {
                 try expectEqual(@as(u16, 200), next.status);
                 try expectEqualStrings("route", next.body);
             }
+        }
+    }.run);
+}
+
+test "pipeline: a streamed route sends each write right away" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            var stream = try h.connect();
+            defer stream.close(io);
+            var writer = stream.writer(io, &.{});
+            try writer.interface.writeAll("GET /streamed HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+            try writer.interface.flush();
+            var buffer: [4096]u8 = undefined;
+            var reader = stream.reader(io, &buffer);
+            var seen: std.ArrayList(u8) = .empty;
+            for ([_][]const u8{ "one", "two", "three" }) |part| {
+                while (std.mem.find(u8, seen.items, part) == null) {
+                    const byte = try reader.interface.takeByte();
+                    try seen.append(arena, std.ascii.toLower(byte));
+                }
+                streamed.gate.post(io);
+            }
+            // The third post is one more than the route takes.
+            streamed.gate.waitUncancelable(io);
+            try expect(std.mem.find(u8, seen.items, "content-type: text/event-stream") != null);
+            try expect(std.mem.find(u8, seen.items, "content-length") == null);
+        }
+    }.run);
+}
+
+test "pipeline: a streamed route that fails" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            // Nothing was sent yet, so there is still time for an error page.
+            const failed = try h.fetch(arena, .{ .path = "/streamed?fail=1" });
+            try expectEqual(@as(u16, 500), failed.status);
+            try expect(std.mem.find(u8, failed.body, "never sent") == null);
+            const cut = try h.fetch(arena, .{ .path = "/streamed?cut=1" });
+            try expectEqual(@as(u16, 200), cut.status);
+            try expect(std.mem.find(u8, cut.raw, "one") != null);
+            try expect(!std.mem.endsWith(u8, cut.raw, "0\r\n\r\n"));
+            const whole = try h.fetch(arena, .{ .path = "/streamed?whole=1" });
+            try expect(std.mem.find(u8, whole.body, "whole") != null);
         }
     }.run);
 }

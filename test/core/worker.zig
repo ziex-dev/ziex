@@ -59,6 +59,18 @@ test "native builds call worker functions directly" {
     try std.testing.expectError(error.Nope, w.fail(1));
 }
 
+test "preload links the worker's wasm and how it is called" {
+    var aw: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer aw.deinit();
+    try Worker.preload(M).render(&aw.writer, .{});
+    try Worker.preload(struct {
+        pub const options: Worker.Options = .{ .calls = .post, .instances = .one };
+    }).render(&aw.writer, .{});
+    try std.testing.expectEqualStrings(
+        \\<link rel="zx-worker" href="/worker.wasm"><link rel="zx-worker" href="/worker.wasm" data-instances="one" data-calls="post">
+    , aw.written());
+}
+
 test "proxies keep parameters and widen the error set" {
     const P = @TypeOf(Worker.proxy(M, "/w.wasm"));
     const notes = @typeInfo(@FieldType(P, "notes")).@"fn";

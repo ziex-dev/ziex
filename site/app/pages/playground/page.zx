@@ -1,13 +1,17 @@
 // The playground UI. Builds and the language server run in workers (`worker.zig`,
-// `tools/worker.zig`); the editor is CodeMirror (`editor/editor.ts`).
+// `tools/worker.zig`), as does highlighting (`syntax/worker.zig`); the editor is `pkg/ui/editor`.
 
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <div @allocator={page.arena} class="pg-ide" id="playground-ide">
+            <link rel="stylesheet" href={asset.url("/assets/ui/editor.css")} />
             <link rel="stylesheet" href={asset.url("/assets/playground.css")} />
             <link rel="stylesheet" href={asset.url("/assets/studio.css")} />
+            {zx.Worker.preload(Store)}
+            {zx.Worker.preload(Syntax)}
+            {zx.Worker.preload(Tools)}
+            {zx.Worker.preload(Engine)}
             <Ide @client />
-            <script type="module" src={"/assets/playground/editor.js?v=" ++ assets.zx_version}></script>
             <script type="module" src={"/assets/playground/preview.js?v=" ++ assets.zx_version}></script>
         </div>
     );
@@ -706,6 +710,7 @@ fn CloseIcon(allocator: zx.Allocator) zx.Component {
 const Engine = @import("worker.zig");
 const Tools = @import("tools/worker.zig");
 const Store = @import("store/worker.zig");
+const Syntax = @import("syntax/worker.zig");
 const engine = zx.worker(Engine);
 const tools = zx.worker(Tools);
 const store = zx.worker(Store);
@@ -903,6 +908,7 @@ fn start(_: []const js.Value) void {
         if (s.project) |p| rerun = restore(s.current, p);
     };
     showFiles();
+    if (linked == null) mountEditor();
 
     model.templates = templates.await(io) catch &.{};
     // Opened like a share, so the saved project of the same template stays as it was.
@@ -914,7 +920,7 @@ fn start(_: []const js.Value) void {
     } else setMessage("Couldn't find that template");
     model.ready = true;
     refresh();
-    mountEditor();
+    if (linked != null) mountEditor();
     transpileSoon(0);
     showResponse();
     const doc = web.document();
@@ -1858,10 +1864,6 @@ fn tickRecording(io: std.Io) void {
     }
 }
 
-fn onEditorSave(_: []const js.Value) void {
-    save();
-}
-
 fn save() void {
     if (!model.ready) return;
     const formatted = !model.settings.format_on_save or format(.on_save);
@@ -1874,57 +1876,35 @@ fn save() void {
     if (model.settings.run_on_save) run(null);
 }
 
-// --- Editor (CodeMirror island, see editor/editor.ts) ---
+// --- Editor (see editor/editor.zig) ---
 
-/// The mounted editor (`{ open, setText, close, focus }`), once editor.js has loaded.
-var editor_api: ?js.Object = null;
-// Where the editor's cursor is, from 0.
+// Where the editor's cursor is, from 0 and in UTF-16 units.
 var cursor: struct { line: usize = 0, col: usize = 0 } = .{};
 
 fn mountEditor() void {
-    const pe = js.global.get(?js.Object, "PlaygroundEditor") catch null;
-    if (pe == null) {
-        // editor.js is a module script; it announces itself when it runs.
-        const win = web.window();
-        defer win.deinit();
-        win.addEventListener("pg-editor-ready", .fromFn(onEditorReady, .{ .once = true }), null);
-        return;
-    }
-    defer pe.?.deinit();
     const doc = web.document();
     defer doc.deinit();
     const host = doc.getElementById("pg-code-area") orelse return;
     defer host.deinit();
-
-    const Object = js.global.get(js.Object, "Object") catch return;
-    defer Object.deinit();
-    const hooks = Object.new(.{}) catch return;
-    defer hooks.deinit();
-    hooks.set("change", js.Callback.fromFn(onEditorChange, .{})) catch return;
-    hooks.set("cursor", js.Callback.fromFn(onEditorCursor, .{})) catch return;
-    hooks.set("run", js.Callback.fromFn(onEditorRun, .{})) catch return;
-    hooks.set("format", js.Callback.fromFn(onEditorFormat, .{})) catch return;
-    hooks.set("save", js.Callback.fromFn(onEditorSave, .{})) catch return;
-    hooks.set("lsp", js.Callback.returning(onLspMessage, .{})) catch return;
-    hooks.set("openFile", js.Callback.fromFn(onOpenFile, .{})) catch return;
-
-    editor_api = pe.?.call(js.Object, "mount", .{ host, hooks }) catch return;
+    editor.mount(host.h, .{
+        .change = onEditorChange,
+        .cursor = onEditorCursor,
+        .run = onEditorRun,
+        .format = onEditorFormat,
+        .save = save,
+        .openFile = onOpenFile,
+        .find = findFile,
+    }) catch |err| return setMessage(gpa.print("The editor failed to start ({t})", .{err}) catch "");
     model.editor_mounted = true;
     refresh();
     showActive();
     syncStudio();
 }
 
-fn onEditorReady(_: []const js.Value) void {
-    mountEditor();
-    // A restored response shown before editor.js loaded gets its highlighting.
-    showResponse();
-}
-
 fn showActive() void {
-    const api = editor_api orelse return;
+    if (!model.editor_mounted) return;
     const f = model.list()[model.active];
-    api.call(void, "open", .{ f.name, f.content, f.readonly }) catch {};
+    editor.open(f.name, f.content, f.readonly);
     revealActiveTab();
     transpileSoon(0);
 }
@@ -1956,15 +1936,8 @@ fn revealActiveTab() void {
     scrolled.deinit();
 }
 
-/// A hover link (`file:///zx/src/x.zig#L12C5`): jumps to a project file, or opens the
-/// library source read-only. `line`/`col` are 0-based.
-fn onOpenFile(args: []const js.Value) void {
-    if (args.len < 3) return;
-    const raw = args[0].string(gpa) catch return;
-    defer gpa.free(raw);
-    const path = std.mem.trimStart(u8, raw, "/");
-    const line: u32 = @intFromFloat(args[1].float() catch 0);
-    const col: u32 = @intFromFloat(args[2].float() catch 0);
+// A definition or a hover link: goes to a project file, or opens the library source read-only.
+fn onOpenFile(path: []const u8, place: editor.Place) void {
     ensureFiles();
     const index = for (model.files.items, 0..) |f, i| {
         if (std.mem.eql(u8, f.name, path)) break i;
@@ -1976,65 +1949,43 @@ fn onOpenFile(args: []const js.Value) void {
     model.active = index;
     refresh();
     showActive();
-    const api = editor_api orelse return;
-    api.call(void, "goto", .{ line, col }) catch {};
+    editor.goTo(place);
 }
 
-fn onEditorChange(args: []const js.Value) void {
-    if (args.len < 2) return;
+fn findFile(name: []const u8) ?editor.File {
+    for (model.list()) |f| if (std.mem.eql(u8, f.name, name)) return .{ .content = f.content, .readonly = f.readonly };
+    return null;
+}
+
+fn onEditorChange(name: []const u8, text: []const u8) void {
     ensureFiles();
-    const name = args[0].string(gpa) catch return;
-    defer gpa.free(name);
-    const text = args[1].string(gpa) catch return;
     zig_stale = true;
     for (model.files.items) |*f| if (std.mem.eql(u8, f.name, name)) {
+        const copy = gpa.dupe(u8, text) catch return;
         gpa.free(f.content);
-        f.content = text;
+        f.content = copy;
         markDirty(f);
-        transpileSoon(400);
-        return;
+        return transpileSoon(400);
     };
-    gpa.free(text);
 }
 
-fn onEditorCursor(args: []const js.Value) void {
-    if (args.len < 2) return;
-    const line = args[0].float() catch return;
-    const col = args[1].float() catch return;
-    cursor = .{ .line = @intFromFloat(@max(line - 1, 0)), .col = @intFromFloat(@max(col - 1, 0)) };
+fn onEditorCursor(line: usize, col: usize) void {
+    cursor = .{ .line = line, .col = col };
     linkZig();
     var buf: [48]u8 = undefined;
     const doc = web.document();
     defer doc.deinit();
     const el = doc.getElementById("pg-cursor-pos") orelse return;
     defer el.deinit();
-    el.setTextContent(std.mem.print(&buf, "Ln {d}, Col {d}", .{ line, col }) catch return);
+    el.setTextContent(std.mem.print(&buf, "Ln {d}, Col {d}", .{ line + 1, col + 1 }) catch return);
 }
 
-fn onEditorRun(_: []const js.Value) void {
+fn onEditorRun() void {
     run(null);
 }
 
-fn onEditorFormat(_: []const js.Value) void {
+fn onEditorFormat() void {
     _ = format(.manual);
-}
-
-/// One LSP message from CodeMirror; it gets a Promise of the replies.
-fn onLspMessage(args: []const js.Value) js.Value {
-    if (args.len == 0) return .undefined;
-    const message = args[0].string(gpa) catch return .undefined;
-    defer gpa.free(message);
-    const replies = tools.lsp(gpa, message) catch &.{};
-    defer {
-        for (replies) |r| gpa.free(r);
-        if (replies.len > 0) gpa.free(replies);
-    }
-    const Array = js.global.get(js.Object, "Array") catch return .undefined;
-    defer Array.deinit();
-    // JS takes ownership of the returned handle.
-    const out = Array.new(.{}) catch return .undefined;
-    for (replies) |r| _ = out.call(f64, "push", .{js.string(r)}) catch {};
-    return out.value;
 }
 
 // --- Tabs ---
@@ -2053,7 +2004,7 @@ fn onTab(e: *zx.client.Event) void {
     if (closing) {
         if (model.files.items.len <= 1) return;
         const removed = model.files.orderedRemove(i);
-        if (editor_api) |api| api.call(void, "close", .{removed.name}) catch {};
+        editor.close(removed.name);
         gpa.free(removed.name);
         gpa.free(removed.content);
         if (model.active >= model.files.items.len or model.active > i) model.active -|= 1;
@@ -2157,7 +2108,7 @@ fn onRenameTab(e: *zx.client.Event) void {
     for (model.files.items) |other| if (std.mem.eql(u8, other.name, name)) {
         return setMessage("A file with that name already exists");
     };
-    if (editor_api) |api| api.call(void, "close", .{f.name}) catch {};
+    editor.close(f.name);
     gpa.free(f.name);
     f.name = gpa.dupe(u8, name) catch return;
     model.active = i;
@@ -2734,7 +2685,7 @@ fn format(trigger: enum { manual, on_save }) bool {
         if (!std.mem.eql(u8, cur.content, formatted.text)) {
             gpa.free(cur.content);
             cur.content = formatted.text;
-            if (editor_api) |api| api.call(void, "setText", .{ cur.name, cur.content }) catch {};
+            editor.setText(cur.name, cur.content);
             markDirty(cur);
         }
         if (!quiet) setMessage(gpa.print("Formatted {s}", .{cur.name}) catch "");
@@ -2877,26 +2828,23 @@ fn setZig(text: []const u8, state: @FieldType(Model, "zig_state"), source: []con
 
 /// Fills `#pg-zig` with a read-only editor (highlighting and LSP), or drops it when hidden.
 fn showZig() void {
-    const api = editor_api orelse return;
+    if (!model.editor_mounted) return;
     const doc = web.document();
     defer doc.deinit();
-    const el = doc.getElementById("pg-zig") orelse return api.call(void, "hideZig", .{}) catch {};
+    const el = doc.getElementById("pg-zig") orelse return editor.hideZig();
     defer el.deinit();
-    api.call(void, "showZig", .{ el, model.zig_source, model.zig }) catch el.setTextContent(model.zig);
+    // What went wrong isn't Zig.
+    editor.showZig(el.h, if (model.zig_state == .code) model.zig_source else "", model.zig);
     linkZig();
 }
 
 /// Marks the Zig that the node under the editor's cursor became, scrolled into view.
 fn linkZig() void {
-    const api = editor_api orelse return;
     const map = zig_map orelse return;
     if (zig_stale or !zigVisible()) return;
     const f = model.list()[model.active];
     if (!std.mem.eql(u8, f.name, model.zig_source)) return;
-    if (sourcemap.generatedRange(map, f.content, model.zig, cursor.line, cursor.col)) |r|
-        api.call(void, "linkZig", .{ r.line, r.start, r.end }) catch {}
-    else
-        api.call(void, "linkZig", .{ 0, 0, 0 }) catch {};
+    editor.linkZig(sourcemap.generatedRange(map, f.content, model.zig, cursor.line, cursor.col));
 }
 
 fn onClearLog(e: *zx.client.Event) void {
@@ -2952,26 +2900,13 @@ fn replace(slot: *[]const u8, value: []const u8) void {
     slot.* = value;
 }
 
-/// Highlighted by a read-only CodeMirror view once editor.js loads.
-var response_view: ?js.Object = null;
-
 fn showResponse() void {
     if (model.preview.kind != .text) return;
     const doc = web.document();
     defer doc.deinit();
     const el = doc.getElementById("pg-response") orelse return;
     defer el.deinit();
-    if (response_view) |v| if (!(v.call(bool, "attachedTo", .{el}) catch false)) {
-        v.deinit();
-        response_view = null;
-    };
-    if (response_view == null) {
-        const pe = (js.global.get(?js.Object, "PlaygroundEditor") catch null) orelse return el.setTextContent(model.preview.body);
-        defer pe.deinit();
-        el.setTextContent("");
-        response_view = pe.call(js.Object, "viewer", .{el}) catch return el.setTextContent(model.preview.body);
-    }
-    response_view.?.call(void, "set", .{ model.preview.body, model.preview.content_type }) catch {};
+    editor.showResponse(el.h, model.preview.body, model.preview.content_type);
 }
 
 // --- Preview navigation (app mode) ---
@@ -3148,6 +3083,7 @@ const icons = @import("../components/icons.zx");
 const studio = @import("../components/studio/studio.zig");
 const ansi = @import("ansi.zig");
 const sourcemap = @import("editor/sourcemap.zig");
+const editor = @import("editor/editor.zig");
 
 const assets = @import("playground_assets");
 const asset = @import("../asset.zig");

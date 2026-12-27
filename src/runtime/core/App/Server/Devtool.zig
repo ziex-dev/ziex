@@ -5,6 +5,9 @@ const AppConfig = @import("../Config.zig");
 const server_meta = @import("../../../server/Server.zig");
 const Telemetry = @import("../../Telemetry.zig");
 
+pub const Storage = @import("Storage.zig");
+pub const Services = @import("Services.zig");
+
 pub var telemetry_file: ?[]const u8 = null;
 
 pub const header_mode = "x-zx-devtool";
@@ -31,10 +34,16 @@ pub const Early = enum {
     empty,
     /// CORS applied; write routes JSON.
     meta,
+    // The same as JSON with names, for the MCP server.
+    routes,
     /// CORS applied; write info JSON.
     info,
     // CORS applied; write OTLP batches for a trace.
     telemetry,
+    // CORS applied; answer a storage request.
+    storage,
+    // CORS applied; answer a services request.
+    services,
     /// CORS applied; continue page render (e.g. components).
     continue_render,
 };
@@ -43,13 +52,20 @@ pub fn early(mode: ?[]const u8, is_options: bool) Early {
     if (mode == null) return .none;
     if (is_options) return .empty;
     if (std.mem.eql(u8, mode.?, "meta")) return .meta;
+    if (std.mem.eql(u8, mode.?, "routes")) return .routes;
     if (std.mem.eql(u8, mode.?, "info")) return .info;
     if (std.mem.eql(u8, mode.?, "telemetry")) return .telemetry;
+    if (std.mem.eql(u8, mode.?, "storage")) return .storage;
+    if (std.mem.eql(u8, mode.?, "services")) return .services;
     return .continue_render;
 }
 
 pub fn isComponentsMode(mode: ?[]const u8) bool {
     return mode != null and std.mem.eql(u8, mode.?, "components");
+}
+
+pub fn isOutlineMode(mode: ?[]const u8) bool {
+    return mode != null and std.mem.eql(u8, mode.?, "outline");
 }
 
 pub fn applyCors(http: zx.http.Transport) void {
@@ -120,6 +136,16 @@ pub fn writeMeta(
 ) !void {
     const meta_data = try server_meta.AppMeta.init(allocator, app, config);
     try meta_data.serializeRoutes(writer);
+}
+
+pub fn writeRoutes(
+    allocator: std.mem.Allocator,
+    app: *server_meta.App,
+    config: AppConfig.Server,
+    writer: *std.Io.Writer,
+) !void {
+    const meta_data = try server_meta.AppMeta.init(allocator, app, config);
+    try std.json.Stringify.value(meta_data.routes, .{ .emit_null_optional_fields = false }, writer);
 }
 
 pub fn writeInfo(

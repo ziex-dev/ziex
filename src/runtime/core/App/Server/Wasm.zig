@@ -16,6 +16,7 @@ const PageCache = @import("../../../server/PageCache.zig");
 
 const Router = zx.Router;
 const Conn = zx.http.Conn;
+const Live = @import("../../http/Live.zig");
 const Capture = @import("Capture.zig");
 pub const Host = @import("Host.zig");
 const HeaderEntry = zx.http.Conn.HeaderEntry;
@@ -308,7 +309,16 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
     else
         .{};
 
-    const result = try Router.handle(.{ .is_dev = is_dev }, .{
+    var live: Live = undefined;
+    var live_buffer: [1024]u8 = undefined;
+    const streams = args.method != .HEAD and core_handler.streamsBody(matched);
+    if (streams) {
+        live = .init(&conn, .{ .ptr = &ctx, .start = &liveStart, .send = &liveSend, .end = &liveEnd }, &live_buffer);
+        conn.live = &live;
+    }
+    defer conn.live = null;
+
+    const result = Router.handle(.{ .is_dev = is_dev }, .{
         .http = ctx.http,
         .request = ctx.request,
         .response = ctx.response,
@@ -320,7 +330,12 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
         .base_path = base_path,
         .app_ctx = null,
         .socket = socket,
-    });
+        .started = if (streams) &live.started else null,
+    }) catch |err| {
+        if (streams and live.started) Host.end();
+        return err;
+    };
+    if (streams and result.outcome != .aborted and try live.finish()) return;
 
     switch (result.outcome) {
         .response_ready => {
@@ -348,8 +363,28 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
         } else if (!ext.ws.accept(conn.upgrade_data orelse "")) {
             runWebSocket(&ctx, handlers.?, socket);
         },
+        .aborted => |err| {
+            std.log.err("streaming {s}: {t}", .{ args.pathname, err });
+            Host.end();
+        },
         .not_found => |nf| try sendComponentOrBody(&ctx, nf.component),
     }
+}
+
+fn liveStart(ptr: *anyopaque, conn: *Conn) anyerror!void {
+    const ctx: *const Ctx = @ptrCast(@alignCast(ptr));
+    // So nothing on the way holds it back to compress it.
+    try conn.resp_headers.append(ctx.allocator, .{ .name = "content-encoding", .value = "identity" });
+    try Host.commit(ctx.allocator, conn, true);
+}
+
+fn liveSend(ptr: *anyopaque, bytes: []const u8) anyerror!void {
+    const ctx: *const Ctx = @ptrCast(@alignCast(ptr));
+    try writeFlushed(ctx.out, bytes);
+}
+
+fn liveEnd(_: *anyopaque) anyerror!void {
+    Host.end();
 }
 
 fn readStdin(allocator: std.mem.Allocator, io: std.Io) ![]u8 {

@@ -36,6 +36,8 @@ status: u16 = 200,
 resp_headers: std.ArrayList(HeaderEntry) = .empty,
 /// Live write-through target (HTML / streaming). Null during deferred API phase.
 out: ?*std.Io.Writer = null,
+/// Set while the handler of a streamed route runs.
+live: ?*Live = null,
 /// Borrowed body from `resSetBody` when `out` was null.
 deferred_body: ?[]const u8 = null,
 /// Accumulator for `resWriter` / `json` / chunks when `out` is null.
@@ -51,6 +53,7 @@ upgraded: bool = false,
 upgrade_data: ?[]const u8 = null,
 
 const Router = @import("../App/Router.zig");
+const Live = @import("Live.zig");
 
 pub fn init(allocator: std.mem.Allocator) Conn {
     return .{ .allocator = allocator, .deferred_aw = .init(allocator) };
@@ -223,6 +226,11 @@ fn resGetStatus(userdata: ?*anyopaque) u16 {
 
 fn resSetBody(userdata: ?*anyopaque, content: []const u8) void {
     const self = self_(userdata);
+    if (self.live) |live| {
+        if (live.started) return live.write(content) catch {};
+        // Replaces what is written but not sent.
+        live.interface.end = 0;
+    }
     if (self.out) |w| {
         w.writeAll(content) catch {};
         self.deferred_body = null;
@@ -251,12 +259,14 @@ fn resHeaderAppend(userdata: ?*anyopaque, name: []const u8, value: []const u8) v
 
 fn resWriter(userdata: ?*anyopaque) ?*std.Io.Writer {
     const self = self_(userdata);
+    if (self.live) |live| return &live.interface;
     if (self.out) |w| return w;
     return &self.deferred_aw.writer;
 }
 
 fn resWrite(userdata: ?*anyopaque, data: []const u8) anyerror!void {
     const self = self_(userdata);
+    if (self.live) |live| return live.write(data);
     if (self.out) |w| {
         try w.writeAll(data);
     } else {

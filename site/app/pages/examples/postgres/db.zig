@@ -1,17 +1,19 @@
 //! Postgres backend for the shared studio UI. URL from `zx.secrets` (`POSTGRES_URL`).
 const std = @import("std");
 const zx = @import("zx");
-const DbStudio = @import("../DbStudio.zig");
+const DbStudio = @import("ui").studio.Db;
+const backend = @import("../DbStudio/backend.zig");
 
 pub const title = "Postgres Studio";
 pub const subtitle = "zx.Db.Postgres over server events.";
 pub const input_id = "postgres-input";
 pub const studio: DbStudio = .{ .engine = .postgres };
+pub const highlighter = backend.highlighter;
 
 var mu: std.Io.Mutex = .init;
 var cached: ?zx.Db = null;
 
-const persistent = DbStudio.persistent;
+const persistent = backend.persistent;
 
 pub fn open(io: std.Io) !zx.Db {
     if (comptime !zx.platform.isServer()) return error.Unsupported;
@@ -26,7 +28,7 @@ pub fn open(io: std.Io) !zx.Db {
     // One connection: concurrent check/run requests queue on it instead of opening more.
     var database = try zx.Db.open(persistent, io, try .parse(url), .{ .max_pool_size = 1, .telemetry = zx.telemetry });
     errdefer database.deinit();
-    try studio.seed(&database);
+    try backend.seed(studio.engine, &database);
     cached = database;
     return database;
 }

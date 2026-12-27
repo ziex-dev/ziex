@@ -280,6 +280,7 @@ fn fetchWasm(io: std.Io, arena: Allocator, options: FetchOptions) !FetchResult {
             }
         },
         .ws_upgraded => return error.UnexpectedWebsocketUpgrade,
+        .aborted => |err| return err,
     }
 
     var out_headers: std.ArrayList(Header) = .empty;

@@ -24,7 +24,6 @@ const is_dev = App.mode == .dev;
 const is_debug = builtin.optimize == .debug;
 
 const VTree = vtree_mod.VTree;
-const areComponentsSameType = vtree_mod.areComponentsSameType;
 
 pub const delegation = @import("delegation.zig");
 
@@ -418,10 +417,11 @@ fn renderMountedOnce(self: *Client, key: []const u8, inst: *Instance) !void {
     }
 
     const gop = try self.vtrees.getOrPut(key);
-    if (gop.found_existing and areComponentsSameType(gop.value_ptr.vtree.component, component)) {
+    if (gop.found_existing) {
         defer self.scratch.reset();
-        const patches = try gop.value_ptr.diffWithComponent(allocator, self.scratch.allocator(), component);
-        return vtree_mod.applyPatches(allocator, self, patches, .{});
+        if (try gop.value_ptr.update(allocator, self.scratch.allocator(), component)) |patches| {
+            return vtree_mod.applyPatches(allocator, self, patches, .{});
+        }
     }
 
     // First render adopts the server HTML.

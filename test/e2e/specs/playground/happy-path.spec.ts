@@ -262,7 +262,7 @@ test.describe('Ziex Playground', () => {
     await editor.press('ControlOrMeta+End');
     await editor.type('\n// persist test');
     await page.keyboard.press('ControlOrMeta+s');
-    await expect(page.getByRole('status')).toContainText('Saved', { timeout: 10_000 });
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible({ timeout: 10_000 });
     const run = await openPlayground(page);
     await expect(page.getByRole('textbox').first()).toContainText('// persist test');
     await run.click();

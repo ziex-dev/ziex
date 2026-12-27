@@ -328,7 +328,6 @@ pub const Progress = struct {
             .diagnostics = owned,
         } };
     }
-
 };
 
 pub fn stripTreePrefix(line: []const u8) []const u8 {

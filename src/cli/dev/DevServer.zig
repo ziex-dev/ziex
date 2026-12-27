@@ -4,7 +4,7 @@
 ///
 /// Architecture:
 ///   Browser ──HTTP──► DevServer (outer_port, stays alive)
-///                         ├─ /.well-known/_zx/devsocket|open-in-editor|app → served here
+///                         ├─ /.well-known/_zx/devsocket|open-in-editor|app|bundle|mcp → served here
 ///                         ├─ /.well-known/_zx/devtool → rewrite + proxy with x-zx-devtool header
 ///                         └─ everything else    → proxy → app binary (inner_port)
 ///
@@ -17,6 +17,9 @@ const builtin = @import("builtin");
 const Manifest = @import("../../build/Manifest.zig");
 const util = @import("../shared/util.zig");
 const con = @import("../../util/conn.zig");
+const Bundle = @import("../../util/devtool/Bundle.zig");
+const Mcp = @import("../../util/devtool/Mcp.zig");
+const origin = @import("../../util/devtool/origin.zig");
 
 const http = std.http;
 const assert = std.debug.assert;
@@ -124,6 +127,8 @@ sticky_state_json: ?[]u8 = null,
 build_steps: std.ArrayList(Notification.Step) = .empty,
 build_started: ?std.Io.Timestamp = null,
 build_ms: ?u64 = null,
+bundle_mutex: std.Io.Mutex = .init,
+bundle: Bundle,
 
 pub const Options = struct {
     io: std.Io,
@@ -155,6 +160,7 @@ pub fn init(opts: Options) DevServer {
         .active_workers = .init(0),
         .live_connections = .{},
         .event_mutex = .init,
+        .bundle = .{ .gpa = opts.gpa },
         .io = opts.io,
     };
 }
@@ -197,6 +203,32 @@ pub fn deinit(ds: *DevServer) void {
     }
     for (ds.build_steps.items) |step| ds.gpa.free(step.name);
     ds.build_steps.deinit(ds.gpa);
+    ds.bundle.deinit();
+}
+
+// Measures the client wasm files among `urls`, which a build just changed.
+pub fn measureBundle(ds: *DevServer, urls: []const []const u8) void {
+    for (urls) |url| {
+        if (!Bundle.isMeasured(url)) continue;
+        const rel = std.mem.trimStart(u8, url, "/");
+        const path = std.Io.Dir.path.join(ds.gpa, &.{ ds.install_prefix, "static", rel }) catch return;
+        defer ds.gpa.free(path);
+        const bytes = std.Io.Dir.cwd().readFileAlloc(ds.io, path, ds.gpa, .unlimited) catch continue;
+        defer ds.gpa.free(bytes);
+        ds.bundle_mutex.lockUncancelable(ds.io);
+        defer ds.bundle_mutex.unlock(ds.io);
+        ds.bundle.add(rel, bytes) catch |err| {
+            log.debug("measuring {s}: {t}", .{ path, err });
+            continue;
+        };
+        ds.bundle.at = @intCast(@divTrunc(std.Io.Timestamp.now(ds.io, .real).nanoseconds, std.time.ns_per_ms));
+    }
+}
+
+fn bundleJson(ds: *DevServer, arena: Allocator) ![]const u8 {
+    ds.bundle_mutex.lockUncancelable(ds.io);
+    defer ds.bundle_mutex.unlock(ds.io);
+    return std.json.Stringify.valueAlloc(arena, try ds.bundle.toReport(arena), .{ .emit_null_optional_fields = false });
 }
 
 /// Max times to try the next port when the preferred one is busy.
@@ -707,6 +739,25 @@ fn serveRequest(ds: *DevServer, req: *http.Server.Request, client_stream: std.Io
             return;
         }
 
+        if (std.mem.eql(u8, target_path, "/.well-known/_zx/bundle")) {
+            var arena: std.heap.ArenaAllocator = .init(ds.gpa);
+            defer arena.deinit();
+            const body = if (req.head.method == .OPTIONS) "" else try ds.bundleJson(arena.allocator());
+            try req.respond(body, .{
+                .extra_headers = &(cors_headers ++ [_]http.Header{
+                    .{ .name = "Content-Type", .value = "application/json" },
+                    .{ .name = "Cache-Control", .value = "no-cache, no-store" },
+                    .{ .name = "Connection", .value = "close" },
+                }),
+            });
+            return;
+        }
+
+        if (std.mem.eql(u8, target_path, "/.well-known/_zx/mcp")) {
+            try ds.serveMcp(req);
+            return error.AlreadyReported;
+        }
+
         // Devtool: rewrite to the inspected app path and ask the app for JSON via header.
         if (std.mem.eql(u8, target_path, "/.well-known/_zx/devtool")) {
             if (req.head.method == .OPTIONS) {
@@ -770,6 +821,76 @@ fn serveRequest(ds: *DevServer, req: *http.Server.Request, client_stream: std.Io
     return error.AlreadyReported;
 }
 
+const max_mcp_body = 1024 * 1024;
+
+// One JSON-RPC message per POST. No CORS: agents aren't web pages, and those that are get turned away.
+fn serveMcp(ds: *DevServer, req: *http.Server.Request) !void {
+    var arena_state: std.heap.ArenaAllocator = .init(ds.gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var headers: Mcp.Headers = .{};
+    var from: ?[]const u8 = null;
+    var it = req.iterateHeaders();
+    while (it.next()) |h| {
+        // Reading the body reuses the head's memory.
+        if (std.ascii.eqlIgnoreCase(h.name, "origin")) from = try arena.dupe(u8, h.value);
+        if (std.ascii.eqlIgnoreCase(h.name, "mcp-protocol-version")) headers.protocol_version = try arena.dupe(u8, h.value);
+        if (std.ascii.eqlIgnoreCase(h.name, "mcp-method")) headers.method = try arena.dupe(u8, h.value);
+        if (std.ascii.eqlIgnoreCase(h.name, "mcp-name")) headers.name = try arena.dupe(u8, h.value);
+    }
+    if (!origin.trusted(from)) return req.respond("Forbidden", .{ .status = .forbidden, .keep_alive = false });
+    if (req.head.method != .POST) return req.respond("", .{
+        .status = .method_not_allowed,
+        .keep_alive = false,
+        .extra_headers = &.{.{ .name = "Allow", .value = "POST" }},
+    });
+
+    const reader = try req.readerExpectContinue(try arena.alloc(u8, 4096));
+    const body = reader.allocRemaining(arena, .limited(max_mcp_body)) catch |err| switch (err) {
+        error.StreamTooLong => return req.respond("", .{ .status = .payload_too_large, .keep_alive = false }),
+        else => |e| return e,
+    };
+    const reply = try Mcp.reply(arena, .{ .ptr = ds, .askFn = &askApp, .localFn = &askSelf }, body, headers);
+    try req.respond(reply.body, .{
+        .status = if (reply.body.len == 0) .accepted else reply.status,
+        .keep_alive = false,
+        .extra_headers = &.{
+            .{ .name = "Content-Type", .value = "application/json" },
+            .{ .name = "Cache-Control", .value = "no-store" },
+        },
+    });
+}
+
+fn askApp(ptr: *anyopaque, arena: Allocator, ask: Mcp.Ask) anyerror![]const u8 {
+    const ds: *DevServer = @ptrCast(@alignCast(ptr));
+    var client: http.Client = .{ .allocator = arena, .io = ds.io };
+    var out: std.Io.Writer.Allocating = .init(arena);
+    const result = client.fetch(.{
+        .location = .{ .url = try arena.print("http://127.0.0.1:{d}{s}", .{ ds.inner_port, ask.path }) },
+        .method = if (ask.body == null) .GET else .POST,
+        .payload = ask.body,
+        .keep_alive = false,
+        .headers = if (ask.body == null) .{} else .{ .content_type = .{ .override = "application/json" } },
+        .extra_headers = ask.headers,
+        .response_writer = &out.writer,
+    }) catch return error.AppUnavailable;
+    if (@backingInt(result.status) >= 400) return error.AppRefused;
+    return out.written();
+}
+
+fn askSelf(ptr: *anyopaque, arena: Allocator, what: Mcp.Local) anyerror![]const u8 {
+    const ds: *DevServer = @ptrCast(@alignCast(ptr));
+    switch (what) {
+        .bundle => return ds.bundleJson(arena),
+        .build => {
+            ds.event_mutex.lockUncancelable(ds.io);
+            defer ds.event_mutex.unlock(ds.io);
+            return arena.dupe(u8, ds.sticky_state_json orelse "{\"type\":\"clear\"}");
+        },
+    }
+}
+
 const DevtoolProxyRewrite = struct {
     mode: []const u8,
     rewrite_target: []u8,
@@ -801,6 +922,17 @@ fn buildDevtoolProxyRewrite(allocator: Allocator, query: []const u8) !DevtoolPro
             .extra_headers = headers,
         };
     }
+
+    for ([_][]const u8{ "storage", "services" }) |mode| if (queryParam(query, mode) != null) {
+        const headers = try allocator.dupe(http.Header, &.{
+            .{ .name = "x-zx-devtool", .value = mode },
+        });
+        return .{
+            .mode = mode,
+            .rewrite_target = try allocator.dupe(u8, "/"),
+            .extra_headers = headers,
+        };
+    };
 
     const is_meta = queryParam(query, "meta") != null;
     if (is_meta) {

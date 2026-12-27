@@ -1,11 +1,20 @@
-// Tree-sitter SQL tokens for the studio editor, off the page's main thread (see `zx.worker`).
+// Tree-sitter for the studio's editor, off the page's main thread (see `zx.worker`).
 const std = @import("std");
-const DbStudio = @import("../DbStudio.zig");
-const sql = @import("sql.zig");
+const zx = @import("zx");
+const highlighting = @import("editor_core").highlight;
+const Service = @import("syntax").Service;
 
-var parser: ?*sql.Parser = null;
+var made: ?Service = null;
 
-pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) ![]const DbStudio.Token {
-    if (parser == null) parser = try sql.createParser();
-    return sql.parse(parser.?, gpa, src);
+fn service() *Service {
+    if (made == null) made = .init(zx.allocator);
+    return &made.?;
+}
+
+pub fn highlight(arena: std.mem.Allocator, request: highlighting.Request) !highlighting.Response {
+    return service().highlight(arena, request);
+}
+
+pub fn close(id: u32) void {
+    service().close(id);
 }

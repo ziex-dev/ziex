@@ -528,6 +528,40 @@ test "keyed function component children preserve keys through resolve" {
     try testing.expectEqual(b_id, tree.vtree.children.items[1].id);
 }
 
+test "update > a root that is another component keeps its nodes" {
+    const allocator = testing.allocator;
+
+    const Root = struct {
+        fn call(data: ?*const anyopaque, _: std.mem.Allocator, _: ?[]const u8, _: ?*zx.Component.Fn.Section, _: ?std.Io) anyerror!zx.Component {
+            const text: *const []const u8 = @ptrCast(@alignCast(data.?));
+            if (text.len == 0) return .{ .element = .{ .tag = .span } };
+            return .{ .element = .{ .tag = .div, .attributes = &title } };
+        }
+        const title = [_]zx.Element.Attribute{.{ .name = "title", .value = "same" }};
+        fn destroy(_: ?*const anyopaque, _: std.mem.Allocator) void {}
+        const vtable: zx.Component.Fn.VTable = .{ .call = call, .destroy = destroy };
+
+        fn of(text: *const []const u8) zx.Component.Fn {
+            return .{ .vtable = &vtable, .data = @ptrCast(text), .allocator = testing.allocator, .name = "Root", .id = .undef };
+        }
+    };
+    const div: []const u8 = "div";
+    const none: []const u8 = "";
+    const root = Root.of(&div);
+    const other = Root.of(&none);
+
+    var tree = try VTree.init(allocator, .{ .@"fn" = &root });
+    defer tree.deinit(allocator);
+    const id = tree.vtree.id;
+
+    var scratch: std.heap.ArenaAllocator = .init(allocator);
+    defer scratch.deinit();
+    const patches = (try tree.update(allocator, scratch.allocator(), .{ .@"fn" = &root })).?;
+    try testing.expectEqual(0, patches.len);
+    try testing.expectEqual(id, tree.vtree.id);
+    try testing.expectEqual(null, try tree.update(allocator, scratch.allocator(), .{ .@"fn" = &other }));
+}
+
 test "if before for list resolves insert reference to first list item" {
     const allocator = testing.allocator;
 

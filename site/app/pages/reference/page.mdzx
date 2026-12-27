@@ -590,6 +590,8 @@ Run slow work off the page's thread. Each `pub fn` in the worker file can be cal
 
 `pub fn init()` runs before the first call. On the server the functions are called directly.
 
+A worker starts on its first call. To start it with the page, while the client wasm still loads, put `{zx.Worker.preload(@import("worker.zig"))}` in the page's markup.
+
 ### WebSocket Client {#websocket-client}
 
 <CodeBlock code={api(ctx, "websocket client")} />
@@ -994,6 +996,8 @@ Messages also take `cc`, `bcc`, `reply_to`, `html`, `headers` and `attachments`.
 Stream the reply as it is written:
 
 <CodeBlock code={api(ctx, "ai stream")} filename="route.zig" />
+
+With `.rendering = .streamed`, a route sends each `response.write` right away. Set the status and headers before the first one. Without it, the reply is sent once the route returns.
 
 `image` and `streamImage` generate images. For a chat, pass `.messages` instead of `.prompt`. See the [AI chat example](/examples/ai).
 

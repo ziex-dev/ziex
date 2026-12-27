@@ -479,6 +479,8 @@ pub const HandleOptions = struct {
     /// When the route has a socket handler, the caller supplies a Socket bound
     /// to the same backend so `handle` can dispatch the upgrade.
     socket: zx.websocket.Conn = .{},
+    /// True once part of a streamed response was sent, too late for an error page.
+    started: ?*const bool = null,
 };
 
 pub const Outcome = union(enum) {
@@ -490,6 +492,8 @@ pub const Outcome = union(enum) {
     /// The route handler upgraded to a WebSocket. The caller must run the
     /// receive loop and the open/close lifecycle.
     ws_upgraded: void,
+    /// A streamed response failed after part of it was sent.
+    aborted: anyerror,
     /// No route/handler matched. Component is pre-built when a notfound
     /// page exists; otherwise the caller should emit plain "404 Not Found".
     not_found: struct { component: ?Component },
@@ -542,6 +546,7 @@ pub fn handle(comptime handler_options: core_handler.Options, options: HandleOpt
 }
 
 fn errorOutcome(options: HandleOptions, err: anyerror) Outcome {
+    if (options.started) |started| if (started.*) return .{ .aborted = err };
     const cmp = core_handler.prepareError(options.http, options.pathname, options.request, options.response, options.arena, options.io, options.app_ctx, err) orelse return .response_ready;
     return .{ .component = .{ .component = cmp, .streaming = false } };
 }

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <wctype.h>
 
 static char out[1 << 14];
 static size_t len;
@@ -63,6 +64,7 @@ const char *c_test(void) {
     struct tm late = {.tm_year = 124, .tm_mon = 14, .tm_mday = 35, .tm_hour = 30};
     line("%lld", (long long)mktime(&late));
     line("%d", fopen("nope", "r") == NULL && errno == ENOENT);
+    line("%c%c %d%d%d%d", (int)towupper(L'a'), (int)towlower(L'Z'), !!iswupper(L'A'), !!iswupper(L'1'), !!iswlower(L'z'), !!iswspace(0x2003));
     out[len] = 0;
     return out;
 }

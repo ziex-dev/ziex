@@ -2,6 +2,8 @@
 //! `useChat({ transport: new DefaultChatTransport({ api: "/examples/ai/api" }) })`
 //! can talk to it. Extra body fields: `mode` ("text" or "image") and `api_key`.
 
+pub const options: zx.Route.Options = .{ .rendering = .streamed };
+
 pub fn POST(route: zx.Route) !void {
     const body = try route.request.json(Body, .{ .ignore_unknown_fields = true }) orelse
         return zx.Ai.ui.respond(route.response, error.InvalidRequest);

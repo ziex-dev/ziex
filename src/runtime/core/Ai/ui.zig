@@ -1,6 +1,8 @@
 //! The AI SDK UI message stream protocol, as spoken by `useChat`.
 //!
 //! ```zig
+//! pub const options: zx.Route.Options = .{ .rendering = .streamed };
+//!
 //! pub fn POST(route: zx.Route) !void {
 //!     const body = try route.request.json(struct { messages: []const zx.Ai.ui.Message }, .{ .ignore_unknown_fields = true }) orelse
 //!         return zx.Ai.ui.respond(route.response, error.InvalidRequest);

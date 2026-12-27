@@ -311,6 +311,12 @@ pub fn renderHtmlDocument(io: std.Io, writer: *std.Io.Writer, component: *Compon
 /// Inject build-time HTML (scripts, styles, etc.) into head/body elements.
 /// See `injections.zig` for the comptime rendering of structured injections.
 /// Only injections whose `pathname` filter matches are applied.
+/// Whether `route` is an API route that sends its body as it writes it.
+pub fn streamsBody(route: ?*const Route) bool {
+    const r = route orelse return false;
+    return r.route != null and r.page == null and r.rendering.stream;
+}
+
 /// Check if streaming is enabled for a route.
 pub fn isStreamingEnabled(route: *const Route) bool {
     return route.rendering.stream;

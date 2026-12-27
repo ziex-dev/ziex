@@ -27,7 +27,7 @@ pub var compiler_rt: *Node = undefined;
 const base = "/assets/playground/";
 const zx_wasm = base ++ "zx-" ++ versions.zx_version ++ ".wasm";
 const sources_tar = base ++ "sources-" ++ versions.zx_version ++ ".tar.gz";
-const zig_wasm = base ++ "zig-" ++ versions.zig_version ++ ".wasm";
+const zig_wasm = base ++ "zig-" ++ versions.zig_version ++ "-grow.wasm";
 const maker_wasm = base ++ "maker-" ++ versions.zx_version ++ ".wasm";
 const compiler_rt_lib = base ++ "libcompiler_rt-" ++ versions.zig_version ++ ".a";
 pub const sandbox_js = base ++ "sandbox-" ++ versions.zx_version ++ ".js";
@@ -76,9 +76,35 @@ fn compileStart(buffer: js.Value) !js.Value {
 
 fn unpack(root: *Node, buffer: js.Value) !void {
     defer buffer.deinit();
-    const bytes = try buffer.bytesAlloc(gpa);
+    const tar = try gunzip(buffer);
+    defer tar.deinit();
+    const bytes = try tar.bytesAlloc(gpa);
     defer gpa.free(bytes);
-    try wasi.untarGz(root, bytes);
+    var r: std.Io.Reader = .fixed(bytes);
+    try wasi.untar(root, &r);
+}
+
+// The browser's own is several times faster than ours.
+fn gunzip(buffer: js.Value) !js.Value {
+    const response = try construct("Response", .{buffer});
+    defer response.deinit();
+    const stream = try construct("DecompressionStream", .{"gzip"});
+    defer stream.deinit();
+    const body = try response.get(js.Object, "body");
+    defer body.deinit();
+    const out = try body.call(js.Object, "pipeThrough", .{stream});
+    defer out.deinit();
+    const unpacked = try construct("Response", .{out});
+    defer unpacked.deinit();
+    const pending = try unpacked.call(js.Value, "arrayBuffer", .{});
+    defer pending.deinit();
+    return js.awaitValue(pending);
+}
+
+fn construct(class: []const u8, args: anytype) !js.Object {
+    const c = try js.global.get(js.Object, class);
+    defer c.deinit();
+    return c.new(args);
 }
 
 /// A blob-URL worker can't resolve root-relative URLs.

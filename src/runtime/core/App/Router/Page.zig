@@ -71,7 +71,8 @@ pub const Options = struct {
         prerender: bool = false,
         /// Never pre-render; always render per request (also skipped by `zx build --static`).
         dynamic: bool = false,
-        /// Stream HTML, flushing async components as they resolve. Pages only.
+        /// Send the response in parts: async components of a page as they resolve,
+        /// and what a route writes as it writes it.
         stream: bool = false,
 
         pub const default: Rendering = .{};
@@ -97,7 +98,7 @@ pub const Options = struct {
 
         /// Speculation Rules actions, named as in the spec; null turns one off.
         pub const Speculative = struct {
-            /// Same-origin links, except API routes and `[data-reload]` links.
+            /// Links to paths (`/about`), except API routes and `[data-reload]` links.
             prefetch: ?Rule = .{ .eagerness = .moderate },
             /// Links to pre-rendered pages.
             prerender: ?Rule = .{ .eagerness = .conservative },
