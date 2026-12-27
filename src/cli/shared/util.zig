@@ -291,7 +291,7 @@ pub fn copydirs(
         defer dest.close(io);
 
         var walker = try source.walk(allocator);
-        defer walker.deinit();
+        defer walker.deinit(io);
 
         while (try walker.next(io)) |entry| {
             const src_path = try std.Io.Dir.path.join(allocator, &.{ source_path, entry.path });

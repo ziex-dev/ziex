@@ -1,8 +1,8 @@
 .{
     .name = .ziex_js,
     .fingerprint = 0x3428b4e119b455bf,
-    .version = "0.1.0",
-    .minimum_zig_version = "0.17.0",
+    .version = "0.2.0-dev",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         .prebuilt = .{
             // TODO: publish to github packages and use from there instead

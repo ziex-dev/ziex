@@ -5,12 +5,12 @@
     .repository = "https://github.com/ziex-dev/ziex",
     .homepage = "https://ziex.dev",
     .fingerprint = 0x249409a7bd1c7667,
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         .ziex_js = .{ .path = "pkg/ziex", .lazy = true },
         .zls = .{
-            .url = "git+https://github.com/ziex-dev/zls.git#a13ce6275c3124f6a8ba57cfe2e64d0ef249058a",
-            .hash = "zls-0.17.1-dev-rmm5fq5GHABMs_zD8vCvNLpSaR3f43LKVgC-w1mgVJ2x",
+            .url = "git+https://github.com/ziex-dev/zls.git?ref=zig/0.18.x#5d53972c2a79ec12f8c0332050eb433a22203c46",
+            .hash = "zls-0.18.0-dev-rmm5fvqAHAA466CQv-oIh3_BOJUKy5BDUVVyi4oYX-jT",
             .lazy = true,
         },
         .lsp_kit = .{
@@ -23,8 +23,9 @@
         .db_mysql = .{ .path = "pkg/db-mysql", .lazy = true },
         .tls = .{ .path = "pkg/tls", .lazy = true },
         .wasm_libc = .{ .path = "pkg/wasm-libc" },
-        .server_httpz = .{ .path = "pkg/server-httpz", .lazy = true },
-        .server_dusty = .{ .path = "pkg/server-dusty", .lazy = true },
+        // Off until httpz and dusty build on Zig 0.18; see test/core/backends.zig.
+        // .server_httpz = .{ .path = "pkg/server-httpz", .lazy = true },
+        // .server_dusty = .{ .path = "pkg/server-dusty", .lazy = true },
     },
     .paths = .{
         "README.md",

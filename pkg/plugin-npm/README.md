@@ -58,8 +58,7 @@ arm64/x64/ppc64le/s390x, Windows arm64/x64. Elsewhere (e.g. Alpine/musl) the
 step falls back to `npm` on `PATH`. Override with `npm.setNodePath(...)` /
 `npm.setNpmCliPath(...)`.
 
-Bump Node.js: update `node_version` and `.version`, remove the `node_*`
-dependencies from `build.zig.zon`, then run `zig build -Dsync-deps` and re-add
-`.lazy = true` to each.
+Bump Node.js: update `node_version` and `.version`, then run
+`zig build -Dsync-deps`, which updates the `node_*` dependencies.
 
 See `example/` and [Using build plugins](https://github.com/ziex-dev/ziex/blob/main/pkg/PLUGINS.md).

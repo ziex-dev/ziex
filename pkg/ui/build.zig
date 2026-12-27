@@ -8,7 +8,7 @@ const Grammar = enum { zx, css, html, json, javascript, sql };
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const grammars = b.option([]const Grammar, "grammars", "Languages the `syntax` module highlights") orelse if (b.isRoot()) std.enums.values(Grammar) else &[_]Grammar{};
+    const grammars = b.option([]const Grammar, "grammars", "Languages the `syntax` module highlights") orelse if (b.package.isRoot()) std.enums.values(Grammar) else &[_]Grammar{};
     const test_step = b.step("test", "Run the editor's and the LSP client's tests");
 
     // Built for whoever imports it, as a page's module is for the server and the browser both.
@@ -62,28 +62,33 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{.{ .name = "core", .module = core }},
     });
-    const ts = b.lazyDependency("tree_sitter", .{ .target = target, .optimize = optimize }) orelse return;
+    // Fetches them all at once.
+    b.declareDependency("tree_sitter");
+    for (grammars) |g| b.declareDependency(b.fmt("tree_sitter_{t}", .{g}));
+    const ts = b.dependency("tree_sitter", .{ .target = target, .optimize = optimize });
     syntax.addImport("tree_sitter", ts.module("tree_sitter"));
-    // For the types of its private headers.
-    const ts_src = ts.builder.dependency("tree_sitter", .{}).path("lib");
-    addGrammars(b, syntax, ts_src, target, optimize, grammars) orelse return;
+    // For the types of its private headers; the options must match those zig-tree-sitter asks for.
+    const ts_src = ts.package.install_tls.step.owner.dependency("tree_sitter", .{
+        .target = target,
+        .optimize = optimize,
+        .amalgamated = true,
+        .@"build-shared" = false,
+        .@"enable-wasm" = false,
+    }).path("lib");
+    addGrammars(b, syntax, ts_src, target, optimize, grammars);
 
     const syntax_tests = b.addTest(.{ .name = "syntax", .root_module = syntax });
     test_step.dependOn(&b.addRunArtifact(syntax_tests).step);
 }
 
 // The parsers, and their queries: parsed here, as that takes longer than the rest of loading a grammar.
-fn addGrammars(b: *std.Build, syntax: *std.Build.Module, ts_src: std.Build.LazyPath, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, grammars: []const Grammar) ?void {
+fn addGrammars(b: *std.Build, syntax: *std.Build.Module, ts_src: std.Build.LazyPath, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, grammars: []const Grammar) void {
     const files = b.addWriteFiles();
     var root: std.ArrayList(u8) = .empty;
-    var missing = false;
     const precompile = b.createModule(.{ .root_source_file = b.path("editor/syntax/precompile.zig"), .target = b.graph.host, .optimize = .debug, .link_libc = true });
     for (grammars) |g| {
         const name = @tagName(g);
-        const dep = b.lazyDependency(b.fmt("tree_sitter_{s}", .{name}), .{}) orelse {
-            missing = true;
-            continue;
-        };
+        const dep = b.dependency(b.fmt("tree_sitter_{s}", .{name}), .{});
         const scanner = g != .zx and g != .json;
         const highlights: []const []const u8 = if (g == .javascript) &.{ "highlights", "highlights-jsx", "highlights-params" } else &.{"highlights"};
         const injections: []const []const u8 = if (g == .zx or g == .html) &.{"injections"} else &.{};
@@ -103,7 +108,6 @@ fn addGrammars(b: *std.Build, syntax: *std.Build.Module, ts_src: std.Build.LazyP
         }
         root.appendSlice(b.allocator, "};\n") catch @panic("OOM");
     }
-    if (missing) return null;
     const queries = b.createModule(.{ .root_source_file = files.add("queries.zig", root.items) });
     syntax.addImport("queries", queries);
 

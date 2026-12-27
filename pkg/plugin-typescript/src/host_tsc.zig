@@ -53,6 +53,11 @@ pub fn exeName() []const u8 {
     return if (builtin.os.tag == .windows) "tsc.exe" else "tsc";
 }
 
+// The files of a platform's package that are needed: tsc and its lib.*.d.ts.
+pub fn paths(_: []const u8) []const []const u8 {
+    return &.{"lib"};
+}
+
 fn unsupported() noreturn {
     @compileError(std.fmt.comptimePrint(
         "typescript binary not available for host {s}-{s}",

@@ -38,7 +38,7 @@ pub fn changed(self: *StaticFiles, io: std.Io) ![]const []const u8 {
     };
     defer dir.close(io);
     var walker = try dir.walk(self.gpa);
-    defer walker.deinit();
+    defer walker.deinit(io);
     while (try walker.next(io)) |entry| {
         if (entry.kind != .file) continue;
         const st = entry.dir.statFile(io, entry.basename, .{}) catch continue;

@@ -305,7 +305,7 @@ pub fn split(gpa: std.mem.Allocator, src: []const u8) ![]const Span {
         }
         i = switch (c) {
             '\'', '"', '`' => if (std.mem.findScalarPos(u8, src, i + 1, c)) |e| e + 1 else src.len,
-            '$' => dollarQuoteEnd(src, i) orelse i + 1,
+            '$' => dollarQuoteEnd(src, i) orelse (i + 1),
             else => i + 1,
         };
         if (std.ascii.isWhitespace(c)) continue;
@@ -346,7 +346,7 @@ pub fn complete(arena: std.mem.Allocator, tables: []const Table, text: []const u
     }
     for (tables) |t| try out.append(arena, .{ .label = t.name, .detail = if (t.view) "view" else "table", .kind = .table });
     // One of each name, with where it's from.
-    var seen: std.StringArrayHashMapUnmanaged([]const u8) = .empty;
+    var seen: std.array_hash_map.String([]const u8) = .empty;
     for (tables) |t| for (t.columns) |c| {
         const found = try seen.getOrPut(arena, c.name);
         found.value_ptr.* = if (found.found_existing) try arena.print("{s}, {s}", .{ found.value_ptr.*, t.name }) else t.name;

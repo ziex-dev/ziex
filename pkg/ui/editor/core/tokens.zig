@@ -34,7 +34,7 @@ pub const Kind = enum(u8) {
     @"error",
 };
 
-pub const Modifiers = packed struct(u16) {
+pub const Modifiers = bitpack struct(u16) {
     declaration: bool = false,
     definition: bool = false,
     readonly: bool = false,

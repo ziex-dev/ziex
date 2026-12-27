@@ -8,6 +8,7 @@ const static_tool = @import("static.zig");
 pub const Options = @import("init/Options.zig");
 pub const Config = @import("init/Config.zig");
 const Role = @import("app_opts.zig").Role;
+const package = @import("package.zig");
 
 const LazyPath = std.Build.LazyPath;
 const AddElementOptions = @import("../Build.zig").AddElementOptions;
@@ -30,12 +31,13 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
             @panic("ziex: Cloudflare, Vercel and other edge builds now target wasm32-freestanding. For a WASI runtime, set `.app.server.transport = .stdio`"),
     }
 
-    const zx_dep = b.dependencyFromBuildZig(build_zig, .{
+    const zx_dep = package.dependencyFromBuildZig(b.createNamespace(), build_zig, .{
         .optimize = optimize,
         .target = target,
 
         // Edge databases are host bindings; without a libc, SQLite's C can't even be linked.
         .@"feature-sqlite" = if (options.app != null and options.app.?.features.sqlite != null and !on_bindings) true else null,
+        .@"sqlite-system" = if (options.app != null and options.app.?.features.sqlite != null and options.app.?.features.sqlite.?.system) true else null,
         .@"feature-postgres" = if (options.app != null and options.app.?.features.postgres != null) true else null,
         .@"feature-mysql" = if (options.app != null and options.app.?.features.mysql != null) true else null,
 
@@ -68,7 +70,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     } else null;
 
     // Host CLI artifact is only needed when we must build `zx` from source.
-    const zx_host_dep = if (cli_path == null) b.dependencyFromBuildZig(build_zig, .{
+    const zx_host_dep = if (cli_path == null) package.dependencyFromBuildZig(b.createNamespace(), build_zig, .{
         .optimize = options.cli.optimize,
         .lsp = ziex_lsp,
         .@"cli-log-level" = options.cli.log_level,
@@ -86,7 +88,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
     const ziex_js_root: LazyPath = blk: {
         const from_source = client.bindings.build != null or is_pre_release;
-        const ziex_js_dep = zx_dep.builder.dependencyLazy("ziex_js", .{
+        const ziex_js_dep = package.builderOf(zx_dep).dependency("ziex_js", .{
             .optimize = optimize,
             .target = target,
             .@"from-source" = from_source,
@@ -97,7 +99,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
                 (if (features.sqlite) |s| s.client != null else false),
             .@"feature-sqlite" = if (features.sqlite) |s| s.server != null else false,
             .@"feature-wasm-client" = build_client_wasm,
-        }) catch break :blk b.path(".");
+        });
         break :blk ziex_js_dep.namedWriteFiles("ziex_js").getDirectory();
     };
 
@@ -111,12 +113,12 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         .ziex_js_root = ziex_js_root,
         .zig_path = zig_path,
         .zx_module_path = blk: {
-            const dep_root = zx_dep.builder.root.root_dir.path orelse ".";
+            const dep_root = zx_dep.package.root.root_dir.path orelse ".";
             const joined = if (std.Io.Dir.path.isAbsolute(dep_root))
                 b.pathJoin(&.{ dep_root, "src", "root.zig" })
             else
                 std.Io.Dir.path.resolveAlloc(b.allocator, &.{
-                    b.root.root_dir.path orelse ".",
+                    b.root().root_dir.path orelse ".",
                     dep_root,
                     "src",
                     "root.zig",
@@ -198,14 +200,14 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     var static_install_steps: [2]?*std.Build.Step = .{ null, null };
     {
         const site_sub_path = opts.site_path.src_path.sub_path;
-        if (b.root.access(b.graph.io, site_sub_path, .{})) |_| {
+        if (b.root().access(b.graph.io, site_sub_path, .{})) |_| {
             b.dependOnDirectoryContents(opts.site_path);
         } else |_| {
             b.dependOnDirectoryContents(b.path(std.Io.Dir.path.dirname(site_sub_path) orelse ""));
         }
 
         const public_dir = opts.site_path.path(b, "public");
-        if (b.root.access(b.graph.io, public_dir.src_path.sub_path, .{})) |_| {
+        if (b.root().access(b.graph.io, public_dir.src_path.sub_path, .{})) |_| {
             const install_static = b.addInstallDirectory(.{
                 .source_dir = public_dir,
                 .install_dir = .prefix,
@@ -217,7 +219,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         } else |_| {}
 
         const assets_dir = opts.site_path.path(b, "assets");
-        if (b.root.access(b.graph.io, assets_dir.src_path.sub_path, .{})) |_| {
+        if (b.root().access(b.graph.io, assets_dir.src_path.sub_path, .{})) |_| {
             const install_assets = b.addInstallDirectory(.{
                 .source_dir = assets_dir,
                 .install_dir = .prefix,
@@ -614,7 +616,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
     const install_manifest = b.addInstallFileWithDir(final_manifest, .prefix, "manifest/app.zon");
     install_manifest.step.dependOn(&transpile_cmd.step);
     install_manifest.step.name = "install app manifest";
-    b.default_step.dependOn(&install_manifest.step);
+    b.package.default_step.dependOn(&install_manifest.step);
 
     // --- Prerender --- //
     // Pre-renders static pages from a host build of the app into the same static dir
@@ -685,7 +687,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
             client_check.step.dependOn(&transpile_cmd.step);
             check_step.dependOn(&client_check.step);
         }
-        b.default_step = check_step;
+        b.setDefaultStep(check_step);
     }
 
     // --- Steps: Serve --- //
@@ -775,7 +777,7 @@ fn addStatic(
     const tool = b.addExecutable(.{ .name = "zx-static", .root_module = b.createModule(.{
         .root_source_file = zx_dep.path("src/build/static.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     }) });
     const run = b.addRunArtifact(tool);
     run.setName("zx-static");
@@ -822,10 +824,10 @@ fn addStaticInput(b: *std.Build, run: *std.Build.Step.Run, install: *std.Build.S
             return;
         },
     };
-    var dir = sp.owner.root.openDir(b.graph.io, sp.sub_path, .{ .iterate = true }) catch return;
+    var dir = sp.owner.root().openDir(b.graph.io, sp.sub_path, .{ .iterate = true }) catch return;
     defer dir.close(b.graph.io);
     var walker = dir.walk(b.allocator) catch @panic("OOM");
-    defer walker.deinit();
+    defer walker.deinit(b.graph.io);
     while (walker.next(b.graph.io) catch null) |entry| {
         if (entry.kind != .file) continue;
         run.addArgs(&.{ "--file", b.fmt("{s}/{s}", .{ dest, entry.path }) });
@@ -935,7 +937,7 @@ const Retarget = struct {
 
 /// `pkg/wasm-libc`, the libc and libc++ `Platform.linkLibc` gives C and C++ code.
 fn wasmLibc(zx_dep: *std.Build.Dependency, target: std.Build.ResolvedTarget, optimize: ?std.lang.Optimize) *std.Build.Dependency {
-    return zx_dep.builder.dependency("wasm_libc", .{ .target = target, .optimize = optimize orelse .debug });
+    return package.builderOf(zx_dep).dependency("wasm_libc", .{ .target = target, .optimize = optimize orelse .debug });
 }
 
 /// What the ziex JS host calls on a server wasm, besides `_start` and `memory`
@@ -953,7 +955,7 @@ fn setTls(zx_module: *std.Build.Module, tls: Options.AppOptions.Tls, target: ?st
         const module = driver.import_table.get("tls").?;
         const backend = switch (tls) {
             .std => unreachable,
-            .openssl => module.owner.modules.get("openssl").?,
+            .openssl => module.owner.package.modules.get("openssl").?,
             .custom => |custom| custom,
         };
         // The drivers share the module.
@@ -1130,7 +1132,7 @@ fn sortEnv(run: *std.Build.Step.Run) void {
 // caller's, so the app would miss vars exported later (e.g. API keys).
 // Hands this build's `-D` options to the `zig build` the CLI runs.
 fn addDefineArgs(b: *std.Build, run: *std.Build.Step.Run) void {
-    for (b.user_input_options.keys(), b.user_input_options.values()) |name, value| switch (value) {
+    for (b.package.user_input_options.keys(), b.package.user_input_options.values()) |name, value| switch (value) {
         .flag => run.addArgs(&.{ "--define", b.fmt("-D{s}", .{name}) }),
         .scalar => |s| run.addArgs(&.{ "--define", b.fmt("-D{s}={s}", .{ name, s }) }),
         .list => |list| for (list.items) |s| run.addArgs(&.{ "--define", b.fmt("-D{s}={s}", .{ name, s }) }),
@@ -1160,10 +1162,10 @@ fn sourceZigFiles(b: *std.Build, site_path: std.Build.LazyPath) []const std.Buil
     const owner = site_path.src_path.owner;
     const root = site_path.src_path.sub_path;
     var paths: std.ArrayList(std.Build.LazyPath) = .empty;
-    var dir = owner.root.openDir(io, root, .{ .iterate = true }) catch return &.{};
+    var dir = owner.root().openDir(io, root, .{ .iterate = true }) catch return &.{};
     defer dir.close(io);
     var walker = dir.walk(b.allocator) catch @panic("OOM");
-    defer walker.deinit();
+    defer walker.deinit(io);
     while (walker.next(io) catch |err| std.debug.panic("unable to walk {s}: {t}", .{ root, err })) |entry| switch (entry.kind) {
         .directory => b.dependOnDirectoryContents(owner.path(b.pathJoin(&.{ root, entry.path }))),
         .file, .sym_link => if (std.mem.eql(u8, std.Io.Dir.path.extension(entry.basename), ".zig")) {
@@ -1179,7 +1181,7 @@ fn hasStyles(b: *std.Build, site_path: std.Build.LazyPath) bool {
         const sub_path = path.src_path.sub_path;
         if (!std.mem.eql(u8, std.Io.Dir.path.basename(sub_path), "style.zig")) continue;
         b.dependOnFileContents(path);
-        const root = path.src_path.owner.root;
+        const root = path.src_path.owner.root();
         const source = root.root_dir.handle.readFileAlloc(b.graph.io, b.pathJoin(&.{ root.sub_path, sub_path }), b.allocator, .unlimited) catch continue;
         if (CliConstant.isStylesheet(source)) return true;
     }
@@ -1192,10 +1194,10 @@ fn workerPaths(b: *std.Build, site_path: std.Build.LazyPath) []const []const u8 
     var rels: std.ArrayList([]const u8) = .empty;
     for (CliConstant.route_dirnames) |dirname| {
         const sub = b.pathJoin(&.{ site_path.src_path.sub_path, dirname });
-        var dir = owner.root.openDir(io, sub, .{ .iterate = true }) catch continue;
+        var dir = owner.root().openDir(io, sub, .{ .iterate = true }) catch continue;
         defer dir.close(io);
         var walker = dir.walk(b.allocator) catch @panic("OOM");
-        defer walker.deinit();
+        defer walker.deinit(io);
         while (walker.next(io) catch |err| std.debug.panic("unable to walk {s}: {t}", .{ sub, err })) |entry| {
             if (entry.kind != .file or !std.mem.eql(u8, entry.basename, "worker.zig")) continue;
             const rel = b.pathJoin(&.{ dirname, entry.path });
@@ -1212,7 +1214,7 @@ fn workerDir(rel: []const u8) []const u8 {
 }
 
 fn zxWasmModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: ?std.lang.Optimize, sqlite: bool) *std.Build.Module {
-    return b.dependencyFromBuildZig(build_zig, .{
+    return package.dependencyFromBuildZig(b.createNamespace(), build_zig, .{
         .optimize = optimize,
         .target = target,
 
@@ -1389,8 +1391,8 @@ fn transpileStore(b: *std.Build, site_path: std.Build.LazyPath, dev: bool) std.B
 fn appCacheKey(b: *std.Build, site_path: std.Build.LazyPath, dev: bool) []const u8 {
     const arena = b.graph.arena;
     const root, const sub = switch (site_path) {
-        .src_path => |sp| .{ sp.owner.root, sp.sub_path },
-        else => .{ b.root, "" },
+        .src_path => |sp| .{ sp.owner.root(), sp.sub_path },
+        else => .{ b.root(), "" },
     };
     const rel = std.Io.Dir.path.join(arena, &.{ if (root.sub_path.len == 0) "." else root.sub_path, sub }) catch @panic("OOM");
     const abs = root.root_dir.handle.realPathFileAlloc(b.graph.io, rel, arena) catch rel;
@@ -1403,12 +1405,12 @@ fn routeRoots(b: *std.Build, site_path: std.Build.LazyPath) []const u8 {
     var rels: std.ArrayList([]const u8) = .empty;
     for (CliConstant.route_dirnames) |dirname| {
         const sub = b.pathJoin(&.{ site_path.src_path.sub_path, dirname });
-        var dir = owner.root.openDir(io, sub, .{ .iterate = true }) catch continue;
+        var dir = owner.root().openDir(io, sub, .{ .iterate = true }) catch continue;
         defer dir.close(io);
         b.dependOnDirectoryContents(owner.path(sub));
 
         var walker = dir.walk(b.allocator) catch @panic("OOM");
-        defer walker.deinit();
+        defer walker.deinit(io);
         while (walker.next(io) catch |err| std.debug.panic("unable to walk {s}: {t}", .{ sub, err })) |entry| switch (entry.kind) {
             .directory => b.dependOnDirectoryContents(owner.path(b.pathJoin(&.{ sub, entry.path }))),
             .file, .sym_link => if (CliConstant.isRouteRoot(entry.basename)) {
@@ -1456,7 +1458,7 @@ fn withFdHandles(b: *std.Build, compile: *std.Build.Step.Compile) void {
 
 /// `.version` of the project's `build.zig.zon`, or "" without one.
 fn projectVersion(b: *std.Build) []const u8 {
-    const path = b.root.joinString(b.allocator, "build.zig.zon") catch @panic("OOM");
+    const path = b.root().joinString(b.allocator, "build.zig.zon") catch @panic("OOM");
     const source = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, path, b.allocator, .limited(1 << 20), .of(u8), 0) catch return "";
     var diagnostics: std.zon.parse.Diagnostics = undefined;
     const zon = std.zon.parse.fromSlice(struct { version: []const u8 = "" }, .{
@@ -1770,7 +1772,7 @@ pub const Build = struct {
         cmd.addArgs(&.{ "--zig-path", self.cli.zig_path, "--runner" });
         cmd.addFileArg(runner.path);
         addDefineArgs(b, cmd);
-        if (runner.target) |target| if (!b.user_input_options.contains("target"))
+        if (runner.target) |target| if (!b.package.user_input_options.contains("target"))
             cmd.addArgs(&.{ "--define", b.fmt("-Dtarget={s}", .{target}) });
         const step = b.step(runner.name, runner.description);
         step.dependOn(&cmd.step);

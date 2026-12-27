@@ -2,8 +2,13 @@
     .name = .db_mysql_bench,
     .version = "0.0.0",
     .fingerprint = 0x4d764065f1fe6d31,
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
+        .translate_c = .{
+            .url = "https://codeberg.org/ziglang/translate-c/archive/97e75c54c6a70c7edd0f80ed138c7501f7e6bfdb.tar.gz",
+            .hash = "translate_c-3.0.0-dev.5-Q_BUWrNrBwAUdJRx9GiviM-EpTLd5J3WfRCBdKTnevvD",
+            .lazy = true,
+        },
         .db_mysql = .{ .path = ".." },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src" },

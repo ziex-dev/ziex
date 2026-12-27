@@ -27,11 +27,11 @@ pub const Processes = struct {
             const process = parseLine(line) orelse continue;
             try pids.append(arena, process.pid);
             if (!isAppCopy(process.args)) continue;
-            const cwd = workingDir(arena, io, process.pid) catch |err| switch (err) {
+            const cwd = (workingDir(arena, io, process.pid) catch |err| switch (err) {
                 error.OutOfMemory => |e| return e,
                 // It has exited.
                 else => continue,
-            } orelse continue;
+            }) orelse continue;
             const exe = try Dir.path.resolveAlloc(arena, &.{ cwd, process.args });
             Dir.cwd().access(io, exe, .{}) catch continue;
             try apps.append(arena, .{ .pid = process.pid, .parent = process.parent, .exe = exe, .cwd = cwd });
@@ -88,7 +88,7 @@ pub fn findLldbDap(arena: Allocator, io: std.Io, environ_map: *const std.process
             else => break :xcode,
         };
         const path = std.mem.trim(u8, result.stdout, " \n");
-        if (result.term.success() and path.len > 0) return path;
+        if (result.term.eql(.success) and path.len > 0) return path;
     }
     var dirs: std.ArrayList([]const u8) = .empty;
     var path = std.mem.tokenizeScalar(u8, environ_map.get("PATH") orelse "", ':');

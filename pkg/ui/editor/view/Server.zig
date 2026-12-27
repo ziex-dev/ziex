@@ -390,7 +390,7 @@ fn showTokens(self: *Server, f: *File, ask: *const Ask, data: []u32, id: ?[]cons
         if (t.type >= kinds.len or t.from < last) continue;
         var modifiers: core.tokens.Modifiers = .{};
         for (legend.tokenModifiers, 0..) |name, bit| {
-            if (bit >= 32 or t.modifiers >> @intCast(bit) & 1 == 0) continue;
+            if (bit >= 32 or (t.modifiers >> @intCast(bit)) & 1 == 0) continue;
             if (std.mem.eql(u8, name, "deprecated")) modifiers.deprecated = true;
             if (std.mem.eql(u8, name, "readonly")) modifiers.readonly = true;
         }

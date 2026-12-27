@@ -12,7 +12,7 @@ pub fn build(b: *std.Build) !void {
         },
     });
     const install = b.addInstallFile(css.file, "static/assets/tailwind.css");
-    b.default_step.dependOn(&install.step);
+    b.package.default_step.dependOn(&install.step);
 }
 
 // Esbuild Plugin Example (lines 24-45)
@@ -34,7 +34,7 @@ pub fn build(b: *std.Build) !void {
         .install_dir = .prefix,
         .install_subdir = "static/assets",
     });
-    b.default_step.dependOn(&install.step);
+    b.package.default_step.dependOn(&install.step);
 }
 
 // TypeScript Plugin Example (lines 47-60)
@@ -60,7 +60,7 @@ pub fn build(b: *std.Build) !void {
     const css = tailwindcss.addBuild(b, .{
         .config = .{ .input = b.path("app/styles/tailwind.css") },
     });
-    b.default_step.dependOn(&b.addInstallFile(css.file, "static/assets/tailwind.css").step);
+    b.package.default_step.dependOn(&b.addInstallFile(css.file, "static/assets/tailwind.css").step);
 
     const js = esbuild.addBuild(b, .{
         .config = .{
@@ -68,7 +68,7 @@ pub fn build(b: *std.Build) !void {
             .platform = .browser,
         },
     });
-    b.default_step.dependOn(&b.addInstallDirectory(.{
+    b.package.default_step.dependOn(&b.addInstallDirectory(.{
         .source_dir = js.dir,
         .install_dir = .prefix,
         .install_subdir = "static/assets",

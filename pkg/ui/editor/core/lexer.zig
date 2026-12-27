@@ -155,7 +155,7 @@ const Lexer = struct {
         if (end == self.at) return null;
         const after = std.mem.trimStart(u8, self.text[end..], " \t");
         if (after.len == 0) return null;
-        return if (after[0] == '=' or after[0] == ':' and (after.len == 1 or std.ascii.isWhitespace(after[1]))) end else null;
+        return if (after[0] == '=' or (after[0] == ':' and (after.len == 1 or std.ascii.isWhitespace(after[1])))) end else null;
     }
 
     fn markdown(self: *Lexer) !void {

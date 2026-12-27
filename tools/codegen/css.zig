@@ -4,7 +4,7 @@ const core = @import("style_core");
 
 const Syntaxes = std.array_hash_map.String([]const u8);
 const Names = std.array_hash_map.String(void);
-const Prose = std.StringHashMap([]const u8);
+const Prose = std.hash_map.String([]const u8);
 
 const Kind = enum { length, percentage, number, color, angle, time, flex };
 const Kinds = std.EnumSet(Kind);
@@ -77,10 +77,10 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     var by_name: std.array_hash_map.String(std.json.ObjectMap) = .empty;
     for (properties.items) |prop| try by_name.put(a, prop.object.get("name").?.string, prop.object);
 
-    var prose_map = std.StringHashMap([]const u8).init(a);
-    defer prose_map.deinit();
-    var kw_prose_map = std.StringHashMap(std.StringHashMap([]const u8)).init(a);
-    defer kw_prose_map.deinit();
+    var prose_map: std.hash_map.String([]const u8) = .empty;
+    defer prose_map.deinit(a);
+    var kw_prose_map: std.hash_map.String(std.hash_map.String([]const u8)) = .empty;
+    defer kw_prose_map.deinit(a);
     var dir = try webref.openDir(io, "ed/css/", .{ .iterate = true });
     defer dir.close(io);
     var dir_it = dir.iterate();
@@ -93,17 +93,17 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
             for (props.array.items) |prop| {
                 const name = prop.object.get("name").?.string;
                 if (prop.object.get("prose")) |pr| {
-                    if (!prose_map.contains(name)) try prose_map.put(name, pr.string);
+                    if (!prose_map.contains(name)) try prose_map.put(a, name, pr.string);
                 }
                 if (prop.object.get("values")) |vals| {
-                    var kmap = kw_prose_map.get(name) orelse std.StringHashMap([]const u8).init(a);
+                    var kmap: std.hash_map.String([]const u8) = kw_prose_map.get(name) orelse .empty;
                     for (vals.array.items) |val| {
                         const kname = val.object.get("name").?.string;
                         if (val.object.get("prose")) |pr| {
-                            if (!kmap.contains(kname)) try kmap.put(kname, pr.string);
+                            if (!kmap.contains(kname)) try kmap.put(a, kname, pr.string);
                         }
                     }
-                    try kw_prose_map.put(name, kmap);
+                    try kw_prose_map.put(a, name, kmap);
                 }
             }
         }
@@ -298,8 +298,8 @@ const Resolver = struct {
         while (i < syntax.len) {
             const rest = syntax[i..];
             const len = switch (rest[0]) {
-                '<' => (std.mem.findScalar(u8, rest, '>') orelse rest.len - 1) + 1,
-                '{' => (std.mem.findScalar(u8, rest, '}') orelse rest.len - 1) + 1,
+                '<' => (std.mem.findScalar(u8, rest, '>') orelse (rest.len - 1)) + 1,
+                '{' => (std.mem.findScalar(u8, rest, '}') orelse (rest.len - 1)) + 1,
                 'a'...'z', 'A'...'Z', '0'...'9', '-' => std.mem.findNone(u8, rest, word_chars) orelse rest.len,
                 else => 1,
             };

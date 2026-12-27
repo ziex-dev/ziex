@@ -25,7 +25,7 @@
     .fingerprint = 0x27ff46b0392d653b, // Changing this has security and trust implications.
     // Tracks the earliest Zig version that the package considers to be a
     // supported use case.
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     // This field is optional.
     // Each dependency must either provide a `url` and `hash`, or a `path`.
     // `zig build --fetch` can be used to fetch all dependencies of a package, recursively.
@@ -40,34 +40,44 @@
             .hash = "lsp_kit-0.1.0-bi_PL9o2DADHS1PDra3MGz1MXnsboN_ewNvrc419z7Fb",
         },
         .tree_sitter = .{
-            .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=ziex#05faec41f255149e2ad106f30968f7a1ed5fe83d",
-            .hash = "tree_sitter-0.26.0-8heIf_HEAQDneRiLr0jnBWMRc5aFEBdSXpYZb_iG7xo1",
+            .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=zig/0.18.x#853a4a835658c8f63cb7a47376a8a6a9e6704991",
+            .hash = "tree_sitter-0.26.0-8heIfzbHAQDwRNTPQthSzjzxTaP78kz69SsafQhgbdOy",
             .lazy = true,
         },
         .tree_sitter_zx = .{ .path = "../tree-sitter-zx", .lazy = true },
         .tree_sitter_css = .{
             .url = "https://github.com/tree-sitter/tree-sitter-css/archive/refs/tags/v0.25.0.tar.gz",
-            .hash = "N-V-__8AAKwvEACP3YMpMDoRyyZPOdDN1n-zdTZRWTc3uufz",
+            .hash = "tree_sitter_css-0.25.0-__8AAAGXCQB2TsZrjyGgGT3mWeHEDDqxHDU8ScXq9v4o",
+            .version = "0.25.0",
+            .paths = .{ "src", "queries", "LICENSE" },
             .lazy = true,
         },
         .tree_sitter_html = .{
             .url = "https://github.com/tree-sitter/tree-sitter-html/archive/refs/tags/v0.23.2.tar.gz",
-            .hash = "N-V-__8AAPuKAwBRzMNBLGMBD0yI2N2oPf3jdMYqt9sMYUCi",
+            .hash = "tree_sitter_html-0.23.2-__8AAHfYAQCFeTP-_8lKZa1SI_jocvEtDyNKx5y_o0hL",
+            .version = "0.23.2",
+            .paths = .{ "src", "queries", "LICENSE" },
             .lazy = true,
         },
         .tree_sitter_json = .{
             .url = "https://github.com/tree-sitter/tree-sitter-json/archive/refs/tags/v0.24.8.tar.gz",
-            .hash = "N-V-__8AACVXAgA_t-N8nrK20OmKiOtw3RhaBCAnXwQIiQ8g",
+            .hash = "tree_sitter_json-0.24.8-__8AAP_1AACFHy40VYDimPwX2wf3FGniWd2thD5P6_vT",
+            .version = "0.24.8",
+            .paths = .{ "src", "queries", "LICENSE" },
             .lazy = true,
         },
         .tree_sitter_javascript = .{
             .url = "https://github.com/tree-sitter/tree-sitter-javascript/archive/refs/tags/v0.25.0.tar.gz",
-            .hash = "N-V-__8AANlfOQB4iUiSxpYjpQ5R6BBgFscc5iYIWIu-9plN",
+            .hash = "tree_sitter_javascript-0.25.0-__8AAJLMLwCTl0j0g_5geiUJ44VfCkWtFC4i37IzjXv3",
+            .version = "0.25.0",
+            .paths = .{ "src", "queries", "LICENSE" },
             .lazy = true,
         },
         .tree_sitter_sql = .{
             .url = "https://github.com/DerekStride/tree-sitter-sql/releases/download/v0.3.13/tree-sitter-sql-v0.3.13.tar.gz",
-            .hash = "N-V-__8AAFJ13QI-GmmJ6y3Xrf2grq3VaQbIpxM0eVwVjVNL",
+            .hash = "tree_sitter_sql-0.3.13-__8AALFS2wI4VbSgAC4Rb5ss4kR9_sijGNfzqxNnoG3d",
+            .version = "0.3.13",
+            .paths = .{ "src", "queries", "LICENSE" },
             .lazy = true,
         },
         // See `zig fetch --save <url>` for a command-line interface for adding dependencies.

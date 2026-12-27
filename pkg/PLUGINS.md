@@ -50,7 +50,7 @@ pub fn build(b: *std.Build) !void {
         },
     });
     const install = b.addInstallFile(css.file, "static/assets/tailwind.css");
-    b.default_step.dependOn(&install.step);
+    b.package.default_step.dependOn(&install.step);
 }
 ```
 

@@ -374,7 +374,7 @@ pub fn Backend(comptime H: type) type {
             }
             const body: []const u8 = if (ws_key != null or !has_body) "" else body: {
                 const max = self.maxBody();
-                if (head.content_length orelse 0 <= max) {
+                if ((head.content_length orelse 0) <= max) {
                     const size = self.config.server.request.buffer_size orelse 8192;
                     const reader = try request.readerExpectContinue(try arena.alloc(u8, size));
                     if (reader.allocRemaining(arena, .limited(max))) |bytes| {
@@ -382,7 +382,7 @@ pub fn Backend(comptime H: type) type {
                     } else |err| if (err != error.StreamTooLong) return err;
                 }
                 try request.respond("Payload Too Large", .{
-                    .status = .payload_too_large,
+                    .status = .content_too_large,
                     .keep_alive = false,
                 });
                 return .close;
@@ -580,7 +580,7 @@ pub fn Backend(comptime H: type) type {
             }
 
             fn respondStreaming(req: *Request, res: *Pipeline.Conn) !std.http.BodyWriter {
-                const size = req.backend.config.server.response.buffer_size orelse 16 * 1024;
+                const size = req.backend.config.server.response.buffer_size orelse (16 * 1024);
                 return req.http.respondStreaming(try req.arena.alloc(u8, size), .{
                     .respond_options = .{
                         .status = Pipeline.web.status(res.status),

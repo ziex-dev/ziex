@@ -230,7 +230,7 @@ fn prune(a: std.mem.Allocator, io: std.Io, root: []const u8, keep: []const []con
     var stale: std.ArrayList([]const u8) = .empty;
     var dirs: std.ArrayList([]const u8) = .empty;
     var walker = try dir.walk(a);
-    defer walker.deinit();
+    defer walker.deinit(io);
     while (try walker.next(io)) |entry| {
         if (!validName(entry.path)) continue;
         switch (entry.kind) {
@@ -253,7 +253,7 @@ fn removeTree(a: std.mem.Allocator, io: std.Io, path: []const u8) !void {
         defer dir.close(io);
         var dirs: std.ArrayList([]const u8) = .empty;
         var walker = try dir.walk(a);
-        defer walker.deinit();
+        defer walker.deinit(io);
         while (try walker.next(io)) |entry| switch (entry.kind) {
             .directory => try dirs.append(a, try a.dupe(u8, entry.path)),
             else => dir.deleteFile(io, entry.path) catch {},

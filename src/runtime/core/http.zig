@@ -73,7 +73,7 @@ pub fn errorStatus(err: anyerror) Status {
     return switch (err) {
         error.MissingBody, error.MalformedBody, error.MissingQueryParam, error.InvalidQueryParam => .bad_request,
         error.MissingContentType, error.UnsupportedMediaType => .unsupported_media_type,
-        error.InvalidBody => .unprocessable_entity,
+        error.InvalidBody => .unprocessable_content,
         else => .internal_server_error,
     };
 }

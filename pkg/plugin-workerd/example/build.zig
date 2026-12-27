@@ -17,6 +17,6 @@ pub fn build(b: *std.Build) !void {
         compile.addFileArg(b.path("wrangler.json"));
         compile.addFileInput(b.path("index.js"));
         const install = b.addInstallBinFile(compile.captureStdOut(.{}), "hello");
-        b.default_step.dependOn(&install.step);
+        b.package.default_step.dependOn(&install.step);
     }
 }

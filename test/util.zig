@@ -1,5 +1,5 @@
 pub const TestFileCache = struct {
-    files: std.StringHashMap([]const u8),
+    files: std.hash_map.String([]const u8),
     allocator: std.mem.Allocator,
     pub const test_files = [_][]const u8{
         // Control Flow
@@ -109,7 +109,7 @@ pub const TestFileCache = struct {
         loadEnvFlags();
 
         var cache = TestFileCache{
-            .files = std.StringHashMap([]const u8).init(allocator),
+            .files = .empty,
             .allocator = allocator,
         };
 
@@ -131,7 +131,7 @@ pub const TestFileCache = struct {
                     else => return err,
                 };
                 const cache_key = try allocator.print("{s}{s}", .{ file_path, ext_info.ext });
-                try cache.files.put(cache_key, content);
+                try cache.files.put(allocator, cache_key, content);
             }
         }
 
@@ -144,7 +144,7 @@ pub const TestFileCache = struct {
             self.allocator.free(entry.key_ptr.*);
             self.allocator.free(entry.value_ptr.*);
         }
-        self.files.deinit();
+        self.files.deinit(self.allocator);
     }
 
     pub fn get(self: *TestFileCache, path: []const u8) !?[]const u8 {
@@ -170,7 +170,7 @@ pub const TestFileCache = struct {
 
         // Cache the file for future calls
         const cache_key = try self.allocator.print("{s}", .{path});
-        try self.files.put(cache_key, content);
+        try self.files.put(self.allocator, cache_key, content);
 
         return content;
     }

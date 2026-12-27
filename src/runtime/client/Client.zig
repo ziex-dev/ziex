@@ -71,8 +71,8 @@ const InitOptions = struct {};
 
 allocator: std.mem.Allocator,
 components: []const ComponentMeta,
-vtrees: std.StringHashMap(VTree),
-id_to_velement: std.HashMap(u64, *vtree_mod.VElement, IdContext, std.hash_map.default_max_load_percentage),
+vtrees: std.hash_map.String(VTree),
+id_to_velement: std.hash_map.Custom(u64, *vtree_mod.VElement, IdContext, std.hash_map.default_max_load_percentage),
 /// Reused across renders to retain DomCmd capacity.
 dom_cmds: dom_cmd.Buffer,
 /// Diff patches and their payloads; reset after each render, capacity kept.
@@ -80,7 +80,7 @@ scratch: BlockArena,
 /// Backs every vtree: vnodes, child lists, instance ids.
 vnodes: SlabAllocator,
 // Mounted islands, keyed like `vtrees`.
-instances: std.StringHashMap(*Instance),
+instances: std.hash_map.String(*Instance),
 // Removals leave tombstones that std.HashMap never clears; see `compactMaps`.
 removed_since_rehash: usize = 0,
 
@@ -145,12 +145,12 @@ pub fn init(allocator: std.mem.Allocator, _: InitOptions) Client {
     return .{
         .allocator = allocator,
         .components = &app.components,
-        .vtrees = std.StringHashMap(VTree).init(allocator),
-        .id_to_velement = .init(allocator),
+        .vtrees = .empty,
+        .id_to_velement = .empty,
         .dom_cmds = dom_cmd.Buffer.init(allocator),
         .scratch = .init(allocator, render_block_len),
         .vnodes = .init(allocator),
-        .instances = std.StringHashMap(*Instance).init(allocator),
+        .instances = .empty,
     };
 }
 
@@ -159,8 +159,8 @@ pub fn deinit(self: *Client) void {
     while (iter.next()) |entry| {
         entry.value_ptr.deinit(self.vnodes.allocator());
     }
-    self.vtrees.deinit();
-    self.id_to_velement.deinit();
+    self.vtrees.deinit(self.allocator);
+    self.id_to_velement.deinit(self.allocator);
     self.dom_cmds.deinit();
     self.scratch.deinit();
     self.vnodes.deinit();
@@ -169,7 +169,7 @@ pub fn deinit(self: *Client) void {
         inst.*.arenas.deinit();
         self.allocator.destroy(inst.*);
     }
-    self.instances.deinit();
+    self.instances.deinit(self.allocator);
 }
 
 /// Host entry point (`__zx_main`): opens client storage and hydrates every island.
@@ -275,7 +275,7 @@ fn mountNew(self: *Client) void {
             continue;
         };
         inst.* = .{ .cmp = cmp, .marker = marker, .arenas = .init(self.allocator) };
-        self.instances.put(key, inst) catch {
+        self.instances.put(self.allocator, key, inst) catch {
             inst.arenas.deinit();
             self.allocator.destroy(inst);
             marker.deinit(self.allocator);
@@ -317,7 +317,7 @@ pub fn renderInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !voi
 /// Instance for the `occurrence`-th island with `cmp.id`, keyed by the bare id for
 /// the first so single-instance islands keep their keys, then `id#1`, `id#2`, ...
 /// The key scopes state, pending flags and the vtree to one instance. Takes `marker`.
-fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize, marker: Marker) !std.StringHashMap(*Instance).Entry {
+fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize, marker: Marker) !std.hash_map.String(*Instance).Entry {
     errdefer marker.deinit(self.allocator);
     var buf: [128]u8 = undefined;
     const lookup = if (occurrence == 0) cmp.id else try std.mem.print(&buf, "{s}#{d}", .{ cmp.id, occurrence });
@@ -332,7 +332,7 @@ fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize, marker: M
     const inst = try self.allocator.create(Instance);
     errdefer self.allocator.destroy(inst);
     inst.* = .{ .cmp = cmp, .marker = marker, .arenas = .init(self.allocator) };
-    const gop = try self.instances.getOrPut(key);
+    const gop = try self.instances.getOrPut(self.allocator, key);
     gop.value_ptr.* = inst;
     return .{ .key_ptr = gop.key_ptr, .value_ptr = gop.value_ptr };
 }
@@ -416,7 +416,7 @@ fn renderMountedOnce(self: *Client, key: []const u8, inst: *Instance) !void {
         if (reactivity.state_created) inst.arenas.pinCurrent();
     }
 
-    const gop = try self.vtrees.getOrPut(key);
+    const gop = try self.vtrees.getOrPut(self.allocator, key);
     if (gop.found_existing) {
         defer self.scratch.reset();
         if (try gop.value_ptr.update(allocator, self.scratch.allocator(), component)) |patches| {
@@ -452,7 +452,7 @@ pub fn registerVElement(self: *Client, velement: *vtree_mod.VElement) void {
 
 /// Registers one vnode for id lookups (patches, event dispatch), not its children.
 pub fn registerVElementOnly(self: *Client, velement: *vtree_mod.VElement) void {
-    self.id_to_velement.put(velement.id, velement) catch {};
+    self.id_to_velement.put(self.allocator, velement.id, velement) catch {};
 }
 
 // Rehash once tombstones outnumber live entries, else probes grow unbounded.

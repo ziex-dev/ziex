@@ -160,7 +160,7 @@ const void_tags = std.StaticStringMap(void).initComptime(.{ .{"area"}, .{"base"}
 pub fn openedTag(before: []const u8) ?[]const u8 {
     if (before.len == 0) return null;
     const last = before[before.len - 1];
-    if (last == '/' or last == '=' or last == '-' or last == ' ' and std.mem.findScalar(u8, before, '=') == null) return null;
+    if (last == '/' or last == '=' or last == '-' or (last == ' ' and std.mem.findScalar(u8, before, '=') == null)) return null;
     // Back to the tag's `<`, past `{expressions}` and strings.
     var depth: usize = 0;
     var i = before.len;

@@ -1464,7 +1464,7 @@ fn setupScenes(all: []const Scene) void {
     for (0..list.length()) |i| {
         const n = list.item(@intCast(i)) orelse continue;
         const el = n.as(web.HtmlCanvasElement);
-        const id = el.getAttribute(zx.allocator, "data-feature") catch null orelse {
+        const id = (el.getAttribute(zx.allocator, "data-feature") catch null) orelse {
             n.deinit();
             continue;
         };

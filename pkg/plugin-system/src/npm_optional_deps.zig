@@ -1,8 +1,10 @@
 const std = @import("std");
+const Dep = @import("sync_deps.zig").Dep;
+const dependencyFromBuildZig = @import("package.zig").dependencyFromBuildZig;
 
 /// Read `package.json` from an npm package dependency (root or `package/` prefix).
 pub fn readNpmPackageJson(b: *std.Build, dep: *std.Build.Dependency) []const u8 {
-    const dir = dep.builder.root.root_dir.handle;
+    const dir = dep.package.root.root_dir.handle;
     const io = b.graph.io;
     const arena = b.graph.arena;
     return dir.readFileAlloc(io, "package.json", arena, .unlimited) catch |err| switch (err) {
@@ -13,12 +15,12 @@ pub fn readNpmPackageJson(b: *std.Build, dep: *std.Build.Dependency) []const u8 
     };
 }
 
-/// Parallel `zig fetch` for each npm `optionalDependencies` entry, then sequential
-/// `zig fetch --save=` so `build.zig.zon` updates do not race.
-pub fn addOptionalDependencyFetches(
+// Syncs the `optionalDependencies` of an npm package, with `pathsOf` each dependency.
+pub fn addSyncOptionalDeps(
     b: *std.Build,
     parent: *std.Build.Step,
     package_json: []const u8,
+    pathsOf: *const fn (dep_name: []const u8) []const []const u8,
 ) void {
     const parsed = std.json.parseFromSlice(std.json.Value, b.allocator, package_json, .{}) catch |err| {
         std.debug.panic("failed to parse package.json: {s}", .{@errorName(err)});
@@ -31,7 +33,7 @@ pub fn addOptionalDependencyFetches(
     };
     if (optional != .object) std.debug.panic("optionalDependencies must be an object", .{});
 
-    var items: std.ArrayList(UrlFetch) = .empty;
+    var deps: std.ArrayList(Dep) = .empty;
     var it = optional.object.iterator();
     while (it.next()) |entry| {
         const pkg_name = entry.key_ptr.*;
@@ -39,53 +41,30 @@ pub fn addOptionalDependencyFetches(
             .string => |s| s,
             else => std.debug.panic("optionalDependencies[{s}] must be a string version", .{pkg_name}),
         };
-        items.append(b.allocator, .{
-            .dep_name = depNameForNpmPackage(b, pkg_name),
+        const name = depNameForNpmPackage(b, pkg_name);
+        deps.append(b.allocator, .{
+            .name = name,
             .url = npmTarballUrl(b, pkg_name, version),
+            .version = version,
+            .paths = pathsOf(name),
         }) catch @panic("OOM");
     }
-    addUrlFetches(b, parent, items.items);
+    addSyncDeps(b, parent, deps.items);
 }
 
-pub const UrlFetch = struct { dep_name: []const u8, url: []const u8 };
-
-/// Parallel `zig fetch` for each url, then sequential `zig fetch --save=`
-/// so `build.zig.zon` updates do not race.
-pub fn addUrlFetches(b: *std.Build, parent: *std.Build.Step, items: []const UrlFetch) void {
-    var fetch_steps: std.ArrayList(*std.Build.Step) = .empty;
-    fetch_steps.ensureTotalCapacity(b.allocator, items.len) catch @panic("OOM");
-    for (items) |item| {
-        const fetch = b.addSystemCommand(&.{ b.graph.zig_exe, "fetch", item.url });
-        fetch.setName(b.fmt("fetch {s}", .{item.dep_name}));
-        fetch.setCwd(b.path(""));
-        fetch.has_side_effects = true;
-        fetch.expectExitCode(0);
-        _ = fetch.captureStdErr(.{});
-        fetch_steps.appendAssumeCapacity(&fetch.step);
-    }
-
-    var prev_save: ?*std.Build.Step = null;
-    for (items) |item| {
-        const save = b.addSystemCommand(&.{
-            b.graph.zig_exe,
-            "fetch",
-            b.fmt("--save={s}", .{item.dep_name}),
-            item.url,
-        });
-        save.setName(b.fmt("save {s}", .{item.dep_name}));
-        save.setCwd(b.path(""));
-        save.has_side_effects = true;
-        save.expectExitCode(0);
-        _ = save.captureStdErr(.{});
-
-        if (prev_save) |prev| {
-            save.step.dependOn(prev);
-        } else {
-            for (fetch_steps.items) |fetch_step| save.step.dependOn(fetch_step);
-        }
-        parent.dependOn(&save.step);
-        prev_save = &save.step;
-    }
+// Sets `deps` in the package's build.zig.zon, with their hashes.
+pub fn addSyncDeps(b: *std.Build, parent: *std.Build.Step, deps: []const Dep) void {
+    const self = dependencyFromBuildZig(b.createNamespace(), @import("../build.zig"), .{});
+    const run = b.addRunArtifact(b.addExecutable(.{
+        .name = "sync-deps",
+        .root_module = b.createModule(.{ .root_source_file = self.path("src/sync_deps.zig"), .target = b.graph.host }),
+    }));
+    run.addArg(b.graph.zig_exe);
+    run.addFileArg(b.path("build.zig.zon"));
+    _ = run.addOutputDirectoryArg2("sync", .{});
+    run.setStdIn(.{ .bytes = std.json.Stringify.valueAlloc(b.allocator, deps, .{}) catch @panic("OOM") });
+    run.has_side_effects = true;
+    parent.dependOn(&run.step);
 }
 
 fn depNameForNpmPackage(b: *std.Build, npm_name: []const u8) []const u8 {

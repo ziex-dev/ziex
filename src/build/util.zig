@@ -30,7 +30,7 @@ pub fn getVersion(b: *std.Build) std.SemanticVersion {
     b.graph.poisonCache();
 
     const argv: []const []const u8 = &.{
-        "git", "-C", b.fmt("{f}", .{b.root}), "--git-dir", ".git", "describe", "--match", "v*.*.*", "--tags",
+        "git", "-C", b.fmt("{f}", .{b.root()}), "--git-dir", ".git", "describe", "--match", "v*.*.*", "--tags",
     };
     const git_describe_untrimmed = switch (b.runFallible(argv, .{ .stderr_behavior = .ignore })) {
         .success => |stdout| stdout,

@@ -18,12 +18,12 @@ const Entry = struct {
 };
 
 pub fn render(arena: Allocator, sources: []const Source) ![]const u8 {
-    var by_path: std.StringArrayHashMapUnmanaged(*const Source) = .empty;
+    var by_path: std.array_hash_map.String(*const Source) = .empty;
     for (sources) |*source| try by_path.put(arena, source.path, source);
 
     // Prefixes found breadth first, so each is the shortest.
     const root = &sources[0];
-    var prefixes: std.StringArrayHashMapUnmanaged([]const u8) = .empty;
+    var prefixes: std.array_hash_map.String([]const u8) = .empty;
     try prefixes.put(arena, root.path, "");
     var i: usize = 0;
     while (i < prefixes.count()) : (i += 1) {

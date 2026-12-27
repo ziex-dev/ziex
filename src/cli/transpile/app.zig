@@ -180,7 +180,7 @@ fn writeRoutes(arena: Allocator, w: *Writer, routes: []const Route) !void {
         try w.writeAll("},\n");
     }
     try w.writeAll("};\n\npub const RoutePaths = enum {\n");
-    var seen: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var seen: std.array_hash_map.String(void) = .empty;
     for (routes) |route| {
         if (route.isFolder()) continue;
         if ((try seen.getOrPut(arena, route.path)).found_existing) continue;

@@ -56,7 +56,7 @@ pub const StorageClass = enum {
     fn upper(comptime name: []const u8) []const u8 {
         comptime {
             var out: [name.len]u8 = undefined;
-            _ = std.ascii.upperString(&out, name);
+            std.ascii.upperString(&out, name);
             const final = out;
             return &final;
         }

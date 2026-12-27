@@ -880,7 +880,7 @@ fn receiveOtlp(ds: *DevServer, req: *http.Server.Request, signal: enum { traces,
 
     const reader = try req.readerExpectContinue(try arena.alloc(u8, 4096));
     const body = reader.allocRemaining(arena, .limited(max_otlp_body)) catch |err| switch (err) {
-        error.StreamTooLong => return req.respond("", .{ .status = .payload_too_large, .keep_alive = false }),
+        error.StreamTooLong => return req.respond("", .{ .status = .content_too_large, .keep_alive = false }),
         else => |e| return e,
     };
     switch (signal) {
@@ -952,7 +952,7 @@ fn serveMcp(ds: *DevServer, req: *http.Server.Request) !void {
 
     const reader = try req.readerExpectContinue(try arena.alloc(u8, 4096));
     const body = reader.allocRemaining(arena, .limited(max_mcp_body)) catch |err| switch (err) {
-        error.StreamTooLong => return req.respond("", .{ .status = .payload_too_large, .keep_alive = false }),
+        error.StreamTooLong => return req.respond("", .{ .status = .content_too_large, .keep_alive = false }),
         else => |e| return e,
     };
     const reply = try Mcp.reply(arena, .{ .ptr = ds, .askFn = &askApp, .localFn = &askSelf }, body, headers);

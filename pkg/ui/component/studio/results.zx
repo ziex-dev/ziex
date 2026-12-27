@@ -43,8 +43,8 @@ pub fn Results(comptime Host: type) type {
             browsing: bool = false,
             total: ?usize = null,
 
-            edits: std.AutoArrayHashMapUnmanaged(Pos, Cell) = .empty,
-            deleted: std.AutoArrayHashMapUnmanaged(usize, void) = .empty,
+            edits: std.array_hash_map.Auto(Pos, Cell) = .empty,
+            deleted: std.array_hash_map.Auto(usize, void) = .empty,
             // Shown after the result's rows; null cells get the column's default.
             added: std.ArrayList([]?Cell) = .empty,
             selected: ?Pos = null,

@@ -128,7 +128,7 @@ fn replaceInTree(
     to: []const u8,
 ) !void {
     var walker = try dir.walk(allocator);
-    defer walker.deinit();
+    defer walker.deinit(io);
 
     while (try walker.next(io)) |entry| {
         if (entry.kind != .file) continue;
@@ -174,7 +174,7 @@ fn updateFingerprint(
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = zon_path, .data = out.written() });
 }
 
-const Fingerprint = packed struct(u64) {
+const Fingerprint = bitpack struct(u64) {
     id: u32,
     checksum: u32,
 

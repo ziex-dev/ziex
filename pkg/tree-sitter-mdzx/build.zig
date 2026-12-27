@@ -83,7 +83,8 @@ pub fn build(b: *std.Build) !void {
     });
     tests.root_module.addImport(library_name, module);
 
-    if (b.lazyDependency("tree_sitter", .{})) |dep| tests.root_module.addImport("tree_sitter", dep.module("tree_sitter"));
+    if (!b.package.isRoot()) return;
+    if (b.dependencyStep(&tests.step, "tree_sitter", .{})) |dep| tests.root_module.addImport("tree_sitter", dep.module("tree_sitter"));
 
     const run_tests = b.addRunArtifact(tests);
     const test_step = b.step("test", "Run unit tests");
@@ -91,7 +92,7 @@ pub fn build(b: *std.Build) !void {
 }
 
 inline fn fileExists(b: *std.Build, filename: []const u8) bool {
-    const dir = b.root.root_dir.handle;
+    const dir = b.root().root_dir.handle;
     dir.access(b.graph.io, filename, .{}) catch return false;
     return true;
 }

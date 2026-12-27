@@ -20,7 +20,7 @@ pub fn build(b: *std.Build) !void {
             .strip = strip,
             .imports = &.{},
         }),
-        .use_llvm = if (transport == .workerd) false else true,
+        .use_llvm = if (transport == .workerd and target.result.cpu.arch == .wasm32) false else true,
     });
 
     var zx = try ziex.init(b, app_exe, .{
@@ -33,7 +33,7 @@ pub fn build(b: *std.Build) !void {
     zx.addImport("bench_opts", bench_opts.createModule());
 
     if (transport == .httpz) {
-        const httpz = b.dependency("ziex", .{}).builder.dependency("server_httpz", .{ .target = target, .optimize = optimize }).module("server_httpz");
+        const httpz = b.dependency("ziex", .{}).package.install_tls.step.owner.dependency("server_httpz", .{ .target = target, .optimize = optimize }).module("server_httpz");
         httpz.addImport("zx", zx.zx_module);
         zx.platform(.server).?.addImport("server_httpz", httpz);
     }

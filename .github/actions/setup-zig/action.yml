@@ -13,7 +13,7 @@ runs:
     # setup-zig still points the global and local cache at .zig-cache; we cache that dir ourselves.
     - uses: mlugg/setup-zig@v2
       with:
-        version: 0.17.0
+        version: 0.18.0-dev.2031+82a9aa7f7
         use-cache: false
 
     # One entry per build-file state: an exact hit is never re-saved, so the cache can't grow run over run.
@@ -21,7 +21,7 @@ runs:
     - id: cfg
       shell: bash
       run: |
-        prefix="zig-0.17.0-${RUNNER_OS}-${RUNNER_ARCH}-${{ github.workflow }}-${{ github.job }}-${{ inputs.cache-key }}-"
+        prefix="zig-0.18.0-dev.2031+82a9aa7f7-${RUNNER_OS}-${RUNNER_ARCH}-${{ github.workflow }}-${{ github.job }}-${{ inputs.cache-key }}-"
         echo "prefix=${prefix}" >> "$GITHUB_OUTPUT"
         echo "key=${prefix}${{ hashFiles('**/build.zig', '**/build.zig.zon') }}" >> "$GITHUB_OUTPUT"
         # A tag's cache is only visible to that tag, so it would never be reused

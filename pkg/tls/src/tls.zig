@@ -77,7 +77,9 @@ pub const SslMode = enum {
         });
         var buf: [16]u8 = undefined;
         if (value.len > buf.len) return null;
-        return map.get(std.ascii.lowerString(&buf, value));
+        const lower = buf[0..value.len];
+        std.ascii.lowerString(lower, value);
+        return map.get(lower);
     }
 
     pub fn requiresTls(self: SslMode) bool {

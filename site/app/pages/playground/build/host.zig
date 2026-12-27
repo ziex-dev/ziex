@@ -174,7 +174,7 @@ fn zigArgs(argv: []const []const u8) ![]const []const u8 {
     if (argv.len < 2 or !std.mem.eql(u8, argv[1], "build-exe")) return argv;
     var args: std.ArrayList([]const u8) = .empty;
     try args.appendSlice(run.arena, &.{ "zig", "build-exe", "libcompiler_rt.a", "-fno-compiler-rt" });
-    if (std.mem.eql(u8, valueOf(argv, "--name") orelse "", "configurer")) try args.appendSlice(run.arena, &.{ "-O", "ReleaseSmall" });
+    if (std.mem.eql(u8, valueOf(argv, "--name") orelse "", "configurer")) try args.appendSlice(run.arena, &.{ "-O", "small" });
     for (argv[1 .. argv.len - 1], argv[2..]) |flag, arg| {
         if (std.mem.eql(u8, flag, "-mcpu")) {
             // zig.wasm makes invalid wasm with SIMD, which `ziex.init` turns on for the client.

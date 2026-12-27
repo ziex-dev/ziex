@@ -35,7 +35,7 @@ pub fn addBuilds(b: *std.Build, builds: []const Build) []const Output {
 }
 
 fn innerInitSingle(b: *std.Build, build_item: Build) !Output {
-    const dep = b.dependencyFromBuildZig(@This(), .{});
+    const dep = plugin_system.dependencyFromBuildZig(b, @This(), .{});
     const plugin_exe = dep.artifact("typescript");
 
     var arena = std.heap.ArenaAllocator.init(b.allocator);
@@ -61,7 +61,7 @@ fn innerInitSingle(b: *std.Build, build_item: Build) !Output {
     _ = run.addDepFileOutputArg2("dts.d", .{});
 
     // Prefer an explicit path; otherwise the host @typescript/typescript-* binary from lazy deps.
-    if (tsc_path orelse resolveHostTsc(dep)) |bin| {
+    if (tsc_path orelse resolveHostTsc(dep, &run.step)) |bin| {
         run.addArg("--tsc-path");
         run.addFileArg(bin);
     }
@@ -81,11 +81,11 @@ fn innerInitSingle(b: *std.Build, build_item: Build) !Output {
     return .{ .dir = outdir, .run = run };
 }
 
-fn resolveHostTsc(plugin_dep: *std.Build.Dependency) ?std.Build.LazyPath {
-    const host_dep = plugin_dep.builder.dependencyLazy(host_tsc.depName(), .{}) catch return null;
+fn resolveHostTsc(plugin_dep: *std.Build.Dependency, step: *std.Build.Step) ?std.Build.LazyPath {
+    const host_dep = plugin_system.toolDependency(plugin_dep, host_tsc.depName(), step) orelse return null;
     // zig fetch strips the npm tarball's top-level `package/` directory.
     // Native packages ship the binary at lib/tsc (lib/tsc.exe on Windows).
-    return host_dep.path(plugin_dep.builder.fmt("lib/{s}", .{host_tsc.exeName()}));
+    return host_dep.path(plugin_system.builderOf(plugin_dep).fmt("lib/{s}", .{host_tsc.exeName()}));
 }
 
 fn deriveName(b: *std.Build, self: Build, step: *std.Build.Step) []const u8 {
@@ -105,7 +105,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const sync_deps = b.option(bool, "sync-deps", "Sync optionalDependencies via zig fetch") orelse false;
+    const sync_deps = b.option(bool, "sync-deps", "Sync optionalDependencies and their hashes") orelse false;
 
     const plugin_system_dep = b.dependency("plugin_system", .{ .target = target, .optimize = optimize });
     const plugin_system_mod = plugin_system_dep.module("plugin_system");
@@ -134,6 +134,6 @@ pub fn build(b: *std.Build) void {
     if (sync_deps) {
         const default_step = b.getInstallStep();
         const typescript_dep = b.dependency("typescript", .{});
-        plugin_system.addOptionalDependencyFetches(b, default_step, plugin_system.readNpmPackageJson(b, typescript_dep));
+        plugin_system.addSyncOptionalDeps(b, default_step, plugin_system.readNpmPackageJson(b, typescript_dep), host_tsc.paths);
     }
 }

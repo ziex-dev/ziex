@@ -66,7 +66,7 @@ pub fn build(b: *std.Build) !void {
         worker.addImport("editor_core", dep.module("editor_core"));
     }
     for ([_][]const u8{ "editor.css", "studio.css" }) |name| {
-        b.default_step.dependOn(&b.addInstallFile(ui_dep.namedLazyPath(name), b.fmt("static/assets/ui/{s}", .{name})).step);
+        b.package.default_step.dependOn(&b.addInstallFile(ui_dep.namedLazyPath(name), b.fmt("static/assets/ui/{s}", .{name})).step);
     }
 
     const is_release = optimize != .debug;
@@ -78,7 +78,7 @@ pub fn build(b: *std.Build) !void {
         .install_subdir = "static/assets/branding",
         .include_extensions = &.{"png"},
     });
-    b.default_step.dependOn(&install_branding.step);
+    b.package.default_step.dependOn(&install_branding.step);
 
     // Panel pages, exported once and shared by every browser
     const pages_export = b.addRunArtifact(ziex_b.cli.exe orelse @panic("ziex: cli.build requires a from-source zx artifact"));

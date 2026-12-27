@@ -21,7 +21,7 @@ server: ?types.ServerInfo = null,
 // What the server said of itself.
 about: std.heap.ArenaAllocator,
 documents: std.ArrayList(*Document) = .empty,
-pending: std.AutoArrayHashMapUnmanaged(i64, Pending) = .empty,
+pending: std.array_hash_map.Auto(i64, Pending) = .empty,
 // Methods registered while running, by registration id.
 registered: std.array_hash_map.String([]const u8) = .empty,
 next_id: i64 = 1,
@@ -505,8 +505,8 @@ fn answer(self: *Client, arena: Allocator, method: []const u8, params: Value) !V
     const refresh: Refresh = switch (std.meta.stringToEnum(Asked, method) orelse return error.MethodNotFound) {
         .@"workspace/configuration" => {
             const p = try parse(types.workspace.configuration.Params, arena, params);
-            var out: std.json.Array = .init(arena);
-            for (p.items) |item| try out.append(if (h.configuration) |f| f(ctx, arena, item) else .null);
+            var out: std.json.Array = .empty;
+            for (p.items) |item| try out.append(arena, if (h.configuration) |f| f(ctx, arena, item) else .null);
             return .{ .array = out };
         },
         .@"workspace/applyEdit" => {

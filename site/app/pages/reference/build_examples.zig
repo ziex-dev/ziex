@@ -76,7 +76,7 @@ fn tailwind(b: *std.Build) void {
         .config = .{ .input = b.path("app/styles/tailwind.css") },
     });
     const install = b.addInstallFile(css.file, "static/assets/tailwind.css");
-    b.default_step.dependOn(&install.step);
+    b.package.default_step.dependOn(&install.step);
 }
 
 // --- end ---

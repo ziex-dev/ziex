@@ -52,7 +52,7 @@ const Code = struct {
 
 fn putInt(out: *std.ArrayList(u8), a: Allocator, value: usize) !void {
     var v = value;
-    while (v >= 0x80) : (v >>= 7) try out.append(a, @intCast(v & 0x7f | 0x80));
+    while (v >= 0x80) : (v >>= 7) try out.append(a, @intCast((v & 0x7f) | 0x80));
     try out.append(a, @intCast(v));
 }
 
@@ -198,7 +198,7 @@ fn helper(a: Allocator, global: u32) ![]const u8 {
     var g: std.ArrayList(u8) = .empty;
     try putInt(&g, a, global);
     var step: std.ArrayList(u8) = .empty;
-    try step.appendSlice(a, &.{ 0x41, step_pages & 0x7f | 0x80, step_pages >> 7 });
+    try step.appendSlice(a, &.{ 0x41, (step_pages & 0x7f) | 0x80, step_pages >> 7 });
     comptime std.debug.assert(step_pages >> 7 < 0x40);
     return std.mem.concat(a, u8, &.{
         // Two locals: the memory's size, and the new end.

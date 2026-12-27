@@ -358,7 +358,7 @@ fn take(self: *Completion) !void {
             c.to += grown;
         };
         const fits = for (also) |c| {
-            if (c.from < to and c.to > from or c.to > m.text.len()) break false;
+            if ((c.from < to and c.to > from) or c.to > m.text.len()) break false;
         } else true;
         if (fits) {
             try m.edit(also, .{});

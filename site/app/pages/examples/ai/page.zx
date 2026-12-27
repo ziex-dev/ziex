@@ -110,7 +110,7 @@ fn aiKv() zx.Kv {
 
 fn loadClientKey() void {
     if (zx.platform.role != .client) return;
-    const key = aiKv().as(zx.allocator, key_store, []const u8) catch null orelse return;
+    const key = (aiKv().as(zx.allocator, key_store, []const u8) catch null) orelse return;
     if (key.len == 0) return;
     client_api_key = key;
     // Nudge a re-render so the input reflects the saved key.
@@ -119,7 +119,7 @@ fn loadClientKey() void {
 
 fn loadHistory() void {
     const msgs = messages_state orelse return;
-    const saved = aiKv().as(zx.allocator, history_key, []chat.Message) catch null orelse return;
+    const saved = (aiKv().as(zx.allocator, history_key, []chat.Message) catch null) orelse return;
     msgs.set(saved);
 }
 

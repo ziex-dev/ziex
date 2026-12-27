@@ -32,7 +32,7 @@ const Parser = struct {
     out: std.ArrayList(u8) = .empty,
     stops: std.ArrayList(Stop) = .empty,
     // Default texts, for later stops with the same number and none of their own.
-    defaults: std.AutoArrayHashMapUnmanaged(u32, []const u8) = .empty,
+    defaults: std.array_hash_map.Auto(u32, []const u8) = .empty,
 
     fn until(self: *Parser, end: ?u8, depth: u32) std.mem.Allocator.Error!void {
         while (self.at < self.src.len) {

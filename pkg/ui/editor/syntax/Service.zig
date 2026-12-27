@@ -10,7 +10,7 @@ const Response = core.highlight.Response;
 
 gpa: std.mem.Allocator,
 grammars: Document.Grammars,
-documents: std.AutoArrayHashMapUnmanaged(u32, *Document) = .empty,
+documents: std.array_hash_map.Auto(u32, *Document) = .empty,
 
 pub fn init(gpa: std.mem.Allocator) Service {
     return .{ .gpa = gpa, .grammars = .init(gpa) };

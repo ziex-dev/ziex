@@ -2,12 +2,14 @@
     .name = .ziex_vscode,
     .fingerprint = 0xd37cd8f632581aa9,
     .version = "0.1.0",
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         .esbuild = .{ .path = "../../pkg/plugin-esbuild" },
         .branding = .{
             .url = "git+https://github.com/ziex-dev/branding.git#a940a9f36bc82208c7bab5688091e556539b2a1b",
-            .hash = "N-V-__8AAHgDPgBdmw5mK5DMc9rGo73-GZAQwXCUWxbTDb24",
+            .hash = "branding-0.0.0-__8AABe9AQB2HnEpdKdG67WIcFaUXLdqlnP-M_exHVKI",
+            .version = "0.0.0",
+            .paths = .{ "compressed/ziex-logo-black-liquid-glass-128x128.png", "ziex-logo-colored.svg" },
         },
     },
     .paths = .{""},

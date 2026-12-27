@@ -148,7 +148,7 @@ fn formatDir(
     defer dir.close(io);
 
     var walker = try dir.walk(allocator);
-    defer walker.deinit();
+    defer walker.deinit(io);
 
     while (try walker.next(io)) |entry| {
         if (entry.kind != .file) continue;

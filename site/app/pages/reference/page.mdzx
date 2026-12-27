@@ -1102,6 +1102,7 @@ Passed to `ziex.init` in `build.zig`:
 | `.app.path` | App directory | `app` |
 | `.app.base_path` | Prefix for all URLs | None |
 | `.app.features` | [Services](#services), plus `fs` and `telemetry` | `telemetry` only |
+| `.app.features.sqlite.system` | Link the system's SQLite (3.38 or newer) instead of building the bundled one. `-fsys=sqlite3` and `-fno-sys=sqlite3` override it | `false` |
 | `.app.static.compress` | Compress static files at build time | Off |
 | `.app.static.embed` | Put static files inside the binary | `false` |
 | `.app.server.transport` | `.auto`, `.std`, `.bindings` (edge, `wasm32-freestanding`) or `.stdio` (any WASI runtime, `wasm32-wasi`) | `.auto` |

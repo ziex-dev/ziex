@@ -3,6 +3,7 @@ pub const wasm_libc = @import("wasm_libc");
 const initlib = @import("src/build/init.zig");
 const build_zon = @import("build.zig.zon");
 const util = @import("src/build/util.zig");
+const package = @import("src/build/package.zig");
 
 /// Options for initializing
 pub const InitOptions = initlib.Options;
@@ -17,8 +18,9 @@ pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const enable_lsp = b.option(bool, "lsp", "Enable zx lsp (backed by ZLS)") orelse true;
+    const enable_lsp = b.option(bool, "lsp", "Enable zx lsp (backed by ZLS)") orelse false;
     const enable_sqlite = b.option(bool, "feature-sqlite", "Enabled sqlite support") orelse false;
+    const sqlite_system = b.option(bool, "sqlite-system", "Link the system's SQLite unless -fno-sys=sqlite3 is given");
     const enable_postgres = b.option(bool, "feature-postgres", "Enabled postgres support") orelse false;
     const enable_mysql = b.option(bool, "feature-mysql", "Enabled mysql support") orelse false;
     const log_level = b.option(std.log.Level, "cli-log-level", "Log level for the CLI") orelse .info;
@@ -44,7 +46,7 @@ pub fn build(b: *std.Build) !void {
     // Imports (zx)
     {
         if (enable_sqlite) {
-            const db_sqlite_dep = b.dependency("db_sqlite", .{ .target = target, .optimize = optimize });
+            const db_sqlite_dep = b.dependency("db_sqlite", .{ .target = target, .optimize = optimize, .system = sqlite_system });
             mod.addImport("db_sqlite", db_sqlite_dep.module("sqlite"));
         }
         if (!is_client) {
@@ -96,7 +98,7 @@ pub fn build(b: *std.Build) !void {
     b.installArtifact(exe);
 
     // --- Steps: Run --- //
-    if (b.isRoot()) {
+    if (b.package.isRoot()) {
         const run_step = b.step("run", "Run the app");
         const run_cmd = b.addRunArtifact(exe);
         run_step.dependOn(&run_cmd.step);
@@ -105,7 +107,7 @@ pub fn build(b: *std.Build) !void {
     }
 
     // --- Steps: Test --- //
-    if (b.isRoot()) {
+    if (b.package.isRoot()) {
         const mode_test = b.createModule(.{ .root_source_file = b.path("src/root.zig") });
         mode_test.addImport("db_sqlite", b.dependency("db_sqlite", .{}).module("sqlite"));
         mode_test.addImport("db_postgres", b.dependency("db_postgres", .{}).module("postgres"));
@@ -123,11 +125,6 @@ pub fn build(b: *std.Build) !void {
             .telemetry_http = true,
         });
 
-        const server_httpz = b.dependency("server_httpz", .{ .target = target, .optimize = optimize }).module("server_httpz");
-        server_httpz.addImport("zx", mode_test);
-        const server_dusty = b.dependency("server_dusty", .{ .target = target, .optimize = optimize }).module("server_dusty");
-        server_dusty.addImport("zx", mode_test);
-
         const testing_mod = b.createModule(.{
             .root_source_file = b.path("test/main.zig"),
             .target = target,
@@ -136,8 +133,6 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "zx", .module = mode_test },
                 .{ .name = "app", .module = test_app_mod },
                 .{ .name = "lang", .module = lang_mod },
-                .{ .name = "server_httpz", .module = server_httpz },
-                .{ .name = "server_dusty", .module = server_dusty },
                 .{ .name = "builder", .module = b.createModule(.{
                     .root_source_file = b.path("src/cli/dev/Builder.zig"),
                 }) },
@@ -358,7 +353,7 @@ pub fn build(b: *std.Build) !void {
     }
 
     // --- Steps: e2e (Runs Playwright on test/e2e/app) --- //
-    if (b.isRoot()) {
+    if (b.package.isRoot()) {
         const e2e_step = b.step("e2e", "Run the end-to-end tests");
         const e2e_cmd = b.addSystemCommand(&.{ "npx", "playwright", "test", "--config", "e2e/playwright.config.ts" });
         e2e_cmd.setCwd(b.path("test"));
@@ -367,7 +362,7 @@ pub fn build(b: *std.Build) !void {
     }
 
     // --- Steps: Dev (Runs dev step for site/) --- //
-    if (b.isRoot()) {
+    if (b.package.isRoot()) {
         const dev_step = b.step("dev", "Run the site in development mode");
         const dev_cmd = b.addSystemCommand(&.{ b.graph.zig_exe, "build", "dev" });
         dev_cmd.setCwd(b.path("site"));
@@ -376,7 +371,7 @@ pub fn build(b: *std.Build) !void {
     }
 
     // --- Steps: Site (Runs build step for site/) --- //
-    if (b.isRoot()) {
+    if (b.package.isRoot()) {
         const site_step = b.step("site", "Build the site");
         const site_cmd = b.addSystemCommand(&.{ b.graph.zig_exe, "build" });
         site_cmd.setCwd(b.path("site"));
@@ -385,8 +380,8 @@ pub fn build(b: *std.Build) !void {
     }
 
     // --- Steps: Gen (Runs steps of tools/codegen) --- //
-    if (b.isRoot()) {
-        const gen_step = b.step("gen", "Run generators/dev tasks: zig build gen -- <css|events|web|html|tags|mcp|all|transpile-only|syncbench>...");
+    if (b.package.isRoot()) {
+        const gen_step = b.step("gen", "Run generators/dev tasks: zig build gen -- <css|events|web|html|tags|mcp|sqlite|all|transpile-only|syncbench>...");
         const gen_cmd = b.addSystemCommand(&.{ b.graph.zig_exe, "build" });
         gen_cmd.setCwd(b.path("tools/codegen"));
         gen_cmd.addPassthruArgs();
@@ -407,7 +402,7 @@ pub fn build(b: *std.Build) !void {
 /// target so it can execute during the build; it never enters the runtime
 /// module graph.
 pub fn addTranslateZx(b: *std.Build, opts: TranslatedZx.Options) *TranslatedZx {
-    const zx_host_dep = b.dependencyFromBuildZig(@This(), .{ .lsp = false });
+    const zx_host_dep = package.dependencyFromBuildZig(b.createNamespace(), @This(), .{ .lsp = false });
     return TranslatedZx.create(b, zx_host_dep.artifact("zx"), opts);
 }
 

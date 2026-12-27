@@ -23,7 +23,7 @@ pub fn load(arena: Allocator, io: std.Io, transpile_dir: []const u8, cwd: []cons
     var copies: std.ArrayList([]const u8) = .empty;
     var app_dir: ?[]const u8 = null;
     var walker = try dir.walk(arena);
-    defer walker.deinit();
+    defer walker.deinit(io);
     while (try walker.next(io)) |entry| {
         if (entry.kind != .file or !std.mem.endsWith(u8, entry.path, ".zig")) continue;
         const rel = try arena.dupe(u8, entry.path);

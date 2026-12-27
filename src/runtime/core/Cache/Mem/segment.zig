@@ -32,11 +32,11 @@ pub fn Segment(comptime T: type) type {
         mutex: Io.RwLock,
 
         // key => entry
-        lookup: std.StringHashMap(*Entry),
+        lookup: std.hash_map.String(*Entry),
 
         const Self = @This();
 
-        pub fn init(io: Io, allocator: Allocator, config: anytype) Self {
+        pub fn init(io: Io, config: anytype) Self {
             return .{
                 .io = io,
                 .size = 0,
@@ -45,11 +45,11 @@ pub fn Segment(comptime T: type) type {
                 .target_size = config.target_size,
                 .gets_per_promote = config.gets_per_promote,
                 .list = List.init(),
-                .lookup = std.StringHashMap(*Entry).init(allocator),
+                .lookup = .empty,
             };
         }
 
-        pub fn deinit(self: *Self) void {
+        pub fn deinit(self: *Self, allocator: Allocator) void {
             const io = self.io;
             var list = &self.list;
             var it = self.lookup.iterator();
@@ -58,7 +58,7 @@ pub fn Segment(comptime T: type) type {
                 list.remove(io, entry._node);
                 entry.release();
             }
-            self.lookup.deinit();
+            self.lookup.deinit(allocator);
         }
 
         pub fn contains(self: *Self, key: []const u8) bool {
@@ -169,7 +169,7 @@ pub fn Segment(comptime T: type) type {
                     defer self.mutex.unlock(io);
 
                     var size = self.size;
-                    const gop = try lookup.getOrPut(owned_key);
+                    const gop = try lookup.getOrPut(allocator, owned_key);
 
                     if (gop.found_existing) {
                         existing_entry = gop.value_ptr.*;

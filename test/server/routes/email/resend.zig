@@ -28,7 +28,7 @@ pub fn POST(route: zx.Route) !void {
         return route.response.json(.{ .name = "rate_limit_exceeded" }, .{});
     }
     if (std.mem.eql(u8, body.subject, "reject")) {
-        route.response.setStatus(.unprocessable_entity);
+        route.response.setStatus(.unprocessable_content);
         return route.response.json(.{ .name = "validation_error" }, .{});
     }
 

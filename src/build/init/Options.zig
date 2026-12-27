@@ -128,6 +128,12 @@ pub const AppOptions = struct {
 
             server: ?SqliteServerOptions = null,
             client: ?SqliteClientOptions = null,
+            /// Link the system's SQLite (3.38 or newer) into the native app instead of building
+            /// the bundled one. The machine the app runs on needs it too. Wasm always uses the
+            /// bundled one.
+            ///
+            /// `zig build -fsys=sqlite3` and `-fno-sys=sqlite3` override this.
+            system: bool = false,
         };
 
         /// Enable Postgres database client, available through `zx.Db.Postgres`.

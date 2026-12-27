@@ -2,7 +2,7 @@
 const std = @import("std");
 const Command = @import("commands.zig").Command;
 
-pub const Mods = packed struct(u4) {
+pub const Mods = bitpack struct(u4) {
     ctrl: bool = false,
     shift: bool = false,
     alt: bool = false,
@@ -259,14 +259,19 @@ pub fn find(bindings: []const Binding, pending: ?Stroke, s: Stroke) Result {
     return .none;
 }
 
+fn lower(buf: []u8, s: []const u8) []const u8 {
+    std.ascii.lowerString(buf[0..s.len], s);
+    return buf[0..s.len];
+}
+
 // The name of a pressed key for `Stroke`, from the event's `key` and `code`.
 pub fn keyName(buf: *[32]u8, key: []const u8, code: []const u8) []const u8 {
-    if (key.len == 1 and (std.ascii.isAlphanumeric(key[0]) or key[0] == ' ')) return std.ascii.lowerString(buf, key);
+    if (key.len == 1 and (std.ascii.isAlphanumeric(key[0]) or key[0] == ' ')) return lower(buf, key);
     if (key.len > 1 and std.ascii.isAlphabetic(key[0]) and !std.mem.eql(u8, key, "Dead") and !std.mem.eql(u8, key, "Process")) {
-        return std.ascii.lowerString(buf, key[0..@min(key.len, buf.len)]);
+        return lower(buf, key[0..@min(key.len, buf.len)]);
     }
     // Punctuation moves with shift, and Alt on a Mac types symbols, so go by where the key is.
-    if (code.len == 4 and std.mem.startsWith(u8, code, "Key")) return std.ascii.lowerString(buf, code[3..]);
+    if (code.len == 4 and std.mem.startsWith(u8, code, "Key")) return lower(buf, code[3..]);
     if (code.len == 6 and std.mem.startsWith(u8, code, "Digit")) return code[5..];
     const map = std.StaticStringMap([]const u8).initComptime(.{
         .{ "BracketLeft", "[" }, .{ "BracketRight", "]" }, .{ "Backslash", "\\" }, .{ "Slash", "/" },
