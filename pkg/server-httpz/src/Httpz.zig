@@ -133,7 +133,7 @@ const Handler = struct {
         }
 
         var exchange: Exchange = .{ .io = self.io, .allocator = self.allocator, .pinger = &self.pinger, .req = req, .res = res };
-        _ = try Pipeline.serve(.{
+        const result = try Pipeline.serve(.{
             .arena = req.arena,
             .allocator = self.allocator,
             .io = self.io,
@@ -148,6 +148,11 @@ const Handler = struct {
             .body = req.body() orelse "",
             .server = token,
         }, exchange.transport());
+        // Cut short: without the last chunk, the client knows it.
+        if (!result.keep_http and res.chunked) {
+            res.written = true;
+            res.conn.handover = .close;
+        }
     }
 };
 
@@ -160,8 +165,23 @@ const Exchange = struct {
     res: *httpz.Response,
 
     fn transport(self: *Exchange) Pipeline.Transport {
-        return .{ .ptr = self, .write = &write, .head = &head, .ssr = &ssr, .file = &file, .upgrade = &upgrade };
+        return .{ .ptr = self, .write = &write, .head = &head, .ssr = &ssr, .file = &file, .live = &live, .upgrade = &upgrade };
     }
+
+    fn live(ptr: *anyopaque) Pipeline.Live.Backend {
+        return .{ .ptr = ptr, .start = &liveStart, .send = &liveSend, .end = &liveEnd };
+    }
+
+    fn liveStart(ptr: *anyopaque, conn: *Pipeline.Conn) anyerror!void {
+        apply(of(ptr).res, conn);
+    }
+
+    fn liveSend(ptr: *anyopaque, bytes: []const u8) anyerror!void {
+        try of(ptr).res.chunk(bytes);
+    }
+
+    // httpz sends the last chunk after `handle`.
+    fn liveEnd(_: *anyopaque) anyerror!void {}
 
     fn of(ptr: *anyopaque) *Exchange {
         return @ptrCast(@alignCast(ptr));

@@ -289,6 +289,11 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
         return memory;
     };
 
+    // Before anything is awaited, so they load beside the client wasm.
+    const workers = createWorkerHandlers(getMemory, allocRef, options.workerScript);
+    disposeActive = workers.dispose;
+    workers.startPreloaded();
+
     const handlers: Handlers = typeof __FEAT_KV__ === "undefined" || __FEAT_KV__
         ? createKvHandlers(options.kv ?? createBrowserKVBindings(), getMemory, allocRef, { writes: "background" })
         : {};
@@ -298,7 +303,6 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
     const glueLoaded = glue === undefined ? loadGlue(url) : Promise.resolve(glue);
     const module = await compileResponse(await fetch(url));
 
-    const workers = createWorkerHandlers(getMemory, allocRef, options.workerScript);
     Object.assign(handlers, workers.handlers);
 
     // Only for wasm built with the `fs` feature (it exports `__zx_fs`).
@@ -339,7 +343,10 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
     // Called by the router whenever it swapped content: unmounts islands that left,
     // mounts the ones that arrived.
     const sync = wrapPromisingExport(instance.exports.__zx_sync as (() => void) | undefined);
-    const onSwap = () => invokeWasmExport(sync);
+    const onSwap = () => {
+        workers.startPreloaded();
+        invokeWasmExport(sync);
+    };
     document.addEventListener("zx:swap", onSwap);
 
     disposeActive = () => {

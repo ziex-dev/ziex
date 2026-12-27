@@ -11,6 +11,9 @@ pub const menu = [_]MenuItem{
     .{ .href = "/", .label = "Components", .active_match = "/" },
     .{ .href = "routes", .label = "Routes", .active_match = "routes" },
     .{ .href = "network", .label = "Network", .active_match = "network" },
+    .{ .href = "storage", .label = "Storage", .active_match = "storage" },
+    .{ .href = "services", .label = "Services", .active_match = "services" },
+    .{ .href = "bundle", .label = "Bundle", .active_match = "bundle" },
     .{ .href = "app", .label = "App", .active_match = "app" },
     .{ .href = "settings", .label = "Settings", .active_match = "settings" },
 };

@@ -1,0 +1,115 @@
+const std = @import("std");
+const zx = @import("zx");
+const store = @import("store.zig");
+const connection = @import("../connection.zig");
+const ConnectionFallback = @import("../connection_fallback.zx");
+
+const Bundle = store.Bundle;
+const gpa = zx.allocator;
+
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="services-page">
+            <BundlePanel @client />
+        </div>
+    );
+}
+
+pub fn BundlePanel(allocator: zx.Allocator) ?zx.Component {
+    if (comptime zx.platform.isServer()) return null;
+    store.ensureFetched();
+    if (connection.isUnavailable()) return ConnectionFallback.Fallback(allocator);
+    if (store.unsupported) return (
+        <div @{allocator} class="network-empty">Bundle sizes come from <code>zx dev</code>. Start the app with it, or update Ziex.</div>
+    );
+    const report = store.report() orelse return (<div @{allocator} class="network-empty">Loading…</div>);
+    if (report.files.len == 0) return (
+        <div @{allocator} class="network-empty">Nothing measured yet. This app may have no <code>@client</code> components, or its first build is still running.</div>
+    );
+
+    return (
+        <div @{allocator} class="services services-scroll">
+            <div class="services-toolbar">
+                {for (std.enums.values(store.Show)) |s| (
+                    <button key={@tagName(s)} class={if (s == store.show) "network-button services-on" else "network-button"} value={@tagName(s)} onclick={handleShow}>{showLabel(s)}</button>
+                )}
+            </div>
+            <p class="services-hint">Development build: release builds are much smaller, so compare these sizes with each other. Each row counts the code in that file; what it calls elsewhere is counted there.</p>
+            {for (report.files) |f| (<FileSizes key={f.path} file={f} />)}
+        </div>
+    );
+}
+
+const FileProps = struct { file: Bundle.File };
+
+fn FileSizes(allocator: zx.Allocator, props: FileProps) zx.Component {
+    const f = props.file;
+    var largest: u64 = 1;
+    var modules: std.ArrayList(Bundle.Module) = .empty;
+    for (f.modules) |m| if (store.listed(m)) {
+        largest = @max(largest, m.size);
+        modules.append(allocator, m) catch break;
+    };
+    return (
+        <section @{allocator} class="bundle-file">
+            <h3 class="bundle-title">
+                <code>{f.path}</code>
+                <span>{store.bytes(allocator, f.code)} code · {store.bytes(allocator, f.data)} data</span>
+                <span class={store.changeClass(f.code, f.previous)}>{store.change(allocator, f.code, f.previous)}</span>
+            </h3>
+            {if (modules.items.len == 0) (<p class="services-hint">Nothing of this kind.</p>) else ""}
+            {for (modules.items) |m| (<ModuleSizes key={m.name} module={m} largest={largest} />)}
+        </section>
+    );
+}
+
+const ModuleProps = struct { module: Bundle.Module, largest: u64 };
+
+fn ModuleSizes(allocator: zx.Allocator, props: ModuleProps) zx.Component {
+    const m = props.module;
+    const open = std.mem.eql(u8, store.open, m.name);
+    const width = @as(f64, @floatFromInt(m.size)) * 100 / @as(f64, @floatFromInt(props.largest));
+    return (
+        <div @{allocator} class="bundle-module">
+            <button class="bundle-row" value={m.name} aria-expanded={if (open) "true" else "false"} onclick={handleOpen}>
+                <span class="bundle-name">{m.name}</span>
+                <span class="bundle-bar"><span style={allocator.print("width: {d:.1}%", .{width}) catch ""}></span></span>
+                <span class="bundle-size">{store.bytes(allocator, m.size)}</span>
+                <span class={store.changeClass(m.size, m.previous)}>{store.change(allocator, m.size, m.previous)}</span>
+            </button>
+            {if (open) (
+                <div class="bundle-items">
+                    {for (m.items) |i| (
+                        <div key={i.name} class="bundle-item">
+                            <span class="bundle-name">{i.name}</span>
+                            <span class="bundle-size">{store.bytes(allocator, i.size)}</span>
+                            <span class={store.changeClass(i.size, i.previous)}>{store.change(allocator, i.size, i.previous)}</span>
+                        </div>
+                    )}
+                </div>
+            ) else ""}
+        </div>
+    );
+}
+
+fn showLabel(s: store.Show) []const u8 {
+    return switch (s) {
+        .app => "App and packages",
+        .ziex => "Ziex",
+        .std => "Zig",
+        .all => "All",
+    };
+}
+
+pub fn handleShow(ctx: zx.client.Event) void {
+    const value = ctx.value() orelse return;
+    defer gpa.free(value);
+    store.show = std.meta.stringToEnum(store.Show, value) orelse return;
+    zx.client.rerender();
+}
+
+pub fn handleOpen(ctx: zx.client.Event) void {
+    const value = ctx.value() orelse return;
+    defer gpa.free(value);
+    store.toggle(value);
+}

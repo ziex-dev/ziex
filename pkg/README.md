@@ -10,6 +10,7 @@ Subpackages that are published separately or consumed by the root Ziex project.
 | `server-httpz` | Zig | httpz as the server backend, instead of the default std one |
 | `server-dusty` | Zig | dusty as the server backend, optionally on the zio event loop |
 | `wasm-libc` | Zig | libc and libc++ for C and C++ code in freestanding wasm, from Zig's own libc |
+| `ui` | Zig | What the site and the devtool share: icons, the SQL studio, the storage explorer, the [code editor](./ui/editor) and its [LSP client](./ui/lsp-client) |
 | `create-ziex` | NPM/JavaScript | `npm init ziex` or `bun create ziex` |
 | `playground` | Zig | Interactive Zig development environment |
 | `plugin-bun` | NPM/JavaScript | Bun plugin for the Zig build system |

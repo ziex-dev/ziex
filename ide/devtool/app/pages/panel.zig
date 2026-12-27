@@ -10,6 +10,9 @@ const components = @import("components_data.zig");
 const routes = @import("routes/store.zig");
 const stats = @import("app/stats.zig");
 const network = @import("network/store.zig");
+const storage_store = @import("storage/store.zig");
+const services = @import("services/store.zig");
+const bundle = @import("bundle/store.zig");
 
 const js = zx.client.js;
 const web = zx.client.web;
@@ -252,6 +255,76 @@ fn onKeydown(args: []const js.Value) void {
     if (key) |k| if (std.mem.eql(u8, k, "Escape")) stopPicking();
 }
 
+// --- Browser storage ---
+
+// Whether there is an inspected page to eval in.
+pub fn inspecting() bool {
+    return inspected_tab != null;
+}
+
+const StorageCall = struct { id: u32, polls_left: u32 = 200 };
+
+var storage_calls: std.ArrayList(StorageCall) = .empty;
+var storage_timer: ?struct { id: i32, callback: js.Callback } = null;
+var storage_poll_in_flight = false;
+
+// Runs a storage request in the inspected page; the answer goes to the explorer's
+// `client.receive`. Evals can't return promises, so finished ones are polled for.
+pub fn storage(id: u32, json: []const u8) bool {
+    if (inspected_tab == null) return false;
+    storage_calls.append(gpa, .{ .id = id }) catch return false;
+    if (!eval(call("storage", .{ id, json }), null)) {
+        _ = storage_calls.pop();
+        return false;
+    }
+    if (storage_timer == null) {
+        const callback = js.Callback.fromFn(pollStorage, .{});
+        storage_timer = .{ .id = web.window().setInterval(callback, 50, .{}), .callback = callback };
+    }
+    return true;
+}
+
+fn pollStorage(_: []const js.Value) void {
+    if (storage_poll_in_flight) return;
+    storage_poll_in_flight = eval(call("storageResults", .{}), onStorageResults);
+}
+
+fn onStorageResults(result: ?[]const u8) void {
+    storage_poll_in_flight = false;
+    if (result) |json| receiveStorage(json);
+
+    // A navigation drops the page's answers, so none waits forever.
+    var i: usize = 0;
+    while (i < storage_calls.items.len) {
+        const c = &storage_calls.items[i];
+        c.polls_left -= 1;
+        if (c.polls_left > 0) {
+            i += 1;
+            continue;
+        }
+        const id = storage_calls.swapRemove(i).id;
+        storage_store.explorer.client.receive(id, null);
+    }
+    if (storage_calls.items.len > 0) return;
+    const timer = storage_timer orelse return;
+    storage_timer = null;
+    web.window().clearInterval(timer.id);
+    timer.callback.release();
+}
+
+fn receiveStorage(json: []const u8) void {
+    const Done = struct { id: u32, body: []const u8 };
+    const parsed = std.json.parseFromSlice([]const Done, gpa, json, .{ .ignore_unknown_fields = true }) catch return;
+    defer parsed.deinit();
+    for (parsed.value) |done| {
+        for (storage_calls.items, 0..) |c, i| if (c.id == done.id) {
+            _ = storage_calls.swapRemove(i);
+            break;
+        };
+        storage_store.explorer.client.receive(done.id, done.body);
+    }
+}
+
 // --- Navigation ---
 
 /// Sends the inspected page to `path`; false outside the extension.
@@ -320,6 +393,9 @@ pub fn refresh() void {
     routes.invalidate();
     stats.invalidate();
     network.invalidate();
+    storage_store.invalidate();
+    services.invalidate();
+    bundle.invalidate();
     zx.client.rerender();
 }
 
@@ -342,9 +418,7 @@ pub fn openInEditor(file: []const u8, line: u32) void {
     client.fetchThen(.{ .url = url }, {}, ignoreResponse);
 }
 
-fn ignoreResponse(_: void, result: zx.http.Client.Error!zx.http.Client.Result) void {
-    if (result) |r| r.deinit(gpa) else |_| {}
-}
+fn ignoreResponse(_: void, _: zx.http.Client.Error!zx.http.Client.Result) void {}
 
 // Refreshes the panel when the inspected app rebuilds.
 var socket: ?zx.websocket.Client = null;

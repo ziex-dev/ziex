@@ -1,6 +1,8 @@
 const zx = @import("zx");
 const std = @import("std");
 const store = @import("store.zig");
+const nav = @import("../nav.zig");
+const storage = @import("../storage/store.zig");
 const connection = @import("../connection.zig");
 const ConnectionFallback = @import("../connection_fallback.zx");
 const icons = @import("../components/icons.zx");
@@ -36,6 +38,13 @@ pub fn handleSelect(ctx: zx.client.Event) void {
 pub fn handleSelectSpan(ctx: zx.client.Event) void {
     store.setSelectedSpan(ctx.value());
     zx.client.rerender();
+}
+
+// Runs before the link is followed.
+pub fn handleOpenQuery(_: zx.client.Event) void {
+    const t = store.findSelected() orelse return;
+    const span = store.findSelectedSpan(t) orelse return;
+    storage.explorer.handOff(span.attribute("db.query.text") orelse return, @intCast(@max(0, @divTrunc(span.duration, std.time.ns_per_us))));
 }
 
 pub fn handleQuery(ctx: zx.client.Event) void {
@@ -177,6 +186,9 @@ pub fn Waterfall(allocator: zx.Allocator) ?zx.Component {
                     {for (span.attributes) |a| (
                         <div class="state-item"><span class="key-default">{a.key}</span><span class="item-colon">:</span><span class="value-default">{a.value}</span></div>
                     )}
+                    {if (span.attribute("db.query.text") != null) (
+                        <a class="network-button network-open-query" href={nav.buildUrl(allocator, "/storage")} title="Opens the query and its plan in the Storage panel" onclick={handleOpenQuery}>Open in Storage</a>
+                    ) else ""}
                 </div>
             ) else ""}
         </div>

@@ -1,0 +1,181 @@
+// The studio's panels that only show things.
+const Db = @import("Db.zig");
+
+const storage = zx.util.devtool.storage;
+const box_width = Db.diagram.box_width;
+
+pub fn elapsed(gpa: std.mem.Allocator, micros: u64) []const u8 {
+    const ms = @as(f64, @floatFromInt(micros)) / std.time.us_per_ms;
+    return (if (ms < 1) gpa.print("{d:.2} ms", .{ms}) else if (ms < 1000) gpa.print("{d:.0} ms", .{ms}) else gpa.print("{d:.2} s", .{ms / 1000})) catch "";
+}
+
+pub fn Failure(allocator: zx.Allocator, props: struct { err: Db.Diagnostic, src: []const u8 }) zx.Component {
+    const err = props.err;
+    const before = props.src[0..@min(err.start, props.src.len)];
+    const line = std.mem.count(u8, before, "\n") + 1;
+    const col = before.len - (if (std.mem.findScalarLast(u8, before, '\n')) |i| i + 1 else 0) + 1;
+    return (
+        <div @{allocator} class="studio-results">
+            <div class="studio-result-error">
+                <strong>Error</strong> <small>Ln {line}, Col {col}</small>
+                <pre>{err.message}</pre>
+            </div>
+        </div>
+    );
+}
+
+fn problemOf(data: ?storage.Response) ?[]const u8 {
+    const response = data orelse return null;
+    if (response.err) |err| return err;
+    if (response.statements.len == 0) return "No result";
+    return if (response.statements[0].err) |err| err.message else null;
+}
+
+pub fn Review(allocator: zx.Allocator, props: struct { sql: []const u8, onclose: zx.EventHandler }) zx.Component {
+    return (
+        <div @{allocator} class="studio-results studio-panel">
+            <div class="studio-toolbar">
+                <strong>SQL that Apply will run</strong>
+                <button type="button" class="studio-button" onclick={props.onclose}>Back to rows</button>
+            </div>
+            <pre class="studio-sql">{props.sql}</pre>
+        </div>
+    );
+}
+
+pub fn Plan(allocator: zx.Allocator, props: struct { sql: []const u8, note: []const u8, engine: Db.Engine, data: ?storage.Response, onclose: zx.EventHandler }) zx.Component {
+    const problem = problemOf(props.data);
+    const nodes: []const Db.plan.Node = if (props.data == null or problem != null) &.{} else Db.plan.parse(allocator, props.engine, props.data.?.statements[0]) catch &.{};
+    var scans: usize = 0;
+    for (nodes) |n| scans += @intFromBool(n.scan);
+    return (
+        <div @{allocator} class="studio-results studio-panel">
+            <div class="studio-toolbar">
+                <strong>Query plan</strong>
+                <button type="button" class="studio-button" onclick={props.onclose}>Close</button>
+            </div>
+            <div class="studio-panel-body">
+                <pre class="studio-sql">{props.sql}</pre>
+                {if (problem) |text| (<p class="studio-error">{text}</p>)}
+                {if (props.note.len > 0) (<p class="storage-note">{props.note}</p>)}
+                {if (props.data == null) (<p>Loading…</p>)}
+                {if (props.data != null and problem == null and nodes.len == 0) (<p>This database returned a plan the studio can't read.</p>)}
+                <ul class="studio-plan">
+                    {for (nodes) |n| (
+                        <li class={if (n.scan) "scan" else ""} style={allocator.print("margin-left: {d}ch", .{n.depth * 3}) catch ""}>
+                            {n.text}
+                            {if (n.scan) (<small>Reads the whole table</small>)}
+                        </li>
+                    )}
+                </ul>
+                {if (scans > 0) (<p class="storage-note">An index on the columns it filters or joins by would avoid reading whole tables. For small tables, it doesn't matter.</p>)}
+            </div>
+        </div>
+    );
+}
+
+const Definition = struct { name: []const u8, sql: []const u8 };
+
+// Rows end with a name and its SQL: `SHOW CREATE VIEW` puts more after them.
+fn definitions(allocator: std.mem.Allocator, data: ?storage.Response) []const Definition {
+    var out: std.ArrayList(Definition) = .empty;
+    if (problemOf(data) != null) return &.{};
+    for ((data orelse return &.{}).statements[0].rows) |row| {
+        if (row.len < 2 or row[0] != .text or row[1] != .text) continue;
+        out.append(allocator, .{ .name = row[0].text, .sql = row[1].text }) catch break;
+    }
+    return out.items;
+}
+
+pub fn Structure(allocator: zx.Allocator, props: struct {
+    table: Db.Table,
+    engine: Db.Engine,
+    data: ?storage.Response,
+    message: []const u8,
+    oncopy: zx.EventHandler,
+    onclose: zx.EventHandler,
+}) zx.Component {
+    const t = props.table;
+    const rebuilt = props.engine == .postgres and !t.view;
+    return (
+        <div @{allocator} class="studio-results studio-panel">
+            <div class="studio-toolbar">
+                <strong>{t.name}</strong>
+                <div class="studio-actions">
+                    <span role="status">{props.message}</span>
+                    <button type="button" class="studio-button" onclick={props.oncopy}>Copy Zig struct</button>
+                    <button type="button" class="studio-button" onclick={props.onclose}>Close</button>
+                </div>
+            </div>
+            <div class="studio-panel-body">
+                <table class="studio-structure">
+                    <thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th></tr></thead>
+                    <tbody>
+                        {for (t.columns) |c| (
+                            <tr>
+                                <td>{c.name}</td>
+                                <td><code>{c.type}</code></td>
+                                <td>{if (c.nullable and !c.pk) "yes" else "no"}</td>
+                                <td>{keyText(allocator, t, c)}</td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+                {if (rebuilt) (<h3>Table, rebuilt from its columns and keys</h3>)}
+                {if (rebuilt) (<pre class="studio-sql">{Db.createTable(allocator, props.engine, t) catch ""}</pre>)}
+                {if (problemOf(props.data)) |text| (<p class="studio-error">{text}</p>)}
+                {for (definitions(allocator, props.data)) |d| (
+                    <div>
+                        <h3>{d.name}</h3>
+                        <pre class="studio-sql">{d.sql}</pre>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+fn keyText(allocator: std.mem.Allocator, table: Db.Table, column: Db.Column) []const u8 {
+    if (table.foreignKey(column.name)) |fk| return allocator.print("{s}→ {s}.{s}", .{ if (column.pk) "primary, " else "", fk.table, fk.target }) catch "";
+    return if (column.pk) "primary" else "";
+}
+
+pub fn Diagram(allocator: zx.Allocator, props: struct { tables: []const Db.Table, onopen: zx.EventHandler, onclose: zx.EventHandler }) zx.Component {
+    const d = Db.diagram.layout(allocator, props.tables) catch Db.diagram.Diagram{};
+    const width = allocator.print("{d}", .{d.width}) catch "";
+    const height = allocator.print("{d}", .{d.height}) catch "";
+    return (
+        <div @{allocator} class="studio-results studio-panel">
+            <div class="studio-toolbar">
+                <strong>Schema diagram</strong>
+                <button type="button" class="studio-button" onclick={props.onclose}>Close</button>
+            </div>
+            <div class="studio-panel-body studio-diagram">
+                <div class="studio-canvas" style={allocator.print("width: {d}px; height: {d}px", .{ d.width, d.height }) catch ""}>
+                    <svg {width} {height} aria-hidden="true">
+                        {for (d.links) |l| (<path d={Db.diagram.path(allocator, l)} />)}
+                    </svg>
+                    {for (d.boxes) |b| (<TableBox box={b} onopen={props.onopen} />)}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+fn TableBox(allocator: zx.Allocator, props: struct { box: Db.diagram.Box, onopen: zx.EventHandler }) zx.Component {
+    const b = props.box;
+    return (
+        <div @{allocator} class="studio-box" style={allocator.print("left: {d}px; top: {d}px; width: {d}px; height: {d}px", .{ b.x, b.y, box_width, b.height }) catch ""}>
+            <button type="button" value={b.table.name} title="Show its structure" onclick={props.onopen}>{b.table.name}</button>
+            {for (b.table.columns) |c| (
+                <div class={if (c.pk) "key" else if (b.table.foreignKey(c.name) != null) "link" else ""}>
+                    <span>{c.name}</span>
+                    <small>{c.type}</small>
+                </div>
+            )}
+        </div>
+    );
+}
+
+const zx = @import("zx");
+const std = @import("std");

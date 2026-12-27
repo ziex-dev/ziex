@@ -21,6 +21,8 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
                 <meta charset="UTF-8" />
                 <meta name="color-scheme" content="dark" />
                 <title>Ziex DevTools</title>
+                <link rel="stylesheet" href="assets/ui/editor.css" />
+                <link rel="stylesheet" href="assets/ui/studio.css" />
                 <link rel="stylesheet" href="assets/style.css" />
             </head>
 

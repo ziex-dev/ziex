@@ -7,9 +7,9 @@ import { compileResponse, createWebImports, loadGlue, webImportsOf } from "./glu
 import { bindCallbacks, fn as jsFunction, webHelpers } from "./js";
 
 // `zx.worker(M)` calls: the page sends encoded arguments to a Worker running M's wasm
-// (`zx.Worker.serve`) and suspends until it replies. One Worker per wasm URL, started
-// on first call and shared by every page; the Worker runs this same script. With
-// `instances: .one`, one Worker serves every tab of the origin (`TabsClient`).
+// (`zx.Worker.serve`) and suspends until it replies. One Worker per wasm URL, started on
+// first call or by `zx.Worker.preload`, and shared by every page; the Worker runs this same
+// script. With `instances: .one`, one Worker serves every tab of the origin (`TabsClient`).
 
 type Request = { id: number; fn: number; args: ArrayBuffer };
 type Reply = { id: number; reply?: ArrayBuffer; error?: string };
@@ -18,6 +18,8 @@ type Init = { init: string };
 type Dead = { dead: string };
 
 type Client = {
+    /** Starts the Worker now rather than on the first call. */
+    start(): void;
     call(fn: number, args: Uint8Array): Promise<Uint8Array | number>;
     terminate(): void;
 };
@@ -30,8 +32,11 @@ class WorkerClient implements Client {
 
     constructor(scriptUrl: string, wasmUrl: string, onDead: () => void) {
         // A blob entry lets the bindings come from another origin; they start `runWorker` themselves.
+        // Browser extensions only allow their own files.
         const source = `importScripts(${JSON.stringify(scriptUrl)});`;
-        this.entry = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+        this.entry = /^[a-z-]+-extension:/.test(scriptUrl)
+            ? scriptUrl
+            : URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
         this.worker = new Worker(this.entry);
         this.worker.onmessage = ({ data }: MessageEvent<Reply | Dead>) => {
             // Its init failed and it closed, letting go of what it held (OPFS files):
@@ -53,6 +58,8 @@ class WorkerClient implements Client {
         };
         this.worker.postMessage({ init: wasmUrl } satisfies Init);
     }
+
+    start(): void {}
 
     terminate(): void {
         this.worker.terminate();
@@ -88,6 +95,7 @@ class TabsClient implements Client {
     private base: string;
     private local: WorkerClient | null = null;
     private leading = false;
+    private eager = false;
     private pending = new Map<number, { fn: number; args: Uint8Array; resolve: (reply: Uint8Array | number) => void }>();
     private nextId = 1;
     private news: BroadcastChannel;
@@ -124,9 +132,16 @@ class TabsClient implements Client {
         this.calls = new BroadcastChannel(`${this.base}:calls`);
         this.calls.onmessage = ({ data }: MessageEvent<TabCall>) => void this.serve(data);
         this.news.postMessage({ leader: this.tab } satisfies TabNews);
+        if (this.eager) this.worker();
         // This tab's own calls went to the tab that led before; run them here now.
         this.resend();
         return new Promise((resolve) => (this.release = resolve));
+    }
+
+    // Only the leading tab has a Worker to start.
+    start(): void {
+        this.eager = true;
+        if (this.leading) this.worker();
     }
 
     private worker(): WorkerClient {
@@ -200,16 +215,16 @@ export function createWorkerHandlers(
     getMemory: () => WebAssembly.Memory,
     allocRef: WasmAllocRef,
     scriptUrl: string | undefined,
-): { handlers: Handlers; dispose(): void } {
+): { handlers: Handlers; startPreloaded(): void; dispose(): void } {
     const workers = new Map<string, Client>();
     const mem = guestIO(getMemory, allocRef);
     // `instances` is `zx.Worker.Options.Instances`: 1 shares one worker across tabs.
-    const clientFor = (urlPtr: number, urlLen: number, instances: number): Client | null => {
+    const clientFor = (href: string, instances: number): Client | null => {
         if (!scriptUrl) {
             console.error("zx: zx.worker needs the bindings script URL (InitOptions.workerScript)");
             return null;
         }
-        const url = new URL(mem.readString(urlPtr, urlLen), location.href).href;
+        const url = new URL(href, location.href).href;
         let client = workers.get(url);
         if (!client) {
             if (instances === 1 && hasTabLocks()) {
@@ -227,7 +242,7 @@ export function createWorkerHandlers(
     const handlers: Handlers = {
         worker_call: (urlPtr, urlLen, fn, argsPtr, argsLen, out, instances) => {
             if (!hasJspi || typeof Worker === "undefined") return unsupported;
-            const client = clientFor(urlPtr, urlLen, instances);
+            const client = clientFor(mem.readString(urlPtr, urlLen), instances);
             if (!client) return unsupported;
             return client.call(fn, mem.bytes(argsPtr, argsLen)).then((reply) =>
                 typeof reply === "number" ? reply : mem.writeOut(out, reply));
@@ -235,7 +250,7 @@ export function createWorkerHandlers(
         // `zx.workerPost`: returns at once; the Zig callback gets the reply bytes (or an error code).
         worker_post: (urlPtr, urlLen, fn, argsPtr, argsLen, callback, instances) => {
             if (typeof Worker === "undefined") return unsupported;
-            const client = clientFor(urlPtr, urlLen, instances);
+            const client = clientFor(mem.readString(urlPtr, urlLen), instances);
             if (!client) return unsupported;
             void client.call(fn, mem.bytes(argsPtr, argsLen)).then((reply) => jsFunction(callback)?.(reply));
             return 0;
@@ -243,6 +258,15 @@ export function createWorkerHandlers(
     };
     return {
         handlers,
+        // The page's `zx.Worker.preload` links.
+        startPreloaded() {
+            if (typeof Worker === "undefined") return;
+            for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="zx-worker"]')) {
+                // Without JSPI the page can't call it.
+                if (!hasJspi && link.dataset.calls !== "post") continue;
+                clientFor(link.href, link.dataset.instances === "one" ? 1 : 0)?.start();
+            }
+        },
         dispose() {
             for (const client of workers.values()) client.terminate();
             workers.clear();

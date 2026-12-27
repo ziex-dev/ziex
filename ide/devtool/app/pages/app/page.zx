@@ -2,6 +2,8 @@ const zx = @import("zx");
 const data = @import("../data.zig");
 const stats = @import("stats.zig");
 const connection = @import("../connection.zig");
+const api = @import("../api.zig");
+const ui = @import("ui");
 const ConnectionFallback = @import("../connection_fallback.zx");
 
 pub fn Page(page: zx.Page) zx.Component {
@@ -10,6 +12,12 @@ pub fn Page(page: zx.Page) zx.Component {
             <AppStats @client />
         </div>
     );
+}
+
+pub fn handleCopyMcp(ctx: zx.client.Event) void {
+    const text = ctx.value() orelse return;
+    defer zx.allocator.free(text);
+    _ = ui.studio.dom.copy(text);
 }
 
 pub fn AppStats(allocator: zx.Allocator) ?zx.Component {
@@ -25,6 +33,7 @@ pub fn AppStats(allocator: zx.Allocator) ?zx.Component {
     const version = stats.displayOrDash(stats.app_version);
     const exe = stats.displayOrDash(stats.exe_path);
     const prefix = stats.displayOrDash(stats.install_prefix);
+    const mcp = allocator.print("claude mcp add --transport http ziex {s}", .{api.mcpUrl(allocator) orelse ""}) catch "";
     const injections = stats.displayOrDash(stats.injections_label);
 
     return (
@@ -73,6 +82,17 @@ pub fn AppStats(allocator: zx.Allocator) ?zx.Component {
                     <div class="prefs-row">
                         <span class="prefs-label">Injection ids</span>
                         <span class="prefs-mono">{injections}</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="prefs-group">
+                <h3 class="prefs-group-title">Coding agents</h3>
+                <div class="prefs-list">
+                    <div class="prefs-row prefs-row-stack">
+                        <p class="prefs-hint">The dev server is also an MCP server: agents can read build errors, requests, storage, emails and more. In Claude Code:</p>
+                        <code class="prefs-command">{mcp}</code>
+                        <div><button class="prefs-chip" value={mcp} onclick={handleCopyMcp}>Copy</button></div>
                     </div>
                 </div>
             </section>

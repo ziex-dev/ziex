@@ -1,9 +1,9 @@
 //! Zig's libc has some of these, but only from 0.18. ASCII is exact; beyond it, letters are
-//! assumed (identifiers) and the Unicode space separators are spaces.
+//! assumed (identifiers), without a case, and the Unicode space separators are spaces.
 const std = @import("std");
 
 comptime {
-    @import("libc.zig").symbols(@This(), &.{ "iswalpha", "iswalnum", "iswdigit", "iswspace" });
+    @import("libc.zig").symbols(@This(), &.{ "iswalpha", "iswalnum", "iswdigit", "iswspace", "iswupper", "iswlower", "towupper", "towlower" });
 }
 
 pub fn iswalpha(c: u32) callconv(.c) c_int {
@@ -20,6 +20,22 @@ pub fn iswdigit(c: u32) callconv(.c) c_int {
 
 pub fn iswspace(c: u32) callconv(.c) c_int {
     return @intFromBool(if (c < 0x80) std.ascii.isWhitespace(@intCast(c)) else isUnicodeSpace(c));
+}
+
+pub fn iswupper(c: u32) callconv(.c) c_int {
+    return @intFromBool(towlower(c) != c);
+}
+
+pub fn iswlower(c: u32) callconv(.c) c_int {
+    return @intFromBool(towupper(c) != c);
+}
+
+pub fn towupper(c: u32) callconv(.c) u32 {
+    return if (c < 0x80) std.ascii.toUpper(@intCast(c)) else c;
+}
+
+pub fn towlower(c: u32) callconv(.c) u32 {
+    return if (c < 0x80) std.ascii.toLower(@intCast(c)) else c;
 }
 
 fn isUnicodeSpace(c: u32) bool {

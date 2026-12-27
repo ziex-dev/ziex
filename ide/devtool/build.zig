@@ -39,9 +39,35 @@ pub fn build(b: *std.Build) !void {
             },
             // Same repo, so the bindings always match the wasm.
             .client = .{ .bindings = .{ .build = .enabled } },
+            // The SQL studio keeps its query tabs in `zx.kv`.
+            .features = .{ .kv = .{ .client = .enabled } },
         },
     });
     ziex_b.addImport("build_options", build_options.createModule());
+
+    // The Storage panel
+    const ui_dep = b.dependency("ui", .{});
+    const ui_mod = ui_dep.module("ui");
+    ui_mod.addImport("zx", ziex_b.zx_module);
+    ui_dep.module("editor").addImport("zx", ziex_b.zx_module);
+    ziex_b.addImport("ui", ui_mod);
+    ziex_b.addImport("editor_core", ui_dep.module("editor_core"));
+    // Highlights project files with tree-sitter, in a Web Worker that links its C.
+    if (ziex_b.worker("pages/storage")) |worker| {
+        const dep = b.dependency("ui", .{
+            .target = worker.libcTarget(),
+            // Parsing takes several times longer unoptimized.
+            .optimize = if (worker.optimize == .debug) .safe else worker.optimize,
+            .grammars = @as([]const []const u8, &.{ "zx", "css", "html", "json", "javascript" }),
+        });
+        const syntax = dep.module("syntax");
+        worker.linkLibc(syntax);
+        worker.addImport("syntax", syntax);
+        worker.addImport("editor_core", dep.module("editor_core"));
+    }
+    for ([_][]const u8{ "editor.css", "studio.css" }) |name| {
+        b.default_step.dependOn(&b.addInstallFile(ui_dep.namedLazyPath(name), b.fmt("static/assets/ui/{s}", .{name})).step);
+    }
 
     const is_release = optimize != .debug;
 

@@ -1,0 +1,476 @@
+const std = @import("std");
+const zx = @import("zx");
+const ui = @import("ui");
+const store = @import("store.zig");
+const connection = @import("../connection.zig");
+const ConnectionFallback = @import("../connection_fallback.zx");
+
+const protocol = zx.util.devtool.services;
+const dom = ui.studio.dom;
+const gpa = zx.allocator;
+
+// Between the parts of a cache row's button value.
+const separator = "\x1f";
+
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="services-page">
+            <Services @client />
+        </div>
+    );
+}
+
+pub fn Services(allocator: zx.Allocator) ?zx.Component {
+    if (comptime zx.platform.isServer()) return null;
+    store.ensureFetched();
+    if (connection.isUnavailable()) return ConnectionFallback.Fallback(allocator);
+    if (store.unsupported) return (
+        <div @{allocator} class="network-empty">This app's version of Ziex doesn't report its services. Update Ziex to use this panel.</div>
+    );
+    const state = store.state() orelse return (<div @{allocator} class="network-empty">Loading…</div>);
+
+    return (
+        <div @{allocator} class="services">
+            <nav class="services-tabs">
+                {for (std.enums.values(store.Tab)) |t| (
+                    <button key={@tagName(t)} class={if (t == store.tab) "services-tab services-tab-active" else "services-tab"} value={@tagName(t)} onclick={handleTab}>
+                        {tabLabel(t)}
+                        <span class="services-count">{tabCount(state, t)}</span>
+                    </button>
+                )}
+            </nav>
+            {if (store.problem.len > 0) (<p class="services-problem">{store.problem}</p>) else ""}
+            {switch (store.tab) {
+                .email => (<EmailTab state={state} />),
+                .flags => (<FlagsTab state={state} />),
+                .cache => (<CacheTab state={state} />),
+                .live => (<LiveTab state={state} />),
+            }}
+        </div>
+    );
+}
+
+const TabProps = struct { state: protocol.State };
+
+fn tabLabel(t: store.Tab) []const u8 {
+    return switch (t) {
+        .email => "Email",
+        .flags => "Flags",
+        .cache => "Cache",
+        .live => "Live",
+    };
+}
+
+fn tabCount(state: protocol.State, t: store.Tab) usize {
+    return switch (t) {
+        .email => state.emails.len,
+        .flags => state.flags.len,
+        .cache => state.cache.len,
+        .live => state.connections.len,
+    };
+}
+
+pub fn handleTab(ctx: zx.client.Event) void {
+    const value = ctx.value() orelse return;
+    defer gpa.free(value);
+    store.tab = std.meta.stringToEnum(store.Tab, value) orelse return;
+    store.problem = "";
+    zx.client.rerender();
+}
+
+// --- Email --- //
+
+fn EmailTab(allocator: zx.Allocator, props: TabProps) zx.Component {
+    const s = props.state;
+    if (!s.email_enabled) return (
+        <div @{allocator} class="network-empty">This app doesn't use <code>zx.email</code>. Enable the email feature in build.zig to send mail and see it here.</div>
+    );
+    const open = store.openedEmail();
+    return (
+        <div @{allocator} class="services-body">
+            <div class="services-toolbar">
+                <label class="services-check">
+                    <input type="checkbox" checked={s.deliver} onchange={handleDeliver} />
+                    Also deliver for real
+                </label>
+                <span class="services-hint">{if (s.deliver) "Real people get these emails." else "Emails are caught here and not delivered."}</span>
+                <button class="network-button" onclick={handleClearEmails}>Clear</button>
+            </div>
+            <div class="services-split">
+                <div class="services-list">
+                    {if (s.emails.len == 0) (<p class="network-empty">No emails yet.</p>) else ""}
+                    {for (s.emails) |e| (
+                        <button key={allocator.print("{d}", .{e.id}) catch ""} class={if (open != null and open.?.id == e.id) "services-item services-item-selected" else "services-item"} value={allocator.print("{d}", .{e.id}) catch ""} onclick={handleOpenEmail}>
+                            <span class="services-item-title">{if (e.subject.len > 0) e.subject else "(no subject)"}</span>
+                            <span class="services-item-detail">{recipients(allocator, e.to)}</span>
+                            <span class={if (e.err != null) "services-item-detail status-error" else "services-item-detail"}>{emailStatus(allocator, e)}</span>
+                        </button>
+                    )}
+                </div>
+                <div class="services-detail">
+                    {if (open) |e| (<EmailDetail email={e} />) else (<p class="network-empty">Select an email to preview it.</p>)}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const EmailProps = struct { email: protocol.Email };
+
+fn EmailDetail(allocator: zx.Allocator, props: EmailProps) zx.Component {
+    const e = props.email;
+    // Falls back to what the message has.
+    const view: store.EmailView = switch (store.email_view) {
+        .html => if (e.html != null) .html else .text,
+        .text => if (e.text != null or e.html == null) .text else .html,
+        .details => .details,
+    };
+    return (
+        <div @{allocator} class="email">
+            <div class="email-head">
+                <strong>{e.subject}</strong>
+                <span class="services-item-detail">{e.from} → {recipients(allocator, e.to)}</span>
+                <div class="services-tabs">
+                    {for (std.enums.values(store.EmailView)) |v| (
+                        <button key={@tagName(v)} class={if (v == view) "services-tab services-tab-active" else "services-tab"} value={@tagName(v)} onclick={handleEmailView}>{viewLabel(v)}</button>
+                    )}
+                </div>
+            </div>
+            {switch (view) {
+                // Without allow-scripts, so a message can't run code in the panel.
+                .html => (<iframe key={allocator.print("{d}", .{e.id}) catch ""} class="email-frame" title="Email preview" sandbox="" srcdoc={e.html orelse ""}></iframe>),
+                .text => (<pre class="email-text">{e.text orelse "This email has no text version."}</pre>),
+                .details => (<EmailFields email={e} />),
+            }}
+        </div>
+    );
+}
+
+fn EmailFields(allocator: zx.Allocator, props: EmailProps) zx.Component {
+    const e = props.email;
+    return (
+        <table @{allocator} class="services-table">
+            <tbody>
+                <tr><th>From</th><td>{e.from}</td></tr>
+                <tr><th>To</th><td>{recipients(allocator, e.to)}</td></tr>
+                <tr><th>Cc</th><td>{recipients(allocator, e.cc)}</td></tr>
+                <tr><th>Bcc</th><td>{recipients(allocator, e.bcc)}</td></tr>
+                <tr><th>Reply to</th><td>{recipients(allocator, e.reply_to)}</td></tr>
+                {for (e.headers, 0..) |h, i| (<tr key={allocator.print("h{d}", .{i}) catch ""}><th>{h.name}</th><td>{h.value}</td></tr>)}
+                {for (e.attachments, 0..) |a, i| (<tr key={allocator.print("a{d}", .{i}) catch ""}><th>Attachment</th><td>{a.name} ({a.size} bytes)</td></tr>)}
+            </tbody>
+        </table>
+    );
+}
+
+fn viewLabel(v: store.EmailView) []const u8 {
+    return switch (v) {
+        .html => "HTML",
+        .text => "Text",
+        .details => "Details",
+    };
+}
+
+fn recipients(allocator: std.mem.Allocator, list: []const []const u8) []const u8 {
+    return if (list.len == 0) "—" else std.mem.join(allocator, ", ", list) catch "";
+}
+
+fn emailStatus(allocator: std.mem.Allocator, e: protocol.Email) []const u8 {
+    const when = store.ago(allocator, e.at);
+    if (e.err) |err| return allocator.print("{s} · failed: {s}", .{ when, err }) catch when;
+    return allocator.print("{s} · {s}", .{ when, if (e.delivered) "delivered" else "caught" }) catch when;
+}
+
+pub fn handleDeliver(_: zx.client.Event) void {
+    const s = store.state() orelse return;
+    store.act(.{ .op = .deliver, .on = !s.deliver });
+}
+
+pub fn handleClearEmails(_: zx.client.Event) void {
+    store.act(.{ .op = .clear_emails });
+}
+
+pub fn handleOpenEmail(ctx: zx.client.Event) void {
+    store.openEmail(number(ctx) orelse return);
+}
+
+pub fn handleEmailView(ctx: zx.client.Event) void {
+    const value = ctx.value() orelse return;
+    defer gpa.free(value);
+    store.email_view = std.meta.stringToEnum(store.EmailView, value) orelse return;
+    zx.client.rerender();
+}
+
+fn number(ctx: zx.client.Event) ?u64 {
+    const value = ctx.value() orelse return null;
+    defer gpa.free(value);
+    return std.fmt.parseInt(u64, value, 10) catch null;
+}
+
+// --- Flags --- //
+
+fn FlagsTab(allocator: zx.Allocator, props: TabProps) zx.Component {
+    const s = props.state;
+    if (!s.flag_enabled) return (
+        <div @{allocator} class="network-empty">This app doesn't use <code>zx.flag</code>. Enable the flag feature in build.zig to see its flags here.</div>
+    );
+    return (
+        <div @{allocator} class="services-body services-scroll">
+            <table class="services-table">
+                <thead><tr><th>Flag</th><th>Value</th><th>Reason</th><th>Evaluated</th><th>Override</th></tr></thead>
+                <tbody>
+                    {for (s.flags) |f| (
+                        <tr key={f.key} class={if (f.override != null) "flag-overridden" else ""}>
+                            <td><code>{f.key}</code></td>
+                            <td><code>{f.value orelse "default"}</code></td>
+                            <td class={if (f.err != null) "status-error" else ""}>{f.err orelse f.reason orelse "—"}</td>
+                            <td>{f.evaluations}×</td>
+                            <td class="flag-override"><FlagOverride flag={f} /></td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+            {if (s.flags.len == 0) (<p class="network-empty">No flags evaluated yet. They appear once the app asks for them.</p>) else ""}
+            <div class="services-toolbar">
+                <input class="prefs-input" type="text" placeholder="Flag key" aria-label="Flag key" value={store.new_flag} oninput={handleNewFlag} />
+                <input class="prefs-input" type="text" placeholder="JSON value, e.g. true" aria-label="Flag value" value={store.new_value} oninput={handleNewValue} />
+                <button class="network-button" onclick={handleAddFlag}>Override</button>
+            </div>
+            <p class="services-hint">Overrides apply to every visitor of this dev app and last until you clear them. Reload the page to see their effect.</p>
+        </div>
+    );
+}
+
+const FlagProps = struct { flag: protocol.Flag };
+
+fn FlagOverride(allocator: zx.Allocator, props: FlagProps) zx.Component {
+    const f = props.flag;
+    const on = if (f.override) |o| std.mem.eql(u8, o, "true") else false;
+    const off = if (f.override) |o| std.mem.eql(u8, o, "false") else false;
+    return (
+        <span @{allocator} class="flag-controls">
+            {if (f.kind == .boolean) (<button class={if (on) "network-button services-on" else "network-button"} value={f.key} onclick={handleFlagOn}>On</button>) else ""}
+            {if (f.kind == .boolean) (<button class={if (off) "network-button services-on" else "network-button"} value={f.key} onclick={handleFlagOff}>Off</button>) else ""}
+            {if (f.kind != .boolean) (<input class="prefs-input" type="text" data-flag={f.key} aria-label={allocator.print("Override {s}", .{f.key}) catch ""} placeholder={if (f.kind == .string) "Text" else "JSON"} value={shownOverride(allocator, f)} onchange={handleFlagInput} />) else ""}
+            {if (f.override != null) (<button class="network-button" value={f.key} onclick={handleFlagClear}>Clear</button>) else ""}
+        </span>
+    );
+}
+
+// Text flags are edited without their JSON quotes.
+fn shownOverride(allocator: std.mem.Allocator, f: protocol.Flag) []const u8 {
+    const json = f.override orelse return "";
+    if (f.kind != .string) return json;
+    return std.json.parseFromSliceLeaky([]const u8, allocator, json, .{ .allocate = .alloc_always }) catch json;
+}
+
+fn setFlag(ctx: zx.client.Event, value: ?[]const u8) void {
+    const key = ctx.value() orelse return;
+    defer gpa.free(key);
+    store.act(.{ .op = .set_flag, .name = key, .value = value });
+}
+
+pub fn handleFlagOn(ctx: zx.client.Event) void {
+    setFlag(ctx, "true");
+}
+
+pub fn handleFlagOff(ctx: zx.client.Event) void {
+    setFlag(ctx, "false");
+}
+
+pub fn handleFlagClear(ctx: zx.client.Event) void {
+    setFlag(ctx, null);
+}
+
+pub fn handleFlagInput(ctx: zx.client.Event) void {
+    const key = dom.attribute(ctx, "data-flag") orelse return;
+    defer gpa.free(key);
+    const text = ctx.value() orelse return;
+    defer gpa.free(text);
+    const s = store.state() orelse return;
+    const kind = for (s.flags) |f| {
+        if (std.mem.eql(u8, f.key, key)) break f.kind;
+    } else null;
+    if (kind != .string) {
+        const json = std.mem.trim(u8, text, " ");
+        return store.act(.{ .op = .set_flag, .name = key, .value = if (json.len == 0) null else json });
+    }
+    const json = std.json.Stringify.valueAlloc(gpa, text, .{}) catch return;
+    defer gpa.free(json);
+    store.act(.{ .op = .set_flag, .name = key, .value = json });
+}
+
+fn input(ctx: zx.client.Event, slot: *[]const u8) void {
+    const value = ctx.value() orelse return;
+    defer gpa.free(value);
+    store.replace(slot, value);
+}
+
+pub fn handleNewFlag(ctx: zx.client.Event) void {
+    input(ctx, &store.new_flag);
+}
+
+pub fn handleNewValue(ctx: zx.client.Event) void {
+    input(ctx, &store.new_value);
+}
+
+pub fn handleAddFlag(_: zx.client.Event) void {
+    const key = std.mem.trim(u8, store.new_flag, " ");
+    if (key.len == 0 or store.new_value.len == 0) return;
+    store.act(.{ .op = .set_flag, .name = key, .value = store.new_value });
+}
+
+// --- Cache --- //
+
+fn CacheTab(allocator: zx.Allocator, props: TabProps) zx.Component {
+    const s = props.state;
+    var hits: u64 = 0;
+    var reads: u64 = 0;
+    for (s.cache) |e| {
+        hits += e.hits;
+        reads += e.hits + e.misses;
+    }
+    return (
+        <div @{allocator} class="services-body services-scroll">
+            <div class="services-toolbar">
+                <span class="services-hint">{allocator.print("{d} of {d} reads were hits since the app started", .{ hits, reads }) catch ""}</span>
+                <button class="network-button" onclick={handleInvalidateAll}>Invalidate all</button>
+            </div>
+            {if (s.cache.len == 0) (<p class="network-empty">No cache use yet. Pages with <code>caching</code> and keys read through <code>zx.cache</code> appear here.</p>) else ""}
+            <table class="services-table">
+                <thead><tr><th>Kind</th><th>Key</th><th>Hits</th><th>Misses</th><th>Writes</th><th>Last used</th><th></th></tr></thead>
+                <tbody>
+                    {for (s.cache) |e| (
+                        <tr key={rowKey(allocator, e)}>
+                            <td>{if (e.source == .page) "Page" else e.namespace}</td>
+                            <td><code>{e.key}</code></td>
+                            <td>{e.hits}</td>
+                            <td>{e.misses}</td>
+                            <td>{if (e.source == .page) "—" else allocator.print("{d}", .{e.writes}) catch ""}</td>
+                            <td>{store.ago(allocator, e.at)}</td>
+                            <td><button class="network-button" value={rowKey(allocator, e)} onclick={handleInvalidate}>Invalidate</button></td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+fn rowKey(allocator: std.mem.Allocator, e: protocol.CacheEntry) []const u8 {
+    return std.mem.join(allocator, separator, &.{ @tagName(e.source), e.namespace, e.key }) catch "";
+}
+
+pub fn handleInvalidate(ctx: zx.client.Event) void {
+    const value = ctx.value() orelse return;
+    defer gpa.free(value);
+    var parts = std.mem.splitSequence(u8, value, separator);
+    const source = std.meta.stringToEnum(protocol.CacheEntry.Source, parts.first()) orelse return;
+    const namespace = parts.next() orelse return;
+    store.act(.{ .op = .invalidate, .source = source, .namespace = namespace, .name = parts.rest() });
+}
+
+pub fn handleInvalidateAll(_: zx.client.Event) void {
+    store.act(.{ .op = .invalidate_all });
+}
+
+// --- Live connections --- //
+
+fn LiveTab(allocator: zx.Allocator, props: TabProps) zx.Component {
+    const s = props.state;
+    return (
+        <div @{allocator} class="services-body">
+            <div class="services-split">
+                <div class="services-list">
+                    <h3 class="prefs-group-title">WebSockets</h3>
+                    {if (s.connections.len == 0) (<p class="services-hint">None open.</p>) else ""}
+                    {for (s.connections) |c| (
+                        <button key={allocator.print("{d}", .{c.id}) catch ""} class={if (store.target == .connection and store.target.connection == c.id) "services-item services-item-selected" else "services-item"} value={allocator.print("{d}", .{c.id}) catch ""} onclick={handleChooseConnection}>
+                            <span class="services-item-title">{c.path} #{c.id}</span>
+                            <span class="services-item-detail">{allocator.print("{d} in · {d} out · opened {s}", .{ c.received, c.sent, store.ago(allocator, c.at) }) catch ""}</span>
+                            <span class="services-item-detail">{recipients(allocator, c.topics)}</span>
+                        </button>
+                    )}
+                    <h3 class="prefs-group-title">Topics</h3>
+                    {if (s.topics.len == 0) (<p class="services-hint">No subscribers.</p>) else ""}
+                    {for (s.topics) |t| (
+                        <button key={t.name} class={if (store.target == .topic and std.mem.eql(u8, store.target.topic, t.name)) "services-item services-item-selected" else "services-item"} value={t.name} onclick={handleChooseTopic}>
+                            <span class="services-item-title">{t.name}</span>
+                            <span class="services-item-detail">{t.subscribers} subscribed</span>
+                        </button>
+                    )}
+                </div>
+                <div class="services-detail">
+                    <div class="services-messages">
+                        {if (s.messages.len == 0) (<p class="network-empty">Messages show up here as they are sent and received.</p>) else ""}
+                        {for (newestFirst(allocator, s.messages)) |m| (
+                            <div key={allocator.print("{d}", .{m.id}) catch ""} class="services-message">
+                                <span class={if (m.direction == .in) "services-in" else "services-out"}>{if (m.direction == .in) "↑ in" else "↓ out"}</span>
+                                <span class="services-item-detail">#{m.connection}</span>
+                                <code>{messageText(allocator, m)}</code>
+                                <span class="services-item-detail">{store.ago(allocator, m.at)}</span>
+                            </div>
+                        )}
+                    </div>
+                    <form class="services-toolbar" onsubmit={handleSend}>
+                        <input class="prefs-input" type="text" aria-label="Message" placeholder={targetLabel(allocator)} value={store.draft} oninput={handleDraft} disabled={store.target == .none} />
+                        <button class="network-button" type="submit" disabled={store.target == .none}>Send</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+fn newestFirst(allocator: std.mem.Allocator, list: []const protocol.Message) []const protocol.Message {
+    const out = allocator.dupe(protocol.Message, list) catch return &.{};
+    std.mem.reverse(protocol.Message, out);
+    // Only what the chosen connection said; topics can't be told apart afterwards.
+    if (store.target != .connection) return out;
+    var n: usize = 0;
+    for (out) |m| if (m.connection == store.target.connection) {
+        out[n] = m;
+        n += 1;
+    };
+    return out[0..n];
+}
+
+fn messageText(allocator: std.mem.Allocator, m: protocol.Message) []const u8 {
+    if (m.binary) return allocator.print("{d} bytes of binary data", .{m.size}) catch "";
+    if (m.size > m.data.len) return allocator.print("{s}… ({d} bytes)", .{ m.data, m.size }) catch m.data;
+    return m.data;
+}
+
+fn targetLabel(allocator: std.mem.Allocator) []const u8 {
+    return switch (store.target) {
+        .none => "Choose a connection or topic to send to",
+        .connection => |id| allocator.print("Message to connection #{d}", .{id}) catch "",
+        .topic => |t| allocator.print("Message to everyone in {s}", .{t}) catch "",
+    };
+}
+
+pub fn handleChooseConnection(ctx: zx.client.Event) void {
+    const id = number(ctx) orelse return;
+    store.choose(if (store.target == .connection and store.target.connection == id) .none else .{ .connection = id });
+}
+
+pub fn handleChooseTopic(ctx: zx.client.Event) void {
+    const name = ctx.value() orelse return;
+    defer gpa.free(name);
+    store.choose(if (store.target == .topic and std.mem.eql(u8, store.target.topic, name)) .none else .{ .topic = name });
+}
+
+pub fn handleDraft(ctx: zx.client.Event) void {
+    input(ctx, &store.draft);
+}
+
+pub fn handleSend(ctx: zx.client.Event) void {
+    ctx.preventDefault();
+    if (store.draft.len == 0) return;
+    switch (store.target) {
+        .none => return,
+        .connection => |id| store.act(.{ .op = .send, .id = id, .value = store.draft }),
+        .topic => |t| store.act(.{ .op = .publish, .name = t, .value = store.draft }),
+    }
+    store.replace(&store.draft, "");
+}

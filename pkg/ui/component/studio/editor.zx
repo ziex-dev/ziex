@@ -1,0 +1,852 @@
+const DbStudio = @import("Db.zig");
+const assist = @import("assist.zig");
+const Remote = @import("Remote.zig");
+const dom = @import("dom.zig");
+const views = @import("views.zx");
+const storage = zx.util.devtool.storage;
+const sqls = zx.util.devtool.sql;
+const gpa = zx.allocator;
+const Table = DbStudio.Table;
+const Diagnostic = DbStudio.Diagnostic;
+const Tab = struct { name: []const u8, sql: []const u8 };
+// An open tab.
+const Sheet = struct { name: []const u8, buffer: *Buffer };
+const Saved = struct { tabs: []const Tab, active: usize };
+
+// Runs the studio's requests in a server event, one at a time.
+// Backend contract:
+// - `input_id`: []const u8
+// - `studio`: DbStudio
+// - `open(io) !zx.Db`
+// - `highlighter: View.Highlighter`, optional: a better one than the built-in lexer
+// Pages must export `Studio` and `onCall`.
+pub fn Server(comptime Backend: type) type {
+    return struct {
+        pub const Studio = Editor(@This()).Studio;
+        pub const input_id = Backend.input_id;
+        pub const highlighter = if (@hasDecl(Backend, "highlighter")) Backend.highlighter else assist.highlighter;
+        pub const client = Remote.Client(send);
+        pub const side: Remote.Side = .server;
+        pub const source = "db";
+
+        pub fn engine() DbStudio.Engine {
+            return Backend.studio.engine;
+        }
+
+        // Both ways: a request, and the response to the one with the same id.
+        pub const Call = struct { id: u32 = 0, json: []const u8 = "" };
+
+        pub fn onCall(e: *zx.server.Event, call: Call, reply: zx.State(Call).Setter) void {
+            var database = Backend.open(e.io) catch |err| {
+                const failed: storage.Response = .{ .err = @errorName(err) };
+                return reply.set(.{ .id = call.id, .json = failed.stringify(e.arena) catch "" });
+            };
+            reply.set(.{ .id = call.id, .json = storage.answer(&database, e.arena, e.io, engine(), call.json) });
+        }
+
+        pub fn schema(arena: std.mem.Allocator, io: std.Io) ![]const Table {
+            var database = try Backend.open(io);
+            return Backend.studio.schema(&database, arena, io);
+        }
+
+        // --- Browser side --- //
+
+        var calls: Remote.Calls = .{};
+        // The call in flight, or 0.
+        var active: u32 = 0;
+        var outgoing: *zx.State(Call) = undefined;
+        var incoming: *zx.State(Call) = undefined;
+        var on: zx.EventHandler = undefined;
+        // A server event that fails says nothing.
+        var timeout: ?struct { id: i32, callback: js.Callback } = null;
+        const timeout_ms = 60_000;
+
+        pub fn mount(hooks: *zx.Hooks) void {
+            const out = hooks.state(Call, .{});
+            const in = hooks.state(Call, .{});
+            const handler = hooks.bind(onCall, .{ out.value, in });
+            if (zx.platform.isClient()) {
+                outgoing = out;
+                incoming = in;
+                on = handler;
+                hooks.onUnmount(unmounted);
+                if (in.value.id != 0) dom.queue.push(&deliver);
+            }
+        }
+
+        fn unmounted() void {
+            active = 0;
+            stopTimeout();
+            calls.clear();
+            client.reset();
+        }
+
+        fn send(_: Remote.Side, id: u32, json: []const u8) void {
+            calls.push(id, json) catch return client.receive(id, null);
+            dom.queue.push(&pump);
+        }
+
+        fn pump() void {
+            if (comptime !zx.platform.isClient()) return;
+            if (active != 0) return;
+            const call = calls.next() orelse return;
+            active = call.id;
+            Remote.retireText(outgoing.value.json);
+            // Renders, which binds the new value.
+            outgoing.set(.{ .id = call.id, .json = call.json });
+            timeout = blk: {
+                const callback = js.Callback.fromFn(onTimeout, .{});
+                break :blk .{ .id = web.window().setTimeout(callback, timeout_ms, .{}), .callback = callback };
+            };
+            const event = web.Event.new("input", .{});
+            defer event.deinit();
+            on.callback(on.context, .init(@backingInt(event.h)));
+        }
+
+        fn deliver() void {
+            const reply = incoming.value;
+            incoming.value = .{};
+            defer if (reply.json.len > 0) gpa.free(reply.json);
+            // Timed out before it came.
+            if (reply.id == 0 or reply.id != active) return;
+            finish(reply.json);
+        }
+
+        fn onTimeout(_: []const js.Value) void {
+            finish(null);
+        }
+
+        fn finish(body: ?[]const u8) void {
+            const id = active;
+            active = 0;
+            stopTimeout();
+            client.receive(id, body);
+            dom.queue.push(&pump);
+        }
+
+        fn stopTimeout() void {
+            const t = timeout orelse return;
+            timeout = null;
+            web.window().clearTimeout(t.id);
+            t.callback.release();
+        }
+    };
+}
+
+// A query from elsewhere to open, and what to say about it.
+pub const Handoff = struct { sql: []const u8, note: []const u8 = "" };
+
+// Impl contract:
+// - `input_id`: []const u8
+// - `engine() DbStudio.Engine`
+// - `client`: a `Remote.Client`, asked for `side` and `source`
+// - `mount(hooks) void`, optional: called on every render
+// - `handoff() ?Handoff`, optional: taken once per mount
+// - `highlighter`, optional, as in `Server`
+pub fn Editor(comptime Impl: type) type {
+    return struct {
+        const store_key = "studio:" ++ Impl.input_id;
+        const first_name = "Query 1";
+
+        const results = @import("results.zx").Results(struct {
+            pub const engine = Impl.engine;
+            pub const request = ask;
+            pub const openQuery = openInTab;
+            pub const ran = afterRun;
+
+            pub fn tables() []const Table {
+                return ui.tables.get();
+            }
+
+            pub fn readonly() bool {
+                return read_only;
+            }
+        });
+
+        var ui: Ui = undefined;
+        var mounted = false;
+
+        const Ui = struct {
+            tables: *zx.State([]const Table),
+            diagnostic: *zx.State(?Diagnostic),
+            filter: *zx.State([]const u8),
+        };
+
+        var view: ?*View = null;
+        var sheets: std.ArrayList(Sheet) = .empty;
+        var active: usize = 0;
+
+        const provider = assist.provider(struct {
+            pub const engine = Impl.engine;
+
+            pub fn tables() []const Table {
+                return ui.tables.get();
+            }
+        });
+
+        // What the states currently point into.
+        var tables_reply: ?*Remote.Reply = null;
+        var diagnostic_reply: ?*Remote.Reply = null;
+        var tables_id: u32 = 0;
+        var check_id: u32 = 0;
+        var check_again = false;
+        // The text the check was made from: its reply has offsets into it.
+        var check_src: []const u8 = "";
+        var checked: struct { buffer: u32 = 0, version: u32 = 0 } = .{};
+
+        const Mode = enum { tables, history, saved };
+        const Past = struct { sql: []const u8, at: i64, micros: u64 = 0, failed: bool = false };
+        const Named = struct { name: []const u8, sql: []const u8 };
+        const max_history = 100;
+
+        var mode: Mode = .tables;
+        var history: []const Past = &.{};
+        var saved_queries: []const Named = &.{};
+        var new_name: []const u8 = "";
+        var read_only = false;
+        // Why the next run needs a second click.
+        var warning: []const u8 = "";
+        var params: std.ArrayList([]const u8) = .empty;
+
+        pub fn Studio(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { tables: []const Table = &.{} }) zx.Component {
+            const u: Ui = .{
+                .tables = hooks.state([]const Table, props.tables),
+                .diagnostic = hooks.state(?Diagnostic, null),
+                .filter = hooks.state([]const u8, ""),
+            };
+            // Per instance, not a global: client navigation remounts the island.
+            const loaded = hooks.state(bool, false);
+            if (@hasDecl(Impl, "mount")) Impl.mount(hooks);
+            if (zx.platform.isClient()) {
+                ui = u;
+                if (!loaded.value) {
+                    loaded.value = true;
+                    mounted = true;
+                    hooks.onUnmount(unmounted);
+                    dom.queue.push(&load);
+                    if (props.tables.len == 0) dom.queue.push(&refresh);
+                }
+            }
+
+            const at = position();
+            const err = u.diagnostic.get();
+            const running = results.isRunning();
+            const param_count = sqls.paramCount(content());
+
+            return (
+                <div @{allocator} class="studio">
+                    <aside class="studio-sidebar">
+                        <input class="studio-search" type="search" placeholder="Search..." oninput={onFilter} />
+                        <div class="studio-sidebar-bar">
+                            <span class="studio-modes">
+                                {for (std.enums.values(Mode)) |m| (
+                                    <button type="button" aria-pressed={if (m == mode) "true" else "false"} value={@tagName(m)} onclick={onMode}>{modeTitle(m)}</button>
+                                )}
+                            </span>
+                            <span class="studio-actions">
+                                <button type="button" class="studio-icon-button" title="Schema diagram" aria-label="Schema diagram" onclick={onDiagram}>⧉</button>
+                                <button type="button" class="studio-icon-button" title="Refresh" aria-label="Refresh" onclick={onRefresh}>↻</button>
+                            </span>
+                        </div>
+                        {switch (mode) {
+                            .tables => (
+                                <ul class="studio-tables">
+                                    {for (u.tables.get()) |t| (<TableRow table={t} filter={u.filter.get()} />)}
+                                </ul>
+                            ),
+                            .history => (<HistoryList filter={u.filter.get()} />),
+                            .saved => (<SavedList filter={u.filter.get()} />),
+                        }}
+                    </aside>
+
+                    <section class="studio-main">
+                        <div class="studio-tabs" role="tablist">
+                            {if (sheets.items.len == 0) (<QueryTab name={first_name} index={0} active={true} />)}
+                            {for (sheets.items, 0..) |t, i| (<QueryTab name={t.name} index={i} active={i == active} />)}
+                            <button class="studio-tab-add" type="button" title="New query" aria-label="New query" onclick={onAddTab}>+</button>
+                        </div>
+                        <div class="studio-editor" id={Impl.input_id}></div>
+                        <div class="studio-toolbar">
+                            <span>Ln {at.line + 1} Col {at.col + 1}</span>
+                            {if (err) |d| (<span class="studio-error studio-diagnostic" title={d.message}>⚠ {d.message}</span>)}
+                            <div class="studio-actions">
+                                <button type="button" class="studio-button" aria-pressed={if (read_only) "true" else "false"} title="Refuse statements that change data" onclick={onReadOnly}>Read-only</button>
+                                <button type="button" class="studio-button" title="Show how the database runs the statement at the cursor, without running it" onclick={onExplain}>Explain</button>
+                                <kbd class="studio-shortcut">{shortcut()}</kbd>
+                                <button class="studio-run" disabled={running} aria-busy={running} onclick={onRun}>
+                                    <span class={if (running) "studio-run-icon spinning" else "studio-run-icon"} aria-hidden="true"></span>Run
+                                </button>
+                            </div>
+                        </div>
+                        {if (param_count > 0) (
+                            <div class="studio-params">
+                                {for (0..@min(param_count, 50)) |i| (
+                                    <label>
+                                        {i + 1}
+                                        <input type="text" data-param={allocator.print("{d}", .{i}) catch ""} value={paramText(i)} placeholder="NULL" aria-label={allocator.print("Parameter {d}", .{i + 1}) catch ""} oninput={onParam} />
+                                    </label>
+                                )}
+                            </div>
+                        )}
+                        {if (warning.len > 0) (
+                            <div class="studio-toolbar studio-warning" role="alert">
+                                <span>{warning}</span>
+                                <div class="studio-actions">
+                                    <button type="button" class="studio-button" onclick={onCancelRun}>Cancel</button>
+                                    <button type="button" class="studio-button danger" onclick={onRunAnyway}>Run anyway</button>
+                                </div>
+                            </div>
+                        )}
+                        <Lower />
+                    </section>
+                </div>
+            );
+        }
+
+        const Lower = results.View;
+
+        fn modeTitle(m: Mode) []const u8 {
+            return switch (m) {
+                .tables => "Tables",
+                .history => "History",
+                .saved => "Saved",
+            };
+        }
+
+        fn paramText(i: usize) []const u8 {
+            return if (i < params.items.len) params.items[i] else "";
+        }
+
+        fn HistoryList(allocator: zx.Allocator, props: struct { filter: []const u8 }) zx.Component {
+            return (
+                <div @{allocator} class="studio-list">
+                    {if (history.len == 0) (<p class="storage-note">Queries you run are listed here.</p>)}
+                    <ul class="studio-tables">
+                        {for (history, 0..) |h, i| (
+                            <li hidden={props.filter.len > 0 and !DbStudio.containsIgnoreCase(h.sql, props.filter)}>
+                                <button type="button" class="studio-item" title={h.sql} value={allocator.print("{d}", .{i}) catch ""} onclick={onOpenPast}>
+                                    <code>{h.sql[0..cut(h.sql)]}</code>
+                                    <small class={if (h.failed) "studio-error" else ""}>{ago(allocator, h.at)} · {if (h.failed) "failed" else views.elapsed(allocator, h.micros)}</small>
+                                </button>
+                            </li>
+                        )}
+                    </ul>
+                    {if (history.len > 0) (<button type="button" class="studio-button" onclick={onClearHistory}>Clear history</button>)}
+                </div>
+            );
+        }
+
+        fn SavedList(allocator: zx.Allocator, props: struct { filter: []const u8 }) zx.Component {
+            return (
+                <div @{allocator} class="studio-list">
+                    <div class="studio-save">
+                        <input type="text" placeholder="Name this query" aria-label="Query name" value={new_name} oninput={onName} />
+                        <button type="button" class="studio-button" disabled={new_name.len == 0 or content().len == 0} onclick={onSaveQuery}>Save</button>
+                    </div>
+                    <ul class="studio-tables">
+                        {for (saved_queries, 0..) |q, i| (
+                            <li class="studio-row" hidden={props.filter.len > 0 and !DbStudio.containsIgnoreCase(q.name, props.filter)}>
+                                <button type="button" class="studio-item" title={q.sql} value={allocator.print("{d}", .{i}) catch ""} onclick={onOpenSaved}>{q.name}</button>
+                                <button type="button" class="studio-row-action" title="Delete" aria-label={allocator.print("Delete {s}", .{q.name}) catch ""} value={allocator.print("{d}", .{i}) catch ""} onclick={onDeleteSaved}>×</button>
+                            </li>
+                        )}
+                    </ul>
+                </div>
+            );
+        }
+
+        fn TableRow(allocator: zx.Allocator, props: struct { table: Table, filter: []const u8 }) zx.Component {
+            const name = props.table.name;
+            const hidden = props.filter.len > 0 and !DbStudio.containsIgnoreCase(name, props.filter);
+            const value = name;
+            return (
+                <li @{allocator} class="studio-row" {hidden}>
+                    <button class="studio-table" type="button" {value} onclick={onOpenTable}>
+                        <span class="studio-table-icon">{if (props.table.view) "◇" else "▦"}</span>{name}
+                    </button>
+                    {if (!props.table.view) (<button type="button" class="studio-row-action" title="Import CSV" aria-label={allocator.print("Import into {s}", .{name}) catch ""} {value} onclick={onImport}>⇥</button>)}
+                    <button type="button" class="studio-row-action" title="Structure" aria-label={allocator.print("Structure of {s}", .{name}) catch ""} {value} onclick={onStructure}>ⓘ</button>
+                </li>
+            );
+        }
+
+        fn QueryTab(allocator: zx.Allocator, props: struct { name: []const u8, index: usize, active: bool }) zx.Component {
+            const value = allocator.print("{d}", .{props.index}) catch "";
+            return (
+                <div @{allocator} class={if (props.active) "studio-tab active" else "studio-tab"} role="tab">
+                    <button type="button" {value} onclick={onSelectTab}>{props.name}</button>
+                    <button type="button" class="studio-tab-close" title="Close" aria-label="Close" {value} onclick={onCloseTab}>×</button>
+                </div>
+            );
+        }
+
+        fn onFilter(e: zx.client.Event) void {
+            ui.filter.set(zx.allocator.dupe(u8, e.value() orelse "") catch return);
+        }
+
+        fn onOpenTable(e: zx.client.Event) void {
+            const name = e.value() orelse return;
+            const b = current() orelse return;
+            const sql = DbStudio.selectTable(gpa, Impl.engine(), name) catch return;
+            defer gpa.free(sql);
+            b.model.setText(sql, .{}) catch return;
+            run(false);
+        }
+
+        fn onRun(_: zx.client.Event) void {
+            run(false);
+        }
+
+        fn onRunAnyway(_: zx.client.Event) void {
+            run(true);
+        }
+
+        fn onCancelRun(_: zx.client.Event) void {
+            replaceText(&warning, "");
+            zx.client.rerender();
+        }
+
+        fn run(sure: bool) void {
+            if (results.isRunning()) return;
+            const src = content();
+            replaceText(&warning, if (sure) "" else riskIn(src));
+            if (warning.len == 0) results.start(src, params.items);
+            zx.client.rerender();
+        }
+
+        fn riskIn(src: []const u8) []const u8 {
+            if (results.hasEdits()) return "Running this discards your unsaved changes.";
+            if (read_only) return "";
+            const spans = DbStudio.split(gpa, src) catch return "";
+            defer gpa.free(spans);
+            for (spans) |s| if (sqls.riskOf(src[s.start..s.end])) |risk| return risk.message();
+            return "";
+        }
+
+        fn onExplain(_: zx.client.Event) void {
+            explain("");
+        }
+
+        // The statement the cursor is in or just after.
+        fn explain(note: []const u8) void {
+            const src = content();
+            const spans = DbStudio.split(gpa, src) catch return;
+            defer gpa.free(spans);
+            if (spans.len == 0) return;
+            const caret = if (current()) |b| b.model.primary().head else 0;
+            var picked = spans[0];
+            for (spans) |s| if (s.start <= caret) {
+                picked = s;
+            };
+            // `?` placeholders count through the whole text; `$n` don't.
+            const skip = if (Impl.engine() == .postgres) 0 else sqls.paramCount(src[0..picked.start]);
+            results.showPlan(src[picked.start..picked.end], params.items[@min(skip, params.items.len)..], note);
+        }
+
+        fn onReadOnly(_: zx.client.Event) void {
+            read_only = !read_only;
+            dom.queue.push(&saveReadOnly);
+            zx.client.rerender();
+        }
+
+        fn onParam(e: zx.client.Event) void {
+            const text = dom.attribute(e, "data-param") orelse return;
+            defer gpa.free(text);
+            const i = std.fmt.parseInt(usize, text, 10) catch return;
+            while (params.items.len <= i) params.append(gpa, "") catch return;
+            replaceText(&params.items[i], e.value() orelse "");
+        }
+
+        fn onMode(e: zx.client.Event) void {
+            mode = std.meta.stringToEnum(Mode, e.value() orelse return) orelse return;
+            zx.client.rerender();
+        }
+
+        fn onDiagram(_: zx.client.Event) void {
+            results.showDiagram();
+        }
+
+        fn onRefresh(_: zx.client.Event) void {
+            refresh();
+        }
+
+        fn onStructure(e: zx.client.Event) void {
+            results.showStructure(e.value() orelse return);
+        }
+
+        fn onImport(e: zx.client.Event) void {
+            results.showImport(e.value() orelse return);
+        }
+
+        fn onOpenPast(e: zx.client.Event) void {
+            const i = index(e) orelse return;
+            if (i < history.len) addTab("History", history[i].sql);
+        }
+
+        fn onClearHistory(_: zx.client.Event) void {
+            history = &.{};
+            dom.queue.push(&saveHistory);
+            zx.client.rerender();
+        }
+
+        fn onName(e: zx.client.Event) void {
+            replaceText(&new_name, e.value() orelse "");
+            zx.client.rerender();
+        }
+
+        // Saving under a name that exists replaces it.
+        fn onSaveQuery(_: zx.client.Event) void {
+            const item: Named = .{ .name = gpa.dupe(u8, new_name) catch return, .sql = gpa.dupe(u8, content()) catch return };
+            var next: std.ArrayList(Named) = .empty;
+            next.append(gpa, item) catch return;
+            for (saved_queries) |q| if (!std.mem.eql(u8, q.name, item.name)) next.append(gpa, q) catch return;
+            saved_queries = next.items;
+            replaceText(&new_name, "");
+            dom.queue.push(&saveNamed);
+            zx.client.rerender();
+        }
+
+        fn onOpenSaved(e: zx.client.Event) void {
+            const i = index(e) orelse return;
+            if (i < saved_queries.len) addTab(saved_queries[i].name, saved_queries[i].sql);
+        }
+
+        fn onDeleteSaved(e: zx.client.Event) void {
+            const i = index(e) orelse return;
+            if (i >= saved_queries.len) return;
+            saved_queries = std.mem.concat(gpa, Named, &.{ saved_queries[0..i], saved_queries[i + 1 ..] }) catch return;
+            dom.queue.push(&saveNamed);
+            zx.client.rerender();
+        }
+
+        // --- Database --- //
+
+        fn ask(req: Remote.Request, callback: Remote.Callback, latest: ?*u32) void {
+            var full = req;
+            full.source = Impl.source;
+            Impl.client.request(Impl.side, full, callback, latest);
+        }
+
+        fn unmounted() void {
+            mounted = false;
+            if (view) |v| v.destroy();
+            view = null;
+            for (sheets.items) |t| drop(t);
+            sheets.clearRetainingCapacity();
+            active = 0;
+            tables_id = 0;
+            check_id = 0;
+            check_again = false;
+            replaceText(&warning, "");
+            results.reset();
+        }
+
+        // Reloads the schema, e.g. after connecting to another app.
+        pub fn refresh() void {
+            if (!mounted) return;
+            ask(.{ .op = .query, .readonly = true, .limit = DbStudio.schema_limit, .statements = &DbStudio.schemaQueries(Impl.engine()) }, onTables, &tables_id);
+        }
+
+        fn onTables(reply: *Remote.Reply) void {
+            if (reply.id != tables_id) return reply.deinit();
+            tables_id = 0;
+            const next = DbStudio.tablesFrom(reply.arena.allocator(), reply.response.statements) catch |err| {
+                std.log.warn("studio schema: {t}", .{err});
+                return reply.deinit();
+            };
+            ui.tables.set(next);
+            keep(&tables_reply, reply);
+        }
+
+        // One at a time: typing outpaces the round trips, and only the last text matters.
+        fn check() void {
+            if (!mounted) return;
+            if (check_id != 0) {
+                check_again = true;
+                return;
+            }
+            const b = current() orelse return;
+            replaceText(&check_src, content());
+            checked = .{ .buffer = b.id, .version = b.model.version };
+            const spans = DbStudio.split(gpa, check_src) catch return;
+            defer gpa.free(spans);
+            if (spans.len == 0) return showDiagnostic(null);
+            const queries = gpa.alloc(storage.Query, spans.len) catch return;
+            defer gpa.free(queries);
+            for (spans, queries) |s, *q| q.* = .{ .sql = check_src[s.start..s.end] };
+            ask(.{ .op = .check, .statements = queries }, onChecked, &check_id);
+        }
+
+        fn onChecked(reply: *Remote.Reply) void {
+            if (reply.id != check_id) return reply.deinit();
+            check_id = 0;
+            const again = check_again;
+            check_again = false;
+            showDiagnostic(diagnosticOf(reply.response));
+            keep(&diagnostic_reply, reply);
+            if (again) check();
+        }
+
+        fn showDiagnostic(d: ?Diagnostic) void {
+            ui.diagnostic.set(d);
+            const b = current() orelse return;
+            // About a text that's gone; another check is on its way.
+            if (b.id != checked.buffer or b.model.version != checked.version) return;
+            const problem: ?features.Problem = if (d) |found| if (found.end > found.start) .{
+                .from = found.start,
+                .to = found.end,
+                .severity = .@"error",
+                .message = found.message,
+            } else null else null;
+            b.setProblems(if (problem) |*p| p[0..1] else &.{}) catch {};
+        }
+
+        fn diagnosticOf(response: storage.Response) ?Diagnostic {
+            if (response.err) |err| return .{ .message = err };
+            const statements = response.statements;
+            if (statements.len == 0) return null;
+            const err = statements[statements.len - 1].err orelse return null;
+            const spans = DbStudio.split(gpa, check_src) catch return null;
+            defer gpa.free(spans);
+            return if (statements.len <= spans.len) DbStudio.describe(check_src, spans[statements.len - 1], err) else null;
+        }
+
+        fn keep(slot: *?*Remote.Reply, reply: *Remote.Reply) void {
+            if (slot.*) |old| old.retire();
+            slot.* = reply;
+        }
+
+        fn replaceText(slot: *[]const u8, text: []const u8) void {
+            const next = gpa.dupe(u8, text) catch return;
+            Remote.retireText(slot.*);
+            slot.* = next;
+        }
+
+        fn openInTab(sql: []const u8, name: []const u8) void {
+            addTab(name, sql);
+            run(false);
+        }
+
+        fn afterRun(sql: []const u8, micros: u64, error_text: []const u8) void {
+            remember(.{ .sql = sql, .at = dom.nowMs(), .micros = micros, .failed = error_text.len > 0 }) catch {};
+            // It may have changed the schema.
+            if (!sqls.isRead(sql)) refresh();
+        }
+
+        fn remember(entry: Past) !void {
+            var item = entry;
+            item.sql = try gpa.dupe(u8, entry.sql);
+            var next: std.ArrayList(Past) = .empty;
+            try next.append(gpa, item);
+            for (history) |h| {
+                if (next.items.len == max_history) break;
+                if (!std.mem.eql(u8, h.sql, item.sql)) try next.append(gpa, h);
+            }
+            history = next.items;
+            dom.queue.push(&saveHistory);
+        }
+
+        // --- Editing --- //
+
+        fn current() ?*Buffer {
+            return if (active < sheets.items.len) sheets.items[active].buffer else null;
+        }
+
+        // Only until the next edit.
+        fn content() []const u8 {
+            return if (current()) |b| b.model.text.all() else "";
+        }
+
+        fn position() struct { line: u32 = 0, col: u32 = 0 } {
+            const b = current() orelse return .{};
+            const head = b.model.primary().head;
+            const line = b.model.text.lineAt(head);
+            const before = b.model.text.slice(b.model.text.lineStart(line), head);
+            return .{ .line = line, .col = @intCast(std.unicode.utf8CountCodepoints(before) catch before.len) };
+        }
+
+        fn edited(_: ?*anyopaque, _: *Buffer) void {
+            dom.queue.push(&save);
+            dom.queue.push(&check);
+            if (warning.len > 0) replaceText(&warning, "");
+        }
+
+        fn moved(_: ?*anyopaque, _: *View) void {
+            dom.queue.push(&render);
+        }
+
+        fn render() void {
+            if (mounted) zx.client.rerender();
+        }
+
+        const actions = [_]View.Action{.init("Run", "Mod-Enter", struct {
+            // Not from the key's event, as it may suspend.
+            fn call(_: ?*anyopaque, _: *View) void {
+                dom.queue.push(&runSoon);
+            }
+        }.call)};
+
+        fn runSoon() void {
+            run(false);
+        }
+
+        fn onSelectTab(e: zx.client.Event) void {
+            const i = index(e) orelse return;
+            if (i != active and i < sheets.items.len) open(i);
+        }
+
+        fn addTab(name: []const u8, sql: []const u8) void {
+            append(name, sql) catch return;
+            open(sheets.items.len - 1);
+        }
+
+        fn append(name: []const u8, sql: []const u8) !void {
+            try sheets.ensureUnusedCapacity(gpa, 1);
+            const own = try gpa.dupe(u8, name);
+            errdefer gpa.free(own);
+            const b = try Buffer.create("studio:", sql, &editing.Language.sql, .{});
+            b.provider = provider;
+            b.watcher = .{ .changed = edited };
+            sheets.appendAssumeCapacity(.{ .name = own, .buffer = b });
+        }
+
+        fn drop(t: Sheet) void {
+            t.buffer.destroy();
+            // Tabs on the page may still have it.
+            Remote.retireText(t.name);
+        }
+
+        fn onAddTab(_: zx.client.Event) void {
+            var buf: [32]u8 = undefined;
+            var n: usize = sheets.items.len + 1;
+            const name = while (true) : (n += 1) {
+                const candidate = std.mem.print(&buf, "Query {d}", .{n}) catch return;
+                for (sheets.items) |t| {
+                    if (std.mem.eql(u8, t.name, candidate)) break;
+                } else break candidate;
+            };
+            addTab(name, "");
+            if (view) |v| v.focus();
+        }
+
+        fn onCloseTab(e: zx.client.Event) void {
+            const i = index(e) orelse return;
+            if (i >= sheets.items.len) return;
+            if (sheets.items.len == 1) append(first_name, "") catch return;
+            const closed = sheets.orderedRemove(i);
+            open(if (active > i or active == sheets.items.len) active - 1 else active);
+            drop(closed);
+        }
+
+        fn save() void {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            // A copy, as tabs can change while it's stored.
+            const tabs = arena.allocator().alloc(Tab, sheets.items.len) catch return;
+            for (sheets.items, tabs) |t, *o| o.* = .{
+                .name = arena.allocator().dupe(u8, t.name) catch return,
+                .sql = arena.allocator().dupe(u8, t.buffer.model.text.all()) catch return,
+            };
+            zx.kv.putAs(gpa, store_key, Saved{ .tabs = tabs, .active = active }, .{}) catch |err| std.log.warn("save queries: {t}", .{err});
+        }
+
+        // Under their own keys: a kv value whose type changes is dropped, and these may grow.
+        const history_key = store_key ++ ":history";
+        const named_key = store_key ++ ":saved";
+        const readonly_key = store_key ++ ":readonly";
+
+        fn saveHistory() void {
+            zx.kv.putAs(gpa, history_key, history, .{}) catch |err| std.log.warn("save history: {t}", .{err});
+        }
+
+        fn saveNamed() void {
+            zx.kv.putAs(gpa, named_key, saved_queries, .{}) catch |err| std.log.warn("save queries: {t}", .{err});
+        }
+
+        fn saveReadOnly() void {
+            zx.kv.putAs(gpa, readonly_key, read_only, .{}) catch |err| std.log.warn("save read-only mode: {t}", .{err});
+        }
+
+        fn load() void {
+            if (comptime !zx.platform.isClient()) return;
+            read_only = (zx.kv.as(gpa, readonly_key, bool) catch null) orelse false;
+            history = (zx.kv.as(gpa, history_key, []const Past) catch null) orelse &.{};
+            saved_queries = (zx.kv.as(gpa, named_key, []const Named) catch null) orelse &.{};
+            const saved = zx.kv.as(gpa, store_key, Saved) catch null;
+            // Left meanwhile.
+            if (!mounted or view != null) return;
+            mountEditor() catch |err| return std.log.err("studio editor: {t}", .{err});
+            if (saved) |s| for (s.tabs) |t| append(t.name, t.sql) catch break;
+            if (sheets.items.len == 0) append(first_name, "") catch return;
+            open(if (saved) |s| @min(s.active, sheets.items.len - 1) else 0);
+            if (@hasDecl(Impl, "handoff")) if (Impl.handoff()) |h| {
+                addTab("From a request", h.sql);
+                explain(h.note);
+            };
+            zx.client.rerender();
+        }
+
+        fn mountEditor() !void {
+            const host = dom.byId(web.HtmlElement, Impl.input_id) orelse return error.NotOnPage;
+            defer host.deinit();
+            view = try .mount(host.h, .{
+                .label = "SQL",
+                .placeholder = "SELECT * FROM customers LIMIT 100;",
+                .highlighter = if (@hasDecl(Impl, "highlighter")) Impl.highlighter else assist.highlighter,
+                .actions = &actions,
+                .moved = moved,
+            });
+        }
+
+        fn open(i: usize) void {
+            active = i;
+            if (view) |v| v.show(sheets.items[i].buffer);
+            dom.queue.push(&save);
+            check();
+            zx.client.rerender();
+        }
+    };
+}
+
+// ⌘↵ on Apple platforms, Ctrl↵ elsewhere; the server can't tell, so it renders ⌘↵.
+fn shortcut() []const u8 {
+    const S = struct {
+        var label: ?[]const u8 = null;
+    };
+    if (!zx.platform.isClient()) return "⌘↵";
+    if (S.label) |l| return l;
+    const window = web.window();
+    defer window.deinit();
+    const navigator = window.navigator();
+    defer navigator.deinit();
+    const agent = navigator.userAgent(zx.allocator) catch return "⌘↵";
+    defer zx.allocator.free(agent);
+    S.label = if (std.mem.find(u8, agent, "Mac") != null) "⌘↵" else "Ctrl↵";
+    return S.label.?;
+}
+
+fn index(e: zx.client.Event) ?usize {
+    return std.fmt.parseInt(usize, e.value() orelse return null, 10) catch null;
+}
+
+// One line's worth, not inside a character.
+fn cut(sql: []const u8) usize {
+    var end = @min(sql.len, 120);
+    while (end < sql.len and end > 0 and sql[end] & 0xc0 == 0x80) end -= 1;
+    return end;
+}
+
+fn ago(allocator: std.mem.Allocator, at: i64) []const u8 {
+    const minutes = @divTrunc(@max(0, dom.nowMs() - at), 60_000);
+    if (minutes < 1) return "just now";
+    return (if (minutes < 60) allocator.print("{d} min ago", .{minutes}) else if (minutes < 60 * 24) allocator.print("{d} h ago", .{@divTrunc(minutes, 60)}) else allocator.print("{d} d ago", .{@divTrunc(minutes, 60 * 24)})) catch "";
+}
+
+const js = zx.client.js;
+const web = zx.client.web;
+const editing = @import("editor");
+const features = editing.features;
+const View = editing.View;
+const Buffer = editing.Buffer;
+const zx = @import("zx");
+const std = @import("std");

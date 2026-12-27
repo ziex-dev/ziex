@@ -1,0 +1,718 @@
+// Storage explorer: every store an app has, on the server and in the browser, in one layout.
+// Databases open in the SQL studio; everything else is a list of entries and a value.
+const Remote = @import("Remote.zig");
+const dom = @import("dom.zig");
+const views = @import("views.zx");
+const editor = @import("editor.zx");
+const Db = @import("Db.zig");
+
+const storage = zx.util.devtool.storage;
+const Entry = storage.Entry;
+const Side = storage.Side;
+const Source = storage.Source;
+const gpa = zx.allocator;
+
+// Conn contract:
+// - `send(Side, id, json) void`: answers through `Explorer(Conn).client.receive`
+// - `unavailable(Side) ?[]const u8`: why a side can't be reached, or null
+// - `highlighter: View.Highlighter`, optional: for the languages with a grammar
+pub fn Explorer(comptime Conn: type) type {
+    return struct {
+        const Self = @This();
+        pub const client = Remote.Client(Conn.send);
+
+        const editor_id = "storage-value";
+        const file_id = "storage-file";
+        const db = editor.Editor(struct {
+            pub const input_id = "storage-sql";
+            pub const client = Self.client;
+            pub const side: Side = .server;
+            pub const source = "db";
+            pub const handoff = takeQuery;
+
+            pub fn engine() Db.Engine {
+                for (sourcesOf(.server)) |s| if (s.engine) |e| return e;
+                return .sqlite;
+            }
+        });
+        const Studio = db.Studio;
+
+        // --- Queries from other pages --- //
+
+        const query_key = "ziex:open-query";
+        const Query = struct { sql: []const u8, micros: u64 };
+
+        var query: ?Query = null;
+
+        // Opens `sql` in the studio the next time the explorer shows, which may be another page.
+        pub fn handOff(sql: []const u8, micros: u64) void {
+            if (comptime !zx.platform.isClient()) return;
+            const json = std.json.Stringify.valueAlloc(gpa, Query{ .sql = sql, .micros = micros }, .{}) catch return;
+            defer gpa.free(json);
+            const session = web.window().sessionStorage();
+            defer session.deinit();
+            session.setItem(query_key, json);
+        }
+
+        fn receiveQuery() void {
+            if (comptime !zx.platform.isClient()) return;
+            const session = web.window().sessionStorage();
+            defer session.deinit();
+            const json = (session.getItem(gpa, query_key) catch return) orelse return;
+            defer gpa.free(json);
+            session.removeItem(query_key);
+            query = std.json.parseFromSliceLeaky(Query, gpa, json, .{ .allocate = .alloc_always }) catch return;
+            _ = openDatabase();
+        }
+
+        fn openDatabase() bool {
+            for (sourcesOf(.server)) |s| if (s.kind == .db) {
+                open(.server, s.id);
+                return true;
+            };
+            return false;
+        }
+
+        fn takeQuery() ?editor.Handoff {
+            const q = query orelse return null;
+            query = null;
+            return .{ .sql = q.sql, .note = gpa.print("Took {s} in the request.", .{views.elapsed(gpa, q.micros)}) catch "" };
+        }
+
+        // --- State --- //
+
+        const Mode = enum { view, create };
+
+        var started = false;
+        var sources: std.enums.EnumArray(Side, ?*Remote.Reply) = .initFill(null);
+        var source_side: Side = .server;
+        var source_id: []const u8 = "";
+
+        var dir: []const u8 = "";
+        // One reply per loaded page.
+        var pages: std.ArrayList(*Remote.Reply) = .empty;
+        var listing = false;
+        var filter: []const u8 = "";
+
+        var selected: []const u8 = "";
+        var value: ?*Remote.Reply = null;
+        var draft: ?[]const u8 = null;
+        // Shows `value` when it's a file.
+        var view: ?*View = null;
+        var buffer: ?*Buffer = null;
+        var new_name: []const u8 = "";
+        var mode: Mode = .view;
+        var confirming = false;
+        var message: []const u8 = "";
+        // The requests whose replies still matter, 0 for none: a slow one can answer after the user
+        // has moved on.
+        var list_id: u32 = 0;
+        var value_id: u32 = 0;
+        var change_id: u32 = 0;
+
+        fn sourcesOf(side: Side) []const Source {
+            return if (sources.get(side)) |reply| reply.response.sources else &.{};
+        }
+
+        fn current() ?Source {
+            for (sourcesOf(source_side)) |s| if (std.mem.eql(u8, s.id, source_id)) return s;
+            return null;
+        }
+
+        // --- Loading --- //
+
+        // Refetches everything, e.g. for another app or after a rebuild.
+        pub fn reload() void {
+            if (!started) return;
+            for (std.enums.values(Side)) |side| loadSources(side);
+            db.refresh();
+        }
+
+        fn start() void {
+            if (started) return;
+            started = true;
+            for (std.enums.values(Side)) |side| loadSources(side);
+        }
+
+        fn loadSources(side: Side) void {
+            if (Conn.unavailable(side) != null) return;
+            client.request(side, .{ .op = .sources }, switch (side) {
+                .server => &onServerSources,
+                .browser => &onBrowserSources,
+            }, null);
+        }
+
+        fn onServerSources(reply: *Remote.Reply) void {
+            onSources(.server, reply);
+        }
+
+        fn onBrowserSources(reply: *Remote.Reply) void {
+            onSources(.browser, reply);
+        }
+
+        fn onSources(side: Side, reply: *Remote.Reply) void {
+            defer zx.client.rerender();
+            if (sources.get(side)) |old| {
+                // The app is restarting: keep what's on screen.
+                if (reply.response.err != null and old.response.err == null) return reply.deinit();
+                old.retire();
+            }
+            sources.set(side, reply);
+            if (side == .server and query != null and openDatabase()) return;
+            if (current()) |s| {
+                if (side == source_side and s.kind != .db) loadList();
+                return;
+            }
+            // The first store there is, server before browser.
+            for (std.enums.values(Side)) |other| {
+                const list = sourcesOf(other);
+                if (list.len > 0) return open(other, list[0].id);
+            }
+        }
+
+        fn open(side: Side, id: []const u8) void {
+            source_side = side;
+            set(&source_id, id);
+            set(&filter, "");
+            enter("");
+        }
+
+        fn enter(path: []const u8) void {
+            set(&dir, path);
+            deselect();
+            clearPages();
+            list_id = 0;
+            const s = current() orelse return;
+            if (s.kind != .db) loadList();
+        }
+
+        fn loadList() void {
+            requestList("");
+        }
+
+        fn requestList(cursor: []const u8) void {
+            listing = cursor.len == 0;
+            client.request(source_side, .{ .op = .list, .source = source_id, .path = dir, .cursor = cursor }, onList, &list_id);
+        }
+
+        fn onList(reply: *Remote.Reply) void {
+            if (reply.id != list_id) return reply.deinit();
+            list_id = 0;
+            defer zx.client.rerender();
+            if (listing) clearPages();
+            listing = false;
+            pages.append(gpa, reply) catch reply.deinit();
+        }
+
+        fn clearPages() void {
+            for (pages.items) |p| p.retire();
+            pages.clearRetainingCapacity();
+        }
+
+        fn loadValue(path: []const u8) void {
+            deselect();
+            set(&selected, path);
+            client.request(source_side, .{ .op = .read, .source = source_id, .path = path }, onValue, &value_id);
+        }
+
+        fn onValue(reply: *Remote.Reply) void {
+            if (reply.id != value_id) return reply.deinit();
+            value_id = 0;
+            if (value) |old| old.retire();
+            value = reply;
+            dom.queue.push(&fillEditor);
+            zx.client.rerender();
+        }
+
+        fn deselect() void {
+            if (value) |old| old.retire();
+            value = null;
+            closeFile();
+            value_id = 0;
+            change_id = 0;
+            set(&selected, "");
+            set(&message, "");
+            clearDraft();
+            mode = .view;
+            confirming = false;
+        }
+
+        fn clearDraft() void {
+            if (draft) |d| gpa.free(d);
+            draft = null;
+        }
+
+        fn onWritten(reply: *Remote.Reply) void {
+            defer reply.deinit();
+            if (reply.id != change_id) return;
+            change_id = 0;
+            defer zx.client.rerender();
+            if (reply.response.err) |err| return set(&message, err);
+            const path = gpa.dupe(u8, selected) catch return;
+            defer gpa.free(path);
+            loadList();
+            loadValue(path);
+            set(&message, "Saved");
+        }
+
+        fn onDeleted(reply: *Remote.Reply) void {
+            defer reply.deinit();
+            if (reply.id != change_id) return;
+            change_id = 0;
+            defer zx.client.rerender();
+            confirming = false;
+            if (reply.response.err) |err| return set(&message, err);
+            deselect();
+            loadList();
+        }
+
+        fn set(slot: *[]const u8, text: []const u8) void {
+            const next = gpa.dupe(u8, text) catch return;
+            Remote.retireText(slot.*);
+            slot.* = next;
+        }
+
+        // Both editors are uncontrolled, so a new value goes in by hand once they're on the page.
+        fn fillEditor() void {
+            if (comptime !zx.platform.isClient()) return;
+            const shown = if (value) |v| v.response.value orelse return else null;
+            const text = draft orelse if (shown) |v| editable(v).text else "";
+            if (dom.byId(web.HtmlElement, file_id)) |host| {
+                defer host.deinit();
+                return openFile(host, text, !canEdit(shown orelse return)) catch |err| std.log.err("file editor: {t}", .{err});
+            }
+            const doc = web.document();
+            defer doc.deinit();
+            const input = (doc.getElementById(editor_id) orelse return).as(web.HtmlTextAreaElement);
+            defer input.deinit();
+            input.setValue(text);
+        }
+
+        fn canEdit(v: storage.Value) bool {
+            const s = current() orelse return false;
+            return s.writable and !v.readonly and !v.truncated and v.encoding == .text;
+        }
+
+        // --- Files --- //
+
+        fn openFile(host: web.HtmlElement, text: []const u8, read_only: bool) !void {
+            closeFile();
+            const language: *const Language = .of(selected);
+            const b = try Buffer.create(selected, text, language, .{ .tab_size = language.tab_size, .read_only = read_only });
+            errdefer b.destroy();
+            b.watcher = .{ .changed = onFileChanged };
+            const v = try View.mount(host.h, .{ .label = "File", .highlighter = .{ .highlight = highlight, .close = forget } });
+            v.show(b);
+            view = v;
+            buffer = b;
+        }
+
+        fn closeFile() void {
+            if (view) |v| v.destroy();
+            view = null;
+            if (buffer) |b| b.destroy();
+            buffer = null;
+        }
+
+        fn onFileChanged(_: ?*anyopaque, b: *Buffer) void {
+            const text = b.model.text.writeEol(gpa, b.model.eol) catch return;
+            const first = draft == null;
+            clearDraft();
+            draft = text;
+            if (first) dom.queue.push(&render);
+        }
+
+        fn render() void {
+            zx.client.rerender();
+        }
+
+        var grammars_used = false;
+        // E.g. a browser without JSPI. The page's own lexer does for the rest of the visit.
+        var grammars_failed = false;
+
+        fn highlight(ctx: ?*anyopaque, arena: std.mem.Allocator, request: highlighting.Request) anyerror!highlighting.Response {
+            var own = request;
+            if (@hasDecl(Conn, "highlighter")) {
+                const language = Language.byId(request.language) orelse &Language.plain;
+                if (language.grammar and !grammars_failed) {
+                    grammars_used = true;
+                    // The buffer may be gone once the worker has answered.
+                    if (request.text) |t| own.text = try arena.dupe(u8, t);
+                    if (Conn.highlighter.highlight(ctx, arena, request)) |found| return found else |err| {
+                        std.log.warn("highlighting without a grammar: {t}", .{err});
+                        grammars_failed = true;
+                    }
+                }
+            }
+            own.edits = &.{};
+            if (std.mem.eql(u8, own.language, Language.sql.id)) return assist.highlighter.highlight(null, arena, own);
+            return editing.core.lexer.highlight(arena, own);
+        }
+
+        fn forget(ctx: ?*anyopaque, id: u32) void {
+            if (!@hasDecl(Conn, "highlighter") or !grammars_used or grammars_failed) return;
+            if (Conn.highlighter.close) |close| close(ctx, id);
+        }
+
+        // --- Events --- //
+
+        fn onSource(e: zx.client.Event) void {
+            // `<side>/<id>`
+            const picked = e.value() orelse return;
+            const slash = std.mem.findScalar(u8, picked, '/') orelse return;
+            const side = std.meta.stringToEnum(Side, picked[0..slash]) orelse return;
+            open(side, picked[slash + 1 ..]);
+            zx.client.rerender();
+        }
+
+        fn onEntry(e: zx.client.Event) void {
+            const path = e.value() orelse return;
+            for (pages.items) |p| for (p.response.entries) |entry| {
+                if (!std.mem.eql(u8, entry.path, path)) continue;
+                if (entry.dir) {
+                    set(&filter, "");
+                    enter(path);
+                } else loadValue(path);
+                return zx.client.rerender();
+            };
+        }
+
+        fn onCrumb(e: zx.client.Event) void {
+            enter(e.value() orelse "");
+            zx.client.rerender();
+        }
+
+        fn onFilter(e: zx.client.Event) void {
+            set(&filter, e.value() orelse "");
+            zx.client.rerender();
+        }
+
+        fn onRefresh(_: zx.client.Event) void {
+            loadList();
+            zx.client.rerender();
+        }
+
+        fn onReload(_: zx.client.Event) void {
+            reload();
+        }
+
+        fn onMore(_: zx.client.Event) void {
+            if (list_id != 0 or pages.items.len == 0) return;
+            requestList(pages.items[pages.items.len - 1].response.cursor orelse return);
+        }
+
+        fn onDraft(e: zx.client.Event) void {
+            const text = gpa.dupe(u8, e.value() orelse "") catch return;
+            const first = draft == null;
+            clearDraft();
+            draft = text;
+            if (first) zx.client.rerender();
+        }
+
+        fn onNew(_: zx.client.Event) void {
+            deselect();
+            mode = .create;
+            set(&new_name, "");
+            dom.queue.push(&fillEditor);
+            zx.client.rerender();
+        }
+
+        fn onName(e: zx.client.Event) void {
+            set(&new_name, e.value() orelse "");
+        }
+
+        fn onSave(_: zx.client.Event) void {
+            if (change_id != 0) return;
+            defer zx.client.rerender();
+            if (mode == .create) {
+                if (new_name.len == 0) return set(&message, "Enter a name first");
+                const path = std.mem.concat(gpa, u8, &.{ dir, new_name }) catch return;
+                defer gpa.free(path);
+                for (pages.items) |p| for (p.response.entries) |entry| {
+                    if (std.mem.eql(u8, entry.path, path)) return set(&message, "That name is taken");
+                };
+                set(&selected, path);
+                return write(path, draft orelse "");
+            }
+            const text = draft orelse return;
+            const v = (value orelse return).response.value orelse return;
+            const full = std.mem.concat(gpa, u8, &.{ editable(v).prefix, text }) catch return;
+            defer gpa.free(full);
+            write(selected, full);
+        }
+
+        fn write(path: []const u8, text: []const u8) void {
+            client.request(source_side, .{ .op = .write, .source = source_id, .path = path, .value = text }, onWritten, &change_id);
+        }
+
+        // The first click asks, the second deletes; `confirm()` doesn't work in every devtools panel.
+        fn onDelete(_: zx.client.Event) void {
+            if (change_id != 0) return;
+            defer zx.client.rerender();
+            if (!confirming) {
+                confirming = true;
+                return;
+            }
+            client.request(source_side, .{ .op = .delete, .source = source_id, .path = selected }, onDeleted, &change_id);
+        }
+
+        fn onCancel(_: zx.client.Event) void {
+            if (confirming) confirming = false else deselect();
+            zx.client.rerender();
+        }
+
+        // --- View --- //
+
+        pub fn Panel(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+            const loaded = hooks.state(bool, false);
+            if (zx.platform.isClient()) {
+                start();
+                if (!loaded.value) {
+                    loaded.value = true;
+                    hooks.onUnmount(closeFile);
+                    // What was open before leaving the page.
+                    if (value != null) dom.queue.push(&fillEditor);
+                    receiveQuery();
+                }
+            }
+            const source = current();
+            const is_db = if (source) |s| s.kind == .db else false;
+            return (
+                <div @{allocator} class="storage">
+                    <nav class="storage-sources" aria-label="Storage">
+                        <SourceGroup side={.server} title="Server" />
+                        <SourceGroup side={.browser} title="Browser" />
+                    </nav>
+                    <div class="storage-body">
+                        {if (is_db) (<Studio />) else if (source) |s| (<Entries source={s} />) else (<Nothing />)}
+                    </div>
+                </div>
+            );
+        }
+
+        fn Nothing(allocator: zx.Allocator) zx.Component {
+            const err = if (sources.get(.server)) |reply| reply.response.err else null;
+            return (
+                <div @{allocator} class="storage-empty">
+                    <p>{err orelse "Looking for storage…"}</p>
+                    <button type="button" class="studio-button" onclick={onReload}>Retry</button>
+                </div>
+            );
+        }
+
+        fn SourceGroup(allocator: zx.Allocator, props: struct { side: Side, title: []const u8 }) zx.Component {
+            const list = sourcesOf(props.side);
+            const note = Conn.unavailable(props.side) orelse if (sources.get(props.side)) |reply| reply.response.err else null;
+            return (
+                <section @{allocator} class="storage-group">
+                    <h2>{props.title}</h2>
+                    {if (note) |text| (<p class="storage-note">{text}</p>)}
+                    {for (list, 0..) |s, i| (
+                        <SourceRow side={props.side} source={s} heading={i == 0 or list[i - 1].kind != s.kind} />
+                    )}
+                </section>
+            );
+        }
+
+        fn SourceRow(allocator: zx.Allocator, props: struct { side: Side, source: Source, heading: bool }) zx.Component {
+            const s = props.source;
+            const active = props.side == source_side and std.mem.eql(u8, s.id, source_id);
+            const id = allocator.print("{t}/{s}", .{ props.side, s.id }) catch "";
+            const group = kindTitle(s.kind);
+            return (
+                <div @{allocator}>
+                    {if (group != null and props.heading) (<h3>{group.?}</h3>)}
+                    <button type="button" class={if (active) "studio-table active" else "studio-table"} value={id} title={s.label} onclick={onSource}>
+                        <span class="studio-table-icon" aria-hidden="true">{kindIcon(s.kind)}</span>
+                        <span class="storage-name">{s.label}</span>
+                        {if (s.engine) |e| (<small>{@tagName(e)}</small>)}
+                    </button>
+                </div>
+            );
+        }
+
+        fn Entries(allocator: zx.Allocator, props: struct { source: Source }) zx.Component {
+            const s = props.source;
+            var total: usize = 0;
+            for (pages.items) |p| total += p.response.entries.len;
+            const last = if (pages.items.len > 0) pages.items[pages.items.len - 1].response else storage.Response{};
+            return (
+                <div @{allocator} class="studio">
+                    <aside class="studio-sidebar">
+                        <input class="studio-search" type="search" placeholder="Search..." value={filter} oninput={onFilter} />
+                        <div class="studio-sidebar-bar">
+                            <Crumbs label={s.label} />
+                            <span class="studio-actions">
+                                {if (s.writable) (<button type="button" class="studio-icon-button" title="New entry" aria-label="New entry" onclick={onNew}>+</button>)}
+                                <button type="button" class="studio-icon-button" title="Refresh" aria-label="Refresh" onclick={onRefresh}>↻</button>
+                            </span>
+                        </div>
+                        <ul class="studio-tables">
+                            {for (pages.items) |p| (
+                                <>
+                                    {for (p.response.entries) |entry| (<EntryRow entry={entry} />)}
+                                </>
+                            )}
+                        </ul>
+                        {if (last.err) |err| (<p class="storage-note studio-error">{err}</p>)}
+                        {if (total == 0 and last.err == null) (<p class="storage-note">{if (list_id != 0) "Loading…" else "Nothing stored here"}</p>)}
+                        {if (last.cursor != null) (<button type="button" class="studio-button" onclick={onMore}>Load more</button>)}
+                    </aside>
+                    <section class="studio-main">
+                        <ValueView source={s} />
+                    </section>
+                </div>
+            );
+        }
+
+        fn Crumbs(allocator: zx.Allocator, props: struct { label: []const u8 }) zx.Component {
+            const Crumb = struct { name: []const u8, path: []const u8 };
+            var crumbs: std.ArrayList(Crumb) = .empty;
+            var at: usize = 0;
+            while (std.mem.findScalarPos(u8, dir, at, '/')) |slash| : (at = slash + 1) {
+                crumbs.append(allocator, .{ .name = dir[at..slash], .path = dir[0 .. slash + 1] }) catch break;
+            }
+            return (
+                <span @{allocator} class="storage-crumbs">
+                    <button type="button" value="" onclick={onCrumb}>{props.label}</button>
+                    {for (crumbs.items) |c| (
+                        <span>/<button type="button" value={c.path} onclick={onCrumb}>{c.name}</button></span>
+                    )}
+                </span>
+            );
+        }
+
+        fn EntryRow(allocator: zx.Allocator, props: struct { entry: Entry }) zx.Component {
+            const entry = props.entry;
+            const hidden = filter.len > 0 and !Db.containsIgnoreCase(entry.name, filter);
+            const active = std.mem.eql(u8, entry.path, selected);
+            return (
+                <li @{allocator} {hidden}>
+                    <button type="button" class={if (active) "studio-table active" else "studio-table"} value={entry.path} title={entry.name} onclick={onEntry}>
+                        <span class="studio-table-icon" aria-hidden="true">{if (entry.dir) "▸" else "·"}</span>
+                        <span class="storage-name">{if (entry.name.len > 0) entry.name else "(empty name)"}</span>
+                        {if (entry.size) |size| (<small>{bytes(allocator, size)}</small>)}
+                    </button>
+                </li>
+            );
+        }
+
+        fn ValueView(allocator: zx.Allocator, props: struct { source: Source }) zx.Component {
+            const s = props.source;
+            if (mode == .create) return (
+                <div @{allocator} class="storage-value">
+                    <div class="studio-toolbar">
+                        <input class="studio-search storage-new" type="text" placeholder="Name" aria-label="Name" oninput={onName} />
+                        <Actions save={true} delete={false} cancel={true} />
+                    </div>
+                    <textarea id={editor_id} class="storage-text" spellcheck="false" aria-label="Value" oninput={onDraft}></textarea>
+                    <div class="studio-status"><span>{message}</span></div>
+                </div>
+            );
+            if (selected.len == 0) return (<div @{allocator} class="studio-results studio-results-empty"></div>);
+            const reply = value orelse return (<div @{allocator} class="storage-empty"><p>Loading…</p></div>);
+            const v = reply.response.value orelse return (
+                <div @{allocator} class="storage-empty"><p class="studio-error">{reply.response.err orelse "Nothing to show"}</p></div>
+            );
+            const shown = editable(v);
+            const can_edit = canEdit(v);
+            const deletable = s.deletable;
+            return (
+                <div @{allocator} class="storage-value">
+                    <div class="studio-toolbar">
+                        <strong class="storage-name" title={selected}>{selected}</strong>
+                        <Actions save={can_edit} delete={deletable} cancel={false} />
+                    </div>
+                    {if (v.encoding == .base64) (<pre class="storage-text storage-hex">{hexDump(allocator, v.data)}</pre>) else if (s.kind == .fs) (<div id={file_id} class="storage-file"></div>) else (
+                        <textarea id={editor_id} class="storage-text" spellcheck="false" aria-label="Value" readonly={!can_edit} oninput={onDraft}></textarea>
+                    )}
+                    <div class="studio-status">
+                        <span>{message}</span>
+                        <span>{describe(allocator, v, shown.prefix.len > 0, can_edit)}</span>
+                    </div>
+                </div>
+            );
+        }
+
+        fn Actions(allocator: zx.Allocator, props: struct { save: bool, delete: bool, cancel: bool }) zx.Component {
+            const p = props;
+            return (
+                <div @{allocator} class="studio-actions">
+                    {if (p.cancel or confirming) (<button type="button" class="studio-button" onclick={onCancel}>Cancel</button>)}
+                    {if (p.delete) (
+                        <button type="button" class="studio-button storage-delete" disabled={change_id != 0} onclick={onDelete}>{if (confirming) "Confirm delete" else "Delete"}</button>
+                    )}
+                    {if (p.save) (
+                        <button type="button" class="studio-run" disabled={change_id != 0 or (mode == .view and draft == null)} onclick={onSave}>Save</button>
+                    )}
+                </div>
+            );
+        }
+    };
+}
+
+// `zx.kv.putAs` values start with a line holding their type's hash; it stays out of the editor
+// and goes back in front on save.
+fn editable(v: storage.Value) struct { prefix: []const u8, text: []const u8 } {
+    if (v.encoding != .text) return .{ .prefix = "", .text = "" };
+    const typed = zx.Kv.Meta.split(zx.Kv.Meta.Typed, v.data) orelse return .{ .prefix = "", .text = v.data };
+    return .{ .prefix = v.data[0 .. v.data.len - typed.rest.len], .text = typed.rest };
+}
+
+fn describe(gpa_: zx.Allocator, v: storage.Value, typed: bool, can_edit: bool) []const u8 {
+    var out: std.Io.Writer.Allocating = .init(gpa_);
+    const w = &out.writer;
+    w.writeAll(bytes(gpa_, v.size)) catch {};
+    if (v.type) |t| w.print(" · {s}", .{t}) catch {};
+    if (typed) w.writeAll(" · typed value") catch {};
+    if (v.encoding == .base64) w.writeAll(" · binary") catch {};
+    if (v.truncated) w.writeAll(" · showing the first 1 MB") catch {};
+    if (!can_edit) w.writeAll(" · read-only") catch {};
+    return out.written();
+}
+
+fn bytes(gpa_: zx.Allocator, size: u64) []const u8 {
+    if (size < 1024) return gpa_.print("{d} B", .{size}) catch "";
+    const kb = @as(f64, @floatFromInt(size)) / 1024;
+    return (if (kb < 1024) gpa_.print("{d:.1} KB", .{kb}) else gpa_.print("{d:.1} MB", .{kb / 1024})) catch "";
+}
+
+fn hexDump(gpa_: zx.Allocator, base64: []const u8) []const u8 {
+    const decoder = std.base64.standard.Decoder;
+    const data = gpa_.alloc(u8, decoder.calcSizeForSlice(base64) catch return "") catch return "";
+    decoder.decode(data, base64) catch return "";
+    return Db.format.hexDump(gpa_, data);
+}
+
+// Stores there can be several of get a heading.
+fn kindTitle(kind: storage.Kind) ?[]const u8 {
+    return switch (kind) {
+        .kv => "KV",
+        .cache => "Cache",
+        .fs => "Files",
+        .indexed_db => "IndexedDB",
+        .cache_storage => "Cache storage",
+        .db, .bucket, .local_storage, .session_storage, .cookies => null,
+    };
+}
+
+fn kindIcon(kind: storage.Kind) []const u8 {
+    return switch (kind) {
+        .db, .indexed_db => "▦",
+        .kv, .local_storage, .session_storage => "≡",
+        .cache, .cache_storage => "◷",
+        .bucket => "◫",
+        .fs => "▤",
+        .cookies => "◌",
+    };
+}
+
+const web = zx.client.web;
+const assist = @import("assist.zig");
+const editing = @import("editor");
+const highlighting = editing.core.highlight;
+const Language = editing.Language;
+const View = editing.View;
+const Buffer = editing.Buffer;
+const zx = @import("zx");
+const std = @import("std");

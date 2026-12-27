@@ -71,6 +71,28 @@ pub fn telemetryUrl(allocator: std.mem.Allocator, since: u64) ?[]const u8 {
     return allocator.print("{s}/.well-known/_zx/devtool?telemetry&since={d}", .{ base, since }) catch null;
 }
 
+// Takes `zx.util.devtool.storage` requests as POST bodies.
+pub fn storageUrl(allocator: std.mem.Allocator) ?[]const u8 {
+    const base = hostBaseUrl(allocator) orelse return null;
+    return allocator.print("{s}/.well-known/_zx/devtool?storage", .{base}) catch null;
+}
+
+// Takes `zx.util.devtool.services` requests as POST bodies.
+pub fn servicesUrl(allocator: std.mem.Allocator) ?[]const u8 {
+    const base = hostBaseUrl(allocator) orelse return null;
+    return allocator.print("{s}/.well-known/_zx/devtool?services", .{base}) catch null;
+}
+
+pub fn bundleUrl(allocator: std.mem.Allocator) ?[]const u8 {
+    const base = hostBaseUrl(allocator) orelse return null;
+    return allocator.print("{s}/.well-known/_zx/bundle", .{base}) catch null;
+}
+
+pub fn mcpUrl(allocator: std.mem.Allocator) ?[]const u8 {
+    const base = hostBaseUrl(allocator) orelse return null;
+    return allocator.print("{s}/.well-known/_zx/mcp", .{base}) catch null;
+}
+
 pub fn appInfoUrl(allocator: std.mem.Allocator) ?[]const u8 {
     const base = hostBaseUrl(allocator) orelse return null;
     return allocator.print("{s}/.well-known/_zx/app", .{base}) catch null;

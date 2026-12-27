@@ -1379,3 +1379,324 @@ button.waterfall-row {
     font-family: var(--font-mono);
     font-size: 11px;
 }
+
+/* --- Storage panel (pkg/ui's studio.css has the rest) ---------------------------- */
+
+.storage-page {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.network-open-query {
+    display: inline-block;
+    margin-top: 8px;
+    text-decoration: none;
+}
+
+.prefs-command {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+/* --- Services and Bundle ------------------------------------------------------ */
+
+.services-page {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.services,
+.services-body,
+.services-detail,
+.email {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.services-scroll {
+    overflow-y: auto;
+}
+
+.services-tabs,
+.services-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    flex-shrink: 0;
+}
+
+.services > .services-tabs {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.services-tab {
+    padding: 2px 8px;
+    font: inherit;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.services-tab:hover,
+.services-tab-active {
+    color: var(--text-base);
+    background: var(--bg-hover);
+}
+
+.services-on {
+    color: var(--zx-primary);
+    border-color: var(--zx-primary);
+}
+
+.services-count {
+    margin-left: 5px;
+    color: var(--text-muted);
+}
+
+.services-hint {
+    margin: 0;
+    padding: 0 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.services-toolbar .services-hint {
+    flex: 1;
+    padding: 0;
+}
+
+.services-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.services-problem {
+    margin: 0;
+    padding: 6px 10px;
+    color: #ef4444;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.services-split {
+    display: grid;
+    grid-template-columns: minmax(180px, 34%) 1fr;
+    flex: 1;
+    min-height: 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.services-list {
+    overflow-y: auto;
+    border-right: 1px solid var(--border-color);
+}
+
+.services-list .prefs-group-title {
+    padding: 10px 10px 0;
+}
+
+.services-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 6px 10px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: none;
+    border-left: 2px solid transparent;
+    cursor: pointer;
+}
+
+.services-item > * {
+    pointer-events: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.services-item:hover {
+    background: var(--bg-hover);
+}
+
+.services-item-selected {
+    background: var(--bg-selected);
+    border-left-color: var(--zx-primary);
+}
+
+.services-item-detail {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.services-item-detail.status-error {
+    color: #ef4444;
+}
+
+.services-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.services-table th,
+.services-table td {
+    padding: 5px 10px;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border-color);
+    overflow-wrap: anywhere;
+}
+
+.services-table th {
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.flag-overridden {
+    background: var(--bg-selected-tree);
+}
+
+.flag-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.email-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.email-head .services-tabs {
+    padding: 6px 0;
+}
+
+/* Emails are written for a white page. */
+.email-frame {
+    flex: 1;
+    width: 100%;
+    background: #ffffff;
+    border: none;
+}
+
+.email-text {
+    flex: 1;
+    margin: 0;
+    padding: 10px;
+    overflow: auto;
+    white-space: pre-wrap;
+}
+
+.services-messages {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.services-message {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 3px 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.services-message code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.services-in { color: #61affe; white-space: nowrap; }
+.services-out { color: #49cc90; white-space: nowrap; }
+
+.bundle-file {
+    padding: 10px;
+}
+
+.bundle-title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.bundle-row,
+.bundle-item {
+    display: grid;
+    grid-template-columns: minmax(120px, 2fr) minmax(60px, 1fr) 70px 70px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 3px 6px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: none;
+}
+
+.bundle-row {
+    cursor: pointer;
+}
+
+.bundle-row > * {
+    pointer-events: none;
+}
+
+.bundle-row:hover {
+    background: var(--bg-hover);
+}
+
+.bundle-item {
+    grid-template-columns: 1fr 70px 70px;
+    padding-left: 22px;
+    color: var(--text-muted);
+}
+
+.bundle-name {
+    font-family: var(--font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bundle-bar {
+    height: 6px;
+    background: var(--bg-hover);
+    border-radius: 3px;
+}
+
+.bundle-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--zx-primary);
+    border-radius: 3px;
+}
+
+.bundle-size,
+.bundle-change {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.bundle-less { color: #22c55e; }

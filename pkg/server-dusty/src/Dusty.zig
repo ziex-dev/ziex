@@ -163,7 +163,7 @@ pub fn Backend(comptime H: type) type {
                 .arena = arena,
             };
 
-            _ = try Pipeline.serve(.{
+            const result = try Pipeline.serve(.{
                 .arena = arena,
                 .allocator = self.allocator,
                 .io = self.io,
@@ -177,6 +177,8 @@ pub fn Backend(comptime H: type) type {
                 .body = body,
                 .server = token,
             }, request.transport());
+            // Cut short: closes without the last chunk, so the client knows it.
+            if (!result.keep_http and request.live_body != null) return error.Aborted;
         }
 
         const Request = struct {
@@ -184,9 +186,30 @@ pub fn Backend(comptime H: type) type {
             req: *dusty.Request,
             res: *dusty.Response,
             arena: std.mem.Allocator,
+            // The body of a streamed route.
+            live_body: ?dusty.StreamingBodyWriter = null,
 
             fn transport(self: *Request) Pipeline.Transport {
-                return .{ .ptr = self, .write = &write, .head = &head, .ssr = &ssr, .file = &file, .upgrade = &upgrade };
+                return .{ .ptr = self, .write = &write, .head = &head, .ssr = &ssr, .file = &file, .live = &live, .upgrade = &upgrade };
+            }
+
+            fn live(ptr: *anyopaque) Pipeline.Live.Backend {
+                return .{ .ptr = ptr, .start = &liveStart, .send = &liveSend, .end = &liveEnd };
+            }
+
+            fn liveStart(ptr: *anyopaque, backend: *Pipeline.Conn) anyerror!void {
+                const ctx = of(ptr);
+                try http.copyHeaders(ctx.res, backend);
+                ctx.res.status = http.status(backend.status);
+                ctx.live_body = try ctx.res.stream(try ctx.arena.alloc(u8, 4 * 1024));
+            }
+
+            fn liveSend(ptr: *anyopaque, bytes: []const u8) anyerror!void {
+                try chunk(&of(ptr).live_body.?, bytes);
+            }
+
+            fn liveEnd(ptr: *anyopaque) anyerror!void {
+                try of(ptr).live_body.?.end();
             }
 
             fn of(ptr: *anyopaque) *Request {

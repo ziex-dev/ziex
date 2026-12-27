@@ -1,0 +1,1543 @@
+// The studio's lower half: results in a virtualized grid that sorts, filters, pages and edits
+// through the database, and the panels that take the grid's place.
+const Db = @import("Db.zig");
+const Remote = @import("Remote.zig");
+const dom = @import("dom.zig");
+const views = @import("views.zx");
+
+const st = Db.statement;
+const storage = zx.util.devtool.storage;
+const sqls = zx.util.devtool.sql;
+const Cell = storage.Cell;
+const gpa = zx.allocator;
+
+// Host contract:
+// - `request(Request, Callback, latest) void`
+// - `engine() Db.Engine`, `tables() []const Db.Table`, `readonly() bool`
+// - `openQuery(sql, name) void`: in a new tab, and runs it
+// - `ran(sql, micros, error) void`: a run finished; `error` is empty when it worked
+pub fn Results(comptime Host: type) type {
+    return struct {
+        const cell_id = "studio-cell";
+        const viewer_id = "studio-viewer";
+        const import_id = "studio-import";
+        const grid_id = "studio-grid";
+
+        // --- State --- //
+
+        const Pos = struct { row: usize, col: usize };
+
+        const Item = struct {
+            sql: []const u8,
+            span: Db.Span,
+            params: []const Cell,
+            result: storage.Statement,
+            err: ?Db.Diagnostic = null,
+            origin: Db.origin.Origin = .{},
+            // Owns `result` once it was reloaded.
+            reply: ?*Remote.Reply = null,
+
+            // Set for a SELECT, whose rows the database can filter, sort and page.
+            view: ?st.View = null,
+            // Showing `view` rather than the statement as written.
+            browsing: bool = false,
+            total: ?usize = null,
+
+            edits: std.AutoArrayHashMapUnmanaged(Pos, Cell) = .empty,
+            deleted: std.AutoArrayHashMapUnmanaged(usize, void) = .empty,
+            // Shown after the result's rows; null cells get the column's default.
+            added: std.ArrayList([]?Cell) = .empty,
+            selected: ?Pos = null,
+
+            fn rowCount(self: *const Item) usize {
+                return self.result.rows.len + self.added.items.len;
+            }
+
+            fn changes(self: *const Item) usize {
+                return self.edits.count() + self.deleted.count() + self.added.items.len;
+            }
+
+            // Null for a default that isn't known yet.
+            fn cell(self: *const Item, pos: Pos) ?Cell {
+                const n = self.result.rows.len;
+                if (pos.row >= n) {
+                    if (pos.row - n >= self.added.items.len) return null;
+                    const row = self.added.items[pos.row - n];
+                    return if (pos.col < row.len) row[pos.col] else null;
+                }
+                if (self.edits.get(pos)) |c| return c;
+                const row = self.result.rows[pos.row];
+                return if (pos.col < row.len) row[pos.col] else null;
+            }
+        };
+
+        const Run = struct {
+            arena: std.heap.ArenaAllocator,
+            reply: *Remote.Reply,
+            src: []const u8,
+            items: []Item,
+            shown: usize,
+        };
+
+        const Panel = union(enum) {
+            results,
+            diagram,
+            structure: Db.Table,
+            plan: struct { sql: []const u8, note: []const u8 },
+            import: Db.Table,
+            review,
+        };
+
+        var run: ?*Run = null;
+        var panel: Panel = .results;
+        // Owns what `panel` shows besides the run.
+        var panel_arena: std.heap.ArenaAllocator = .init(gpa);
+        var panel_reply: ?*Remote.Reply = null;
+        var panel_id: u32 = 0;
+
+        var running = false;
+        var run_id: u32 = 0;
+        // The run in flight.
+        var next_src: []const u8 = "";
+        var next_params: []const []const u8 = &.{};
+
+        var view_id: u32 = 0;
+        var apply_id: u32 = 0;
+        var editing: ?Pos = null;
+        var draft: []const u8 = "";
+        var scroll_row: usize = 0;
+        var visible_rows: usize = 40;
+        var viewer = false;
+        // What the viewer's editor was filled with, to tell an edit from its formatting.
+        var viewer_text: []const u8 = "";
+        var menu = false;
+        var message: []const u8 = "";
+        var failed = false;
+        var import_text: []const u8 = "";
+        var importing = false;
+
+        var live = false;
+        var live_timer: ?struct { id: i32, callback: js.Callback } = null;
+        var live_due: i64 = 0;
+        var changed: std.AutoHashMapUnmanaged(Pos, void) = .empty;
+
+        fn current() ?*Item {
+            const r = run orelse return null;
+            return if (r.shown < r.items.len) &r.items[r.shown] else null;
+        }
+
+        pub fn isRunning() bool {
+            return running;
+        }
+
+        pub fn hasEdits() bool {
+            const r = run orelse return false;
+            for (r.items) |*item| if (item.changes() > 0) return true;
+            return false;
+        }
+
+        fn set(slot: *[]const u8, text: []const u8) void {
+            const next = gpa.dupe(u8, text) catch return;
+            Remote.retireText(slot.*);
+            slot.* = next;
+        }
+
+        fn say(text: []const u8) void {
+            set(&message, text);
+            failed = false;
+        }
+
+        fn complain(text: []const u8) void {
+            set(&message, text);
+            failed = true;
+        }
+
+        // The page that showed this is gone; its pending replies are dropped.
+        pub fn reset() void {
+            stopLive();
+            closePanel();
+            dropRun();
+            running = false;
+            importing = false;
+            run_id = 0;
+            menu = false;
+            viewer = false;
+            set(&message, "");
+        }
+
+        fn dropRun() void {
+            view_id = 0;
+            apply_id = 0;
+            editing = null;
+            scroll_row = 0;
+            changed.clearRetainingCapacity();
+            const r = run orelse return;
+            run = null;
+            for (r.items) |item| if (item.reply) |reply| reply.retire();
+            r.reply.retire();
+            Remote.retireArena(r.arena);
+        }
+
+        fn closePanel() void {
+            panel = .results;
+            panel_id = 0;
+            if (panel_reply) |r| r.retire();
+            panel_reply = null;
+            Remote.retireArena(panel_arena);
+            panel_arena = .init(gpa);
+        }
+
+        // --- Running --- //
+
+        // `params` fill the placeholders of all statements in turn; an empty one is NULL.
+        pub fn start(src: []const u8, params: []const []const u8) void {
+            if (running) return;
+            var arena_state: std.heap.ArenaAllocator = .init(gpa);
+            defer arena_state.deinit();
+            const arena = arena_state.allocator();
+            const spans = Db.split(arena, src) catch return;
+            if (spans.len == 0) return;
+            const queries = arena.alloc(storage.Query, spans.len) catch return;
+            var used: usize = 0;
+            for (spans, queries) |span, *q| {
+                const sql = src[span.start..span.end];
+                q.* = .{ .sql = sql, .params = bound(arena, sql, params, &used) catch return };
+            }
+            stopLive();
+            closePanel();
+            menu = false;
+            say("");
+            running = true;
+            set(&next_src, src);
+            const copy = gpa.alloc([]const u8, params.len) catch return;
+            for (params, copy) |p, *c| c.* = gpa.dupe(u8, p) catch "";
+            for (next_params) |p| gpa.free(p);
+            gpa.free(next_params);
+            next_params = copy;
+            Host.request(.{ .op = .query, .readonly = Host.readonly(), .statements = queries }, onRan, &run_id);
+        }
+
+        // `?` takes the next value; `$n` the nth.
+        fn bound(arena: std.mem.Allocator, sql: []const u8, params: []const []const u8, used: *usize) ![]const Cell {
+            const n = sqls.paramCount(sql);
+            const from = if (Host.engine() == .postgres) 0 else used.*;
+            used.* = from + n;
+            const cells = try arena.alloc(Cell, n);
+            for (cells, from..) |*c, i| {
+                const text = if (i < params.len) params[i] else "";
+                c.* = if (text.len == 0) .null else if (Host.engine() == .postgres) .{ .text = text } else st.parseCell(text, .null, "int");
+            }
+            return cells;
+        }
+
+        fn onRan(reply: *Remote.Reply) void {
+            if (reply.id != run_id) return reply.deinit();
+            running = false;
+            dropRun();
+            build(reply) catch {
+                reply.retire();
+                complain("Out of memory");
+            };
+            zx.client.rerender();
+        }
+
+        fn build(reply: *Remote.Reply) !void {
+            var state: std.heap.ArenaAllocator = .init(gpa);
+            errdefer state.deinit();
+            const arena = state.allocator();
+            const src = try arena.dupe(u8, next_src);
+            const spans = try Db.split(arena, src);
+            const statements: []const storage.Statement = if (reply.response.err) |err|
+                try arena.dupe(storage.Statement, &.{.{ .err = .{ .message = err } }})
+            else
+                reply.response.statements;
+            const params = try arena.alloc([]const u8, next_params.len);
+            for (next_params, params) |p, *c| c.* = try arena.dupe(u8, p);
+
+            const items = try arena.alloc(Item, @min(spans.len, statements.len));
+            var used: usize = 0;
+            var micros: u64 = 0;
+            for (items, spans[0..items.len], statements[0..items.len]) |*item, span, result| {
+                const sql = src[span.start..span.end];
+                item.* = .{ .sql = sql, .span = span, .result = result, .params = try bound(arena, sql, params, &used) };
+                micros += result.micros;
+                if (result.err) |err| {
+                    item.err = Db.describe(src, span, err);
+                    continue;
+                }
+                if (result.columns.len == 0) continue;
+                item.origin = try Db.origin.of(arena, Host.engine(), sql, result.columns, Host.tables());
+                // The table list is replaced after every run.
+                if (item.origin.table) |t| item.origin.table = try t.clone(arena);
+                if (st.browsable(sql)) item.view = .{ .sql = sql, .params = item.params, .limit = result.rows.len };
+                if (item.origin.table) |t| {
+                    const opened = try Db.selectTable(arena, Host.engine(), t.name);
+                    // Opened from the sidebar: browse all of it, not its first 100 rows.
+                    if (std.mem.eql(u8, sql, opened[0 .. opened.len - 1])) item.view = .{ .table = t };
+                }
+            }
+            const r = try arena.create(Run);
+            r.* = .{ .arena = undefined, .reply = reply, .src = src, .items = items, .shown = items.len -| 1 };
+            var error_text: []const u8 = "";
+            for (items, 0..) |item, i| if (item.err) |err| {
+                r.shown = i;
+                error_text = err.message;
+                break;
+            };
+            const history_sql = try arena.dupe(u8, src);
+            r.arena = state;
+            run = r;
+            Host.ran(history_sql, micros, error_text);
+            fillViewerLater();
+            if (current()) |item| if (item.view != null and item.view.?.table != null) countRows(item);
+        }
+
+        // --- Browsing --- //
+
+        fn countRows(item: *Item) void {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            const q = st.count(arena.allocator(), Host.engine(), item.view.?) catch return;
+            Host.request(.{ .op = .query, .readonly = true, .statements = &.{q} }, onCount, &view_id);
+        }
+
+        fn onCount(reply: *Remote.Reply) void {
+            defer reply.deinit();
+            if (reply.id != view_id) return;
+            view_id = 0;
+            const item = current() orelse return;
+            item.total = countOf(reply.response.statements, 0);
+            zx.client.rerender();
+        }
+
+        fn countOf(statements: []const storage.Statement, i: usize) ?usize {
+            if (i >= statements.len or statements[i].err != null) return null;
+            const rows = statements[i].rows;
+            if (rows.len == 0 or rows[0].len == 0 or rows[0][0] != .integer) return null;
+            return std.math.cast(usize, rows[0][0].integer);
+        }
+
+        // Edits belong to the rows on screen.
+        fn mayLeave() bool {
+            const item = current() orelse return false;
+            if (item.changes() == 0) return true;
+            complain("Apply or discard your changes first");
+            return false;
+        }
+
+        // Fetches `view`, which becomes the item's once it worked.
+        var next_view: ?st.View = null;
+        var next_arena: std.heap.ArenaAllocator = .init(gpa);
+
+        fn browse(view: st.View) void {
+            next_view = null;
+            _ = next_arena.reset(.retain_capacity);
+            const arena = next_arena.allocator();
+            const count = st.count(arena, Host.engine(), view) catch return;
+            const rows = st.browse(arena, Host.engine(), view) catch return;
+            next_view = view;
+            Host.request(.{ .op = .query, .readonly = true, .limit = storage.max_page_rows, .statements = &.{ rows, count } }, onView, &view_id);
+        }
+
+        // The same rows again: the view on screen, or the statement as it was written.
+        fn reload() void {
+            const item = current() orelse return;
+            if (item.browsing or (item.view != null and item.view.?.table != null)) return browse(item.view.?);
+            if (!sqls.isRead(item.sql) or item.err != null) return;
+            next_view = null;
+            Host.request(.{ .op = .query, .readonly = true, .statements = &.{.{ .sql = item.sql, .params = item.params }} }, onView, &view_id);
+        }
+
+        fn onView(reply: *Remote.Reply) void {
+            if (reply.id != view_id) return reply.deinit();
+            view_id = 0;
+            const item = current() orelse return reply.deinit();
+            const statements = reply.response.statements;
+            const problem = reply.response.err orelse if (statements.len == 0) "No result" else if (statements[0].err) |err| err.message else null;
+            if (problem) |text| {
+                stopLive();
+                complain(text);
+                reply.deinit();
+                return zx.client.rerender();
+            }
+            var next = statements[0];
+            // D1 names no columns when there are no rows.
+            const no_columns = next.rows.len == 0 and next.columns.len != item.result.columns.len;
+            if (no_columns) next.columns = clone(item, item.result.columns) orelse return reply.deinit();
+            const total = if (next_view != null) countOf(statements, 1) else null;
+            const same_view = next_view == null or std.meta.eql(next_view, item.view);
+            if (live) {
+                markChanges(item, next) catch {};
+                if (changed.count() == 0 and item.total == total and next.rows.len == item.result.rows.len) return reply.deinit();
+            } else changed.clearRetainingCapacity();
+
+            const old = item.reply;
+            item.reply = reply;
+            item.result = next;
+            item.total = total;
+            if (next_view) |v| {
+                item.view = v;
+                item.browsing = true;
+            }
+            if (old) |o| o.retire();
+            if (!same_view) {
+                item.selected = null;
+                scrollTo(0);
+            }
+            if (failed) say("");
+            if (!live or !viewerDirty()) fillViewerLater();
+            zx.client.rerender();
+        }
+
+        fn clone(item: *Item, columns: []const []const u8) ?[]const []const u8 {
+            _ = item;
+            const arena = run.?.arena.allocator();
+            const out = arena.alloc([]const u8, columns.len) catch return null;
+            for (columns, out) |c, *o| o.* = arena.dupe(u8, c) catch return null;
+            return out;
+        }
+
+        // Filters and sorts live as long as the run.
+        fn changeView(update: *const fn (view: *st.View, item: *Item, arena: std.mem.Allocator) error{OutOfMemory}!void) void {
+            const item = current() orelse return;
+            if (item.view == null or !mayLeave()) return zx.client.rerender();
+            var view = item.view.?;
+            if (!item.browsing and view.table == null) view.limit = @max(100, item.result.rows.len);
+            update(&view, item, run.?.arena.allocator()) catch return;
+            changed.clearRetainingCapacity();
+            browse(view);
+            zx.client.rerender();
+        }
+
+        var picked: usize = 0;
+        var picked_text: []const u8 = "";
+
+        fn onSort(e: zx.client.Event) void {
+            picked = index(e, "data-sort") orelse return;
+            changeView(struct {
+                fn f(view: *st.View, item: *Item, _: std.mem.Allocator) !void {
+                    if (picked >= item.result.columns.len) return;
+                    const name = item.result.columns[picked];
+                    const sorted = if (view.sort) |s| std.mem.eql(u8, s.column, name) else false;
+                    // Ascending, descending, then unsorted again.
+                    view.sort = if (!sorted)
+                        .{ .column = (clone(item, &.{name}) orelse return error.OutOfMemory)[0] }
+                    else if (!view.sort.?.desc) .{ .column = view.sort.?.column, .desc = true } else null;
+                    view.offset = 0;
+                }
+            }.f);
+        }
+
+        fn onFilter(e: zx.client.Event) void {
+            picked = index(e, "data-filter") orelse return;
+            set(&picked_text, e.value() orelse "");
+            changeView(struct {
+                fn f(view: *st.View, item: *Item, arena: std.mem.Allocator) !void {
+                    if (picked >= item.result.columns.len) return;
+                    const column = (clone(item, &.{item.result.columns[picked]}) orelse return error.OutOfMemory)[0];
+                    var filters: std.ArrayList(st.Filter) = .empty;
+                    for (view.filters) |old| if (!std.mem.eql(u8, old.column, column)) try filters.append(arena, old);
+                    if (std.mem.trim(u8, picked_text, " ").len > 0) try filters.append(arena, .{ .column = column, .text = try arena.dupe(u8, picked_text) });
+                    view.filters = filters.items;
+                    view.offset = 0;
+                }
+            }.f);
+        }
+
+        fn onPrevious(_: zx.client.Event) void {
+            changeView(struct {
+                fn f(view: *st.View, _: *Item, _: std.mem.Allocator) !void {
+                    view.offset -|= view.limit;
+                }
+            }.f);
+        }
+
+        fn onNext(_: zx.client.Event) void {
+            changeView(struct {
+                fn f(view: *st.View, _: *Item, _: std.mem.Allocator) !void {
+                    view.offset += view.limit;
+                }
+            }.f);
+        }
+
+        fn onPageSize(e: zx.client.Event) void {
+            picked = std.fmt.parseInt(usize, e.value() orelse return, 10) catch return;
+            changeView(struct {
+                fn f(view: *st.View, _: *Item, _: std.mem.Allocator) !void {
+                    view.limit = @min(@max(picked, 1), storage.max_page_rows);
+                    view.offset = 0;
+                }
+            }.f);
+        }
+
+        fn onReload(_: zx.client.Event) void {
+            if (mayLeave()) reload();
+            zx.client.rerender();
+        }
+
+        // --- Live --- //
+
+        // Polls instead of listening, which also catches writes from outside the app.
+        fn onLive(_: zx.client.Event) void {
+            if (live) stopLive() else {
+                live = true;
+                live_due = 0;
+                const callback = js.Callback.fromFn(onTick, .{});
+                live_timer = .{ .id = web.window().setInterval(callback, 1000, .{}), .callback = callback };
+            }
+            zx.client.rerender();
+        }
+
+        fn stopLive() void {
+            live = false;
+            changed.clearRetainingCapacity();
+            if (comptime !zx.platform.isClient()) return;
+            const timer = live_timer orelse return;
+            live_timer = null;
+            web.window().clearInterval(timer.id);
+            timer.callback.release();
+        }
+
+        fn onTick(_: []const js.Value) void {
+            const now = dom.nowMs();
+            if (view_id != 0 or apply_id != 0 or running or now < live_due or dom.hidden()) return;
+            const item = current() orelse return stopLive();
+            if (editing != null or item.changes() > 0 or panel != .results) return;
+            // A slow query gets longer breaks.
+            live_due = now + 2000 + @as(i64, @intCast(item.result.micros / 100));
+            // The last change has had its moment.
+            if (changed.count() > 0) {
+                changed.clearRetainingCapacity();
+                zx.client.rerender();
+            }
+            reload();
+        }
+
+        fn markChanges(item: *Item, next: storage.Statement) !void {
+            changed.clearRetainingCapacity();
+            const old = item.result.rows;
+            // Rows move when others come and go, so follow them by key where that's affordable.
+            const keys = if (item.origin.editable() and next.rows.len <= 1000) keyColumns(item) else null;
+            for (next.rows, 0..) |row, r| {
+                const before = if (keys) |k| findRow(old, row, k.slice(), r) else if (r < old.len) old[r] else null;
+                for (row, 0..) |cell, c| {
+                    if (before) |b| if (c < b.len and st.eql(b[c], cell)) continue;
+                    try changed.put(gpa, .{ .row = r, .col = c }, {});
+                }
+            }
+        }
+
+        const Keys = struct {
+            buf: [8]usize = undefined,
+            len: usize = 0,
+
+            fn slice(self: *const Keys) []const usize {
+                return self.buf[0..self.len];
+            }
+        };
+
+        fn keyColumns(item: *const Item) ?Keys {
+            var keys: Keys = .{};
+            for (0..item.result.columns.len) |i| {
+                const c = item.origin.column(i) orelse continue;
+                if (!c.pk) continue;
+                if (keys.len == keys.buf.len) return null;
+                keys.buf[keys.len] = i;
+                keys.len += 1;
+            }
+            return if (keys.len > 0) keys else null;
+        }
+
+        fn findRow(rows: []const []const Cell, row: []const Cell, keys: []const usize, guess: usize) ?[]const Cell {
+            if (guess < rows.len and sameKey(rows[guess], row, keys)) return rows[guess];
+            for (rows) |r| if (sameKey(r, row, keys)) return r;
+            return null;
+        }
+
+        fn sameKey(a: []const Cell, b: []const Cell, keys: []const usize) bool {
+            for (keys) |k| if (k >= a.len or k >= b.len or !st.eql(a[k], b[k])) return false;
+            return true;
+        }
+
+        // --- Editing --- //
+
+        fn whyNot(item: *const Item, pos: Pos) ?[]const u8 {
+            if (Host.readonly()) return "Read-only mode is on";
+            if (!item.origin.editable()) return if (item.origin.why.len > 0) item.origin.why else "These rows can't be edited";
+            if (item.origin.column(pos.col) == null) return "This column is computed";
+            if (item.deleted.contains(pos.row)) return "This row will be deleted";
+            if (item.cell(pos)) |c| if (c == .blob) return "Binary values can't be edited here";
+            return null;
+        }
+
+        fn posOf(e: zx.client.Event) ?Pos {
+            const text = dom.attribute(e, "data-at") orelse return null;
+            defer gpa.free(text);
+            const colon = std.mem.findScalar(u8, text, ':') orelse return null;
+            return .{
+                .row = std.fmt.parseInt(usize, text[0..colon], 10) catch return null,
+                .col = std.fmt.parseInt(usize, text[colon + 1 ..], 10) catch return null,
+            };
+        }
+
+        fn index(e: zx.client.Event, comptime name: []const u8) ?usize {
+            const text = dom.attribute(e, name) orelse return null;
+            defer gpa.free(text);
+            return std.fmt.parseInt(usize, text, 10) catch null;
+        }
+
+        fn onSelect(e: zx.client.Event) void {
+            const item = current() orelse return;
+            const pos = posOf(e) orelse return;
+            if (editing) |at| {
+                if (std.meta.eql(at, pos)) return;
+                commit();
+            }
+            select(item, pos);
+            zx.client.rerender();
+        }
+
+        fn select(item: *Item, pos: Pos) void {
+            item.selected = pos;
+            fillViewerLater();
+        }
+
+        fn onEdit(e: zx.client.Event) void {
+            const item = current() orelse return;
+            const pos = posOf(e) orelse return;
+            if (editing) |at| if (std.meta.eql(at, pos)) return;
+            select(item, pos);
+            edit(item, pos);
+            zx.client.rerender();
+        }
+
+        // Long and structured text is easier to edit in the viewer.
+        fn edit(item: *Item, pos: Pos) void {
+            const cell = item.cell(pos);
+            const long = if (cell) |c| c == .text and (c.text.len > 200 or std.mem.findScalar(u8, c.text, '\n') != null) else false;
+            if (whyNot(item, pos)) |why| {
+                say(why);
+                viewer = true;
+                return fillViewerLater();
+            }
+            if (long) {
+                viewer = true;
+                return fillViewerLater();
+            }
+            say("");
+            editing = pos;
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            set(&draft, if (cell) |c| (if (c == .null) "" else Db.format.cellText(arena.allocator(), c)) else "");
+            dom.queue.push(&focusCell);
+        }
+
+        fn focusCell() void {
+            const input = dom.byId(web.HtmlInputElement, cell_id) orelse return;
+            defer input.deinit();
+            input.setValue(draft);
+            input.as(web.HtmlElement).focus(null);
+            input.select();
+        }
+
+        fn focusGrid() void {
+            const grid = dom.byId(web.HtmlElement, grid_id) orelse return;
+            defer grid.deinit();
+            grid.focus(.{ .preventScroll = true });
+        }
+
+        fn onDraft(e: zx.client.Event) void {
+            set(&draft, e.value() orelse "");
+        }
+
+        // Removing the input blurs it too, even in the middle of a render, so this only takes a note.
+        fn onCellBlur(e: zx.client.Event) void {
+            blurred = posOf(e);
+            dom.queue.push(&commitBlurred);
+        }
+
+        var blurred: ?Pos = null;
+
+        fn commitBlurred() void {
+            if (editing == null or !std.meta.eql(editing, blurred)) return;
+            commit();
+            zx.client.rerender();
+        }
+
+        fn commit() void {
+            const pos = editing orelse return;
+            editing = null;
+            const item = current() orelse return;
+            putText(item, pos, draft);
+        }
+
+        fn putText(item: *Item, pos: Pos, text: []const u8) void {
+            const column = item.origin.column(pos.col) orelse return;
+            const original: ?Cell = if (pos.row < item.result.rows.len) item.result.rows[pos.row][pos.col] else null;
+            // Leaving an empty NULL alone keeps it NULL.
+            const shown = item.cell(pos);
+            if (text.len == 0 and (shown == null or shown.? == .null)) return;
+            const owned = run.?.arena.allocator().dupe(u8, text) catch return;
+            put(item, pos, st.parseCell(owned, original orelse .null, column.type));
+        }
+
+        fn put(item: *Item, pos: Pos, cell: Cell) void {
+            const arena = run.?.arena.allocator();
+            const n = item.result.rows.len;
+            if (pos.row >= n) {
+                item.added.items[pos.row - n][pos.col] = cell;
+            } else if (st.eql(item.result.rows[pos.row][pos.col], cell)) {
+                _ = item.edits.orderedRemove(pos);
+            } else item.edits.put(arena, pos, cell) catch return;
+            fillViewerLater();
+        }
+
+        fn onKeyDown(e: zx.client.Event) void {
+            const item = current() orelse return;
+            const k = e.as(zx.event.Keyboard, gpa);
+            const key = k.key;
+            const is = struct {
+                fn f(a: []const u8, b: []const u8) bool {
+                    return std.mem.eql(u8, a, b);
+                }
+            }.f;
+            if (editing) |pos| {
+                if (is(key, "Escape")) editing = null else if (is(key, "Enter") or is(key, "Tab")) {
+                    commit();
+                    if (is(key, "Tab")) {
+                        const by: usize = if (k.shift_key) item.result.columns.len - 1 else 1;
+                        const next: Pos = .{ .row = pos.row, .col = (pos.col + by) % item.result.columns.len };
+                        select(item, next);
+                        edit(item, next);
+                    }
+                } else return;
+                if (editing == null) dom.queue.push(&focusGrid);
+                e.preventDefault();
+                return zx.client.rerender();
+            }
+            const pos = item.selected orelse return;
+            // Filters and buttons inside the grid keep their keys.
+            if (dom.attribute(e, "type")) |text| return gpa.free(text);
+            var next = pos;
+            if (is(key, "ArrowDown")) next.row = @min(pos.row + 1, item.rowCount() -| 1) else if (is(key, "ArrowUp")) next.row = pos.row -| 1 else if (is(key, "ArrowRight")) next.col = @min(pos.col + 1, item.result.columns.len - 1) else if (is(key, "ArrowLeft")) next.col = pos.col -| 1 else if (is(key, "Enter") or is(key, "F2")) edit(item, pos) else if ((k.ctrl_key or k.meta_key) and is(key, "c")) {
+                copyCell(item, pos);
+            } else return;
+            e.preventDefault();
+            if (!std.meta.eql(next, pos)) {
+                select(item, next);
+                if (next.row < scroll_row + 1) scrollTo(next.row) else if (next.row + 3 > scroll_row + visible_rows) scrollTo(next.row + 3 - visible_rows);
+            }
+            zx.client.rerender();
+        }
+
+        fn copyCell(item: *Item, pos: Pos) void {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            const cell = item.cell(pos) orelse return;
+            if (dom.copy(Db.format.cellText(arena.allocator(), cell))) say("Copied");
+            dom.queue.push(&focusGrid);
+        }
+
+        fn onAddRow(_: zx.client.Event) void {
+            addRow(null);
+        }
+
+        fn onDuplicate(_: zx.client.Event) void {
+            const item = current() orelse return;
+            addRow((item.selected orelse return).row);
+        }
+
+        // Keys are left for the database to pick.
+        fn addRow(from: ?usize) void {
+            const item = current() orelse return;
+            const arena = run.?.arena.allocator();
+            const row = arena.alloc(?Cell, item.result.columns.len) catch return;
+            for (row, 0..) |*c, i| {
+                const column = item.origin.column(i);
+                c.* = if (from == null or column == null or column.?.pk) null else item.cell(.{ .row = from.?, .col = i });
+            }
+            item.added.append(arena, row) catch return;
+            const first = for (0..row.len) |i| {
+                const column = item.origin.column(i) orelse continue;
+                if (!column.pk) break i;
+            } else 0;
+            item.selected = .{ .row = item.rowCount() - 1, .col = first };
+            scrollTo(item.rowCount());
+            zx.client.rerender();
+        }
+
+        fn onDeleteRow(_: zx.client.Event) void {
+            const item = current() orelse return;
+            const pos = item.selected orelse return;
+            const n = item.result.rows.len;
+            if (pos.row >= n) {
+                _ = item.added.orderedRemove(pos.row - n);
+                item.selected = null;
+            } else if (!item.deleted.orderedRemove(pos.row)) {
+                item.deleted.put(run.?.arena.allocator(), pos.row, {}) catch return;
+            }
+            zx.client.rerender();
+        }
+
+        fn onDiscard(_: zx.client.Event) void {
+            const item = current() orelse return;
+            discard(item);
+            closePanel();
+            say("");
+            fillViewerLater();
+            zx.client.rerender();
+        }
+
+        fn discard(item: *Item) void {
+            editing = null;
+            item.edits = .empty;
+            item.deleted = .empty;
+            item.added = .empty;
+            if (item.selected) |pos| if (pos.row >= item.result.rows.len) {
+                item.selected = null;
+            };
+        }
+
+        // Deletes, then updates, then inserts, so a new row can take a deleted one's place.
+        fn queriesOf(arena: std.mem.Allocator, item: *const Item) ![]const storage.Query {
+            var out: std.ArrayList(storage.Query) = .empty;
+            const engine = Host.engine();
+            const table = (item.origin.table orelse return error.ReadOnly).name;
+            for (item.deleted.keys()) |row| try out.append(arena, try st.delete(arena, engine, table, try keysOf(arena, item, row)));
+
+            var done: std.AutoHashMapUnmanaged(usize, void) = .empty;
+            for (item.edits.keys()) |first| {
+                if (item.deleted.contains(first.row) or (try done.getOrPut(arena, first.row)).found_existing) continue;
+                var changes: std.ArrayList(st.Change) = .empty;
+                for (item.edits.keys(), item.edits.values()) |pos, new| if (pos.row == first.row) {
+                    try changes.append(arena, .{ .column = item.origin.column(pos.col).?, .old = item.result.rows[pos.row][pos.col], .new = new });
+                };
+                try out.append(arena, try st.update(arena, engine, table, try keysOf(arena, item, first.row), changes.items));
+            }
+
+            for (item.added.items) |row| {
+                var values: std.ArrayList(st.Set) = .empty;
+                for (row, 0..) |cell, i| if (cell) |c| try values.append(arena, .{ .column = item.origin.column(i).?, .value = c });
+                try out.append(arena, try st.insert(arena, engine, table, values.items));
+            }
+            return out.items;
+        }
+
+        fn keysOf(arena: std.mem.Allocator, item: *const Item, row: usize) ![]const st.Key {
+            var keys: std.ArrayList(st.Key) = .empty;
+            for (item.result.rows[row], 0..) |cell, i| {
+                const c = item.origin.column(i) orelse continue;
+                if (c.pk) try keys.append(arena, .{ .column = c, .value = cell });
+            }
+            if (keys.items.len == 0) return error.NoKey;
+            return keys.items;
+        }
+
+        fn onApply(_: zx.client.Event) void {
+            if (apply_id != 0) return;
+            commit();
+            const item = current() orelse return;
+            if (item.changes() == 0) return;
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            const queries = queriesOf(arena.allocator(), item) catch return complain("These changes can't be applied");
+            Host.request(.{ .op = .apply, .readonly = Host.readonly(), .statements = queries }, onApplied, &apply_id);
+            zx.client.rerender();
+        }
+
+        fn problemOf(response: storage.Response) ?[]const u8 {
+            if (response.err) |err| return err;
+            if (response.statements.len == 0) return "No result";
+            return if (response.statements[0].err) |err| err.message else null;
+        }
+
+        fn onApplied(reply: *Remote.Reply) void {
+            defer reply.deinit();
+            if (reply.id != apply_id) return;
+            apply_id = 0;
+            defer zx.client.rerender();
+            if (problemOf(reply.response)) |text| return complain(text);
+            const item = current() orelse return;
+            discard(item);
+            closePanel();
+            var buf: [64]u8 = undefined;
+            say(std.mem.print(&buf, "Saved {d} row(s)", .{reply.response.statements[0].changes}) catch "Saved");
+            reload();
+        }
+
+        // --- Viewer --- //
+
+        fn onViewer(_: zx.client.Event) void {
+            viewer = !viewer;
+            fillViewerLater();
+            zx.client.rerender();
+        }
+
+        fn fillViewerLater() void {
+            if (viewer) dom.queue.push(&fillViewer);
+        }
+
+        fn fillViewer() void {
+            const area = dom.byId(web.HtmlTextAreaElement, viewer_id) orelse return;
+            defer area.deinit();
+            const item = current() orelse return;
+            const cell = item.cell(item.selected orelse return);
+            var arena_state: std.heap.ArenaAllocator = .init(gpa);
+            defer arena_state.deinit();
+            const arena = arena_state.allocator();
+            const text = if (cell) |c| switch (c) {
+                .null => "",
+                .text => |t| Db.format.prettyJson(arena, t) orelse t,
+                .blob => |b| Db.format.hexDump(arena, b),
+                else => Db.format.cellText(arena, c),
+            } else "";
+            area.setValue(text);
+            // As the element gives it back: it normalizes line endings.
+            const shown = area.value(gpa) catch return;
+            defer gpa.free(shown);
+            set(&viewer_text, shown);
+        }
+
+        fn viewerDirty() bool {
+            const area = dom.byId(web.HtmlTextAreaElement, viewer_id) orelse return false;
+            defer area.deinit();
+            const text = area.value(gpa) catch return false;
+            defer gpa.free(text);
+            return !std.mem.eql(u8, text, viewer_text);
+        }
+
+        // On blur, so typing doesn't redraw the grid.
+        fn onViewerChange(e: zx.client.Event) void {
+            const item = current() orelse return;
+            const pos = item.selected orelse return;
+            const text = e.value() orelse return;
+            defer gpa.free(text);
+            if (whyNot(item, pos) != null or std.mem.eql(u8, text, viewer_text)) return;
+            putText(item, pos, text);
+            zx.client.rerender();
+        }
+
+        fn onSetNull(_: zx.client.Event) void {
+            const item = current() orelse return;
+            const pos = item.selected orelse return;
+            if (whyNot(item, pos) == null) put(item, pos, .null);
+            zx.client.rerender();
+        }
+
+        fn onCopyCell(_: zx.client.Event) void {
+            const item = current() orelse return;
+            copyCell(item, item.selected orelse return);
+            zx.client.rerender();
+        }
+
+        // --- Foreign keys --- //
+
+        fn onFollow(e: zx.client.Event) void {
+            e.stopPropagation();
+            const item = current() orelse return;
+            const pos = posOf(e) orelse return;
+            const table = item.origin.table orelse return;
+            const column = item.origin.column(pos.col) orelse return;
+            const fk = table.foreignKey(column.name) orelse return;
+            const cell = item.cell(pos) orelse return;
+            const target = Db.findTable(Host.tables(), fk.table) orelse return;
+            const target_column = target.column(fk.target) orelse return;
+            var arena_state: std.heap.ArenaAllocator = .init(gpa);
+            defer arena_state.deinit();
+            const arena = arena_state.allocator();
+            const name = Db.quote(arena, Host.engine(), target.name) catch return;
+            const key = Db.quote(arena, Host.engine(), target_column.name) catch return;
+            const query: storage.Query = .{
+                .sql = arena.print("SELECT * FROM {s} WHERE {s} = ? LIMIT 100;", .{ name, key }) catch return,
+                .params = &.{cell},
+            };
+            Host.openQuery(st.inlined(arena, Host.engine(), query) catch return, target.name);
+        }
+
+        // --- Export and import --- //
+
+        fn onMenu(_: zx.client.Event) void {
+            menu = !menu;
+            zx.client.rerender();
+        }
+
+        fn onDownload(e: zx.client.Event) void {
+            exportAs(e, false);
+        }
+
+        fn onCopyAs(e: zx.client.Event) void {
+            exportAs(e, true);
+        }
+
+        fn exportAs(e: zx.client.Event, to_clipboard: bool) void {
+            defer zx.client.rerender();
+            menu = false;
+            const item = current() orelse return;
+            const format = std.meta.stringToEnum(Db.format.Format, e.value() orelse return) orelse return;
+            const table = if (item.origin.table) |t| t.name else "result";
+            const text = Db.format.write(gpa, format, Host.engine(), table, item.result.columns, item.result.rows) catch return complain("Out of memory");
+            defer gpa.free(text);
+            if (to_clipboard) {
+                return if (dom.copy(text)) say("Copied") else complain("The browser didn't allow copying");
+            }
+            const name = std.mem.concat(gpa, u8, &.{ table, ".", @tagName(format) }) catch return;
+            defer gpa.free(name);
+            dom.download(name, format.mime(), text);
+        }
+
+        fn onCopyStruct(_: zx.client.Event) void {
+            defer zx.client.rerender();
+            menu = false;
+            var arena_state: std.heap.ArenaAllocator = .init(gpa);
+            defer arena_state.deinit();
+            const arena = arena_state.allocator();
+            const text = switch (panel) {
+                .structure => |t| Db.format.zigStruct(arena, t.name, t.columns),
+                else => blk: {
+                    const item = current() orelse return;
+                    // The columns' own types where they're known.
+                    const columns = Db.format.resultColumns(arena, item.result.columns, item.result.rows) catch return;
+                    const typed = arena.dupe(Db.Column, columns) catch return;
+                    for (typed, 0..) |*c, i| if (item.origin.column(i)) |real| {
+                        c.type = real.type;
+                        c.nullable = real.nullable;
+                        c.pk = real.pk;
+                    };
+                    break :blk Db.format.zigStruct(arena, if (item.origin.table) |t| t.name else "Row", typed);
+                },
+            } catch return;
+            if (dom.copy(text)) say("Copied the Zig struct") else complain("The browser didn't allow copying");
+        }
+
+        fn onImportText(e: zx.client.Event) void {
+            const text = e.value() orelse return;
+            defer gpa.free(text);
+            set(&import_text, text);
+            zx.client.rerender();
+        }
+
+        fn onImportFile(e: zx.client.Event) void {
+            if (comptime !zx.platform.isClient()) return;
+            const input = (e.currentTarget() orelse return);
+            defer input.deinit();
+            const files = (input.get(?js.Object, "files") catch return) orelse return;
+            defer files.deinit();
+            const file = (files.call(?js.Object, "item", .{0}) catch return) orelse return;
+            defer file.deinit();
+            const text = file.call(js.Object, "text", .{}) catch return;
+            defer text.deinit();
+            text.call(void, "then", .{js.Callback.fromFn(onFileRead, .{ .once = true })}) catch return;
+        }
+
+        fn onFileRead(args: []const js.Value) void {
+            if (args.len == 0) return;
+            const text = args[0].string(gpa) catch return;
+            defer gpa.free(text);
+            set(&import_text, text);
+            if (dom.byId(web.HtmlTextAreaElement, import_id)) |area| {
+                defer area.deinit();
+                area.setValue(text);
+            }
+            zx.client.rerender();
+        }
+
+        // As JSON; leaves room to escape it within the default 1 MB `max_body_size`.
+        const max_import = 700 * 1024;
+
+        fn onImport(_: zx.client.Event) void {
+            defer zx.client.rerender();
+            if (panel != .import or importing) return;
+            const table = panel.import;
+            var arena_state: std.heap.ArenaAllocator = .init(gpa);
+            defer arena_state.deinit();
+            const arena = arena_state.allocator();
+            const import = Db.format.importCsv(arena, table, import_text) catch return;
+            if (import.problem.len > 0) return;
+            const queries = st.insertMany(arena, Host.engine(), table.name, import.columns, import.rows) catch return;
+            var size: std.Io.Writer.Discarding = .init(&.{});
+            std.json.Stringify.value(queries, .{}, &size.writer) catch return;
+            if (size.fullCount() > max_import) return complain("Too large to import at once: split the file into smaller ones");
+            importing = true;
+            Host.request(.{ .op = .apply, .readonly = Host.readonly(), .statements = queries }, onImported, &panel_id);
+        }
+
+        fn onImported(reply: *Remote.Reply) void {
+            defer reply.deinit();
+            importing = false;
+            defer zx.client.rerender();
+            const problem = problemOf(reply.response);
+            // Closed meanwhile, but the rows are in or not all the same.
+            if (reply.id == panel_id and problem == null) closePanel();
+            if (problem) |text| return complain(text);
+            var buf: [64]u8 = undefined;
+            say(std.mem.print(&buf, "Imported {d} row(s)", .{reply.response.statements[0].changes}) catch "Imported");
+            set(&import_text, "");
+            if (current()) |item| if (item.changes() == 0) reload();
+        }
+
+        // --- Panels --- //
+
+        fn onClosePanel(_: zx.client.Event) void {
+            closePanel();
+            zx.client.rerender();
+        }
+
+        fn onReview(_: zx.client.Event) void {
+            commit();
+            closePanel();
+            panel = .review;
+            zx.client.rerender();
+        }
+
+        pub fn showDiagram() void {
+            closePanel();
+            panel = .diagram;
+            zx.client.rerender();
+        }
+
+        pub fn showImport(name: []const u8) void {
+            const table = Db.findTable(Host.tables(), name) orelse return;
+            closePanel();
+            set(&import_text, "");
+            say("");
+            panel = .{ .import = table.clone(panel_arena.allocator()) catch return };
+            zx.client.rerender();
+        }
+
+        pub fn showStructure(name: []const u8) void {
+            const table = Db.findTable(Host.tables(), name) orelse return;
+            closePanel();
+            const arena = panel_arena.allocator();
+            panel = .{ .structure = table.clone(arena) catch return };
+            const q = Db.definitionQuery(arena, Host.engine(), table) catch return;
+            Host.request(.{ .op = .query, .readonly = true, .statements = &.{q} }, onPanel, &panel_id);
+            zx.client.rerender();
+        }
+
+        pub fn showPlan(sql: []const u8, params: []const []const u8, note: []const u8) void {
+            closePanel();
+            const arena = panel_arena.allocator();
+            const spans = Db.split(arena, sql) catch return;
+            if (spans.len == 0) return;
+            const one = arena.dupe(u8, sql[spans[0].start..spans[0].end]) catch return;
+            var used: usize = 0;
+            const values = bound(arena, one, params, &used) catch return;
+            const missing = for (values) |v| {
+                if (v == .null) break true;
+            } else false;
+            // SQLite plans before it looks at the values.
+            const engine = Host.engine();
+            const hint = if (missing and (engine == .postgres or engine == .mysql)) " Empty parameters count as NULL, which can change the plan: fill them in and choose Explain again." else "";
+            panel = .{ .plan = .{ .sql = one, .note = std.mem.concat(arena, u8, &.{ note, hint }) catch "" } };
+            const q: storage.Query = .{ .sql = Db.plan.explain(arena, engine, one) catch return, .params = values };
+            // Explaining a write doesn't run it.
+            Host.request(.{ .op = .query, .statements = &.{q} }, onPanel, &panel_id);
+            zx.client.rerender();
+        }
+
+        fn onPanel(reply: *Remote.Reply) void {
+            if (reply.id != panel_id) return reply.deinit();
+            panel_id = 0;
+            panel_reply = reply;
+            zx.client.rerender();
+        }
+
+        fn onOpenBox(e: zx.client.Event) void {
+            const name = e.value() orelse return;
+            defer gpa.free(name);
+            showStructure(name);
+        }
+
+        fn onResultTab(e: zx.client.Event) void {
+            const i = std.fmt.parseInt(usize, e.value() orelse return, 10) catch return;
+            const r = run orelse return;
+            if (i >= r.items.len) return;
+            commit();
+            stopLive();
+            // The other tab's request, if any, no longer has a place to go.
+            view_id = 0;
+            apply_id = 0;
+            r.shown = i;
+            say("");
+            scrollTo(0);
+            fillViewerLater();
+            zx.client.rerender();
+        }
+
+        // --- Scrolling --- //
+
+        const page_sizes = [_]usize{ 100, 1000, 10_000, 100_000 };
+        // Also in studio.css.
+        const row_height = 29;
+        // The window moves in steps, so most scrolling needs no render.
+        const step = 10;
+
+        fn onScroll(e: zx.client.Event) void {
+            const row: usize = @intFromFloat(@max(0, dom.property(e, "scrollTop")) / row_height);
+            const visible: usize = @as(usize, @intFromFloat(@max(0, dom.property(e, "clientHeight")) / row_height)) + 1;
+            const moved = row / step != scroll_row / step or visible > visible_rows;
+            scroll_row = row;
+            visible_rows = @max(visible, 5);
+            if (moved) zx.client.rerender();
+        }
+
+        var scroll_target: usize = 0;
+
+        fn scrollTo(row: usize) void {
+            scroll_target = row;
+            scroll_row = row;
+            dom.queue.push(&applyScroll);
+        }
+
+        fn applyScroll() void {
+            const grid = dom.byId(web.HtmlElement, grid_id) orelse return;
+            defer grid.deinit();
+            const el: js.Object = .{ .value = grid.h };
+            el.set("scrollTop", @as(f64, @floatFromInt(scroll_target * row_height))) catch {};
+        }
+
+        // --- View --- //
+
+        pub fn View(allocator: zx.Allocator) zx.Component {
+            const arena = allocator;
+            const data = if (panel_reply) |r| r.response else null;
+            return switch (panel) {
+                .results => (<Shown @{allocator} />),
+                .diagram => (<views.Diagram @{allocator} tables={Host.tables()} onopen={zx.EventHandler.wrap(onOpenBox)} onclose={zx.EventHandler.wrap(onClosePanel)} />),
+                .structure => |t| (
+                    <views.Structure @{allocator} table={t} engine={Host.engine()} data={data} message={message} oncopy={zx.EventHandler.wrap(onCopyStruct)} onclose={zx.EventHandler.wrap(onClosePanel)} />
+                ),
+                .plan => |p| (<views.Plan @{allocator} sql={p.sql} note={p.note} engine={Host.engine()} data={data} onclose={zx.EventHandler.wrap(onClosePanel)} />),
+                .import => |t| (<ImportView @{allocator} table={t} />),
+                .review => (<views.Review @{allocator} sql={reviewSql(arena)} onclose={zx.EventHandler.wrap(onClosePanel)} />),
+            };
+        }
+
+        fn reviewSql(arena: std.mem.Allocator) []const u8 {
+            const item = current() orelse return "";
+            const queries = queriesOf(arena, item) catch return "";
+            var out: std.Io.Writer.Allocating = .init(arena);
+            for (queries) |q| out.writer.print("{s};\n", .{st.inlined(arena, Host.engine(), q) catch ""}) catch break;
+            return out.written();
+        }
+
+        fn ImportView(allocator: zx.Allocator, props: struct { table: Db.Table }) zx.Component {
+            const import: Db.format.Import = if (import_text.len == 0) .{} else Db.format.importCsv(allocator, props.table, import_text) catch .{ .problem = "Out of memory" };
+            const ready = import.rows.len > 0 and import.problem.len == 0;
+            return (
+                <div @{allocator} class="studio-results studio-panel">
+                    <div class="studio-toolbar">
+                        <strong>Import CSV into {props.table.name}</strong>
+                        <div class="studio-actions">
+                            <input type="file" accept=".csv,.tsv,.txt,text/csv" aria-label="CSV file" onchange={onImportFile} />
+                            <button type="button" class="studio-button" onclick={onClosePanel}>Cancel</button>
+                            <button type="button" class="studio-button primary" disabled={!ready or importing} onclick={onImport}>Import</button>
+                        </div>
+                    </div>
+                    <textarea id={import_id} class="storage-text" spellcheck="false" aria-label="CSV" placeholder="Paste CSV, or choose a file. The first line names the columns; empty fields become NULL." oninput={onImportText}></textarea>
+                    <div class="studio-status">
+                        <span class={if (failed) "studio-error" else ""}>{message}</span>
+                        <span>{if (import.problem.len > 0) import.problem else if (ready) allocator.print("{d} row(s) ready", .{import.rows.len}) catch "" else ""}</span>
+                    </div>
+                </div>
+            );
+        }
+
+        fn Shown(allocator: zx.Allocator) zx.Component {
+            const r = run orelse return (<div @{allocator} class="studio-results studio-results-empty">{message}</div>);
+            const item = current() orelse return (<div @{allocator} class="studio-results studio-results-empty"></div>);
+            return (
+                <div @{allocator} class="studio-results">
+                    {if (r.items.len > 1) (
+                        <div class="studio-tabs studio-result-tabs" role="tablist">
+                            {for (r.items, 0..) |*it, i| (
+                                <div class={tabClass(it, i == r.shown)} role="tab">
+                                    <button type="button" title={it.sql} value={allocator.print("{d}", .{i}) catch ""} onclick={onResultTab}>Result {i + 1}</button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {if (item.err) |err| (<views.Failure err={err} src={r.src} />) else if (item.result.columns.len == 0) (
+                        <div class="studio-results">
+                            <div class="studio-status"><span>Query OK, {item.result.changes} row(s) changed</span><span>{views.elapsed(allocator, item.result.micros)}</span></div>
+                        </div>
+                    ) else (<Rows item={item} />)}
+                </div>
+            );
+        }
+
+        fn tabClass(item: *const Item, selected: bool) []const u8 {
+            if (item.err != null) return if (selected) "studio-tab active failed" else "studio-tab failed";
+            return if (selected) "studio-tab active" else "studio-tab";
+        }
+
+        fn Rows(allocator: zx.Allocator, props: struct { item: *Item }) zx.Component {
+            const item = props.item;
+            const total = item.rowCount();
+            const first = @min(scroll_row / step * step -| step, total);
+            const last = @min(first + visible_rows + 3 * step, total);
+            const widths = columnWidths(allocator, item);
+            return (
+                <div @{allocator} class="studio-results">
+                    <div class="studio-split">
+                        <div id={grid_id} class="studio-grid" tabindex="0" onscroll={onScroll} onclick={onSelect} ondblclick={onEdit} onkeydown={onKeyDown}>
+                            <table style={allocator.print("width: {d}ch", .{sum(widths) + 7}) catch ""}>
+                                <colgroup>
+                                    <col style="width: 7ch" />
+                                    {for (widths) |w| (<col style={allocator.print("width: {d}ch", .{w}) catch ""} />)}
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <td class="studio-row-number"></td>
+                                        {for (item.result.columns, 0..) |name, i| (<Head item={item} name={name} col={i} />)}
+                                    </tr>
+                                    {if (item.view != null) (
+                                        <tr class="studio-filters">
+                                            <td class="studio-row-number"></td>
+                                            {for (item.result.columns, 0..) |name, i| (
+                                                <td>
+                                                    <input type="text" data-filter={number(allocator, i)} value={filterOf(item, name)} placeholder="Filter" title="Contains; or =x, !=x, >x, <x, null, !null" aria-label={allocator.print("Filter {s}", .{name}) catch ""} onchange={onFilter} />
+                                                </td>
+                                            )}
+                                        </tr>
+                                    )}
+                                </thead>
+                                <tbody>
+                                    {if (first > 0) (<tr key="above" style={allocator.print("height: {d}px", .{first * row_height}) catch ""}></tr>)}
+                                    {for (first..last) |i| (<Row key={number(allocator, i)} item={item} row={i} />)}
+                                    {if (last < total) (<tr key="below" style={allocator.print("height: {d}px", .{(total - last) * row_height}) catch ""}></tr>)}
+                                </tbody>
+                            </table>
+                        </div>
+                        {if (viewer) (<Viewer item={item} />)}
+                    </div>
+                    <Bar item={item} />
+                </div>
+            );
+        }
+
+        fn number(allocator: std.mem.Allocator, n: usize) []const u8 {
+            return allocator.print("{d}", .{n}) catch "";
+        }
+
+        fn sum(widths: []const usize) usize {
+            var n: usize = 0;
+            for (widths) |w| n += w;
+            return n;
+        }
+
+        // Fixed from a sample, so columns don't jump as rows scroll in and out.
+        fn columnWidths(allocator: std.mem.Allocator, item: *const Item) []const usize {
+            const out = allocator.alloc(usize, item.result.columns.len) catch return &.{};
+            for (item.result.columns, out, 0..) |name, *w, i| {
+                w.* = @max(8, name.len + 4);
+                for (item.result.rows[0..@min(item.result.rows.len, 50)]) |row| if (i < row.len) {
+                    const len = switch (row[i]) {
+                        .text => |t| @min(t.len, 40),
+                        .integer, .float => 12,
+                        else => 8,
+                    };
+                    w.* = @max(w.*, len + 3);
+                };
+                w.* = @min(w.*, 44);
+            }
+            return out;
+        }
+
+        fn filterOf(item: *const Item, name: []const u8) []const u8 {
+            const view = item.view orelse return "";
+            for (view.filters) |f| if (std.mem.eql(u8, f.column, name)) return f.text;
+            return "";
+        }
+
+        fn Head(allocator: zx.Allocator, props: struct { item: *Item, name: []const u8, col: usize }) zx.Component {
+            const item = props.item;
+            const sort: []const u8 = if (item.view) |v| (if (v.sort) |s| (if (!std.mem.eql(u8, s.column, props.name)) "none" else if (s.desc) "descending" else "ascending") else "none") else "none";
+            const column = item.origin.column(props.col);
+            const title = if (column) |c| allocator.print("{s} {s}{s}", .{ c.name, c.type, if (c.pk) ", primary key" else if (c.nullable) "" else ", not null" }) catch "" else props.name;
+            if (item.view == null) return (<th @{allocator} {title}>{props.name}</th>);
+            return (
+                <th @{allocator} aria-sort={sort} {title}>
+                    <button type="button" data-sort={number(allocator, props.col)} onclick={onSort}>{props.name}</button>
+                </th>
+            );
+        }
+
+        fn Row(allocator: zx.Allocator, props: struct { item: *Item, row: usize }) zx.Component {
+            const item = props.item;
+            const row = props.row;
+            const n = item.result.rows.len;
+            const class: []const u8 = if (row >= n) "added" else if (item.deleted.contains(row)) "deleted" else "";
+            const offset = if (item.browsing) item.view.?.offset else 0;
+            return (
+                <tr @{allocator} {class}>
+                    <td class="studio-row-number" data-at={allocator.print("{d}:0", .{row}) catch ""}>{if (row >= n) "+" else number(allocator, offset + row + 1)}</td>
+                    {for (0..item.result.columns.len) |col| (<Data item={item} pos={Pos{ .row = row, .col = col }} />)}
+                </tr>
+            );
+        }
+
+        fn Data(allocator: zx.Allocator, props: struct { item: *Item, pos: Pos }) zx.Component {
+            const item = props.item;
+            const pos = props.pos;
+            const at = allocator.print("{d}:{d}", .{ pos.row, pos.col }) catch "";
+            if (editing != null and std.meta.eql(editing.?, pos)) return (
+                <td @{allocator} class="editing" data-at={at}>
+                    <input id={cell_id} type="text" spellcheck="false" autocomplete="off" aria-label="Value" oninput={onDraft} onblur={onCellBlur} />
+                </td>
+            );
+            const cell = item.cell(pos);
+            const linked = cell != null and cell.? != .null and pos.row < item.result.rows.len and linksOut(item, pos.col);
+            return (
+                <td @{allocator} class={cellClass(allocator, item, pos, cell)} data-at={at}>
+                    {if (cell) |c| Db.format.cellPreview(allocator, c) else "default"}
+                    {if (linked) (<button type="button" class="studio-link" title="Open the row it refers to" aria-label="Open the row it refers to" onclick={onFollow}>↗</button>)}
+                </td>
+            );
+        }
+
+        fn linksOut(item: *const Item, col: usize) bool {
+            const table = item.origin.table orelse return false;
+            const column = item.origin.column(col) orelse return false;
+            return table.foreignKey(column.name) != null;
+        }
+
+        fn cellClass(allocator: std.mem.Allocator, item: *const Item, pos: Pos, cell: ?Cell) []const u8 {
+            const kind: []const u8 = if (cell) |c| switch (c) {
+                .null => "null",
+                .integer, .float => "number",
+                .blob => "null",
+                else => "",
+            } else "null";
+            const state: []const u8 = if (item.edits.contains(pos)) " edited" else if (changed.contains(pos)) " changed" else "";
+            const selected = if (item.selected) |s| std.meta.eql(s, pos) else false;
+            if (state.len == 0 and !selected) return kind;
+            return allocator.print("{s}{s}{s}", .{ kind, state, if (selected) " selected" else "" }) catch kind;
+        }
+
+        fn Viewer(allocator: zx.Allocator, props: struct { item: *Item }) zx.Component {
+            const item = props.item;
+            const pos = item.selected orelse return (
+                <aside @{allocator} class="studio-viewer"><p class="storage-note">Select a cell to see all of it.</p></aside>
+            );
+            const why = whyNot(item, pos);
+            const nullable = if (item.origin.column(pos.col)) |c| c.nullable else false;
+            const cell = item.cell(pos);
+            return (
+                <aside @{allocator} class="studio-viewer">
+                    <div class="studio-toolbar">
+                        <strong class="storage-name">{if (pos.col < item.result.columns.len) item.result.columns[pos.col] else ""}</strong>
+                        <div class="studio-actions">
+                            {if (why == null and nullable) (<button type="button" class="studio-button" disabled={cell != null and cell.? == .null} onclick={onSetNull}>Set NULL</button>)}
+                            <button type="button" class="studio-button" onclick={onCopyCell}>Copy</button>
+                        </div>
+                    </div>
+                    <textarea id={viewer_id} class="storage-text" spellcheck="false" aria-label="Cell value" placeholder={if (cell != null and cell.? == .null) "NULL" else ""} readonly={why != null} onchange={onViewerChange}></textarea>
+                    <p class="storage-note">{sizeOf(allocator, cell)}</p>
+                </aside>
+            );
+        }
+
+        fn sizeOf(allocator: std.mem.Allocator, cell: ?Cell) []const u8 {
+            return switch (cell orelse return "The column's default") {
+                .null => "NULL",
+                .text => |t| allocator.print("Text, {d} bytes", .{t.len}) catch "",
+                .blob => |b| allocator.print("Binary, {d} bytes{s}", .{ b.len, if (b.len > 4096) "; showing the first 4096" else "" }) catch "",
+                .integer => "Integer",
+                .float => "Number",
+                .boolean => "Boolean",
+            };
+        }
+
+        fn Bar(allocator: zx.Allocator, props: struct { item: *Item }) zx.Component {
+            const item = props.item;
+            const editable = item.origin.editable() and !Host.readonly();
+            const changes = item.changes();
+            const view = item.view;
+            const paging = view != null and (item.browsing or view.?.table != null or item.result.total > item.result.rows.len);
+            const offset = if (item.browsing) view.?.offset else 0;
+            const at_end = if (item.total) |t| t <= st.count_limit and offset + item.result.rows.len >= t else paging and item.result.rows.len < view.?.limit;
+            const selected = item.selected != null;
+            const readable = view != null or sqls.isRead(item.sql);
+            return (
+                <div @{allocator}>
+                    {if (changes > 0) (
+                        <div class="studio-toolbar studio-pending">
+                            <span>{changes} unsaved change(s)</span>
+                            <div class="studio-actions">
+                                <button type="button" class="studio-button" onclick={onReview}>Review SQL</button>
+                                <button type="button" class="studio-button" onclick={onDiscard}>Discard</button>
+                                <button type="button" class="studio-button primary" disabled={apply_id != 0} onclick={onApply}>Apply</button>
+                            </div>
+                        </div>
+                    )}
+                    <div class="studio-status">
+                        <span class="studio-actions">
+                            <span>{countText(allocator, item, offset)}</span>
+                            {if (paging) (
+                                <span class="studio-pager">
+                                    <button type="button" aria-label="Previous page" title="Previous page" disabled={offset == 0} onclick={onPrevious}>‹</button>
+                                    <button type="button" aria-label="Next page" title="Next page" disabled={at_end} onclick={onNext}>›</button>
+                                    <select aria-label="Rows per page" onchange={onPageSize}>
+                                        {for (page_sizes) |n| (
+                                            <option value={number(allocator, n)} selected={n == view.?.limit}>{n} per page</option>
+                                        )}
+                                    </select>
+                                </span>
+                            )}
+                            {if (editable) (<button type="button" onclick={onAddRow}>Add row</button>)}
+                            {if (editable and selected) (<button type="button" onclick={onDuplicate}>Duplicate</button>)}
+                            {if (editable and selected) (<button type="button" onclick={onDeleteRow}>{if (item.deleted.contains(item.selected.?.row)) "Keep row" else "Delete row"}</button>)}
+                        </span>
+                        <span class={if (failed) "studio-message studio-error" else "studio-message"} title={message} role="status">{message}</span>
+                        <span class="studio-actions">
+                            {if (readable) (<button type="button" title="Refresh rows" aria-label="Refresh rows" onclick={onReload}>↻</button>)}
+                            {if (readable) (<button type="button" aria-pressed={if (live) "true" else "false"} title="Re-runs the query every 2 seconds and marks what changed" onclick={onLive}>Live</button>)}
+                            <button type="button" aria-pressed={if (viewer) "true" else "false"} title="Show the whole selected cell" onclick={onViewer}>Cell</button>
+                            <span class="studio-menu">
+                                <button type="button" aria-expanded={if (menu) "true" else "false"} onclick={onMenu}>Export</button>
+                                {if (menu) (<ExportMenu rows={item.result.rows.len} />)}
+                            </span>
+                            <span>{views.elapsed(allocator, item.result.micros)}</span>
+                        </span>
+                    </div>
+                </div>
+            );
+        }
+
+        fn countText(allocator: std.mem.Allocator, item: *const Item, offset: usize) []const u8 {
+            const n = item.result.rows.len;
+            if (item.total) |t| {
+                if (n == 0) return "No rows";
+                if (t > st.count_limit) return allocator.print("{d}–{d} of over {d} rows", .{ offset + 1, offset + n, st.count_limit }) catch "";
+                if (n < t) return allocator.print("{d}–{d} of {d} rows", .{ offset + 1, offset + n, t }) catch "";
+            }
+            if (item.result.total > n) return allocator.print("First {d} of {d} rows", .{ n, item.result.total }) catch "";
+            return allocator.print("{d} row(s)", .{n}) catch "";
+        }
+
+        fn ExportMenu(allocator: zx.Allocator, props: struct { rows: usize }) zx.Component {
+            return (
+                <div @{allocator} class="studio-popup">
+                    <p class="storage-note">{props.rows} loaded row(s)</p>
+                    {for (std.enums.values(Db.format.Format)) |f| (
+                        <div class="studio-popup-row">
+                            <span>{f.label()}</span>
+                            <button type="button" value={@tagName(f)} aria-label={allocator.print("Download {s}", .{f.label()}) catch ""} onclick={onDownload}>Download</button>
+                            <button type="button" value={@tagName(f)} aria-label={allocator.print("Copy {s}", .{f.label()}) catch ""} onclick={onCopyAs}>Copy</button>
+                        </div>
+                    )}
+                    <div class="studio-popup-row">
+                        <span>Zig struct</span>
+                        <button type="button" onclick={onCopyStruct}>Copy</button>
+                    </div>
+                </div>
+            );
+        }
+    };
+}
+
+const js = zx.client.js;
+const web = zx.client.web;
+const zx = @import("zx");
+const std = @import("std");

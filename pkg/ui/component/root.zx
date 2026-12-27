@@ -1,1 +1,14 @@
 pub const icon = @import("icon.zx");
+
+// SQL studio, and the storage explorer around it. Pages also need `studio.css`.
+pub const studio = struct {
+    pub const Db = @import("studio/Db.zig");
+    pub const Highlighter = @import("editor").View.Highlighter;
+    pub const Remote = @import("studio/Remote.zig");
+    pub const dom = @import("studio/dom.zig");
+    pub const queue = dom.queue;
+    pub const Explorer = @import("studio/explorer.zx").Explorer;
+    pub const editor = @import("studio/editor.zx");
+    pub const Editor = editor.Editor;
+    pub const Server = editor.Server;
+};

@@ -1,0 +1,12 @@
+const zx = @import("zx");
+const store = @import("store.zig");
+
+pub const StoragePanel = store.explorer.Panel;
+
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="storage-page">
+            <StoragePanel @client />
+        </div>
+    );
+}
