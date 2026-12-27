@@ -1,26 +1,35 @@
-name: Docs
+name: Site
+
+# Builds and tests the site; on main, deploys it and tests the deployed site.
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - 'site/**'
-      - '.github/workflows/docs.yml'
+      - 'pkg/ui/**'
+      - 'src/runtime/**'
+      - '.github/workflows/site.yml'
       - '.github/workflows/e2e-build.yml'
       - '.github/actions/**'
-      - 'src/runtime/**'
-
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'pkg/ui/**'
+      - 'test/e2e/specs/site/**'
+      - 'test/e2e/specs/template/**'
+      - 'test/e2e/specs/bench/**'
+      - '.github/workflows/site.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# A newer push to the same PR supersedes the running checks; a deploy is never cancelled.
 concurrency:
-  group: 'pages'
-  cancel-in-progress: false
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build_ssg:
@@ -34,9 +43,6 @@ jobs:
         uses: ./.github/actions/setup-zig
         with:
           cache-key: ssg
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
 
       - name: Build Site
         run: cd site && zig build zx -- build --static
@@ -55,6 +61,10 @@ jobs:
       report_name: playwright-report-pre-deploy
 
   deploy_ssg:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.url.outputs.page_url }}
@@ -64,6 +74,9 @@ jobs:
     outputs:
       page_url: ${{ steps.url.outputs.page_url }}
     steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
@@ -90,11 +103,11 @@ jobs:
     secrets:
       E2E_BYPASS_TOKEN: ${{ secrets.E2E_BYPASS_TOKEN }}
 
+  # Only checks that the image builds: Dokploy builds and runs its own.
   build_ssr:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     name: Build (SSR)
-    env:
-      BUILD_ARCH: arm64
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -107,65 +120,8 @@ jobs:
         with:
           context: .
           file: ./site/Dockerfile
-          tags: ziex:latest
-          outputs: type=docker,dest=/tmp/image-${{ env.BUILD_ARCH }}.tar
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Upload Docker image artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: docker-image-${{ env.BUILD_ARCH }}
-          path: /tmp/image-${{ env.BUILD_ARCH }}.tar
-          retention-days: 1
-
-  # Temp disable ssr build
-  deploy_ssr:
-    environment:
-      name: ssr
-      url: https://ziex.dev
-    # runs-on: self-hosted
-    runs-on: ubuntu-latest
-    name: Deploy (SSR)
-    needs: [pre_deploy, build_ssr]
-    steps:
-
-    - name: Dummy step
-      run: echo "SSR deployment is temporarily disabled while we set up Dokploy"
-
-      # Now the compose is built and run by Dokploy
-      # we can think of invoking Dokploy webhook from here instead in the future
-
-      # - name: Checkout
-      #   uses: actions/checkout@v4
-
-      # - name: Detect architecture
-      #   id: arch
-      #   run: |
-      #     ARCH=$(uname -m)
-      #     if [[ "$ARCH" == "x86_64" ]]; then
-      #       echo "arch=amd64" >> $GITHUB_OUTPUT
-      #     elif [[ "$ARCH" == "aarch64" ]] || [[ "$ARCH" == "arm64" ]]; then
-      #       echo "arch=arm64" >> $GITHUB_OUTPUT
-      #     else
-      #       echo "Unsupported architecture: $ARCH"
-      #       exit 1
-      #     fi
-
-      # - name: Download Docker image
-      #   uses: actions/download-artifact@v4
-      #   with:
-      #     name: docker-image-${{ steps.arch.outputs.arch }}
-      #     path: /tmp
-
-      # - name: Load Docker image
-      #   run: docker load -i /tmp/image-${{ steps.arch.outputs.arch }}.tar
-
-      # - name: Start containers
-      #   run: cd site && docker compose -f compose.yml up -d
-
-      # - name: Connect to npm network
-      #   run: docker network connect npm ziex.dev || true
 
   # Release worker for Deploy (Edge); runs alongside the e2e builds.
   build_edge:
@@ -197,6 +153,7 @@ jobs:
           retention-days: 1
 
   deploy_edge:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: edge
       url: https://site.ziex.workers.dev
@@ -227,5 +184,3 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx cf deploy --prebuilt
-
-

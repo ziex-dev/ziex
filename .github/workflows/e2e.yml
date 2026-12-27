@@ -1,7 +1,7 @@
 name: E2E
 
 # Runs an e2e suite: `app` tests the framework through test/e2e/app, called by ci.yml;
-# `site` tests the site, called by site-e2e.yml (site PRs) and docs.yml (deploys).
+# `site` tests the site, called by site.yml.
 # No `concurrency` here: `github.workflow` is the caller's, so its own group would match.
 
 on:
