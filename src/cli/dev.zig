@@ -15,6 +15,7 @@ const Process = @import("dev/Process.zig");
 const sig = @import("../util/sig.zig");
 const cli_args = @import("root.zig");
 const constants = @import("../runtime/core/constants.zig");
+const zx_info = @import("zx_info");
 
 const Invocation = context.Invocation;
 const Colors = tui.Colors;
@@ -192,6 +193,9 @@ fn runNative(ctx: Invocation, args: anytype) !void {
     defer allocator.free(transpile_dir);
     log.debug("manifest: {s}, transpile_dir: {s}", .{ manifest_path, transpile_dir });
 
+    // A runner's host exports its traces here, unless they already go to a collector.
+    const export_here = args.runner.len > 0 and env_map.get("OTEL_EXPORTER_OTLP_ENDPOINT") == null;
+
     // Spin up the dev proxy first so it owns the user-facing port (and can
     // fall back to the next free port). Then pick an ephemeral inner port.
     log.debug("starting devserver preferred outer: {d}", .{preferred_port});
@@ -204,6 +208,8 @@ fn runNative(ctx: Invocation, args: anytype) !void {
         .manifest_path = manifest_path,
         .transpile_dir = args.@"transpile-dir",
         .io = io,
+        .receive_telemetry = export_here,
+        .spinner = ctx.spinner,
     });
     var dev_server_active = true;
     defer if (dev_server_active) dev_server.deinit();
@@ -229,6 +235,14 @@ fn runNative(ctx: Invocation, args: anytype) !void {
     try env_map.put("ZIEX_INNER_PORT", inner_port_str);
     try env_map.put("ZIEX_STOP_ON_EOF", "1");
     try env_map.put("ZIEX_OUTER_PORT", outer_port_str);
+    if (args.runner.len > 0) try env_map.put("ZIEX_VERSION", zx_info.version);
+
+    if (export_here) {
+        const endpoint = try allocator.print("http://127.0.0.1:{d}{s}", .{ outer_port, DevServer.otlp_path });
+        defer allocator.free(endpoint);
+        try env_map.put("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint);
+        try env_map.put("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json");
+    }
 
     if (env_map.get("ZIEX_ROOT_DIR") == null) try env_map.put("ZIEX_ROOT_DIR", install_prefix);
 
@@ -469,6 +483,7 @@ fn runNative(ctx: Invocation, args: anytype) !void {
                 }
 
                 const runnable_path = blk: {
+                    if (args.runner.len > 0) break :blk args.runner;
                     runner_temp = try util.TempDir.init(io, allocator, util.localCacheDir(env_map, build_args_str));
                     errdefer {
                         runner_temp.?.deinit(io, allocator);

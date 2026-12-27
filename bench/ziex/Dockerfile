@@ -24,7 +24,7 @@ COPY ./bench/ziex/build.zig bench/ziex/build.zig.zon ./bench/ziex/
 RUN cd bench/ziex && zig build --fetch
 
 COPY ./bench/ziex/app ./bench/ziex/app
-RUN cd bench/ziex && zig build --release=fast -Dcpu=baseline -Dstrip -Dtarget=$(uname -m)-linux-gnu
+RUN cd bench/ziex && zig build --release=fast -Dcpu=baseline -Dstrip -Dtransport=std -Dtarget=$(uname -m)-linux-gnu
 
 # Run app
 FROM debian:trixie-slim

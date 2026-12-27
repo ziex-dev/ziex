@@ -4,7 +4,7 @@
 ///
 /// Architecture:
 ///   Browser ──HTTP──► DevServer (outer_port, stays alive)
-///                         ├─ /.well-known/_zx/devsocket|open-in-editor|app|bundle|mcp → served here
+///                         ├─ /.well-known/_zx/devsocket|open-in-editor|app|bundle|mcp|otlp → served here
 ///                         ├─ /.well-known/_zx/devtool → rewrite + proxy with x-zx-devtool header
 ///                         └─ everything else    → proxy → app binary (inner_port)
 ///
@@ -20,6 +20,10 @@ const con = @import("../../util/conn.zig");
 const Bundle = @import("../../util/devtool/Bundle.zig");
 const Mcp = @import("../../util/devtool/Mcp.zig");
 const origin = @import("../../util/devtool/origin.zig");
+const trace = @import("../../util/devtool/trace.zig");
+const otlp = @import("../../util/devtool/otlp.zig");
+const AccessLog = @import("../../runtime/core/App/Server/AccessLog.zig");
+const Spinner = @import("../../tui/Spinner.zig");
 
 const http = std.http;
 const assert = std.debug.assert;
@@ -129,6 +133,14 @@ build_started: ?std.Io.Timestamp = null,
 build_ms: ?u64 = null,
 bundle_mutex: std.Io.Mutex = .init,
 bundle: Bundle,
+receive_telemetry: bool,
+spinner: ?*Spinner,
+traces_mutex: std.Io.Mutex = .init,
+// OTLP requests received, one per line.
+traces: std.ArrayList(u8) = .empty,
+
+pub const otlp_path = "/.well-known/_zx/otlp";
+const max_traces = 32 * 1024 * 1024;
 
 pub const Options = struct {
     io: std.Io,
@@ -141,6 +153,9 @@ pub const Options = struct {
     install_prefix: []const u8 = "",
     manifest_path: []const u8 = "",
     transpile_dir: []const u8 = "",
+    // Take OTLP traces at `otlp_path`, log their requests and answer the devtool with them.
+    receive_telemetry: bool = false,
+    spinner: ?*Spinner = null,
 };
 
 pub fn init(opts: Options) DevServer {
@@ -161,6 +176,8 @@ pub fn init(opts: Options) DevServer {
         .live_connections = .{},
         .event_mutex = .init,
         .bundle = .{ .gpa = opts.gpa },
+        .receive_telemetry = opts.receive_telemetry,
+        .spinner = opts.spinner,
         .io = opts.io,
     };
 }
@@ -204,6 +221,7 @@ pub fn deinit(ds: *DevServer) void {
     for (ds.build_steps.items) |step| ds.gpa.free(step.name);
     ds.build_steps.deinit(ds.gpa);
     ds.bundle.deinit();
+    ds.traces.deinit(ds.gpa);
 }
 
 // Measures the client wasm files among `urls`, which a build just changed.
@@ -758,6 +776,11 @@ fn serveRequest(ds: *DevServer, req: *http.Server.Request, client_stream: std.Io
             return error.AlreadyReported;
         }
 
+        if (ds.receive_telemetry) {
+            if (std.mem.eql(u8, target_path, otlp_path ++ "/v1/traces")) return ds.receiveOtlp(req, .traces);
+            if (std.mem.eql(u8, target_path, otlp_path ++ "/v1/logs")) return ds.receiveOtlp(req, .logs);
+        }
+
         // Devtool: rewrite to the inspected app path and ask the app for JSON via header.
         if (std.mem.eql(u8, target_path, "/.well-known/_zx/devtool")) {
             if (req.head.method == .OPTIONS) {
@@ -770,9 +793,30 @@ fn serveRequest(ds: *DevServer, req: *http.Server.Request, client_stream: std.Io
                 return;
             }
 
+            if (ds.receive_telemetry and queryParam(target_query, "telemetry") != null) {
+                var arena: std.heap.ArenaAllocator = .init(ds.gpa);
+                defer arena.deinit();
+                const after = std.fmt.parseInt(u64, queryParam(target_query, "since") orelse "", 10) catch 0;
+                const lines = try ds.selectTraces(arena.allocator(), queryParam(target_query, "trace"), after);
+                return req.respond(lines.body, .{
+                    .keep_alive = false,
+                    .extra_headers = &(cors_headers ++ [_]http.Header{
+                        .{ .name = "Access-Control-Expose-Headers", .value = "x-zx-telemetry-offset" },
+                        .{ .name = "x-zx-telemetry-offset", .value = try arena.allocator().print("{d}", .{lines.offset}) },
+                        .{ .name = "Content-Type", .value = "application/json" },
+                        .{ .name = "Cache-Control", .value = "no-cache, no-store" },
+                    }),
+                });
+            }
+
             const buffered_extra = req.server.reader.in.buffer[req.server.reader.in.seek..req.server.reader.in.end];
-            const rewrite = try buildDevtoolProxyRewrite(ds.gpa, target_query);
+            var rewrite = try buildDevtoolProxyRewrite(ds.gpa, target_query);
             defer ds.gpa.free(rewrite.rewrite_target);
+            if (ds.receive_telemetry) {
+                const target_marked = try otlp.marked(ds.gpa, rewrite.rewrite_target);
+                ds.gpa.free(rewrite.rewrite_target);
+                rewrite.rewrite_target = target_marked;
+            }
             defer ds.gpa.free(rewrite.extra_headers);
 
             log.debug("devtool proxy → {s} ({s})", .{ rewrite.rewrite_target, rewrite.mode });
@@ -821,6 +865,66 @@ fn serveRequest(ds: *DevServer, req: *http.Server.Request, client_stream: std.Io
     return error.AlreadyReported;
 }
 
+const max_otlp_body = 16 * 1024 * 1024;
+
+fn receiveOtlp(ds: *DevServer, req: *http.Server.Request, signal: enum { traces, logs }) !void {
+    var arena_state: std.heap.ArenaAllocator = .init(ds.gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var headers = req.iterateHeaders();
+    while (headers.next()) |h| {
+        if (std.ascii.eqlIgnoreCase(h.name, "origin") and !origin.trusted(h.value)) return req.respond("Forbidden", .{ .status = .forbidden, .keep_alive = false });
+    }
+    if (req.head.method != .POST) return req.respond("", .{ .status = .method_not_allowed, .keep_alive = false });
+
+    const reader = try req.readerExpectContinue(try arena.alloc(u8, 4096));
+    const body = reader.allocRemaining(arena, .limited(max_otlp_body)) catch |err| switch (err) {
+        error.StreamTooLong => return req.respond("", .{ .status = .payload_too_large, .keep_alive = false }),
+        else => |e| return e,
+    };
+    switch (signal) {
+        .traces => ds.addTraces(arena, body) catch |err| {
+            log.debug("bad OTLP traces: {t}", .{err});
+            return req.respond("", .{ .status = .bad_request, .keep_alive = false });
+        },
+        // The host prints these itself.
+        .logs => {},
+    }
+    try req.respond("{}", .{
+        .keep_alive = false,
+        .extra_headers = &.{.{ .name = "Content-Type", .value = "application/json" }},
+    });
+}
+
+fn addTraces(ds: *DevServer, arena: Allocator, body: []const u8) !void {
+    const batch = try otlp.read(arena, body);
+    if (batch.json) |json| {
+        ds.traces_mutex.lockUncancelable(ds.io);
+        defer ds.traces_mutex.unlock(ds.io);
+        if (ds.traces.items.len + json.len > max_traces) ds.traces.clearRetainingCapacity();
+        try ds.traces.ensureUnusedCapacity(ds.gpa, json.len + 1);
+        ds.traces.appendSliceAssumeCapacity(json);
+        ds.traces.appendAssumeCapacity('\n');
+    }
+
+    var out: std.Io.Writer.Allocating = .init(arena);
+    for (batch.requests) |r| {
+        if (AccessLog.isNoisyPath(r.path)) continue;
+        try out.writer.print("info: {f}\n", .{AccessLog.Line{ .method = r.method, .path = r.path, .status = r.status, .duration = r.duration }});
+    }
+    if (out.written().len > 0) {
+        const stderr = std.Io.File.stderr();
+        if (ds.spinner) |s| s.writeAbove(ds.io, stderr, out.written()) else stderr.writeStreamingAll(ds.io, out.written()) catch {};
+    }
+}
+
+fn selectTraces(ds: *DevServer, arena: Allocator, id: ?[]const u8, after: u64) !trace.Lines {
+    ds.traces_mutex.lockUncancelable(ds.io);
+    defer ds.traces_mutex.unlock(ds.io);
+    return trace.select(arena, ds.traces.items, id, after);
+}
+
 const max_mcp_body = 1024 * 1024;
 
 // One JSON-RPC message per POST. No CORS: agents aren't web pages, and those that are get turned away.
@@ -864,10 +968,15 @@ fn serveMcp(ds: *DevServer, req: *http.Server.Request) !void {
 
 fn askApp(ptr: *anyopaque, arena: Allocator, ask: Mcp.Ask) anyerror![]const u8 {
     const ds: *DevServer = @ptrCast(@alignCast(ptr));
+    if (ds.receive_telemetry) for (ask.headers) |h| {
+        if (std.mem.eql(u8, h.name, "x-zx-devtool") and std.mem.eql(u8, h.value, "telemetry"))
+            return (try ds.selectTraces(arena, null, 0)).body;
+    };
+    const path = if (ds.receive_telemetry) try otlp.marked(arena, ask.path) else ask.path;
     var client: http.Client = .{ .allocator = arena, .io = ds.io };
     var out: std.Io.Writer.Allocating = .init(arena);
     const result = client.fetch(.{
-        .location = .{ .url = try arena.print("http://127.0.0.1:{d}{s}", .{ ds.inner_port, ask.path }) },
+        .location = .{ .url = try arena.print("http://127.0.0.1:{d}{s}", .{ ds.inner_port, path }) },
         .method = if (ask.body == null) .GET else .POST,
         .payload = ask.body,
         .keep_alive = false,

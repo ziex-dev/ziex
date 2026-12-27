@@ -4,7 +4,7 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
             <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
-                {if (root.config.csr) (
+                {if (false) (
                     <link href="/css/currentStyle.css" rel="stylesheet" />
                 )}
             </head>
@@ -15,5 +15,4 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     );
 }
 
-const root = @import("root");
 const zx = @import("zx");

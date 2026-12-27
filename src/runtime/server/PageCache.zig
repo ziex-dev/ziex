@@ -18,12 +18,7 @@ io: std.Io,
 config: AppConfig.Cache,
 allocator: Allocator,
 
-pub const Status = enum {
-    hit,
-    miss,
-    skip,
-    disabled,
-};
+pub const Status = @import("PageCache/status.zig").Status;
 
 pub const Entry = struct {
     body: []const u8,

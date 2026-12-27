@@ -5,6 +5,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ziex = .{ .path = "../../" },
+        .esbuild = .{ .path = "../../pkg/plugin-esbuild" },
+        .workerd = .{ .path = "../../pkg/plugin-workerd" },
     },
     .paths = .{
         "build.zig",

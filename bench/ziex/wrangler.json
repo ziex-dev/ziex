@@ -1,0 +1,12 @@
+{
+	"name": "ziex-bench",
+	"main": "app/main.ts",
+	"compatibility_date": "2026-03-10",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		"directory": "./zig-out/static",
+		"binding": "ASSETS"
+	}
+}

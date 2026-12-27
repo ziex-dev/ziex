@@ -45,6 +45,7 @@ pub const dev: Command = .{
         flags.define,
         flags.zig_path,
         flags.install_prefix,
+        flags.runner,
         Argument.init(.port, u32, .{
             .default_value = 0,
             .short = 'p',
@@ -97,6 +98,7 @@ pub const serve: Command = .{
         flags.bin_path,
         flags.zig_path,
         flags.install_prefix,
+        flags.runner,
         flags.release("fast", "Release mode passed to zig build as --release=<mode> (fast, safe, small; empty for debug)"),
         flags.build_args,
         flags.define,

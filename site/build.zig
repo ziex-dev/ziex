@@ -63,7 +63,7 @@ pub fn build(b: *std.Build) !void {
     const playground_zig_version = "0.17.0";
 
     // --- Playground Assets --- //
-    {
+    const install_pg = pg: {
         const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
         const wasm_optimize: std.lang.Optimize = .small;
 
@@ -165,16 +165,17 @@ pub fn build(b: *std.Build) !void {
         run_tar.addArgs(&.{ "lib", "packages" });
         _ = playground_assets.addCopyFile(sources_tar, b.fmt("sources-{s}-{s}.tar.gz", .{ ziex.info.version, id }));
 
-        const install_pg = b.addInstallDirectory(.{
+        const install = b.addInstallDirectory(.{
             .source_dir = playground_assets.getDirectory(),
             .install_dir = .prefix,
             .install_subdir = "static/assets/playground",
         });
-        install_pg.step.name = "install playground wasm assets";
+        install.step.name = "install playground wasm assets";
 
         // -- Steps: pg - installs playground assets --- //
-        pg_step.dependOn(&install_pg.step);
-    }
+        pg_step.dependOn(&install.step);
+        break :pg install;
+    };
 
     const wrangler_cmd = std.meta.stringToEnum(
         WranglerCommand,
@@ -190,7 +191,7 @@ pub fn build(b: *std.Build) !void {
             .optimize = if (wrangler_cmd == .dev) .debug else optimize,
         }),
     });
-    app_exe.step.dependOn(pg_step);
+    app_exe.step.dependOn(&install_pg.step);
 
     // --- Ziex setup: wires dependencies and adds `zx`/`dev` build steps --- //
     var zx = try ziex.init(b, app_exe, .{
@@ -408,6 +409,18 @@ pub fn build(b: *std.Build) !void {
         b.default_step.dependOn(&install_branding.step);
     }
 
+    // `zig build workerd -- serve` or `-- dev`
+    const workerd_runner = workerd.addRunner(b, .{
+        .config = b.path("wrangler.jsonc"),
+        .esbuild = esbuild.esbuildPath(b),
+    });
+    _ = zx.addRunner(.{
+        .name = "workerd",
+        .description = "Run the site on workerd with `-- serve` or `-- dev`",
+        .path = workerd_runner.getEmittedBin(),
+        .target = "wasm32-freestanding",
+    });
+
     const e2e_step = b.step("e2e", "Run the site's end-to-end tests");
     const e2e_cmd = b.addSystemCommand(&.{ "npx", "playwright", "test", "--config", "e2e/playwright.config.ts" });
     e2e_cmd.setCwd(b.path("../test"));
@@ -618,6 +631,7 @@ fn addBrandingModule(b: *std.Build) *std.Build.Module {
 const esbuild = @import("esbuild");
 const tailwindcss = @import("tailwindcss");
 const npm = @import("npm");
+const workerd = @import("workerd");
 
 comptime {
     _ = @import("app/pages/reference/build_examples.zig");

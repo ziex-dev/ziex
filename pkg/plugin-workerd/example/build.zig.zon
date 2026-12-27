@@ -1,0 +1,10 @@
+.{
+    .name = .workerd_example,
+    .version = "0.0.1",
+    .dependencies = .{
+        .workerd = .{ .path = "../" },
+    },
+    .minimum_zig_version = "0.17.0",
+    .paths = .{""},
+    .fingerprint = 0xbe99f6bbb6d96228,
+}

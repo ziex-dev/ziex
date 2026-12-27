@@ -19,6 +19,7 @@ Subpackages that are published separately or consumed by the root Ziex project.
 | `plugin-esbuild` | Zig | esbuild plugin for the Zig build system |
 | `plugin-typescript` | Zig | TypeScript (`tsc`) plugin for the Zig build system |
 | `plugin-npm` | Zig | Cached `npm install` with a Zig-managed Node.js for the Zig build system |
+| `plugin-workerd` | Zig | Runs Cloudflare Workers on a Zig-managed workerd |
 | `tree-sitter-zx` | Tree-Sitter (C) | Tree-Sitter parser for .zx files |
 | `tree-sitter-mdzx` | Tree-Sitter (C) | Tree-Sitter parser for .mdzx / .md files |
 

@@ -6,6 +6,7 @@ const Allocator = std.mem.Allocator;
 
 // OTLP traces laid out for a flamegraph; the overlay and ide/devtool share it.
 pub const trace = @import("devtool/trace.zig");
+pub const otlp = @import("devtool/otlp.zig");
 // What the Storage panel, the dev app and the inspected page say to each other.
 pub const storage = @import("devtool/storage.zig");
 pub const sql = @import("devtool/sql.zig");

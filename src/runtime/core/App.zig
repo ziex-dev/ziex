@@ -578,7 +578,8 @@ fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, data_dir: ?[
     }
     var n: usize = 0;
 
-    Tel.console.options = t.console orelse .{ .http = mode == .dev };
+    // `zx dev` logs a wasm server's requests, from its host's telemetry.
+    Tel.console.options = t.console orelse .{ .http = mode == .dev and !wasm_server };
     Tel.exporters[n] = Tel.console.telemetry();
     n += 1;
 

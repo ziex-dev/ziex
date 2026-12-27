@@ -1,0 +1,43 @@
+.{
+    .name = .workerd,
+    .version = "1.20261223.1",
+    .fingerprint = 0x3bfef807404dbf5f,
+    .dependencies = .{
+        .plugin_system = .{ .path = "../plugin-system" },
+        .workerd = .{
+            .url = "https://registry.npmjs.org/workerd/-/workerd-1.20261223.1.tgz",
+            .hash = "N-V-__8AABkSTgAX9bcYye4JLjRJMl4T8WtlGZ7t8ANzLatg",
+            .lazy = true,
+        },
+        .cloudflare_workerd_darwin_arm64 = .{
+            .url = "https://registry.npmjs.org/@cloudflare/workerd-darwin-arm64/-/workerd-darwin-arm64-1.20261223.1.tgz",
+            .hash = "N-V-__8AAFQi4ggjVu3Nin6BDbfstt4pD1FZ892JjArSNOLN",
+            .lazy = true,
+        },
+        .cloudflare_workerd_darwin_64 = .{
+            .url = "https://registry.npmjs.org/@cloudflare/workerd-darwin-64/-/workerd-darwin-64-1.20261223.1.tgz",
+            .hash = "N-V-__8AAF-cOAmmj4BGvEwXCNnryoIo5MUsSj955xAApbZ1",
+            .lazy = true,
+        },
+        .cloudflare_workerd_linux_arm64 = .{
+            .url = "https://registry.npmjs.org/@cloudflare/workerd-linux-arm64/-/workerd-linux-arm64-1.20261223.1.tgz",
+            .hash = "N-V-__8AABp6LAmzPrsXl28mjCJPeOQXXGOr86OQrGDXdkCP",
+            .lazy = true,
+        },
+        .cloudflare_workerd_linux_64 = .{
+            .url = "https://registry.npmjs.org/@cloudflare/workerd-linux-64/-/workerd-linux-64-1.20261223.1.tgz",
+            .hash = "N-V-__8AAA2ENQnRtjNozy9WRzbMo-IUTp-ez2t6cmo9Vj26",
+            .lazy = true,
+        },
+        .cloudflare_workerd_windows_64 = .{
+            .url = "https://registry.npmjs.org/@cloudflare/workerd-windows-64/-/workerd-windows-64-1.20261223.1.tgz",
+            .hash = "N-V-__8AAHOawQaGw89AKW5z2B_e4rtymcaMJMIfLXcFKVJX",
+            .lazy = true,
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

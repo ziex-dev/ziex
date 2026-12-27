@@ -1,0 +1,45 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "site",
+	"main": "app/main.ts",
+	"compatibility_date": "2026-03-10",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"kv_namespaces": [
+		{
+			"binding": "KV",
+		}
+	],
+	"assets": {
+		"directory": "./zig-out/static",
+		"binding": "ASSETS"
+	},
+	"vars": {
+		"DATABASE_URL": "binding://DB"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+		},
+		{
+			"binding": "DB_STUDIO",
+		}
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "CHAT_ROOM",
+				"class_name": "ChatRoom"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"ChatRoom"
+			]
+		}
+	]
+}

@@ -24,6 +24,11 @@ pub const zig_path = cli.Argument.init(.@"zig-path", []const u8, .{
     .help = "Path to the zig executable (falls back to ZIEX_ZIG_PATH, then PATH)",
 });
 
+pub const runner = cli.Argument.init(.runner, []const u8, .{
+    .default_value = "",
+    .help = "Program that runs the app, for one the host can't execute (e.g. wasm on workerd)",
+});
+
 pub const verbose = cli.Argument.init(.verbose, bool, .{
     .default_value = false,
     .short = 'v',

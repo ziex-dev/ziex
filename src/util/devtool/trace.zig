@@ -52,6 +52,34 @@ pub const Trace = struct {
     }
 };
 
+pub const Lines = struct {
+    // `[<ExportTraceServiceRequest>, ...]`.
+    body: []const u8,
+    // Byte offset to pass as `after` next time.
+    offset: u64,
+};
+
+// The lines of `text`, one OTLP request each, past byte `after`; only those with trace `id` when given.
+pub fn select(arena: std.mem.Allocator, text: []const u8, id: ?[]const u8, after: u64) !Lines {
+    const complete = if (std.mem.findScalarLast(u8, text, '\n')) |i| text[0 .. i + 1] else "";
+    const start: usize = if (after <= complete.len) @intCast(after) else 0;
+    const needle = if (id) |hex| try arena.print("\"traceId\":\"{s}\"", .{hex}) else null;
+
+    var aw: std.Io.Writer.Allocating = .init(arena);
+    const w = &aw.writer;
+    try w.writeByte('[');
+    var first = true;
+    var lines = std.mem.tokenizeScalar(u8, complete[start..], '\n');
+    while (lines.next()) |line| {
+        if (needle) |n| if (std.mem.find(u8, line, n) == null) continue;
+        if (!first) try w.writeByte(',');
+        first = false;
+        try w.writeAll(line);
+    }
+    try w.writeByte(']');
+    return .{ .body = aw.written(), .offset = complete.len };
+}
+
 // Every trace in `json`, an array of OTLP requests (or a single one), newest first; only trace
 // `id` (hex) when given. Strings point into `json` or `arena`.
 pub fn parse(arena: std.mem.Allocator, json: []const u8, id: ?[]const u8) ![]Trace {
@@ -159,7 +187,7 @@ fn attributes(arena: std.mem.Allocator, v: ?std.json.Value) ![]const Attribute {
 }
 
 // An OTLP `AnyValue` as text.
-fn anyValue(arena: std.mem.Allocator, v: ?std.json.Value) ![]const u8 {
+pub fn anyValue(arena: std.mem.Allocator, v: ?std.json.Value) ![]const u8 {
     const o = v orelse return "";
     if (str(field(o, "stringValue"))) |s| return s;
     if (field(o, "intValue")) |n| return switch (n) {
@@ -176,7 +204,7 @@ fn anyValue(arena: std.mem.Allocator, v: ?std.json.Value) ![]const u8 {
     return "";
 }
 
-fn failure(v: ?std.json.Value) ?[]const u8 {
+pub fn failure(v: ?std.json.Value) ?[]const u8 {
     const o = v orelse return null;
     const code = field(o, "code") orelse return null;
     const failed = switch (code) {
@@ -195,7 +223,7 @@ fn kindOf(v: ?std.json.Value) Kind {
     };
 }
 
-fn nanos(v: ?std.json.Value) i128 {
+pub fn nanos(v: ?std.json.Value) i128 {
     return switch (v orelse return 0) {
         .integer => |i| i,
         .string => |s| std.fmt.parseInt(i128, s, 10) catch 0,
@@ -205,17 +233,17 @@ fn nanos(v: ?std.json.Value) i128 {
     };
 }
 
-fn field(v: ?std.json.Value, key: []const u8) ?std.json.Value {
+pub fn field(v: ?std.json.Value, key: []const u8) ?std.json.Value {
     if (v) |x| if (x == .object) return x.object.get(key);
     return null;
 }
 
-fn array(v: ?std.json.Value) []const std.json.Value {
+pub fn array(v: ?std.json.Value) []const std.json.Value {
     if (v) |x| if (x == .array) return x.array.items;
     return &.{};
 }
 
-fn str(v: ?std.json.Value) ?[]const u8 {
+pub fn str(v: ?std.json.Value) ?[]const u8 {
     if (v) |x| if (x == .string) return x.string;
     return null;
 }

@@ -4,6 +4,7 @@ const BuildConfig = @import("../build/init/Config.zig");
 const util = @import("shared/util.zig");
 const context = @import("shared/context.zig");
 const cli_args = @import("root.zig");
+const zx_info = @import("zx_info");
 
 const Invocation = context.Invocation;
 const log = std.log.scoped(.cli);
@@ -55,10 +56,12 @@ pub fn run(ctx: Invocation, args: anytype) !void {
     defer if (port_str) |s| ctx.allocator.free(s);
     if (port_str) |s| try environ_map.put("PORT", s);
 
+    if (args.runner.len > 0) try environ_map.put("ZIEX_VERSION", zx_info.version);
+
     log.debug("Spawning serve exe={s} rootdir={s}", .{ exe_path, install_prefix });
 
     var app_child = try std.process.spawn(io, .{
-        .argv = &.{exe_path},
+        .argv = &.{if (args.runner.len > 0) args.runner else exe_path},
         .environ_map = environ_map,
         .stdout = .inherit,
         .stderr = .inherit,

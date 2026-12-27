@@ -22,6 +22,11 @@ pub fn setEsbuildPath(path: std.Build.LazyPath) void {
     esbuild_path = path;
 }
 
+// Zig-managed host esbuild binary (or the `setEsbuildPath` override).
+pub fn esbuildPath(b: *std.Build) ?std.Build.LazyPath {
+    return esbuild_path orelse resolveHostEsbuild(b.dependencyFromBuildZig(@This(), .{}));
+}
+
 pub fn addBuild(b: *std.Build, build_item: Build) Output {
     return innerInitSingle(b, build_item) catch @panic("addBuild");
 }

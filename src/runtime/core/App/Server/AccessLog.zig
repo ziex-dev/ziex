@@ -1,7 +1,7 @@
 //! Dev access-log line for `http.server` spans, written by `Telemetry.Console`.
 const std = @import("std");
 
-const PageCache = @import("../../../server/PageCache.zig");
+const CacheStatus = @import("../../../server/PageCache/status.zig").Status;
 
 /// Paths to ignore in dev logging (browser probes, internal routes).
 pub fn isNoisyPath(path: []const u8) bool {
@@ -25,7 +25,7 @@ const StatusIndicator = struct {
     const magenta = "\x1b[95m";
     const reset = "\x1b[0m";
 
-    fn get(cache_status: PageCache.Status, http_status: u16, proxy: Proxy) []const u8 {
+    fn get(cache_status: CacheStatus, proxy: Proxy) []const u8 {
         const proxy_ran = proxy != .none;
         const proxy_aborted = proxy == .aborted;
 
@@ -38,24 +38,22 @@ const StatusIndicator = struct {
                 dim ++ "[--]" ++ reset ++ " ";
         }
 
-        const effective_cache = PageCache.effectiveStatus(cache_status, http_status);
-
         if (proxy_aborted) {
-            return switch (effective_cache) {
+            return switch (cache_status) {
                 .hit => dim ++ "[" ++ reset ++ red ++ "!" ++ green ++ ">" ++ reset ++ dim ++ "]" ++ reset ++ " ",
                 .miss => dim ++ "[" ++ reset ++ red ++ "!" ++ yellow ++ "o" ++ reset ++ dim ++ "]" ++ reset ++ " ",
                 .skip => dim ++ "[" ++ reset ++ red ++ "!" ++ reset ++ dim ++ "-]" ++ reset ++ " ",
                 .disabled => dim ++ "[" ++ reset ++ red ++ "!" ++ reset ++ dim ++ "-]" ++ reset ++ " ",
             };
         } else if (proxy_ran) {
-            return switch (effective_cache) {
+            return switch (cache_status) {
                 .hit => dim ++ "[" ++ reset ++ magenta ++ "⇥" ++ green ++ ">" ++ reset ++ dim ++ "]" ++ reset ++ " ",
                 .miss => dim ++ "[" ++ reset ++ magenta ++ "⇥" ++ yellow ++ "o" ++ reset ++ dim ++ "]" ++ reset ++ " ",
                 .skip => dim ++ "[" ++ reset ++ magenta ++ "⇥" ++ reset ++ dim ++ "-]" ++ reset ++ " ",
                 .disabled => dim ++ "[" ++ reset ++ magenta ++ "⇥" ++ reset ++ dim ++ "-]" ++ reset ++ " ",
             };
         } else {
-            return switch (effective_cache) {
+            return switch (cache_status) {
                 .hit => dim ++ "[-" ++ reset ++ green ++ ">" ++ reset ++ dim ++ "]" ++ reset ++ " ",
                 .miss => dim ++ "[-" ++ reset ++ yellow ++ "o" ++ reset ++ dim ++ "]" ++ reset ++ " ",
                 .skip => dim ++ "[--]" ++ reset ++ " ",
@@ -70,7 +68,7 @@ pub const Line = struct {
     path: []const u8,
     status: u16,
     duration: std.Io.Duration,
-    cache_status: PageCache.Status = .disabled,
+    cache_status: CacheStatus = .disabled,
     proxy: Proxy = .none,
 
     pub fn format(self: Line, w: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -87,7 +85,7 @@ pub const Line = struct {
             }
         };
         try w.print("{s}{s}{s}{s} {s}{s}{s} {s}{d}{s} {s}{d:.3}ms{s}\x1b[K", .{
-            StatusIndicator.get(self.cache_status, self.status, self.proxy),
+            StatusIndicator.get(self.cache_status, self.proxy),
             c.method_c,
             self.method,
             c.reset_c,

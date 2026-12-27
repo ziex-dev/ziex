@@ -1,5 +1,12 @@
 ## Ziex Benchmarks
 
+#### workerd
+
+```bash
+zig build workerd -- serve # release build on :3000
+zig build workerd -- dev   # rebuild and reload on change
+```
+
 #### JS Framework Benchmark
 
 ```bash

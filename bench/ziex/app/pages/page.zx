@@ -1,5 +1,5 @@
 pub fn Page(page: zx.Page) zx.Component {
-    if (root.config.csr) {
+    if (false) {
         return csr_page.Page(page);
     }
     return (
@@ -15,5 +15,4 @@ pub fn Page(page: zx.Page) zx.Component {
 }
 
 const zx = @import("zx");
-const root = @import("root");
 const csr_page = @import("js-framework-benchmark/csr/page.zx");

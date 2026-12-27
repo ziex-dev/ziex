@@ -747,6 +747,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
         .cli = .{
             .exe = zx_cli,
             .path = cli_path,
+            .zig_path = zig_path,
         },
         .transformer = .{ .b = b, .userdata = injections },
         .clients = clients,
@@ -1138,9 +1139,13 @@ fn addDefineArgs(b: *std.Build, run: *std.Build.Step.Run) void {
 }
 
 fn appRun(b: *std.Build, zx_exe: ?*std.Build.Step.Compile, opts: Resolved) *std.Build.Step.Run {
-    if (opts.cli_path) |cli_path| {
+    return zxRun(b, zx_exe, opts.cli_path);
+}
+
+fn zxRun(b: *std.Build, zx_exe: ?*std.Build.Step.Compile, cli_path: ?LazyPath) *std.Build.Step.Run {
+    if (cli_path) |path| {
         const r = std.Build.Step.Run.create(b, "run zx");
-        r.addFileArg(cli_path);
+        r.addFileArg(path);
         return r;
     }
     return b.addRunArtifact(zx_exe orelse @panic("ziex: no zx on PATH and no host CLI artifact"));
@@ -1575,6 +1580,19 @@ pub const Build = struct {
         exe: ?*std.Build.Step.Compile = null,
         /// Path to `zx` when taken from PATH or `cli.path`.
         path: ?LazyPath = null,
+        zig_path: []const u8 = "zig",
+    };
+
+    pub const Runner = struct {
+        // Name of the build step.
+        name: []const u8,
+        description: []const u8 = "Run the Ziex app with `-- serve` or `-- dev`",
+        // The program. It listens on `ZIEX_INNER_PORT` under `dev`, otherwise on `PORT`,
+        // and with `ZIEX_STOP_ON_EOF` set exits when its stdin closes. `dev` logs the requests
+        // it exports as OTLP to `OTEL_EXPORTER_OTLP_ENDPOINT`. `ZIEX_VERSION` is for its banner.
+        path: LazyPath,
+        // Target the app is built for, unless `-Dtarget` is given.
+        target: ?[]const u8 = null,
     };
 
     pub const BuildCommand = struct {
@@ -1740,5 +1758,22 @@ pub const Build = struct {
     pub fn addImport(self: Build, name: []const u8, mod: *std.Build.Module) void {
         for (self.platforms) |p| p.addImport(name, mod);
         if (self.clients) |c| c.add(mod);
+    }
+
+    // Adds `zig build <name> -- serve` and `-- dev`, which run the app under another program,
+    // such as workerd for an edge build.
+    pub fn addRunner(self: Build, runner: Runner) *std.Build.Step {
+        const b = self.build;
+        const cmd = zxRun(b, self.cli.exe, self.cli.path);
+        // The subcommand comes first, and its flags are the same for both.
+        cmd.addPassthruArgs();
+        cmd.addArgs(&.{ "--zig-path", self.cli.zig_path, "--runner" });
+        cmd.addFileArg(runner.path);
+        addDefineArgs(b, cmd);
+        if (runner.target) |target| if (!b.user_input_options.contains("target"))
+            cmd.addArgs(&.{ "--define", b.fmt("-Dtarget={s}", .{target}) });
+        const step = b.step(runner.name, runner.description);
+        step.dependOn(&cmd.step);
+        return step;
     }
 };

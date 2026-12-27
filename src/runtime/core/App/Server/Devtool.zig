@@ -94,33 +94,10 @@ pub fn serverTiming(arena: std.mem.Allocator, span: *const Telemetry.Span) ?[]co
     return arena.print("traceparent;desc=\"00-{s}-{s}-01\"", .{ &trace, &id }) catch null;
 }
 
-pub const TelemetryResult = struct {
-    // `[<ExportTraceServiceRequest>, ...]`.
-    body: []const u8,
-    // Byte offset to pass as `since` next time
-    offset: u64,
-};
-
-pub fn telemetry(arena: std.mem.Allocator, io: std.Io, id_hex: ?[]const u8, after: u64) !TelemetryResult {
+pub fn telemetry(arena: std.mem.Allocator, io: std.Io, id_hex: ?[]const u8, after: u64) !zx.util.devtool.trace.Lines {
     const path = telemetry_file orelse return .{ .body = "[]", .offset = 0 };
     const text = std.Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(256 * 1024 * 1024)) catch return .{ .body = "[]", .offset = 0 };
-    const complete = if (std.mem.findScalarLast(u8, text, '\n')) |i| text[0 .. i + 1] else "";
-    const start: usize = if (after <= complete.len) @intCast(after) else 0;
-    const needle = if (id_hex) |id| try arena.print("\"traceId\":\"{s}\"", .{id}) else null;
-
-    var aw: std.Io.Writer.Allocating = .init(arena);
-    const w = &aw.writer;
-    try w.writeByte('[');
-    var first = true;
-    var lines = std.mem.tokenizeScalar(u8, complete[start..], '\n');
-    while (lines.next()) |line| {
-        if (needle) |n| if (std.mem.find(u8, line, n) == null) continue;
-        if (!first) try w.writeByte(',');
-        first = false;
-        try w.writeAll(line);
-    }
-    try w.writeByte(']');
-    return .{ .body = aw.written(), .offset = complete.len };
+    return zx.util.devtool.trace.select(arena, text, id_hex, after);
 }
 
 // `x-zx-devtool-since` as a byte offset.

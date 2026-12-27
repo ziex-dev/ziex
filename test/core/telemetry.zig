@@ -207,3 +207,64 @@ test "devtool trace > OTLP back to a span tree with flamegraph offsets" {
     const only = try zx.util.devtool.trace.parse(arena.allocator(), Capture.w.buffered(), "00000000000000000000000000000000");
     try t.expectEqual(@as(usize, 0), only.len);
 }
+
+// What workerd 1.20261223.1 exports, shortened: a request with a subrequest, one that threw,
+// and one of the devtool's own.
+const workerd_traces =
+    \\{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"main"}}]},"scopeSpans":[{"scope":{"name":"workers-runtime"},"spans":[
+    \\{"traceId":"f90c3c197b99a426d78e812da382f6c9","spanId":"f6f97c4afb3f20a3","parentSpanId":"ad87b77a31db9e2c","name":"fetch","kind":3,"startTimeUnixNano":"1798369314880068000","endTimeUnixNano":"1798369314880533000","attributes":[{"key":"http.request.method","value":{"stringValue":"GET"}},{"key":"url.path","value":{"stringValue":"/x"}},{"key":"http.response.status_code","value":{"intValue":"200"}}],"flags":1},
+    \\{"traceId":"f90c3c197b99a426d78e812da382f6c9","spanId":"ad87b77a31db9e2c","name":"POST","kind":2,"startTimeUnixNano":"1798369314877550000","endTimeUnixNano":"1798369314880937000","attributes":[{"key":"http.request.method","value":{"stringValue":"POST"}},{"key":"url.path","value":{"stringValue":"/users"}},{"key":"url.query","value":{"stringValue":"id=3"}},{"key":"http.response.status_code","value":{"intValue":"201"}}],"flags":1}]}]},
+    \\{"resource":{"attributes":[]},"scopeSpans":[{"scope":{"name":"workers-runtime"},"spans":[
+    \\{"traceId":"0000000000000000000000000000000b","spanId":"35a473a21d301f40","name":"GET","kind":2,"startTimeUnixNano":"1798369314882300000","endTimeUnixNano":"1798369314883419000","attributes":[{"key":"http.request.method","value":{"stringValue":"GET"}},{"key":"url.path","value":{"stringValue":"/boom"}},{"key":"cloudflare.outcome","value":{"stringValue":"exception"}}],"status":{"code":2},"flags":1},
+    \\{"traceId":"0000000000000000000000000000000c","spanId":"0000000000000002","parentSpanId":"0000000000000001","name":"d1_all","kind":3,"startTimeUnixNano":"1","endTimeUnixNano":"2","attributes":[]},
+    \\{"traceId":"0000000000000000000000000000000c","spanId":"0000000000000001","name":"GET","kind":2,"startTimeUnixNano":"1","endTimeUnixNano":"2","attributes":[{"key":"http.request.method","value":{"stringValue":"GET"}},{"key":"url.path","value":{"stringValue":"/"}},{"key":"url.query","value":{"stringValue":"__zx_devtool=1"}}]}]}]}]}
+;
+
+test "devtool otlp > a host's traces become requests, without the devtool's" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const devtool = zx.util.devtool;
+
+    const batch = try devtool.otlp.read(arena, workerd_traces);
+    try t.expectEqual(2, batch.requests.len);
+    try t.expectEqualStrings("POST", batch.requests[0].method);
+    try t.expectEqualStrings("/users", batch.requests[0].path);
+    try t.expectEqual(201, batch.requests[0].status);
+    try t.expectEqual(3_387_000, batch.requests[0].duration.nanoseconds);
+    try t.expectEqualStrings("/boom", batch.requests[1].path);
+    try t.expectEqual(500, batch.requests[1].status);
+
+    // What the devtool then reads, a line per batch.
+    try t.expect(std.mem.findScalar(u8, batch.json.?, '\n') == null);
+    const text = try arena.print("{s}\n", .{batch.json.?});
+    const all = try devtool.trace.select(arena, text, null, 0);
+    try t.expectEqual(text.len, all.offset);
+    const traces = try devtool.trace.parse(arena, all.body, null);
+    try t.expectEqual(2, traces.len);
+    try t.expectEqualStrings("GET /boom", traces[0].name());
+    try t.expectEqualStrings("POST /users", traces[1].name());
+    try t.expectEqual(2, traces[1].spans.len);
+    try t.expectEqual(1, traces[1].spans[1].depth);
+
+    try t.expectEqualStrings("[]", (try devtool.trace.select(arena, text, null, all.offset)).body);
+    try t.expectEqualStrings("[]", (try devtool.trace.select(arena, text, "0000000000000000000000000000000c", 0)).body);
+}
+
+test "devtool otlp > nothing left of the devtool's own, and bad input" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const otlp = zx.util.devtool.otlp;
+
+    const target = try otlp.marked(arena, "/a?b=c");
+    try t.expectEqualStrings("/a?b=c&__zx_devtool=1", target);
+    try t.expectEqualStrings("/?__zx_devtool=1", try otlp.marked(arena, "/"));
+    const own = try arena.print(
+        \\{{"resourceSpans":[{{"scopeSpans":[{{"spans":[{{"traceId":"a","spanId":"b","kind":2,"attributes":[{{"key":"url.query","value":{{"stringValue":"{s}"}}}}]}}]}}]}}]}}
+    , .{target[3..]});
+    const batch = try otlp.read(arena, own);
+    try t.expect(batch.json == null);
+    try t.expectEqual(0, batch.requests.len);
+    try t.expectError(error.InvalidOtlp, otlp.read(arena, "[]"));
+}

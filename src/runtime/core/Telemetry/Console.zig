@@ -91,12 +91,13 @@ pub const Line = struct {
 };
 
 fn writeHttp(w: *std.Io.Writer, span: *const Telemetry.Span) !void {
+    const status: u16 = @intCast(std.math.clamp(int(span, "http.response.status_code") orelse 0, 0, std.math.maxInt(u16)));
     const line: AccessLog.Line = .{
         .method = string(span, "http.request.method") orelse "",
         .path = string(span, "url.path") orelse "",
-        .status = @intCast(std.math.clamp(int(span, "http.response.status_code") orelse 0, 0, std.math.maxInt(u16))),
+        .status = status,
         .duration = span.duration,
-        .cache_status = enumOf(PageCache.Status, span, "zx.cache.status") orelse .disabled,
+        .cache_status = PageCache.effectiveStatus(enumOf(PageCache.Status, span, "zx.cache.status") orelse .disabled, status),
         .proxy = enumOf(AccessLog.Proxy, span, "zx.proxy") orelse .none,
     };
     try line.format(w);

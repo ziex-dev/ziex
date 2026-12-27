@@ -8,6 +8,7 @@
         .esbuild = .{ .path = "../pkg/plugin-esbuild" },
         .tailwindcss = .{ .path = "../pkg/plugin-tailwindcss" },
         .npm = .{ .path = "../pkg/plugin-npm" },
+        .workerd = .{ .path = "../pkg/plugin-workerd" },
         .ui = .{ .path = "../pkg/ui" },
         .ziex_js = .{ .path = "../pkg/ziex" },
 
