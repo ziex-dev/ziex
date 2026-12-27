@@ -1,0 +1,69 @@
+pub fn Page(page: zx.Page) zx.Component {
+    const form = page.request.form();
+    const name = form.get("name");
+    const picture = form.part("picture");
+    const too_large = if (picture) |p| p.data.len > max_bytes else false;
+    const preview = if (picture) |p| (if (too_large) null else dataUrl(page.arena, p.filename orelse "", p.data)) else null;
+
+    return (
+        <main @allocator={page.arena}>
+            <h1>File Upload</h1>
+
+            <section>
+                <form method="post" enctype="multipart/form-data">
+                    <label>
+                        Name
+                        <input type="text" name="name" required />
+                    </label>
+                    <label>
+                        Image
+                        <input type="file" name="picture" accept="image/*" required />
+                    </label>
+                    <button type="submit">Submit</button>
+                </form>
+            </section>
+
+            {if (picture) |p| (
+                <section>
+                    <h2>Received</h2>
+                    {if (name) |n| (<p>Name: <strong>{n}</strong></p>)}
+                    <p>File: <strong>{p.filename orelse "unnamed"}</strong> ({p.data.len} bytes)</p>
+                    {if (too_large) (<p>File too large. The limit is 1 MB.</p>)}
+                    {if (preview) |src| (<img src={src} alt="Uploaded image" width={120} height={120} />)}
+                </section>
+            )}
+        </main>
+    );
+}
+
+fn dataUrl(arena: zx.Allocator, filename: []const u8, data: []const u8) ?[]const u8 {
+    const ext = std.Io.Dir.path.extension(filename);
+    const mime = for (mime_types) |m| {
+        if (std.ascii.eqlIgnoreCase(ext, m[0])) break m[1];
+    } else "image/png";
+
+    const enc = std.base64.standard.Encoder;
+    const prefix = arena.print("data:{s};base64,", .{mime}) catch return null;
+    const out = arena.alloc(u8, prefix.len + enc.calcSize(data.len)) catch return null;
+    @memcpy(out[0..prefix.len], prefix);
+    _ = enc.encode(out[prefix.len..], data);
+    return out;
+}
+
+const mime_types = [_][2][]const u8{
+    .{ ".jpg", "image/jpeg" },
+    .{ ".jpeg", "image/jpeg" },
+    .{ ".gif", "image/gif" },
+    .{ ".webp", "image/webp" },
+    .{ ".svg", "image/svg+xml" },
+};
+
+// Leaves room for the rest of the multipart body under the 1 MB request limit.
+const max_bytes: usize = 1_048_576 - 10 * 1024;
+
+pub const options = zx.Page.Options{
+    .methods = &.{ .GET, .POST },
+};
+
+const zx = @import("zx");
+const std = @import("std");

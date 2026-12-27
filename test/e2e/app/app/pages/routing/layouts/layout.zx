@@ -1,0 +1,5 @@
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    return (<section @allocator={layout.arena} id="outer">{children}</section>);
+}
+
+const zx = @import("zx");

@@ -1,0 +1,49 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    const visits = (try store().as(page.arena, "visits", u64) orelse 0) + 1;
+    try store().putAs(page.arena, "visits", visits, .{});
+
+    return (
+        <main @allocator={page.arena}>
+            <h1>KV</h1>
+
+            <section>
+                <h2>Server</h2>
+                <p>Incremented on every request to this page. Reload to see it grow.</p>
+                <p>Visit count: <strong>{visits}</strong></p>
+            </section>
+
+            <BrowserCounter @client />
+        </main>
+    );
+}
+
+pub fn BrowserCounter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const clicks = hooks.state(u64, 0);
+    const loaded = hooks.state(bool, false);
+    if (zx.platform.isClient() and !loaded.value) {
+        loaded.value = true;
+        clicks.value = store().as(zx.allocator, "clicks", u64) catch null orelse 0;
+    }
+
+    return (
+        <section @{allocator}>
+            <h2>Browser</h2>
+            <p>The same API in the browser stores to local storage, so clicks survive a reload.</p>
+            <button onclick={hooks.bind(record, .{clicks})}>Count a click</button>
+            <p>Clicks: <strong>{if (loaded.get()) (<>{clicks}</>) else ("…")}</strong></p>
+        </section>
+    );
+}
+
+fn record(clicks: *zx.State(u64)) void {
+    const next = clicks.get() + 1;
+    store().putAs(zx.allocator, "clicks", next, .{}) catch |err| return std.log.err("kv: {t}", .{err});
+    clicks.set(next);
+}
+
+fn store() zx.Kv {
+    return zx.kv.scoped(.@"kv");
+}
+
+const zx = @import("zx");
+const std = @import("std");

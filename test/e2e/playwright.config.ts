@@ -8,12 +8,25 @@ import { defineConfig, devices } from '@playwright/test';
 // import path from 'path';
 // dotenv.config({ path: path.resolve(__dirname, '.env') });
 
-/**
- * `E2E_RUNTIME=edge` serves the site through workerd (`cf dev`, wasm32-freestanding)
- * instead of the native dev server, so the same suite covers the edge runtime.
- */
-const edge = process.env.E2E_RUNTIME === 'edge' && !process.env.TEMPLATE_TESTS && !process.env.CSR_BENCH;
-const localUrl = edge ? 'http://127.0.0.1:8788' : 'http://localhost:3000';
+type Server = { specs: string[]; url: string; command: string };
+
+/** Which server the specs run against. `E2E_SUITE` picks the e2e app (default) or the site. */
+const servers: Record<string, Server> = {
+  app: { specs: ['app/**'], url: 'http://localhost:3100', command: 'cd test/e2e/app && PORT=3100 zig build dev' },
+  site: { specs: ['site/**', 'template/**', 'bench/**'], url: 'http://localhost:3000', command: 'cd site && zig build dev' },
+  template: { specs: ['template/**'], url: 'http://localhost:3000', command: 'cd templates/_base && zig build dev' },
+  bench: { specs: ['bench/**'], url: 'http://localhost:3000', command: 'cd bench/ziex && zig build dev' },
+};
+
+/** `E2E_RUNTIME=edge` serves the same suite through workerd (wasm32-freestanding) instead. */
+const edgeServers: Record<string, Pick<Server, 'url' | 'command'>> = {
+  app: { url: 'http://127.0.0.1:8789', command: 'cd test/e2e/app && npx wrangler dev --port 8789 --ip 127.0.0.1' },
+  site: { url: 'http://127.0.0.1:8788', command: 'cd site && npx cf dev -- --port 8788 --ip 127.0.0.1' },
+};
+
+const suite = process.env.TEMPLATE_TESTS ? 'template' : process.env.CSR_BENCH ? 'bench' : process.env.E2E_SUITE || 'app';
+if (!servers[suite]) throw new Error(`unknown E2E_SUITE: ${suite} (expected app or site)`);
+const server: Server = { ...servers[suite], ...(process.env.E2E_RUNTIME === 'edge' && edgeServers[suite]) };
 
 /** `ziex_e2e=<E2E_BYPASS_TOKEN>` for the deployed site's host only, when both are set. */
 function bypassCookie() {
@@ -30,7 +43,8 @@ function bypassCookie() {
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  testDir: './.',
+  testDir: './specs',
+  testMatch: server.specs.map((dir) => `${dir}/*.spec.ts`),
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -43,13 +57,14 @@ export default defineConfig({
   reporter: 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
-    baseURL: new URL(process.env.BASE_URL || localUrl).href,
+    baseURL: new URL(process.env.BASE_URL || server.url).href,
     // The deployed site sits behind Cloudflare's rate limiting, which bans the runner mid-run
     // (error 1015). A WAF rule skips it for requests carrying this cookie.
     storageState: bypassCookie(),
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    // Recording every test to keep the failed ones' slows the whole run.
+    video: 'on-first-retry',
   },
 
   /* Configure projects for major browsers */
@@ -93,24 +108,14 @@ export default defineConfig({
   ...(!process.env.BASE_URL && {
     webServer: {
       // CI sets E2E_SERVER_COMMAND to serve a prebuilt artifact instead of compiling.
-      command: process.env.E2E_SERVER_COMMAND
-        ? process.env.E2E_SERVER_COMMAND
-        : process.env.TEMPLATE_TESTS
-        ? 'cd templates/_base && zig build dev'
-        : process.env.CSR_BENCH
-          ? 'cd bench/ziex && zig build dev'
-          : edge
-            ? 'cd site && npx cf dev -- --port 8788 --ip 127.0.0.1'
-            : 'cd site && zig build dev',
-
+      command: process.env.E2E_SERVER_COMMAND || server.command,
       cwd: '../../',
-      url: localUrl,
+      url: server.url,
       // Locally, reuse a server you already started. In CI always start fresh.
       // Template tests historically reused an existing `_base` dev server.
       reuseExistingServer: !process.env.CI,
-      // First `zig build dev` compiles the site, playground wasm, and lazy
-      // deps (zls, lunasvg, …). That regularly exceeds 5 minutes on a cold
-      // GitHub runner, so wait 15 minutes before treating startup as failed.
+      // The first site build compiles playground wasm and lazy deps (zls, lunasvg, …), which
+      // regularly exceeds 5 minutes on a cold machine.
       timeout: 1000 * 60 * 15,
     },
   }),

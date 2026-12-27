@@ -1,0 +1,5 @@
+pub fn Page(_: zx.Page) !zx.Component {
+    return error.PageFailed;
+}
+
+const zx = @import("zx");

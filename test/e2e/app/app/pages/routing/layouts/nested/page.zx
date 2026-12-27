@@ -1,0 +1,6 @@
+pub fn Page(page: zx.Page) zx.Component {
+    page.store.set("title", "Set by the page");
+    return (<h1 @allocator={page.arena}>Nested</h1>);
+}
+
+const zx = @import("zx");

@@ -5,7 +5,7 @@ import { waitForIslands } from '../../helpers/islands';
  * Call overhead of browser bindings: generated `zx.client.web` (one shim per
  * method) vs dynamic `zx.client.js` vs plain JS, 100k calls each.
  *
- *   npx playwright test specs/bench/web-perf.spec.ts --workers=1 --retries=0
+ *   E2E_SUITE=site npx playwright test --config e2e/playwright.config.ts specs/bench/web-perf.spec.ts --workers=1 --retries=0
  */
 test.use({ video: 'off', screenshot: 'off', trace: 'off' });
 

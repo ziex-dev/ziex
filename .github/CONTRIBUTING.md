@@ -35,6 +35,11 @@ Feature requests, documentation ideas, and general feedback are all welcome. Sta
    ```
    If `node` (24+) is on your `PATH`, this also runs the `pkg/ziex` and `pkg/create-ziex` tests. Otherwise they are skipped.
 
+End-to-end tests use Playwright (`npm ci` in [test](../test) first):
+
+- `zig build e2e` tests the framework through the fixtures in [test/e2e/app](../test/e2e/app). Tests are grouped by feature: `specs/app/routing/error.spec.ts` tests the pages in `app/pages/routing/error`.
+- `zig build e2e` in [site](../site) tests the website with `test/e2e/specs/site`. CI runs it only when the site changes.
+
 ## Project Structure
 
 Ziex is a monorepo. Most of the core code lives in [src](../src).

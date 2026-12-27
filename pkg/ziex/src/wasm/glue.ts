@@ -46,3 +46,26 @@ export async function compileResponse(response: Response): Promise<WebAssembly.M
         ? WebAssembly.compileStreaming(response)
         : WebAssembly.compile(await response.arrayBuffer());
 }
+
+const loadModule = async (url: string) => compileResponse(await fetch(url));
+
+/**
+ * Dev only: a rebuild restarts the app, which cuts off a download in progress. The page can't
+ * hear about the rebuild without its wasm, so it reloads itself once the app is back.
+ */
+export async function loadDevModule(
+    url: string,
+    { reload = () => location.reload(), attempts = 40, delay = 250 } = {},
+): Promise<WebAssembly.Module> {
+    try {
+        return await loadModule(url);
+    } catch (error) {
+        for (let i = 0; i < attempts; i++) {
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            if (!await loadModule(url).catch(() => null)) continue;
+            reload();
+            return new Promise(() => {});
+        }
+        throw error;
+    }
+}

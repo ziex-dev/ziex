@@ -6,7 +6,8 @@
     "test": "node --import ../pkg/ziex/test/resolve.mjs --test-global-setup=./client/setup.ts --test \"client/*.test.ts\" \"edge/*.test.ts\" \"libc/*.test.ts\"",
     "client": "node --import ../pkg/ziex/test/resolve.mjs --test-global-setup=./client/setup.ts --test \"client/*.test.ts\"",
     "edge": "node --import ../pkg/ziex/test/resolve.mjs --test-global-setup=./client/setup.ts --test \"edge/*.test.ts\" \"libc/*.test.ts\"",
-    "e2e": "playwright test --config e2e/playwright.config.ts"
+    "e2e": "playwright test --config e2e/playwright.config.ts",
+    "e2e:site": "E2E_SUITE=site playwright test --config e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

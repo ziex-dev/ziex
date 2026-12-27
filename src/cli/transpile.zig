@@ -387,13 +387,26 @@ fn sync(arena: Allocator, io: std.Io, outdir: []const u8, files: Files, options:
             else => null,
         };
         if (old) |bytes| if (std.mem.eql(u8, bytes, new)) continue;
-        try cwd.createDirPath(io, Dir.path.dirname(path).?);
-        try cwd.writeFile(io, .{ .sub_path = path, .data = new });
+        try writeOutput(io, path, new);
     }
     if (options.prune) try pruneDir(arena, io, outdir, files);
 }
 
-// Deletes what isn't in `files`.
+// Another build of the app may prune the directory before the file is in it.
+fn writeOutput(io: std.Io, path: []const u8, data: []const u8) !void {
+    const cwd: Dir = .cwd();
+    var attempts: usize = 3;
+    while (true) {
+        attempts -= 1;
+        try cwd.createDirPath(io, Dir.path.dirname(path).?);
+        return cwd.writeFile(io, .{ .sub_path = path, .data = data }) catch |err| switch (err) {
+            error.FileNotFound => if (attempts > 0) continue else err,
+            else => err,
+        };
+    }
+}
+
+// Deletes what isn't in `files`. Another build of the app may be deleting the same ones.
 fn pruneDir(arena: Allocator, io: std.Io, outdir: []const u8, files: Files) !void {
     var dir = try Dir.cwd().openDir(io, outdir, .{ .iterate = true });
     defer dir.close(io);
@@ -402,7 +415,12 @@ fn pruneDir(arena: Allocator, io: std.Io, outdir: []const u8, files: Files) !voi
     var dirs: std.ArrayList([]const u8) = .empty;
     var walker = try dir.walk(arena);
     defer walker.deinit();
-    while (try walker.next(io)) |entry| {
+    while (true) {
+        const next = walker.next(io) catch |err| switch (err) {
+            error.FileNotFound => continue,
+            else => |e| return e,
+        };
+        const entry = next orelse break;
         const path = try arena.dupe(u8, entry.path);
         if (entry.kind == .directory) {
             try dirs.append(arena, path);
@@ -412,10 +430,13 @@ fn pruneDir(arena: Allocator, io: std.Io, outdir: []const u8, files: Files) !voi
         std.mem.replaceScalar(u8, key, '\\', '/');
         if (!files.contains(key)) try stale.append(arena, path);
     }
-    for (stale.items) |path| try dir.deleteFile(io, path);
+    for (stale.items) |path| dir.deleteFile(io, path) catch |err| switch (err) {
+        error.FileNotFound => {},
+        else => |e| return e,
+    };
     // Parents come first in the walk.
     while (dirs.pop()) |path| dir.deleteDir(io, path) catch |err| switch (err) {
-        error.DirNotEmpty => {},
+        error.DirNotEmpty, error.FileNotFound => {},
         else => |e| return e,
     };
 }

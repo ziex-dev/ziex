@@ -206,7 +206,7 @@ noinline fn renderIsland(func: *const zx.Component.Fn, writer: *std.Io.Writer, o
 // Component-level caching.
 noinline fn renderCached(func: *const zx.Component.Fn, writer: *std.Io.Writer, options: Options) anyerror!void {
     const caching = func.caching.?;
-    const cmp_cache = zx.cache.scoped(.cmp);
+    const cache = zx.cache;
 
     // A custom key is used as-is (documented as `cmp:<key>`, for invalidation);
     // otherwise the call site's id (stable across builds) and props.
@@ -219,7 +219,7 @@ noinline fn renderCached(func: *const zx.Component.Fn, writer: *std.Io.Writer, o
             @intFromPtr(func.data),
         });
 
-    const cached = cmp_cache.get(func.allocator, generated_key) catch |err| switch (err) {
+    const cached = cache.get(func.allocator, generated_key) catch |err| switch (err) {
         error.Unavailable => null,
         else => return err,
     };
@@ -234,7 +234,7 @@ noinline fn renderCached(func: *const zx.Component.Fn, writer: *std.Io.Writer, o
     try render(try call(func, options), &buf_writer.writer, options);
 
     const rendered = buf_writer.written();
-    cmp_cache.put(generated_key, rendered, .{ .ttl = caching.ttl }) catch |err| switch (err) {
+    cache.put(generated_key, rendered, .{ .ttl = caching.ttl }) catch |err| switch (err) {
         error.Unavailable => {},
         else => return err,
     };

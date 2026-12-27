@@ -17,8 +17,8 @@ import {
  * Table re-render: 100k rows whose text includes the input's value, so every
  * keystroke re-renders every row (site `/bench/table`).
  *
- *   zig build e2e -- table-perf
- *   TABLE_BENCH_FRAMEWORKS=ziex,react zig build e2e -- table-perf
+ *   cd site && zig build e2e -- table-perf
+ *   cd site && TABLE_BENCH_FRAMEWORKS=ziex,react zig build e2e -- table-perf
  *
  * Env:
  *   TABLE_BENCH_FRAMEWORKS  comma list of ziex | react (default ziex)

@@ -127,6 +127,38 @@ test "proxy > unmatched paths run the closest ancestor's proxies" {
     }.run);
 }
 
+test "folder > layout, notfound, error and proxy apply below a folder without a page" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const cases = [_]struct { []const u8, u16, []const u8 }{
+                .{ "/folders/plain/page", 200, "<p>/folders/plain/page</p>" },
+                .{ "/folders/plain/missing", 404, "<p>plain not found</p>" },
+                .{ "/folders/plain/broken", 500, "<p>plain error</p>" },
+            };
+            for (cases) |case| {
+                const path, const status, const body = case;
+                const res = try h.fetch(arena, .{ .path = path });
+                errdefer std.debug.print("{s}: {d} {s}\n", .{ path, res.status, res.body });
+                try expectEqual(status, res.status);
+                const section = std.mem.find(u8, res.body, "<section>") orelse return error.MissingLayout;
+                try expect(std.mem.findPos(u8, res.body, section, body) != null);
+                try expectEqualStrings("1", res.header("x-plain").?);
+            }
+        }
+    }.run);
+}
+
+test "folder > without a page never matches a request" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            // `/folders/:name` answers, not the folder.
+            const res = try h.fetch(arena, .{ .path = "/folders/plain" });
+            try expectEqual(200, res.status);
+            try expect(std.mem.find(u8, res.body, "<p>/folders/plain</p>") != null);
+        }
+    }.run);
+}
+
 fn forEachBackend(comptime body: *const fn (*Harness, Allocator) anyerror!void) !void {
     inline for (backends) |backend| {
         run(backend, body) catch |err| {

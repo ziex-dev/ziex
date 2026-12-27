@@ -321,42 +321,10 @@
     font-size: smaller;
 }
 
-.demo-header {
-    border-bottom: 1px solid var(--border-color);
-    margin-bottom: 1.5rem;
-    padding-bottom: 1.5rem;
-}
-
-.demo-header h1 {
-    color: var(--text-color);
-    font-size: clamp(1.9rem, 5vw, 2.35rem);
-    font-weight: 600;
-    letter-spacing: -.035em;
-    line-height: 1.15;
-    margin: .45rem 0 .65rem;
-}
-
-.demo-header p,
-.demo-muted {
-    color: var(--subtitle-color);
-}
-
-.demo-header p {
-    font-size: 1.05rem;
-    line-height: 1.65;
-    margin: 0;
-    max-width: 40rem;
-}
-
-.demo-panel,
 .demo-card {
     background: var(--panel-bg);
     border: 1px solid var(--border-color);
     border-radius: 10px;
-}
-
-.demo-panel {
-    padding: 1.25rem;
 }
 
 .demo-card {
@@ -380,10 +348,6 @@
     gap: .75rem;
 }
 
-.demo-row-wrap {
-    flex-wrap: wrap;
-}
-
 .demo-card strong,
 .demo-value {
     color: var(--text-color);
@@ -405,11 +369,6 @@
     color: var(--link-color);
     font-size: .72rem;
     margin-top: 0;
-}
-
-.demo-panel strong {
-    color: var(--text-color);
-    overflow-wrap: anywhere;
 }
 
 .demo-section {
@@ -631,18 +590,6 @@
     justify-content: center;
     padding: .35rem;
     width: 1.8rem;
-}
-
-.timer-output {
-    background: var(--code-bg);
-    border: 1px solid var(--code-border);
-    border-radius: 8px;
-    margin-top: 1rem;
-    padding: .75rem;
-}
-
-.timer-count {
-    color: var(--link-color);
 }
 
 /* Base controls for plain example markup; zero specificity so component classes win. */
@@ -904,19 +851,6 @@
 }
 
 @media (max-width: 600px) {
-    .demo-panel {
-        padding: 1rem;
-    }
-
-    .demo-row-mobile-stack {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .demo-row-mobile-stack .demo-button {
-        width: 100%;
-    }
-
     .example-values > div {
         gap: .25rem;
         grid-template-columns: 1fr;

@@ -407,6 +407,13 @@ pub fn build(b: *std.Build) !void {
         install_branding.step.name = "install branding";
         b.default_step.dependOn(&install_branding.step);
     }
+
+    const e2e_step = b.step("e2e", "Run the site's end-to-end tests");
+    const e2e_cmd = b.addSystemCommand(&.{ "npx", "playwright", "test", "--config", "e2e/playwright.config.ts" });
+    e2e_cmd.setCwd(b.path("../test"));
+    e2e_cmd.setEnvironmentVariable("E2E_SUITE", "site");
+    e2e_step.dependOn(&e2e_cmd.step);
+    e2e_cmd.addPassthruArgs();
 }
 
 // Zig's own `zig build`, as a WASI program for the playground: its Maker with a few lines
@@ -563,8 +570,6 @@ fn addDocsSql(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
         "reference/api_examples.zx",
         "examples/feature_examples.zx",
         "examples/crud/page.zx",
-        "examples/db/page.zx",
-        "examples/db/query.zig",
         "examples/telemetry/page.zx",
         "examples/worker/worker.zig",
     }) |path| run.addFileArg(b.path(b.fmt("app/pages/{s}", .{path})));

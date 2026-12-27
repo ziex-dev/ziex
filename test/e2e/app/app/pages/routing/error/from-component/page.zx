@@ -1,0 +1,9 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (<main @allocator={page.arena}><Broken /></main>);
+}
+
+fn Broken(_: zx.Allocator) !zx.Component {
+    return error.ComponentFailed;
+}
+
+const zx = @import("zx");

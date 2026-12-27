@@ -1,0 +1,142 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Server Actions</h1>
+            <input type="text" name="name" value="Jodhn Doe" />
+            <ProfileForm @client />
+            <br />
+            <hr />
+            <br />
+            <ProfileForm @client />
+        </main>
+    );
+}
+
+pub fn ProfileForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    const age = hooks.state(i32, 0);
+    const p = hooks.state(Person, Person{
+        .first_name = "Ziex",
+        .last_name = "Dev",
+        .age = 25,
+    });
+
+    const person = p.get();
+
+    return (
+        <div @{allocator}>
+            <span>Count: {count}</span>
+            <button onclick={hooks.bind(serverIncrement, .{count})} value="server">+ (Server)</button>
+            <button onclick={hooks.bind(clientIncrement, .{count})} value="server">+ (Client)</button>
+            <button onclick={hooks.bind(serverIncrement, .{count})} value="server">+ (Server sbind)</button>
+            <br />
+
+            <span>Age: {age}</span>
+            <button onclick={hooks.bind(serverAgeIncrement, .{age})} value="server">+ (Server)</button>
+            <br />
+
+            <span>{person.first_name} {person.last_name} - {person.age}</span>
+            <button onclick={hooks.bind(serverStateUpdateHandler, .{p})} value="server">Update (Server))</button>
+            <br />
+
+            <form action={handleSubmit}>
+                <label>Username: <input type="text" name="username" required /></label>
+                <input type="submit" name="action" value="Login" />
+            </form>
+            <button onclick={clientEvent} value="client">Client Event</button>
+            <button onclick={serverEvent} value="server">Server Event</button>
+
+            <form action={typedform}>
+                <label>Name: <input type="text" name="name" defaultValue="John Doe" required /></label>
+                <label>ID: <input type="text" name="id" defaultValue="123" required /></label>
+                <input type="submit" name="action" value="Submit" />
+            </form>
+
+            <form action={directtypedform}>
+                <label>Name: <input type="text" name="name" defaultValue="John Doe" required /></label>
+                <label>ID: <input type="text" name="id" defaultValue="123" required /></label>
+                <input type="submit" name="action" value="Submit" />
+            </form>
+        </div>
+    );
+}
+
+const Person = struct {
+    first_name: []const u8,
+    last_name: []const u8,
+    age: i32,
+};
+
+// This will execute on the browser
+fn clientEvent(ctx: zx.client.Event) void {
+    const val = ctx.value() orelse "";
+    log.debug("onclick: {s}", .{val});
+}
+
+// This runs on the server
+pub fn serverEvent(ctx: zx.server.Event) void {
+    const val = ctx.value() orelse "";
+    log.debug("onclick: {s}", .{val});
+}
+
+// This will execute on the browser
+fn clientIncrement(val: *zx.State(i32)) void {
+    val.set(val.get() + 1);
+    log.debug("increment: {d}", .{val.get()});
+}
+
+pub fn serverIncrement(_: *zx.server.Event, val: *zx.State(i32)) void {
+    val.set(val.get() + 1);
+    log.debug("increment: {d}", .{val.get()});
+}
+
+pub fn serverAgeIncrement(_: *zx.server.Event, val: *zx.State(i32)) void {
+    val.set(val.get() + 1);
+}
+
+pub fn serverStateUpdateHandler(_: *zx.server.Event, person: *zx.State(Person)) void {
+
+    const updated_person = Person{
+        .first_name = "Ziex",
+        .last_name = "FW",
+        .age = person.get().age + 1,
+    };
+    person.set(updated_person);
+}
+
+// This should be a server action
+pub fn handleSubmit(ctx: zx.server.Action) void {
+    // const formdata = ctx.request.form();
+    // const username = formdata.get("username") orelse "";
+    // log.debug("server form handler username: {s}", .{username});
+
+    const data = ctx.form(struct {
+        username: []const u8,
+    });
+
+    log.debug("server form handler username: {s}", .{data.username});
+
+    // _ = data;
+    // const upload = ctx.request.form().file("avatar");
+}
+
+const FormData = struct {
+    name: []const u8,
+    id: i32,
+};
+
+// This should be a server action
+pub fn typedform(ctx: zx.server.Action) void {
+    const data = ctx.form(FormData);
+
+    log.debug("server form handler name: {s}, id: {d}", .{ data.name, data.id });
+}
+
+// This should be a server action
+pub fn directtypedform(data: FormData) void {
+    log.debug("server form handler name: {s}, id: {d}", .{ data.name, data.id });
+}
+
+const log = std.log;
+const zx = @import("zx");
+const std = @import("std");

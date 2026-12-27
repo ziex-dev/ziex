@@ -1,0 +1,49 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    const meta: Meta = .{ .source = "server", .version = 1 };
+
+    const visits = (page.request.cookies.as("visits", i32) orelse 0) +| 1;
+    page.response.cookies.set("visits", try page.arena.print("{d}", .{visits}), .{ .path = "/client/hydration" });
+
+    return (
+        <main @allocator={page.arena}>
+            <h1>Hydration</h1>
+
+            <Counter
+                @client
+                initial={visits}
+                enabled={true}
+                meta={meta}
+            />
+        </main>
+    );
+}
+
+pub const Meta = struct {
+    source: []const u8,
+    version: u8,
+};
+
+pub const CounterProps = struct {
+    initial: i32,
+    enabled: bool,
+    meta: Meta,
+};
+
+pub fn Counter(allocator: zx.Allocator, hooks: *zx.Hooks, props: CounterProps) zx.Component {
+    const count = hooks.state(i32, props.initial);
+
+    return (
+        <section @{allocator}>
+            <h2>Hydrated counter</h2>
+            <p>Initial prop: {props.initial}. Enabled: {props.enabled}. Metadata: {props.meta.source} v{props.meta.version}.</p>
+            <button disabled={!props.enabled} onclick={count.bind(increment)}>Count: {count}</button>
+        </section>
+    );
+}
+
+fn increment(value: i32) i32 {
+    return value + 1;
+}
+
+const std = @import("std");
+const zx = @import("zx");

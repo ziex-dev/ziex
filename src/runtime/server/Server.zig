@@ -184,6 +184,8 @@ pub const AppMeta = struct {
             return .{ "Route", try methods.toOwnedSlice(allocator) };
         }
 
+        if (route.folder) return .{ "Folder", &.{} };
+
         try methods.append(allocator, "GET");
 
         if (route.page_opts) |page_opts| {
@@ -612,6 +614,9 @@ pub const App = struct {
 
     pub const Route = struct {
         path: []const u8,
+        // Has no page or route: it never matches a request, but its layout, notfound,
+        // error and proxies apply to the paths below it.
+        folder: bool = false,
         page: ?PageHandler = null,
         layout: ?LayoutHandler = null,
         notfound: ?*const fn (page: zx.Page) Component = null,
@@ -678,6 +683,7 @@ const server_routes = blk: {
         const omit = @import("app_opts").omit_prerendered and rendering.prerender;
         routes[i] = App.Route{
             .path = route.path,
+            .folder = route.page == null and route.route == null,
 
             .page = if (omit) null else if (route.page) |page| App.page(page) else null,
             .layout = if (route.layout) |layout| App.layout(layout) else null,

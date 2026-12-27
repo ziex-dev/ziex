@@ -7,7 +7,7 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/docs.yml'
-      - '.github/workflows/site-build.yml'
+      - '.github/workflows/e2e-build.yml'
       - '.github/actions/**'
       - 'src/runtime/**'
 
@@ -51,6 +51,7 @@ jobs:
     name: Pre-deploy
     uses: ./.github/workflows/e2e.yml
     with:
+      suite: site
       report_name: playwright-report-pre-deploy
 
   deploy_ssg:
@@ -82,6 +83,7 @@ jobs:
     needs: [deploy_ssg, deploy_edge]
     uses: ./.github/workflows/e2e.yml
     with:
+      suite: site
       base_url: ${{ needs.deploy_ssg.outputs.page_url }}
       browsers: '["chromium"]'
       report_name: playwright-report-post-deploy

@@ -1,0 +1,5 @@
+pub fn NotFound(page: zx.Page) zx.Component {
+    return (<h1 @allocator={page.arena}>Nothing in this section</h1>);
+}
+
+const zx = @import("zx");

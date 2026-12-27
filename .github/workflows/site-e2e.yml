@@ -1,0 +1,16 @@
+name: Site E2E
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'pkg/ui/**'
+      - 'test/e2e/specs/site/**'
+      - '.github/workflows/site-e2e.yml'
+
+jobs:
+  site:
+    uses: ./.github/workflows/e2e.yml
+    with:
+      suite: site

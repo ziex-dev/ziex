@@ -21,8 +21,8 @@ import {
 /**
  * Stable CSR DOM timings (median of a few in-page samples), optionally against React.
  *
- *   npx playwright test specs/bench/csr-perf.spec.ts --workers=1 --retries=0
- *   CSR_BENCH_FRAMEWORKS=ziex,react,react-memo zig build e2e -- csr-
+ *   E2E_SUITE=site npx playwright test --config e2e/playwright.config.ts specs/bench/csr-perf.spec.ts --workers=1 --retries=0
+ *   cd site && CSR_BENCH_FRAMEWORKS=ziex,react,react-memo zig build e2e -- csr-
  *
  * Env:
  *   CSR_BENCH             use dedicated bench server + `/` (else site `/bench`)

@@ -1,0 +1,31 @@
+const Status = enum { pending, approved };
+
+pub fn Page(page: zx.Page) zx.Component {
+    const name = "Alice";
+    const count: u32 = 42;
+    const price: f32 = 19.99;
+    const status: Status = .approved;
+    const nobody: ?[]const u8 = null;
+    const html = "<strong>Bold</strong>";
+    const attrs = .{ .class = "btn", .title = "Spread" };
+    const class = "primary";
+
+    return (
+        <main @allocator={page.arena}>
+            <h1>Expressions</h1>
+            <p id="string">{name}</p>
+            <p id="integer">{count}</p>
+            <p id="float">${price}</p>
+            <p id="boolean">{count > 1}</p>
+            <p id="enum">{status}</p>
+            <p id="null">{nobody}</p>
+            <p id="escaped">{html}</p>
+            <p id="raw" @escaping={.none}>{html}</p>
+            <button {..attrs}>Spread</button>
+            <button {class}>Shorthand</button>
+            <a href=`/users/{name}/{count}`>Template</a>
+        </main>
+    );
+}
+
+const zx = @import("zx");

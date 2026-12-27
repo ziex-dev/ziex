@@ -1,0 +1,25 @@
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    return (
+        <main @allocator={layout.arena}>
+            <nav>
+                <a href="/routing/navigation">First</a>
+                <a href="/routing/navigation/second">Second</a>
+            </nav>
+            <Clicks @client />
+            {children}
+        </main>
+    );
+}
+
+pub fn Clicks(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const clicks = hooks.state(i32, 0);
+    return (<button @{allocator} onclick={clicks.bind(increment)}>Clicks: {clicks}</button>);
+}
+
+fn increment(n: i32) i32 {
+    return n + 1;
+}
+
+pub const options: zx.Layout.Options = .{ .navigation = .segment };
+
+const zx = @import("zx");

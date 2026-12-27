@@ -453,7 +453,7 @@ A `.mdzx` file is also a component whose fields are its props:
 
 <CodeBlock code={greeting_src} filename="greeting.mdzx" />
 
-Layouts and `options` work as in `page.zx`. See the [MDZX example](/examples/mdzx).
+Layouts and `options` work as in `page.zx`.
 
 ## Client Components {#client-components}
 

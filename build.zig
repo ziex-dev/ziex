@@ -368,9 +368,9 @@ pub fn build(b: *std.Build) !void {
         test_build_step.dependOn(&fuzz_tests.step);
     }
 
-    // --- Steps: e2e (Runs e2e step for site/) --- //
+    // --- Steps: e2e (Runs Playwright on test/e2e/app) --- //
     if (b.isRoot()) {
-        const e2e_step = b.step("e2e", "Run the site in development mode");
+        const e2e_step = b.step("e2e", "Run the end-to-end tests");
         const e2e_cmd = b.addSystemCommand(&.{ "npx", "playwright", "test", "--config", "e2e/playwright.config.ts" });
         e2e_cmd.setCwd(b.path("test"));
         e2e_step.dependOn(&e2e_cmd.step);
