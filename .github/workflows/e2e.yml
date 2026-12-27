@@ -1,27 +1,10 @@
 name: E2E
 
-# Runs an e2e suite: `app` tests the framework through test/e2e/app and runs on framework PRs;
+# Runs an e2e suite: `app` tests the framework through test/e2e/app, called by ci.yml;
 # `site` tests the site, called by site-e2e.yml (site PRs) and docs.yml (deploys).
+# No `concurrency` here: `github.workflow` is the caller's, so its own group would match.
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'test/e2e/**'
-      - '!test/e2e/specs/site/**'
-      - '!test/e2e/specs/template/**'
-      - '!test/e2e/specs/bench/**'
-      - 'test/package.json'
-      - 'test/package-lock.json'
-      - 'pkg/adapters/**'
-      - 'pkg/ziex/**'
-      - 'build.zig'
-      - 'build.zig.zon'
-      - '.github/workflows/e2e.yml'
-      - '.github/workflows/e2e-build.yml'
-      - '.github/actions/**'
-
   workflow_dispatch:
     inputs:
       suite:
@@ -65,11 +48,6 @@ on:
       E2E_BYPASS_TOKEN:
         description: 'Sent as the `ziex_e2e` cookie to the deployed site; a Cloudflare WAF rule skips rate limiting for it'
         required: false
-
-# A newer push to the same PR supersedes the running checks; other runs never cancel.
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

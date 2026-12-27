@@ -33,7 +33,7 @@ Feature requests, documentation ideas, and general feedback are all welcome. Sta
    ```bash
    zig build test
    ```
-   If `node` (24+) is on your `PATH`, this also runs the `pkg/ziex` and `pkg/create-ziex` tests. Otherwise they are skipped.
+   If `node` (24+) is on your `PATH`, this also runs the `pkg/ziex` and `pkg/create-ziex` tests. Otherwise they are skipped. `E2E_CLI=1 zig build test` adds the slow ones: the `zx` CLI building and running whole apps, and a few performance checks.
 
 End-to-end tests use Playwright (`npm ci` in [test](../test) first):
 

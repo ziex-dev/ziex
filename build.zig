@@ -186,13 +186,8 @@ pub fn build(b: *std.Build) !void {
         const test_step = b.step("test", "Run tests");
         test_step.dependOn(&tests_run.step);
 
-        // Compiles everything `test` runs, without running it (CI times build vs run).
-        const test_build_step = b.step("test-build", "Build tests without running them");
-        test_build_step.dependOn(b.getInstallStep());
-        test_build_step.dependOn(&test_all.step);
-
-        addTestRun(b, tests_run, test_build_step, "zx", testing_mod);
-        addTestRun(b, tests_run, test_build_step, "navigation", b.createModule(.{
+        addTestRun(b, tests_run, "zx", testing_mod);
+        addTestRun(b, tests_run, "navigation", b.createModule(.{
             .root_source_file = b.path("src/runtime/core/App/Router/navigation/selector.zig"),
             .target = target,
             .optimize = optimize,
@@ -240,7 +235,6 @@ pub fn build(b: *std.Build) !void {
             client_wasm.rdynamic = true;
             const install_client = b.addInstallArtifact(client_wasm, .{ .dest_dir = .{ .override = .{ .custom = "test" } } });
             tests_run.step.dependOn(&install_client.step);
-            test_build_step.dependOn(&install_client.step);
             b.step("client-fixture", "Build test/client's wasm").dependOn(&install_client.step);
 
             // Compile check of every `zx.client.web` binding; they need a browser to run.
@@ -252,7 +246,6 @@ pub fn build(b: *std.Build) !void {
             }) });
             web_smoke.entry = .disabled;
             test_step.dependOn(&web_smoke.step);
-            test_build_step.dependOn(&web_smoke.step);
             b.step("web-smoke", "Compile every browser binding").dependOn(&web_smoke.step);
         }
 
@@ -280,7 +273,6 @@ pub fn build(b: *std.Build) !void {
             _ = @import("src/build/init.zig").bindingsRoot(b, edge_wasm);
             const install_edge = b.addInstallArtifact(edge_wasm, .{ .dest_dir = .{ .override = .{ .custom = "test" } } });
             tests_run.step.dependOn(&install_edge.step);
-            test_build_step.dependOn(&install_edge.step);
             edge_step.dependOn(&install_edge.step);
         }
 
@@ -306,7 +298,6 @@ pub fn build(b: *std.Build) !void {
             libc_wasm.root_module.export_symbol_names = &.{ "c_test", "c_streams", "cpp_test" };
             const install_libc = b.addInstallArtifact(libc_wasm, .{ .dest_dir = .{ .override = .{ .custom = "test" } } });
             tests_run.step.dependOn(&install_libc.step);
-            test_build_step.dependOn(&install_libc.step);
             b.step("libc-fixture", "Build test/libc's wasm").dependOn(&install_libc.step);
         }
 
@@ -322,23 +313,22 @@ pub fn build(b: *std.Build) !void {
             }),
         });
         test_step.dependOn(&bare.step);
-        test_build_step.dependOn(&bare.step);
         // The DB packages' own tests; no database server needed
-        addTestRun(b, tests_run, test_build_step, "tls", b.dependency("tls", .{ .target = target, .optimize = optimize }).module("tls"));
-        addTestRun(b, tests_run, test_build_step, "db-sqlite", b.dependency("db_sqlite", .{ .target = target, .optimize = optimize }).module("sqlite"));
-        addTestRun(b, tests_run, test_build_step, "db-postgres", b.dependency("db_postgres", .{ .target = target, .optimize = optimize }).module("postgres"));
-        addTestRun(b, tests_run, test_build_step, "db-mysql", b.dependency("db_mysql", .{ .target = target, .optimize = optimize }).module("mysql"));
+        addTestRun(b, tests_run, "tls", b.dependency("tls", .{ .target = target, .optimize = optimize }).module("tls"));
+        addTestRun(b, tests_run, "db-sqlite", b.dependency("db_sqlite", .{ .target = target, .optimize = optimize }).module("sqlite"));
+        addTestRun(b, tests_run, "db-postgres", b.dependency("db_postgres", .{ .target = target, .optimize = optimize }).module("postgres"));
+        addTestRun(b, tests_run, "db-mysql", b.dependency("db_mysql", .{ .target = target, .optimize = optimize }).module("mysql"));
 
         // What needs nothing downloaded; `zig build test` in pkg/ui also covers the editor's grammars.
         const editor_core = b.createModule(.{ .root_source_file = b.path("pkg/ui/editor/core/root.zig"), .target = target, .optimize = optimize });
-        addTestRun(b, tests_run, test_build_step, "editor", editor_core);
-        addTestRun(b, tests_run, test_build_step, "editor-view", b.createModule(.{
+        addTestRun(b, tests_run, "editor", editor_core);
+        addTestRun(b, tests_run, "editor-view", b.createModule(.{
             .root_source_file = b.path("pkg/ui/editor/view/pure.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{.{ .name = "core", .module = editor_core }},
         }));
-        if (enable_lsp) addTestRun(b, tests_run, test_build_step, "lsp-client", b.createModule(.{
+        if (enable_lsp) addTestRun(b, tests_run, "lsp-client", b.createModule(.{
             .root_source_file = b.path("pkg/ui/lsp-client/root.zig"),
             .target = target,
             .optimize = optimize,
@@ -365,7 +355,6 @@ pub fn build(b: *std.Build) !void {
             },
         }) });
         test_step.dependOn(&b.addRunArtifact(fuzz_tests).step);
-        test_build_step.dependOn(&fuzz_tests.step);
     }
 
     // --- Steps: e2e (Runs Playwright on test/e2e/app) --- //
@@ -432,14 +421,13 @@ pub const info = .{
 
 // A test binary for `m` (Zig runs only a build's root-module tests) on test/runner.zig, run by
 // test/all.zig; `name` prefixes its tests in the output.
-fn addTestRun(b: *std.Build, run: *std.Build.Step.Run, build_step: *std.Build.Step, name: []const u8, m: *std.Build.Module) void {
+fn addTestRun(b: *std.Build, run: *std.Build.Step.Run, name: []const u8, m: *std.Build.Module) void {
     const t = b.addTest(.{
         .name = name,
         .root_module = m,
         .test_runner = .{ .path = b.path("test/runner.zig"), .mode = .simple },
     });
     run.addArtifactArg(t);
-    build_step.dependOn(&t.step);
 }
 
 // Backends linked into `zx`; `zx.Db.open` only dispatches to these.
