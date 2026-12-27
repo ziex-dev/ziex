@@ -14,6 +14,7 @@ const auth = @import("routes/auth/routes.zig");
 pub const auth_app = @import("routes/auth/app.zig");
 pub const mcp_oauth = @import("routes/mcp_oauth.zig");
 const proxy = @import("routes/proxy.zig");
+const folders = @import("routes/folders.zig");
 pub const pipeline = @import("routes/pipeline.zig");
 pub const routes_streamed = @import("routes/streamed.zig");
 
@@ -63,6 +64,10 @@ pub const routes = [_]zx.App.Route{
     .{ .path = "/nav", .layout = pipeline.nav, .page = pipeline.nav_page },
     .{ .path = "/nav/a", .page = pipeline.nav_page },
     .{ .path = "/nav/b", .page = pipeline.nav_page },
+    .{ .path = "/folders/:name", .page = folders.name },
+    .{ .path = "/folders/plain", .layout = folders.plain, .notfound = folders.plain, .@"error" = folders.plain, .proxy = folders.plain },
+    .{ .path = "/folders/plain/page", .page = folders.name },
+    .{ .path = "/folders/plain/broken", .page = folders.broken },
     .{ .path = "/events", .page = pages.events },
     .{ .path = "/events/other", .page = pages.events },
     .{ .path = "/actions", .page = pages.actions },

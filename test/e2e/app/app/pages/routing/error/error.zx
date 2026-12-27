@@ -1,0 +1,5 @@
+pub fn Error(page: zx.Page, err: anyerror) zx.Component {
+    return (<h1 @allocator={page.arena}>Caught {@errorName(err)}</h1>);
+}
+
+const zx = @import("zx");

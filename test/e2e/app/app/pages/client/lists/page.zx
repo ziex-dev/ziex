@@ -1,0 +1,134 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Todo List</h1>
+            <TodoApp @client />
+        </main>
+    );
+}
+
+const Todo = struct { id: u32, text: []const u8, completed: bool };
+const TodoList = std.ArrayList(Todo);
+
+pub fn TodoApp(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
+    const todos_state = hooks.state(TodoList, blk: {
+        var list = TodoList.empty;
+        try list.appendSlice(allocator, &initial_todos);
+        break :blk list;
+    });
+    const next_id = hooks.state(u32, 4);
+
+    const todos_list = todos_state.get();
+
+    return (
+        <section @{allocator} class="todo-app">
+            <form class="todo-form" onsubmit={hooks.bind(addTodo, .{ todos_state, next_id })}>
+                <label>
+                    Todo
+                    <input type="text" id="todo-input" placeholder="Add a new todo" required />
+                </label>
+                <button type="submit">Add</button>
+            </form>
+
+            <div>
+                <span>{todos_list.items.len} total · {countCompleted(todos_list)} done · {todos_list.items.len - countCompleted(todos_list)} left</span>
+                <button type="button" onclick={hooks.bind(clearTodos, .{todos_state})}>Clear All</button>
+            </div>
+
+            <ul class="todo-list">
+                {for (todos_list.items) |todo| (
+                    <TodoItem
+                        id={todo.id}
+                        text={todo.text}
+                        completed={todo.completed}
+                        onToggle={hooks.bind(toggleTodo, .{ todos_state, todo.id })}
+                        onDelete={hooks.bind(deleteTodo, .{ todos_state, todo.id })}
+                    />
+                )}
+            </ul>
+        </section>
+    );
+}
+
+fn TodoItem(allocator: zx.Allocator, props: struct { id: u32, text: []const u8, completed: bool, onToggle: zx.EventHandler, onDelete: zx.EventHandler }) zx.Component {
+    const class = if (props.completed) "todo-item todo-item-completed" else "todo-item";
+    const key = props.id;
+
+    return (
+        <li @{allocator} {class} {key}>
+            <button class="todo-checkbox" type="button" aria-label="Toggle todo" onclick={props.onToggle}>
+                {if (props.completed) "✓" else ""}
+            </button>
+            <span>{props.text}</span>
+            <button class="todo-delete-btn" type="button" aria-label="Delete todo" onclick={props.onDelete}>×</button>
+        </li>
+    );
+}
+
+const initial_todos = [_]Todo{
+    .{ .id = 1, .text = "Build a fast web app with Ziex", .completed = true },
+    .{ .id = 2, .text = "Implement server-side rendering", .completed = true },
+    .{ .id = 3, .text = "Implement client-side rendering", .completed = false },
+};
+
+fn addTodo(e: *zx.client.Event, todos_state: *zx.State(TodoList), id_state: *zx.State(u32)) void {
+    e.preventDefault();
+    if (!zx.platform.isClient()) return;
+
+    const doc = zx.client.web.document();
+    defer doc.deinit();
+    const input = (doc.getElementById("todo-input") orelse return).as(zx.client.web.HtmlInputElement);
+    defer input.deinit();
+    const text = input.value(zx.allocator) catch return;
+    if (text.len == 0) return;
+
+    const id = id_state.get();
+    id_state.set(id + 1);
+
+    var list = todos_state.get();
+    list.append(zx.allocator, .{ .id = id, .text = text, .completed = false }) catch return;
+    todos_state.set(list);
+
+    input.setValue("");
+}
+
+fn toggleTodo(todos_state: *zx.State(TodoList), id: u32) void {
+    if (!zx.platform.isClient()) return;
+    const list = todos_state.get();
+    for (list.items) |*todo| {
+        if (todo.id == id) {
+            todo.completed = !todo.completed;
+            break;
+        }
+    }
+    todos_state.set(list);
+}
+
+fn clearTodos(todos_state: *zx.State(TodoList)) void {
+    var list = todos_state.get();
+    list.items.len = 0;
+    todos_state.set(list);
+}
+
+fn deleteTodo(todos_state: *zx.State(TodoList), id: u32) void {
+    if (!zx.platform.isClient()) return;
+    var list = todos_state.get();
+    for (list.items, 0..) |todo, i| {
+        if (todo.id == id) {
+            _ = list.orderedRemove(i);
+            break;
+        }
+    }
+    todos_state.set(list);
+}
+
+fn countCompleted(list: TodoList) u32 {
+    var count: u32 = 0;
+    for (list.items) |todo| {
+        if (todo.completed) count += 1;
+    }
+    return count;
+}
+
+const zx = @import("zx");
+const std = @import("std");

@@ -160,7 +160,9 @@ fn exportSite(ctx: Invocation, args: anytype) !void {
             page_node.setCompletedItems(0);
             page_node.setEstimatedTotalItems(0);
 
-            if (route.is_dynamic) {
+            if (entry.isFolder()) {
+                // Only its 404 page, below.
+            } else if (route.is_dynamic) {
                 log.debug("Fetching static params for {s}", .{route.path});
                 const static_params = fetchStaticParams(io, ctx.allocator, host, port, route.path) catch |err| {
                     if (err == error.ConnectionRefused) {

@@ -1,0 +1,14 @@
+pub fn Page(page: zx.Page, _: void, auth: AuthState) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Protected Page</h1>
+            <section>
+                <p>Welcome back, <strong>{auth.username orelse ""}</strong>. This content is for signed-in users only.</p>
+            </section>
+            <p><a href="/routing/proxy-state">Back to sign in</a></p>
+        </main>
+    );
+}
+
+const AuthState = @import("../proxy.zig").AuthState;
+const zx = @import("zx");

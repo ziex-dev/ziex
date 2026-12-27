@@ -212,6 +212,33 @@ test "scoped namespaces are isolated" {
     try std.testing.expectEqualStrings("default-value", default_value);
 }
 
+test "a cached component is found by its documented key" {
+    try ensureCache();
+    defer cleanupCache();
+    const previous = zx.cache;
+    zx.cache = cache;
+    defer zx.cache = previous;
+
+    var arena: std.heap.ArenaAllocator = .init(allocator);
+    defer arena.deinit();
+    var _zx = zx.x.allocInit(arena.allocator(), .{ .src = @src() });
+    const stamp = _zx.cmp(Stamp, .{ .src = @src() }, .{ .name = "Stamp", .caching = comptime .tag("10s:stamp") }, .{});
+    _ = zx.cache.delete("cmp:stamp") catch false;
+
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    for (0..2) |_| try stamp.render(&out.writer, .{});
+    try std.testing.expect(try zx.cache.delete("cmp:stamp"));
+    try stamp.render(&out.writer, .{});
+    try std.testing.expectEqualStrings("112", out.written());
+}
+
+var stamps: u8 = '0';
+
+fn Stamp(arena: std.mem.Allocator) !zx.Component {
+    stamps += 1;
+    return .{ .text = try arena.dupe(u8, &.{stamps}) };
+}
+
 test "typed roundtrip" {
     try ensureCache();
     defer cleanupCache();

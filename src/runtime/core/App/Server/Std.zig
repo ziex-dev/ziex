@@ -40,6 +40,8 @@ pub fn Backend(comptime H: type) type {
         outer_port: ?u16 = null,
         listener: ?std.Io.net.Server = null,
         stopping: std.atomic.Value(bool) = .init(false),
+        // Held by `stop`, so what it uses isn't freed under it.
+        stop_mutex: std.Io.Mutex = .init,
         worker_count: u32,
         workers: std.Io.Group = .init,
         // No concurrency available: connections are served on the accept loop.
@@ -127,6 +129,9 @@ pub fn Backend(comptime H: type) type {
         }
 
         pub fn stop(self: *Self) void {
+            if (self.stopping.load(.acquire)) return;
+            self.stop_mutex.lockUncancelable(self.io);
+            defer self.stop_mutex.unlock(self.io);
             if (self.stopping.swap(true, .acq_rel)) return;
             if (self.listener) |listener| {
                 const port = self.inner_port orelse self.port;
@@ -177,6 +182,9 @@ pub fn Backend(comptime H: type) type {
             self.connections.shutdownAll(self.io);
             self.queue.wakeAll(self.io);
             self.workers.await(self.io) catch {};
+            // Any later `stop` returns early.
+            self.stop_mutex.lockUncancelable(self.io);
+            self.stop_mutex.unlock(self.io);
             while (self.queue.tryPop(self.io)) |conn| self.close(conn);
             self.queue.deinit(self.allocator);
             self.connections.deinit(self.allocator);

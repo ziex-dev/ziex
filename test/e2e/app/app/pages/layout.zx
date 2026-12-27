@@ -1,0 +1,13 @@
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    return (
+        <html @allocator={layout.arena} lang="en">
+            <head>
+                <meta charset="UTF-8" />
+                <title>{layout.store.get("title") orelse "Ziex E2E"}</title>
+            </head>
+            <body>{children}</body>
+        </html>
+    );
+}
+
+const zx = @import("zx");

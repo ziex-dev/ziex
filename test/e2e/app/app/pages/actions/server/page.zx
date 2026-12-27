@@ -1,0 +1,50 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Server Actions</h1>
+            <GreetingForm @client />
+            <ServerCounter @client />
+        </main>
+    );
+}
+
+pub fn GreetingForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const greeting = hooks.state([]const u8, "");
+    return (
+        <section @{allocator}>
+            <h2>Form action</h2>
+            <p>The server reads the fields into a typed struct and sets the greeting.</p>
+            <form action={hooks.bind(greet, .{greeting})}>
+                <label>
+                    Name
+                    <input name="name" placeholder="Ada Lovelace" required />
+                </label>
+                <button type="submit">Send</button>
+            </form>
+            {if (greeting.get().len > 0) (<p>{greeting}</p>)}
+        </section>
+    );
+}
+
+pub fn greet(a: zx.server.Action, greeting: *zx.State([]const u8)) void {
+    const data = a.form(struct { name: []const u8 });
+    greeting.set(a.arena.print("Hello, {s}!", .{data.name}) catch return);
+}
+
+pub fn ServerCounter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const count = hooks.state(i32, 0);
+    return (
+        <section @{allocator}>
+            <h2>Event handler</h2>
+            <p>The click runs on the server with the current count and returns the new one.</p>
+            <button onclick={hooks.bind(increment, .{count})}>Increment on server</button>
+            <p>Count: <strong>{count}</strong></p>
+        </section>
+    );
+}
+
+pub fn increment(_: *zx.server.Event, count: *zx.State(i32)) void {
+    count.set(count.get() + 1);
+}
+
+const zx = @import("zx");

@@ -132,6 +132,45 @@ test "an app may have its own app.zig" {
     try app.expectContains("out/app.zig", "Mine");
 }
 
+test "a folder without a page keeps its layout but isn't a route path" {
+    var app: App = try .init();
+    defer app.deinit();
+    try app.write("app/pages/docs/layout.zx",
+        \\pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
+        \\    return (<main @allocator={ctx.arena}>{children}</main>);
+        \\}
+        \\const zx = @import("zx");
+    );
+    try app.write("app/pages/docs/intro/page.zx", "pub fn Page(ctx: zx.Page) zx.Component {\n    return (<p @allocator={ctx.arena}>intro</p>);\n}\nconst zx = @import(\"zx\");\n");
+    try app.transpile("app", .{});
+    try app.expectContains("out/__$app.zig", ".layout = @import(\"pages/docs/layout.zig\")");
+    try app.expectContains("out/__$app.zig", "@\"/docs/intro\",");
+    try testing.expect(!try app.contains("out/__$app.zig", "@\"/docs\","));
+}
+
+test "two builds may prune the same directory at once" {
+    var app: App = try .init();
+    defer app.deinit();
+    for (0..5) |_| {
+        for (0..200) |i| {
+            var buf: [64]u8 = undefined;
+            try app.write(try std.mem.print(&buf, "out/stale/{d}/file.txt", .{i}), "");
+        }
+        var group: std.Io.Group = .init;
+        defer group.cancel(io);
+        var failed: std.atomic.Value(bool) = .init(false);
+        for (0..2) |_| try group.concurrent(io, struct {
+            fn run(a: *App, f: *std.atomic.Value(bool)) void {
+                a.transpile("app", .{}) catch f.store(true, .release);
+            }
+        }.run, .{ &app, &failed });
+        try group.await(io);
+        try testing.expect(!failed.load(.acquire));
+        try testing.expect(!app.exists("out/stale"));
+        try testing.expect(app.exists("out/pages/page.zig"));
+    }
+}
+
 test "transpile leaves unchanged files alone and prunes stale ones" {
     var app: App = try .init();
     defer app.deinit();

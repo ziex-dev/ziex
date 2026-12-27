@@ -1,0 +1,13 @@
+pub fn Page(page: zx.Page) zx.Component {
+    const id = page.request.params.as("id", u32);
+    const tab = page.request.query.get("tab") orelse "none";
+    return (
+        <main @allocator={page.arena}>
+            <h1>Params</h1>
+            {if (id) |n| (<p>Next id: {n + 1}</p>) else (<p>Not a number</p>)}
+            <p>Tab: {tab}</p>
+        </main>
+    );
+}
+
+const zx = @import("zx");

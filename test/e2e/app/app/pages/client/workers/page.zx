@@ -1,0 +1,40 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Web Workers</h1>
+            <Notes @client />
+        </main>
+    );
+}
+
+pub fn Notes(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const total = hooks.state(i64, 0);
+    const status = hooks.state([]const u8, "");
+
+    return (
+        <section @{allocator}>
+            <form action={hooks.bind(addNote, .{ total, status })}>
+                <label>
+                    Note
+                    <input type="text" name="body" value="Hello from the page" required />
+                </label>
+                <button type="submit">Add note</button>
+            </form>
+            <p>Notes stored: <strong>{total}</strong></p>
+            {if (status.get().len > 0) (<p class="error">{status}</p>)}
+        </section>
+    );
+}
+
+// --- call the worker ---
+const notes = zx.worker(@import("worker.zig"));
+
+fn addNote(a: *zx.client.Action, total: *zx.State(i64), status: *zx.State([]const u8)) void {
+    const data = a.form(struct { body: []const u8 });
+    const n = notes.add(data.body) catch |err| return status.set(@errorName(err));
+    status.set("");
+    total.set(n);
+}
+
+// --- end ---
+const zx = @import("zx");

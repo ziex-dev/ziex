@@ -6,7 +6,9 @@ on:
     paths:
       - 'src/**'
       - 'test/**'
-      - '!test/e2e/**'
+      - '!test/e2e/specs/site/**'
+      - '!test/e2e/specs/template/**'
+      - '!test/e2e/specs/bench/**'
       - 'pkg/adapters/**'
       - 'pkg/server-*/**'
       - 'pkg/ziex/**'
@@ -18,13 +20,17 @@ on:
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/ci.yml'
+      - '.github/workflows/e2e.yml'
+      - '.github/workflows/e2e-build.yml'
       - '.github/actions/**'
   pull_request:
     branches: [ main ]
     paths:
       - 'src/**'
       - 'test/**'
-      - '!test/e2e/**'
+      - '!test/e2e/specs/site/**'
+      - '!test/e2e/specs/template/**'
+      - '!test/e2e/specs/bench/**'
       - 'pkg/adapters/**'
       - 'pkg/server-*/**'
       - 'pkg/ziex/**'
@@ -36,6 +42,8 @@ on:
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/ci.yml'
+      - '.github/workflows/e2e.yml'
+      - '.github/workflows/e2e-build.yml'
       - '.github/actions/**'
   workflow_dispatch:
 
@@ -76,18 +84,19 @@ jobs:
       with:
         node-version: 26 # test/edge needs JSPI
 
-    # Separate steps so build and test time show up apart
-    - name: Build tests
-      run: zig build test-build
-
     - name: Run tests
       run: zig build test
       env:
-        E2E: 1
+        E2E_CLI: 1
 
     - name: Verify executable
       run: ./zig-out/bin/zx --help
       shell: bash
+
+  # Playwright on test/e2e/app, which it builds itself.
+  e2e:
+    name: E2E
+    uses: ./.github/workflows/e2e.yml
 
   # Not covered by the main build, or only in part.
   package:

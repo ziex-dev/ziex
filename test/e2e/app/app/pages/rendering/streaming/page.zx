@@ -1,0 +1,69 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Streaming</h1>
+
+            <fragment @async={.stream} @fallback={(<UserProfile user_id={0} />)}>
+                <UserProfile user_id={42} />
+            </fragment>
+
+            <fragment @async={.stream} @fallback={(<RecentPosts count={0} />)}>
+                <RecentPosts count={3} />
+            </fragment>
+
+            <fragment @async={.stream} @fallback={(<SiteStats loading={true} />)}>
+                <SiteStats loading={false} />
+            </fragment>
+        </main>
+    );
+}
+
+fn UserProfile(allocator: zx.Allocator, io: std.Io, props: struct { user_id: u32 }) zx.Component {
+    if (props.user_id != 0) wait(io, 700);
+
+    const name = if (props.user_id == 0) "....." else "Ziguana";
+    return (
+        <section @{allocator}>
+            <h2>User Profile</h2>
+            <p>Name: {name}</p>
+        </section>
+    );
+}
+
+fn RecentPosts(allocator: zx.Allocator, io: std.Io, props: struct { count: u32 }) zx.Component {
+    if (props.count != 0) wait(io, 1600);
+
+    const title = if (props.count == 0) "Recent Posts (.....)" else "Recent Posts (3)";
+    const post1 = if (props.count == 0) "....." else "Getting Started with Ziex Framework";
+
+    return (
+        <section @{allocator}>
+            <h2>{title}</h2>
+            <p>{post1}</p>
+        </section>
+    );
+}
+
+fn SiteStats(allocator: zx.Allocator, io: std.Io, props: struct { loading: bool }) zx.Component {
+    if (!props.loading) wait(io, 500);
+
+    const users = if (props.loading) "....." else "12,847";
+
+    return (
+        <section @{allocator}>
+            <h2>Site Statistics</h2>
+            <p>Total Users: {users}</p>
+        </section>
+    );
+}
+
+fn wait(io: std.Io, duration_ms: u64) void {
+    io.sleep(.fromMilliseconds(@intCast(duration_ms)), .awake) catch {};
+}
+
+pub const options = zx.Page.Options{
+    .rendering = .streamed,
+};
+
+const std = @import("std");
+const zx = @import("zx");

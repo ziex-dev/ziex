@@ -1,0 +1,17 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Component cache</h1>
+            <p id="fresh"><Stamp /></p>
+            <div id="cached"><Stamp @caching="1h:e2e-stamp" /></div>
+        </main>
+    );
+}
+
+fn Stamp(allocator: zx.Allocator, io: std.Io) zx.Component {
+    const now: i64 = @intCast(@divFloor(std.Io.Timestamp.now(io, .real).nanoseconds, std.time.ns_per_us));
+    return (<span @{allocator}>{now}</span>);
+}
+
+const std = @import("std");
+const zx = @import("zx");

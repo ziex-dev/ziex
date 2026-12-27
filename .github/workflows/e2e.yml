@@ -1,22 +1,17 @@
 name: E2E
 
-on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'test/e2e/**'
-      - 'test/package.json'
-      - 'test/package-lock.json'
-      - 'pkg/adapters/**'
-      - 'build.zig'
-      - 'build.zig.zon'
-      - '.github/workflows/e2e.yml'
-      - '.github/workflows/site-build.yml'
-      - '.github/actions/**'
+# Runs an e2e suite: `app` tests the framework through test/e2e/app, called by ci.yml;
+# `site` tests the site, called by site.yml.
+# No `concurrency` here: `github.workflow` is the caller's, so its own group would match.
 
+on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: 'app (test/e2e/app) or site'
+        required: false
+        type: string
+        default: 'app'
       base_url:
         description: 'App URL'
         required: false
@@ -24,6 +19,11 @@ on:
         default: ''
   workflow_call:
     inputs:
+      suite:
+        description: 'app (test/e2e/app) or site'
+        required: false
+        type: string
+        default: 'app'
       base_url:
         description: 'App URL'
         required: false
@@ -49,16 +49,12 @@ on:
         description: 'Sent as the `ziex_e2e` cookie to the deployed site; a Cloudflare WAF rule skips rate limiting for it'
         required: false
 
-# A newer push to the same PR supersedes the running checks; other runs never cancel.
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   build:
     if: ${{ !inputs.base_url }}
-    uses: ./.github/workflows/site-build.yml
+    uses: ./.github/workflows/e2e-build.yml
     with:
+      suite: ${{ inputs.suite || 'app' }}
       targets: ${{ inputs.targets || '["x86_64-linux","wasm32-freestanding"]' }}
 
   e2e:
@@ -66,7 +62,7 @@ jobs:
     # Runs when `build` succeeded or was skipped (base_url).
     if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: ubuntu-latest
-    name: E2E (${{ matrix.target }}, ${{ matrix.browser }})
+    name: E2E ${{ inputs.suite || 'app' }} (${{ matrix.target }}, ${{ matrix.browser }})
     strategy:
       fail-fast: false
       matrix:
@@ -81,6 +77,8 @@ jobs:
             browser: webkit
     env:
       CI: true
+      E2E_SUITE: ${{ inputs.suite || 'app' }}
+      APP_DIR: ${{ inputs.suite == 'site' && 'site' || 'test/e2e/app' }}
       BASE_URL: ${{ inputs.base_url }}
       # Only the deployed site needs it.
       E2E_BYPASS_TOKEN: ${{ inputs.base_url && secrets.E2E_BYPASS_TOKEN || '' }}
@@ -94,14 +92,15 @@ jobs:
         if: ${{ !inputs.base_url }}
         uses: actions/download-artifact@v4
         with:
-          name: site-${{ matrix.target }}
-          path: ./site/zig-out
+          name: ${{ env.E2E_SUITE }}-${{ matrix.target }}
+          path: ${{ env.APP_DIR }}/zig-out
 
       - name: Prepare app (native)
         if: ${{ !inputs.base_url && matrix.target != 'wasm32-freestanding' }}
         run: |
-          chmod +x site/zig-out/bin/*
-          echo "E2E_SERVER_COMMAND=cd site && ZIEX_ROOT_DIR=zig-out PORT=3000 ./zig-out/bin/ziex_dev" >> "$GITHUB_ENV"
+          chmod +x "$APP_DIR"/zig-out/bin/*
+          if [ "$E2E_SUITE" = site ]; then serve="PORT=3000 ./zig-out/bin/ziex_dev"; else serve="PORT=3100 ./zig-out/bin/ziex_e2e"; fi
+          echo "E2E_SERVER_COMMAND=cd $APP_DIR && ZIEX_ROOT_DIR=zig-out $serve" >> "$GITHUB_ENV"
 
       - name: Setup Node (edge)
         if: ${{ !inputs.base_url && matrix.target == 'wasm32-freestanding' }}
@@ -112,9 +111,14 @@ jobs:
       - name: Prepare app (edge)
         if: ${{ !inputs.base_url && matrix.target == 'wasm32-freestanding' }}
         run: |
-          npm ci --prefix site
-          # SITE_PREBUILT: the wasm is downloaded, don't recompile it
-          echo "E2E_SERVER_COMMAND=cd site && SITE_PREBUILT=1 npx cf dev -- --port 8788 --ip 127.0.0.1" >> "$GITHUB_ENV"
+          npm ci --prefix "$APP_DIR"
+          # *_PREBUILT: the wasm is downloaded, don't recompile it
+          if [ "$E2E_SUITE" = site ]; then
+            serve="SITE_PREBUILT=1 npx cf dev -- --port 8788 --ip 127.0.0.1"
+          else
+            serve="E2E_PREBUILT=1 npx wrangler dev --port 8789 --ip 127.0.0.1"
+          fi
+          echo "E2E_SERVER_COMMAND=cd $APP_DIR && $serve" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         working-directory: test

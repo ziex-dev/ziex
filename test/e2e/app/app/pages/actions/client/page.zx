@@ -1,0 +1,35 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Client Actions</h1>
+            <MessageForm @client />
+        </main>
+    );
+}
+
+pub fn MessageForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const last = hooks.state([]const u8, "");
+    const sent = hooks.state(i32, 0);
+
+    return (
+        <section @{allocator}>
+            <form action={hooks.bind(send, .{ last, sent })}>
+                <label>
+                    Message
+                    <input type="text" name="message" value="hello" required />
+                </label>
+                <button type="submit">Send</button>
+            </form>
+            <p>Sent: <strong>{sent}</strong></p>
+            {if (last.get().len > 0) (<p>Last message: <strong>{last}</strong></p>)}
+        </section>
+    );
+}
+
+fn send(a: *zx.client.Action, last: *zx.State([]const u8), sent: *zx.State(i32)) void {
+    const data = a.form(struct { message: []const u8 });
+    last.set(data.message);
+    sent.set(sent.get() + 1);
+}
+
+const zx = @import("zx");

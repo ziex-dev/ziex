@@ -1,0 +1,10 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Ziex E2E</h1>
+            <p>Fixtures for test/e2e/specs/app, grouped by feature.</p>
+        </main>
+    );
+}
+
+const zx = @import("zx");

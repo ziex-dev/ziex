@@ -1,0 +1,16 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Counter</h1>
+            <Counter @client initial={0} />
+        </main>
+    );
+}
+
+pub const Counter = @import("./client_counter.zx").Counter;
+
+pub const options: zx.Page.Options = .{
+    .caching = .tag("2m"),
+};
+
+const zx = @import("zx");

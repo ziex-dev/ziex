@@ -109,6 +109,7 @@ fn writeModules(w: *Writer, options: Options, which: enum { all, client }) !void
 pub fn collectRoutes(arena: Allocator, files: *const Files) !?[]const Route {
     var found = false;
     var routes: std.ArrayList(Route) = .empty;
+    var dirs: std.StringHashMapUnmanaged(void) = .empty;
     for (constant.route_dirnames) |root| {
         const start = routes.items.len;
         const is_pages = std.mem.eql(u8, root, "pages");
@@ -116,17 +117,19 @@ pub fn collectRoutes(arena: Allocator, files: *const Files) !?[]const Route {
             if (!isBelow(file, root)) continue;
             found = true;
             const dir = path.dirnamePosix(file).?;
-            const has_page = is_pages and files.contains(try join(arena, dir, "page"));
-            const basename = path.basenamePosix(file);
-            if (!std.mem.eql(u8, basename, if (has_page) "page.zig" else "route.zig")) continue;
+            if ((try dirs.getOrPut(arena, dir)).found_existing) continue;
 
             var route: Route = .{ .path = try pattern(arena, dir[root.len..]) };
+            var is_route = false;
             inline for (.{ "page", "layout", "notfound", "error", "route", "proxy" }) |name| {
                 const applies = is_pages or comptime (std.mem.eql(u8, name, "route") or std.mem.eql(u8, name, "proxy"));
                 const import = try join(arena, dir, name);
-                if (applies and files.contains(import)) @field(route, name ++ "_import") = import;
+                if (applies and files.contains(import)) {
+                    @field(route, name ++ "_import") = import;
+                    is_route = true;
+                }
             }
-            try routes.append(arena, route);
+            if (is_route) try routes.append(arena, route);
         }
         std.mem.sort(Route, routes.items[start..], {}, struct {
             fn lessThan(_: void, a: Route, b: Route) bool {
@@ -179,6 +182,7 @@ fn writeRoutes(arena: Allocator, w: *Writer, routes: []const Route) !void {
     try w.writeAll("};\n\npub const RoutePaths = enum {\n");
     var seen: std.StringArrayHashMapUnmanaged(void) = .empty;
     for (routes) |route| {
+        if (route.isFolder()) continue;
         if ((try seen.getOrPut(arena, route.path)).found_existing) continue;
         try w.print("@\"{f}\",\n", .{std.zig.fmtString(route.path)});
     }

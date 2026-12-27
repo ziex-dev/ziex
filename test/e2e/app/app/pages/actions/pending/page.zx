@@ -1,0 +1,27 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Pending</h1>
+            <TodoForm @client />
+        </main>
+    );
+}
+
+pub fn TodoForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const saved = hooks.state(bool, false);
+    const create = hooks.action(createTodo, .{saved}, .{ .reset = .on_success });
+
+    return (
+        <form @{allocator} action={create}>
+            <input name="title" aria-label="Title" />
+            <button disabled={create.pending}>{if (create.pending) "Adding" else "Add"}</button>
+            {if (saved.get()) (<p>Saved</p>)}
+        </form>
+    );
+}
+
+pub fn createTodo(_: struct { title: []const u8 }, saved: *zx.State(bool)) void {
+    saved.set(true);
+}
+
+const zx = @import("zx");

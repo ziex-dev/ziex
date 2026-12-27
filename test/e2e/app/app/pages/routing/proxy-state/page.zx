@@ -1,0 +1,58 @@
+pub fn Page(page: zx.Page, _: void, auth: AuthState) zx.Component {
+    handleAction(page);
+    const msg = page.request.query.get("msg");
+
+    return (
+        <main @allocator={page.arena}>
+            <h1>Auth</h1>
+
+            <section>
+                {if (msg) |m| (<p role="alert">{m}</p>)}
+                {if (auth.username) |name| (
+                    <form method="post" action="/routing/proxy-state">
+                        <p>Signed in as <strong>{name}</strong>.</p>
+                        <input type="submit" name="action" value="Logout" />
+                    </form>
+                ) else (
+                    <form method="post" action="/routing/proxy-state">
+                        <label>
+                            Username
+                            <input type="text" name="username" autocomplete="username" required />
+                        </label>
+                        <input type="submit" name="action" value="Login" />
+                    </form>
+                )}
+                <p>Next, open <a href="/routing/proxy-state/protected">the protected page</a>.</p>
+            </section>
+        </main>
+    );
+}
+
+fn handleAction(page: zx.Page) void {
+    if (page.request.method != .POST) return;
+
+    const form = page.request.form();
+    const action = form.get("action") orelse return;
+
+    if (std.mem.eql(u8, action, "Login")) {
+        const username = std.mem.trim(u8, form.get("username") orelse "", " ");
+        if (username.len > 0) page.response.cookies.set("session", username, .{
+            .path = "/",
+            .max_age = .fromSeconds(60 * 60),
+        });
+    } else if (std.mem.eql(u8, action, "Logout")) {
+        page.response.cookies.delete("session", .{ .path = "/" });
+    }
+
+    // Redirect so a reload doesn't resubmit the form.
+    page.response.redirect("/routing/proxy-state", .found);
+}
+
+const AuthState = @import("proxy.zig").AuthState;
+
+pub const options = zx.Page.Options{
+    .methods = &.{ .GET, .POST },
+};
+
+const zx = @import("zx");
+const std = @import("std");

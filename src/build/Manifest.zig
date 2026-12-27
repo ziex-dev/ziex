@@ -14,6 +14,11 @@ pub const RouteEntry = struct {
     error_import: ?[]const u8 = null,
     route_import: ?[]const u8 = null,
     proxy_import: ?[]const u8 = null,
+
+    // Without a page or route, it only has files that apply to the paths below it.
+    pub fn isFolder(self: RouteEntry) bool {
+        return self.page_import == null and self.route_import == null;
+    }
 };
 pub const App = struct {
     exe_path: ?[]const u8 = null,

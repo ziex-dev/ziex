@@ -1,0 +1,8 @@
+{
+  "name": "ziex-e2e-app",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

@@ -159,6 +159,7 @@ fn findBestRouteMatch(path: []const u8, options: FindRouteOptions) ?RouteMatch {
     var best_score: usize = 0;
 
     for (app.meta.routes) |*route| {
+        if (route.folder and options.match == .exact) continue;
         var m = RouteMatch{ .route = route };
         if (!tryExtractParams(route.path, path, &m)) continue;
         if (options.has_notfound and route.notfound == null) continue;
@@ -333,17 +334,22 @@ pub fn routeLayouts(route: *const Route, pathname: []const u8) Layers {
     return out;
 }
 
+fn patternLayout(path: []const u8) ?ServerApp.LayoutHandler {
+    const match = findBestRouteMatch(path, .{ .match = .closest }) orelse return null;
+    return match.route.layout;
+}
+
 /// Layouts wrapping a notfound/error page at `path`, root first.
 pub fn pathLayouts(path_in: []const u8) Layers {
     var out: Layers = .{};
     const path = trimPath(path_in);
-    out.add("/", if (findRoute("/", .{ .match = .exact })) |r| r.layout else null);
+    out.add("/", patternLayout("/"));
     var i: usize = 1;
     while (std.mem.findScalarPos(u8, path, i, '/')) |slash| : (i = slash + 1) {
         const parent = path[0..slash];
-        out.add(parent, if (findRoute(parent, .{ .match = .exact })) |r| r.layout else null);
+        out.add(parent, patternLayout(parent));
     }
-    if (path.len > 1) out.add(path, if (findRoute(path, .{ .match = .exact })) |r| r.layout else null);
+    if (path.len > 1) out.add(path, patternLayout(path));
     return out;
 }
 

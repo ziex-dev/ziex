@@ -1,0 +1,15 @@
+pub fn Page(page: zx.Page) zx.Component {
+    const starts = [_]i32{ 0, 10, 20 };
+    return (
+        <main @allocator={page.arena}>
+            <h1>Counter List</h1>
+            {for (starts) |start| (
+                <Counter @client initial={start} />
+            )}
+        </main>
+    );
+}
+
+pub const Counter = @import("../state/client_counter.zx").Counter;
+
+const zx = @import("zx");

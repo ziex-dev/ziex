@@ -188,7 +188,7 @@ var env_flags: EnvFlags = .{};
 
 pub fn loadEnvFlags() void {
     if (env_flags.loaded) return;
-    env_flags.slow = testing.environ.containsConstant("E2E");
+    env_flags.slow = testing.environ.containsConstant("E2E_CLI");
     env_flags.network = testing.environ.containsConstant("E2E_NET");
     env_flags.snapshot = testing.environ.containsConstant("SS");
     env_flags.sm_debug = testing.environ.containsConstant("SM_DEBUG");

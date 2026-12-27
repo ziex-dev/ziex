@@ -10,7 +10,7 @@ import {
 } from "../runtime/constants";
 import { addHandler, cleanupDomNodes, defineEvent, domNodes, initEventDelegation, removeHandlers, resetHandlers } from "./delegation";
 import { flushDomCmds } from "./dom_cmd";
-import { compileResponse, createWebImports, loadedGlue, loadGlue } from "./glue";
+import { compileResponse, createWebImports, loadDevModule, loadedGlue, loadGlue } from "./glue";
 import { createWorkerHandlers } from "./worker";
 import type { Handlers } from "../runtime/host";
 import { createBrowserKVBindings, createKvHandlers, type KVNamespace } from "../runtime/kv";
@@ -301,7 +301,9 @@ export async function init(options: InitOptions = {}): Promise<{ source: WebAsse
     // to this script, which then always defines it.
     const glue = loadedGlue();
     const glueLoaded = glue === undefined ? loadGlue(url) : Promise.resolve(glue);
-    const module = await compileResponse(await fetch(url));
+    const module = typeof __DEV__ !== "undefined" && __DEV__
+        ? await loadDevModule(url)
+        : await compileResponse(await fetch(url));
 
     Object.assign(handlers, workers.handlers);
 

@@ -1,0 +1,18 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Styling</h1>
+            <article class={css.card}><h2>Card</h2></article>
+            <Bar percent={40} />
+        </main>
+    );
+}
+
+fn Bar(allocator: zx.Allocator, props: struct { percent: f32 }) zx.Component {
+    return (<div @{allocator} id="bar" style={.{ bar, zx.style.Prop{ .width = .percent(props.percent) } }}></div>);
+}
+
+const bar: zx.Style = .{ .height = .px(8) };
+
+const zx = @import("zx");
+const css = zx.style.css(@import("style.zig"));

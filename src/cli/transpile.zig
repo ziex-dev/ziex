@@ -387,10 +387,51 @@ fn sync(arena: Allocator, io: std.Io, outdir: []const u8, files: Files, options:
             else => null,
         };
         if (old) |bytes| if (std.mem.eql(u8, bytes, new)) continue;
-        try cwd.createDirPath(io, Dir.path.dirname(path).?);
-        try cwd.writeFile(io, .{ .sub_path = path, .data = new });
+        try writeOutput(io, path, new);
     }
     if (options.prune) try pruneDir(arena, io, outdir, files);
+}
+
+// Another build of the app may be pruning the same directory, which Windows reports as any
+// of several errors, so these try a few times.
+const max_attempts = 20;
+const retry_delay: std.Io.Duration = .fromMilliseconds(10);
+
+fn writeOutput(io: std.Io, path: []const u8, data: []const u8) !void {
+    var attempt: usize = 1;
+    while (true) : (attempt += 1) {
+        const err = if (tryWrite(io, path, data)) |_| return else |err| err;
+        switch (err) {
+            error.FileNotFound, error.AccessDenied, error.FileBusy, error.Unexpected => {},
+            else => return err,
+        }
+        if (attempt == max_attempts) return err;
+        try io.sleep(retry_delay, .awake);
+    }
+}
+
+fn tryWrite(io: std.Io, path: []const u8, data: []const u8) !void {
+    const cwd: Dir = .cwd();
+    try cwd.createDirPath(io, Dir.path.dirname(path).?);
+    try cwd.writeFile(io, .{ .sub_path = path, .data = data });
+}
+
+fn deleteOutput(io: std.Io, dir: Dir, path: []const u8, kind: enum { file, directory }) !void {
+    var attempt: usize = 1;
+    while (true) : (attempt += 1) {
+        const result: anyerror!void = switch (kind) {
+            .file => dir.deleteFile(io, path),
+            .directory => dir.deleteDir(io, path),
+        };
+        const err = if (result) |_| return else |err| err;
+        switch (err) {
+            error.FileNotFound, error.DirNotEmpty => return,
+            error.AccessDenied, error.FileBusy, error.Unexpected => {},
+            else => return err,
+        }
+        if (attempt == max_attempts) return err;
+        try io.sleep(retry_delay, .awake);
+    }
 }
 
 // Deletes what isn't in `files`.
@@ -402,7 +443,12 @@ fn pruneDir(arena: Allocator, io: std.Io, outdir: []const u8, files: Files) !voi
     var dirs: std.ArrayList([]const u8) = .empty;
     var walker = try dir.walk(arena);
     defer walker.deinit();
-    while (try walker.next(io)) |entry| {
+    while (true) {
+        const next = walker.next(io) catch |err| switch (err) {
+            error.FileNotFound => continue,
+            else => |e| return e,
+        };
+        const entry = next orelse break;
         const path = try arena.dupe(u8, entry.path);
         if (entry.kind == .directory) {
             try dirs.append(arena, path);
@@ -412,10 +458,7 @@ fn pruneDir(arena: Allocator, io: std.Io, outdir: []const u8, files: Files) !voi
         std.mem.replaceScalar(u8, key, '\\', '/');
         if (!files.contains(key)) try stale.append(arena, path);
     }
-    for (stale.items) |path| try dir.deleteFile(io, path);
+    for (stale.items) |path| try deleteOutput(io, dir, path, .file);
     // Parents come first in the walk.
-    while (dirs.pop()) |path| dir.deleteDir(io, path) catch |err| switch (err) {
-        error.DirNotEmpty => {},
-        else => |e| return e,
-    };
+    while (dirs.pop()) |path| try deleteOutput(io, dir, path, .directory);
 }

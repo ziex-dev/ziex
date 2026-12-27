@@ -1,0 +1,24 @@
+pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
+    const path = layout.request.pathname;
+
+    return (
+        <main @allocator={layout.arena}>
+            <h1>Routing</h1>
+            <nav aria-label="Products">
+                <a href="/routing/dynamic" aria-current={current(path, "/routing/dynamic")}>All products</a>
+                {for (products.all) |p| (
+                    <a href={p.href} aria-current={current(path, p.href)}>{p.name}</a>
+                )}
+            </nav>
+            {children}
+        </main>
+    );
+}
+
+fn current(path: []const u8, href: []const u8) ?[]const u8 {
+    return if (std.mem.eql(u8, std.mem.trimEnd(u8, path, "/"), href)) "page" else null;
+}
+
+const products = @import("products.zig");
+const zx = @import("zx");
+const std = @import("std");

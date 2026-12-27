@@ -1009,7 +1009,7 @@ fn buildAppInfoJson(ds: *DevServer) ![]u8 {
                     if (manifest.exe_path) |p| {
                         exe_path_owned = try ds.gpa.dupe(u8, p);
                     }
-                    route_count = manifest.routes.len;
+                    for (manifest.routes) |route| route_count += @intFromBool(!route.isFolder());
                     for (manifest.injections) |inj| {
                         if (inj.id) |id| try injection_ids.append(ds.gpa, try ds.gpa.dupe(u8, id));
                     }

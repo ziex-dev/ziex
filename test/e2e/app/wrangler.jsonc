@@ -1,0 +1,16 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "ziex-e2e",
+	"main": "app/main.ts",
+	"compatibility_date": "2026-03-10",
+	"compatibility_flags": ["nodejs_compat"],
+	"kv_namespaces": [{ "binding": "KV" }],
+	"d1_databases": [{ "binding": "DB" }],
+	"vars": { "DATABASE_URL": "binding://DB" },
+	"build": {
+		"watch_dir": "./app",
+		// CI sets E2E_PREBUILT when zig-out is already built
+		"command": "[ -n \"$E2E_PREBUILT\" ] || zig build -Dtarget=wasm32-freestanding"
+	},
+	"assets": { "directory": "./zig-out/static", "binding": "ASSETS" }
+}

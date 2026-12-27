@@ -1,0 +1,14 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <header>
+                <h1>Template rendering</h1>
+                <p>Raw output from conditionals, loops, components, and switch expressions.</p>
+            </header>
+            <QuickExample />
+        </main>
+    );
+}
+
+const QuickExample = @import("./quick_example.zx").QuickExample;
+const zx = @import("zx");

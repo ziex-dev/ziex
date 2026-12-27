@@ -1,0 +1,47 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Validation</h1>
+            <SignupForm @client />
+        </main>
+    );
+}
+
+const Result = struct { ok: bool = false, message: []const u8 = "" };
+
+pub fn SignupForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const result = hooks.state(Result, .{});
+    const r = result.get();
+
+    return (
+        <section @{allocator}>
+            <form action={hooks.bind(submit, .{result})}>
+                <label>
+                    Name
+                    <input name="name" value="Ziex" required />
+                </label>
+                <label>
+                    Seat (1-100)
+                    <input name="seat" inputmode="numeric" required />
+                </label>
+                <button type="submit">Reserve</button>
+            </form>
+            {if (r.message.len > 0) (
+                <p role="status">{r.message}</p>
+            )}
+        </section>
+    );
+}
+
+pub fn submit(a: *zx.server.Action, result: *zx.State(Result)) void {
+    const data = a.form(struct { name: []const u8, seat: i32 = 0 });
+    const name = std.mem.trim(u8, data.name, " ");
+
+    if (name.len == 0) return result.set(.{ .message = "Name is required." });
+    if (data.seat < 1 or data.seat > 100) return result.set(.{ .message = "Seat must be a number from 1 to 100." });
+
+    result.set(.{ .ok = true, .message = a.arena.print("Seat {d} reserved for {s}.", .{ data.seat, name }) catch return });
+}
+
+const zx = @import("zx");
+const std = @import("std");

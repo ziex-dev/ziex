@@ -40,9 +40,8 @@ pub const realtime_and_ai = [_]SidebarProps.Section{
     .{ .title = "AI Chat", .href = "/examples/ai", .tags = &.{ "zx.ai.gen.text", "zx.ai.gen.image" } },
 };
 
-// Unlisted routes kept as e2e fixtures or works in progress: server-action, counter-list,
-// list-insert, progress, md, mdzx, telemetry, email, db, sqlite/server, postgres, mysql,
-// virtual-list, leak, overview, comptime, streaming/native.
+// Unlisted works in progress: telemetry, email, sqlite/server, postgres, mysql, virtual-list,
+// leak, comptime, streaming/native. Fixtures for tests go in test/e2e/app.
 pub const categories = [_]SidebarProps.Category{
     .{ .title = "Fundamentals", .sections = &fundamentals },
     .{ .title = "Forms & Actions", .sections = &forms_and_actions },

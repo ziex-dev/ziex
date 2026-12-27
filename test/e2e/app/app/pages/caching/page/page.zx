@@ -1,0 +1,9 @@
+pub fn Page(page: zx.Page) zx.Component {
+    const now: i64 = @intCast(@divFloor(std.Io.Timestamp.now(page.io, .real).nanoseconds, std.time.ns_per_us));
+    return (<main @allocator={page.arena}><h1>Page cache</h1><p>{now}</p></main>);
+}
+
+pub const options: zx.Page.Options = .{ .caching = .{ .ttl = .fromSeconds(3600) } };
+
+const std = @import("std");
+const zx = @import("zx");
