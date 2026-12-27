@@ -1,13 +1,13 @@
 .{
     .name = .ziex_js,
     .fingerprint = 0x3428b4e119b455bf,
-    .version = "0.2.0-dev",
+    .version = "0.2.0",
     .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         .prebuilt = .{
             // TODO: publish to github packages and use from there instead
-            .url = "https://registry.npmjs.org/ziex/-/ziex-0.1.0.tgz",
-            .hash = "ziex_js-0.1.0-v1W0GWWBBQAGh3oThNXzvMNAH0eGXbTSoA0FLHlxak8b",
+            .url = "https://registry.npmjs.org/ziex/-/ziex-0.2.0-rc.2.tgz",
+            .hash = "ziex_js-0.1.0-v1W0GZ9OCQCyAzMV45D_uub0LC9JbeHiIVhJ6qLGdcIV",
             .lazy = true,
         },
         .esbuild = .{ .path = "../plugin-esbuild" },

@@ -1,7 +1,7 @@
 .{
     .name = .tree_sitter_zx,
     .fingerprint = 0xd3a91e4ba933ca89,
-    .version = "0.1.0",
+    .version = "0.2.0",
     .dependencies = .{
         .tree_sitter = .{
             .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=zig/0.18.x#853a4a835658c8f63cb7a47376a8a6a9e6704991",

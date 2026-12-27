@@ -1,7 +1,7 @@
 .{
     .name = .ziex_js,
     .fingerprint = 0x3428b4e119b455bf,
-    .version = "0.1.0",
+    .version = "0.2.0",
     .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .paths = .{""},
 }

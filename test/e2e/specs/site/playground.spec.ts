@@ -106,7 +106,7 @@ test.describe('Ziex Playground', () => {
     const frame = preview(page);
     await expect(frame.getByRole('heading', { name: 'Packages' })).toBeVisible({ timeout: runTimeout });
     await openOutput(page);
-    await expect(output(page)).toContainText(/configurer \S+ · .*zx-styles \S+ · .*client \S+ · ziex_app \S+/);
+    await expect(output(page)).toContainText(/configurer \S+ · .*styles \S+ · .*client \S+ · ziex_app \S+/);
     await clickUntil(frame.getByRole('button', { name: /^Count: \d+$/ }), frame.getByRole('button', { name: /^Count: [1-9]\d*$/ }));
   });
 

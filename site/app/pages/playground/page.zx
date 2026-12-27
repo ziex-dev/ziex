@@ -2785,8 +2785,8 @@ fn transpileActive() void {
     const generation = zig_generation;
     const files = model.list();
     const f = files[@min(model.active, files.len - 1)];
-    if (!std.mem.endsWith(u8, f.name, ".zx")) {
-        return setZig(gpa.print("{s} is not a .zx file. Open one to see the Zig it becomes.", .{f.name}) catch return, .message, "");
+    if (!std.mem.endsWith(u8, f.name, ".zx") and !std.mem.endsWith(u8, f.name, ".mdzx") and !std.mem.endsWith(u8, f.name, ".md")) {
+        return setZig(gpa.print("{s} is not a .zx or .mdzx file. Open one to see the Zig it becomes.", .{f.name}) catch return, .message, "");
     }
     const source = gpa.dupe(u8, f.name) catch return;
     dropZigMap();
@@ -3062,7 +3062,8 @@ fn onPanelResizeEnd(_: *zx.client.Event) void {
 // --- Labels ---
 
 fn fileClass(name: []const u8) []const u8 {
-    if (std.mem.endsWith(u8, name, ".zx")) return "pg-tab-icon type-zx";
+    if (std.mem.endsWith(u8, name, ".zx")) return "pg-tab-icon  type-zx";
+    if (std.mem.endsWith(u8, name, ".mdzx")) return "pg-tab-icon type-zx";
     if (std.mem.endsWith(u8, name, ".zig") or std.mem.endsWith(u8, name, ".zon")) return "pg-tab-icon type-zig";
     if (std.mem.endsWith(u8, name, ".css")) return "pg-tab-icon type-css";
     return "pg-tab-icon";
@@ -3070,6 +3071,7 @@ fn fileClass(name: []const u8) []const u8 {
 
 fn fileIcon(allocator: zx.Allocator, name: []const u8) zx.Component {
     if (std.mem.endsWith(u8, name, ".zx")) return icons.ZxFileIcon(allocator);
+    if (std.mem.endsWith(u8, name, ".mdzx")) return icons.ZxFileIcon(allocator);
     if (std.mem.endsWith(u8, name, ".zig") or std.mem.endsWith(u8, name, ".zon")) return icons.ZigFileIcon(allocator);
     if (std.mem.endsWith(u8, name, ".css")) return icons.CssFileIcon(allocator);
     return icons.GenericFileIcon(allocator);

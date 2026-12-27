@@ -105,8 +105,8 @@ pub fn Page(page: zx.Page) zx.Component {
                     )}
                     <li class="is-next">
                         <span class="deck-roadmap-zig">Next</span>
-                        <a href=`{zx.info.repository}/milestones` target="_blank" rel="noopener noreferrer">v0.2.0</a>
-                        <span>Batteries included</span>
+                        <a href=`{zx.info.repository}/milestone/7` target="_blank" rel="noopener noreferrer">v0.3.0</a>
+                        <span>Zig 0.18, stability and bug fixes</span>
                     </li>
                     <li class="deck-roadmap-gap" aria-hidden="true"></li>
                     <li class="is-next">
@@ -115,7 +115,7 @@ pub fn Page(page: zx.Page) zx.Component {
                         <span>Long-term support</span>
                     </li>
                 </ol>
-                <h3 class="deck-subheading">Next in v0.2.0: batteries included</h3>
+                <h3 class="deck-subheading">New in v0.2.0: batteries included</h3>
                 <div class="deck-grid deck-grid--compact">
                     {for (builtins) |b| (
                         <div class="deck-grid-cell">

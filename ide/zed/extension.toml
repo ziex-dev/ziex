@@ -1,7 +1,7 @@
 id = "ziex"
 name = "Ziex"
 description = "Ziex (ZX/MDZX) support."
-version = "0.1.0"
+version = "0.2.0"
 schema_version = 1
 authors = ["Nurul Huda (Apon) <me@nurulhudaapon.com>"]
 repository = "https://github.com/ziex-dev/ziex"
@@ -15,10 +15,10 @@ schema_path = "debug_adapter_schemas/ziex.json"
 
 [grammars.zx]
 repository = "https://github.com/ziex-dev/ziex"
-rev = "f82d013f30a75d5a304716e85bf2e5f5d9305846"
+rev = "b27ab1079e806be0c79d8bd5ccb787404929645c"
 path = "pkg/tree-sitter-zx"
 
 [grammars.mdzx]
 repository = "https://github.com/ziex-dev/ziex"
-rev = "f82d013f30a75d5a304716e85bf2e5f5d9305846"
+rev = "b27ab1079e806be0c79d8bd5ccb787404929645c"
 path = "pkg/tree-sitter-mdzx"
