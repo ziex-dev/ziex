@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const enable_lsp = b.option(bool, "lsp", "Enable zx lsp (backed by ZLS)") orelse false;
+    const enable_lsp = b.option(bool, "lsp", "Enable zx lsp (backed by ZLS)") orelse true;
     const enable_sqlite = b.option(bool, "feature-sqlite", "Enabled sqlite support") orelse false;
     const sqlite_system = b.option(bool, "sqlite-system", "Link the system's SQLite unless -fno-sys=sqlite3 is given");
     const enable_postgres = b.option(bool, "feature-postgres", "Enabled postgres support") orelse false;
