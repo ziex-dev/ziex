@@ -203,7 +203,7 @@ var stopping: std.atomic.Value(bool) = .init(false);
 var stop_ctx: ?*anyopaque = null;
 var stop_fn: ?*const fn (ctx: *anyopaque) void = null;
 
-fn onSignal(_: std.posix.SIG) void {
+fn onSignal(_: sig.Signal) void {
     if (stopping.swap(true, .acq_rel)) return;
     if (stop_fn) |f| if (stop_ctx) |ctx| {
         if (App.mode != .dev and App.mode != .static) std.debug.print("\nShutting down...\n", .{});
