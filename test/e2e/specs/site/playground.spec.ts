@@ -97,7 +97,8 @@ test.describe('Ziex Playground', () => {
     await clickUntil(frame.getByRole('button', { name: /^Count: \d+$/ }), frame.getByRole('button', { name: /^Count: [1-9]\d*$/ }));
   });
 
-  test('Kit template', async ({ page }) => {
+  // TODO: enable once ziex-dev/kit builds with Zig 0.18.
+  test.skip('Kit template', async ({ page }) => {
     test.skip(skipOnRemoteStatic, 'needs the package proxy');
     const run = await openPlayground(page);
     await pickTemplate(page, 'Kit');
