@@ -1,7 +1,9 @@
 #!/bin/bash
 
 # Script to generate release notes with changelog from commits between tags
-# Usage: ./changelog [version/tag] [output_file]
+# Usage: ./changelog [version/tag | from..[to]] [output_file]
+#   - If from..to is provided, generates changelog between those two tags
+#   - If from.. is provided, generates changelog from that tag to HEAD
 #   - If version/tag is provided, generates changelog from previous tag to that version
 #   - If not provided, generates changelog from latest tag to HEAD (next release)
 #   - If output_file is not provided, outputs to stdout
@@ -10,11 +12,28 @@ set -e
 
 # Parse arguments
 TARGET_VERSION=""
+RANGE_FROM=""
+RANGE_TO=""
 OUTPUT_FILE=""
+
+# Resolve a version to a tag, adding the 'v' prefix if missing
+resolve_tag() {
+    local tag="$1"
+    [[ "$tag" =~ ^[0-9] ]] && tag="v${tag}"
+    if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
+        echo "Error: Tag $tag does not exist" >&2
+        return 1
+    fi
+    echo "$tag"
+}
 
 # Check if first argument looks like a version/tag (starts with 'v' or is a version pattern)
 if [ -n "${1:-}" ]; then
-    if [[ "$1" =~ ^v?[0-9] ]] || [[ "$1" =~ ^v[0-9]+\.[0-9]+ ]] || git rev-parse "$1" >/dev/null 2>&1; then
+    if [[ "$1" =~ ^(v?[0-9][^/]*)\.\.([^./][^/]*)?$ ]]; then
+        RANGE_FROM="${BASH_REMATCH[1]}"
+        RANGE_TO="${BASH_REMATCH[2]}"
+        OUTPUT_FILE="${2:-}"
+    elif [[ "$1" =~ ^v?[0-9] ]] || [[ "$1" =~ ^v[0-9]+\.[0-9]+ ]] || git rev-parse "$1" >/dev/null 2>&1; then
         TARGET_VERSION="$1"
         OUTPUT_FILE="${2:-}"
     else
@@ -23,7 +42,17 @@ if [ -n "${1:-}" ]; then
 fi
 
 # Determine target tag and previous tag
-if [ -n "$TARGET_VERSION" ]; then
+if [ -n "$RANGE_FROM" ]; then
+    PREVIOUS_TAG=$(resolve_tag "$RANGE_FROM")
+    if [ -n "$RANGE_TO" ] && [ "$RANGE_TO" != "HEAD" ]; then
+        COMPARE_TO=$(resolve_tag "$RANGE_TO")
+        CURRENT_VERSION="${COMPARE_TO#v}"
+    else
+        COMPARE_TO="HEAD"
+        CURRENT_VERSION=$(grep -E '^\s*\.version\s*=' build.zig.zon | sed -E 's/.*"([^"]+)".*/\1/' || echo "HEAD")
+    fi
+    echo "Generating changelog from $PREVIOUS_TAG to $COMPARE_TO (v${CURRENT_VERSION})..." >&2
+elif [ -n "$TARGET_VERSION" ]; then
     # Normalize version (add 'v' prefix if missing)
     if [[ ! "$TARGET_VERSION" =~ ^v ]]; then
         TARGET_TAG="v${TARGET_VERSION}"
@@ -108,7 +137,7 @@ TMP_COMMITS="/tmp/changelog_commits.txt"
 rm -f "$TMP_COMMITS"
 
 # Try GitHub API first (includes author login)
-gh api "repos/${REPO_OWNER}/${REPO_NAME}/compare/${PREVIOUS_TAG}...${COMPARE_TO}" --jq '.commits[] | "\(.sha)|\(.commit.message | split("\n")[0])|\(if .author.login then .author.login elif .committer.login then .committer.login else "" end)"' > "$TMP_COMMITS" 2>/dev/null || true
+gh api --paginate "repos/${REPO_OWNER}/${REPO_NAME}/compare/${PREVIOUS_TAG}...${COMPARE_TO}?per_page=100" --jq '.commits[] | "\(.sha)|\(.commit.message | split("\n")[0])|\(if .author.login then .author.login elif .committer.login then .committer.login else "" end)"' > "$TMP_COMMITS" 2>/dev/null || true
 
 # If GitHub API failed or returned empty, use git log
 if [ ! -s "$TMP_COMMITS" ]; then
