@@ -727,6 +727,7 @@ Both should return `200`, the second as `text/css`.
 <CodeBlock code="zig build zx -- build --static" />
 
 - Every route is written to `dist/`. Change it with `--outdir`.
+- Use `--static-clean-url` to export extensionless page URLs like `/about` to `about/index.html` instead of `about.html`.
 - Dynamic routes need [static params](/reference#static-params).
 - `.rendering = .request` leaves a route out.
 

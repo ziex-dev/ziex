@@ -267,6 +267,38 @@ test "build --static" {
     });
 }
 
+test "build --static --static-clean-url" {
+    if (!test_util.shouldRunSlowTest()) return error.SkipZigTest;
+    try test_cmd(.{
+        .args = &.{ "init", "--force" },
+        .expected_exit_code = 0,
+    });
+    try test_cmd(.{
+        .args = &.{ "build", "--static", "--static-clean-url" },
+        .expected_exit_code = 0,
+        .expected_stderr_strings = &.{"Exporting static site!"},
+        .expected_files = &.{
+            "dist/index.html",
+            "dist/form/index.html",
+            "dist/actions/index.html",
+            "dist/events/index.html",
+            "dist/db/index.html",
+            "dist/kv/index.html",
+            "dist/assets/style.css",
+            "dist/favicon.ico",
+        },
+        .unexpected_files = &.{"dist/form.html"},
+    });
+}
+
+test "build --static-clean-url requires --static" {
+    try test_cmd(.{
+        .args = &.{ "build", "--static-clean-url" },
+        .expected_exit_code = 1,
+        .expected_stderr_strings = &.{"--static-clean-url only applies to --static builds"},
+    });
+}
+
 test "build --static --prerendered-only" {
     if (!test_util.shouldRunSlowTest()) return error.SkipZigTest;
     killPort("3000") catch {};

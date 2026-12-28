@@ -127,6 +127,10 @@ pub const build: Command = .{
             .default_value = false,
             .help = "Pre-render every route to static HTML in --outdir instead of building a server (can't be combined with --target)",
         }),
+        Argument.init(.@"static-clean-url", bool, .{
+            .default_value = false,
+            .help = "Write extensionless static page URLs as <path>/index.html",
+        }),
         Argument.init(.check, bool, .{
             .default_value = false,
             .help = "Only type-check the app (server and client), reporting errors without emitting binaries",
