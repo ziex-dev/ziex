@@ -27,6 +27,7 @@ fn exportSite(ctx: Invocation, args: anytype) !void {
     const io = app.io;
     const outdir = args.outdir;
     const prerendered_only = args.@"prerendered-only";
+    const clean_url = args.@"static-clean-url";
 
     // Under `zx build --prerender` this output is hidden; the page goes to that build's status line.
     const progress: std.Progress.Node = if (prerendered_only) std.Progress.start(io, .{ .disable_printing = true }) else .none;
@@ -190,7 +191,7 @@ fn exportSite(ctx: Invocation, args: anytype) !void {
                             .has_notfound = route.has_notfound,
                             .is_dynamic = false,
                         };
-                        exported += @intFromBool(processRoute(io, ctx.allocator, host, port, expanded_route, outdir, &printer, .page, .param_child, prerendered_only) catch |err| {
+                        exported += @intFromBool(processRoute(io, ctx.allocator, host, port, expanded_route, outdir, &printer, .page, .param_child, prerendered_only, clean_url) catch |err| {
                             if (err == error.ConnectionRefused) {
                                 try waitForServerRetry(io, &connection_retries, expanded_route.path, "page", &app_child);
                                 continue :process_block;
@@ -203,7 +204,7 @@ fn exportSite(ctx: Invocation, args: anytype) !void {
                     printer.filepathKind(route_display, .dynamic);
                 }
             } else {
-                exported += @intFromBool(processRoute(io, ctx.allocator, host, port, route, outdir, &printer, .page, .static, prerendered_only) catch |err| {
+                exported += @intFromBool(processRoute(io, ctx.allocator, host, port, route, outdir, &printer, .page, .static, prerendered_only, clean_url) catch |err| {
                     if (err == error.ConnectionRefused) {
                         try waitForServerRetry(io, &connection_retries, route.path, "page", &app_child);
                         continue :process_block;
@@ -216,7 +217,7 @@ fn exportSite(ctx: Invocation, args: anytype) !void {
             // Also export 404.html for routes that have notfound handler
             // 404 pages are only exported for full static sites; servers render their own.
             if (route.has_notfound and !prerendered_only) {
-                exported += @intFromBool(processRoute(io, ctx.allocator, host, port, route, outdir, &printer, .notfound, .static, false) catch |err| {
+                exported += @intFromBool(processRoute(io, ctx.allocator, host, port, route, outdir, &printer, .notfound, .static, false, clean_url) catch |err| {
                     if (err == error.ConnectionRefused) {
                         try waitForServerRetry(io, &connection_retries, route.path, "notfound", &app_child);
                         continue :process_block;
@@ -350,6 +351,7 @@ fn processRoute(
     export_type: ExportType,
     print_as: tui.Printer.FilePathKind,
     prerendered_only: bool,
+    clean_url: bool,
 ) !bool {
     var client = std.http.Client{ .allocator = allocator, .io = io };
     defer client.deinit();
@@ -388,7 +390,7 @@ fn processRoute(
 
     const is_dynamic = responseHeaderEquals(response.head, "x-zx-dynamic", "true");
 
-    const export_path = try resolveExportFilePath(allocator, route.path, export_type);
+    const export_path = try resolveExportFilePath(allocator, route.path, export_type, clean_url);
     defer export_path.deinit(allocator);
 
     var transfer_buffer: [64]u8 = undefined;
@@ -492,7 +494,7 @@ const ExportFilePath = struct {
     }
 };
 
-fn resolveExportFilePath(allocator: std.mem.Allocator, route_path: []const u8, export_type: ExportType) !ExportFilePath {
+fn resolveExportFilePath(allocator: std.mem.Allocator, route_path: []const u8, export_type: ExportType, clean_url: bool) !ExportFilePath {
     if (export_type == .notfound) {
         // For 404 pages, output as 404.html in the route's directory
         if (std.mem.eql(u8, route_path, "/")) {
@@ -539,6 +541,10 @@ fn resolveExportFilePath(allocator: std.mem.Allocator, route_path: []const u8, e
     const last_component = path_components.items[path_components.items.len - 1];
     // Add .html extension if it doesn't have one
     if (std.Io.Dir.path.extension(last_component).len == 0) {
+        if (clean_url) {
+            try path_components.append(allocator, "index.html");
+            return .{ .path = try std.Io.Dir.path.join(allocator, path_components.items), .owned = true };
+        }
         const last_with_ext = try allocator.print("{s}.html", .{last_component});
         defer allocator.free(last_with_ext);
 
