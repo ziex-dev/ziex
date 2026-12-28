@@ -57,6 +57,7 @@ test {
     _ = @import("cli/mcp.zig");
     _ = @import("cli/dap.zig");
     _ = @import("util/sig.zig");
+    _ = @import("util/sitemap.zig");
     _ = @import("core/whitespace.zig");
 }
 
