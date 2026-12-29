@@ -79,6 +79,8 @@ pub const StaticParams = @compileError("zx.StaticParams is gone: use `zx.Static.
 pub const StaticParam = @compileError("zx.StaticParam is gone: use `zx.Static.Param`");
 pub const StaticFn = @compileError("zx.StaticFn is gone: use `zx.Static.Fn`");
 pub const StaticContext = @compileError("zx.StaticContext is gone: use `zx.Static`");
+pub const ComponentCtx = @compileError("zx.ComponentCtx is gone: split the function parameters into its allocator, hooks and props. See [example](https://github.com/ziex-dev/ziex/compare/78ebd90..b8864e3) at templates/_base/app/pages/client.zx"); // Github doesnt load the file when asking for it directly through its id (#diff-36acf2caf8f2e0b4f208c56a47ea05da8300cc8e4695892f9765da06c396b524L3). This is the closest I can manage so far.
+pub const ComponentContext = @compileError("zx.ComponentContext is gone: split the function parameters into its allocator, hooks and props. See [example](https://github.com/ziex-dev/ziex/compare/f80c5ad..b8864e3) at templates/_base/app/pages/client.zx");
 pub const StateContext = @compileError("zx.StateContext is gone: bind states with `hooks.bind(f, .{state})`");
 
 pub const attr = @import("attributes.zig").builtin;
