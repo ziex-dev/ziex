@@ -518,8 +518,7 @@ pub fn Backend(comptime H: type) type {
 
             fn file(ptr: *anyopaque, res: *Pipeline.Conn, found: Pipeline.Static.Response) anyerror!void {
                 const req = of(ptr);
-                var buf: [16 * 1024]u8 = undefined;
-                var body = try req.http.respondStreaming(&buf, .{
+                var body = try req.http.respondStreaming(try req.bodyBuffer(), .{
                     .content_length = found.length,
                     .respond_options = .{
                         .status = found.status,
@@ -579,9 +578,12 @@ pub fn Backend(comptime H: type) type {
                 }
             }
 
+            fn bodyBuffer(req: *Request) ![]u8 {
+                return req.arena.alloc(u8, req.backend.config.server.response.buffer_size orelse 16 * 1024);
+            }
+
             fn respondStreaming(req: *Request, res: *Pipeline.Conn) !std.http.BodyWriter {
-                const size = req.backend.config.server.response.buffer_size orelse 16 * 1024;
-                return req.http.respondStreaming(try req.arena.alloc(u8, size), .{
+                return req.http.respondStreaming(try req.bodyBuffer(), .{
                     .respond_options = .{
                         .status = Pipeline.web.status(res.status),
                         .extra_headers = try response.headers(req.arena, res),
