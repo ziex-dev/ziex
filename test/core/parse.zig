@@ -49,6 +49,21 @@ test "a syntax error in embedded Zig is positioned in the file" {
     try testing.expectEqual(std.mem.find(u8, source, "+}").? + 1, tree.errors[0].span.start);
 }
 
+test "malformed tag and builtin names are one error each" {
+    for ([_][3][:0]const u8{
+        .{ "const a = (<Foo. />);", "invalid tag name 'Foo.'", "Foo." },
+        .{ "const a = (<a..b></a..b>);", "invalid tag name 'a..b'", "a..b" },
+        .{ "const a = (<p @ />);", "expected an attribute name after '@'", "@" },
+        .{ "const a = (<p @1a={b} />);", "expected an attribute name after '@'", "@1a" },
+    }) |case| {
+        var tree = try lang.Parse.parse(testing.allocator, case[0], .zx);
+        defer tree.deinit(testing.allocator);
+        try testing.expectEqual(1, tree.errors.len);
+        try testing.expectEqualStrings(case[1], tree.errors[0].message);
+        try testing.expectEqualStrings(case[2], tree.text(tree.errors[0].span));
+    }
+}
+
 test "markup may directly follow a keyword" {
     const source =
         \\fn A(x: bool) zx.Component {

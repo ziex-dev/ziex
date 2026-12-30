@@ -297,6 +297,13 @@ const Parser = struct {
             return result;
         }
 
+        var parts = std.mem.splitScalar(u8, p.textOf(name), '.');
+        while (parts.next()) |part| {
+            if (name.len() == 0 or isIdentifierStart(part)) continue;
+            try p.fail(name, "invalid tag name '{s}'", .{p.textOf(name)});
+            break;
+        }
+
         result.attributes = try p.attributes();
         if (p.startsWith("/>")) {
             p.pos += 2;
@@ -395,7 +402,8 @@ const Parser = struct {
                     if (p.peek() == '{') {
                         if (try p.bracedAttribute(start)) |a| try list.append(p.arena, a);
                     } else {
-                        _ = p.scan(isIdentifierChar);
+                        const name = p.scan(isIdentifierChar);
+                        if (!isIdentifierStart(p.textOf(name))) try p.fail(p.since(start), "expected an attribute name after '@'", .{});
                         try list.append(p.arena, try p.namedAttribute(start, .builtin));
                     }
                 },
@@ -506,8 +514,7 @@ const Parser = struct {
     }
 
     fn tagName(p: *Parser) Span {
-        const c = p.peek();
-        if (!std.ascii.isAlphabetic(c) and c != '_') return .{ .start = p.pos, .end = p.pos };
+        if (!isIdentifierStart(p.source[p.pos..p.end])) return .{ .start = p.pos, .end = p.pos };
         return p.scan(isTagNameChar);
     }
 
@@ -557,6 +564,10 @@ const Parser = struct {
         try p.errors.append(p.arena, .{ .span = span, .message = try p.arena.print(fmt, args) });
     }
 };
+
+fn isIdentifierStart(name: []const u8) bool {
+    return name.len > 0 and (std.ascii.isAlphabetic(name[0]) or name[0] == '_');
+}
 
 fn isIdentifierChar(c: u8) bool {
     return std.ascii.isAlphanumeric(c) or c == '_';

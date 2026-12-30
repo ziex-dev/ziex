@@ -94,7 +94,7 @@ pub const Harness = struct {
         };
         const create = backend.create orelse return harness;
 
-        const listen_port = next_harness_port.fetchAdd(1, .monotonic);
+        const listen_port = nextFreePort(io);
         const config: zx.App.Config = .{
             .server = .{
                 .port = listen_port,
@@ -301,6 +301,15 @@ fn splitPath(path: []const u8) struct { []const u8, []const u8 } {
         return .{ path[0..q], path[q..] };
     }
     return .{ path, "" };
+}
+
+// Skips ports another process listens on, which would answer in our server's place.
+fn nextFreePort(io: std.Io) u16 {
+    while (true) {
+        const port = next_harness_port.fetchAdd(1, .monotonic);
+        const stream = connectPort(io, port) catch return port;
+        stream.close(io);
+    }
 }
 
 pub fn connectPort(io: std.Io, port: u16) !std.Io.net.Stream {

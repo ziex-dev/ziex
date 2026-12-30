@@ -10,7 +10,10 @@
         .npm = .{ .path = "../pkg/plugin-npm" },
         .workerd = .{ .path = "../pkg/plugin-workerd" },
         .ui = .{ .path = "../pkg/ui" },
-        .kit = .{ .path = "../../kit" },
+        .kit = .{
+            .url = "git+https://github.com/ziex-dev/kit.git#a324cb1774a2f3f56494fef2750956137c2ed141",
+            .hash = "kit-0.1.0-qdhAz_dLIQCdi70yo6ewYppXQBUHmJp5szUN-WHZj4fi",
+        },
         .tree_sitter_zx = .{ .path = "../pkg/tree-sitter-zx" },
         .ziex_js = .{ .path = "../pkg/ziex" },
 
