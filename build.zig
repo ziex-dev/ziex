@@ -147,15 +147,6 @@ pub fn build(b: *std.Build) !void {
             },
         });
 
-        // pkg/ui's SQL studio, without the package: it depends on this one.
-        testing_mod.addImport("studio_db", b.createModule(.{
-            .root_source_file = b.path("pkg/ui/component/studio/Db.zig"),
-            .imports = &.{
-                .{ .name = "zx", .module = mode_test },
-                .{ .name = "sql_token", .module = b.createModule(.{ .root_source_file = b.path("pkg/ui/component/studio/token.zig") }) },
-            },
-        }));
-
         const cli_path = b.addOptions();
         cli_path.addOptionPath("zx", exe.getEmittedBin());
         testing_mod.addOptions("cli_path", cli_path);
@@ -318,22 +309,6 @@ pub fn build(b: *std.Build) !void {
         addTestRun(b, tests_run, "db-sqlite", b.dependency("db_sqlite", .{ .target = target, .optimize = optimize }).module("sqlite"));
         addTestRun(b, tests_run, "db-postgres", b.dependency("db_postgres", .{ .target = target, .optimize = optimize }).module("postgres"));
         addTestRun(b, tests_run, "db-mysql", b.dependency("db_mysql", .{ .target = target, .optimize = optimize }).module("mysql"));
-
-        // What needs nothing downloaded; `zig build test` in pkg/ui also covers the editor's grammars.
-        const editor_core = b.createModule(.{ .root_source_file = b.path("pkg/ui/editor/core/root.zig"), .target = target, .optimize = optimize });
-        addTestRun(b, tests_run, "editor", editor_core);
-        addTestRun(b, tests_run, "editor-view", b.createModule(.{
-            .root_source_file = b.path("pkg/ui/editor/view/pure.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{.{ .name = "core", .module = editor_core }},
-        }));
-        if (enable_lsp) addTestRun(b, tests_run, "lsp-client", b.createModule(.{
-            .root_source_file = b.path("pkg/ui/lsp-client/root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{.{ .name = "lsp", .module = b.dependency("lsp_kit", .{ .target = target, .optimize = optimize }).module("lsp") }},
-        }));
 
         // Zig's own runner, so `zig build test --fuzz` can fuzz these coverage-guided.
         const fuzz_zx = b.createModule(.{ .root_source_file = b.path("src/root.zig") });

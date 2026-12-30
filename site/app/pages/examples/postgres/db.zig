@@ -1,7 +1,7 @@
 //! Postgres backend for the shared studio UI. URL from `zx.secrets` (`POSTGRES_URL`).
 const std = @import("std");
 const zx = @import("zx");
-const DbStudio = @import("ui").studio.Db;
+const DbStudio = @import("kit").studio.Db;
 const backend = @import("../DbStudio/backend.zig");
 
 pub const title = "Postgres Studio";

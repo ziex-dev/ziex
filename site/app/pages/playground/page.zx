@@ -1,10 +1,10 @@
 // The playground UI. Builds and the language server run in workers (`worker.zig`,
-// `tools/worker.zig`), as does highlighting (`syntax/worker.zig`); the editor is `pkg/ui/editor`.
+// `tools/worker.zig`), as does highlighting (`syntax/worker.zig`); the editor is the kit's.
 
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <div @allocator={page.arena} class="pg-ide" id="playground-ide">
-            <link rel="stylesheet" href={asset.url("/assets/ui/editor.css")} />
+            <link rel="stylesheet" href={zx.style.href("kit")} />
             <link rel="stylesheet" href={asset.url("/assets/playground.css")} />
             <link rel="stylesheet" href={asset.url("/assets/studio.css")} />
             {zx.Worker.preload(Store)}

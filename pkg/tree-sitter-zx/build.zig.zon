@@ -15,6 +15,7 @@
         "bindings/zig",
         "src",
         "queries",
+        "kit.scm",
         "LICENSE",
         "README.md",
     },

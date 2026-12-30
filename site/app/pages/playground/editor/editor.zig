@@ -2,7 +2,7 @@
 // highlighting and the language server in workers.
 const std = @import("std");
 const zx = @import("zx");
-const editor = @import("editor");
+const editor = @import("kit").code_editor;
 const pretty = @import("pretty.zig");
 const sourcemap = @import("sourcemap.zig");
 const js = zx.client.js;
@@ -14,7 +14,6 @@ const Server = editor.Server;
 const Language = editor.Language;
 const gpa = zx.allocator;
 
-const syntax = zx.worker(@import("../syntax/worker.zig"));
 const tools = zx.worker(@import("../tools/worker.zig"));
 
 pub const Place = editor.features.Place;
@@ -53,14 +52,6 @@ const State = struct {
     // Work that may suspend, away from the events and answers that asked for it.
     tasks: std.ArrayList(Task) = .empty,
     tasks_timer: dom.Timer(State, runTasks) = .{},
-
-    // For the language server, one at a time so its answers keep their order.
-    messages: std.ArrayList([]const u8) = .empty,
-    messages_timer: dom.Timer(State, sendMessages) = .{},
-    sending: bool = false,
-    restart_timer: dom.Timer(State, restart) = .{},
-    crashes: u32 = 0,
-    crashed_at: f64 = 0,
 };
 
 const Pane = struct {
@@ -91,7 +82,7 @@ var state: ?*State = null;
 // Works without the rest.
 var response: ?Pane = null;
 
-const highlighter: View.Highlighter = .{ .highlight = highlight, .close = closeHighlight };
+const highlighter = editor.highlighter.through(zx.worker(@import("../syntax/worker.zig")));
 
 const scheme = "file:///";
 
@@ -109,7 +100,7 @@ pub fn mount(host: js.Value, hooks: Hooks) !void {
         .format = askFormat,
     });
     errdefer view.destroy();
-    s.* = .{ .hooks = hooks, .view = view, .server = try .create(.{ .ctx = s, .send = send, .root_uri = scheme, .load = load, .keep = keep }) };
+    s.* = .{ .hooks = hooks, .view = view, .server = try .create(.{ .ctx = s, .call = call, .root_uri = scheme, .load = load, .keep = keep }) };
     state = s;
     // Page-wide, so it never opens the browser's save dialog.
     s.listeners.on(dom.window(), "keydown", s, onKey, .{ .capture = true });
@@ -276,16 +267,6 @@ pub fn showResponse(host: js.Value, text: []const u8, content_type: []const u8) 
     response = .mount(host, b, .{ .label = "Response body", .highlighter = highlighter, .guides = false, .active_line = false, .wrap = true });
 }
 
-// --- Highlighting --- //
-
-fn highlight(_: ?*anyopaque, arena: std.mem.Allocator, request: core.highlight.Request) anyerror!core.highlight.Response {
-    return syntax.highlight(arena, request);
-}
-
-fn closeHighlight(_: ?*anyopaque, id: u32) void {
-    syntax.close(id) catch {};
-}
-
 // --- What the page does --- //
 
 fn later(s: *State, task: Task) void {
@@ -364,45 +345,8 @@ fn fromOne(digits: []const u8) u32 {
 
 // --- The language server --- //
 
-fn send(ctx: ?*anyopaque, _: *Server, message: []const u8) anyerror!void {
-    const s = of(ctx);
-    const copy = try gpa.dupe(u8, message);
-    errdefer gpa.free(copy);
-    try s.messages.append(gpa, copy);
-    if (!s.sending) s.messages_timer.start(s, 0);
-}
-
-fn sendMessages(s: *State) void {
-    if (s.sending) return;
-    s.sending = true;
-    defer s.sending = false;
-    while (s.messages.items.len > 0) {
-        const m = s.messages.orderedRemove(0);
-        defer gpa.free(m);
-        const replies = tools.lsp(gpa, m) catch |err| return crash(s, err);
-        defer gpa.free(replies);
-        for (replies) |r| {
-            s.server.receive(r);
-            gpa.free(r);
-        }
-    }
-}
-
-// Tried again, unless it keeps happening.
-fn crash(s: *State, err: anyerror) void {
-    std.log.warn("language server: {t}", .{err});
-    const now = dom.now();
-    if (now - s.crashed_at > 60_000) s.crashes = 0;
-    s.crashed_at = now;
-    s.crashes += 1;
-    for (s.messages.items) |m| gpa.free(m);
-    s.messages.clearRetainingCapacity();
-    s.server.client.disconnected();
-    if (s.crashes <= 5) s.restart_timer.start(s, 1000);
-}
-
-fn restart(s: *State) void {
-    s.server.restart() catch |err| std.log.warn("language server: {t}", .{err});
+fn call(arena: std.mem.Allocator, message: []const u8) anyerror![]const []const u8 {
+    return tools.lsp(arena, message);
 }
 
 fn load(ctx: ?*anyopaque, _: *Server, uri: []const u8) ?*Buffer {

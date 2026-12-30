@@ -28,7 +28,7 @@ const Local = struct {
 
     fn send(_: studio.Remote.Side, id: u32, json: []const u8) void {
         calls.push(id, json) catch return client.receive(id, null);
-        studio.queue.push(&pump);
+        studio.dom.queue.push(&pump);
     }
 
     // Waiting for the worker suspends the page's Zig code, so this runs from the queue.
@@ -47,7 +47,7 @@ const Local = struct {
 };
 
 const repl = zx.worker(@import("worker.zig"));
-const studio = @import("ui").studio;
+const studio = @import("kit").studio;
 const backend = @import("../../DbStudio/backend.zig");
 const zx = @import("zx");
 const std = @import("std");

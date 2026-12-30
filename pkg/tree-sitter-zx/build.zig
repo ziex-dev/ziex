@@ -1,5 +1,19 @@
 const std = @import("std");
 
+// For `kit.init`. The grammar also covers Zig, so one file colors both.
+pub fn language(b: *std.Build, comptime Language: type) Language {
+    const package = b.dependencyFromBuildZig(@This(), .{});
+    return .{
+        .name = "zx",
+        .aliases = &.{ "mdzx", "zig", "zon" },
+        .grammar = .{
+            .src = package.path("src"),
+            .highlights = b.allocator.dupe(std.Build.LazyPath, &.{ package.path("queries/highlights.scm"), package.path("kit.scm") }) catch @panic("OOM"),
+            .injections = b.allocator.dupe(std.Build.LazyPath, &.{package.path("queries/injections.scm")}) catch @panic("OOM"),
+        },
+    };
+}
+
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});

@@ -3,11 +3,12 @@
 // ZLS completion, hover, diagnostics) and formatting.
 const std = @import("std");
 const zx = @import("zx");
-const wasi = @import("../wasi.zig");
+const kit = @import("kit");
 const assets = @import("../assets.zig");
 const Modules = @import("../build/modules.zig").Modules;
 const Module = @import("../build/modules.zig").Module;
 
+const wasi = kit.wasi;
 const Node = wasi.Node;
 const gpa = zx.allocator;
 
@@ -63,27 +64,24 @@ pub fn transpile(a: std.mem.Allocator, name: []const u8, content: []const u8) !F
 /// Sends one JSON-RPC message to the zx language server (with ZLS, inside
 /// `zx.wasm`) and returns what it answers: responses, diagnostics, logs.
 pub fn lsp(a: std.mem.Allocator, message: []const u8) ![]const []const u8 {
-    const s = try languageServer();
-    s.enter();
-    defer s.leave();
-    defer {
-        // stdio is unused by the server; don't let stray output pile up.
-        s.process.out[0].clearRetainingCapacity();
-        s.process.out[1].clearRetainingCapacity();
+    const server = try languageServer();
+    errdefer {
+        server.deinit();
+        lsp_ready = false;
     }
     var out: std.ArrayList([]const u8) = .empty;
     if (uriOf(message)) |uri| {
         const in_build = std.mem.endsWith(u8, uri, "/build.zig");
-        if (configured and (in_build != for_build or modules_changed)) {
-            for_build = in_build;
-            try lspSend(a, s, try a.print(
+        const is_stale = configured and (in_build != for_build or modules_changed);
+        for_build = in_build;
+        if (is_stale) {
+            try out.appendSlice(a, try server.send(a, try a.print(
                 \\{{"jsonrpc":"2.0","method":"workspace/didChangeConfiguration","params":{{"settings":{{"zls":{s}}}}}}}
-            , .{try zlsConfig(a)}), &out);
+            , .{try zlsConfig(a)})));
             modules_changed = false;
         }
-        for_build = in_build;
     }
-    try lspSend(a, s, message, &out);
+    try out.appendSlice(a, try server.send(a, message));
     return out.items;
 }
 
@@ -151,76 +149,37 @@ fn zlsConfig(a: std.mem.Allocator) ![]const u8 {
     }, .{});
 }
 
-/// Delivers `message`; the server's own `workspace/configuration` requests are
-/// answered here, everything else goes to `out`.
-fn lspSend(a: std.mem.Allocator, s: *wasi.Session, message: []const u8, out: *std.ArrayList([]const u8)) !void {
-    const ptr = try s.exports.call(u32, "allocMessage", .{message.len});
-    s.write(ptr, message);
-    s.exports.call(void, "call", .{}) catch {
-        // A trap leaves the server in an unknown state; start a fresh one next time.
-        lsp_ready = false;
-        return error.LanguageServerCrashed;
-    };
-    const count = try s.exports.call(u32, "outputMessageCount", .{});
-    const replies = try a.alloc([]const u8, count);
-    for (replies, 0..) |*m, i| {
-        const at = try s.exports.call(u32, "outputMessagePtr", .{i});
-        const len = try s.exports.call(u32, "outputMessageLen", .{i});
-        m.* = try wasi.readGuest(a, at, len);
-    }
-    for (replies) |reply| {
-        if (try configurationReply(a, reply)) |answer| {
-            try lspSend(a, s, answer, out);
-        } else try out.append(a, reply);
-    }
-}
-
-fn configurationReply(a: std.mem.Allocator, reply: []const u8) !?[]const u8 {
-    if (std.mem.find(u8, reply, "\"workspace/configuration\"") == null) return null;
-    const Request = struct {
-        id: std.json.Value,
-        method: []const u8,
-        params: struct { items: []const std.json.Value = &.{} } = .{},
-    };
-    const req = std.json.parseFromSliceLeaky(Request, a, reply, .{ .ignore_unknown_fields = true }) catch return null;
-    if (!std.mem.eql(u8, req.method, "workspace/configuration")) return null;
-    var w: std.Io.Writer.Allocating = .init(a);
-    try w.writer.writeAll("{\"jsonrpc\":\"2.0\",\"id\":");
-    try std.json.Stringify.value(req.id, .{}, &w.writer);
-    try w.writer.writeAll(",\"result\":[");
-    const config = try zlsConfig(a);
+fn settings(a: std.mem.Allocator) anyerror![]const u8 {
     configured = true;
     modules_changed = false;
-    for (req.params.items, 0..) |_, i| {
-        if (i > 0) try w.writer.writeByte(',');
-        try w.writer.writeAll(config);
-    }
-    try w.writer.writeAll("]}");
-    return w.written();
+    return zlsConfig(a);
 }
 
-var lsp_session: wasi.Session = undefined;
+var lsp_program: kit.lsp.Program = undefined;
 var lsp_ready = false;
 var lsp_root: *Node = undefined;
 
-fn languageServer() !*wasi.Session {
-    if (lsp_ready) return &lsp_session;
+fn languageServer() !*kit.lsp.Program {
+    if (lsp_ready) return &lsp_program;
     try assets.loadTools();
     // `@import("zx")` resolves through ZIEX_MODULE_PATH; the std lib comes from /lib.
     lsp_root = try Node.newDir(gpa);
     try mountModules();
     configured = false;
-    try lsp_session.start(&.{"zx.wasm"}, &.{"ZIEX_MODULE_PATH=/zx/src/root.zig"}, &.{
-        .{ .name = ".", .dir = lsp_root },
-        .{ .name = "/zx", .dir = assets.zx_dir },
-        .{ .name = "/lib", .dir = assets.lib_dir },
-        .{ .name = "/cache", .dir = try Node.newDir(gpa) },
-    }, assets.zx_module);
-    lsp_session.enter();
-    defer lsp_session.leave();
-    try lsp_session.exports.call(void, "createServer", .{});
+    try lsp_program.start(.{
+        .module = assets.zx_module,
+        .args = &.{"zx.wasm"},
+        .env = &.{"ZIEX_MODULE_PATH=/zx/src/root.zig"},
+        .preopens = &.{
+            .{ .name = ".", .dir = lsp_root },
+            .{ .name = "/zx", .dir = assets.zx_dir },
+            .{ .name = "/lib", .dir = assets.lib_dir },
+            .{ .name = "/cache", .dir = try Node.newDir(gpa) },
+        },
+        .settings = settings,
+    });
     lsp_ready = true;
-    return &lsp_session;
+    return &lsp_program;
 }
 
 pub const Source = struct { name: []const u8, content: []const u8 };

@@ -4,7 +4,7 @@
 const std = @import("std");
 const zx = @import("zx");
 const js = zx.client.js;
-const wasi = @import("../wasi.zig");
+const wasi = @import("kit").wasi;
 const assets = @import("../assets.zig");
 
 const Node = wasi.Node;

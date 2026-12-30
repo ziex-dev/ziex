@@ -2,7 +2,7 @@
 // arguments Maker compiles build.zig and the app with.
 const std = @import("std");
 const zx = @import("zx");
-const wasi = @import("../wasi.zig");
+const wasi = @import("kit").wasi;
 const sourcemap = @import("../editor/sourcemap.zig");
 
 const Node = wasi.Node;

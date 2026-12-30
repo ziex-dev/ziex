@@ -1,7 +1,7 @@
 // Requests to the app's services, and the last answer; polled while the page is open.
 const std = @import("std");
 const zx = @import("zx");
-const ui = @import("ui");
+const kit = @import("kit");
 const api = @import("../api.zig");
 const data = @import("../data.zig");
 const connection = @import("../connection.zig");
@@ -74,7 +74,7 @@ pub fn invalidate() void {
 }
 
 fn onTick(_: []const js.Value) void {
-    if (!ui.studio.dom.hidden()) poll();
+    if (!kit.studio.dom.hidden()) poll();
 }
 
 fn poll() void {
@@ -208,7 +208,7 @@ fn failed(reason: []const u8) void {
 
 // `3s ago`, against the browser's clock; both are on this machine.
 pub fn ago(allocator: std.mem.Allocator, at: i64) []const u8 {
-    const s = @divTrunc(@max(0, ui.studio.dom.nowMs() - at), 1000);
+    const s = @divTrunc(@max(0, kit.studio.dom.nowMs() - at), 1000);
     if (s < 5) return "now";
     if (s < 60) return allocator.print("{d}s ago", .{s}) catch "";
     if (s < 3600) return allocator.print("{d}m ago", .{@divTrunc(s, 60)}) catch "";

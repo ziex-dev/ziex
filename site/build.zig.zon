@@ -10,6 +10,8 @@
         .npm = .{ .path = "../pkg/plugin-npm" },
         .workerd = .{ .path = "../pkg/plugin-workerd" },
         .ui = .{ .path = "../pkg/ui" },
+        .kit = .{ .path = "../../kit" },
+        .tree_sitter_zx = .{ .path = "../pkg/tree-sitter-zx" },
         .ziex_js = .{ .path = "../pkg/ziex" },
 
         .branding = .{

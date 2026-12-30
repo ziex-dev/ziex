@@ -990,8 +990,45 @@ body {
     display: contents;
 }
 
-/* Opaque, as long lines scroll under it. */
-.pg-ide .zxe { --zxe-gutter-background: var(--zx-code-bg); }
+.pg-ide .zxe {
+    --zxe-font: ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, 'Ubuntu Mono', monospace;
+    --zxe-text: #eeffff;
+    --zxe-faint: rgba(255, 255, 255, 0.28);
+    --zxe-current: rgba(255, 255, 255, 0.6);
+    --zxe-number: rgba(255, 255, 255, 0.18);
+    --zxe-number-current: rgba(255, 255, 255, 0.45);
+    /* Opaque, as long lines scroll under it. */
+    --zxe-gutter-background: var(--zx-code-bg);
+    --zxe-gutter-border: rgba(255, 255, 255, 0.06);
+    --zxe-accent: #4ade80;
+    --zxe-selection: rgba(74, 222, 128, 0.2);
+    --zxe-selection-blurred: rgba(255, 255, 255, 0.1);
+    --zxe-active: rgba(255, 255, 255, 0.035);
+    --zxe-guide: rgba(255, 255, 255, 0.07);
+    --zxe-match: rgba(247, 164, 29, 0.28);
+    --zxe-same: rgba(255, 255, 255, 0.09);
+    --zxe-panel: #1b1f27;
+    --zxe-border: rgba(255, 255, 255, 0.14);
+    --zxe-hover: rgba(255, 255, 255, 0.08);
+    --zxe-error: #f85149;
+    --zxe-warning: #e3b341;
+    --zxe-info: #58a6ff;
+    --kit-syntax-comment: #7a9aa8;
+    --kit-syntax-keyword: #c792ea;
+    --kit-syntax-punctuation: #89ddff;
+    --kit-syntax-escape: #89ddff;
+    --kit-syntax-string: #c3e88d;
+    --kit-syntax-string-prefix: #5c6370;
+    --kit-syntax-number: #f78c6c;
+    --kit-syntax-constant: #f78c6c;
+    --kit-syntax-attribute: #f78c6c;
+    --kit-syntax-parameter: #f78c6c;
+    --kit-syntax-function: #82aaff;
+    --kit-syntax-type: #ffcb6b;
+    --kit-syntax-tag: #f07178;
+    --kit-syntax-property: #eeffff;
+    --kit-syntax-error: #ff5370;
+}
 
 /* docs.css styles every <pre>. */
 :where(.pg-ide) pre {

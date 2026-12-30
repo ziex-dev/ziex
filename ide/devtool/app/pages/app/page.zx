@@ -3,7 +3,7 @@ const data = @import("../data.zig");
 const stats = @import("stats.zig");
 const connection = @import("../connection.zig");
 const api = @import("../api.zig");
-const ui = @import("ui");
+const kit = @import("kit");
 const ConnectionFallback = @import("../connection_fallback.zx");
 
 pub fn Page(page: zx.Page) zx.Component {
@@ -17,7 +17,7 @@ pub fn Page(page: zx.Page) zx.Component {
 pub fn handleCopyMcp(ctx: zx.client.Event) void {
     const text = ctx.value() orelse return;
     defer zx.allocator.free(text);
-    _ = ui.studio.dom.copy(text);
+    _ = kit.studio.dom.copy(text);
 }
 
 pub fn AppStats(allocator: zx.Allocator) ?zx.Component {

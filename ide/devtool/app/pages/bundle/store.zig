@@ -1,7 +1,7 @@
 // What `zx dev` measured of the client wasm; polled, as it measures after telling the page to reload.
 const std = @import("std");
 const zx = @import("zx");
-const ui = @import("ui");
+const kit = @import("kit");
 const api = @import("../api.zig");
 const data = @import("../data.zig");
 const connection = @import("../connection.zig");
@@ -41,7 +41,7 @@ pub fn invalidate() void {
 }
 
 fn onTick(_: []const js.Value) void {
-    if (!ui.studio.dom.hidden()) poll();
+    if (!kit.studio.dom.hidden()) poll();
 }
 
 fn poll() void {
