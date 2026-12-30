@@ -13,7 +13,7 @@ const Side = kit.studio.Remote.Side;
 pub const explorer = kit.studio.Explorer(struct {
     pub const send = sendRequest;
     pub const unavailable = whyUnavailable;
-    pub const highlighter = kit.code_editor.highlighter.through(zx.worker(@import("worker.zig")));
+    pub const highlighter = kit.code_editor.highlighter.through(zx.client.Worker.of(@import("worker.zig")));
 });
 
 pub fn invalidate() void {

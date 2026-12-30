@@ -7,10 +7,10 @@ pub fn Page(page: zx.Page) zx.Component {
             <link rel="stylesheet" href={zx.style.href("kit")} />
             <link rel="stylesheet" href={asset.url("/assets/playground.css")} />
             <link rel="stylesheet" href={asset.url("/assets/studio.css")} />
-            {zx.Worker.preload(Store)}
-            {zx.Worker.preload(Syntax)}
-            {zx.Worker.preload(Tools)}
-            {zx.Worker.preload(Engine)}
+            {zx.client.Worker.preload(Store)}
+            {zx.client.Worker.preload(Syntax)}
+            {zx.client.Worker.preload(Tools)}
+            {zx.client.Worker.preload(Engine)}
             <Ide @client />
             <script type="module" src={"/assets/playground/preview.js?v=" ++ assets.zx_version}></script>
         </div>
@@ -711,9 +711,9 @@ const Engine = @import("worker.zig");
 const Tools = @import("tools/worker.zig");
 const Store = @import("store/worker.zig");
 const Syntax = @import("syntax/worker.zig");
-const engine = zx.worker(Engine);
-const tools = zx.worker(Tools);
-const store = zx.worker(Store);
+const engine = zx.client.Worker.of(Engine);
+const tools = zx.client.Worker.of(Tools);
+const store = zx.client.Worker.of(Store);
 const tpl = @import("templates.zig");
 const File = tpl.File;
 const Template = tpl.Template;
@@ -878,7 +878,7 @@ fn start(_: []const js.Value) void {
     var warming: ?std.Io.Future(void) = io.concurrent(warm, .{}) catch null;
     var templates = io.async(fetchTemplates, .{});
 
-    const saved: ?Store.Saved = store.load(gpa) catch |err| blk: {
+    const saved: ?Store.Saved = store.load(gpa, io) catch |err| blk: {
         model.settings.persist = false;
         setMessage(gpa.print("Saving unavailable ({t})", .{err}) catch "");
         break :blk null;
@@ -1038,7 +1038,7 @@ fn restore(id: []const u8, project: Store.Project) bool {
 fn openProject(id: []const u8) void {
     flushNow();
     if (persisting()) {
-        if (store.loadProject(gpa, id) catch null) |p| {
+        if (store.loadProject(gpa, zx.io.default(), id) catch null) |p| {
             const rerun = restore(id, p);
             saveSessionSoon();
             showActive();
@@ -1113,7 +1113,11 @@ fn saveFilesNow() void {
     const was_dirty = anyDirty();
     for (model.files.items) |*f| f.dirty = false;
     if (was_dirty) refresh();
-    store.saveFiles(gpa, model.template, files) catch |err| {
+    // Canceling the timer mustn't cut the save short.
+    const io = zx.io.default();
+    const protection = io.swapCancelProtection(.blocked);
+    defer _ = io.swapCancelProtection(protection);
+    store.saveFiles(gpa, io, model.template, files) catch |err| {
         for (model.files.items) |*f| f.dirty = !f.readonly;
         saveFailed(err);
     };
@@ -1142,7 +1146,10 @@ fn saveSessionNow() void {
     // The run's log is already `model.log`.
     var preview = model.preview;
     preview.log = "";
-    store.saveSession(gpa, model.template, .{
+    const io = zx.io.default();
+    const protection = io.swapCancelProtection(.blocked);
+    defer _ = io.swapCancelProtection(protection);
+    store.saveSession(gpa, io, model.template, .{
         .active = if (model.active < files.len) files[model.active].name else "",
         .http = model.http,
         .method = model.method,
@@ -1160,7 +1167,7 @@ fn saveSessionNow() void {
 
 fn saveSettings() void {
     if (zx.platform.role != .client) return;
-    store.saveSettings(gpa, model.settings) catch |err| saveFailed(err);
+    store.saveSettings(gpa, zx.io.default(), model.settings) catch |err| saveFailed(err);
 }
 
 fn saveFailed(err: anyerror) void {
@@ -1220,7 +1227,7 @@ fn onPersist(ev: *zx.client.Event) void {
     for (model.files.items) |*f| f.dirty = false;
     model.has_shared = std.mem.eql(u8, model.template, shared_id);
     model.projects.clearRetainingCapacity();
-    store.clear(gpa) catch {};
+    store.clear(gpa, io) catch {};
     refresh();
 }
 
@@ -2237,8 +2244,8 @@ fn onResetTemplate(_: *zx.client.Event) void {
     saveStructure();
 }
 
-fn onClearCache(_: *zx.client.Event) void {
-    engine.clearCache(gpa) catch {};
+fn onClearCache(ev: *zx.client.Event) void {
+    engine.clearCache(gpa, ev.io) catch {};
     setMessage("Compiler cache cleared");
     refresh();
 }
@@ -2374,7 +2381,7 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
         return true;
     };
     const project = projectId();
-    if (engine.loadSaved(gpa, files, project) catch null) |client| {
+    if (engine.loadSaved(gpa, zx.io.default(), files, project) catch null) |client| {
         defer gpa.free(client);
         if (install(client, key)) |_| {
             w.writeAll("\x1b[2mbuild\x1b[0m \x1b[32mreused\x1b[0m\n") catch {};
@@ -2386,7 +2393,7 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
     const t0 = nowMs();
     // Also after a failure, which can be from code still being typed.
     defer loadModules();
-    const built = engine.build(gpa, files, project) catch |err| {
+    const built = engine.build(gpa, zx.io.default(), files, project) catch |err| {
         ziggyReact(.failure, "");
         return workerError(w, err);
     };
@@ -2430,9 +2437,9 @@ fn onLoadModules(_: []const js.Value) void {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const project = arena.dupe(u8, projectId()) catch return;
-    const found = engine.importable(arena, project) catch return;
+    const found = engine.importable(arena, zx.io.default(), project) catch return;
     // Another project may have been opened meanwhile, with a call of its own.
-    if (std.mem.eql(u8, project, projectId())) tools.setModules(arena, found) catch {};
+    if (std.mem.eql(u8, project, projectId())) tools.setModules(found) catch {};
 }
 
 /// The OPFS id builds and app data are kept under; empty when nothing persists.

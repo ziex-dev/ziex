@@ -14,7 +14,7 @@ const Server = editor.Server;
 const Language = editor.Language;
 const gpa = zx.allocator;
 
-const tools = zx.worker(@import("../tools/worker.zig"));
+const tools = zx.client.Worker.of(@import("../tools/worker.zig"));
 
 pub const Place = editor.features.Place;
 
@@ -82,7 +82,7 @@ var state: ?*State = null;
 // Works without the rest.
 var response: ?Pane = null;
 
-const highlighter = editor.highlighter.through(zx.worker(@import("../syntax/worker.zig")));
+const highlighter = editor.highlighter.through(zx.client.Worker.of(@import("../syntax/worker.zig")));
 
 const scheme = "file:///";
 

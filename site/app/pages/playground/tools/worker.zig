@@ -15,7 +15,14 @@ const gpa = zx.allocator;
 pub const Formatted = struct { ok: bool, text: []const u8 };
 
 /// Formats a `.zx` file with `zx fmt`, or `.zig`/`.zon` with the Zig formatter.
-pub fn format(a: std.mem.Allocator, name: []const u8, content: []const u8) !Formatted {
+pub fn format(a: std.mem.Allocator, name: []const u8, content: []const u8) error{FormatFailed}!Formatted {
+    return formatFile(a, name, content) catch |err| {
+        std.log.err("format: {t}", .{err});
+        return error.FormatFailed;
+    };
+}
+
+fn formatFile(a: std.mem.Allocator, name: []const u8, content: []const u8) !Formatted {
     if (std.mem.endsWith(u8, name, ".zig") or std.mem.endsWith(u8, name, ".zon")) {
         const src = try a.dupeSentinel(u8, content, 0);
         const tree = try std.zig.Ast.parse(a, src, .{ .mode = if (std.mem.endsWith(u8, name, ".zon")) .zon else .zig });
@@ -48,7 +55,14 @@ pub fn format(a: std.mem.Allocator, name: []const u8, content: []const u8) !Form
 }
 
 /// The Zig `zx transpile` makes of one `.zx` file, its source map in trailing comments.
-pub fn transpile(a: std.mem.Allocator, name: []const u8, content: []const u8) !Formatted {
+pub fn transpile(a: std.mem.Allocator, name: []const u8, content: []const u8) error{TranspileFailed}!Formatted {
+    return transpileFile(a, name, content) catch |err| {
+        std.log.err("transpile: {t}", .{err});
+        return error.TranspileFailed;
+    };
+}
+
+fn transpileFile(a: std.mem.Allocator, name: []const u8, content: []const u8) !Formatted {
     try assets.loadTools();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -63,7 +77,14 @@ pub fn transpile(a: std.mem.Allocator, name: []const u8, content: []const u8) !F
 
 /// Sends one JSON-RPC message to the zx language server (with ZLS, inside
 /// `zx.wasm`) and returns what it answers: responses, diagnostics, logs.
-pub fn lsp(a: std.mem.Allocator, message: []const u8) ![]const []const u8 {
+pub fn lsp(a: std.mem.Allocator, message: []const u8) error{ServerFailed}![]const []const u8 {
+    return answer(a, message) catch |err| {
+        std.log.err("language server: {t}", .{err});
+        return error.ServerFailed;
+    };
+}
+
+fn answer(a: std.mem.Allocator, message: []const u8) ![]const []const u8 {
     const server = try languageServer();
     errdefer {
         server.deinit();
@@ -96,7 +117,14 @@ var for_build = false;
 var configured = false;
 
 /// The modules of the open project, for the language server.
-pub fn setModules(_: std.mem.Allocator, given: Modules) !void {
+pub fn setModules(given: Modules) error{ModulesFailed}!void {
+    return replaceModules(given) catch |err| {
+        std.log.err("modules: {t}", .{err});
+        return error.ModulesFailed;
+    };
+}
+
+fn replaceModules(given: Modules) !void {
     _ = modules_arena.reset(.free_all);
     modules = .{};
     module_files = null;
@@ -186,7 +214,14 @@ pub const Source = struct { name: []const u8, content: []const u8 };
 
 /// A zx or Zig std source the language server links to (`zx/src/...`, `lib/std/...`,
 /// `std/...`) or of a module, for viewing. Paths are as the server sees them, without the leading `/`.
-pub fn readFile(a: std.mem.Allocator, path: []const u8) !Source {
+pub fn readFile(a: std.mem.Allocator, path: []const u8) error{ReadFailed}!Source {
+    return findSource(a, path) catch |err| {
+        std.log.err("read source: {t}", .{err});
+        return error.ReadFailed;
+    };
+}
+
+fn findSource(a: std.mem.Allocator, path: []const u8) !Source {
     try assets.loadTools();
     const content = if (std.mem.startsWith(u8, path, "zx/"))
         assets.zx_dir.readPath(path["zx/".len..])

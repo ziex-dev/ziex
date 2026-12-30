@@ -2,7 +2,7 @@ const std = @import("std");
 const constant = @import("../shared/constant.zig");
 const transpile = @import("../transpile.zig");
 const Manifest = @import("../../build/Manifest.zig");
-const WorkerName = @import("../../runtime/core/Worker/name.zig");
+const WorkerName = @import("../../runtime/client/Worker/name.zig");
 
 const Files = transpile.Files;
 const Route = Manifest.RouteEntry;

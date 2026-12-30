@@ -114,7 +114,7 @@ pub const AppOptions = struct {
     };
 
     pub const FeatureOptions = struct {
-        /// Embedded SQLite database, exposed at runtime as `zx.db`. Any `zx.worker` can use
+        /// Embedded SQLite database, exposed at runtime as `zx.db`. Any `zx.client.Worker` can use
         /// `zx.Db.Sqlite` while this is set; only workers that do link it.
         pub const SqliteOptions = struct {
             pub const SqliteServerOptions = struct {

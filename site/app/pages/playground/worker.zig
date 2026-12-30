@@ -36,30 +36,37 @@ pub const Served = struct {
 // --- Builds: `loadSaved`, else `build` ---
 
 /// Makes the build of `files` saved for `project` (an OPFS id) current; its client wasm.
-pub fn loadSaved(a: std.mem.Allocator, files: []const File, project: []const u8) ?[]const u8 {
+pub fn loadSaved(a: std.mem.Allocator, io: std.Io, files: []const File, project: []const u8) ?[]const u8 {
     if (!validProject(project)) return null;
     const dir = buildDir(a, project) catch return null;
     const key = tpl.hash(files);
-    const have = read(a, dir, key_file) orelse return null;
+    const have = read(a, io, dir, key_file) orelse return null;
     if (!std.mem.eql(u8, stamp(a, key) catch return null, have)) return null;
-    const ssr = read(a, dir, "ziex_ssr.wasm") orelse return null;
-    const client = read(a, dir, "ziex_client.wasm") orelse return null;
+    const ssr = read(a, io, dir, "ziex_ssr.wasm") orelse return null;
+    const client = read(a, io, dir, "ziex_client.wasm") orelse return null;
     activate(key, ssr) catch return null;
     return client;
 }
 
 /// Builds both sides, makes the server current and saves the build for `project`.
 /// Returns the client wasm (the server's stays here).
-pub fn build(a: std.mem.Allocator, files: []const File, project: []const u8) !Built {
+pub fn build(a: std.mem.Allocator, io: std.Io, files: []const File, project: []const u8) error{BuildFailed}!Built {
+    return buildFiles(a, io, files, project) catch |err| {
+        std.log.err("build: {t}", .{err});
+        return error.BuildFailed;
+    };
+}
+
+fn buildFiles(a: std.mem.Allocator, io: std.Io, files: []const File, project: []const u8) !Built {
     const built = try compile.build(a, files);
-    keepModules(a, project) catch {};
+    keepModules(a, io, project) catch {};
     if (!built.ok) return built;
     const key = tpl.hash(files);
     activate(key, built.ssr) catch |err| return .{
         .ok = false,
         .log = try a.print("{s}Couldn't load the server ({t})\n", .{ built.log, err }),
     };
-    save(a, project, key, built.ssr, built.client);
+    save(a, io, project, key, built.ssr, built.client);
     return .{ .ok = true, .log = built.log, .client = built.client };
 }
 
@@ -73,7 +80,14 @@ fn tagLines(a: std.mem.Allocator, text: []const u8) ![]const u8 {
 }
 
 /// Answers one request with the current build. `project` picks the data directory.
-pub fn serve(a: std.mem.Allocator, project: []const u8, req: Request) !Served {
+pub fn serve(a: std.mem.Allocator, project: []const u8, req: Request) error{ServeFailed}!Served {
+    return answer(a, project, req) catch |err| {
+        std.log.err("serve: {t}", .{err});
+        return error.ServeFailed;
+    };
+}
+
+fn answer(a: std.mem.Allocator, project: []const u8, req: Request) !Served {
     const server = current orelse return .{ .ok = false, .log = "Run the app first\n" };
     const sandbox = loadSandbox() catch |err| return .{ .ok = false, .log = try a.print("Couldn't load the server runtime ({t})\n", .{err}) };
     const path = if (req.path.len == 0) "/" else req.path;
@@ -103,11 +117,18 @@ pub fn serve(a: std.mem.Allocator, project: []const u8, req: Request) !Served {
 }
 
 /// What the files of `project` can `@import` by name, as of its last build.
-pub fn importable(a: std.mem.Allocator, project: []const u8) !Modules {
+pub fn importable(a: std.mem.Allocator, io: std.Io, project: []const u8) error{ReadFailed}!Modules {
+    return readModules(a, io, project) catch |err| {
+        std.log.err("modules: {t}", .{err});
+        return error.ReadFailed;
+    };
+}
+
+fn readModules(a: std.mem.Allocator, io: std.Io, project: []const u8) !Modules {
     const json = if (kept) |k| if (std.mem.eql(u8, k.project, project)) k.json else null else null;
     const text = json orelse blk: {
         if (!validProject(project)) return .{};
-        break :blk read(a, try buildDir(a, project), modules_file) orelse return .{};
+        break :blk read(a, io, try buildDir(a, project), modules_file) orelse return .{};
     };
     return std.json.parseFromSliceLeaky(Modules, a, text, .{ .ignore_unknown_fields = true, .allocate = .alloc_always });
 }
@@ -115,10 +136,10 @@ pub fn importable(a: std.mem.Allocator, project: []const u8) !Modules {
 // The last build's modules, which are saved with it when the project is.
 var kept: ?struct { project: []const u8, json: []const u8 } = null;
 
-fn keepModules(a: std.mem.Allocator, project: []const u8) !void {
+fn keepModules(a: std.mem.Allocator, io: std.Io, project: []const u8) !void {
     var now = modules.last;
     if (now.app == null or now.build == null) {
-        const before = importable(a, project) catch Modules{};
+        const before = readModules(a, io, project) catch Modules{};
         now.app = now.app orelse before.app;
         now.build = now.build orelse before.build;
         now.sources = try std.mem.concat(a, modules.Source, &.{ before.sources, now.sources });
@@ -131,7 +152,7 @@ fn keepModules(a: std.mem.Allocator, project: []const u8) !void {
         gpa.free(k.json);
     }
     kept = .{ .project = owner, .json = json };
-    if (validProject(project)) try writeFile(try std.mem.concat(a, u8, &.{ try buildDir(a, project), "/", modules_file }), json);
+    if (validProject(project)) try writeFile(io, try std.mem.concat(a, u8, &.{ try buildDir(a, project), "/", modules_file }), json);
 }
 
 /// Downloads the compilers now, so the first Run doesn't wait for them.
@@ -140,20 +161,20 @@ pub fn warm() void {
 }
 
 /// Drops the compiler's cache and every saved build. Apps keep their data.
-pub fn clearCache(a: std.mem.Allocator) void {
+pub fn clearCache(a: std.mem.Allocator, io: std.Io) void {
     host.clearCache();
     const cwd = std.Io.Dir.cwd();
-    var projects = cwd.openDir(io(), projects_dir, .{ .iterate = true }) catch return;
-    defer projects.close(io());
+    var projects = cwd.openDir(io, projects_dir, .{ .iterate = true }) catch return;
+    defer projects.close(io);
     var it = projects.iterate();
-    while (it.next(io()) catch null) |entry| {
+    while (it.next(io) catch null) |entry| {
         if (entry.kind != .directory) continue;
         const dir = std.mem.concat(a, u8, &.{ entry.name, "/zig-out" }) catch continue;
         for (build_files) |name| {
             const path = std.mem.concat(a, u8, &.{ dir, "/", name }) catch continue;
-            projects.deleteFile(io(), path) catch {};
+            projects.deleteFile(io, path) catch {};
         }
-        projects.deleteDir(io(), dir) catch {};
+        projects.deleteDir(io, dir) catch {};
     }
 }
 
@@ -190,21 +211,20 @@ fn dataPath(a: std.mem.Allocator, project: []const u8) ![]const u8 {
 
 // --- Saved builds (OPFS `playground/projects/<id>/zig-out`, see store/worker.zig) ---
 
-const io = zx.io.Web.io;
 const projects_dir = "playground/projects";
 const key_file = "build.key";
 const modules_file = "modules.json";
 const build_files = [_][]const u8{ key_file, modules_file, "ziex_ssr.wasm", "ziex_client.wasm" };
 
 // Best effort. The stamp goes last, so a half-written build never matches.
-fn save(a: std.mem.Allocator, project: []const u8, key: u64, ssr: []const u8, client: []const u8) void {
+fn save(a: std.mem.Allocator, io: std.Io, project: []const u8, key: u64, ssr: []const u8, client: []const u8) void {
     if (!validProject(project)) return;
     const dir = buildDir(a, project) catch return;
     const key_path = std.mem.concat(a, u8, &.{ dir, "/", key_file }) catch return;
-    std.Io.Dir.cwd().deleteFile(io(), key_path) catch {};
-    writeFile(std.mem.concat(a, u8, &.{ dir, "/ziex_ssr.wasm" }) catch return, ssr) catch return;
-    writeFile(std.mem.concat(a, u8, &.{ dir, "/ziex_client.wasm" }) catch return, client) catch return;
-    writeFile(key_path, stamp(a, key) catch return) catch {};
+    std.Io.Dir.cwd().deleteFile(io, key_path) catch {};
+    writeFile(io, std.mem.concat(a, u8, &.{ dir, "/ziex_ssr.wasm" }) catch return, ssr) catch return;
+    writeFile(io, std.mem.concat(a, u8, &.{ dir, "/ziex_client.wasm" }) catch return, client) catch return;
+    writeFile(io, key_path, stamp(a, key) catch return) catch {};
 }
 
 fn buildDir(a: std.mem.Allocator, project: []const u8) ![]const u8 {
@@ -216,16 +236,16 @@ fn stamp(a: std.mem.Allocator, key: u64) ![]const u8 {
     return a.print("{s} {s} app {x}", .{ versions.zx_version, versions.zig_version, key });
 }
 
-fn read(a: std.mem.Allocator, dir: []const u8, name: []const u8) ?[]const u8 {
+fn read(a: std.mem.Allocator, io: std.Io, dir: []const u8, name: []const u8) ?[]const u8 {
     const path = std.mem.concat(a, u8, &.{ dir, "/", name }) catch return null;
-    return std.Io.Dir.cwd().readFileAlloc(io(), path, a, .limited(256 << 20)) catch null;
+    return std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(256 << 20)) catch null;
 }
 
-fn writeFile(path: []const u8, data: []const u8) !void {
-    var file = try std.Io.Dir.cwd().createFileAtomic(io(), path, .{ .make_path = true, .replace = true });
-    defer file.deinit(io());
-    try file.file.writeStreamingAll(io(), data);
-    try file.replace(io());
+fn writeFile(io: std.Io, path: []const u8, data: []const u8) !void {
+    var file = try std.Io.Dir.cwd().createFileAtomic(io, path, .{ .make_path = true, .replace = true });
+    defer file.deinit(io);
+    try file.file.writeStreamingAll(io, data);
+    try file.replace(io);
 }
 
 fn validProject(project: []const u8) bool {

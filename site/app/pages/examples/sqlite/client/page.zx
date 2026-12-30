@@ -35,7 +35,7 @@ const Local = struct {
     fn pump() void {
         while (calls.next()) |call| {
             defer zx.allocator.free(call.json);
-            const body = repl.call(zx.allocator, call.json) catch |err| {
+            const body = repl.call(zx.allocator, zx.io.default(), call.json) catch |err| {
                 std.log.err("sqlite: {t}", .{err});
                 client.receive(call.id, null);
                 continue;
@@ -46,7 +46,7 @@ const Local = struct {
     }
 };
 
-const repl = zx.worker(@import("worker.zig"));
+const repl = zx.client.Worker.of(@import("worker.zig"));
 const studio = @import("kit").studio;
 const backend = @import("../../DbStudio/backend.zig");
 const zx = @import("zx");

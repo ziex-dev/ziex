@@ -2,7 +2,7 @@ import { init } from "./index";
 import { runWorker } from "./worker";
 
 // Loaded as a classic script (no `import.meta` or exports). It is also the entry of
-// `zx.worker` Workers, which load it with `importScripts`.
+// `zx.client.Worker` Workers, which load it with `importScripts`.
 if (typeof document !== "undefined") {
     init({ workerScript: (document.currentScript as HTMLScriptElement | null)?.src });
 } else if (typeof (globalThis as { importScripts?: unknown }).importScripts === "function") {

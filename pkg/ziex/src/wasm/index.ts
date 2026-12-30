@@ -235,7 +235,7 @@ export type InitOptions = {
     eventDelegationRoot?: string;
     importObject?: WebAssembly.Imports;
     kv?: Record<string, KVNamespace>;
-    /** Classic script that runs `zx.worker` Workers: these bindings' URL (set by `init.js`). */
+    /** Classic script that runs `zx.client.Worker` Workers: these bindings' URL (set by `init.js`). */
     workerScript?: string;
     /** Store behind the client's `std.Io.Dir.cwd()` (OPFS by default); `false` disables files. */
     fs?: Store | false;

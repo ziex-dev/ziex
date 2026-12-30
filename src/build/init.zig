@@ -3,7 +3,7 @@ const html_util = @import("../util/html.zig");
 const build_zig = @import("../../build.zig");
 const wasm_libc = build_zig.wasm_libc;
 const CliConstant = @import("../cli/shared/constant.zig");
-const WorkerName = @import("../runtime/core/Worker/name.zig");
+const WorkerName = @import("../runtime/client/Worker/name.zig");
 const static_tool = @import("static.zig");
 pub const Options = @import("init/Options.zig");
 pub const Config = @import("init/Config.zig");
@@ -449,7 +449,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
         // Each worker is its own platform, with its own zx and an app module that imports only
         // that worker, so editing a page rebuilds no worker that doesn't import it.
-        // Their URLs reach `zx.worker` in the page's wasm through `zx_worker_assets`.
+        // Their URLs reach `zx.client.Worker.of` in the page's wasm through `zx_worker_assets`.
         const worker_paths = workerPaths(b, opts.site_path);
         const worker_assets = b.addWriteFiles();
         var worker_entries: std.ArrayList(u8) = .empty;
@@ -504,7 +504,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
                 \\    inline for (entries) |entry| {{
                 \\        if (comptime @import("std").mem.eql(u8, entry[0], type_name)) return entry[1];
                 \\    }}
-                \\    @compileError("zx.worker: " ++ type_name ++ " is not a worker.zig");
+                \\    @compileError("zx.client.Worker: " ++ type_name ++ " is not a worker.zig");
                 \\}}
                 \\
                 \\const entries = .{{
@@ -513,7 +513,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
             , .{worker_entries.items})),
         });
         wasm_app_module.addImport("zx_worker_assets", worker_assets_mod);
-        // For `zx.Worker.preload` in the server's HTML.
+        // For `zx.client.Worker.preload` in the server's HTML.
         zx_module.addImport("zx_worker_assets", worker_assets_mod);
 
         const wasm_binpath = wasm_exe.getEmittedBin();
@@ -1222,7 +1222,7 @@ fn zxWasmModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: ?std.
     }).module("zx");
 }
 
-// One wasm per `worker.zig`, at `assets/_/workers/<name>.wasm` where `zx.worker` looks for it.
+// One wasm per `worker.zig`, at `assets/_/workers/<name>.wasm` where `zx.client.Worker.of` looks for it.
 fn addWorker(
     b: *std.Build,
     type_name: []const u8,
@@ -1242,7 +1242,7 @@ fn addWorker(
         \\pub const std_options_debug_io = zx.io.web_debug;
         \\
         \\comptime {{
-        \\    zx.Worker.serve(app.workers.@"{s}");
+        \\    zx.client.Worker.serve(app.workers.@"{s}");
         \\}}
         \\
     , .{type_name}));
@@ -1728,7 +1728,7 @@ pub const Build = struct {
     /// `app/pages/notes/worker.zig`), or null when the client wasm isn't built.
     pub fn worker(self: Build, name: []const u8) ?Platform {
         for (self.platforms) |p| if (p.kind == .worker and std.mem.eql(u8, p.name.?, name)) return p;
-        if (self.platform(.client) != null) std.debug.panic("zx.worker: no worker.zig in app/{s}", .{name});
+        if (self.platform(.client) != null) std.debug.panic("no worker.zig in app/{s}", .{name});
         return null;
     }
 

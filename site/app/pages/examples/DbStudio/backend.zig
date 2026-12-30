@@ -8,7 +8,7 @@ const Engine = kit.studio.Db.Engine;
 // For the backends' process-lifetime connection, so it stays off the leak-checked allocator.
 pub const persistent = if (zx.platform.isWasmServer()) zx.allocator else std.heap.smp_allocator;
 
-pub const highlighter = kit.code_editor.highlighter.through(zx.worker(@import("worker.zig")));
+pub const highlighter = kit.code_editor.highlighter.through(zx.client.Worker.of(@import("worker.zig")));
 
 pub fn seed(engine: Engine, database: *zx.Db) !void {
     const create = "CREATE TABLE IF NOT EXISTS customers (id ";

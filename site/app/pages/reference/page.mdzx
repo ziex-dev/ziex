@@ -577,20 +577,32 @@ A DOM event with a handler that runs on the server:
 
 ### Web Workers <Experimental /> {#workers}
 
-Run slow work off the page's thread. Each `pub fn` in the worker file can be called from the page.
+Run slow work off the page's thread. Each `pub fn` in the worker file can be called from the page with `zx.client.Worker.of`.
 
 <CodeBlock code={worker_src} filename="worker.zig" />
 
 <CodeBlock code={util.extractSection(ctx.arena, worker_page_src, symbols.section("page.zx", "call the worker"))} filename="page.zx" />
 
-| Option | Values |
-| --- | --- |
-| `.calls` | `.wait` (default) returns the result and needs JSPI in the browser. `.post` takes a callback as the last argument. |
-| `.instances` | `.per_tab` (default), or `.one` for the whole site, for example around one database |
+Arguments and results are copied between the page and the worker, except for these parameters:
 
-`pub fn init()` runs before the first call. On the server the functions are called directly.
+| Parameter | In the worker | Passed by the page |
+| --- | --- | --- |
+| `self` | The worker's one instance of the file | No |
+| `std.mem.Allocator` | Freed after the call | Yes. It owns the result. |
+| `std.Io` | The worker's, with files in OPFS | Yes. It makes the call cancelable. |
 
-A worker starts on its first call. To start it with the page, while the client wasm still loads, put `{zx.Worker.preload(@import("worker.zig"))}` in the page's markup.
+- A call waits for its result while the page keeps running, which needs JSPI in the browser. To go on without waiting, use `io.concurrent(notes.add, .{ io, body })`.
+- Canceling stops the wait. The worker still finishes the call.
+- `init` is only needed when a field has no default. It can take an allocator and an `io`, and runs before the first call.
+- A function must name its errors, as `Error!i64` does here. They arrive in the page as they are. A plain `!i64` is a compile error.
+- `error.WorkerInitFailed` means `init` failed, and `error.WorkerUnavailable` that the browser can't run the worker.
+- On the server the functions are called directly.
+
+`pub const options: zx.client.Worker.Options` sets `.instances`: `.per_tab` (default), or `.one` for the whole site, for example around one database.
+
+`zx.client.web.Worker` is the browser's own API, for workers written in JavaScript.
+
+A worker starts on its first call. To start it with the page, while the client wasm still loads, put `{zx.client.Worker.preload(@import("worker.zig"))}` in the page's markup.
 
 ### WebSocket Client {#websocket-client}
 

@@ -205,7 +205,7 @@ fn fetchParallel(ev: zx.client.Event) void {
 
 // --- Files ---
 
-const notes = zx.worker(@import("worker.zig"));
+const notes = zx.client.Worker.of(@import("worker.zig"));
 
 fn appendLine(ev: zx.client.Event) void {
     const io = ev.io;
@@ -214,12 +214,12 @@ fn appendLine(ev: zx.client.Event) void {
     // The caller's allocator owns what the worker returns.
     var arena: std.heap.ArenaAllocator = .init(zx.allocator);
     defer arena.deinit();
-    const all = notes.append(arena.allocator(), text) catch |err| return show(files, "worker: {t}", .{err});
+    const all = notes.append(arena.allocator(), io, text) catch |err| return show(files, "worker: {t}", .{err});
     show(files, "{s}", .{all});
 }
 
-fn clearFile(_: zx.client.Event) void {
-    notes.clear() catch |err| return show(files, "worker: {t}", .{err});
+fn clearFile(ev: zx.client.Event) void {
+    notes.clear(ev.io) catch |err| return show(files, "worker: {t}", .{err});
     show(files, "(deleted)", .{});
 }
 

@@ -128,20 +128,32 @@ const state_path = "playground/state.zon";
 const projects_dir = "playground/projects";
 const max_size = 64 << 20;
 
-pub fn load(a: std.mem.Allocator) !Saved {
-    const io = zx.io.Web.io();
+pub fn load(a: std.mem.Allocator, io: std.Io) error{LoadFailed}!Saved {
+    return readSaved(a, io) catch |err| {
+        std.log.err("load: {t}", .{err});
+        return error.LoadFailed;
+    };
+}
+
+fn readSaved(a: std.mem.Allocator, io: std.Io) !Saved {
     const state = readZon(State, a, io, state_path) orelse State{};
     return .{
         .settings = readZon(Settings, a, io, settings_path) orelse .{},
         .current = state.current,
-        .project = if (validId(state.current)) try loadProject(a, state.current) else null,
+        .project = if (validId(state.current)) try readProject(a, io, state.current) else null,
         .projects = try listProjects(a, io),
     };
 }
 
-pub fn loadProject(a: std.mem.Allocator, id: []const u8) !?Project {
+pub fn loadProject(a: std.mem.Allocator, io: std.Io, id: []const u8) error{LoadFailed}!?Project {
+    return readProject(a, io, id) catch |err| {
+        std.log.err("load project: {t}", .{err});
+        return error.LoadFailed;
+    };
+}
+
+fn readProject(a: std.mem.Allocator, io: std.Io, id: []const u8) !?Project {
     if (!validId(id)) return null;
-    const io = zx.io.Web.io();
     var files: std.ArrayList(File) = .empty;
     const order = readZon([]const []const u8, a, io, try projectPath(a, id, ".files.zon")) orelse &.{};
     for (order) |name| {
@@ -158,7 +170,14 @@ pub fn loadProject(a: std.mem.Allocator, id: []const u8) !?Project {
 }
 
 // Files in a `#data=` share payload.
-pub fn openShare(a: std.mem.Allocator, data: []const u8) ![]const File {
+pub fn openShare(a: std.mem.Allocator, data: []const u8) error{InvalidShare}![]const File {
+    return decodeShare(a, data) catch |err| {
+        std.log.err("open share: {t}", .{err});
+        return error.InvalidShare;
+    };
+}
+
+fn decodeShare(a: std.mem.Allocator, data: []const u8) ![]const File {
     const files = try share.decode(a, data);
     const out = try a.alloc(File, files.count());
     for (out, files.keys(), files.values()) |*f, k, v| f.* = .{ .name = k, .content = v };
@@ -166,7 +185,14 @@ pub fn openShare(a: std.mem.Allocator, data: []const u8) ![]const File {
 }
 
 // The `#data=` payload for `files`.
-pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
+pub fn shareData(a: std.mem.Allocator, files: []const File) error{ShareFailed}![]const u8 {
+    return encodeShare(a, files) catch |err| {
+        std.log.err("share: {t}", .{err});
+        return error.ShareFailed;
+    };
+}
+
+fn encodeShare(a: std.mem.Allocator, files: []const File) ![]const u8 {
     const names = try a.alloc([]const u8, files.len);
     const contents = try a.alloc([]const u8, files.len);
     for (files, names, contents) |f, *n, *c| {
@@ -176,22 +202,41 @@ pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
     return share.encodePairs(a, names, contents);
 }
 
-pub fn saveSettings(a: std.mem.Allocator, settings: Settings) !void {
-    try writeZon(a, zx.io.Web.io(), settings_path, settings);
+pub fn saveSettings(a: std.mem.Allocator, io: std.Io, settings: Settings) error{SaveFailed}!void {
+    return writeSettings(a, io, settings) catch |err| {
+        std.log.err("save settings: {t}", .{err});
+        return error.SaveFailed;
+    };
+}
+
+fn writeSettings(a: std.mem.Allocator, io: std.Io, settings: Settings) !void {
+    try writeZon(a, io, settings_path, settings);
 }
 
 // Also makes `id` the project the page opens with.
-pub fn saveSession(a: std.mem.Allocator, id: []const u8, session: Session) !void {
+pub fn saveSession(a: std.mem.Allocator, io: std.Io, id: []const u8, session: Session) error{SaveFailed}!void {
+    return writeSession(a, io, id, session) catch |err| {
+        std.log.err("save session: {t}", .{err});
+        return error.SaveFailed;
+    };
+}
+
+fn writeSession(a: std.mem.Allocator, io: std.Io, id: []const u8, session: Session) !void {
     if (!validId(id)) return error.InvalidProject;
-    const io = zx.io.Web.io();
     try writeZon(a, io, try projectPath(a, id, ".session.zon"), session);
     try writeZon(a, io, state_path, State{ .current = id });
 }
 
 /// Also makes `id` the project the page opens with.
-pub fn saveFiles(a: std.mem.Allocator, id: []const u8, files: []const File) !void {
+pub fn saveFiles(a: std.mem.Allocator, io: std.Io, id: []const u8, files: []const File) error{SaveFailed}!void {
+    return writeFiles(a, io, id, files) catch |err| {
+        std.log.err("save files: {t}", .{err});
+        return error.SaveFailed;
+    };
+}
+
+fn writeFiles(a: std.mem.Allocator, io: std.Io, id: []const u8, files: []const File) !void {
     if (!validId(id)) return error.InvalidProject;
-    const io = zx.io.Web.io();
     var names: std.ArrayList([]const u8) = .empty;
     for (files) |f| {
         if (f.readonly or !validName(f.name)) continue;
@@ -205,8 +250,7 @@ pub fn saveFiles(a: std.mem.Allocator, id: []const u8, files: []const File) !voi
 }
 
 // Every project goes; settings stay.
-pub fn clear(a: std.mem.Allocator) void {
-    const io = zx.io.Web.io();
+pub fn clear(a: std.mem.Allocator, io: std.Io) void {
     removeTree(a, io, projects_dir) catch {};
     std.Io.Dir.cwd().deleteFile(io, state_path) catch {};
 }
