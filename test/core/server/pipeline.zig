@@ -79,6 +79,45 @@ test "pipeline: a partial reply lists the layout's current links" {
     }.run);
 }
 
+test "pipeline: a prerendered page is sent again only when it changed" {
+    try forEachBackend(struct {
+        fn run(h: *Harness, arena: Allocator) !void {
+            const Header = zx.testing.Header;
+            const path = "/nav/prerendered";
+            const full = try h.fetch(arena, .{ .path = path });
+            const marker = "<?start name=\"";
+            const start = std.mem.find(u8, full.body, marker ++ "o").? + marker.len;
+            const prefer: Header = .{ .name = "Prefer", .value = try arena.print("return=minimal; outlets=\"{s}\"", .{full.body[start..][0..9]}) };
+            const partial = try h.fetch(arena, .{ .path = path, .headers = &.{prefer} });
+            try expectEqualStrings("no-cache", full.header("cache-control").?);
+            try expectEqualStrings("private, no-cache", partial.header("cache-control").?);
+            try expectEqualStrings("return=minimal", partial.header("preference-applied").?);
+
+            const full_etag: Header = .{ .name = "If-None-Match", .value = full.header("etag").? };
+            const partial_etag: Header = .{ .name = "If-None-Match", .value = partial.header("etag").? };
+            for ([_][]const Header{ &.{full_etag}, &.{ prefer, partial_etag } }) |headers| {
+                const again = try h.fetch(arena, .{ .path = path, .headers = headers });
+                try expectEqual(@as(u16, 304), again.status);
+                try expectEqualStrings("", again.body);
+                try expectEqualStrings(headers[headers.len - 1].value, again.header("etag").?);
+            }
+            // One's tag must not answer for the other.
+            const other = try h.fetch(arena, .{ .path = path, .headers = &.{ prefer, full_etag } });
+            try expectEqual(@as(u16, 200), other.status);
+            try expectEqualStrings(partial.body, other.body);
+
+            const head = try h.fetch(arena, .{ .method = .HEAD, .path = path });
+            try expectEqualStrings(full.header("etag").?, head.header("etag").?);
+            try expectEqualStrings("", head.body);
+
+            const cached = try h.fetch(arena, .{ .path = "/nav/cached", .headers = &.{prefer} });
+            try expectEqualStrings("private, max-age=60", cached.header("cache-control").?);
+            const plain = try h.fetch(arena, .{ .path = "/nav/b" });
+            try expect(plain.header("etag") == null);
+        }
+    }.run);
+}
+
 test "pipeline: referrer comes from the Referer header" {
     try forEachBackend(struct {
         fn run(h: *Harness, arena: Allocator) !void {

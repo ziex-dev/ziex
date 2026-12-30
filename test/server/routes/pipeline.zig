@@ -99,6 +99,16 @@ pub const nav_page = struct {
     }
 };
 
+pub const nav_prerendered = struct {
+    pub const options: zx.Page.Options = .{ .rendering = .prerendered };
+    pub const Page = nav_page.Page;
+};
+
+pub const nav_cached = struct {
+    pub const options: zx.Page.Options = .{ .rendering = .prerendered, .caching = .{ .ttl = .fromSeconds(60) } };
+    pub const Page = nav_page.Page;
+};
+
 pub const routed = struct {
     pub fn GET(route: zx.Route) void {
         route.response.text("route");

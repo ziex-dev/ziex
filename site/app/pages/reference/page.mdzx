@@ -796,6 +796,8 @@ Set `.rendering` on a page, or on a layout for everything below it. The closest 
 | `.request` | Per request, never pre-rendered | Pages that read cookies, the query or a database |
 | `.streamed` | Per request, sent in parts | Pages with slow sections |
 
+Without `--prerender`, and in development, a `.prerendered` page is rendered per request and sent with an `ETag`, so the browser downloads it again only when it changed. Set `.caching` to skip that check for a while.
+
 ### Streaming {#streaming}
 
 The page is sent right away with the fallback in place. Each section follows when it is ready.

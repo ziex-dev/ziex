@@ -71,6 +71,11 @@ fn write(log: *zx.State([]const u8), comptime fmt: []const u8, args: anytype) vo
     log.set(w.buffered());
 }
 
+
+pub const options: zx.Page.Options = .{
+    .rendering = .prerendered,
+};
+
 const zx = @import("zx");
 const std = @import("std");
 const Header = @import("../header.zx").Header;
