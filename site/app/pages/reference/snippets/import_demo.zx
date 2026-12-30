@@ -1,0 +1,11 @@
+const Card = @import("card.zx").Card;
+
+pub fn ImportDemo() zx.Component {
+    return (
+        <main>
+            <Card title="Hello" />
+        </main>
+    );
+}
+
+const zx = @import("zx");

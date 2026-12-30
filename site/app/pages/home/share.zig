@@ -5,7 +5,12 @@ const std = @import("std");
 
 const Allocator = std.mem.Allocator;
 
-pub const Entry = struct { code: []const u8, filename: []const u8 };
+pub const Entry = struct {
+    code: []const u8,
+    filename: []const u8,
+    // A file the others import, kept as it is.
+    companion: bool = false,
+};
 
 pub const Files = std.array_hash_map.String([]const u8);
 
@@ -38,10 +43,13 @@ pub fn url(gpa: Allocator, entries: []const Entry) !?[]const u8 {
     const a = arena.allocator();
 
     var open: std.ArrayList(Entry) = .empty;
+    var has_primary = false;
     for (entries) |e| {
-        if (isPlaygroundOpenable(e.filename, e.code)) try open.append(a, e);
+        if (!e.companion and !isPlaygroundOpenable(e.filename, e.code)) continue;
+        try open.append(a, e);
+        has_primary = has_primary or !e.companion;
     }
-    if (open.items.len == 0) return null;
+    if (!has_primary) return null;
 
     const files = try filesFromEntries(a, open.items);
     return try gpa.print("/playground#data={s}", .{try encode(a, files)});
@@ -195,7 +203,7 @@ fn looksLikeRoute(code: []const u8, filename: []const u8) bool {
 fn needsAppMode(code: []const u8, filename: []const u8) bool {
     const name = basename(filename);
     if (looksLikeRoute(code, filename)) return true;
-    if (lowerEql(name, "layout.zx") or lowerEql(name, "page.zx")) return true;
+    if (lowerEql(name, "layout.zx") or lowerEql(name, "page.zx") or lowerEndsWith(name, ".mdzx")) return true;
     if (hasPageExport(code) or hasLayoutExport(code)) return true;
     if (hasWord(code, "@client")) return true;
     if (hasWord(code, "zx.client.")) return true;
@@ -215,7 +223,8 @@ pub fn isPlaygroundOpenable(filename: []const u8, code: []const u8) bool {
     for ([_][]const u8{ ".json", ".sh", ".md", ".css", ".html" }) |ext| {
         if (lowerEndsWith(name, ext)) return false;
     }
-    if (lowerEndsWith(name, ".zx") or lowerEndsWith(name, ".zig")) return true;
+    if (lowerEndsWith(name, ".mdzx")) return true;
+    if (lowerEndsWith(name, ".zx") or lowerEndsWith(name, ".zig")) return showsSomething(trimmed, filename);
     if (needsAppMode(trimmed, filename)) return true;
     // `<[A-Za-z/!]`
     var i: usize = 0;
@@ -223,6 +232,11 @@ pub fn isPlaygroundOpenable(filename: []const u8, code: []const u8) bool {
         if (at + 1 < trimmed.len and (std.ascii.isAlphabetic(trimmed[at + 1]) or trimmed[at + 1] == '/' or trimmed[at + 1] == '!')) return true;
     }
     return false;
+}
+
+// Not only options, styles or helpers.
+fn showsSomething(code: []const u8, filename: []const u8) bool {
+    return hasPageExport(code) or hasLayoutExport(code) or looksLikeRoute(code, filename) or findPrimaryComponentName(code) != null;
 }
 
 // --- Snippet processing ---
@@ -271,7 +285,8 @@ fn findPrimaryComponentName(code: []const u8) ?[]const u8 {
     var found: ?[]const u8 = null;
     pubFns(code, &found, struct {
         fn f(out: *?[]const u8, name: []const u8, _: usize) bool {
-            const skip = [_][]const u8{ "Page", "Layout", "GET", "POST", "PUT", "DELETE", "PATCH", "Socket", "SocketOpen", "main" };
+            const skip = [_][]const u8{ "Page", "Layout", "Proxy", "Route", "GET", "POST", "PUT", "DELETE", "PATCH", "Socket", "SocketOpen" };
+            if (!std.ascii.isUpper(name[0])) return false;
             for (skip) |s| if (std.mem.eql(u8, name, s)) return false;
             out.* = name;
             return true;
@@ -296,9 +311,22 @@ fn componentTakesAllocator(code: []const u8, name: []const u8) bool {
     return yes;
 }
 
+fn takesPage(code: []const u8, name: []const u8) bool {
+    const params = fnParams(code, name) orelse return false;
+    const colon = std.mem.findScalar(u8, params, ':') orelse return false;
+    return std.mem.eql(u8, std.mem.trim(u8, params[colon + 1 ..], ", \t\r\n"), "zx.Page");
+}
+
 fn wrapComponentAsPage(a: Allocator, code: []const u8) ![]const u8 {
     if (hasPageExport(code)) return code;
     const name = findPrimaryComponentName(code) orelse return code;
+    if (takesPage(code, name)) return a.print(
+        \\pub fn Page(page: zx.Page) !zx.Component {{
+        \\    return {s}(page);
+        \\}}
+        \\
+        \\{s}
+    , .{ name, code });
     const wants_client = hasWord(code, "@client") or hasWord(code, "zx.client.");
     return a.print(
         \\pub fn Page(ctx: zx.Page) !zx.Component {{
@@ -617,6 +645,11 @@ fn normalizeRouteAppPath(a: Allocator, raw: []const u8) ![]const u8 {
     return a.print("app/{s}", .{path});
 }
 
+fn pagesPath(a: Allocator, raw: []const u8) ![]const u8 {
+    const path = stripAppPrefix(try normalizePath(a, raw));
+    return a.print("app/pages/{s}", .{std.mem.cutPrefix(u8, path, "pages/") orelse path});
+}
+
 fn normalizePageAppPath(a: Allocator, raw: []const u8, code: []const u8) ![]const u8 {
     var path = stripAppPrefix(try normalizePath(a, raw));
     if (std.mem.startsWith(u8, path, "pages/")) path = path["pages/".len..];
@@ -631,6 +664,7 @@ fn normalizePageAppPath(a: Allocator, raw: []const u8, code: []const u8) ![]cons
 
 fn mapEntryToAppPath(a: Allocator, filename: []const u8, code: []const u8) ![]const u8 {
     const raw = try normalizePath(a, filename);
+    if (lowerEndsWith(raw, ".mdzx")) return pagesPath(a, raw);
     if (lowerEql(basename(raw), "layout.zx") or hasLayoutExport(code)) {
         var path = stripAppPrefix(raw);
         if (std.mem.startsWith(u8, path, "pages/")) path = path["pages/".len..];
@@ -647,10 +681,10 @@ const Link = struct { href: []const u8, label: []const u8 };
 
 fn urlFromAppPath(a: Allocator, path: []const u8) !?[]const u8 {
     if (std.mem.eql(u8, path, "app/pages/layout.zx") or std.mem.eql(u8, path, "app/main.zig")) return null;
-    if (std.mem.endsWith(u8, path, "/page.zx")) {
+    if (std.mem.endsWith(u8, path, "/page.zx") or std.mem.endsWith(u8, path, "/page.mdzx")) {
         // "app/pages/page.zx" is the root; "app/pages/x/page.zx" is /x.
         const rest = if (std.mem.startsWith(u8, path, "app/pages/")) path["app/pages/".len..] else path;
-        const route = if (std.mem.endsWith(u8, rest, "/page.zx")) rest[0 .. rest.len - "/page.zx".len] else "";
+        const route = dirname(rest);
         if (route.len == 0) return "/";
         return try a.print("/{s}", .{route});
     }
@@ -800,7 +834,7 @@ fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
         const code = std.mem.trim(u8, e.code, &std.ascii.whitespace);
         if (code.len == 0) continue;
         const name = std.mem.trim(u8, e.filename, &std.ascii.whitespace);
-        try cleaned.append(a, .{ .code = code, .filename = if (name.len > 0) name else "Playground.zx" });
+        try cleaned.append(a, .{ .code = code, .filename = if (name.len > 0) name else "Playground.zx", .companion = e.companion });
     }
     if (cleaned.items.len == 0) {
         try files.put(a, "Playground.zx", "");
@@ -808,7 +842,7 @@ fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
     }
 
     const use_app = for (cleaned.items) |e| {
-        if (needsAppMode(e.code, e.filename)) break true;
+        if (!e.companion and needsAppMode(e.code, e.filename)) break true;
     } else false;
     if (!use_app) {
         const code = try processSnippetCode(a, cleaned.items[0].code);
@@ -819,11 +853,16 @@ fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
         } else {
             try files.put(a, "Playground.zx", code);
         }
+        for (cleaned.items[1..]) |e| try files.put(a, basename(e.filename), try processSnippetCode(a, e.code));
         return files;
     }
 
     for (cleaned.items) |e| {
-        var code = try processSnippetCode(a, e.code);
+        if (e.companion) {
+            try files.put(a, try pagesPath(a, e.filename), e.code);
+            continue;
+        }
+        var code = if (lowerEndsWith(e.filename, ".mdzx")) e.code else try processSnippetCode(a, e.code);
         const path = try mapEntryToAppPath(a, e.filename, code);
         if (std.mem.endsWith(u8, path, "/page.zx") and !hasPageExport(code) and !looksLikeRoute(code, e.filename)) {
             code = try processSnippetCode(a, try wrapComponentAsPage(a, code));
@@ -887,6 +926,31 @@ test "share payload decodes back to the same files" {
     const files = try decode(a, data);
     try std.testing.expectEqual(@as(usize, 2), files.count());
     try std.testing.expectEqualStrings("body{}", files.get("style.css").?);
+}
+
+fn expectFiles(entries: []const Entry, names: []const []const u8) !void {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const files = try filesFromEntries(arena.allocator(), entries);
+    try std.testing.expectEqual(names.len, files.count());
+    for (names) |name| try std.testing.expect(files.contains(name));
+}
+
+test "markdown pages keep their path and companions" {
+    try expectFiles(&.{
+        .{ .code = "# About", .filename = "app/pages/about/page.mdzx" },
+        .{ .code = "pub fn Card() zx.Component {}", .filename = "app/pages/about/card.zx", .companion = true },
+    }, &.{ "app/pages/about/page.mdzx", "app/pages/about/card.zx", "app/pages/layout.zx", "app/pages/page.zx" });
+}
+
+test "snippets with nothing to show don't open" {
+    for ([_][]const u8{
+        "pub const options = zx.Layout.Options{ .navigation = .segment };",
+        "pub fn main(init: zx.Init) !void {}",
+        "pub fn auth(ctx: anytype) !zx.Auth {}",
+        "pub const card: zx.Style = .{};",
+    }) |code| try std.testing.expect(!isPlaygroundOpenable("a.zx", code));
+    try std.testing.expect(isPlaygroundOpenable("a.zx", "pub fn Card() zx.Component {}"));
 }
 
 test "preview gives a component with required props a Preview.zx" {

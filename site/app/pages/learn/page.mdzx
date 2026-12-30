@@ -9,7 +9,9 @@ const api_src = @embedFile("../reference/api_examples.zx");
 const build_src = @embedFile("../reference/build_examples.zig");
 const shop_style_src = @embedFile("../reference/snippets/shop/style.zig");
 const shop_src = @embedFile("../reference/snippets/shop/page.zx");
+const shop_files = [_]share.Entry{.{ .filename = "shop/style.zig", .code = shop_style_src, .companion = true }};
 const symbols = @import("../reference/symbols.zig");
+const share = @import("../home/share.zig");
 
 const ExampleBlock = @import("../components/example_block.zx").ExampleBlock;
 const File = @import("../components/example_block.zx").File;
@@ -461,7 +463,7 @@ Put CSS in `app/assets/` and link it from a layout, or write typed styles in a `
 
 <CodeBlock code={util.withoutImports(shop_style_src)} filename="app/pages/shop/style.zig" />
 
-<CodeBlock code={util.withoutImports(shop_src)} filename="app/pages/shop/page.zx" />
+<CodeBlock code={util.withoutImports(shop_src)} filename="app/pages/shop/page.zx" files={&shop_files} />
 
 The stylesheet is built and linked for you. See [Styling](/reference#styling) for inline styles and Tailwind CSS.
 

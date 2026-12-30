@@ -2,6 +2,7 @@ const std = @import("std");
 const ziex = @import("ziex");
 const Kit = @import("kit");
 const tree_sitter_zx = @import("tree_sitter_zx");
+const tree_sitter_mdzx = @import("tree_sitter_mdzx");
 
 const build_zon = @import("build.zig.zon");
 
@@ -197,7 +198,7 @@ pub fn build(b: *std.Build) !void {
 
     const kit = Kit.init(b, .{
         .prefix = "kit-",
-        .languages = &.{ tree_sitter_zx.language(b, Kit.Language), .css, .html, .json, .javascript, .typescript, .tsx, .bash, .sql },
+        .languages = tree_sitter_mdzx.languages(b, Kit.Language) ++ &[_]Kit.Language{ tree_sitter_zx.language(b, Kit.Language), .css, .html, .json, .javascript, .typescript, .tsx, .bash, .sql },
         .lsp = true,
     });
 
@@ -224,6 +225,7 @@ pub fn build(b: *std.Build) !void {
     const lang = b.createModule(.{ .root_source_file = ziex_dep.path("src/lang.zig") });
     zx.addImport("lang", lang);
     zx.addImport("docs_sql", addDocsSql(b, lang));
+    zx.addImport("docs_mdzx", addDocsMdzx(b, lang));
     zx.addImport("docs_index", addDocsIndex(b, ziex_dep.path("src"), id));
     // Asset names the playground worker fetches (see app/pages/playground/worker.zig).
     zx.addImport("playground_assets", b.createModule(.{
@@ -571,6 +573,27 @@ fn addDocsSql(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
         "examples/telemetry/page.zx",
         "examples/worker/worker.zig",
     }) |path| run.addFileArg(b.path(b.fmt("app/pages/{s}", .{path})));
+    return b.createModule(.{ .root_source_file = out, .imports = &.{.{ .name = "lang", .module = lang }} });
+}
+
+// The `.mdzx` files the docs show, tokenized ahead for reference/highlight.zig.
+fn addDocsMdzx(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
+    const host = b.graph.host;
+    const run = b.addRunArtifact(b.addExecutable(.{
+        .name = "docs_mdzx",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("build/docs_mdzx.zig"),
+            .target = host,
+            .imports = &.{
+                .{ .name = "lang", .module = lang },
+                .{ .name = "tree_sitter", .module = b.dependency("tree_sitter", .{ .target = host }).module("tree_sitter") },
+                .{ .name = "tree_sitter_mdzx", .module = b.dependency("tree_sitter_mdzx", .{ .target = host, .@"build-shared" = false }).module("tree_sitter_mdzx") },
+            },
+        }),
+    }));
+    run.setName("tokenize docs mdzx");
+    const out = run.addOutputFileArg2("docs_mdzx.zig", .{});
+    for ([_][]const u8{ "about.mdzx", "greeting.mdzx" }) |name| run.addFileArg(b.path(b.fmt("app/pages/reference/snippets/{s}", .{name})));
     return b.createModule(.{ .root_source_file = out, .imports = &.{.{ .name = "lang", .module = lang }} });
 }
 

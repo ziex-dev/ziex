@@ -257,16 +257,6 @@ pub fn RawHtml() zx.Component {
     );
 }
 
-// --- Importing ---
-pub fn ImportDemo() zx.Component {
-    return (
-        <main>
-            <ControlIf is_admin={true} />
-            <ControlSwitch role={Role.member} />
-        </main>
-    );
-}
-
 // --- Component: children ---
 const CardChildrenProps = struct { title: []const u8, children: zx.Component };
 pub fn CardDemo() zx.Component {

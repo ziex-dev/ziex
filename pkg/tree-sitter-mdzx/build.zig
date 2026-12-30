@@ -1,5 +1,28 @@
 const std = @import("std");
 
+// For `kit.init`: the blocks, and the text inside them. Embedded Zig also needs `tree_sitter_zx.language`.
+pub fn languages(b: *std.Build, comptime Language: type) [2]Language {
+    const package = b.dependencyFromBuildZig(@This(), .{});
+    const inline_dir = "tree-sitter-mdzx-inline/";
+    return .{
+        .{
+            .name = "mdzx",
+            .grammar = .{
+                .src = package.path("src"),
+                .highlights = b.allocator.dupe(std.Build.LazyPath, &.{ package.path("queries/highlights.scm"), package.path("kit.scm") }) catch @panic("OOM"),
+                .injections = b.allocator.dupe(std.Build.LazyPath, &.{package.path("queries/injections.scm")}) catch @panic("OOM"),
+            },
+        },
+        .{
+            .name = "mdzx_inline",
+            .grammar = .{
+                .src = package.path(inline_dir ++ "src"),
+                .highlights = b.allocator.dupe(std.Build.LazyPath, &.{package.path(inline_dir ++ "queries/highlights.scm")}) catch @panic("OOM"),
+            },
+        },
+    };
+}
+
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});

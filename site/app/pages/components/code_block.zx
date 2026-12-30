@@ -2,11 +2,15 @@ pub const CodeBlockProps = struct {
     code: []const u8,
     filename: ?[]const u8 = null,
     language: []const u8 = "zig",
+    // Files that `code` imports, for the playground.
+    files: []const share.Entry = &.{},
+    // For code that needs more than the playground has.
+    playground: bool = true,
 };
 
 pub fn CodeBlock(allocator: zx.Allocator, props: CodeBlockProps) zx.Component {
     const highlighted = util.highlightZx(allocator, props.code) catch props.code;
-    const playground_url = if (props.filename) |f| share.url(allocator, &.{.{ .code = props.code, .filename = f }}) catch null else null;
+    const playground_url = if (props.playground) playgroundUrl(allocator, props) catch null else null;
 
     return if (props.filename) |filename| (
         <div class="sandbox" @{allocator} translate="no">
@@ -32,6 +36,12 @@ pub fn CodeBlock(allocator: zx.Allocator, props: CodeBlockProps) zx.Component {
             </div>
         </div>
     );
+}
+
+fn playgroundUrl(allocator: zx.Allocator, props: CodeBlockProps) !?[]const u8 {
+    const filename = props.filename orelse return null;
+    const primary: share.Entry = .{ .code = props.code, .filename = filename };
+    return share.url(allocator, try std.mem.concat(allocator, share.Entry, &.{ &.{primary}, props.files }));
 }
 
 const zx = @import("zx");

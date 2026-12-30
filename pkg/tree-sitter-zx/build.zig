@@ -5,7 +5,7 @@ pub fn language(b: *std.Build, comptime Language: type) Language {
     const package = b.dependencyFromBuildZig(@This(), .{});
     return .{
         .name = "zx",
-        .aliases = &.{ "mdzx", "zig", "zon" },
+        .aliases = &.{ "zig", "zon" },
         .grammar = .{
             .src = package.path("src"),
             .highlights = b.allocator.dupe(std.Build.LazyPath, &.{ package.path("queries/highlights.scm"), package.path("kit.scm") }) catch @panic("OOM"),

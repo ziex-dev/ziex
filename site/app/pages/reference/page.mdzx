@@ -13,8 +13,20 @@ const shop_src = @embedFile("snippets/shop/page.zx");
 const shop_style_src = @embedFile("snippets/shop/style.zig");
 const about_src = @embedFile("snippets/about.mdzx");
 const greeting_src = @embedFile("snippets/greeting.mdzx");
+const import_src = @embedFile("snippets/import_demo.zx");
+const card_src = @embedFile("snippets/card.zx");
+
+const shop_files = [_]share.Entry{.{ .filename = "shop/style.zig", .code = shop_style_src, .companion = true }};
+const about_files = [_]share.Entry{.{ .filename = "about/card.zx", .code = card_src, .companion = true }};
+const greeting_files = [_]share.Entry{.{ .filename = "page.zx", .code = @embedFile("snippets/greeting_page.zx"), .companion = true }};
+const import_files = [_]File{
+    .{ .filename = "import_demo.zx", .code = util.withoutImports(import_src) },
+    .{ .filename = "card.zx", .code = util.withoutImports(card_src) },
+};
+
 const worker_page_src = @embedFile("../examples/worker/page.zx");
 const symbols = @import("symbols.zig");
+const share = @import("../home/share.zig");
 
 const ExampleBlock = @import("../components/example_block.zx").ExampleBlock;
 const File = @import("../components/example_block.zx").File;
@@ -402,7 +414,7 @@ Comments are left out of the HTML.
 
 Import `.zx` files like `.zig` files.
 
-<ExampleBlock id="importing" zx_code={snip(ctx, "Importing")} html_code={html(ctx, comptime examples.ImportDemo())} filename="import_demo.zx" />
+<ExampleBlock id="importing" files={&import_files} html_code={html(ctx, comptime @import("snippets/import_demo.zx").ImportDemo())} />
 
 A `.zig` file can't import a `.zx` file. Rename it to `.zx` if it needs to, for example `route.zx`.
 
@@ -421,7 +433,7 @@ Each `pub const` of type `zx.Style` becomes a class. The build writes the styles
 
 <CodeBlock code={util.withoutImports(shop_style_src)} filename="app/pages/shop/style.zig" />
 
-<CodeBlock code={util.withoutImports(shop_src)} filename="app/pages/shop/page.zx" />
+<CodeBlock code={util.withoutImports(shop_src)} filename="app/pages/shop/page.zx" files={&shop_files} />
 
 - **Class names** come from the path: `card` in `pages/shop/style.zig` is `shop-card`. A `pub const prefix` replaces the `shop-` part.
 - **Breakpoints**: `.sm` (640px), `.md` (768px) and up take a nested style, as do `.hover` and other pseudo-classes.
@@ -447,11 +459,11 @@ For a library's styles, pass its module in the [`app.styles`](#build-options) bu
 
 The block between `---` lines is Zig. Declare fields and fill them in `init`:
 
-<CodeBlock code={about_src} filename="app/pages/about/page.mdzx" />
+<CodeBlock code={about_src} filename="app/pages/about/page.mdzx" files={&about_files} />
 
 A `.mdzx` file is also a component whose fields are its props:
 
-<CodeBlock code={greeting_src} filename="greeting.mdzx" />
+<CodeBlock code={greeting_src} filename="greeting.mdzx" files={&greeting_files} />
 
 Layouts and `options` work as in `page.zx`.
 
@@ -998,7 +1010,7 @@ Connecting, queries, typed rows and transactions are in [Learn](/learn#database)
 
 Files and uploads.
 
-<CodeBlock code={api(ctx, "bucket")} filename="route.zig" />
+<CodeBlock code={api(ctx, "bucket")} filename="route.zig" playground={false} />
 
 | Call | Does |
 | --- | --- |
@@ -1021,7 +1033,7 @@ Messages also take `cc`, `bcc`, `reply_to`, `html`, `headers` and `attachments`.
 
 Stream the reply as it is written:
 
-<CodeBlock code={api(ctx, "ai stream")} filename="route.zig" />
+<CodeBlock code={api(ctx, "ai stream")} filename="route.zig" playground={false} />
 
 With `.rendering = .streamed`, a route sends each `response.write` right away. Set the status and headers before the first one. Without it, the reply is sent once the route returns.
 
@@ -1071,7 +1083,7 @@ It works in the browser too, where `fetch` needs JSPI. `client.fetchThen` takes 
 
 **2. Mount the endpoints** on a catch-all route:
 
-<CodeBlock code={api(ctx, "auth route")} filename="app/routes/auth/[..]/route.zig" />
+<CodeBlock code={api(ctx, "auth route")} filename="app/routes/auth/[..]/route.zig" playground={false} />
 
 **3. Guard pages.** Signed-out visitors go to the sign-in page and come back after:
 
@@ -1109,7 +1121,7 @@ Requests are traced for you. Add your own spans under them:
 
 Expose tools to AI clients over the Model Context Protocol. Mount it on a catch-all route:
 
-<CodeBlock code={api(ctx, "mcp")} filename="app/routes/mcp/[..]/route.zig" />
+<CodeBlock code={api(ctx, "mcp")} filename="app/routes/mcp/[..]/route.zig" playground={false} />
 
 - This server is public. To require sign-in, set `.store` and `.options.consent_path`; the OAuth endpoints are then served under the same path.
 - Clients look for OAuth metadata at the site root, so mount the same handler at `app/routes/.well-known/[..]/route.zig` too.

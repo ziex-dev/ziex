@@ -146,7 +146,8 @@ fn add(s: *State, name: []const u8, text: []const u8, readonly: bool) ?*Buffer {
 }
 
 fn attach(s: *State, b: *Buffer) void {
-    if (b.model.language != &Language.zx and b.model.language != &Language.zig) return;
+    const id = b.model.language.id;
+    if (!std.mem.eql(u8, id, "zx") and !std.mem.eql(u8, id, "mdzx") and !std.mem.eql(u8, id, "zig")) return;
     s.server.attach(b, "zig") catch |err| std.log.warn("language server: {t}", .{err});
 }
 

@@ -11,10 +11,11 @@
         .workerd = .{ .path = "../pkg/plugin-workerd" },
         .ui = .{ .path = "../pkg/ui" },
         .kit = .{
-            .url = "git+https://github.com/ziex-dev/kit.git#a324cb1774a2f3f56494fef2750956137c2ed141",
-            .hash = "kit-0.1.0-qdhAz_dLIQCdi70yo6ewYppXQBUHmJp5szUN-WHZj4fi",
+            .url = "git+https://github.com/ziex-dev/kit.git#e6b5e24d5ae68fe88523808e2c81ba49511a4461",
+            .hash = "kit-0.1.0-qdhAz6tVIQDVtLyjNzfJiqMJ0WvmsRUxAO0enYgg60q2",
         },
         .tree_sitter_zx = .{ .path = "../pkg/tree-sitter-zx" },
+        .tree_sitter_mdzx = .{ .path = "../pkg/tree-sitter-mdzx" },
         .ziex_js = .{ .path = "../pkg/ziex" },
 
         .branding = .{
