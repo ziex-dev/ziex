@@ -12,7 +12,7 @@ function setup(links: Link[]): string[] {
     const started: string[] = [];
     entries.length = 0;
     const g = globalThis as any;
-    g.location = { href: "https://site.test/page" };
+    g.location = new URL("https://site.test/page");
     g.document = { querySelectorAll: () => links };
     g.Worker = class {
         constructor(url: string) {
@@ -50,9 +50,9 @@ test("worker > a waiting worker starts only where JSPI lets the page call it", (
     workers.dispose();
 });
 
-test("worker > extensions, which can't run blobs, start it from the script itself", () => {
+test("worker > only a script from another origin starts from a blob", () => {
     const link = { href: "https://site.test/a.wasm", dataset: { calls: "post" } };
-    for (const [script, blob] of [["chrome-extension://id/app.js", false], ["https://site.test/app.js", true]] as const) {
+    for (const [script, blob] of [["https://site.test/app.js", false], ["chrome-extension://id/app.js", false], ["https://cdn.test/app.js", true]] as const) {
         setup([link]);
         const workers = createWorkerHandlers(noMemory, allocRef, script);
         workers.startPreloaded();

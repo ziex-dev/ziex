@@ -31,10 +31,11 @@ class WorkerClient implements Client {
     private nextId = 1;
 
     constructor(scriptUrl: string, wasmUrl: string, onDead: () => void) {
-        // A blob entry lets the bindings come from another origin; they start `runWorker` themselves.
-        // Browser extensions only allow their own files.
+        // The bindings start `runWorker` themselves. From another origin they need a blob entry,
+        // in which relative URLs don't resolve. Browser extensions only allow their own files.
         const source = `importScripts(${JSON.stringify(scriptUrl)});`;
-        this.entry = /^[a-z-]+-extension:/.test(scriptUrl)
+        const isDirect = /^[a-z-]+-extension:/.test(scriptUrl) || new URL(scriptUrl, location.href).origin === location.origin;
+        this.entry = isDirect
             ? scriptUrl
             : URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
         this.worker = new Worker(this.entry);
