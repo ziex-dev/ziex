@@ -396,14 +396,12 @@ fn isComponent(name: []const u8) bool {
 fn writeComponent(self: *Transpile, element: *const Element, name: []const u8) Error!void {
     const display_name = if (std.mem.findScalarLast(u8, name, '.')) |dot| name[dot + 1 ..] else name;
     const is_client = self.attributeNamed(element, "client") != null;
+    const is_async = self.attributeNamed(element, "async") != null or self.attributeNamed(element, "fallback") != null;
 
-    try self.writeCall("cmp", element);
+    try self.writeCall(if (is_async) "cmpAsync" else "cmp", element);
     try self.writeTag(element, "", name);
     try self.writeIndent();
-    try self.write(if (is_client) ".{ .src = @src(), .client = true },\n" else ".{ .src = @src() },\n");
-
-    try self.writeIndent();
-    try self.print(".{{ .name = \"{s}\"", .{display_name});
+    try self.print(".{{ .src = @src(), .name = \"{s}\"", .{display_name});
     if (is_client) {
         const path = self.path orelse "unknown.zig";
         const component: ClientComponentMetadata = try .init(
@@ -414,12 +412,24 @@ fn writeComponent(self: *Transpile, element: *const Element, name: []const u8) E
         );
         try self.client_components.append(self.arena, component);
         try self.print(", .client = .{{ .name = \"{s}\", .id = \"{s}\" }}", .{ display_name, component.id });
-    } else for (element.attributes) |attribute| {
-        if (!attribute.kind.isBuiltin() or self.isNamed(attribute, "allocator")) continue;
+    }
+    for ([_][]const u8{ "caching", "escaping" }) |builtin| if (self.attributeNamed(element, builtin)) |attribute| {
         try self.write(", ");
         try self.writeBuiltin(attribute);
-    }
+    };
     try self.write(" },\n");
+
+    if (is_async) {
+        try self.writeIndent();
+        try self.write(".{ ");
+        var is_first = true;
+        for ([_][]const u8{ "async", "fallback" }) |builtin| if (self.attributeNamed(element, builtin)) |attribute| {
+            if (!is_first) try self.write(", ");
+            is_first = false;
+            try self.writeBuiltin(attribute);
+        };
+        try self.write(" },\n");
+    }
 
     try self.writeIndent();
     try self.writeProps(element, if (is_client) &.{} else element.children);

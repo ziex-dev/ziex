@@ -73,17 +73,22 @@ pub fn Segment(comptime T: type) type {
             const entry = self.getInternal(key) orelse return null;
 
             if (entry.expired(io)) {
-                // release getInternal's borrow
-                entry.release();
+                // getInternal's borrow, held until we're done with the entry
+                defer entry.release();
 
+                // another thread may have removed or replaced it since
                 self.mutex.lockUncancelable(io);
-                _ = self.lookup.remove(key);
-                self.size -= entry._size;
+                const ours = self.lookup.get(key) == entry;
+                if (ours) {
+                    _ = self.lookup.remove(key);
+                    self.size -= entry._size;
+                }
                 self.mutex.unlock(io);
-                self.list.remove(io, entry._node);
-
-                // and now release the cache's implicit borrow
-                entry.release();
+                if (ours) {
+                    self.list.remove(io, entry._node);
+                    // the cache's implicit borrow
+                    entry.release();
+                }
                 return null;
             }
 
@@ -251,39 +256,43 @@ pub fn Segment(comptime T: type) type {
             return true;
         }
 
+        // Appends copies of the live keys that start with `prefix`.
+        pub fn keys(self: *Self, allocator: Allocator, prefix: []const u8, out: *std.ArrayList([]u8)) !void {
+            const io = self.io;
+            self.mutex.lockSharedUncancelable(io);
+            defer self.mutex.unlockShared(io);
+            var it = self.lookup.iterator();
+            while (it.next()) |kv| {
+                if (!std.mem.startsWith(u8, kv.key_ptr.*, prefix) or kv.value_ptr.*.expired(io)) continue;
+                const copy = try allocator.dupe(u8, kv.key_ptr.*);
+                errdefer allocator.free(copy);
+                try out.append(allocator, copy);
+            }
+        }
+
         // This is an expensive call (even more so since we know this is being called
-        // on each segment). We optimize what we can, by first collecting the matching
-        // entries under a shared lock. This is nice since the expensive prefix match
-        // won't block concurrent gets.
+        // on each segment).
         pub fn delPrefix(self: *Self, allocator: Allocator, prefix: []const u8) !usize {
             const io = self.io;
             var matching: std.ArrayList(*Entry) = .empty;
             defer matching.deinit(allocator);
 
-            self.mutex.lockSharedUncancelable(io);
-            var it = self.lookup.iterator();
-            while (it.next()) |map_entry| {
-                if (std.mem.startsWith(u8, map_entry.key_ptr.*, prefix)) {
-                    try matching.append(allocator, map_entry.value_ptr.*);
+            // Collected and removed under one lock: an entry freed in between can't be touched.
+            {
+                self.mutex.lockUncancelable(io);
+                defer self.mutex.unlock(io);
+                var it = self.lookup.iterator();
+                while (it.next()) |map_entry| {
+                    if (std.mem.startsWith(u8, map_entry.key_ptr.*, prefix)) {
+                        try matching.append(allocator, map_entry.value_ptr.*);
+                    }
+                }
+                for (matching.items) |entry| {
+                    _ = self.lookup.remove(entry.key);
+                    self.size -= entry._size;
                 }
             }
-            self.mutex.unlockShared(io);
-
             const entries = matching.items;
-            if (entries.len == 0) {
-                return 0;
-            }
-
-            var lookup = &self.lookup;
-            self.mutex.lockUncancelable(io);
-            for (entries) |entry| {
-                // Use saturating subtraction to handle race condition where
-                // entry was already deleted between shared and exclusive lock
-                if (lookup.remove(entry.key)) {
-                    self.size = self.size -| entry._size;
-                }
-            }
-            self.mutex.unlock(io);
 
             // list and entry have their own thread safety
             var list = &self.list;

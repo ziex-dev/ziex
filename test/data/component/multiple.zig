@@ -7,32 +7,27 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     Button,
-                    .{ .src = @src() },
-                    .{ .name = "Button" },
+                    .{ .src = @src(), .name = "Button" },
                     .{ .title = "Submit" },
                 ),
                 _zx.cmp(
                     Button,
-                    .{ .src = @src() },
-                    .{ .name = "Button" },
+                    .{ .src = @src(), .name = "Button" },
                     .{ .title = "Cancel" },
                 ),
                 _zx.cmp(
                     AsyncScore,
-                    .{ .src = @src() },
-                    .{ .name = "AsyncScore" },
+                    .{ .src = @src(), .name = "AsyncScore" },
                     .{ .index = 1, .label = "Score" },
                 ),
                 _zx.cmp(
                     AsyncScore,
-                    .{ .src = @src() },
-                    .{ .name = "AsyncScore" },
+                    .{ .src = @src(), .name = "AsyncScore" },
                     .{ .index = 2, .label = "Points" },
                 ),
                 _zx.cmp(
                     AsyncScore,
-                    .{ .src = @src() },
-                    .{ .name = "AsyncScore" },
+                    .{ .src = @src(), .name = "AsyncScore" },
                     .{ .index = 3, .label = "Rating" },
                 ),
             }),

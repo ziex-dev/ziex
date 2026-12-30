@@ -1,6 +1,6 @@
 import { newHttpState, toResponse, type HttpState } from "./http";
 import { newWsState, type WsState } from "./ws";
-import { defaultKV, instantiate, type Bindings, type ImportsFactory, type Instance } from "./instance";
+import { defaultKV, instantiate, type Bindings, type ImportsFactory, type Instance, type InstantiateOptions } from "./instance";
 
 const MAX_IDLE_INSTANCES = 4;
 const MAX_REQUESTS_PER_INSTANCE = 1000;
@@ -56,7 +56,7 @@ export async function serveReused(opts: ServeOptions): Promise<Response> {
     return toResponse(inst.http, done);
 }
 
-function isHealthy(inst: ReusableInstance): boolean {
+export function isHealthy(inst: Pick<ReusableInstance, "served" | "memory">): boolean {
     return inst.served < MAX_REQUESTS_PER_INSTANCE &&
         inst.memory().buffer.byteLength <= MAX_INSTANCE_MEMORY;
 }
@@ -67,9 +67,7 @@ export async function createReusable(opts: ServeOptions): Promise<ReusableInstan
     const bindings: LiveBindings = { kv: {}, db: {}, email: {}, bucket: {} };
     setBindings(bindings, opts);
 
-    let onPark!: () => void;
-    const parked = new Promise<void>((resolve) => { onPark = resolve; });
-    const inst = instantiate({
+    const inst = await park({
         module: opts.module,
         request: opts.request,
         body: opts.body,
@@ -77,22 +75,22 @@ export async function createReusable(opts: ServeOptions): Promise<ReusableInstan
         bindings,
         http,
         ws,
-        onPark,
     });
+    return { ...inst, http, ws, bindings, served: 0 };
+}
+
+/** An initialized instance; each `serve` answers the request it has then. */
+export async function park(opts: Omit<InstantiateOptions, "onPark">): Promise<Instance & Pick<ReusableInstance, "serve">> {
+    let onPark!: () => void;
+    const parked = new Promise<void>((resolve) => { onPark = resolve; });
+    const inst = instantiate({ ...opts, onPark });
 
     const exited = inst.promising(inst.instance.exports._start as () => void)().then(() => {
         throw new Error("ziex: wasm exited before parking for reuse");
     });
     await Promise.race([parked, exited]);
 
-    return {
-        ...inst,
-        serve: inst.promising(inst.instance.exports.__zx_serve as () => void),
-        http,
-        ws,
-        bindings,
-        served: 0,
-    };
+    return { ...inst, serve: inst.promising(inst.instance.exports.__zx_serve as () => void) };
 }
 
 // In place: the instance's handlers hold on to these objects.

@@ -7,14 +7,12 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     None,
-                    .{ .src = @src() },
-                    .{ .name = "None" },
+                    .{ .src = @src(), .name = "None" },
                     .{},
                 ),
                 _zx.cmp(
                     Null,
-                    .{ .src = @src() },
-                    .{ .name = "Null" },
+                    .{ .src = @src(), .name = "Null" },
                     .{},
                 ),
             }),

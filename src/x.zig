@@ -22,19 +22,33 @@ const Options = struct {
     escaping: ?zx.attr.Escaping = .html,
     async: ?zx.attr.Async = .sync,
     fallback: ?*const Component = null,
-    caching: ?zx.attr.Caching = null,
-    client: ?ClientOptions = null,
+    caching: ?ElementCaching = null,
     /// Real tag name when `tag == .custom` (web components).
     custom_tag: ?[:0]const u8 = null,
-    /// The component's display name (e.g. "FeatureCard"), emitted by the
-    /// transpiler. This is authoritative: `@src().fn_name` cannot be used here
-    /// because it resolves to the enclosing function, not the component.
-    name: ?[]const u8 = null,
+};
+
+// `@caching="10s"` becomes `.caching = .tag("10s")`, which on an element ends here.
+const ElementCaching = struct {
+    pub fn tag(comptime value: []const u8) ElementCaching {
+        @compileError("`@caching` works on components only: move this markup into one, `<Name @caching=\"" ++ value ++ "\" />`");
+    }
 };
 
 pub const ComptimeOptions = struct {
     src: ?std.lang.SourceLocation = null,
-    client: bool = false,
+    /// The component's display name (e.g. "FeatureCard"), emitted by the
+    /// transpiler. This is authoritative: `@src().fn_name` cannot be used here
+    /// because it resolves to the enclosing function, not the component.
+    name: []const u8 = "",
+    client: ?ClientOptions = null,
+    caching: ?zx.attr.Caching = null,
+    // Elements only; here for its error.
+    escaping: ?zx.attr.Escaping = null,
+};
+
+pub const AsyncOptions = struct {
+    async: ?zx.attr.Async = .sync,
+    fallback: ?*const Component = null,
 };
 
 pub const InitOptions = struct {
@@ -606,22 +620,34 @@ fn ContextType(comptime static: ?InitOptions) type {
             return result;
         }
 
-        pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Checked(func, @TypeOf(props)) {
-            if (@TypeOf(func) == type) return self.cmp(StructComponent(func).call, copts, options, props);
+        pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, props: anytype) Checked(func, @TypeOf(props)) {
+            comptime checkOptions(copts);
+            if (@TypeOf(func) == type) return self.cmp(StructComponent(func).call, copts, props);
             if (comptime isComptimeComponent(func)) return cmpComptime(self, func, copts, props);
             if (@inComptime()) @compileError(std.fmt.comptimePrint(
                 "comptime components can only render elements and other comptime components, found runtime component `{s}`{s}",
                 .{ @typeName(@TypeOf(func)), callSite(copts) },
             ));
+            return self.cmpRuntime(func, copts, .{}, props);
+        }
+
+        /// `cmp` for a component with `@async` or `@fallback`.
+        pub fn cmpAsync(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: AsyncOptions, props: anytype) Checked(func, @TypeOf(props)) {
+            comptime checkOptions(copts);
+            if (@TypeOf(func) == type) return self.cmpAsync(StructComponent(func).call, copts, options, props);
+            if (comptime isComptimeComponent(func)) @compileError(std.fmt.comptimePrint(
+                "`{s}` is a comptime component, so there's nothing to wait for: remove `@async` and `@fallback`{s}",
+                .{ @typeName(@TypeOf(func)), callSite(copts) },
+            ));
             return self.cmpRuntime(func, copts, options, props);
         }
 
-        fn cmpRuntime(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: Options, props: anytype) Component {
+        fn cmpRuntime(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: AsyncOptions, props: anytype) Component {
             const allocator = self.getAlloc();
 
             const sig = comptime Component.Fn.Signature.of(func);
 
-            const name = options.name orelse "";
+            const name = copts.name;
             // #230: comptime-known props (and key) live in rodata instead of the heap.
             const static_props = comptime sig.Props != null and !sig.has(.hooks) and !sig.has(.children) and prp.isComptime(@TypeOf(props));
             var comp_fn = if (static_props) blk: {
@@ -629,8 +655,21 @@ fn ContextType(comptime static: ?InitOptions) type {
                 break :blk Component.Fn.initStatic(func, name, allocator, value, comptime prp.comptimeKey(value));
             } else Component.Fn.init(func, name, allocator, props);
 
-            // Apply builtin attributes from options
-            comp_fn.caching = options.caching;
+            comp_fn.async = options.async orelse .sync;
+            comp_fn.fallback = options.fallback;
+
+            if (copts.caching) |caching| if (zx.platform.role == .server) {
+                const unhashable = comptime unhashableProps(sig);
+                if (caching.key == null) {
+                    if (copts.src == null) @compileError("`@caching` without a key needs the call site's `.src`");
+                    if (unhashable) |why| @compileError(std.fmt.comptimePrint(
+                        "`@caching` needs a key here, as {s}: `@caching=\"10s:some-key\"`{s}",
+                        .{ why, callSite(copts) },
+                    ));
+                }
+                comp_fn.caching = caching;
+                if (unhashable == null) comp_fn.props_hash = comp_fn.propsHash(func);
+            };
 
             // Derive a stable, unique instance id entirely at comptime from this
             // `cmp` call site's source location. `@src()` already encodes file +
@@ -647,10 +686,10 @@ fn ContextType(comptime static: ?InitOptions) type {
             // Render the component on the server for SSR, then hydrate on client.
             // On Browser (already on the client), skip the island wrapper - just render
             // the component directly as a function component.
-            if (options.client != null and zx.platform.role == .client) {
+            if (copts.client != null and zx.platform.role == .client) {
                 return comp_fn.toComponent();
             }
-            if (options.client) |client_opts| {
+            if (copts.client) |client_opts| {
                 const name_copy = allocator.alloc(u8, client_opts.name.len) catch @panic("OOM");
                 @memcpy(name_copy, client_opts.name);
                 const id_copy = allocator.alloc(u8, client_opts.id.len) catch @panic("OOM");
@@ -704,9 +743,21 @@ fn ownerLabel(comptime options: ?InitOptions) []const u8 {
     return std.fmt.comptimePrint(" (component `{s}` at {s}:{d}:{d})", .{ src.fn_name, src.file, src.line, src.column });
 }
 
+fn checkOptions(comptime copts: ComptimeOptions) void {
+    if (copts.escaping != null) @compileError("`@escaping` works on elements only: put it on the one that holds the text" ++ callSite(copts));
+    if (copts.client != null and copts.caching != null) @compileError("`@caching` can't be used with `@client`: cache a component around it instead" ++ callSite(copts));
+}
+
 fn callSite(comptime copts: ComptimeOptions) []const u8 {
     const src = copts.src orelse return "";
     return std.fmt.comptimePrint(" (rendered in `{s}` at {s}:{d}:{d})", .{ src.fn_name, src.file, src.line, src.column });
+}
+
+// Why a component's cached HTML can't be told apart by its props, or null when it can.
+fn unhashableProps(comptime sig: Component.Fn.Signature) ?[]const u8 {
+    if (sig.has(.children)) return "the component takes children";
+    const bad = prp.unhashable(sig.Props orelse return null) orelse return null;
+    return "its props hold a `" ++ @typeName(bad) ++ "`";
 }
 
 const NoProps = struct {};
@@ -768,7 +819,7 @@ fn cmpComptime(self: anytype, comptime func: anytype, comptime copts: ComptimeOp
             "make it a `zx.Component.Slot` if it's markup{s}",
         .{ field, @typeName(@TypeOf(func)), callSite(copts) },
     ));
-    if (copts.client) @compileError(std.fmt.comptimePrint(
+    if (copts.client != null) @compileError(std.fmt.comptimePrint(
         "`{s}` is a comptime component and can't be a @client island{s}",
         .{ @typeName(@TypeOf(func)), callSite(copts) },
     ));

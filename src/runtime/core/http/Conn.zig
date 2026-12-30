@@ -30,6 +30,8 @@ cookie_header: []const u8 = "",
 // As sent, for a method `Request.Method` can't name.
 method_name: ?[]const u8 = null,
 route_match: ?Router.RouteMatch = null,
+// The app read who is asking (cookies, `Authorization`), so the response isn't shared.
+personal: bool = false,
 
 // --- response --- //
 status: u16 = 200,
@@ -78,6 +80,7 @@ pub fn request(self: *Conn, method: Request.Method, pathname: []const u8, url: [
         .search = self.search,
         .arena = self.allocator,
         .cookie_header = self.cookie_header,
+        .cookies_read = &self.personal,
         .transport = self.http(),
     });
 }
@@ -143,7 +146,9 @@ fn reqText(userdata: ?*anyopaque) ?[]const u8 {
 }
 
 fn reqHeaderGet(userdata: ?*anyopaque, name: []const u8) ?[]const u8 {
-    for (self_(userdata).headers) |entry| {
+    const self = self_(userdata);
+    if (std.ascii.eqlIgnoreCase(name, "cookie") or std.ascii.eqlIgnoreCase(name, "authorization")) self.personal = true;
+    for (self.headers) |entry| {
         if (std.ascii.eqlIgnoreCase(entry.name, name)) return entry.value;
     }
     return null;
@@ -306,6 +311,15 @@ fn headerSet(self: *Conn, name: []const u8, value: []const u8) void {
         }
     }
     self.resp_headers.append(self.allocator, .{ .name = name, .value = value }) catch {};
+}
+
+// Before the headers are sent. A cache on the way may otherwise keep a response that says
+// nothing (Cloudflare's: 2 hours), cookies or not.
+pub fn defaultCacheControl(self: *Conn) void {
+    for (self.resp_headers.items) |entry| for ([_][]const u8{ "Cache-Control", "Expires" }) |name| {
+        if (std.ascii.eqlIgnoreCase(entry.name, name)) return;
+    };
+    headerSet(self, "Cache-Control", "private, no-cache");
 }
 
 fn wsUpgrade(userdata: ?*anyopaque, data: ?[]const u8) anyerror!void {

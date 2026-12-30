@@ -19,7 +19,7 @@ test "comptime props > only the box is allocated" {
     const a = fa.allocator();
     var ctx = x.allocInit(a, .{});
 
-    const c = ctx.cmp(Labeled, .{}, .{}, .{ .label = "static", .key = 1 });
+    const c = ctx.cmp(Labeled, .{}, .{ .label = "static", .key = 1 });
     defer c.deinit(a);
     try testing.expectEqual(1, fa.allocations);
     try testing.expect(c.@"fn".vtable.static);
@@ -33,7 +33,7 @@ test "comptime props > runtime props still allocate props and key" {
 
     var label: []const u8 = "runtime";
     _ = &label;
-    const c = ctx.cmp(Labeled, .{}, .{}, .{ .label = label, .key = 1 });
+    const c = ctx.cmp(Labeled, .{}, .{ .label = label, .key = 1 });
     defer c.deinit(a);
     try testing.expectEqual(3, fa.allocations);
     try testing.expect(!c.@"fn".vtable.static);
@@ -47,8 +47,8 @@ test "comptime props > key matches the runtime key" {
 
     var label: []const u8 = "runtime";
     _ = &label;
-    const static = ctx.cmp(Labeled, .{}, .{}, .{ .label = "a", .key = 42 });
-    const runtime = ctx.cmp(Labeled, .{}, .{}, .{ .label = label, .key = 42 });
+    const static = ctx.cmp(Labeled, .{}, .{ .label = "a", .key = 42 });
+    const runtime = ctx.cmp(Labeled, .{}, .{ .label = label, .key = 42 });
     try testing.expectEqualStrings(runtime.@"fn".key.?, static.@"fn".key.?);
 }
 
@@ -57,9 +57,9 @@ test "comptime props > same props share one static value" {
     defer arena.deinit();
     var ctx = x.allocInit(arena.allocator(), .{});
 
-    const first = ctx.cmp(Labeled, .{}, .{}, .{ .label = "same" });
-    const second = ctx.cmp(Labeled, .{}, .{}, .{ .label = "same" });
-    const other = ctx.cmp(Labeled, .{}, .{}, .{ .label = "other" });
+    const first = ctx.cmp(Labeled, .{}, .{ .label = "same" });
+    const second = ctx.cmp(Labeled, .{}, .{ .label = "same" });
+    const other = ctx.cmp(Labeled, .{}, .{ .label = "other" });
     try testing.expectEqual(first.@"fn".data, second.@"fn".data);
     try testing.expect(first.@"fn".data != other.@"fn".data);
 }
@@ -92,7 +92,7 @@ fn Card(props: CardProps) Component {
         .children = _zx.chs(.{
             _zx.expr(props.title),
             _zx.expr(props.level),
-            _zx.cmp(Badge, .{}, .{}, .{}),
+            _zx.cmp(Badge, .{}, .{}),
             _zx.expr([_]Component{ _zx.txt("a"), _zx.txt("b") }),
         }),
         .fallback = _zx.ptr(_zx.txt("loading")),
@@ -114,7 +114,7 @@ test "comptime component > builds the tree without allocating" {
     var fa: std.testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });
     var ctx = x.allocInit(fa.allocator(), .{});
 
-    const c = ctx.cmp(Badge, .{}, .{}, .{});
+    const c = ctx.cmp(Badge, .{}, .{});
     try testing.expectEqual(0, fa.allocations);
     try testing.expectEqual(.span, c.element.tag);
     try testing.expectEqual(2, c.element.attributes.?.len);
@@ -126,8 +126,8 @@ test "comptime component > tree is shared static data" {
     defer arena.deinit();
     var ctx = x.allocInit(arena.allocator(), .{});
 
-    const first = ctx.cmp(Card, .{}, .{}, .{ .title = "t" });
-    const second = ctx.cmp(Card, .{}, .{}, .{ .title = "t" });
+    const first = ctx.cmp(Card, .{}, .{ .title = "t" });
+    const second = ctx.cmp(Card, .{}, .{ .title = "t" });
     try testing.expectEqual(first.element.children.?.ptr, second.element.children.?.ptr);
 }
 
@@ -137,7 +137,7 @@ test "comptime component > props, nesting, spread and fallback render" {
     const a = arena.allocator();
     var ctx = x.allocInit(a, .{});
 
-    const c = ctx.cmp(Card, .{}, .{}, .{ .title = "Hello" });
+    const c = ctx.cmp(Card, .{}, .{ .title = "Hello" });
     try testing.expectEqualStrings("loading", c.element.fallback.?.text);
     try testing.expectEqualStrings(
         \\<section id="Hello" title="Hello">Hello2<span class="badge" data-n="7">hi42</span>ab</section>
@@ -149,7 +149,7 @@ test "comptime component > optional error return type" {
     defer arena.deinit();
     var ctx = x.allocInit(arena.allocator(), .{});
 
-    const c = ctx.cmp(Fallible, .{}, .{}, .{});
+    const c = ctx.cmp(Fallible, .{}, .{});
     try testing.expectEqual(.p, c.element.tag);
 }
 
@@ -164,7 +164,7 @@ test "tree > a miss in a static tree copies nothing" {
     var fa: std.testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });
     var ctx = x.allocInit(fa.allocator(), .{});
 
-    var root = ctx.cmp(Card, .{}, .{}, .{ .title = "t" });
+    var root = ctx.cmp(Card, .{}, .{ .title = "t" });
     const children = root.element.children.?;
     try testing.expectEqual(null, tree.getElementByName(&root, fa.allocator(), testing.io, .body));
     try testing.expectEqual(0, fa.allocations);
@@ -177,7 +177,7 @@ test "tree > a hit in a static tree copies only the path" {
     var fa: std.testing.FailingAllocator = .init(arena.allocator(), .{});
     var ctx = x.allocInit(fa.allocator(), .{});
 
-    var root = ctx.cmp(Card, .{}, .{}, .{ .title = "t" });
+    var root = ctx.cmp(Card, .{}, .{ .title = "t" });
     const static_children = root.element.children.?;
     const found = tree.getElementByName(&root, fa.allocator(), testing.io, .span) orelse return error.NotFound;
     try testing.expectEqualStrings("badge", found.element.attributes.?[0].value.?);
@@ -185,7 +185,7 @@ test "tree > a hit in a static tree copies only the path" {
     try testing.expectEqual(1, fa.allocations);
     try testing.expect(found == &root.element.children.?[2]);
     try testing.expect(static_children.ptr != root.element.children.?.ptr);
-    try testing.expectEqual(static_children.ptr, ctx.cmp(Card, .{}, .{}, .{ .title = "t" }).element.children.?.ptr);
+    try testing.expectEqual(static_children.ptr, ctx.cmp(Card, .{}, .{ .title = "t" }).element.children.?.ptr);
 }
 
 test "tree > resolves a function component on the path, keeps static siblings shared" {
@@ -194,8 +194,8 @@ test "tree > resolves a function component on the path, keeps static siblings sh
     const a = arena.allocator();
     var ctx = x.allocInit(a, .{});
 
-    const body = ctx.cmp(Badge, .{}, .{}, .{});
-    var root = ctx.ele(.html, .{ .children = ctx.chs(.{ ctx.cmp(Head, .{}, .{}, .{}), body }) });
+    const body = ctx.cmp(Badge, .{}, .{});
+    var root = ctx.ele(.html, .{ .children = ctx.chs(.{ ctx.cmp(Head, .{}, .{}), body }) });
     const original = root.element.children.?;
 
     const head = tree.getElementByName(&root, a, testing.io, .head) orelse return error.NotFound;
@@ -205,6 +205,21 @@ test "tree > resolves a function component on the path, keeps static siblings sh
     try testing.expect(original.ptr != root.element.children.?.ptr);
     try testing.expect(original[0] == .@"fn");
     try testing.expectEqual(body.element.children.?.ptr, root.element.children.?[1].element.children.?.ptr);
+}
+
+test "tree > looking for head and body calls no component in the page" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var ctx = x.allocInit(a, .{});
+
+    var page = ctx.ele(.main, .{ .children = ctx.chs(.{ctx.cmp(Head, .{}, .{})}) });
+    try testing.expectEqual(null, tree.getElementByName(&page, a, testing.io, .body));
+    try testing.expect(page.element.children.?[0] == .@"fn");
+
+    var document = ctx.ele(.html, .{ .children = ctx.chs(.{ctx.ele(.body, .{ .children = ctx.chs(.{ctx.cmp(Head, .{}, .{})}) })}) });
+    try testing.expectEqual(null, tree.getElementByName(&document, a, testing.io, .head));
+    try testing.expect(document.element.children.?[0].element.children.?[0] == .@"fn");
 }
 
 // Comptime pages: `pub fn Page() zx.Component`
@@ -322,7 +337,7 @@ fn Split(props: SplitProps) Component {
 
 fn StaticPanel() Component {
     var _zx = x.init(.{});
-    return _zx.cmp(Panel, .{}, .{}, .{ .title = "Static", .children = _zx.txt("fixed") });
+    return _zx.cmp(Panel, .{}, .{ .title = "Static", .children = _zx.txt("fixed") });
 }
 
 const BoxProps = struct { children: Slot };
@@ -343,8 +358,8 @@ test "slot > runtime children fill a comptime tree" {
     var fa: std.testing.FailingAllocator = .init(arena.allocator(), .{});
     var ctx = x.allocInit(fa.allocator(), .{});
 
-    const one = ctx.cmp(Panel, .{}, .{}, .{ .title = "Hi", .children = runtimeText("one") });
-    const two = ctx.cmp(Panel, .{}, .{}, .{ .title = "Hi", .children = runtimeText("two") });
+    const one = ctx.cmp(Panel, .{}, .{ .title = "Hi", .children = runtimeText("one") });
+    const two = ctx.cmp(Panel, .{}, .{ .title = "Hi", .children = runtimeText("two") });
     // Only the path to the hole (section, div) is copied.
     try testing.expectEqual(4, fa.allocations);
     try testing.expectEqual(one.element.children.?[0].element.children.?.ptr, two.element.children.?[0].element.children.?.ptr);
@@ -357,7 +372,7 @@ test "slot > named slots and defaults" {
     defer arena.deinit();
     var ctx = x.allocInit(arena.allocator(), .{});
 
-    const c = ctx.cmp(Split, .{}, .{}, .{ .left = runtimeText("L"), .right = runtimeText("R") });
+    const c = ctx.cmp(Split, .{}, .{ .left = runtimeText("L"), .right = runtimeText("R") });
     try testing.expectEqualStrings("<div data-gap=\"1\">L<hr />R</div>", try render(arena.allocator(), c));
 }
 
@@ -365,7 +380,7 @@ test "slot > comptime children make a fully static tree" {
     var fa: std.testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });
     var ctx = x.allocInit(fa.allocator(), .{});
 
-    const c = ctx.cmp(StaticPanel, .{}, .{}, .{});
+    const c = ctx.cmp(StaticPanel, .{}, .{});
     try testing.expectEqual(0, fa.allocations);
     try testing.expectEqualStrings("fixed", c.element.children.?[1].element.children.?[0].text);
 }
@@ -375,7 +390,7 @@ test "slot > works on allocator components too" {
     defer arena.deinit();
     var ctx = x.allocInit(arena.allocator(), .{});
 
-    const c = ctx.cmp(Box, .{}, .{}, .{ .children = runtimeText("boxed") });
+    const c = ctx.cmp(Box, .{}, .{ .children = runtimeText("boxed") });
     try testing.expectEqualStrings("<div>boxed</div>", try render(arena.allocator(), try c.@"fn".call()));
 }
 
@@ -411,7 +426,7 @@ test "struct component > runtime render gets fields from attributes" {
 
     var name: []const u8 = "Ziex";
     _ = &name;
-    const c = ctx.cmp(Greeting, .{}, .{}, .{ .name = name });
+    const c = ctx.cmp(Greeting, .{}, .{ .name = name });
     try testing.expectEqualStrings("<p>Ziex!</p>", try render(a, c));
 }
 
@@ -419,7 +434,7 @@ test "struct component > render(self) builds at comptime" {
     var fa: std.testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });
     var ctx = x.allocInit(fa.allocator(), .{});
 
-    const c = ctx.cmp(Static, .{}, .{}, .{});
+    const c = ctx.cmp(Static, .{}, .{});
     try testing.expectEqual(0, fa.allocations);
     try testing.expectEqual(.hr, c.element.tag);
 }
@@ -470,7 +485,7 @@ test "bake > matches the runtime walk" {
     const a = arena.allocator();
     var ctx = x.allocInit(a, .{});
 
-    const c = ctx.cmp(Markup, .{}, .{}, .{});
+    const c = ctx.cmp(Markup, .{}, .{});
     try testing.expect(c.element.static);
     const baked = c.element.baked orelse return error.NotBaked;
     const walked = try render(a, try unbaked(a, c));
@@ -487,7 +502,7 @@ test "bake > another base path walks the tree" {
     const a = arena.allocator();
     var ctx = x.allocInit(a, .{});
 
-    const c = ctx.cmp(Markup, .{}, .{}, .{});
+    const c = ctx.cmp(Markup, .{}, .{});
     const out = try renderWith(a, c, "/base");
     try testing.expectEqualStrings(try renderWith(a, try unbaked(a, c), "/base"), out);
     try testing.expect(std.mem.indexOf(u8, out, "href=\"/base/docs\"") != null);
@@ -507,7 +522,7 @@ test "bake > injecting into head keeps body baked" {
     const a = arena.allocator();
     var ctx = x.allocInit(a, .{});
 
-    var root = ctx.cmp(Document, .{}, .{}, .{});
+    var root = ctx.cmp(Document, .{}, .{});
     const head = tree.getElementByName(&root, a, testing.io, .head) orelse return error.NotFound;
     try tree.appendChild(head, a, .{ .text = "injected" });
     try testing.expectEqual(null, root.element.baked);

@@ -707,18 +707,7 @@ fn collectExampleLinks(a: Allocator, files: Files) ![]Link {
     return links.items;
 }
 
-const Unsupported = struct { caching: bool, websocket: bool, non_get: []const []const u8 };
-
-fn containsAfter(hay: []const u8, word: []const u8, then: []const u8) bool {
-    var i: usize = 0;
-    while (std.mem.findPos(u8, hay, i, word)) |at| : (i = at + 1) {
-        const before_ok = at == 0 or !isWord(hay[at - 1]);
-        const end = at + word.len;
-        const after_ok = end == hay.len or !isWord(hay[end]);
-        if (before_ok and after_ok and std.mem.findPos(u8, hay, end, then) != null) return true;
-    }
-    return false;
-}
+const Unsupported = struct { websocket: bool, non_get: []const []const u8 };
 
 fn detectUnsupported(a: Allocator, files: Files) !Unsupported {
     var all: std.ArrayList(u8) = .empty;
@@ -731,15 +720,7 @@ fn detectUnsupported(a: Allocator, files: Files) !Unsupported {
     for ([_][]const u8{ "POST", "PUT", "DELETE", "PATCH" }) |m| {
         if (hasPubFn(code, m)) try non_get.append(a, m);
     }
-    var dot_caching = false;
-    var i: usize = 0;
-    while (std.mem.findPos(u8, code, i, ".caching")) |at| : (i = at + 1) {
-        const j = skipWs(code, at + ".caching".len);
-        if (j < code.len and code[j] == '=') dot_caching = true;
-    }
     return .{
-        .caching = hasWord(code, "@caching") or dot_caching or hasWord(code, "zx.cache.") or
-            containsAfter(code, "Page.Options", "caching") or containsAfter(code, "Layout.Options", "caching"),
         .websocket = hasPubFn(code, "Socket") or hasPubFn(code, "SocketOpen") or
             hasWord(code, "zx.Route.Socket") or
             hasWord(code, ".socket.upgrade") or hasWord(code, "zx.websocket"),
@@ -779,7 +760,6 @@ fn buildSampleHomePage(a: Allocator, files: Files) ![]const u8 {
     }
 
     var notices: std.ArrayList([]const u8) = .empty;
-    if (unsupported.caching) try notices.append(a, "Caching is not supported in the playground.");
     if (unsupported.websocket) try notices.append(a, "WebSockets are not supported in the playground.");
     if (unsupported.non_get.len > 0) {
         const methods = try std.mem.join(a, "/", unsupported.non_get);
@@ -802,7 +782,7 @@ fn ensureMinimalAppShell(a: Allocator, files: *Files) !void {
 
     const unsupported = try detectUnsupported(a, files.*);
     const links = try collectExampleLinks(a, files.*);
-    const has_unsupported = unsupported.caching or unsupported.websocket or unsupported.non_get.len > 0;
+    const has_unsupported = unsupported.websocket or unsupported.non_get.len > 0;
     const needs_home = !files.contains("app/pages/page.zx") or links.len > 0 or has_unsupported;
 
     // A snippet that owns `/` moves to /demo so the generated home can link to it.

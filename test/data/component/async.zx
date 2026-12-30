@@ -1,0 +1,14 @@
+pub fn Page(allocator: zx.Allocator) zx.Component {
+    return (
+        <main @allocator={allocator}>
+            <Orders id={1} @async={.stream} @fallback={(<p>Loading</p>)} />
+            <Orders id={2} @async={.stream} @caching="10s" />
+        </main>
+    );
+}
+
+fn Orders(allocator: zx.Allocator, props: struct { id: u32 }) zx.Component {
+    return (<p @{allocator}>Order {props.id}</p>);
+}
+
+const zx = @import("zx");

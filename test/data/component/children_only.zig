@@ -7,8 +7,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     Wrapper,
-                    .{ .src = @src() },
-                    .{ .name = "Wrapper" },
+                    .{ .src = @src(), .name = "Wrapper" },
                     .{ .children = _zx.ele(.fragment, .{ .children = _zx.chs(.{
                         _zx.ele(
                             .p,
@@ -22,8 +21,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
                 ),
                 _zx.cmp(
                     Container,
-                    .{ .src = @src() },
-                    .{ .name = "Container" },
+                    .{ .src = @src(), .name = "Container" },
                     .{ .children = _zx.ele(.fragment, .{ .children = _zx.chs(.{
                         _zx.ele(
                             .span,

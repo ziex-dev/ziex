@@ -45,7 +45,8 @@ fn write(bytes: []const u8) std.Io.Writer.Error!void {
     } else ext.http.write(bytes);
 }
 
-pub fn commit(allocator: std.mem.Allocator, conn: *const Conn, streaming: bool) !void {
+pub fn commit(allocator: std.mem.Allocator, conn: *Conn, streaming: bool) !void {
+    conn.defaultCacheControl();
     var aw = std.Io.Writer.Allocating.init(allocator);
     defer aw.deinit();
     if (comptime stdio) {

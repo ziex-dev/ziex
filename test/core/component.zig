@@ -114,7 +114,6 @@ test "island > cmp builds hydrate_id + zxon props, ssr runs at render" {
     var zx_ctx = zx.x.allocInit(a, .{});
     const island = zx_ctx.cmp(
         WithHooks,
-        .{},
         .{ .name = "WithHooks", .client = .{ .name = "WithHooks", .id = "hid123" } },
         .{ .label = "Main Counter", .initial = 5 },
     );
@@ -139,7 +138,6 @@ test "island > render emits comment markers and ssr body" {
     var zx_ctx = zx.x.allocInit(a, .{});
     const island = zx_ctx.cmp(
         WithProps,
-        .{},
         .{ .name = "WithProps", .client = .{ .name = "WithProps", .id = "abc" } },
         .{ .label = "Hi", .initial = 2 },
     );
@@ -157,7 +155,6 @@ test "island > empty props omits zxon payload in marker" {
     var zx_ctx = zx.x.allocInit(a, .{});
     const island = zx_ctx.cmp(
         Alone,
-        .{},
         .{ .name = "Alone", .client = .{ .name = "Alone", .id = "z" } },
         .{},
     );
@@ -175,7 +172,7 @@ test "plain > not an island" {
     const a = arena.allocator();
 
     var zx_ctx = zx.x.allocInit(a, .{});
-    const comp = zx_ctx.cmp(Alone, .{}, .{ .name = "Alone" }, .{});
+    const comp = zx_ctx.cmp(Alone, .{ .name = "Alone" }, .{});
     try testing.expect(comp == .@"fn");
     try testing.expect(!comp.@"fn".isIsland());
 }
@@ -188,7 +185,6 @@ test "devtool > serialize includes props via dump_props" {
     var zx_ctx = zx.x.allocInit(a, .{});
     const comp = zx_ctx.cmp(
         WithHooks,
-        .{},
         .{ .name = "WithHooks" },
         .{ .label = "Hello", .initial = 42 },
     );
@@ -210,7 +206,6 @@ test "devtool > outline has a line per component" {
     var zx_ctx = zx.x.allocInit(a, .{});
     const island = zx_ctx.cmp(
         WithHooks,
-        .{},
         .{ .name = "WithHooks", .client = .{ .name = "WithHooks", .id = "z" } },
         .{ .label = "Hello", .initial = 42 },
     );
@@ -245,8 +240,7 @@ test "jsx > is an island whose props the browser reads" {
     var aw: std.Io.Writer.Allocating = .init(arena.allocator());
     try _zx.cmp(
         JsxCounter,
-        .{ .src = @src(), .client = true },
-        .{ .name = "JsxCounter", .client = .{ .name = "JsxCounter", .id = "hid123" } },
+        .{ .src = @src(), .name = "JsxCounter", .client = .{ .name = "JsxCounter", .id = "hid123" } },
         .{ .initial = 3 },
     ).render(&aw.writer, .{});
     try testing.expectEqualStrings(

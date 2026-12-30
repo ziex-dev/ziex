@@ -373,6 +373,11 @@ test "component_root_cmp" {
     try test_render("component/root_cmp", @import("./../data/component/root_cmp.zig").Page);
 }
 
+test "component_async" {
+    try test_transpile("component/async");
+    try test_render("component/async", @import("./../data/component/async.zig").Page);
+}
+
 test "component_caching" {
     try test_transpile("component/caching");
     try test_render("component/caching", @import("./../data/component/caching.zig").Page);
@@ -594,6 +599,7 @@ fn getPageFn(comptime path: []const u8) ?fn (std.mem.Allocator) zx.Component {
         .{ "component/csr_zig", @import("./../data/component/csr_zig.zig") },
         .{ "component/import", @import("./../data/component/import.zig") },
         .{ "component/root_cmp", @import("./../data/component/root_cmp.zig") },
+        .{ "component/async", @import("./../data/component/async.zig") },
         .{ "component/caching", @import("./../data/component/caching.zig") },
         .{ "component/optional", @import("./../data/component/optional.zig") },
         .{ "attribute/builtin", @import("./../data/attribute/builtin.zig") },

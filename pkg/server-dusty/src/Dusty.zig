@@ -35,7 +35,6 @@ pub fn Backend(comptime H: type) type {
         listen_cfg: [1]dusty.Listener = undefined,
         stop_event: std.Io.Event = .unset,
         serve_err: ?anyerror = null,
-        page_cache: ?Pipeline.PageCache = null,
         pinger: Pipeline.Pinger,
 
         pub fn init(io: std.Io, allocator: std.mem.Allocator, config: Pipeline.Config, app_ctx: H, inita: anytype) !*Self {
@@ -54,7 +53,6 @@ pub fn Backend(comptime H: type) type {
                 .port = listen.port,
                 .inner_port = Pipeline.net.port(allocator, inita, .inner),
                 .outer_port = Pipeline.net.port(allocator, inita, .outer),
-                .page_cache = try Pipeline.pageCache(io, allocator, config),
                 .pinger = .{ .interval = config.server.websocket.ping_interval orelse Pipeline.Pinger.default_interval },
             };
 
@@ -69,7 +67,6 @@ pub fn Backend(comptime H: type) type {
             self.stop();
             self.inner.deinit();
             self.pinger.deinit(self.io);
-            if (self.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
 
@@ -169,7 +166,6 @@ pub fn Backend(comptime H: type) type {
                 .io = self.io,
                 .config = self.config,
                 .app_ctx = @ptrCast(self.app_ctx_ptr),
-                .page_cache = if (self.page_cache) |*cache| cache else null,
             }, .{
                 .method = method,
                 .url = url,

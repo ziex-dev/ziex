@@ -7,7 +7,6 @@ const app_opts = @import("app_opts");
 const zx = @import("../../../../root.zig");
 const App = @import("../../App.zig");
 const Server = @import("../Server.zig");
-const AppConfig = @import("../Config.zig");
 const ext = @import("../../../server/wasm/extern.zig");
 const imports = @import("../../../wasm/imports.zig");
 const core_handler = @import("../Router/Handler.zig");
@@ -25,8 +24,6 @@ const Method = zx.server.Request.Method;
 const base_path = app_opts.app_base_path;
 const feat_cache = app_opts.feat_cache_server;
 const is_dev = App.mode == .dev;
-
-const MaybePageCache = if (feat_cache) PageCache else void;
 
 var g_inita: zx.Init = undefined;
 var g_request_arena: std.heap.ArenaAllocator = .init(zx.allocator);
@@ -233,7 +230,6 @@ const Ctx = struct {
     pathname: []const u8,
     matched_route: ?*const core_handler.Route,
     out: *std.Io.Writer,
-    page_cache: *MaybePageCache,
     cache_status: PageCache.Status,
 
     fn shouldCapture(self: *const Ctx) bool {
@@ -242,10 +238,11 @@ const Ctx = struct {
 
     fn storePageCache(self: *const Ctx, body: []const u8) void {
         if (comptime !feat_cache) return;
-        self.page_cache.store(self.request, self.response, .{
+        _ = PageCache.store(self.request, self.response, .{
             .status = self.conn.status,
             .body = body,
             .content_type = headerGet(self.conn.resp_headers.items, "Content-Type") orelse "text/html",
+            .personal = self.conn.personal,
         });
     }
 };
@@ -278,11 +275,6 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
     // A HEAD response has no body.
     var discard: std.Io.Writer.Discarding = .init(&.{});
 
-    var page_cache: MaybePageCache = if (feat_cache)
-        try PageCache.initKv(io, allocator, zx.kv.scoped(.@"page-cache"), AppConfig.Cache{})
-    else {};
-    defer if (feat_cache) page_cache.deinit();
-
     const matched = if (conn.route_match) |m| m.route else null;
     var ctx: Ctx = .{
         .allocator = allocator,
@@ -294,12 +286,11 @@ fn serve(process_init: zx.Init, allocator: std.mem.Allocator) !void {
         .pathname = args.pathname,
         .matched_route = matched,
         .out = if (args.method == .HEAD) &discard.writer else &host.writer,
-        .page_cache = &page_cache,
         .cache_status = .disabled,
     };
 
     if (feat_cache) {
-        ctx.cache_status = page_cache.tryServe(ctx.request, ctx.response);
+        ctx.cache_status = PageCache.tryServe(ctx.request, ctx.response);
         if (ctx.cache_status == .hit) return sendBody(&ctx);
     }
 

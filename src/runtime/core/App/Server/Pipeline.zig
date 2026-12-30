@@ -45,8 +45,6 @@ pub const Ctx = struct {
     io: std.Io,
     config: Config,
     app_ctx: ?*anyopaque = null,
-    // From `pageCache`.
-    page_cache: ?*PageCache = null,
 };
 
 pub const Incoming = struct {
@@ -95,13 +93,6 @@ pub const Transport = struct {
         upgrade_data: ?[]const u8,
     ) anyerror!void = null,
 };
-
-/// The cache for pages with `caching`, or null when the app doesn't enable the feature.
-/// The backend owns it, and passes it in each `Ctx`.
-pub fn pageCache(io: std.Io, allocator: std.mem.Allocator, config: Config) !?PageCache {
-    if (comptime !feat_cache) return null;
-    return try PageCache.initMem(io, allocator, config.cache);
-}
 
 /// Handle one request and send its response through `transport`.
 pub fn serve(ctx: Ctx, in: Incoming, transport: Transport) !Result {
@@ -167,13 +158,8 @@ const Exchange = struct {
         const files_first = x.route == null or std.mem.startsWith(u8, x.path, "/assets/");
         if (files_first) if (try x.staticFile()) return .{};
 
-        if (comptime feat_cache) if (!is_devtool_req) if (x.ctx.page_cache) |cache| {
-            x.cache_status = cache.tryServe(x.request, x.response);
-            if (comptime is_dev) switch (x.cache_status) {
-                .hit => Devtool.Services.pageAccess(.hit, x.request.pathname),
-                .miss => Devtool.Services.pageAccess(.miss, x.request.pathname),
-                .skip, .disabled => {},
-            };
+        if (comptime feat_cache) if (!is_devtool_req) {
+            x.cache_status = PageCache.tryServe(x.request, x.response);
             if (x.cache_status == .hit) {
                 try x.flush();
                 return .{};
@@ -245,11 +231,13 @@ const Exchange = struct {
 
     fn write(x: *Exchange, body: []const u8) !void {
         if (x.request.method == .HEAD) return x.head(body.len);
+        x.conn.defaultCacheControl();
         try x.transport.write(x.transport.ptr, x.conn, body);
     }
 
     // A Content-Length the route set itself wins: its HEAD handler has no body to measure.
     fn head(x: *Exchange, length: ?u64) !void {
+        x.conn.defaultCacheControl();
         var len = length;
         const headers = &x.conn.resp_headers;
         var i: usize = 0;
@@ -282,6 +270,7 @@ const Exchange = struct {
             try x.head(null);
             return true;
         }
+        x.conn.defaultCacheControl();
         var c = component;
         try send(x.transport.ptr, x.conn, &c);
         return true;
@@ -299,6 +288,7 @@ const Exchange = struct {
         var shell: std.Io.Writer.Allocating = .init(x.ctx.arena);
         const async_components = Router.streamComponent(x.ctx.io, component, x.ctx.arena, &shell.writer, App.base_path) catch |err| return x.fail(err);
         if (x.request.method == .HEAD) return x.head(null);
+        x.conn.defaultCacheControl();
         try x.transport.ssr(x.transport.ptr, x.conn, shell.written(), async_components);
     }
 
@@ -325,10 +315,11 @@ const Exchange = struct {
     fn store(x: *Exchange, body: []const u8) void {
         if (comptime !feat_cache) return;
         if (x.cache_status != .miss) return;
-        x.ctx.page_cache.?.store(x.request, x.response, .{
+        _ = PageCache.store(x.request, x.response, .{
             .status = x.conn.status,
             .body = body,
             .content_type = x.http.resHeaderGet("Content-Type"),
+            .personal = x.conn.personal,
         });
     }
 
@@ -404,7 +395,7 @@ const Exchange = struct {
                 const body = if (action == .storage)
                     try Devtool.Storage.handle(arena, x.ctx.io, text)
                 else
-                    try Devtool.Services.handle(arena, x.ctx.io, text, x.ctx.page_cache);
+                    try Devtool.Services.handle(arena, x.ctx.io, text);
                 x.conn.setContentTypeStr("application/json");
                 try x.write(body);
             },

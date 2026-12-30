@@ -344,6 +344,7 @@ pub const ComponentSerializable = struct {
         if (comp_fn.isIsland()) {
             try appendBuiltin(allocator, &list, "client", "true");
         }
+        if (comp_fn.async != .sync) try appendBuiltin(allocator, &list, "async", @tagName(comp_fn.async));
         if (comp_fn.caching) |caching| {
             const value = try formatCachingValue(allocator, caching);
             defer allocator.free(value);

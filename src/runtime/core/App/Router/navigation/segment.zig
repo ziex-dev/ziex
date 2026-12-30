@@ -92,7 +92,7 @@ const Links = struct {
             .none, .text => {},
             .@"fn" => |func| {
                 // Islands keep their own links, and a cached component is the same on every page.
-                if (func.isIsland() or func.caching != null) return;
+                if (func.isIsland() or func.caching != null or func.async == .stream) return;
                 try self.visit(func.callIn(null, self.io) catch return);
             },
             .element => |elem| {

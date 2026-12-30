@@ -5,7 +5,7 @@ const builtin = @import("builtin");
 
 const zx = @import("../../../../root.zig");
 const PubSub = @import("PubSub.zig");
-const PageCache = @import("../../../server/PageCache.zig");
+const pages_namespace = zx.Cache.pages_namespace;
 
 const protocol = zx.util.devtool.services;
 const Request = protocol.Request;
@@ -105,9 +105,9 @@ pub fn stop() void {
     options = .{};
 }
 
-pub fn handle(arena: Allocator, request_io: std.Io, body: []const u8, pages: ?*PageCache) ![]const u8 {
+pub fn handle(arena: Allocator, request_io: std.Io, body: []const u8) ![]const u8 {
     _ = request_io;
-    const response = respond(arena, body, pages) catch |err| Response{ .err = describe(err) };
+    const response = respond(arena, body) catch |err| Response{ .err = describe(err) };
     return response.stringify(arena);
 }
 
@@ -120,7 +120,7 @@ fn describe(err: anyerror) []const u8 {
     };
 }
 
-fn respond(arena: Allocator, body: []const u8, pages: ?*PageCache) !Response {
+fn respond(arena: Allocator, body: []const u8) !Response {
     if (!started) return error.Unavailable;
     const request = try std.json.parseFromSliceLeaky(Request, arena, body, .{ .ignore_unknown_fields = true });
     var response: Response = .{};
@@ -154,8 +154,8 @@ fn respond(arena: Allocator, body: []const u8, pages: ?*PageCache) !Response {
             try setFlag(arena, request.name, request.value);
             saveSettings(arena);
         },
-        .invalidate => response.count = @intFromBool(try invalidate(request.source, request.namespace, request.name, pages)),
-        .invalidate_all => response.count = try invalidateAll(arena, pages),
+        .invalidate => response.count = @intFromBool(try invalidate(request.source, request.namespace, request.name)),
+        .invalidate_all => response.count = try invalidateAll(arena),
         .send => response.count = try sendTo(request.id, request.value orelse ""),
         .publish => response.count = PubSub.publishAll(io, request.name, request.value orelse ""),
     }
@@ -397,11 +397,8 @@ fn freeFlag(f: protocol.Flag) void {
 // --- Cache --- //
 
 fn cacheAccess(access: zx.Cache.Access, namespace: []const u8, key: []const u8) void {
+    if (std.mem.eql(u8, namespace, pages_namespace)) return recordAccess(.page, access, "", key);
     recordAccess(.data, access, namespace, key);
-}
-
-pub fn pageAccess(access: zx.Cache.Access, path: []const u8) void {
-    recordAccess(.page, access, "", path);
 }
 
 fn recordAccess(source: protocol.CacheEntry.Source, access: zx.Cache.Access, namespace: []const u8, key: []const u8) void {
@@ -440,7 +437,7 @@ fn freeEntry(e: protocol.CacheEntry) void {
     gpa.free(e.key);
 }
 
-fn invalidate(source: protocol.CacheEntry.Source, namespace: []const u8, key: []const u8, pages: ?*PageCache) !bool {
+fn invalidate(source: protocol.CacheEntry.Source, namespace: []const u8, key: []const u8) !bool {
     {
         // The filesystem backend joins these to a path, so only ones the app used.
         lock();
@@ -448,11 +445,7 @@ fn invalidate(source: protocol.CacheEntry.Source, namespace: []const u8, key: []
         if (findEntry(source, namespace, key) == null) return error.NotFound;
     }
     switch (source) {
-        .page => {
-            const removed = (pages orelse return error.NotFound).del(key);
-            pageAccess(.delete, key);
-            return removed;
-        },
+        .page => return zx.cache.pages().delete(key),
         .data => {
             var c = zx.cache;
             c.namespace = namespace;
@@ -461,18 +454,19 @@ fn invalidate(source: protocol.CacheEntry.Source, namespace: []const u8, key: []
     }
 }
 
-fn invalidateAll(arena: Allocator, pages: ?*PageCache) !usize {
+fn invalidateAll(arena: Allocator) !usize {
     const tracked = blk: {
         lock();
         defer unlock();
         break :blk try dupe(arena, @as([]const protocol.CacheEntry, cache.items));
     };
-    var count: usize = if (pages) |p| p.delPath("") else 0;
+    var count: usize = 0;
     var done: std.StringHashMapUnmanaged(void) = .empty;
     for (tracked) |e| {
-        if (e.source != .data or (try done.getOrPut(arena, e.namespace)).found_existing) continue;
+        const ns = if (e.source == .page) pages_namespace else e.namespace;
+        if ((try done.getOrPut(arena, ns)).found_existing) continue;
         var c = zx.cache;
-        c.namespace = e.namespace;
+        c.namespace = ns;
         count += try c.deletePrefix("");
     }
     return count;

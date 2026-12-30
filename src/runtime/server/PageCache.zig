@@ -1,406 +1,100 @@
-const PageCache = @This();
-
+// Whole responses of routes with `caching`, kept in `zx.cache.pages()` as `<path>?<query>`:
+// the content type on a line of its own, then the body.
 const std = @import("std");
 const zx = @import("../../root.zig");
-const AppConfig = @import("../core/App/Config.zig");
+const handlers = @import("handlers.zig");
 const Request = @import("../core/http/Request.zig");
 const Response = @import("../core/http/Response.zig");
 const navigation = @import("../core/App/Router/navigation.zig");
 
 const Allocator = std.mem.Allocator;
-const Mem = zx.Cache.Mem;
 const ServerApp = zx.server.App;
-const log = std.log.scoped(.page_cache);
-
-userdata: ?*anyopaque = null,
-vtable: *const VTable,
-io: std.Io,
-config: AppConfig.Cache,
-allocator: Allocator,
 
 pub const Status = @import("PageCache/status.zig").Status;
-
-pub const Entry = struct {
-    body: []const u8,
-    etag: []const u8,
-    content_type: ?[]const u8 = null,
-    /// Unix seconds; 0 means no expiry. Set by `get`, ignored by `put`.
-    expires: u64 = 0,
-
-    pub fn deinit(self: Entry, allocator: Allocator) void {
-        allocator.free(self.body);
-        allocator.free(self.etag);
-        if (self.content_type) |ct| allocator.free(ct);
-    }
-
-    pub fn removedFromCache(self: Entry, allocator: Allocator) void {
-        self.deinit(allocator);
-    }
-};
-
-pub const VTable = struct {
-    get: *const fn (userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?Entry,
-    put: *const fn (userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerror!void,
-    del: *const fn (userdata: ?*anyopaque, key: []const u8) bool,
-    delPrefix: *const fn (userdata: ?*anyopaque, prefix: []const u8) usize,
-    deinit: *const fn (userdata: ?*anyopaque) void,
-};
 
 pub const Stored = struct {
     status: u16,
     body: []const u8,
     content_type: ?[]const u8 = null,
+    // See `Conn.personal`.
+    personal: bool = false,
 };
 
-/// In-memory page cache backed by `Cache.Mem` (native server).
-pub fn initMem(io: std.Io, allocator: Allocator, config: AppConfig.Cache) !PageCache {
-    const state = try allocator.create(MemState);
-    errdefer allocator.destroy(state);
-    state.* = .{
-        .allocator = allocator,
-        .cache = try Mem.Cache(Entry).init(io, allocator, .{
-            .max_size = config.max_size,
-        }),
+pub fn tryServe(req: Request, res: Response) Status {
+    if (zx.cache.memory == null) return .disabled;
+    const ttl = cacheableTtl(req) orelse return .skip;
+    const name = key(req) catch return .skip;
+    const found = (zx.cache.pages().getRendered(req.arena, name, handlers.build_id) catch null) orelse return .miss;
+    const line = std.mem.findScalar(u8, found.bytes, '\n') orelse return .miss;
+    const body = found.bytes[line + 1 ..];
+
+    const now = std.Io.Timestamp.now(zx.cache.io, .real).toSeconds();
+    const left: u32 = @intCast(std.math.clamp(@as(i64, @intCast(found.expires_at)) - now, 0, ttl));
+    const etag = setHeaders(res, req.arena, body, ttl, left);
+
+    if (req.headers.get("if-none-match")) |known| if (std.mem.eql(u8, known, etag)) {
+        res.setStatus(.not_modified);
+        return .hit;
     };
-    return .{
-        .userdata = state,
-        .vtable = &mem_vtable,
-        .io = io,
-        .config = config,
-        .allocator = allocator,
-    };
-}
-
-/// Persistent/edge page cache backed by `zx.Kv` (WASM / Workers KV, etc.).
-pub fn initKv(io: std.Io, allocator: Allocator, kv: zx.Kv, config: AppConfig.Cache) !PageCache {
-    const state = try allocator.create(Kv);
-    errdefer allocator.destroy(state);
-    state.* = .{
-        .io = io,
-        .allocator = allocator,
-        .kv = kv,
-    };
-    return .{
-        .userdata = state,
-        .vtable = &kv_vtable,
-        .io = io,
-        .config = config,
-        .allocator = allocator,
-    };
-}
-
-pub fn deinit(self: *PageCache) void {
-    self.vtable.deinit(self.userdata);
-    self.userdata = null;
-}
-
-/// Try to serve from cache. Returns cache status.
-pub fn tryServe(self: *PageCache, req: Request, res: Response) Status {
-    const ttl = checkCacheable(self.config, req, null) catch |err| return statusFromError(err);
-
-    // Arena-owned; no explicit free.
-    const entry = (self.vtable.get(self.userdata, req.arena, req.pathname) catch null) orelse return .miss;
-    const left: u32 = if (entry.expires == 0) ttl else @intCast(@min(ttl, entry.expires -| unixNow(self.io)));
-
-    if (req.headers.get("if-none-match")) |client_etag| {
-        if (std.mem.eql(u8, client_etag, entry.etag)) {
-            res.setStatus(.not_modified);
-            setCacheHeaders(res, entry.etag, req.arena, ttl, .{ .hit = left });
-            return .hit;
-        }
-    }
-
-    if (entry.content_type) |ct| res.headers.set("Content-Type", ct);
-    setCacheHeaders(res, entry.etag, req.arena, ttl, .{ .hit = left });
-    res.text(entry.body);
+    if (line > 0) res.headers.set("Content-Type", found.bytes[0..line]);
+    res.text(body);
     return .hit;
 }
 
-/// Cache a successful response.
-pub fn store(self: *PageCache, req: Request, res: Response, info: Stored) void {
-    const ttl = checkCacheable(self.config, req, .{
-        .status = info.status,
-        .body_len = info.body.len,
-    }) catch return;
-
-    const etag = self.allocator.print("\"{x}\"", .{std.hash.Wyhash.hash(0, info.body)}) catch return;
-
-    const cached_body = self.allocator.dupe(u8, info.body) catch {
-        self.allocator.free(etag);
-        return;
+// Whether the response was kept, for everyone who asks for the same URL.
+pub fn store(req: Request, res: Response, info: Stored) bool {
+    if (info.status != 200 or info.body.len == 0 or info.personal) return false;
+    const http = req.transport;
+    if (http.resHeaderGet("Set-Cookie") != null) return false;
+    if (http.resHeaderGet("Cache-Control")) |cc| for ([_][]const u8{ "no-store", "private" }) |directive| {
+        if (std.ascii.findIgnoreCase(cc, directive) != null) return false;
     };
-
-    const cached_ct: ?[]const u8 = if (info.content_type) |ct|
-        self.allocator.dupe(u8, ct) catch {
-            self.allocator.free(cached_body);
-            self.allocator.free(etag);
-            return;
-        }
-    else
-        null;
-
-    const header_etag = req.arena.dupe(u8, etag) catch etag;
-
-    // `put` takes ownership of the Entry (frees on failure).
-    self.vtable.put(self.userdata, req.pathname, .{
-        .body = cached_body,
-        .etag = etag,
-        .content_type = cached_ct,
-    }, ttl) catch |err| {
-        log.warn("Failed to cache page {s}: {}", .{ req.pathname, err });
-        return;
+    const ttl = cacheableTtl(req) orelse return false;
+    const name = key(req) catch return false;
+    const entry = std.mem.concat(req.arena, u8, &.{ info.content_type orelse "", "\n", info.body }) catch return false;
+    zx.cache.pages().putRendered(name, entry, handlers.build_id, .{ .ttl = .fromSeconds(ttl) }) catch |err| {
+        std.log.scoped(.page_cache).warn("Failed to cache page {s}: {t}", .{ req.pathname, err });
+        return false;
     };
-
-    setCacheHeaders(res, header_etag, req.arena, ttl, .stored);
+    _ = setHeaders(res, req.arena, info.body, ttl, null);
+    return true;
 }
 
-const Served = union(enum) { hit: u32, stored };
+fn key(req: Request) Allocator.Error![]const u8 {
+    const query = std.mem.trimStart(u8, req.search, "?");
+    return std.mem.concat(req.arena, u8, &.{ req.pathname, if (query.len > 0) "?" else "", query });
+}
 
-// `Cache-Status` is RFC 9211
-fn setCacheHeaders(res: Response, etag: []const u8, arena: Allocator, ttl: u32, served: Served) void {
-    res.headers.set("ETag", etag);
+// Returns the ETag. `left` is what remains of a hit's TTL, null when just stored.
+// `Cache-Status` is RFC 9211.
+fn setHeaders(res: Response, arena: Allocator, body: []const u8, ttl: u32, left: ?u32) []const u8 {
+    const etag = arena.print("\"{x}\"", .{std.hash.Wyhash.hash(0, body)}) catch "";
+    if (etag.len > 0) res.headers.set("ETag", etag);
     res.headers.set("Cache-Control", arena.print("public, max-age={d}", .{ttl}) catch "public, max-age=300");
-    switch (served) {
-        .hit => |left| {
-            res.headers.set("Age", arena.print("{d}", .{ttl - left}) catch "0");
-            res.headers.set("Cache-Status", arena.print("ziex; hit; ttl={d}", .{left}) catch "ziex; hit");
-        },
-        .stored => res.headers.set("Cache-Status", "ziex; fwd=uri-miss; stored"),
-    }
+    if (left) |l| {
+        res.headers.set("Age", arena.print("{d}", .{ttl - l}) catch "0");
+        res.headers.set("Cache-Status", arena.print("ziex; hit; ttl={d}", .{l}) catch "ziex; hit");
+    } else res.headers.set("Cache-Status", "ziex; fwd=uri-miss; stored");
+    return etag;
 }
-
-pub const Error = error{
-    Disabled,
-    MissingRouteData,
-    NotConfigured,
-    UnsupportedMethod,
-    UnsupportedPath,
-    ZeroTtl,
-    UnsupportedHttpStatus,
-    EmptyBody,
-};
-
-const ResponseCheck = struct {
-    status: ?u16 = null,
-    body_len: ?usize = null,
-};
 
 /// Adjust cache status for display when the response is not cacheable.
 pub fn effectiveStatus(cache_status: Status, http_status: u16) Status {
-    _ = checkCacheable(null, null, .{ .status = http_status }) catch return .skip;
-    return cache_status;
-}
-
-fn statusFromError(err: Error) Status {
-    return switch (err) {
-        error.Disabled => .disabled,
-        error.MissingRouteData => .skip,
-        error.NotConfigured => .skip,
-        error.UnsupportedMethod => .skip,
-        error.UnsupportedPath => .skip,
-        error.ZeroTtl => .skip,
-        error.UnsupportedHttpStatus => .skip,
-        error.EmptyBody => .skip,
-    };
+    return if (http_status == 200) cache_status else .skip;
 }
 
 /// The route's `caching` TTL in seconds.
 pub fn routeTtl(route: *const ServerApp.Route) error{ NotConfigured, ZeroTtl }!u32 {
-    const caching: ?zx.attr.Caching = blk: {
-        if (route.page_opts) |o| break :blk o.caching;
-        if (route.layout_opts) |o| break :blk o.caching;
-        if (route.notfound_opts) |o| break :blk o.caching;
-        if (route.route_opts) |o| break :blk o.caching;
-        break :blk null;
-    };
-    const c = caching orelse return error.NotConfigured;
-    if (c.ttl.nanoseconds == 0) return error.ZeroTtl;
-    return @intCast(c.ttl.toSeconds());
+    const caching = route.caching orelse return error.NotConfigured;
+    if (caching.ttl.nanoseconds == 0) return error.ZeroTtl;
+    return @intCast(caching.ttl.toSeconds());
 }
 
-/// Validate whether a request/response may be cached. Returns the route TTL when a request is provided.
-fn checkCacheable(
-    config: ?AppConfig.Cache,
-    req: ?Request,
-    response: ?ResponseCheck,
-) Error!u32 {
-    if (config) |cfg| {
-        if (cfg.max_size == 0) return error.Disabled;
-    }
-
-    if (req) |r| {
-        if (r.method != .GET) return error.UnsupportedMethod;
-        if (std.mem.startsWith(u8, r.pathname, "/.well-known/_zx/")) return error.UnsupportedPath;
-        // Partial replies depend on the client's outlets; full ones are cached for documents.
-        if (navigation.segment.requested(r)) return error.UnsupportedPath;
-    }
-
-    const ttl = ttl_blk: {
-        if (req) |r| {
-            const match = zx.Router.matchRoute(r.pathname, .{ .match = .exact }) orelse return error.MissingRouteData;
-            break :ttl_blk try routeTtl(match.route);
-        } else break :ttl_blk 0;
-    };
-
-    if (response) |r| {
-        if (r.status) |status| {
-            if (status != 200) return error.UnsupportedHttpStatus;
-        }
-        if (r.body_len) |len| {
-            if (len == 0) return error.EmptyBody;
-        }
-    }
-
-    return ttl;
-}
-
-pub fn del(self: *PageCache, path: []const u8) bool {
-    return self.vtable.del(self.userdata, path);
-}
-
-pub fn delPath(self: *PageCache, path_prefix: []const u8) usize {
-    return self.vtable.delPrefix(self.userdata, path_prefix);
-}
-
-// --- Cache.Mem backend --- //
-
-const MemState = struct {
-    allocator: Allocator,
-    cache: Mem.Cache(Entry),
-};
-
-const mem_vtable = VTable{
-    .get = &memGet,
-    .put = &memPut,
-    .del = &memDel,
-    .delPrefix = &memDelPrefix,
-    .deinit = &memDeinit,
-};
-
-fn memState(userdata: ?*anyopaque) *MemState {
-    return @ptrCast(@alignCast(userdata.?));
-}
-
-fn memGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?Entry {
-    const state = memState(userdata);
-    const entry = state.cache.get(key) orelse return null;
-    defer entry.release();
-    return .{
-        .body = try allocator.dupe(u8, entry.value.body),
-        .etag = try allocator.dupe(u8, entry.value.etag),
-        .content_type = if (entry.value.content_type) |ct| try allocator.dupe(u8, ct) else null,
-        .expires = entry.expires,
-    };
-}
-
-fn memPut(userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerror!void {
-    const state = memState(userdata);
-    errdefer value.deinit(state.allocator);
-    try state.cache.put(key, value, .{ .ttl = ttl });
-}
-
-fn memDel(userdata: ?*anyopaque, key: []const u8) bool {
-    return memState(userdata).cache.del(key);
-}
-
-fn memDelPrefix(userdata: ?*anyopaque, prefix: []const u8) usize {
-    return memState(userdata).cache.delPrefix(prefix) catch 0;
-}
-
-fn memDeinit(userdata: ?*anyopaque) void {
-    const state = memState(userdata);
-    const allocator = state.allocator;
-    state.cache.deinit();
-    allocator.destroy(state);
-}
-
-// --- zx.Kv backend --- //
-
-const KvStored = struct {
-    body: []const u8,
-    etag: []const u8,
-    content_type: ?[]const u8 = null,
-    /// Unix seconds; 0 means no expiry.
-    expires_at: u64 = 0,
-};
-
-const Kv = struct {
-    io: std.Io,
-    allocator: Allocator,
-    kv: zx.Kv,
-};
-
-const kv_vtable = VTable{
-    .get = &kvGet,
-    .put = &kvPut,
-    .del = &kvDel,
-    .delPrefix = &kvDelPrefix,
-    .deinit = &kvDeinit,
-};
-
-fn kvState(userdata: ?*anyopaque) *Kv {
-    return @ptrCast(@alignCast(userdata.?));
-}
-
-fn unixNow(io: std.Io) u64 {
-    const ts = std.Io.Timestamp.now(io, .real);
-    return @intCast(@divTrunc(ts.nanoseconds, std.time.ns_per_s));
-}
-
-fn kvGet(userdata: ?*anyopaque, allocator: Allocator, key: []const u8) anyerror!?Entry {
-    const state = kvState(userdata);
-    const stored = (try state.kv.as(allocator, key, KvStored)) orelse return null;
-    if (stored.expires_at != 0 and stored.expires_at <= unixNow(state.io)) {
-        allocator.free(stored.body);
-        allocator.free(stored.etag);
-        if (stored.content_type) |ct| allocator.free(ct);
-        state.kv.delete(key) catch {};
-        return null;
-    }
-    return .{
-        .body = stored.body,
-        .etag = stored.etag,
-        .content_type = stored.content_type,
-        .expires = stored.expires_at,
-    };
-}
-
-fn kvPut(userdata: ?*anyopaque, key: []const u8, value: Entry, ttl: u32) anyerror!void {
-    const state = kvState(userdata);
-    defer value.deinit(state.allocator);
-    const expires_at: u64 = if (ttl == 0) 0 else unixNow(state.io) + ttl;
-    try state.kv.putAs(state.allocator, key, KvStored{
-        .body = value.body,
-        .etag = value.etag,
-        .content_type = value.content_type,
-        .expires_at = expires_at,
-    }, .{
-        .ttl = if (ttl == 0) null else .fromSeconds(ttl),
-    });
-}
-
-fn kvDel(userdata: ?*anyopaque, key: []const u8) bool {
-    const state = kvState(userdata);
-    state.kv.delete(key) catch return false;
-    return true;
-}
-
-fn kvDelPrefix(userdata: ?*anyopaque, prefix: []const u8) usize {
-    const state = kvState(userdata);
-    const keys = state.kv.list(state.allocator, prefix) catch return 0;
-    defer {
-        for (keys) |k| state.allocator.free(k);
-        state.allocator.free(keys);
-    }
-    var count: usize = 0;
-    for (keys) |k| {
-        state.kv.delete(k) catch continue;
-        count += 1;
-    }
-    return count;
-}
-
-fn kvDeinit(userdata: ?*anyopaque) void {
-    const state = kvState(userdata);
-    state.allocator.destroy(state);
+fn cacheableTtl(req: Request) ?u32 {
+    if (req.method != .GET) return null;
+    if (std.mem.startsWith(u8, req.pathname, "/.well-known/_zx/")) return null;
+    // Partial replies depend on the client's outlets; full ones are cached for documents.
+    if (navigation.segment.requested(req)) return null;
+    const match = zx.Router.matchRoute(req.pathname, .{ .match = .exact }) orelse return null;
+    return routeTtl(match.route) catch null;
 }

@@ -7,8 +7,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     FragmentComponent,
-                    .{ .src = @src() },
-                    .{ .name = "FragmentComponent" },
+                    .{ .src = @src(), .name = "FragmentComponent" },
                     .{},
                 ),
             }),

@@ -32,5 +32,6 @@ pub const Options = struct {
     rendering: ?Page.Options.Rendering = null,
     /// Default for every page below this layout.
     navigation: ?Page.Options.Navigation = null,
+    /// Default for every page below this layout, except dynamic ones.
     caching: ?zx.attr.Caching = null,
 };

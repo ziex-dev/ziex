@@ -63,6 +63,7 @@ fn start(live: *Live) !void {
             _ = headers.orderedRemove(i);
         } else i += 1;
     }
+    live.conn.defaultCacheControl();
     live.started = true;
     try live.backend.start(live.backend.ptr, live.conn);
 }

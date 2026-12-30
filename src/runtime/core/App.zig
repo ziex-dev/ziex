@@ -250,7 +250,7 @@ var db: zx.Db = undefined;
 
 var kv_fs: zx.Kv.Fs = undefined;
 var cache_fs: zx.Kv.Fs = undefined;
-var cache_on_kv = false;
+var cache_ready = false;
 
 const AiProvider = if (app_opts.feat_ai_server) std.meta.stringToEnum(zx.Ai.Provider, app_opts.ai_provider).?.Type() else void;
 var ai_provider: AiProvider = undefined;
@@ -368,11 +368,11 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
         }
 
         // Feature ==> zx.cache (`@caching`): memory in front of `zx.kv`.
-        if (comptime app_opts.feat_cache_server and wasm_server and wasm_kv_enabled) {
+        if (comptime app_opts.feat_cache_server and wasm_server and wasm_kv_enabled) if (cfg.cache.max_size > 0) {
             cache = try zx.Cache.init(alloc, io, zx.kv, .{ .max_size = cfg.cache.max_size });
             zx.cache = cache;
-            cache_on_kv = true;
-        }
+            cache_ready = true;
+        };
 
         // Feature ==> zx.ai
         if (comptime app_opts.feat_ai_server) {
@@ -410,17 +410,17 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
         resolved.kv_subdir = kv_subdir;
     }
 
-    // Feature ==> zx.cache (filesystem backend)
-    if (comptime app_opts.feat_cache_server) {
-        const cache_subdir = try std.Io.Dir.path.join(alloc, &.{ data_dir, "cache" });
-        cache_fs = .{ .io = io, .subdir = cache_subdir };
-        const cache_kv: zx.Kv = cache_fs.kv();
-        cache = try zx.Cache.init(alloc, io, cache_kv, .{
-            .max_size = cfg.cache.max_size,
-        });
+    // Feature ==> zx.cache: memory, in front of the filesystem with `persist`
+    if (comptime app_opts.feat_cache_server) if (cfg.cache.max_size > 0) {
+        if (cfg.cache.persist) {
+            const cache_subdir = try std.Io.Dir.path.join(alloc, &.{ data_dir, "cache" });
+            cache_fs = .{ .io = io, .subdir = cache_subdir };
+            resolved.cache_subdir = cache_subdir;
+        }
+        cache = try zx.Cache.init(alloc, io, if (cfg.cache.persist) cache_fs.kv() else null, .{ .max_size = cfg.cache.max_size });
         zx.cache = cache;
-        resolved.cache_subdir = cache_subdir;
-    }
+        cache_ready = true;
+    };
 
     // Feature ==> zx.db (sqlite, postgres or mysql backend)
     if (comptime app_opts.feat_sqlite_server or app_opts.feat_pg_server or app_opts.feat_mysql_server) {
@@ -740,14 +740,12 @@ fn freeResolved(alloc: std.mem.Allocator) void {
 
     // Feature ==> zx.cache
     if (comptime app_opts.feat_cache_server) {
-        if (resolved.cache_subdir) |s| {
-            zx.cache.deinit();
-            alloc.free(s);
-        } else if (cache_on_kv) {
+        if (cache_ready) {
             zx.cache.deinit();
             zx.cache = .failing;
-            cache_on_kv = false;
+            cache_ready = false;
         }
+        if (resolved.cache_subdir) |s| alloc.free(s);
     }
 
     // Feature ==> zx.kv

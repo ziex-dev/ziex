@@ -2,6 +2,7 @@ import { instantiate } from "./instance";
 import { newHttpState, type HttpState } from "./http";
 import { concatBytes, textDecoder, textEncoder } from "./mem";
 import { newWsState } from "./ws";
+import { isHealthy, park, supportsReuse, type ReusableInstance } from "./reuse";
 import { hasJspi } from "./jspi";
 import { toBytes, type KVValue, type PutOptions } from "./kv/entry";
 import type { KVNamespace } from "./kv";
@@ -18,6 +19,7 @@ export type Served = { status: number; headers: string; body: Uint8Array; log: s
  * Runs `module` for one request. `kvDir` is the `zx.kv` directory under the worker's
  * file system root (OPFS `zx/`), in `Kv.Fs`'s layout; empty keeps KV in memory.
  * A Promise with JSPI; without, the request runs synchronously (sleeps busy-wait).
+ * With JSPI an instance serves many requests, so what the app keeps in memory stays.
  */
 export function serve(
     module: WebAssembly.Module,
@@ -29,7 +31,49 @@ export function serve(
 ): Served | Promise<Served> {
     const kv = openKv(kvDir);
     if (!hasJspi) return run(module, method, url, headers, body, kv, false) as Served;
-    return kv.ready.then(() => run(module, method, url, headers, body, kv, true));
+    return kv.ready.then(() => supportsReuse(module)
+        ? runReused(module, method, url, headers, body, kv)
+        : run(module, method, url, headers, body, kv, true));
+}
+
+type Parked = Pick<ReusableInstance, "serve" | "setRequest" | "memory" | "http" | "served"> & { lines: string[] };
+
+async function runReused(
+    module: WebAssembly.Module,
+    method: string,
+    url: string,
+    headers: string,
+    body: Uint8Array,
+    kv: DirKv,
+): Promise<Served> {
+    let idle = kv.idle.get(module);
+    if (!idle) kv.idle.set(module, (idle = []));
+
+    const request = toRequest(method, url, headers);
+    let inst = idle.pop();
+    const http = inst?.http ?? newHttpState();
+    const lines = inst?.lines ?? [];
+    let error: unknown;
+    try {
+        if (inst) {
+            Object.assign(http, newHttpState());
+            inst.setRequest(request, body);
+        } else {
+            const parked = await park({
+                module, request, body, bindings: { kv: kv.bindings }, http, ws: newWsState(), log: (line) => lines.push(line),
+            });
+            inst = { ...parked, http, lines, served: 0 };
+        }
+        await inst.serve();
+        inst.served++;
+    } catch (e) {
+        // A trapped instance is dropped.
+        error = e ?? new Error("The server stopped");
+    }
+    await kv.flush();
+    const served = result(http, lines.splice(0), error);
+    if (inst && error === undefined && isHealthy(inst)) idle.push(inst);
+    return served;
 }
 
 function run(
@@ -51,8 +95,7 @@ function run(
     try {
         inst = instantiate({
             module,
-            // A plain `Headers` keeps the names a `Request` would drop (Cookie, Host, ...).
-            request: { url, method, headers: parseHeaders(headers) } as unknown as Request,
+            request: toRequest(method, url, headers),
             body,
             bindings: { kv: kv.bindings },
             http,
@@ -87,6 +130,11 @@ function result(http: HttpState, lines: string[], error?: unknown): Served {
     return served;
 }
 
+// A plain `Headers` keeps the names a `Request` would drop (Cookie, Host, ...).
+function toRequest(method: string, url: string, headers: string): Request {
+    return { url, method, headers: parseHeaders(headers) } as unknown as Request;
+}
+
 function parseHeaders(text: string): Headers {
     const headers = new Headers();
     for (const line of text.split("\n")) {
@@ -119,6 +167,7 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 class DirKv {
     readonly ready: Promise<void>;
     readonly bindings: Record<string, KVNamespace>;
+    readonly idle = new WeakMap<WebAssembly.Module, Parked[]>();
     private namespaces = new Map<string, Map<string, Entry>>();
     private writes: Promise<void> = Promise.resolve();
     private dir: string;

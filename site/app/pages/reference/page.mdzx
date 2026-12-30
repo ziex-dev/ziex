@@ -800,7 +800,7 @@ Without `--prerender`, and in development, a `.prerendered` page is rendered per
 
 ### Streaming {#streaming}
 
-The page is sent right away with the fallback in place. Each section follows when it is ready.
+The page is sent right away with the fallback in place. Each section follows when it is ready. `@async` goes on a component, or on an element or fragment to stream several as one section.
 
 <CodeBlock code={api(ctx, "streaming")} filename="page.zx" />
 
@@ -883,7 +883,7 @@ Export a Durable Object with `stateful(app, { binding: "CHAT_ROOM" })` from `zie
 
 ## Caching <Experimental /> {#caching}
 
-Stores rendered HTML and serves it without rendering again.
+Stores rendered HTML and serves it without rendering again. Entries are in memory and end with the process; `.cache.persist` in the [app options](#app-options) also keeps them on disk. On edge they are in `zx.kv`, except components without a key, which stay in memory. A new build never serves HTML from an older one.
 
 ### Setup {#caching-enabling}
 
@@ -897,17 +897,21 @@ Stores rendered HTML and serves it without rendering again.
 
 ### Components {#caching-components}
 
-`@caching` takes a duration in `s`, `m`, `h` or `d`:
+`@caching` goes on a component without `@client`, and takes a duration in `s`, `m`, `h` or `d`:
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: component caching basic")} />
 
-Add a key after `:` to invalidate it later. It is stored with a `cmp:` prefix, here `cmp:user-profile`:
+Each call site and set of props has its own entry. That needs props made of plain data: with children, handlers or an allocator in the props, the build asks for a key.
+
+Add a key after `:` to invalidate it later. A key holds one entry, so calls with other props replace it.:
 
 <CodeBlock code={unwrapped(ctx, "Reference Inline: component caching key")} />
 
 ### Pages {#caching-pages}
 
-Caches the whole response and adds `ETag` and `Cache-Control`.
+Caches the whole response, per URL with its query, and adds `ETag` and `Cache-Control`.
+
+These are never stored: a response that sets a cookie, has `Cache-Control: private` or `no-store`, or comes from a page or proxy that read a cookie or the `Authorization` header.
 
 <CodeBlock code={snip(ctx, "Reference Inline: page caching")} filename="page.zx" />
 
@@ -915,8 +919,7 @@ Caches the whole response and adds `ETag` and `Cache-Control`.
 
 <CodeBlock code={snip(ctx, "Reference Inline: layout caching")} filename="layout.zx" />
 
-> [!NOTE]
-> **Note:** this caches the layout with its children, including dynamic page content.
+Every page below inherits it, except those with `.rendering = .request` or their own `caching`. Turn it off for one page with `.caching = .none`.
 
 ### Invalidation {#cache-invalidation}
 
@@ -924,12 +927,21 @@ Caches the whole response and adds `ETag` and `Cache-Control`.
 
 | Function | Returns |
 | --- | --- |
-| `zx.cache.get(allocator, key)` | `!?[]u8`: the cached HTML, owned by `allocator` |
-| `zx.cache.delete(key)` | `!bool`: whether it existed |
-| `zx.cache.deletePrefix(prefix)` | `!usize`: how many were deleted |
+| `.get(allocator, key)` | `!?[]u8`: the cached value, owned by `allocator` |
+| `.delete(key)` | `!bool`: whether it existed |
+| `.deletePrefix(prefix)` | `!usize`: how many were deleted |
+| `.list(allocator, prefix)` | `![][]u8`: the keys |
+
+They work on each of these:
+
+| Cache | Keys |
+| --- | --- |
+| `zx.cache.components()` | The one given in `@caching`: `user-profile` |
+| `zx.cache.pages()` | Path and query: `/blog`, `/blog?page=2` |
+| `zx.cache`, `zx.cache.scoped(.name)` | Your own, stored with `.put` |
 
 > [!NOTE]
-> **User data:** put the user's id in the key, or don't cache it. Otherwise one user sees another's content.
+> **User data:** pass it to a cached component as props. What it gets another way, such as a global or a header other than `Authorization`, isn't part of the entry, so one user can see another's content.
 
 ## Services {#services}
 
@@ -943,7 +955,7 @@ Turn a service on in `build.zig` and call it from anywhere on the server.
 | [`zx.email`](#service-email) | `.email` | `.resend`; `.smtp`, `.wasm`, `.memory` |
 | [`zx.ai`](#service-ai) | `.ai` | `.openai`; `.anthropic` |
 | [`zx.flag`](#service-flag) | `.flag` | `.ofrep`; `.flagship`, `.kv` |
-| [`zx.cache`](#caching) | `.cache` | Files natively; `zx.kv` on edge, so enable `.kv` too |
+| [`zx.cache`](#caching) | `.cache` | Memory natively, and files with `.cache.persist`; `zx.kv` on edge, so enable `.kv` too |
 | [`zx.secrets`](#service-secrets) | Always on | Environment and `.env` files; host bindings on edge |
 | [`zx.http.Client`](#service-http) | Always on | |
 
@@ -1127,7 +1139,8 @@ Passed to `zx.App.init` in `app/main.zig`:
 | `.server.thread_pool.count` | Number of CPUs |
 | `.server.websocket.max_connections` | Same as `.server.workers.max_connections` (8192) |
 | `.server.websocket.ping_interval` | 45 s |
-| `.cache.max_size` | 1000 entries |
+| `.cache.max_size` | 1000 entries, `0` turns caching off |
+| `.cache.persist` | `false` |
 
 ### Environment Variables {#environment}
 

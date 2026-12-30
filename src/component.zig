@@ -58,6 +58,10 @@ pub const Component = union(enum) {
         allocator: Allocator,
         island: ?Island = null,
         caching: ?zx.attr.Caching = null,
+        // Of the props' contents, set with `caching`; null when they can't be hashed.
+        props_hash: ?[16]u8 = null,
+        async: zx.attr.Async = .sync,
+        fallback: ?*const Component = null,
 
         name: []const u8,
         key: ?[]const u8 = null,
@@ -176,6 +180,11 @@ pub const Component = union(enum) {
                 .key = key,
                 .dev = if (comptime is_debug) .{ .dump_props = W.dumpPropsImpl } else {},
             };
+        }
+
+        pub fn propsHash(self: Fn, comptime func: anytype) [16]u8 {
+            const sig = comptime Signature.of(func);
+            return if (sig.Props == null) prp.hash({}) else prp.hash(Wrapper(func).dataOf(self.data).props);
         }
 
         // Normalize any return type (Component, ?Component, !Component, !?Component) to anyerror!Component

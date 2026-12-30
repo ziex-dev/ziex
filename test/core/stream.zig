@@ -41,7 +41,7 @@ fn Ticker(allocator: zx.Allocator, hooks: *zx.Hooks, props: TickerProps) zx.Comp
 
 fn section(arena: std.mem.Allocator, id: u32, steps: u32, pause: i64) render.AsyncComponent {
     var x = zx.x.allocInit(arena, .{});
-    return .{ .id = id, .component = x.cmp(Ticker, .{}, .{}, .{ .steps = steps, .pause = pause }) };
+    return .{ .id = id, .component = x.cmp(Ticker, .{}, .{ .steps = steps, .pause = pause }) };
 }
 
 test "partial flushes precede the final script" {
@@ -104,7 +104,7 @@ test "flush outside a section is a no-op" {
 
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
-    try x.cmp(Ticker, .{}, .{}, TickerProps{ .steps = 2, .pause = 0 }).render(&out.writer, .{});
+    try x.cmp(Ticker, .{}, TickerProps{ .steps = 2, .pause = 0 }).render(&out.writer, .{});
     try std.testing.expectEqualStrings("done", out.written());
 }
 
@@ -123,7 +123,7 @@ test "render hands its io to components that take one" {
 
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
-    try x.cmp(IoProbe, .{}, .{}, .{}).render(&out.writer, .{ .io = io });
+    try x.cmp(IoProbe, .{}, .{}).render(&out.writer, .{ .io = io });
     try std.testing.expectEqual(io.userdata, seen_io.?.userdata);
 }
 
@@ -135,7 +135,7 @@ test "async sections hand the stream io to component contexts" {
     defer sink.deinit();
     seen_io = null;
 
-    render.streamAsync(io, gpa, &.{.{ .id = 0, .component = x.cmp(IoProbe, .{}, .{}, .{}) }}, &sink, Sink.write);
+    render.streamAsync(io, gpa, &.{.{ .id = 0, .component = x.cmp(IoProbe, .{}, .{}) }}, &sink, Sink.write);
     try std.testing.expectEqual(io.userdata, seen_io.?.userdata);
 }
 
@@ -147,7 +147,7 @@ test "islands render with the render io" {
 
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
-    const island = x.cmp(IoProbe, .{}, .{ .name = "IoProbe", .client = .{ .name = "IoProbe", .id = "p" } }, .{});
+    const island = x.cmp(IoProbe, .{ .name = "IoProbe", .client = .{ .name = "IoProbe", .id = "p" } }, .{});
     try island.render(&out.writer, .{ .io = io });
     try std.testing.expectEqual(io.userdata, seen_io.?.userdata);
 }
@@ -160,6 +160,65 @@ test "without a render io, component contexts get std.Io.failing" {
 
     var out: std.Io.Writer.Allocating = .init(gpa);
     defer out.deinit();
-    try x.cmp(IoProbe, .{}, .{}, .{}).render(&out.writer, .{});
+    try x.cmp(IoProbe, .{}, .{}).render(&out.writer, .{});
     try std.testing.expectEqual(std.Io.failing.vtable, seen_io.?.vtable);
+}
+
+fn streamed(arena: std.mem.Allocator, component: zx.Component) !struct { []const u8, []const u8 } {
+    var shell: std.Io.Writer.Allocating = .init(arena);
+    const sections = try component.stream(arena, &shell.writer, .{ .io = io });
+    var sink: Sink = .{};
+    defer sink.deinit();
+    render.streamAsync(io, gpa, sections, &sink, Sink.write);
+    return .{ shell.written(), try arena.dupe(u8, sink.out.items) };
+}
+
+test "a component with @async is a section of its own" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var x = zx.x.allocInit(a, .{});
+    const page = x.ele(.main, .{ .children = x.chs(.{
+        x.cmpAsync(Ticker, .{ .name = "Ticker" }, .{ .async = .stream, .fallback = x.ptr(x.txt("wait")) }, .{ .steps = 0, .pause = 0 }),
+        x.cmpAsync(Ticker, .{ .name = "Ticker" }, .{ .fallback = x.ptr(x.txt("unused")) }, .{ .steps = 0, .pause = 0 }),
+    }) });
+
+    const shell, const rest = try streamed(a, page);
+    try std.testing.expectEqualStrings("<main><?start name=\"s0\">wait<?end>done</main>", shell);
+    try std.testing.expectEqualStrings("<template for=\"s0\">done</template><!---->", rest);
+
+    // Without streaming, in place.
+    var out: std.Io.Writer.Allocating = .init(a);
+    try page.render(&out.writer, .{ .io = io });
+    try std.testing.expectEqualStrings("<main>donedone</main>", out.written());
+}
+
+test "@async and @client: the island arrives with its markers" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var x = zx.x.allocInit(a, .{});
+    const island = x.cmpAsync(Ticker, .{ .name = "Ticker", .client = .{ .name = "Ticker", .id = "t" } }, .{ .async = .stream }, .{ .steps = 0, .pause = 0 });
+    const shell, const rest = try streamed(a, island);
+    try std.testing.expectEqualStrings("<?start name=\"s0\"><?end>", shell);
+    try std.testing.expectEqualStrings("<template for=\"s0\"><!--$t [0,0]-->done<!--/$t--></template><!---->", rest);
+}
+
+test "@async and @caching: the section's HTML is kept" {
+    const previous = zx.cache;
+    zx.cache = try .init(gpa, io, null, .{});
+    defer {
+        zx.cache.deinit();
+        zx.cache = previous;
+    }
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var x = zx.x.allocInit(a, .{});
+    const component = x.cmpAsync(Ticker, .{ .name = "Ticker", .caching = .tag("60s:ticker") }, .{ .async = .stream }, .{ .steps = 0, .pause = 0 });
+    const first = try streamed(a, component);
+    try std.testing.expectEqualStrings("done", (try zx.cache.components().get(a, "ticker")).?);
+    const second = try streamed(a, component);
+    try std.testing.expectEqualStrings(first[0], second[0]);
+    try std.testing.expectEqualStrings(first[1], second[1]);
 }

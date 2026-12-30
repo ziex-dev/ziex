@@ -34,7 +34,6 @@ type ExampleLink = {
 };
 
 type UnsupportedFeatures = {
-    caching: boolean;
     websocket: boolean;
     nonGetMethods: string[];
 };
@@ -314,12 +313,6 @@ function detectUnsupportedFeatures(files: PlaygroundFilesMap): UnsupportedFeatur
     }
 
     return {
-        caching:
-            /@caching\b/.test(allCode) ||
-            /\.caching\s*=/.test(allCode) ||
-            /\bzx\.cache\./.test(allCode) ||
-            /\bPageOptions\b[\s\S]*caching/.test(allCode) ||
-            /\bLayoutOptions\b[\s\S]*caching/.test(allCode),
         websocket:
             /\bpub\s+fn\s+Socket(Open)?\s*\(/.test(allCode) ||
             /\bzx\.Route\.Socket\b/.test(allCode) ||
@@ -342,9 +335,6 @@ function buildSampleHomePage(files: PlaygroundFilesMap): string {
         .join("\n");
 
     const notices: string[] = [];
-    if (unsupported.caching) {
-        notices.push("Caching is not supported in the playground.");
-    }
     if (unsupported.websocket) {
         notices.push("WebSockets are not supported in the playground.");
     }
@@ -402,7 +392,7 @@ function ensureMinimalAppShell(files: PlaygroundFilesMap): PlaygroundFilesMap {
     const unsupported = detectUnsupportedFeatures(out);
     const nonRootLinks = collectExampleLinks(out);
     const hasUnsupported =
-        unsupported.caching || unsupported.websocket || unsupported.nonGetMethods.length > 0;
+        unsupported.websocket || unsupported.nonGetMethods.length > 0;
     const needsSampleHome = !out["app/pages/page.zx"] || nonRootLinks.length > 0 || hasUnsupported;
 
     // If the snippet already owns `/` but we need a sample home (links/notices),

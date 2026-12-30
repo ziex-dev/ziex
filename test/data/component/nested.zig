@@ -7,13 +7,11 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     Card,
-                    .{ .src = @src() },
-                    .{ .name = "Card" },
+                    .{ .src = @src(), .name = "Card" },
                     .{ .title = "Welcome", .children = _zx.ele(.fragment, .{ .children = _zx.chs(.{
                         _zx.cmp(
                             Button,
-                            .{ .src = @src() },
-                            .{ .name = "Button" },
+                            .{ .src = @src(), .name = "Button" },
                             .{ .label = "Click me" },
                         ),
                     }) }) },

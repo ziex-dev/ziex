@@ -65,9 +65,9 @@ pub fn Page(page: zx.Page) zx.Component {
     return _zx.ele(.main, .{
         .allocator = page.arena,
         .children = _zx.chs(.{
-            _zx.cmp(Ping, .{ .src = @src() }, .{ .name = "Ping" }, .{}),
-            _zx.cmp(Counter, .{ .src = @src() }, .{ .name = "Counter" }, .{}),
-            _zx.cmp(Shared, .{ .src = @src() }, .{ .name = "Shared" }, .{}),
+            _zx.cmp(Ping, .{ .src = @src(), .name = "Ping" }, .{}),
+            _zx.cmp(Counter, .{ .src = @src(), .name = "Counter" }, .{}),
+            _zx.cmp(Shared, .{ .src = @src(), .name = "Shared" }, .{}),
         }),
     });
 }

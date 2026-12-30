@@ -27,7 +27,10 @@ pub const Telemetry = struct {
 };
 
 pub const Cache = struct {
+    /// Entries kept in memory, of `zx.cache`, components and pages together; 0 turns caching off.
     max_size: u32 = 1000,
+    /// Also keep entries in the data dir, across restarts. On edge they are always in `zx.kv`.
+    persist: bool = false,
     default_ttl: std.Io.Duration = .fromSeconds(10),
 };
 

@@ -49,7 +49,6 @@ pub fn Backend(comptime H: type) type {
         queue: Queue = .{},
         connections: Connections = .{},
         pinger: Pipeline.Pinger,
-        page_cache: ?Pipeline.PageCache = null,
 
         const vtable = Server.bind(Self);
 
@@ -81,7 +80,6 @@ pub fn Backend(comptime H: type) type {
                 .outer_port = Pipeline.net.port(allocator, process, .outer),
                 .pinger = .{ .interval = config.server.websocket.ping_interval orelse Pipeline.Pinger.default_interval },
                 .worker_count = @max(config.server.thread_pool.count orelse 1, 1),
-                .page_cache = try Pipeline.pageCache(io, allocator, config),
             };
             return self;
         }
@@ -89,7 +87,6 @@ pub fn Backend(comptime H: type) type {
         pub fn deinit(self: *Self) void {
             self.stop();
             self.pinger.deinit(self.io);
-            if (self.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
 
@@ -402,7 +399,6 @@ pub fn Backend(comptime H: type) type {
                 .io = self.io,
                 .config = self.config,
                 .app_ctx = @ptrCast(self.app_ptr),
-                .page_cache = if (self.page_cache) |*cache| cache else null,
             }, .{
                 .method = head.method,
                 .url = target,

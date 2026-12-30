@@ -70,6 +70,8 @@ pub const Harness = struct {
     io: std.Io,
     allocator: Allocator,
     tcp: ?Tcp = null,
+    // `zx.cache` is this harness's, as no `zx.App` set it up.
+    owns_cache: bool = false,
 
     const Tcp = struct {
         server: zx.App.Server,
@@ -93,6 +95,11 @@ pub const Harness = struct {
             .allocator = allocator,
         };
         const create = backend.create orelse return harness;
+        if (app_opts.feat_cache_server and zx.cache.memory == null) {
+            zx.cache = try .init(allocator, io, null, .{});
+            harness.owns_cache = true;
+        }
+        errdefer harness.dropCache();
 
         const listen_port = nextFreePort(io);
         const config: zx.App.Config = .{
@@ -134,6 +141,14 @@ pub const Harness = struct {
             tcp.server.deinit();
             self.tcp = null;
         }
+        self.dropCache();
+    }
+
+    fn dropCache(self: *Harness) void {
+        if (!self.owns_cache) return;
+        zx.cache.deinit();
+        zx.cache = .failing;
+        self.owns_cache = false;
     }
 
     pub fn connect(self: *const Harness) !std.Io.net.Stream {

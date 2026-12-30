@@ -7,20 +7,17 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     CounterComponent,
-                    .{ .src = @src(), .client = true },
-                    .{ .name = "CounterComponent", .client = .{ .name = "CounterComponent", .id = "c8fee6a" } },
+                    .{ .src = @src(), .name = "CounterComponent", .client = .{ .name = "CounterComponent", .id = "c8fee6a" } },
                     .{},
                 ),
                 _zx.cmp(
                     CounterComponent,
-                    .{ .src = @src() },
-                    .{ .name = "CounterComponent" },
+                    .{ .src = @src(), .name = "CounterComponent" },
                     .{},
                 ),
                 _zx.cmp(
                     Button,
-                    .{ .src = @src(), .client = true },
-                    .{ .name = "Button", .client = .{ .name = "Button", .id = "cd02624" } },
+                    .{ .src = @src(), .name = "Button", .client = .{ .name = "Button", .id = "cd02624" } },
                     .{ .title = "Custom Button" },
                 ),
             }),
