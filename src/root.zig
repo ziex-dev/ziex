@@ -102,6 +102,7 @@ pub const Ai = @import("runtime/core/Ai.zig");
 pub const Flag = @import("runtime/core/Flag.zig");
 pub const Auth = @import("runtime/core/Auth.zig");
 pub const Email = @import("runtime/core/Email.zig");
+pub const Queue = @import("runtime/core/Queue.zig");
 pub const Secrets = @import("runtime/core/Secrets.zig");
 pub const Telemetry = @import("runtime/core/Telemetry.zig");
 
@@ -112,6 +113,7 @@ pub var cache: Cache = .failing;
 pub var ai: Ai = .failing;
 pub var flag: Flag = .failing;
 pub var email: Email = .failing;
+pub var queue: Queue = .failing;
 pub var secrets: Secrets = .failing;
 pub var telemetry: Telemetry = .none;
 

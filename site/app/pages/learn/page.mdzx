@@ -678,6 +678,7 @@ Each has a short example in the Reference:
 | --- | --- |
 | Store files and uploads | [`zx.bucket`](/reference#service-bucket) |
 | Send email | [`zx.email`](/reference#service-email) |
+| Run work after the response | [`zx.Queue`](/reference#service-queue) |
 | Generate text and images | [`zx.ai`](/reference#service-ai) |
 | Turn features on per user | [`zx.flag`](/reference#service-flag) |
 | Read API keys and `.env` files | [`zx.secrets`](/reference#service-secrets) |

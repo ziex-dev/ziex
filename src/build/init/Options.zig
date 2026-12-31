@@ -236,6 +236,16 @@ pub const AppOptions = struct {
             server: ?BucketServerOptions = null,
         };
 
+        // `QUEUE_URL` picks where jobs wait.
+        pub const QueueOptions = struct {
+            pub const QueueServerOptions = struct {
+                pub const enabled: QueueServerOptions = .{};
+            };
+            pub const enabled: QueueOptions = .{ .server = .enabled };
+
+            server: ?QueueServerOptions = null,
+        };
+
         /// Where the spans of `zx.telemetry` can be sent. A transport that is off isn't compiled in.
         pub const TelemetryOptions = struct {
             pub const TelemetryServerOptions = struct {
@@ -264,6 +274,7 @@ pub const AppOptions = struct {
         flag: ?FlagOptions = null,
         email: ?EmailOptions = null,
         bucket: ?BucketOptions = null,
+        queue: ?QueueOptions = null,
         telemetry: ?TelemetryOptions = .enabled,
     };
 

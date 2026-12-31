@@ -6,6 +6,7 @@ const zx = @import("../../../root.zig");
 server: Server = .{},
 cache: Cache = .{},
 telemetry: Telemetry = .{},
+queue: Queue = .{},
 
 /// The app's `Io`, in place of `zx.io.of(init)`, e.g. another event loop's.
 io: ?std.Io = null,
@@ -24,6 +25,11 @@ pub const Telemetry = struct {
     // OTLP JSON-lines file the devtool reads; null reads ZIEX_TELEMETRY_FILE, else
     // `<data_dir>/telemetry/traces.jsonl` in dev.
     file: ?[]const u8 = null,
+};
+
+pub const Queue = struct {
+    /// Stores of your own, each for the `QUEUE_URL` scheme it names.
+    drivers: []const zx.Queue.Driver = &.{},
 };
 
 pub const Cache = struct {

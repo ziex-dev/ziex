@@ -358,6 +358,7 @@ comptime {
             &Auth__Proxy,                           &Telemetry__POST,     &Mcp__Route,     &Ws__connect,
             &TodoForm,                              &Style__Bar,          &Main__main,     &Prerender__options, &@import("snippets/shop/page.zx").Page,
             &@import("snippets/about.mdzx").render, &@import("snippets/greeting_page.zx").Page,
+            &@import("snippets/signup/send.zig").POST,
         };
     } else _ = &onRead;
 }

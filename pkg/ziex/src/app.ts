@@ -2,6 +2,7 @@ import { run } from "./runtime";
 import type { StickyNamespace } from "./runtime";
 import type { Bindings } from "./runtime/instance";
 import { isDatabase, type Database } from "./runtime/db";
+import { runBatch, type QueueBatch } from "./runtime/queue";
 
 /**
  * Anything that can be resolved to a `WebAssembly.Module`:
@@ -256,6 +257,15 @@ export class Ziex<Env = Record<string, unknown>> {
         const response = await this.serve(request, env, ctx);
         if (cache && ctx && isCacheable(response)) ctx.waitUntil(cache.put(request, response.clone()));
         return response;
+    };
+
+    /**
+     * Queue handler: runs the `zx.Queue` jobs of a batch. Called by Cloudflare, or workerd, for
+     * the queues this Worker consumes (wrangler's `queues.consumers`).
+     */
+    queue = async (batch: QueueBatch, env: Env): Promise<void> => {
+        const module = await this.getModule();
+        await runBatch(batch, { ...this.bindings(env), module, imports: this.options.imports });
     };
 
     private serve = async (

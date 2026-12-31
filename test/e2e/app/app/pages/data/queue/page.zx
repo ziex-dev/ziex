@@ -1,0 +1,34 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    try jobs.createTable();
+    const welcomes = try zx.db.rows(page.arena, Welcome, "SELECT name FROM welcomes ORDER BY rowid DESC LIMIT 20", .{});
+
+    return (
+        <main @allocator={page.arena}>
+            <h1>Queue</h1>
+            <p>The form only stores a job. It runs after the response: reload to see who was welcomed.</p>
+            <form action={signUp}>
+                <label>
+                    Name
+                    <input name="name" placeholder="Ada Lovelace" required />
+                </label>
+                <button type="submit">Sign up</button>
+            </form>
+            <ul>
+                {for (welcomes) |welcome| (<li>Welcomed {welcome.name}</li>)}
+            </ul>
+        </main>
+    );
+}
+
+pub fn signUp(action: zx.server.Action) void {
+    const data = action.form(struct { name: []const u8 });
+    welcomes_queue.send(action.io, jobs.welcome, .{data.name}, .{}) catch |err| std.log.err("queue: {t}", .{err});
+}
+
+const Welcome = struct { name: []const u8 };
+
+const std = @import("std");
+const zx = @import("zx");
+const jobs = @import("queue.zig");
+
+const welcomes_queue = zx.Queue.of(jobs);

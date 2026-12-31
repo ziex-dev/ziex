@@ -110,6 +110,7 @@ export default defineConfig({
       // CI sets E2E_SERVER_COMMAND to serve a prebuilt artifact instead of compiling.
       command: process.env.E2E_SERVER_COMMAND || server.command,
       cwd: '../../',
+      env: process.env.E2E_RUNTIME === 'edge' ? {} : { QUEUE_URL: 'db:jobs' },
       url: server.url,
       // Locally, reuse a server you already started. In CI always start fresh.
       // Template tests historically reused an existing `_base` dev server.

@@ -38,22 +38,29 @@ export function supportsReuse(module: WebAssembly.Module): boolean {
 }
 
 export async function serveReused(opts: ServeOptions): Promise<Response> {
-    let idle = idleInstances.get(opts.module);
-    if (!idle) idleInstances.set(opts.module, (idle = []));
+    const inst = await borrow(opts);
 
-    const reused = idle.pop();
+    // A trapped instance is never pooled.
+    const done = inst.serve().then(() => giveBack(opts.module, inst));
+    return toResponse(inst.http, done);
+}
+
+/** An idle instance, or a new one, set up for `opts`. */
+export async function borrow(opts: ServeOptions): Promise<ReusableInstance> {
+    const reused = idleInstances.get(opts.module)?.pop();
     const inst = reused ?? await createReusable(opts);
     if (reused) inst.setRequest(opts.request, opts.body);
     Object.assign(inst.http, newHttpState());
     setBindings(inst.bindings, opts);
     inst.ws.broadcast = opts.broadcast;
+    return inst;
+}
 
-    // A trapped instance is never pooled.
-    const done = inst.serve().then(() => {
-        inst.served++;
-        if (isHealthy(inst) && idle.length < MAX_IDLE_INSTANCES) idle.push(inst);
-    });
-    return toResponse(inst.http, done);
+export function giveBack(module: WebAssembly.Module, inst: ReusableInstance): void {
+    let idle = idleInstances.get(module);
+    if (!idle) idleInstances.set(module, (idle = []));
+    inst.served++;
+    if (isHealthy(inst) && idle.length < MAX_IDLE_INSTANCES) idle.push(inst);
 }
 
 export function isHealthy(inst: Pick<ReusableInstance, "served" | "memory">): boolean {

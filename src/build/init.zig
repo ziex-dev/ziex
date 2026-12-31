@@ -941,7 +941,7 @@ fn wasmLibc(zx_dep: *std.Build.Dependency, target: std.Build.ResolvedTarget, opt
 /// What the ziex JS host calls on a server wasm, besides `_start` and `memory`
 /// (see `pkg/ziex/src/runtime`). `__stack_pointer` is added under LLD: it lets the
 /// suspend gate give each suspended call its own shadow stack.
-const bindings_exports = [_][]const u8{ "__zx_serve", "__zx_ws_event", "__zx_cb", "__zx_alloc", "__zx_free" };
+const bindings_exports = [_][]const u8{ "__zx_serve", "__zx_ws_event", "__zx_job", "__zx_cb", "__zx_alloc", "__zx_free" };
 
 /// Replaces the default TLS backend of the enabled database drivers. Edge databases are host
 /// bindings, so there it has no effect.
@@ -1099,6 +1099,7 @@ fn addAppOpts(b: *std.Build, params: AppOptsParams) *std.Build.Step.Options {
     const bucket: Options.AppOptions.FeatureOptions.BucketOptions.BucketServerOptions = if (params.features.bucket) |o| o.server orelse .{} else .{};
     app_opts.addOption(bool, "feat_bucket_server", if (params.features.bucket) |o| o.server != null else false);
     app_opts.addOption(?[]const u8, "bucket_provider", if (bucket.provider) |p| @tagName(p) else null);
+    app_opts.addOption(bool, "feat_queue_server", if (params.features.queue) |q| q.server != null else false);
     const telemetry = if (params.features.telemetry) |t| t.server else null;
     app_opts.addOption(bool, "feat_telemetry_file", if (telemetry) |t| t.file else false);
     app_opts.addOption(bool, "feat_telemetry_http", if (telemetry) |t| t.http else false);

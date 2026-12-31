@@ -92,6 +92,22 @@ pub fn socketEvent(
     }
 }
 
+// `ptr` is a `__zx_alloc` buffer holding the job's id and body. Returns -1 once it is done, else
+// the seconds to wait before trying again. Jobs interleave wherever one suspends.
+pub fn runJob(ptr: [*]u8, id_len: usize, body_len: usize, attempt: u32) callconv(.c) i32 {
+    const bytes = ptr[0 .. id_len + body_len];
+    defer imports.free(bytes);
+    if (comptime !app_opts.feat_queue_server) {
+        std.log.err("zx.queue needs `.features.queue` in build.zig", .{});
+        return 0;
+    }
+    return switch (zx.Queue.jobs.executeRegistered(zx.allocator, zx.io.of(g_inita), bytes[0..id_len], attempt, bytes[id_len..])) {
+        .done => -1,
+        .canceled => 0,
+        .failed => |failed| std.math.lossyCast(i32, failed.retry_after.toSeconds()),
+    };
+}
+
 const HostSocket = struct {
     const vtable: zx.http.Transport.VTable = table: {
         var table = zx.http.Transport.failing_vtable;

@@ -2,6 +2,7 @@
 // each side has its own, and the caller's allocator owns the result.
 const std = @import("std");
 const zx = @import("../../root.zig");
+const func = @import("../../util/func.zig");
 const host = @import("../wasm/imports.zig");
 const js = @import("js.zig");
 
@@ -71,17 +72,12 @@ const status_failed: u8 = 2;
 const init_failed: i32 = -3;
 
 pub fn functions(comptime M: type) []const [:0]const u8 {
-    return comptime blk: {
-        var out: []const [:0]const u8 = &.{};
-        for (@typeInfo(M).@"struct".decl_names) |decl| {
-            if (std.mem.eql(u8, decl, "init") or std.mem.eql(u8, decl, "deinit")) continue;
-            const info = @typeInfo(@TypeOf(@field(M, decl)));
-            if (info != .@"fn" or info.@"fn".is_generic) continue;
-            out = out ++ .{decl};
+    return func.names(M, struct {
+        fn keep(comptime n: []const u8, comptime F: type) bool {
+            if (std.mem.eql(u8, n, "init") or std.mem.eql(u8, n, "deinit")) return false;
+            return !@typeInfo(F).@"fn".is_generic;
         }
-        const final: [out.len][:0]const u8 = out[0..out.len].*;
-        break :blk &final;
-    };
+    }.keep);
 }
 
 fn indexOf(comptime M: type, comptime n: [:0]const u8) u32 {
@@ -93,45 +89,23 @@ fn indexOf(comptime M: type, comptime n: [:0]const u8) u32 {
     };
 }
 
-fn paramTypes(comptime F: type) []const type {
-    return comptime blk: {
-        const info = @typeInfo(F).@"fn";
-        var params: [info.param_types.len]type = undefined;
-        for (info.param_types, &params) |p, *out| out.* = p orelse @compileError("worker: generic parameter");
-        const final = params;
-        break :blk &final;
-    };
-}
-
 fn takesSelf(comptime M: type, comptime F: type) bool {
-    const params = paramTypes(F);
+    const params = func.params(F);
     return params.len > 0 and (params[0] == *M or params[0] == *const M or params[0] == M);
 }
 
 fn callParams(comptime M: type, comptime F: type) []const type {
-    return paramTypes(F)[if (takesSelf(M, F)) 1 else 0..];
+    return func.params(F)[if (takesSelf(M, F)) 1 else 0..];
 }
 
 fn takes(comptime F: type, comptime T: type) bool {
-    return comptime for (paramTypes(F)) |P| {
+    return comptime for (func.params(F)) |P| {
         if (P == T) break true;
     } else false;
 }
 
 fn isSent(comptime T: type) bool {
     return T != Allocator and T != std.Io;
-}
-
-fn find(comptime T: type, args: anytype) ?T {
-    inline for (args) |arg| if (@TypeOf(arg) == T) return arg;
-    return null;
-}
-
-fn Payload(comptime R: type) type {
-    return switch (@typeInfo(R)) {
-        .error_union => |eu| eu.payload,
-        else => R,
-    };
 }
 
 // `!T` can't be allowed: listing its errors would compile the worker's body into the page.
@@ -154,7 +128,7 @@ fn isUnlisted(comptime E: type) bool {
 }
 
 fn Result(comptime F: type) type {
-    return ErrorSet(F)!Payload(@typeInfo(F).@"fn".return_type.?);
+    return ErrorSet(F)!func.Payload(@typeInfo(F).@"fn".return_type.?);
 }
 
 fn errorNamed(comptime E: type, err_name: []const u8) E {
@@ -252,7 +226,7 @@ fn directFn(comptime M: type, comptime n: [:0]const u8) CallFn(M, n) {
     return makeFn(callParams(M, F), Result(F), struct {
         fn call(args: anytype) Result(F) {
             const I = Instance(M);
-            const io = find(std.Io, args) orelse zx.io.default();
+            const io = func.find(std.Io, args) orelse zx.io.default();
             // One call at a time, as in a worker.
             if (comptime hasState(M)) {
                 if (comptime takes(F, std.Io)) try I.mutex.lock(io) else I.mutex.lockUncancelable(io);
@@ -289,13 +263,10 @@ fn Instance(comptime M: type) type {
             if (is_ready) return;
             if (comptime @hasDecl(M, "init")) {
                 const F = @TypeOf(M.init);
-                var args: std.meta.ArgsTuple(F) = undefined;
-                inline for (comptime paramTypes(F), 0..) |P, i| args[i] = switch (P) {
-                    Allocator => zx.allocator,
-                    std.Io => io,
-                    else => @compileError("worker: init takes a std.mem.Allocator and a std.Io, not " ++ @typeName(P)),
-                };
-                const result = @call(.auto, M.init, args);
+                inline for (comptime func.params(F)) |P| {
+                    if (comptime isSent(P)) @compileError("worker: init takes a std.mem.Allocator and a std.Io, not " ++ @typeName(P));
+                }
+                const result = @call(.auto, M.init, func.args(F, .{ zx.allocator, io }, .{}));
                 const made = if (@typeInfo(@TypeOf(result)) == .error_union) try result else result;
                 value = switch (@TypeOf(made)) {
                     M => made,
@@ -333,7 +304,7 @@ fn proxyFn(comptime M: type, comptime url: []const u8, comptime n: [:0]const u8)
     const F = @TypeOf(@field(M, n));
     return makeFn(callParams(M, F), Result(F), struct {
         fn call(args: anytype) Result(F) {
-            const io = find(std.Io, args) orelse zx.io.Web.io();
+            const io = func.find(std.Io, args) orelse zx.io.Web.io();
             if (comptime takes(F, std.Io)) try io.checkCancel();
 
             var aw: std.Io.Writer.Allocating = .init(zx.allocator);
@@ -365,7 +336,7 @@ fn proxyFn(comptime M: type, comptime url: []const u8, comptime n: [:0]const u8)
                 .code => |code| return failure(code),
                 .out_of_memory => return error.OutOfMemory,
             };
-            return decodeReply(F, n, reply, find(Allocator, args) orelse .failing);
+            return decodeReply(F, n, reply, func.find(Allocator, args) orelse .failing);
         }
     });
 }
@@ -402,7 +373,7 @@ fn failure(code: i32) Error {
 }
 
 fn decodeReply(comptime F: type, comptime n: []const u8, reply: []const u8, allocator: Allocator) Result(F) {
-    const T = Payload(@typeInfo(F).@"fn".return_type.?);
+    const T = func.Payload(@typeInfo(F).@"fn".return_type.?);
     if (comptime !takes(F, Allocator) and !codec.isPlain(T))
         @compileError("worker: " ++ n ++ " returns pointers, so it must take a std.mem.Allocator");
     if (reply.len == 0) return error.WorkerFailed;
@@ -453,7 +424,7 @@ pub fn Server(comptime M: type) type {
                 const F = @TypeOf(f);
                 var args: std.meta.ArgsTuple(F) = undefined;
                 var r = std.Io.Reader.fixed(input);
-                inline for (comptime paramTypes(F), 0..) |P, a| {
+                inline for (comptime func.params(F), 0..) |P, a| {
                     args[a] = if (comptime a == 0 and takesSelf(M, F))
                         Instance(M).self(P)
                     else if (P == Allocator)

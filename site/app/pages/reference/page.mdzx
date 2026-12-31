@@ -123,6 +123,8 @@ const auth_steps = [_]diagram.Step{
 };
 
 const worker_src = @embedFile("../examples/worker/worker.zig");
+const queue_src = @embedFile("snippets/signup/queue.zig");
+const queue_route_src = @embedFile("snippets/signup/send.zig");
 
 fn FeatureButtonDemo() zx.Component {
     return (
@@ -977,6 +979,7 @@ Turn a service on in `build.zig` and call it from anywhere on the server.
 | [`zx.db`](#service-db) | `.sqlite`, `.postgres`, `.mysql` | Chosen by `DATABASE_URL` |
 | [`zx.bucket`](#service-bucket) | `.bucket` | Files natively, host binding on edge; `.s3` |
 | [`zx.email`](#service-email) | `.email` | `.resend`; `.smtp`, `.wasm`, `.memory` |
+| [`zx.Queue`](#service-queue) | `.queue` | Chosen by `QUEUE_URL` |
 | [`zx.ai`](#service-ai) | `.ai` | `.openai`; `.anthropic` |
 | [`zx.flag`](#service-flag) | `.flag` | `.ofrep`; `.flagship`, `.kv` |
 | [`zx.cache`](#caching) | `.cache` | Memory natively, and files with `.cache.persist`; `zx.kv` on edge, so enable `.kv` too |
@@ -1026,6 +1029,60 @@ Files and uploads.
 <CodeBlock code={api(ctx, "email")} />
 
 Messages also take `cc`, `bcc`, `reply_to`, `html`, `headers` and `attachments`. `.memory` keeps messages instead of sending them, for tests.
+
+### Background Jobs <Experimental /> {#service-queue}
+
+Run work after the response, and again if it fails. A job is a `pub fn` in a file named `queue.zig`:
+
+<CodeBlock code={queue_src} filename="app/pages/signup/queue.zig" playground={false} />
+
+Send it with its arguments:
+
+<CodeBlock code={queue_route_src} filename="app/pages/signup/route.zig" playground={false} />
+
+- The arguments are stored as JSON, so pass ids and plain data. A pointer, such as `*zx.Db`, is a compile error.
+- `zx.Queue.Job`, `std.Io` and `std.mem.Allocator` parameters are filled in for the job and left out of the arguments. The allocator is freed after the job.
+- A job that returns an error runs again after `.backoff` (10 s, doubling up to an hour), at most `.retries` (3) times. After that it stays in the table with `dead = 1`, or is dropped from memory.
+- A job can run twice, for example if the server stops halfway. Use `job.id`, which stays the same, to do its work once.
+- Jobs wait under their file's path and function name. Renaming either leaves the waiting ones without a function.
+
+`QUEUE_URL` picks where jobs wait:
+
+| `QUEUE_URL` | Jobs wait in |
+| --- | --- |
+| Not set, or `memory:` | Memory, until the server stops |
+| `db:jobs` | The `jobs` table of `zx.db`, created for you and shared by all servers |
+| `binding://JOBS` | The Cloudflare queue bound as `JOBS`, on edge only |
+
+To keep them somewhere else, declare a `zx.Queue.Driver` in your store and pass it to the app. This one opens for a `redis://` URL:
+
+```zig
+// Redis.zig
+pub const driver: zx.Queue.Driver = .{ .scheme = "redis", .open = &open };
+
+fn open(gpa: std.mem.Allocator, io: std.Io, uri: std.Uri) !zx.Queue { ... }
+
+// main.zig
+var app = try zx.App.init(init, zx.allocator, .{ .queue = .{ .drivers = &.{Redis.driver} } }, {});
+```
+
+The `vtable.store` of the queue it returns lets the app take jobs out again, and `vtable.close` frees it.
+
+In a test, set `zx.queue` to a `zx.Queue.Memory`, and call its `run` to run what was sent.
+
+#### On Cloudflare {#queue-cloudflare}
+
+Name the queue in `wrangler.jsonc`, both to send and to receive. The same config works with [workerd](/reference#plugins).
+
+```json
+"queues": {
+  "producers": [{ "binding": "JOBS", "queue": "jobs" }],
+  "consumers": [{ "queue": "jobs", "max_retries": 5, "dead_letter_queue": "jobs-dead" }]
+},
+"vars": { "QUEUE_URL": "binding://JOBS" }
+```
+
+`export default app` receives the jobs. `max_retries` and `dead_letter_queue` replace `.retries`, and a delay is at most 24 hours. To send the jobs of one `queue.zig` to another queue, set `.binding` in its `options`.
 
 ### AI {#service-ai}
 
@@ -1182,6 +1239,7 @@ Services:
 | Service | Variables |
 | --- | --- |
 | Database | `DATABASE_URL` |
+| Queue | `QUEUE_URL` |
 | Bucket, S3 | `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_ENDPOINT`, `S3_SESSION_TOKEN`, or the same with `AWS_` |
 | Email, Resend | `RESEND_API_KEY`, `RESEND_BASE_URL` |
 | Email, SMTP | `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS` |

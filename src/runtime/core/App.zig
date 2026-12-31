@@ -96,6 +96,8 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
 pub fn start(self: *App) !void {
     try self.ensureServer();
     if (comptime zx.platform.role == .server and !zx.platform.isWasmServer() and mode != .static) self.server.info();
+    self.startJobs();
+    defer stopJobs();
 
     const arm_signals = comptime builtin.optimize == .debug and
         zx.platform.os != .freestanding and
@@ -277,6 +279,10 @@ else if (wasm_server) .wasm else .fs)) {
 var bucket_backend: BucketBackend = undefined;
 var bucket_env: if (app_opts.feat_bucket_server) std.heap.ArenaAllocator else void = undefined;
 
+// Ours to close, even if the app replaces `zx.queue`.
+var opened_queue: ?zx.Queue = null;
+var queue_runner: if (app_opts.feat_queue_server and !wasm_server) ?zx.Queue.Runner else void = if (app_opts.feat_queue_server and !wasm_server) null else {};
+
 const wasm_server = zx.platform.isWasmServer();
 var secrets_env: ?zx.Secrets.Env = null;
 var secrets_wasm: if (wasm_server) zx.Secrets.Wasm else void = if (wasm_server) .{} else {};
@@ -394,6 +400,11 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
             if (wasm_server) try initBucket(alloc, io, data_dir);
         }
 
+        // Feature ==> zx.queue
+        if (comptime app_opts.feat_queue_server) {
+            if (wasm_server) try initQueue(alloc, io, cfg);
+        }
+
         if (comptime wasm_server) initDevtoolStorage();
 
         return cfg;
@@ -438,6 +449,9 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
 
     // Feature ==> zx.bucket
     if (comptime app_opts.feat_bucket_server) try initBucket(alloc, io, data_dir);
+
+    // Feature ==> zx.queue
+    if (comptime app_opts.feat_queue_server) try initQueue(alloc, io, cfg);
 
     resolved.data_dir = data_dir;
     resolved.static_dir = static_dir;
@@ -568,6 +582,47 @@ fn initBucket(alloc: std.mem.Allocator, io: std.Io, data_dir: []const u8) !void 
     } else unreachable;
 
     zx.bucket = bucket_backend.bucket();
+}
+
+// QUEUE_URL, else memory (or only the bindings that queue files name, on a wasm server).
+fn initQueue(alloc: std.mem.Allocator, io: std.Io, cfg: Config) !void {
+    const url = envVar(alloc, "QUEUE_URL");
+    defer if (url) |s| alloc.free(s);
+    if (comptime wasm_server) if (url == null) {
+        if (comptime !zx.Queue.jobs.allNameBinding(zx.Queue.jobs.registered())) {
+            std.log.warn("zx.queue: QUEUE_URL is not set; expected binding://<name>", .{});
+        }
+        zx.queue = zx.Queue.Wasm.unbound;
+        return;
+    };
+
+    // Not the URL itself in logs: it may hold a password.
+    const uri = std.Uri.parse(url orelse "memory:") catch return invalidQueueUrl(error.InvalidUrl);
+    zx.queue = zx.Queue.open(alloc, io, uri, cfg.queue.drivers) catch |err| return invalidQueueUrl(err);
+    opened_queue = zx.queue;
+}
+
+fn invalidQueueUrl(err: anyerror) anyerror {
+    const expected = if (wasm_server) "binding://<name>" else "memory: or db:<table>";
+    std.log.err("zx.queue: invalid QUEUE_URL ({t}); expected " ++ expected ++ ", or the scheme of a driver in `.queue.drivers`", .{err});
+    return err;
+}
+
+fn startJobs(self: *App) void {
+    if (comptime !app_opts.feat_queue_server or wasm_server or mode == .static) return;
+    queue_runner = .{
+        .gpa = self.alloc,
+        .io = self.io orelse return,
+        .queue = &zx.queue,
+        .execute = &zx.Queue.jobs.executeRegistered,
+    };
+    queue_runner.?.start();
+}
+
+fn stopJobs() void {
+    if (comptime !app_opts.feat_queue_server or wasm_server) return;
+    if (queue_runner) |*runner| runner.stop();
+    queue_runner = null;
 }
 
 fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, data_dir: ?[]const u8) void {
@@ -727,6 +782,13 @@ fn freeResolved(alloc: std.mem.Allocator) void {
 
     Devtool.Storage.env = .{};
     if (comptime mode == .dev and !wasm_server) Devtool.Services.stop();
+
+    // Feature ==> zx.queue; before the database it may use.
+    if (comptime app_opts.feat_queue_server) {
+        zx.queue = .failing;
+        if (opened_queue) |q| q.deinit();
+        opened_queue = null;
+    }
 
     if (resolved.data_dir == null) return;
 

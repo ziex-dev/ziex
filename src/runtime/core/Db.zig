@@ -11,6 +11,8 @@ vtable: *const VTable,
 // Where this handle's operations go as `db` spans; set by `traced`/`OpenOptions.telemetry`
 // and carried to statements, sessions and transaction handles.
 trace: ?Telemetry.Trace = null,
+// Set by `open`.
+backend: ?Backend = null,
 // Set on the handle a transaction callback gets.
 in_transaction: bool = false,
 
@@ -87,12 +89,15 @@ pub fn open(allocator: std.mem.Allocator, io: std.Io, uri: std.Uri, options: Ope
     const backend = Backend.fromScheme(uri.scheme) orelse return Error.UnsupportedScheme;
     switch (backend) {
         inline else => |b| {
-            if (comptime !b.enabled()) return Error.BackendNotEnabled else return switch (b) {
+            if (comptime !b.enabled()) return Error.BackendNotEnabled;
+            var db: Db = try switch (b) {
                 .sqlite => Sqlite.open(allocator, io, uri, .fromGeneric(options)),
                 .postgres => Postgres.open(allocator, io, uri, options),
                 .mysql => Mysql.open(allocator, io, uri, options),
                 .binding => Wasm.open(allocator, io, uri, options),
             };
+            db.backend = b;
+            return db;
         },
     }
 }

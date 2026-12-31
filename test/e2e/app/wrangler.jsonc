@@ -6,7 +6,11 @@
 	"compatibility_flags": ["nodejs_compat"],
 	"kv_namespaces": [{ "binding": "KV" }],
 	"d1_databases": [{ "binding": "DB" }],
-	"vars": { "DATABASE_URL": "binding://DB" },
+	"queues": {
+		"producers": [{ "binding": "JOBS", "queue": "jobs" }],
+		"consumers": [{ "queue": "jobs", "max_batch_timeout": 1 }]
+	},
+	"vars": { "DATABASE_URL": "binding://DB", "QUEUE_URL": "binding://JOBS" },
 	"build": {
 		"watch_dir": "./app",
 		// CI sets E2E_PREBUILT when zig-out is already built
