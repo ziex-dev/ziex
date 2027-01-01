@@ -84,6 +84,7 @@ pub fn build(b: *std.Build) !void {
     // The compiler's parser, to compare with.
     tests.root_module.addAnonymousImport("lang", .{ .root_source_file = b.path("../../src/lang.zig") });
 
+    if (!b.isRoot()) return;
     if (b.lazyDependency("tree_sitter", .{})) |dep| tests.root_module.addImport("tree_sitter", dep.module("tree_sitter"));
 
     const run_tests = b.addRunArtifact(tests);

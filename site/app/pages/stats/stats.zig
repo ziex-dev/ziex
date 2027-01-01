@@ -124,8 +124,8 @@ fn getTimeline(a: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]const
 
     const log = try gitOutAt(a, io, repo_root, args.items);
 
-    var seen_authors = std.StringHashMap(void).init(a);
-    var seen_files = std.StringHashMap(void).init(a);
+    var seen_authors: std.StringHashMapUnmanaged(void) = .empty;
+    var seen_files: std.StringHashMapUnmanaged(void) = .empty;
     var acc = Acc{};
     var cur: ?[]const u8 = null;
     const avg_bytes: i64 = 40; // rough bytes/line for size estimate
@@ -146,7 +146,7 @@ fn getTimeline(a: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]const
                 cur = try a.dupe(u8, ym);
             }
             if (!seen_authors.contains(email)) {
-                try seen_authors.put(try a.dupe(u8, email), {});
+                try seen_authors.put(a, try a.dupe(u8, email), {});
                 acc.contributors += 1;
             }
         } else if (line.len > 0 and std.ascii.isDigit(line[0])) {
@@ -159,7 +159,7 @@ fn getTimeline(a: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]const
             const del = std.fmt.parseInt(i64, del_s, 10) catch 0;
             acc.lines += add - del;
             if (!seen_files.contains(path)) {
-                try seen_files.put(try a.dupe(u8, path), {});
+                try seen_files.put(a, try a.dupe(u8, path), {});
                 acc.files += 1;
             }
         }

@@ -44,7 +44,7 @@ pub fn Cache(comptime T: type) type {
 
             const segments = try allocator.alloc(Segment(T), segment_count);
             for (0..segment_count) |i| {
-                segments[i] = Segment(T).init(io, allocator, segment_config);
+                segments[i] = Segment(T).init(io, segment_config);
             }
 
             return .{
@@ -57,7 +57,7 @@ pub fn Cache(comptime T: type) type {
         pub fn deinit(self: *Self) void {
             const allocator = self.allocator;
             for (self.segments) |*segment| {
-                segment.deinit();
+                segment.deinit(self.allocator);
             }
             allocator.free(self.segments);
         }

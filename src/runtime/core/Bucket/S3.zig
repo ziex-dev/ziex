@@ -179,7 +179,7 @@ fn putHeaders(s: *const S3, arena: std.mem.Allocator, options: Bucket.PutOptions
     if (options.cache_control) |v| try headers.append(arena, .{ .name = "cache-control", .value = v });
     for (options.metadata) |m| {
         const name = try arena.print("x-amz-meta-{s}", .{m.name});
-        _ = std.ascii.lowerString(name, name);
+        for (name) |*c| c.* = std.ascii.toLower(c.*);
         try headers.append(arena, .{ .name = name, .value = m.value });
     }
     if (s.acl) |a| try headers.append(arena, .{ .name = "x-amz-acl", .value = a.toString() });
@@ -223,8 +223,8 @@ fn metaFromHeaders(arena: std.mem.Allocator, key: []const u8, headers: []const H
         } else if (std.ascii.eqlIgnoreCase(h.name, "cache-control")) {
             meta.cache_control = value;
         } else if (std.ascii.startsWithIgnoreCase(h.name, "x-amz-meta-")) {
-            const name = try arena.dupe(u8, h.name["x-amz-meta-".len..]);
-            try custom.append(arena, .{ .name = std.ascii.lowerString(name, name), .value = value });
+            const name = try std.ascii.allocLowerString(arena, h.name["x-amz-meta-".len..]);
+            try custom.append(arena, .{ .name = name, .value = value });
         }
     }
     meta.metadata = custom.items;

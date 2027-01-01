@@ -218,7 +218,7 @@ noinline fn renderCached(func: *const zx.Component.Fn, writer: *std.Io.Writer, o
     if (unkeyed_in_memory and caching.key == null) cache.backend = null;
     // `:` first, to stay apart from the keys given.
     var buf: [64]u8 = undefined;
-    const key = caching.key orelse std.mem.print(&buf, ":{x}:{x}", .{ func.id.asU64(), func.props_hash.? }) catch unreachable;
+    const key = caching.key orelse (std.mem.print(&buf, ":{x}:{x}", .{ func.id.asU64(), func.props_hash.? }) catch unreachable);
     // Another build's HTML, or other props' under a shared key, is a miss.
     const props = func.props_hash orelse @as([16]u8, @splat(0));
     const stamp = std.mem.readInt(u64, props[0..8], .little) ^ handlers.build_id;

@@ -9,7 +9,7 @@ const Io = std.Io;
 const posix = std.posix;
 const is_windows = builtin.os.tag == .windows;
 
-pub const own_group: ?posix.pid_t = if (is_windows) null else 0;
+pub const own_group = if (is_windows) null else @as(?posix.pid_t, 0);
 
 pub fn killTree(id: Child.Id) void {
     if (comptime is_windows) {
@@ -47,7 +47,7 @@ fn killAfter(io: Io, id: Child.Id, timeout_ms: u64) void {
 pub const terminal = struct {
     const pid_t = if (is_windows) i32 else posix.pid_t;
 
-    var tty: ?posix.fd_t = null;
+    var tty: ?Io.File.Handle = null;
     var prev_pgrp: pid_t = 0;
 
     pub fn take() void {

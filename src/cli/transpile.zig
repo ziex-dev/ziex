@@ -13,7 +13,7 @@ const Dir = std.Io.Dir;
 pub const command = cli_args.transpile;
 
 // What to write, by path in the output directory. Null keeps the file that is there.
-pub const Files = std.StringArrayHashMapUnmanaged(?[]const u8);
+pub const Files = std.array_hash_map.String(?[]const u8);
 
 const Options = struct {
     path: []const u8,
@@ -114,7 +114,7 @@ fn transpile(gpa: Allocator, arena: Allocator, io: std.Io, kind: std.Io.File.Kin
     });
 
     var files: Files = .empty;
-    var inputs: std.StringArrayHashMapUnmanaged([]const u8) = .empty;
+    var inputs: std.array_hash_map.String([]const u8) = .empty;
     for (sources) |source| {
         try files.put(arena, source.output, source.zig);
         try inputs.put(arena, source.path, source.contents);
@@ -168,9 +168,9 @@ fn transpile(gpa: Allocator, arena: Allocator, io: std.Io, kind: std.Io.File.Kin
 }
 
 // The sources with `@client` components and everything they import.
-fn clientSources(arena: Allocator, sources: []const Source) !std.StringArrayHashMapUnmanaged(void) {
+fn clientSources(arena: Allocator, sources: []const Source) !std.array_hash_map.String(void) {
     var by_path: std.StringHashMapUnmanaged(*const Source) = .empty;
-    var reached: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var reached: std.array_hash_map.String(void) = .empty;
     for (sources) |*source| {
         try by_path.put(arena, source.path, source);
         if (source.components.len > 0) try reached.put(arena, source.path, {});
@@ -196,7 +196,7 @@ fn loadSources(gpa: Allocator, arena: Allocator, io: std.Io, roots: Roots) ![]co
 
     const dir_label = try workingPath(arena, io, roots.dir);
     var sources: std.ArrayList(Source) = .empty;
-    var paths: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var paths: std.array_hash_map.String(void) = .empty;
     for (roots.paths) |path| try paths.put(arena, path, {});
 
     while (sources.items.len < paths.count()) {
@@ -311,7 +311,7 @@ fn workingPath(arena: Allocator, io: std.Io, path: []const u8) ![]const u8 {
 }
 
 // Any edit changes the id, while the same sources give the same id on any machine.
-fn hashInputs(arena: Allocator, seed: u32, inputs: std.StringArrayHashMapUnmanaged([]const u8)) !u32 {
+fn hashInputs(arena: Allocator, seed: u32, inputs: std.array_hash_map.String([]const u8)) !u32 {
     const paths = try arena.dupe([]const u8, inputs.keys());
     std.mem.sort([]const u8, paths, {}, app.lessThan);
 

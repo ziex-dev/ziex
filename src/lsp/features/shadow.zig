@@ -97,7 +97,7 @@ fn originalText(arena: std.mem.Allocator, text: []const u8) !?[]const u8 {
         var pos: usize = 0;
         while (std.mem.findPos(u8, text, pos, stem)) |at| {
             pos = at + stem.len;
-            if (at > 0 and isIdent(text[at - 1]) or pos < text.len and isIdent(text[pos])) continue;
+            if ((at > 0 and isIdent(text[at - 1])) or (pos < text.len and isIdent(text[pos]))) continue;
             if (out == null) out = try arena.dupe(u8, text);
             @memcpy(out.?[at..pos], kind.stem());
         }

@@ -166,13 +166,11 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     // Step 1: build a global name->members map by scanning all idlparsed specs.
     // Key: interface name, Value: array of raw member JSON objects.
     // -------------------------------------------------------------------------
-    var raw_members = std.StringHashMap(
-        std.ArrayList(std.json.Value),
-    ).init(a);
-    var raw_inheritance = std.StringHashMap([]const u8).init(a);
+    var raw_members: std.StringHashMapUnmanaged(std.ArrayList(std.json.Value)) = .empty;
+    var raw_inheritance: std.StringHashMapUnmanaged([]const u8) = .empty;
 
     // Events elements take as an `on<name>` attribute.
-    var handlers = std.StringHashMap(void).init(a);
+    var handlers: std.StringHashMapUnmanaged(void) = .empty;
 
     var spec_dir = try webref.openDir(io, "ed/idlparsed", .{ .iterate = true });
     defer spec_dir.close(io);
@@ -194,12 +192,12 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
             // Record inheritance
             if (def.object.get("inheritance")) |inh| {
                 if (inh != .null and inh != .string) {} else if (inh == .string) {
-                    try raw_inheritance.put(name, inh.string);
+                    try raw_inheritance.put(a, name, inh.string);
                 }
             }
 
             const members_json = (def.object.get("members") orelse continue).array;
-            const entry2 = try raw_members.getOrPut(name);
+            const entry2 = try raw_members.getOrPut(a, name);
             if (!entry2.found_existing) {
                 entry2.value_ptr.* = .empty;
             }
@@ -218,7 +216,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
             if (std.mem.find(u8, name, "Init") != null) continue;
             for (partials.array.items) |partial| {
                 const members_json = (partial.object.get("members") orelse continue).array;
-                const entry2 = try raw_members.getOrPut(name);
+                const entry2 = try raw_members.getOrPut(a, name);
                 if (!entry2.found_existing) {
                     entry2.value_ptr.* = .empty;
                 }
@@ -234,7 +232,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     // -------------------------------------------------------------------------
     // Step 2: flatten inheritance chains into resolved Interface structs.
     // -------------------------------------------------------------------------
-    var interfaces = std.StringHashMap(Interface).init(a);
+    var interfaces: std.StringHashMapUnmanaged(Interface) = .empty;
 
     var key_it = raw_members.keyIterator();
     while (key_it.next()) |key| {
@@ -251,10 +249,10 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     const events_array = events_parsed.value.array;
 
     // Deduplicate: one canonical event name -> interface name
-    var event_map = std.StringHashMap([]const u8).init(a);
+    var event_map: std.StringHashMapUnmanaged([]const u8) = .empty;
     // Bubbling when fired at an element; an event can do both on different elements.
-    var bubbling = std.StringHashMap(void).init(a);
-    var non_bubbling = std.StringHashMap(void).init(a);
+    var bubbling: std.StringHashMapUnmanaged(void) = .empty;
+    var non_bubbling: std.StringHashMapUnmanaged(void) = .empty;
     for (events_array.items) |ev| {
         const ev_type = (ev.object.get("type") orelse continue).string;
         if (ev.object.get("targets")) |targets| for (targets.array.items) |t| {
@@ -262,11 +260,11 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
             if (!std.mem.endsWith(u8, target, "Element") and !eql(target, "Node") and !eql(target, "Document")) continue;
             const b = t.object.get("bubbles") orelse continue;
             if (b != .bool) continue;
-            try (if (b.bool) &bubbling else &non_bubbling).put(ev_type, {});
+            try (if (b.bool) &bubbling else &non_bubbling).put(a, ev_type, {});
         };
         const iface = (ev.object.get("interface") orelse continue).string;
         if (!event_map.contains(ev_type)) {
-            try event_map.put(ev_type, iface);
+            try event_map.put(a, ev_type, iface);
         }
     }
 
@@ -284,7 +282,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     for (interface_overrides) |o| {
         if (interfaces.get(o.iface)) |iface| {
             if (iface.fields.items.len > 0) {
-                try event_map.put(o.ev, o.iface);
+                try event_map.put(a, o.ev, o.iface);
             }
         }
     }
@@ -324,7 +322,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     // `Event.as(T, …)` can translate Zig field names back to the JS property
     // name when reading from the native DOM event object.
     // Only names plain camelCase gets wrong: acronyms, e.g. `new_url` -> `newURL`.
-    var acronyms = std.StringHashMap([]const u8).init(a);
+    var acronyms: std.StringHashMapUnmanaged([]const u8) = .empty;
 
     // Emit each interface struct, sorted for stable output.
     var iface_names: std.ArrayList([]const u8) = .empty;
@@ -349,7 +347,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
             try container.addField(file.arena.allocator(), "", try zigIdent(file.arena.allocator(), field.name), field.zig_type, default);
             if (!eql(field.name, field.js_name)) {
                 if (!eql(try snakeToCamel(a, field.name), field.js_name)) {
-                    _ = try acronyms.getOrPutValue(field.name, field.js_name);
+                    _ = try acronyms.getOrPutValue(a, field.name, field.js_name);
                 }
             }
         }
@@ -409,11 +407,11 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
         \\            return switch (tag) {
         \\
     );
-    var nb = std.StringHashMap(void).init(a);
+    var nb: std.StringHashMapUnmanaged(void) = .empty;
     for (pairs.items) |p| {
         // Only the document's scrolls bubble.
         const element_only = eql(p.ev, "scroll") or eql(p.ev, "scrollend");
-        if (element_only or (non_bubbling.contains(p.ev) and !bubbling.contains(p.ev))) try nb.put(p.ev, {});
+        if (element_only or (non_bubbling.contains(p.ev) and !bubbling.contains(p.ev))) try nb.put(a, p.ev, {});
     }
     try writeCases(w, pairs.items, &nb, "false", "true");
     try w.writeAll(
@@ -501,7 +499,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
 }
 
 // `.a, .b => yes, else => no`, over the tags in `pick`.
-fn writeCases(w: *std.Io.Writer, pairs: anytype, pick: *const std.StringHashMap(void), yes: []const u8, no: []const u8) !void {
+fn writeCases(w: *std.Io.Writer, pairs: anytype, pick: *const std.StringHashMapUnmanaged(void), yes: []const u8, no: []const u8) !void {
     try w.writeAll("                ");
     var first = true;
     for (pairs) |p| {
@@ -518,7 +516,7 @@ fn isHandlerMixin(name: []const u8) bool {
 }
 
 // `on<name>` EventHandler attributes exposed on Window.
-fn collectHandlers(a: std.mem.Allocator, def: std.json.Value, out: *std.StringHashMap(void)) !void {
+fn collectHandlers(a: std.mem.Allocator, def: std.json.Value, out: *std.StringHashMapUnmanaged(void)) !void {
     const members = (def.object.get("members") orelse return).array;
     for (members.items) |m| {
         const name = (m.object.get("name") orelse continue);
@@ -527,7 +525,7 @@ fn collectHandlers(a: std.mem.Allocator, def: std.json.Value, out: *std.StringHa
         const inner = t.object.get("idlType") orelse continue;
         if (inner != .string or !std.mem.endsWith(u8, inner.string, "EventHandler")) continue;
         if (!exposedOnWindow(m)) continue;
-        try out.put(try a.dupe(u8, name.string[2..]), {});
+        try out.put(a, try a.dupe(u8, name.string[2..]), {});
     }
 }
 
@@ -569,14 +567,14 @@ fn isValidIdent(name: []const u8) bool {
 fn resolveInterface(
     name: []const u8,
     a: std.mem.Allocator,
-    raw_members: *std.StringHashMap(std.ArrayList(std.json.Value)),
-    raw_inheritance: *std.StringHashMap([]const u8),
-    out: *std.StringHashMap(Interface),
+    raw_members: *std.StringHashMapUnmanaged(std.ArrayList(std.json.Value)),
+    raw_inheritance: *std.StringHashMapUnmanaged([]const u8),
+    out: *std.StringHashMapUnmanaged(Interface),
 ) !void {
     if (out.contains(name)) return;
 
     var fields: std.ArrayList(Interface.Field) = .empty;
-    var seen_names = std.StringHashMap(void).init(a);
+    var seen_names: std.StringHashMapUnmanaged(void) = .empty;
 
     // Walk inheritance chain depth-first: child fields first, then parent
     var current: ?[]const u8 = name;
@@ -598,7 +596,7 @@ fn resolveInterface(
 
                 const zig_type = idlToZig(raw_type.string, nullable) orelse continue;
 
-                try seen_names.put(field_name, {});
+                try seen_names.put(a, field_name, {});
                 const snake = try camelToSnake(a, field_name);
                 try fields.append(a, .{ .name = snake, .js_name = field_name, .zig_type = zig_type });
             }
@@ -608,7 +606,7 @@ fn resolveInterface(
         if (current != null and std.mem.eql(u8, current.?, name)) break;
     }
 
-    try out.put(name, .{
+    try out.put(a, name, .{
         .name = try a.dupe(u8, name),
         .fields = fields,
     });

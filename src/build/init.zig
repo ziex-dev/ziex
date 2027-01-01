@@ -36,6 +36,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
         // Edge databases are host bindings; without a libc, SQLite's C can't even be linked.
         .@"feature-sqlite" = if (options.app != null and options.app.?.features.sqlite != null and !on_bindings) true else null,
+        .@"sqlite-system" = if (options.app != null and options.app.?.features.sqlite != null and options.app.?.features.sqlite.?.system) true else null,
         .@"feature-postgres" = if (options.app != null and options.app.?.features.postgres != null) true else null,
         .@"feature-mysql" = if (options.app != null and options.app.?.features.mysql != null) true else null,
 
@@ -86,7 +87,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
 
     const ziex_js_root: LazyPath = blk: {
         const from_source = client.bindings.build != null or is_pre_release;
-        const ziex_js_dep = zx_dep.builder.dependencyLazy("ziex_js", .{
+        const ziex_js_dep = zx_dep.builder.dependency("ziex_js", .{
             .optimize = optimize,
             .target = target,
             .@"from-source" = from_source,
@@ -97,7 +98,7 @@ pub fn init(b: *std.Build, exe: *std.Build.Step.Compile, options: Options) !Buil
                 (if (features.sqlite) |s| s.client != null else false),
             .@"feature-sqlite" = if (features.sqlite) |s| s.server != null else false,
             .@"feature-wasm-client" = build_client_wasm,
-        }) catch break :blk b.path(".");
+        });
         break :blk ziex_js_dep.namedWriteFiles("ziex_js").getDirectory();
     };
 
@@ -775,7 +776,7 @@ fn addStatic(
     const tool = b.addExecutable(.{ .name = "zx-static", .root_module = b.createModule(.{
         .root_source_file = zx_dep.path("src/build/static.zig"),
         .target = b.graph.host,
-        .optimize = .ReleaseFast,
+        .optimize = .fast,
     }) });
     const run = b.addRunArtifact(tool);
     run.setName("zx-static");

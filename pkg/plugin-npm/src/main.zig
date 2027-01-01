@@ -140,13 +140,13 @@ fn reportProgress(arena: std.mem.Allocator, io: std.Io, stderr: std.Io.File, nod
     defer activity.end();
 
     while (true) {
-        const line = r.takeDelimiter('\n') catch |err| switch (err) {
+        const line = (r.takeDelimiter('\n') catch |err| switch (err) {
             error.StreamTooLong => {
                 _ = r.discardDelimiterInclusive('\n') catch break;
                 continue;
             },
             else => |e| return e,
-        } orelse break;
+        }) orelse break;
 
         if (after(line, "npm http ")) |rest| {
             if (tarballUrl(rest)) |url| {

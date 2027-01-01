@@ -45,10 +45,10 @@ pub fn write(w: *std.Io.Writer, s: *Ai.Stream) std.Io.Writer.Error!void {
     try part(w, .{ .type = "start" });
     var text_open = false;
     while (true) {
-        const event = s.next() catch |err| {
+        const event = (s.next() catch |err| {
             try writeError(w, err);
             return;
-        } orelse break;
+        }) orelse break;
         switch (event) {
             .text => |delta| {
                 if (!text_open) try part(w, .{ .type = "text-start", .id = text_id });

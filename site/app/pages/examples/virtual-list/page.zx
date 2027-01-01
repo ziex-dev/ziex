@@ -129,8 +129,8 @@ fn sortRows(sort: Sort) !void {
         const amount: u64 = hash(id) % 1_000_000;
         k.* = switch (sort) {
             .id => id,
-            .amount_asc => amount << 32 | id,
-            .amount_desc => (999_999 - amount) << 32 | id,
+            .amount_asc => (amount << 32) | id,
+            .amount_desc => ((999_999 - amount) << 32) | id,
         };
     }
     std.mem.sortUnstable(u64, keys, {}, std.sort.asc(u64));

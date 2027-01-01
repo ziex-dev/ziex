@@ -106,6 +106,7 @@ pub fn build(b: *std.Build) !void {
     });
     tests.root_module.addImport(library_name, module);
 
+    if (!b.isRoot()) return;
     if (b.lazyDependency("tree_sitter", .{})) |dep| tests.root_module.addImport("tree_sitter", dep.module("tree_sitter"));
 
     const run_tests = b.addRunArtifact(tests);

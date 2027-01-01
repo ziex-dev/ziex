@@ -50,7 +50,7 @@ var flag_backend: zx.Flag = .failing;
 var deliver = false;
 var emails: std.ArrayList(Email) = .empty;
 // Keys are the entries' own.
-var flags: std.StringArrayHashMapUnmanaged(protocol.Flag) = .empty;
+var flags: std.array_hash_map.String(protocol.Flag) = .empty;
 var cache: std.ArrayList(protocol.CacheEntry) = .empty;
 var sockets: std.ArrayList(Socket) = .empty;
 var messages: std.ArrayList(protocol.Message) = .empty;

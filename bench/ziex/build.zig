@@ -20,7 +20,7 @@ pub fn build(b: *std.Build) !void {
             .strip = strip,
             .imports = &.{},
         }),
-        .use_llvm = if (transport == .workerd) false else true,
+        .use_llvm = if (transport == .workerd and target.result.cpu.arch == .wasm32) false else true,
     });
 
     var zx = try ziex.init(b, app_exe, .{

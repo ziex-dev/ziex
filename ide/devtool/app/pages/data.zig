@@ -129,7 +129,7 @@ pub fn saveThemeIsDark(dark: bool) void {
     lsSet(theme_storage_key, if (dark) "1" else "0");
 }
 
-pub const SelectorCounters = std.StringHashMap(usize);
+pub const SelectorCounters = std.StringHashMapUnmanaged(usize);
 
 fn buildSelector(allocator: std.mem.Allocator, tag: zx.Element.Tag, attributes: anytype) []const u8 {
     const tag_name = @tagName(tag);
@@ -150,8 +150,8 @@ fn buildSelector(allocator: std.mem.Allocator, tag: zx.Element.Tag, attributes: 
     return allocator.dupe(u8, tag_name) catch tag_name;
 }
 
-fn nextOccurrence(counters: *SelectorCounters, selector: []const u8) usize {
-    const gop = counters.getOrPut(selector) catch return 0;
+fn nextOccurrence(allocator: std.mem.Allocator, counters: *SelectorCounters, selector: []const u8) usize {
+    const gop = counters.getOrPut(allocator, selector) catch return 0;
     if (!gop.found_existing) gop.value_ptr.* = 0;
     const occ = gop.value_ptr.*;
     gop.value_ptr.* = occ + 1;
@@ -205,7 +205,7 @@ pub fn fromSerializable(allocator: std.mem.Allocator, s: zx.util.devtool.Compone
     var occurrence: usize = 0;
     if (s.tag) |t| {
         selector = buildSelector(allocator, t, s.attributes);
-        occurrence = nextOccurrence(counters, selector);
+        occurrence = nextOccurrence(allocator, counters, selector);
     }
 
     var tree_children = std.ArrayList(Component).empty;
@@ -328,8 +328,8 @@ fn quoteJsonString(allocator: std.mem.Allocator, value: []const u8) ![]const u8 
 }
 
 pub fn fromSerializableSlice(allocator: std.mem.Allocator, sc: []const zx.util.devtool.ComponentSerializable) anyerror![]const Component {
-    var counters = SelectorCounters.init(allocator);
-    defer counters.deinit();
+    var counters: SelectorCounters = .empty;
+    defer counters.deinit(allocator);
 
     var children = try allocator.alloc(Component, sc.len);
     for (sc, 0..) |child_s, i| {
@@ -340,8 +340,8 @@ pub fn fromSerializableSlice(allocator: std.mem.Allocator, sc: []const zx.util.d
 }
 
 pub fn fromSerializableRoot(allocator: std.mem.Allocator, root: zx.util.devtool.ComponentSerializable) anyerror![]const Component {
-    var counters = SelectorCounters.init(allocator);
-    defer counters.deinit();
+    var counters: SelectorCounters = .empty;
+    defer counters.deinit(allocator);
     const mapped = try fromSerializable(allocator, root, "0", &counters);
     const slice = try allocator.alloc(Component, 1);
     slice[0] = mapped;

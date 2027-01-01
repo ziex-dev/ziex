@@ -13,7 +13,8 @@ const is_posix = switch (native_os) {
     else => false,
 };
 
-pub const Handler = *const fn (signal: posix.SIG) void;
+pub const Signal = if (is_windows) enum(u8) { INT = 2, TERM = 15 } else posix.SIG;
+pub const Handler = *const fn (signal: Signal) void;
 
 pub const InstallError = error{
     AlreadyInstalled,
@@ -80,7 +81,7 @@ pub fn uninstall() void {
     on_force = null;
 }
 
-pub fn exit(signal: posix.SIG) noreturn {
+pub fn exit(signal: Signal) noreturn {
     exitWith(128 +% @as(u8, @intCast(@backingInt(signal))));
 }
 
@@ -95,7 +96,7 @@ pub fn exitWith(code: u8) noreturn {
     }
 }
 
-fn forceExit(signal: posix.SIG) noreturn {
+fn forceExit(signal: Signal) noreturn {
     if (on_force) |f| f();
     exit(signal);
 }
