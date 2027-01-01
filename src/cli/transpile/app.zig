@@ -27,9 +27,9 @@ pub const Component = struct {
     name: []const u8,
     path: []const u8,
     route: []const u8,
-    // Where to import it from, and its name there.
+    // Where to import it from, and its name there unless it is the whole file.
     module: []const u8,
-    decl: []const u8,
+    decl: ?[]const u8,
 
     fn lessThan(_: void, a: Component, b: Component) bool {
         return switch (std.mem.order(u8, a.path, b.path)) {
@@ -84,7 +84,7 @@ fn writeModules(w: *Writer, options: Options, which: enum { all, client }) !void
         \\    .id = "{f}",
         \\    .name = "{f}",
         \\    .path = "{f}",
-        \\    .import = zx.client.ComponentMeta.init(@import("{f}").{s}),
+        \\    .import = zx.client.ComponentMeta.init(@import("{f}"){s}{s}),
         \\    .route = "{f}",
         \\}},
         \\
@@ -93,7 +93,8 @@ fn writeModules(w: *Writer, options: Options, which: enum { all, client }) !void
         std.zig.fmtString(component.name),
         std.zig.fmtString(component.path),
         std.zig.fmtString(component.module),
-        component.decl,
+        if (component.decl == null) "" else ".",
+        component.decl orelse "",
         std.zig.fmtString(component.route),
     });
     try w.writeAll("};\n\npub const modules = .{\n");

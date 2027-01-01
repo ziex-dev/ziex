@@ -135,14 +135,17 @@ fn transpile(gpa: Allocator, arena: Allocator, io: std.Io, kind: std.Io.File.Kin
         for (sources) |source| {
             if (!Source.isMarkup(source.path)) continue;
             try modules.append(arena, .{ .path = source.output, .client = source.components.len > 0, .in_client = in_client.contains(source.path) });
-            for (source.components) |component| try components.append(arena, .{
-                .id = component.id,
-                .name = component.name,
-                .path = source.output,
-                .route = try app.componentRoute(arena, source.label),
-                .module = source.output,
-                .decl = component.name,
-            });
+            for (source.components) |component| {
+                const file = source.componentFile(component.name);
+                try components.append(arena, .{
+                    .id = component.id,
+                    .name = component.name,
+                    .path = source.output,
+                    .route = try app.componentRoute(arena, source.label),
+                    .module = if (file) |path| try Source.outputPath(arena, path) else source.output,
+                    .decl = if (file == null) component.name else null,
+                });
+            }
         }
         std.mem.sort(app.Module, modules.items, {}, app.Module.lessThan);
         if (options.client_dir) |dir| try client.read(arena, io, dir, &modules, &components);

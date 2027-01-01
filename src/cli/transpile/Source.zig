@@ -22,8 +22,9 @@ components: []const Component = &.{},
 
 pub const Import = struct {
     path: []const u8,
-    // The name it is `pub` under.
+    // `Card` for a top level `const Card = @import("Card.zx");`.
     name: ?[]const u8 = null,
+    is_pub: bool = false,
 };
 
 pub const Embed = struct {
@@ -143,10 +144,12 @@ fn collect(source: *Source, arena: Allocator, scratch: Allocator, io: std.Io, ro
             // Markup imports what other markup turns into.
             const imported = if (isMarkup(source.path)) try outputPath(arena, path) else path;
             const target = try find(arena, io, root, imported) orelse continue;
-            try imports.append(arena, .{
-                .path = target,
-                .name = if (ast_index == 0) try publicName(arena, ast, node) else null,
-            });
+            var import: Import = .{ .path = target };
+            if (ast_index == 0) if (declaration(ast, node)) |variable| {
+                import.name = try arena.dupe(u8, ast.tokenSlice(variable.ast.mut_token + 1));
+                import.is_pub = variable.visib_token != null;
+            };
+            try imports.append(arena, import);
         } else {
             const contents = Dir.cwd().readFileAlloc(io, try Dir.path.join(scratch, &.{ root, path }), arena, .unlimited) catch |err| switch (err) {
                 error.OutOfMemory, error.Canceled => |e| return e,
@@ -159,12 +162,19 @@ fn collect(source: *Source, arena: Allocator, scratch: Allocator, io: std.Io, ro
     source.embeds = embeds.items;
 }
 
-// `name` for the value of a top level `pub const name = …`.
-fn publicName(arena: Allocator, ast: *const Ast, value: Ast.Node.Index) !?[]const u8 {
+// The top level declaration with this value.
+fn declaration(ast: *const Ast, value: Ast.Node.Index) ?Ast.full.VarDecl {
     for (ast.rootDecls()) |decl| {
         const variable = ast.fullVarDecl(decl) orelse continue;
-        if (variable.visib_token == null or variable.ast.init_node.unwrap() != value) continue;
-        return try arena.dupe(u8, ast.tokenSlice(variable.ast.mut_token + 1));
+        if (variable.ast.init_node.unwrap() == value) return variable;
+    }
+    return null;
+}
+
+// The file that is the component `name`, if it is one: its import needn't be `pub`.
+pub fn componentFile(source: *const Source, name: []const u8) ?[]const u8 {
+    for (source.imports) |import| {
+        if (std.mem.eql(u8, import.name orelse continue, name)) return import.path;
     }
     return null;
 }
@@ -204,7 +214,7 @@ fn markupStem(path: []const u8) ?[]const u8 {
     return null;
 }
 
-fn outputPath(arena: Allocator, path: []const u8) ![]const u8 {
+pub fn outputPath(arena: Allocator, path: []const u8) ![]const u8 {
     const stem = markupStem(path) orelse return path;
     return std.mem.concat(arena, u8, &.{ stem, ".zig" });
 }

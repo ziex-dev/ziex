@@ -30,7 +30,8 @@ pub fn render(arena: Allocator, sources: []const Source) ![]const u8 {
         const source = by_path.get(prefixes.keys()[i]) orelse continue;
         const prefix = prefixes.values()[i];
         for (source.imports) |import| {
-            const name = import.name orelse continue;
+            if (!import.is_pub) continue;
+            const name = import.name.?;
             if (prefixes.contains(import.path)) continue;
             try prefixes.put(arena, import.path, try std.mem.concat(arena, u8, &.{ prefix, name, "." }));
         }
@@ -38,7 +39,11 @@ pub fn render(arena: Allocator, sources: []const Source) ![]const u8 {
 
     var entries: std.ArrayList(Entry) = .empty;
     for (sources) |source| for (source.components) |component| {
-        const prefix = prefixes.get(source.path) orelse {
+        const decl = if (publicFile(prefixes, source, component.name)) |file|
+            file
+        else if (prefixes.get(source.path)) |prefix|
+            try std.mem.concat(arena, u8, &.{ prefix, component.name })
+        else {
             std.debug.print("Warning: client component '{s}' in {s} is not reachable from {s} through pub declarations\n", .{
                 component.name, source.output, root.output,
             });
@@ -49,13 +54,19 @@ pub fn render(arena: Allocator, sources: []const Source) ![]const u8 {
             .name = component.name,
             .path = source.output,
             .route = try app.componentRoute(arena, source.label),
-            .decl = try std.mem.concat(arena, u8, &.{ prefix, component.name }),
+            .decl = decl,
         });
     };
 
     var out: std.Io.Writer.Allocating = .init(arena);
     try std.zon.stringify.serialize(entries.items, .{ .whitespace = true }, &out.writer);
     return out.written();
+}
+
+// The path through `pub` imports to the file that is the component `name`.
+fn publicFile(prefixes: std.array_hash_map.String([]const u8), source: Source, name: []const u8) ?[]const u8 {
+    const prefix = prefixes.get(source.componentFile(name) orelse return null) orelse return null;
+    return std.mem.cutSuffix(u8, prefix, ".");
 }
 
 // Adds what is in the `<module>.zon` files of `dir_path`.

@@ -117,6 +117,50 @@ test "the browser's app file leaves out pages without client components" {
     try testing.expect(!try app.contains("out/__$app.client.zig", "\"pages/page.zig\""));
 }
 
+const counter =
+    \\const Counter = @This();
+    \\const zx = @import("zx");
+    \\pub fn render(_: Counter, allocator: zx.Allocator) zx.Component {
+    \\    return (<p @allocator={allocator}>0</p>);
+    \\}
+;
+
+test "a file that is a client component is imported from where it is" {
+    var app: App = try .init();
+    defer app.deinit();
+    try app.write("app/Counter.zx", counter);
+    try app.write("app/pages/page.zx",
+        \\pub fn Page(ctx: zx.Page) zx.Component {
+        \\    return (<main @allocator={ctx.arena}><Counter @client /><Card @client /></main>);
+        \\}
+        \\const Counter = @import("../Counter.zx");
+        \\pub const Card = @import("../card.zx").Card;
+        \\const zx = @import("zx");
+    );
+    try app.transpile("app", .{});
+    try app.expectContains("out/__$app.client.zig", "ComponentMeta.init(@import(\"Counter.zig\")),");
+    try app.expectContains("out/__$app.client.zig", "ComponentMeta.init(@import(\"pages/page.zig\").Card),");
+}
+
+test "a module's client component file is found through its public import" {
+    var app: App = try .init();
+    defer app.deinit();
+    try app.write("lib/Counter.zx", counter);
+    try app.write("lib/panel.zx",
+        \\pub fn Panel(allocator: zx.Allocator) zx.Component {
+        \\    return (<div @allocator={allocator}><Counter @client /></div>);
+        \\}
+        \\const Counter = @import("Counter.zx");
+        \\const zx = @import("zx");
+    );
+    try app.write("lib/root.zx",
+        \\pub const panel = @import("panel.zx");
+        \\pub const Count = @import("Counter.zx");
+    );
+    try app.transpile("lib/root.zx", .{});
+    try app.expectContains("out/__$app.client.zon", ".decl = \"Count\"");
+}
+
 test "an app may have its own app.zig" {
     var app: App = try .init();
     defer app.deinit();
