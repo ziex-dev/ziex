@@ -1,0 +1,76 @@
+const CodeTabs = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const Snippet = @import("../reference/Snippet.zig");
+const share = @import("share.zig");
+const util = @import("../reference/util.zig");
+const PlaygroundButton = @import("PlaygroundButton.zx");
+const WindowHeading = @import("WindowHeading.zx");
+
+id: []const u8,
+heading: []const u8 = "",
+tabs: []const Tab,
+
+pub fn render(self: CodeTabs, allocator: zx.Allocator) !zx.Component {
+    const entries = try allocator.alloc(share.Entry, self.tabs.len);
+    var has_page = false;
+    var has_layout = false;
+    for (self.tabs, entries) |tab, *e| {
+        e.* = .{
+            .code = tab.snippet.text(allocator),
+            .filename = try share.filenameFromSection(allocator, tab.snippet.section, tab.label),
+        };
+        has_page = has_page or std.mem.eql(u8, e.filename, "page.zx");
+        has_layout = has_layout or std.mem.eql(u8, e.filename, "layout.zx");
+    }
+    const together = has_page and has_layout;
+    const tab_urls = try allocator.alloc(?[]const u8, self.tabs.len);
+    for (entries, tab_urls) |e, *u| u.* = if (together) null else share.url(allocator, &.{e}) catch null;
+    const container_url = if (!together) null else blk: {
+        var pair: std.ArrayList(share.Entry) = .empty;
+        for (entries) |e| {
+            if (std.mem.eql(u8, e.filename, "page.zx") or std.mem.eql(u8, e.filename, "layout.zx")) try pair.append(allocator, e);
+        }
+        break :blk share.url(allocator, pair.items) catch null;
+    };
+
+    return (
+        <div @{allocator} id={self.id} class="code-example code-example--tabs code-example--compact">
+            <style @escaping={.none}>{try tabStyles(allocator, self.id, self.tabs)}</style>
+            <div class="code-example-header code-example-header--tabs">
+                <WindowHeading heading={self.heading} />
+                <div class="code-example-tabs">
+                    {for (self.tabs, 0..) |tab, i| (
+                        <>
+                            <input type="radio" id={tab.id} name={self.id} class="code-example-tab-radio" checked={i == 0} aria-label={tab.label} />
+                            <label for={tab.id} class="code-example-tab-label">{tab.label}</label>
+                        </>
+                    )}
+                </div>
+                <div class="code-example-actions">
+                    <PlaygroundButton url={container_url} />
+                </div>
+            </div>
+            <div class="code-example-panels">
+                {for (self.tabs, entries, tab_urls) |tab, entry, url| (
+                    <div class="code-example-panel" data-tab={tab.id} data-section={tab.snippet.section} data-playground-url={url}>
+                        <pre><code class="hljs" @escaping={.none}>{util.highlightZx(allocator, entry.code) catch entry.code}</code></pre>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+pub const Tab = struct {
+    id: []const u8,
+    label: []const u8,
+    snippet: Snippet,
+};
+
+fn tabStyles(allocator: zx.Allocator, id: []const u8, tabs: []const Tab) ![]const u8 {
+    var css: std.Io.Writer.Allocating = .init(allocator);
+    for (tabs) |tab| try css.writer.print("#{0s}:has(#{1s}:checked) .code-example-panel[data-tab=\"{1s}\"] {{ display: block; }}\n", .{ id, tab.id });
+    return css.written();
+}

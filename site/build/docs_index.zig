@@ -129,7 +129,7 @@ fn addDecl(index: *Index, container: []const u8, name: []const u8, path: []const
     if (!gop.found_existing) gop.value_ptr.* = .{ .path = path, .line = line };
 }
 
-const roots = [_][]const u8{ "zx", "std", "ctx", "page", "layout", "route", "proxy", "socket", "request", "response", "hooks", "" };
+const roots = [_][]const u8{ "zx", "std", "page", "layout", "route", "proxy", "socket", "request", "response", "hooks", "" };
 const extensions = [_][]const u8{ "zig", "zx", "mdzx", "md", "zon", "css" };
 
 fn addProse(index: *Index, source: []const u8) !void {

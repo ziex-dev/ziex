@@ -2649,7 +2649,7 @@ div:has(#tab-editor-emacs:checked) #content-editor-emacs {
     }
 }
 
-/* Experimental: a test tube, and its tooltip (components/experimental.zx). */
+/* Experimental: a test tube, and its tooltip (components/Experimental.zx). */
 .experimental {
     display: inline-block;
     position: relative;
@@ -3129,6 +3129,41 @@ div:has(#tab-editor-emacs:checked) #content-editor-emacs {
 
 .diagram-browser::before {
     background: var(--warning-color);
+}
+
+.diagram-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 5rem;
+    margin-bottom: .5rem;
+}
+
+.diagram-button {
+    padding: .4rem .8rem;
+    border: 1px solid var(--link-color);
+    border-radius: 7px;
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.diagram-inert {
+    border: 1px dashed var(--subtitle-color);
+    color: var(--subtitle-color);
+}
+
+.diagram-button mark {
+    padding: .05rem .3rem;
+    border-radius: 4px;
+    background: var(--link-active-bg);
+    color: var(--link-color);
+}
+
+.docs-prose .diagram-stage code {
+    font-size: .6875rem;
 }
 
 /* Frames named on their border, like the files they stand for. */

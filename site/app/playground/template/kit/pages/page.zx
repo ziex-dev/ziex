@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.Page) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <kit.Card title="Packages" description="kit comes from GitHub, through build.zig.zon">
                 <Counter @client />
             </kit.Card>

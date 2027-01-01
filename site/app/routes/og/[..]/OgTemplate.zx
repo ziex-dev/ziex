@@ -1,9 +1,44 @@
-pub const OgTemplateProps = struct {
-    path: []const u8,
-    title: []const u8,
-    subtitle: []const u8,
-    domain: []const u8 = "ziex.dev",
-};
+const OgTemplate = @This();
+
+const zx = @import("zx");
+
+path: []const u8,
+title: []const u8,
+subtitle: []const u8,
+domain: []const u8 = "ziex.dev",
+
+pub fn render(self: OgTemplate, allocator: zx.Allocator) zx.Component {
+    return (
+        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" fill="none">
+            <g id="Og">
+                <path fill="#00a86b" d="M0 0h1200v630H0z" />
+                <Banner />
+                <g font-family="'Geist', Arial, sans-serif" letter-spacing="0em">
+                    <text xml:space="preserve" id="subheader" fill="#fff" fill-opacity=".59" font-size="32" font-weight="500" style={pre}>
+                        <tspan x="74" y="459.136">
+                            {self.subtitle}
+                        </tspan>
+                    </text>
+                    <text xml:space="preserve" id="header" fill="#fff" font-size="48" font-weight="bold" style={pre}>
+                        <tspan x="74" y="376.455">
+                            {self.title}
+                        </tspan>
+                    </text>
+                    <text xml:space="preserve" id="domain" fill="#fff" font-size="36" font-weight="bold" style={pre}>
+                        <tspan x="74" y="549.455">
+                            {self.domain}
+                        </tspan>
+                    </text>
+                </g>
+            </g>
+            <defs>
+                <clipPath id="clip0_8_3">
+                    <path fill="#fff" d="M865 78h135v120H865z" />
+                </clipPath>
+            </defs>
+        </svg>
+    );
+}
 
 const pre: zx.Style = .{ .white_space = .pre };
 
@@ -44,38 +79,3 @@ fn Banner(allocator: zx.Allocator) zx.Component {
         </g>
     );
 }
-
-pub fn OgTemplate(allocator: zx.Allocator, props: OgTemplateProps) zx.Component {
-    return (
-        <svg @{allocator} xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" fill="none">
-            <g id="Og">
-                <path fill="#00a86b" d="M0 0h1200v630H0z" />
-                <Banner />
-                <g font-family="'Geist', Arial, sans-serif" letter-spacing="0em">
-                    <text xml:space="preserve" id="subheader" fill="#fff" fill-opacity=".59" font-size="32" font-weight="500" style={pre}>
-                        <tspan x="74" y="459.136">
-                            {props.subtitle}
-                        </tspan>
-                    </text>
-                    <text xml:space="preserve" id="header" fill="#fff" font-size="48" font-weight="bold" style={pre}>
-                        <tspan x="74" y="376.455">
-                            {props.title}
-                        </tspan>
-                    </text>
-                    <text xml:space="preserve" id="domain" fill="#fff" font-size="36" font-weight="bold" style={pre}>
-                        <tspan x="74" y="549.455">
-                            {props.domain}
-                        </tspan>
-                    </text>
-                </g>
-            </g>
-            <defs>
-                <clipPath id="clip0_8_3">
-                    <path fill="#fff" d="M865 78h135v120H865z" />
-                </clipPath>
-            </defs>
-        </svg>
-    );
-}
-
-const zx = @import("zx");

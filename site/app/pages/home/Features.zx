@@ -1,0 +1,33 @@
+const Features = @This();
+
+const zx = @import("zx");
+const Feature = @import("Feature.zx");
+const FeaturePanel = @import("FeaturePanel.zx");
+
+pub fn render(_: Features, allocator: zx.Allocator) zx.Component {
+    return (
+        <section @{allocator} class="features" id="features">
+            <div class="features-header section-head">
+                <span class="section-eyebrow">Features</span>
+                <h2 class="section-title">Everything you need to ship fast, safe web apps.</h2>
+            </div>
+            <div class="features-stack">
+                <nav class="features-nav" aria-label="Feature list">
+                    <ul class="features-nav-list">
+                        {for (Feature.all, 0..) |f, i| (
+                            <li class="features-nav-item" data-feature-index={i}>
+                                <button type="button" class="features-nav-btn" data-feature-target=`feature-{f.id}`>
+                                    <span class="features-nav-icon">{f.icon_fn(allocator)}</span>
+                                    <span class="features-nav-label">{f.label}</span>
+                                </button>
+                            </li>
+                        )}
+                    </ul>
+                </nav>
+                <div class="features-panels">
+                    {for (Feature.all, 0..) |f, i| (<FeaturePanel feature={f} index={i} />)}
+                </div>
+            </div>
+        </section>
+    );
+}

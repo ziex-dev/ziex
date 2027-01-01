@@ -8,6 +8,6 @@ pub fn Page(page: zx.Page, app: Context) zx.Component {
 }
 
 const Context = @import("../../Context.zig");
-const QuickExample = @import("overview.zx").QuickExample;
+const QuickExample = @import("QuickExample.zx");
 
 const zx = @import("zx");

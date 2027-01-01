@@ -8,7 +8,7 @@ pub fn Version(allocator: zx.Allocator) !zx.Component {
     );
 }
 
-pub fn VersionMeta(allocator: zx.Allocator) zx.Component {
+pub fn Meta(allocator: zx.Allocator) zx.Component {
     const latest = latestRelease();
     const version_raw = if (latest) |r| r.version else zx.info.version;
     const zig_raw = if (latest) |r| r.minimum_zig_version else zx.info.minimum_zig_version;
@@ -53,6 +53,16 @@ pub fn VersionMeta(allocator: zx.Allocator) zx.Component {
                 </div>
             </span>
         </div>
+    );
+}
+
+pub fn Releases(allocator: zx.Allocator) zx.Component {
+    return (
+        <ul @{allocator}>
+            {for (versions.releases) |release| (
+                <li><a href={releaseUrl(allocator, release.version)} target="_blank" rel="noopener noreferrer">{release.version}</a> (requires Zig {release.minimum_zig_version})</li>
+            )}
+        </ul>
     );
 }
 

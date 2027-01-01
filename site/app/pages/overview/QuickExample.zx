@@ -1,4 +1,8 @@
-pub fn QuickExample(allocator: zx.Allocator) zx.Component {
+const QuickExample = @This();
+
+const zx = @import("zx");
+
+pub fn render(_: QuickExample, allocator: zx.Allocator) zx.Component {
     const is_loading = true;
     const chars = "Hello, Ziex Dev!";
     var i: usize = 0;
@@ -45,5 +49,3 @@ const users = [_]User{
     .{ .name = "John", .age = 20, .role = .admin },
     .{ .name = "Jane", .age = 21, .role = .member },
 };
-
-const zx = @import("zx");

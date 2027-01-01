@@ -122,8 +122,8 @@ pub fn TaskRow(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { task: 
 
 const CreateInput = struct { title: []const u8 };
 
-pub fn handleCreate(ctx: zx.server.Action, tasks: *zx.State([]const Task)) void {
-    const data = ctx.form(CreateInput);
+pub fn handleCreate(action: zx.server.Action, tasks: *zx.State([]const Task)) void {
+    const data = action.form(CreateInput);
     if (data.title.len == 0) return;
 
     const result = zx.db.run("INSERT INTO tasks (title, status) VALUES (?, 0)", .{data.title}) catch |err| {
@@ -131,9 +131,9 @@ pub fn handleCreate(ctx: zx.server.Action, tasks: *zx.State([]const Task)) void 
         return;
     };
 
-    const title = ctx.arena.dupe(u8, data.title) catch return;
+    const title = action.arena.dupe(u8, data.title) catch return;
     const prev = tasks.get();
-    const next = ctx.arena.alloc(Task, prev.len + 1) catch return;
+    const next = action.arena.alloc(Task, prev.len + 1) catch return;
     next[0] = .{
         .id = result.last_insert_id,
         .title = title,
@@ -185,4 +185,4 @@ pub fn handleDelete(_: *zx.server.Event, task_state: *zx.State(Task)) void {
 
 const std = @import("std");
 const zx = @import("zx");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

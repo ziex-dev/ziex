@@ -16,8 +16,8 @@ pub fn toc(comptime categories: []const Category) []const Link {
     }
 }
 
-const Category = sidebar.SidebarProps.Category;
-const Link = sidebar.SidebarProps.Link;
+const Category = Sidebar.Category;
+const Link = Sidebar.Link;
 
-const sidebar = @import("sidebar.zx");
+const Sidebar = @import("Sidebar.zx");
 const std = @import("std");

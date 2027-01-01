@@ -1,0 +1,73 @@
+const CreateProject = @This();
+
+const zx = @import("zx");
+const Snippet = @import("../reference/Snippet.zig");
+const CodeBlock = @import("CodeBlock.zx");
+const Command = @import("Command.zx");
+
+pub fn render(_: CreateProject, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator}>
+            <div class="simple-tab-header">
+                <input type="radio" id="tab-cli" name="create-project" class="simple-tab-radio" checked="true" aria-label="CLI setup method" />
+                <input type="radio" id="tab-template" name="create-project" class="simple-tab-radio" aria-label="Template setup method" />
+                <input type="radio" id="tab-manual" name="create-project" class="simple-tab-radio" aria-label="Manual setup method" />
+                <input type="radio" id="tab-nodejs" name="create-project" class="simple-tab-radio" aria-label="Node.js setup method" />
+                <label for="tab-cli" class="simple-tab-label">CLI</label>
+                <label for="tab-template" class="simple-tab-label">Template</label>
+                <label for="tab-manual" class="simple-tab-label">Manual</label>
+                <label for="tab-nodejs" class="simple-tab-label">Node.js</label>
+            </div>
+            <div class="simple-tab-content" id="content-cli">
+                <p>Create the project:</p>
+                <Command text="zx init my-app" />
+
+                <p>Start it. It rebuilds when you save:</p>
+                <Command text={"cd my-app\nzig build dev"} />
+
+                <p>Open <code>http://localhost:3000</code>.</p>
+            </div>
+            <div class="simple-tab-content" id="content-template">
+                <p>Clone the template:</p>
+                <Command text={"git clone " ++ ziex_org_url ++ "/template-starter my-app\ncd my-app"} />
+
+                <p>Start it. It rebuilds when you save:</p>
+                <Command text="zig build dev" />
+
+                <p>Open <code>http://localhost:3000</code>.</p>
+            </div>
+            <div class="simple-tab-content" id="content-manual">
+                <p>Create a Zig project if you don't have one:</p>
+                <Command text="zig init" />
+
+                <p>Add Ziex:</p>
+                <Command text={"zig fetch --save git+" ++ zx.info.repository} />
+
+                <p>Update your <code translate="no">build.zig</code> like this:</p>
+                <CodeBlock snippet={Snippet.build_file} filename="build.zig" />
+
+                <p>Add the starter files:</p>
+                <Command text="zig build zx -- init --existing" />
+
+                <p>Start it. It rebuilds when you save:</p>
+                <Command text="zig build dev" />
+
+                <p>Open <code>http://localhost:3000</code>.</p>
+            </div>
+            <div class="simple-tab-content" id="content-nodejs">
+                <p>Pick a template when asked. With Bun, run <code>bun create ziex</code>:</p>
+                <Command text="npm init ziex" />
+
+                <p>Start it:</p>
+                <Command text={"cd my-app\nzig build dev"} />
+
+                <p>For the <code>node</code> template, use npm instead:</p>
+                <Command text={"npm install\nnpm run dev"} />
+
+                <p>Open <code>http://localhost:3000</code>.</p>
+            </div>
+        </div>
+    );
+}
+
+const ziex_org_url = zx.info.repository[0 .. zx.info.repository.len - "/ziex".len];

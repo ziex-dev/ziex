@@ -38,4 +38,4 @@ fn addNote(a: *zx.client.Action, total: *zx.State(i64), status: *zx.State([]cons
 
 // --- end ---
 const zx = @import("zx");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

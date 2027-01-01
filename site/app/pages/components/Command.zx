@@ -1,0 +1,50 @@
+const Command = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+
+text: []const u8,
+
+pub fn render(self: Command, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class="install-box install-box-simple">
+            <div class="install-box-content" translate="no">
+                <div class="install-code install-code-multiline">
+                    {for (lines(allocator, self.text)) |words| (
+                        <div>
+                            <span class="install-prompt">{"$ "}</span>
+                            {for (words) |word| (<span class={word.class}>{word.text}{" "}</span>)}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const Word = struct { text: []const u8, class: []const u8 };
+
+fn lines(allocator: zx.Allocator, text: []const u8) []const []const Word {
+    var out: std.ArrayList([]const Word) = .empty;
+    var it = std.mem.tokenizeScalar(u8, text, '\n');
+    while (it.next()) |line| out.append(allocator, highlight(allocator, line)) catch unreachable;
+    return out.items;
+}
+
+fn highlight(allocator: zx.Allocator, line: []const u8) []const Word {
+    var out: std.ArrayList(Word) = .empty;
+    var program: usize = 0;
+    var tokens = std.mem.tokenizeScalar(u8, line, ' ');
+    while (tokens.next()) |token| {
+        const i = out.items.len;
+        const class = if (i == program)
+            "hl-function"
+        else if (token[0] == '-' or (i == 1 and !std.mem.startsWith(u8, line, "cd ")))
+            "hl-operator"
+        else
+            "hl-variable";
+        out.append(allocator, .{ .text = token, .class = class }) catch unreachable;
+        if (std.mem.eql(u8, token, "--")) program = i + 1;
+    }
+    return out.items;
+}

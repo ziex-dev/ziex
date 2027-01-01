@@ -1,4 +1,10 @@
-// The files `ziex init` makes.
+const ProjectTree = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const icons = @import("icons.zx");
+
 const files: []const File = &.{
     .{ .path = "my-app/", .note = "Project root" },
     .{ .path = "my-app/build.zig", .note = "Build config" },
@@ -17,7 +23,7 @@ const files: []const File = &.{
     .{ .path = "my-app/app/public/favicon.ico", .note = "Favicon" },
 };
 
-pub fn ProjectTree(allocator: zx.Allocator) zx.Component {
+pub fn render(_: ProjectTree, allocator: zx.Allocator) zx.Component {
     return (
         <div @{allocator} class="project-tree" translate="no">
             <link rel="stylesheet" href={zx.style.href("kit")} />
@@ -42,8 +48,4 @@ const by_extension = [_]struct { []const u8, *const fn (zx.Allocator) zx.Compone
     .{ ".ico", &icons.ImageFileIcon },
 };
 
-const zx = @import("zx");
-const std = @import("std");
-const kit = @import("kit");
-const icons = @import("icons.zx");
 const File = kit.files.File;

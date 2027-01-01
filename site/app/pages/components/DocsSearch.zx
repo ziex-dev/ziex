@@ -1,15 +1,16 @@
-// Top-bar docs search: a client component over the docs' full text. The first focus loads the
-// index (routes/search.txt); searching it then needs no more requests.
+const DocsSearch = @This();
+
+const std = @import("std");
+const zx = @import("zx");
 
 pub const Entry = struct {
     href: []const u8,
-    // Where the section is, e.g. "Reference / Services".
     group: []const u8,
     title: []const u8,
     text: []const u8,
 };
 
-pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+pub fn render(_: DocsSearch, allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const query = hooks.state([]const u8, "");
     const selected = hooks.state(u32, 0);
     const open = hooks.state(bool, false);
@@ -70,7 +71,6 @@ pub fn DocsSearch(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     );
 }
 
-// `text` with each search term marked.
 fn Marked(allocator: zx.Allocator, props: struct { text: []const u8, query: []const u8 }) zx.Component {
     var parts: std.ArrayList(struct { text: []const u8, is_match: bool }) = .empty;
     var pos: usize = 0;
@@ -93,7 +93,6 @@ const Status = enum { idle, loading, ready, failed };
 
 const max_results = 8;
 
-// Set on render, for the fetch callback.
 var status: *zx.State(Status) = undefined;
 var index: []const Entry = &.{};
 
@@ -114,7 +113,6 @@ fn onLoaded(_: void, result: zx.http.Client.Error!zx.http.Client.Result) void {
     status.set(.ready);
 }
 
-// The lines written by search_index.zx.
 fn parse(gpa: zx.Allocator, body: []const u8) ![]const Entry {
     const source = try gpa.dupe(u8, body);
     var entries: std.ArrayList(Entry) = .empty;
@@ -131,7 +129,6 @@ fn parse(gpa: zx.Allocator, body: []const u8) ![]const Entry {
     return entries.items;
 }
 
-// Top matches for `query`: every term must be somewhere in the section.
 fn search(query: []const u8, out: *[max_results]Entry) []const Entry {
     var scores: [max_results]u32 = undefined;
     var n: usize = 0;
@@ -177,7 +174,6 @@ fn score(entry: Entry, query: []const u8) u32 {
 
 const Match = struct { start: usize, end: usize };
 
-// The first term of `query` found in `text` from `pos`, the longest where several start.
 fn nextMatch(text: []const u8, query: []const u8, pos: usize) ?Match {
     var best: ?Match = null;
     var terms = std.mem.tokenizeAny(u8, query, &std.ascii.whitespace);
@@ -189,7 +185,6 @@ fn nextMatch(text: []const u8, query: []const u8, pos: usize) ?Match {
     return best;
 }
 
-// About two lines of `text` around the first match, cut at spaces.
 fn excerpt(text: []const u8, query: []const u8) []const u8 {
     const before = 40;
     const length = 160;
@@ -200,8 +195,6 @@ fn excerpt(text: []const u8, query: []const u8) []const u8 {
     if (end < text.len) end = @max(std.mem.findScalarLast(u8, text[start..end], ' ') orelse 0, match.end - start) + start;
     return text[start..end];
 }
-
-// --- Handlers ---
 
 fn onInput(e: *zx.client.Event, query: *zx.State([]const u8), selected: *zx.State(u32), open: *zx.State(bool)) void {
     const value = e.value() orelse "";
@@ -245,7 +238,6 @@ fn onKeyDown(e: *zx.client.Event, query: *zx.State([]const u8), selected: *zx.St
     }
 }
 
-// Closes when focus leaves the search box (results keep focus via keepFocus).
 fn onBlur(e: *zx.client.Event, open: *zx.State(bool)) void {
     const ev = e.native(web.FocusEvent);
     const box = (ev.currentTarget() orelse return).as(web.Element);
@@ -316,5 +308,3 @@ fn typing(ev: web.KeyboardEvent) bool {
 }
 
 const web = zx.client.web;
-const std = @import("std");
-const zx = @import("zx");

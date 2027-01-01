@@ -88,4 +88,4 @@ fn checkService(io: std.Io, trace: zx.Telemetry.Trace, service: []const u8, ms: 
 
 const std = @import("std");
 const zx = @import("zx");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

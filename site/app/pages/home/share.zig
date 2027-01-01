@@ -18,9 +18,9 @@ const zx_import = "const zx = @import(\"zx\");";
 const std_import = "const std = @import(\"std\");";
 
 const minimal_layout =
-    \\pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
+    \\pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     \\    return (
-    \\        <html @allocator={ctx.arena} lang="en-US">
+    \\        <html @allocator={layout.arena} lang="en-US">
     \\            <head>
     \\                <meta charset="UTF-8" />
     \\                <title>Playground</title>
@@ -329,9 +329,9 @@ fn wrapComponentAsPage(a: Allocator, code: []const u8) ![]const u8 {
     , .{ name, code });
     const wants_client = hasWord(code, "@client") or hasWord(code, "zx.client.");
     return a.print(
-        \\pub fn Page(ctx: zx.Page) !zx.Component {{
+        \\pub fn Page(page: zx.Page) !zx.Component {{
         \\    return (
-        \\        <main @allocator={{ctx.arena}}>
+        \\        <main @allocator={{page.arena}}>
         \\            <{s}{s}{s} />
         \\        </main>
         \\    );
@@ -340,7 +340,7 @@ fn wrapComponentAsPage(a: Allocator, code: []const u8) ![]const u8 {
         \\{s}
     , .{
         name,
-        if (componentTakesAllocator(code, name)) " @allocator={ctx.arena}" else "",
+        if (componentTakesAllocator(code, name)) " @allocator={page.arena}" else "",
         if (wants_client) " @client" else "",
         code,
     });
@@ -771,9 +771,9 @@ fn buildSampleHomePage(a: Allocator, files: Files) ![]const u8 {
     var w: std.Io.Writer.Allocating = .init(a);
     const out = &w.writer;
     try out.writeAll(
-        \\pub fn Page(ctx: zx.Page) !zx.Component {
+        \\pub fn Page(page: zx.Page) !zx.Component {
         \\    return (
-        \\        <main @allocator={ctx.arena}>
+        \\        <main @allocator={page.arena}>
         \\            <h1>Playground</h1>
         \\
     );
@@ -951,7 +951,7 @@ test "snippets with nothing to show don't open" {
     for ([_][]const u8{
         "pub const options = zx.Layout.Options{ .navigation = .segment };",
         "pub fn main(init: zx.Init) !void {}",
-        "pub fn auth(ctx: anytype) !zx.Auth {}",
+        "pub fn auth(req: anytype) !zx.Auth {}",
         "pub const card: zx.Style = .{};",
     }) |code| try std.testing.expect(!isPlaygroundOpenable("a.zx", code));
     try std.testing.expect(isPlaygroundOpenable("a.zx", "pub fn Card() zx.Component {}"));

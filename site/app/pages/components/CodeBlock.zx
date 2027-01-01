@@ -1,0 +1,51 @@
+const CodeBlock = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const util = @import("../reference/util.zig");
+const Snippet = @import("../reference/Snippet.zig");
+const share = @import("../home/share.zig");
+const PlaygroundLink = @import("PlaygroundLink.zx");
+
+code: []const u8 = "",
+snippet: ?Snippet = null,
+filename: ?[]const u8 = null,
+files: []const share.Entry = &.{},
+playground: bool = true,
+
+pub fn render(self: CodeBlock, allocator: zx.Allocator) zx.Component {
+    const code = if (self.snippet) |snippet| snippet.text(allocator) else self.code;
+    const highlighted = util.highlightZx(allocator, code) catch code;
+    const playground_url = if (self.playground) self.playgroundUrl(allocator, code) catch null else null;
+
+    return if (self.filename) |filename| (
+        <div class="sandbox" @{allocator} translate="no">
+            <div class="sandbox-editor-header">
+                <div class="sandbox-tab" style={comptime zx.Style{ .cursor = .default }}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M13 9h5.5L13 3.5V9M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4c0-1.11.89-2 2-2m5 2H6v16h12v-9h-7V4z" />
+                    </svg>
+                    {filename}
+                </div>
+                <div class="sandbox-editor-actions">
+                    <PlaygroundLink href={playground_url} />
+                </div>
+            </div>
+            <div class="sandbox-code">
+                <pre class="sandbox-code-pre"><code class="hljs sandbox-code-lines" @escaping={.none}>{highlighted}</code></pre>
+            </div>
+        </div>
+    ) else (
+        <div class="sandbox" @{allocator} translate="no">
+            <div class="sandbox-code">
+                <pre class="sandbox-code-pre"><code class="hljs sandbox-code-lines" @escaping={.none}>{highlighted}</code></pre>
+            </div>
+        </div>
+    );
+}
+
+fn playgroundUrl(self: CodeBlock, allocator: zx.Allocator, code: []const u8) !?[]const u8 {
+    const filename = self.filename orelse return null;
+    const primary: share.Entry = .{ .code = code, .filename = filename };
+    return share.url(allocator, try std.mem.concat(allocator, share.Entry, &.{ &.{primary}, self.files }));
+}

@@ -19,4 +19,4 @@ pub fn ExamplesSection(allocator: zx.Allocator) zx.Component {
 }
 
 const zx = @import("zx");
-const SectionAnchor = @import("section_anchor.zx").SectionAnchor;
+const SectionAnchor = @import("SectionAnchor.zx");

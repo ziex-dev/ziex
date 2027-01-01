@@ -1,0 +1,30 @@
+const Hero = @This();
+
+const zx = @import("zx");
+const asset = @import("../asset.zig");
+
+children: zx.Component,
+
+pub fn render(self: Hero, allocator: zx.Allocator) zx.Component {
+    return (
+        <section @{allocator} class="hero">
+            <div class="hero-frame">
+                <div class="hero-content">
+                    <h1 class="hero-wordmark">
+                        Ziex<span class="hero-wordmark-slash" aria-hidden="true">/</span>
+                    </h1>
+                    <p class="hero-title">
+                        Full-stack web framework for <span class="hero-title-accent">Zig</span>.
+                    </p>
+                    <p class="hero-description">
+                        Compile-time safety, deterministic performance, absolute simplicity, and a delightful developer experience.
+                    </p>
+                    {self.children}
+                </div>
+                <div class="hero-art">
+                    <img class="hero-art-img" src={asset.url("/assets/branding/mascots/ziex-ziguana/ziex-ziguana-ascii.svg")} alt="Ziguana Mascot" />
+                </div>
+            </div>
+        </section>
+    );
+}

@@ -1,9 +1,12 @@
+const Experimental = @This();
+
+const zx = @import("zx");
+
 pub const label = "Experimental";
 
 const hint = "May change before it is stable";
 
-// A test tube; hovering it shows Ziggy swinging in to hand one over (docs.css has the motion).
-pub fn Experimental(allocator: zx.Allocator) zx.Component {
+pub fn render(_: Experimental, allocator: zx.Allocator) zx.Component {
     return (
         <span @{allocator} class="experimental" role="img" aria-label={label ++ ": " ++ hint}>
             <svg class="experimental-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -64,9 +67,6 @@ pub fn Experimental(allocator: zx.Allocator) zx.Component {
     );
 }
 
-// A group of Ziggy's artwork, fetched once for every icon on the page.
 fn part(comptime id: []const u8) []const u8 {
     return "/assets/ziggy.svg#" ++ id;
 }
-
-const zx = @import("zx");

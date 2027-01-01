@@ -1,0 +1,15 @@
+const WindowHeading = @This();
+
+const zx = @import("zx");
+
+heading: []const u8 = "",
+
+pub fn render(self: WindowHeading, allocator: zx.Allocator) zx.Component {
+    return if (self.heading.len > 0) (<span @{allocator} class="code-example-heading">{self.heading}</span>) else (
+        <div @{allocator} class="code-example-dots">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    );
+}

@@ -91,9 +91,9 @@ pub const Static__options = zx.Page.Options{
     .static = posts,
 };
 
-fn posts(ctx: *zx.Static) !void {
-    try ctx.params.add(.{ .slug = "hello-world" });
-    try ctx.params.add(.{ .slug = "intro" });
+fn posts(static: *zx.Static) !void {
+    try static.params.add(.{ .slug = "hello-world" });
+    try static.params.add(.{ .slug = "intro" });
 }
 
 // --- navigation ---
@@ -226,8 +226,8 @@ pub fn Secrets__stripeKey(arena: zx.Allocator) ![]const u8 {
 }
 
 // --- auth setup ---
-pub fn auth(ctx: anytype) !zx.Auth {
-    return .init(ctx, store, .{
+pub fn auth(req: anytype) !zx.Auth {
+    return .init(req, store, .{
         .origin = "https://example.com",
         .site_name = "Example",
         .providers = &.{ zx.Auth.Oauth.providers.github, zx.Auth.Oauth.providers.google },

@@ -1,0 +1,20 @@
+const Scripts = @This();
+
+const zx = @import("zx");
+const canvas = @import("canvas.zig");
+const ui = @import("ui.zig");
+const mascots = @import("mascots.zig");
+const install_os = @import("../components/install_os.zig");
+
+pub fn render(_: Scripts, allocator: zx.Allocator) zx.Component {
+    if (zx.platform.role == .client and !ready) {
+        ready = true;
+        canvas.setup();
+        ui.setup();
+        mascots.setup();
+        install_os.setup();
+    }
+    return (<span @{allocator} hidden="true"></span>);
+}
+
+var ready = false;

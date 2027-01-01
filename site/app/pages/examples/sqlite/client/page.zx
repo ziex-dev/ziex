@@ -51,4 +51,4 @@ const studio = @import("kit").studio;
 const backend = @import("../../DbStudio/backend.zig");
 const zx = @import("zx");
 const std = @import("std");
-const Header = @import("../../header.zx").Header;
+const Header = @import("../../Header.zx");

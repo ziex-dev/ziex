@@ -1,0 +1,15 @@
+const Header = @This();
+
+const zx = @import("zx");
+
+title: []const u8,
+children: zx.Component,
+
+pub fn render(self: Header, allocator: zx.Allocator) zx.Component {
+    return (
+        <header @{allocator} class="example-header">
+            <h1>{self.title}</h1>
+            <p>{self.children}</p>
+        </header>
+    );
+}

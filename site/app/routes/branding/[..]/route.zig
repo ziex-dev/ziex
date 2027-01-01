@@ -29,9 +29,9 @@ fn resolveLabel(route: zx.Route) !?[]const u8 {
     return error.NotFound;
 }
 
-fn staticParams(ctx: *zx.Static) !void {
+fn staticParams(static: *zx.Static) !void {
     inline for (banner.presets) |preset| {
-        try ctx.params.add(.{ .@"*" = "banner-" ++ preset.slug ++ ".svg" });
+        try static.params.add(.{ .@"*" = "banner-" ++ preset.slug ++ ".svg" });
     }
 }
 

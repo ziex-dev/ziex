@@ -20,7 +20,6 @@ pub const Place = enum {
     }
 };
 
-// Steps in order, left to right (top to bottom on narrow screens).
 pub fn Flow(allocator: zx.Allocator, props: struct { label: []const u8, steps: []const Step }) zx.Component {
     return (
         <figure @{allocator} class="diagram">
@@ -38,7 +37,35 @@ pub fn Flow(allocator: zx.Allocator, props: struct { label: []const u8, steps: [
     );
 }
 
-// The files around one request. Each frame's name sits on its border.
+// Follows the button of the docs' Counter example.
+pub fn ClientDiagram() zx.Component {
+    return (
+        <figure class="diagram">
+            <ol class="diagram-strip">
+                <li>
+                    <small class="diagram-place diagram-server">Server</small>
+                    <div class="diagram-stage"><span class="diagram-button diagram-inert">Click Me: 0</span></div>
+                    <strong>Sends the HTML</strong>
+                    <span>The button is on the page, but clicking it does nothing yet.</span>
+                </li>
+                <li>
+                    <small class="diagram-place diagram-browser">Browser, wasm loaded</small>
+                    <div class="diagram-stage"><span class="diagram-button">Click Me: 0</span><code>onclick</code></div>
+                    <strong>Hydrates it</strong>
+                    <span>The same button stays in place and starts taking clicks.</span>
+                </li>
+                <li>
+                    <small class="diagram-place diagram-browser">Browser, on click</small>
+                    <div class="diagram-stage"><span class="diagram-button">Click Me: <mark>1</mark></span></div>
+                    <strong>Updates the number</strong>
+                    <span>The component renders again, and only the changed text is replaced.</span>
+                </li>
+            </ol>
+            <figcaption>One button, from server to click</figcaption>
+        </figure>
+    );
+}
+
 pub fn RequestDiagram() zx.Component {
     return (
         <figure class="diagram">
@@ -67,7 +94,6 @@ pub fn RequestDiagram() zx.Component {
     );
 }
 
-// One codebase, three ways to ship it.
 pub fn TargetsDiagram() zx.Component {
     return (
         <figure class="diagram">
@@ -84,12 +110,18 @@ pub fn TargetsDiagram() zx.Component {
     );
 }
 
-// Shared by /learn and /reference.
-pub const client_steps = [_]Step{
-    .{ .title = "Render", .note = "To HTML", .place = .server },
-    .{ .title = "Load", .note = "The page shows, wasm loads", .place = .browser },
-    .{ .title = "Hydrate", .note = "Handlers attach to the HTML", .place = .browser },
-    .{ .title = "Update", .note = "State changes patch the DOM", .place = .browser },
+pub const stream_steps = [_]Step{
+    .{ .title = "Request", .note = "Page starts rendering", .place = .server },
+    .{ .title = "First chunk", .note = "Page with fallbacks", .place = .server },
+    .{ .title = "Next chunks", .note = "Sections as they finish", .place = .server },
+    .{ .title = "Swap", .note = "Each replaces its fallback", .place = .browser },
+};
+
+pub const auth_steps = [_]Step{
+    .{ .title = "/auth/start/github", .note = "Redirects to the provider", .place = .server },
+    .{ .title = "Sign-in page", .note = "The user signs in", .place = .provider },
+    .{ .title = "/auth/callback/github", .note = "Store.authorize, then putSession", .place = .server },
+    .{ .title = "Home", .note = "With a session cookie", .place = .browser },
 };
 
 const zx = @import("zx");

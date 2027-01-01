@@ -1,36 +1,19 @@
-pub const SidebarProps = struct {
-    pub const Link = struct {
-        href: []const u8,
-        text: []const u8,
-        tags: []const []const u8 = &.{},
-    };
+const Sidebar = @This();
 
-    pub const Section = struct {
-        title: []const u8,
-        href: []const u8 = "", // Empty string means no link
-        items: []const Link = &.{},
-        tags: []const []const u8 = &.{},
-    };
+const std = @import("std");
+const zx = @import("zx");
+pub const DocsEnhance = @import("DocsEnhance.zx");
+pub const DocsSearch = @import("DocsSearch.zx");
+const icons = @import("icons.zx");
+const Experimental = @import("Experimental.zx");
 
-    pub const Category = struct {
-        title: []const u8,
-        sections: []const Section,
-    };
+categories: []const Category = &.{},
+toc: []const Link = &.{},
+tabs: []const Tab = &.{},
+active_path: []const u8 = "",
+children: zx.Component,
 
-    pub const Tab = struct {
-        label: []const u8,
-        href: []const u8,
-        active: bool = false,
-    };
-
-    categories: []const Category = &.{},
-    toc: []const Link = &.{}, // Table of contents for right sidebar
-    tabs: []const Tab = &.{}, // Sidebar top tabs (e.g. Learn / Reference)
-    active_path: []const u8 = "", // Current path for top-bar active state
-    children: zx.Component,
-};
-
-pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
+pub fn render(self: Sidebar, allocator: zx.Allocator) zx.Component {
     const nav_links = [_]struct { href: []const u8, label: []const u8, short: []const u8 }{
         .{ .href = "/learn", .label = "Docs", .short = "Docs" },
         .{ .href = "/playground", .label = "Playground", .short = "PG" },
@@ -44,10 +27,8 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
                 <div class="top-bar-content">
                     <div class="top-bar-left">
                         <a href="/" class="top-bar-logo">
-                            // <span class="top-bar-logo-mark">ZX</span>
                             <span class="top-bar-logo-text">
                                 Ziex 
-                                // <span class="top-bar-logo-subtitle">v{zx.info.version}</span>
                             </span>
                         </a>
                     </div>
@@ -62,7 +43,7 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
                         <nav class="top-bar-nav">
                             {for (nav_links) |nav| (
                                 <a link={nav.href} href={nav.href}
-                                    class={if (std.mem.eql(u8, props.active_path, nav.href)) "top-bar-link top-bar-link-active" else "top-bar-link"}>
+                                    class={if (std.mem.eql(u8, self.active_path, nav.href)) "top-bar-link top-bar-link-active" else "top-bar-link"}>
                                     <span class="top-bar-link-full">{nav.label}</span>
                                     <span class="top-bar-link-short">{nav.short}</span>
                                 </a>
@@ -70,10 +51,10 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
                         </nav>
                         <div class="top-bar-actions">
                             <a href="/r/discord" target="_blank" rel="noopener noreferrer" class="top-bar-icon" aria-label="Discord" title="Ziex Discord">
-                                <DiscordIcon />
+                                <icons.Discord />
                             </a>
                             <a href={zx.info.repository} target="_blank" rel="noopener noreferrer" class="top-bar-icon" aria-label="GitHub" title=`v{zx.info.version}`>
-                                <GitHubIcon />
+                                <icons.GitHub />
                             </a>
                         </div>
                     </div>
@@ -82,28 +63,28 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
             <div class="container">
                 <label for="top-bar-toggle" class="sidebar-overlay" aria-hidden="true"></label>
                 <nav class="sidebar">
-                    {if (props.tabs.len > 0) (
+                    {if (self.tabs.len > 0) (
                         <div class="sidebar-tabs">
-                            {for (props.tabs) |tab| (
+                            {for (self.tabs) |tab| (
                                 <a href={tab.href} class={if (tab.active) "sidebar-tab sidebar-tab-active" else "sidebar-tab"}>{tab.label}</a>
                             )}
                         </div>
                     )}
                     <div class="sidebar-categories">
-                        {for (props.categories) |category| (
-                            <SidebarCategory category={category} />
+                        {for (self.categories) |category| (
+                            <CategoryView category={category} />
                         )}
                     </div>
                 </nav>
                 <main class="content">
-                    {props.children}
+                    {self.children}
                 </main>
-                {if (props.toc.len > 0) (
+                {if (self.toc.len > 0) (
                     <aside class="right-sidebar">
                         <div class="right-sidebar-content">
                             <h4 class="right-sidebar-title">On This Page</h4>
                             <nav class="right-sidebar-nav">
-                                {for (props.toc) |link| (
+                                {for (self.toc) |link| (
                                     <a href={link.href} class="right-sidebar-link">{link.text}</a>
                                 )}
                             </nav>
@@ -115,28 +96,20 @@ pub fn Sidebar(allocator: zx.Allocator, props: SidebarProps) zx.Component {
     );
 }
 
-const SidebarCategoryProps = struct {
-    category: SidebarProps.Category,
-};
-
-fn SidebarCategory(allocator: zx.Allocator, props: SidebarCategoryProps) zx.Component {
+fn CategoryView(allocator: zx.Allocator, props: struct { category: Category }) zx.Component {
     return (
         <div class="sidebar-category" @{allocator}>
             <h3 class="sidebar-category-title">{props.category.title}</h3>
             <ul class="sidebar-sections">
                 {for (props.category.sections) |section| (
-                    <SidebarSection section={section} />
+                    <SectionView section={section} />
                 )}
             </ul>
         </div>
     );
 }
 
-const SidebarSectionProps = struct {
-    section: SidebarProps.Section,
-};
-
-fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Component {
+fn SectionView(allocator: zx.Allocator, props: struct { section: Section }) zx.Component {
     const has_link = props.section.href.len > 0;
     const has_items = props.section.items.len > 0;
 
@@ -145,12 +118,12 @@ fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Compon
             <li class="sidebar-section" @{allocator}>
                 <details class="sidebar-details">
                     <summary class="sidebar-summary">
-                        <SidebarSectionTitle section={props.section} />
+                        <SectionTitle section={props.section} />
                         <span class="sidebar-arrow" aria-hidden="true"></span>
                     </summary>
                     <ul class="sidebar-subitems">
                         {for (props.section.items) |item| (
-                            <li><a href={item.href}>{item.text}<SidebarBadge tags={item.tags} /></a></li>
+                            <li><a href={item.href}>{item.text}<Badge tags={item.tags} /></a></li>
                         )}
                     </ul>
                 </details>
@@ -163,7 +136,7 @@ fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Compon
             <li class="sidebar-section" @{allocator}>
                 <a href={props.section.href} class="sidebar-section-link">
                     <span>{props.section.title}</span>
-                    <SidebarBadge tags={props.section.tags} />
+                    <Badge tags={props.section.tags} />
                 </a>
             </li>
         );
@@ -178,14 +151,14 @@ fn SidebarSection(allocator: zx.Allocator, props: SidebarSectionProps) zx.Compon
     );
 }
 
-fn SidebarSectionTitle(allocator: zx.Allocator, props: SidebarSectionProps) zx.Component {
+fn SectionTitle(allocator: zx.Allocator, props: struct { section: Section }) zx.Component {
     const has_link = props.section.href.len > 0;
 
     if (has_link) {
         return (
             <a href={props.section.href} class="sidebar-section-link" @{allocator}>
                 <span>{props.section.title}</span>
-                <SidebarBadge tags={props.section.tags} />
+                <Badge tags={props.section.tags} />
             </a>
         );
     }
@@ -193,32 +166,40 @@ fn SidebarSectionTitle(allocator: zx.Allocator, props: SidebarSectionProps) zx.C
     return (
         <span class="sidebar-section-title" @{allocator}>
             <span>{props.section.title}</span>
-            <SidebarBadge tags={props.section.tags} />
+            <Badge tags={props.section.tags} />
         </span>
     );
 }
 
-const SidebarBadgeProps = struct {
-    tags: []const []const u8,
-};
-
-// Only the Experimental tag is shown; other tags (API names on examples) are for the examples index.
-fn SidebarBadge(allocator: zx.Allocator, props: SidebarBadgeProps) ?zx.Component {
+fn Badge(allocator: zx.Allocator, props: struct { tags: []const []const u8 }) ?zx.Component {
     for (props.tags) |tag| {
-        if (std.mem.eql(u8, tag, experimental.label)) {
+        if (std.mem.eql(u8, tag, Experimental.label)) {
             return (<Experimental @{allocator} />);
         }
     }
     return null;
 }
 
-const GitHubIcon = icons.GitHub;
-const DiscordIcon = icons.Discord;
+pub const Link = struct {
+    href: []const u8,
+    text: []const u8,
+    tags: []const []const u8 = &.{},
+};
 
-pub const DocsEnhance = @import("docs_enhance.zx").DocsEnhance;
-pub const DocsSearch = @import("docs_search.zx").DocsSearch;
-const Experimental = experimental.Experimental;
-const icons = @import("../components/icons.zx");
-const experimental = @import("experimental.zx");
-const zx = @import("zx");
-const std = @import("std");
+pub const Section = struct {
+    title: []const u8,
+    href: []const u8 = "", // Empty string means no link
+    items: []const Link = &.{},
+    tags: []const []const u8 = &.{},
+};
+
+pub const Category = struct {
+    title: []const u8,
+    sections: []const Section,
+};
+
+pub const Tab = struct {
+    label: []const u8,
+    href: []const u8,
+    active: bool = false,
+};

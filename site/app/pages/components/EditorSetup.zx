@@ -1,0 +1,57 @@
+const EditorSetup = @This();
+
+const zx = @import("zx");
+
+pub fn render(_: EditorSetup, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator}>
+            <div class="simple-tab-header">
+                <input type="radio" id="tab-editor-vscode" name="editor-setup" class="simple-tab-radio" checked="true" aria-label="VS Code / Cursor" />
+                <input type="radio" id="tab-editor-neovim" name="editor-setup" class="simple-tab-radio" aria-label="Neovim" />
+                <input type="radio" id="tab-editor-helix" name="editor-setup" class="simple-tab-radio" aria-label="Helix" />
+                <input type="radio" id="tab-editor-zed" name="editor-setup" class="simple-tab-radio" aria-label="Zed" />
+                <input type="radio" id="tab-editor-emacs" name="editor-setup" class="simple-tab-radio" aria-label="Emacs" />
+                <label for="tab-editor-vscode" class="simple-tab-label">VS Code</label>
+                <label for="tab-editor-neovim" class="simple-tab-label">Neovim</label>
+                <label for="tab-editor-helix" class="simple-tab-label">Helix</label>
+                <label for="tab-editor-zed" class="simple-tab-label">Zed</label>
+                <label for="tab-editor-emacs" class="simple-tab-label">Emacs</label>
+            </div>
+            <div class="simple-tab-content" id="content-editor-vscode">
+                <p>Install the Ziex extension from:</p>
+                <ul>
+                    <li><a href="https://marketplace.visualstudio.com/items?itemName=ziex.ziex" target="_blank" rel="noopener noreferrer">VS Code Marketplace</a></li>
+                    <li><a href="https://open-vsx.org/extension/ziex/ziex" target="_blank" rel="noopener noreferrer">Open VSX Registry</a> (for Cursor and other forks)</li>
+                </ul>
+                <p>Or from the command palette: <code>ext install ziex.ziex</code></p>
+                <p><strong>Features:</strong> highlighting, completion, diagnostics, bracket matching, folding.</p>
+            </div>
+            <div class="simple-tab-content" id="content-editor-neovim">
+                <p>With <a href="https://github.com/folke/lazy.nvim" target="_blank" rel="noopener noreferrer">lazy.nvim</a>, add <code>{repo_path}</code> as a plugin with <code>nvim-treesitter</code> as a dependency.</p>
+                <p>See the <a href=`{zx.info.repository}/tree/main/ide/neovim` target="_blank" rel="noopener noreferrer">Neovim setup guide</a> for the full configuration.</p>
+                <p><strong>Features:</strong> highlighting, language server, file icons.</p>
+            </div>
+            <div class="simple-tab-content" id="content-editor-helix">
+                <p>See the <a href=`{zx.info.repository}/tree/main/ide/helix` target="_blank" rel="noopener noreferrer">Helix setup guide</a> for the full configuration.</p>
+                <p><strong>Features:</strong> highlighting, language server.</p>
+            </div>
+            <div class="simple-tab-content" id="content-editor-zed">
+                <p>Not in the Zed marketplace yet. Install it by hand:</p>
+                <ol>
+                    <li>Clone: <code>git clone {zx.info.repository}</code></li>
+                    <li>Open Extensions panel (Cmd/Ctrl + Shift + P)</li>
+                    <li>Select "Install Dev Extension"</li>
+                    <li>Navigate to <code>ide/zed</code> in the cloned repo</li>
+                </ol>
+                <p>See the <a href=`{zx.info.repository}/tree/main/ide/zed` target="_blank" rel="noopener noreferrer">Zed setup guide</a> for details.</p>
+            </div>
+            <div class="simple-tab-content" id="content-editor-emacs">
+                <p>Add <code>ide/emacs</code> from a checkout to your <code>load-path</code> and run <code>M-x zx-ts-mode-install-grammar</code> once to build the grammar.</p>
+                <p>See the <a href=`{zx.info.repository}/tree/main/ide/emacs` target="_blank" rel="noopener noreferrer">Emacs setup guide</a> for the full configuration, including the required <code>libtree-sitter</code> version.</p>
+                <p><strong>Features:</strong> highlighting, indentation, imenu, language server through Eglot.</p>
+            </div>
+        </div>
+    );
+}
+
+const repo_path = zx.info.repository["https://github.com/".len..];

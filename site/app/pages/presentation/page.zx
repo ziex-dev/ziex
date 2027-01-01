@@ -3,38 +3,15 @@ pub fn Page(page: zx.Page) zx.Component {
     page.store.set("title", "Ziex - Presentation");
     const contributors = github.people(allocator, page.io);
 
-    const control_tabs = [_]home.CodeTab{
-        .{ .id = "control-tab-if", .label = "If", .section = "Control Flow: if", .code = "", .checked = true },
-        .{ .id = "control-tab-if-opt", .label = "If Optional", .section = "Control Flow: if optional capture", .code = "", .checked = false },
-        .{ .id = "control-tab-if-err", .label = "If Error", .section = "Control Flow: if error capture", .code = "", .checked = false },
-        .{ .id = "control-tab-for", .label = "For", .section = "Control Flow: for", .code = "", .checked = false },
-        .{ .id = "control-tab-while", .label = "While", .section = "Control Flow: while", .code = "", .checked = false },
-    };
-    const component_tabs = [_]home.CodeTab{
-        .{ .id = "component-tab-basics", .label = "Basics", .section = "Component: basics", .code = "", .checked = true },
-        .{ .id = "component-tab-props", .label = "Props", .section = "Component: props", .code = "", .checked = false },
-        .{ .id = "component-tab-attr", .label = "Attributes", .section = "Component: attr", .code = "", .checked = false },
-    };
-    const fs_tabs = [_]home.CodeTab{
-        .{ .id = "fs-tab-page", .label = "Page", .section = "File System Routing: page", .code = "", .checked = true },
-        .{ .id = "fs-tab-layout", .label = "Layout", .section = "File System Routing: layout", .code = "", .checked = false },
-        .{ .id = "fs-tab-api", .label = "API", .section = "API Route", .code = "", .checked = false },
-        .{ .id = "fs-tab-ws", .label = "WebSocket", .section = "WebSocket", .code = "", .checked = false },
-    };
-    const caching_tabs = [_]home.CodeTab{
-        .{ .id = "caching-tab-component", .label = "Component", .section = "Caching: component", .code = "", .checked = true },
-        .{ .id = "caching-tab-page", .label = "Page", .section = "Caching: page", .code = "", .checked = false },
-    };
-
     return (
         <div @{allocator} class="deck">
             <link rel="stylesheet" href={asset.url("/assets/presentation.css")} />
             <link rel="stylesheet" href={asset.url("/assets/studio.css")} />
 
             <Slide n={1} class="slide--hero">
-                <home.Hero>
+                <Hero>
                     <p class="deck-hint">Press <kbd>→</kbd> to begin · <kbd>Space</kbd> to replay a slide · <kbd>F</kbd> for fullscreen · <kbd>?</kbd> for camera and recording</p>
-                </home.Hero>
+                </Hero>
             </Slide>
 
             <Slide n={2}>
@@ -58,7 +35,7 @@ pub fn Page(page: zx.Page) zx.Component {
             <Slide n={5}>
                 <Heading title="Components are just Zig" />
                 <div class="feature-examples deck-examples">
-                    <home.CodePreviewExample title="counter.zx" section="Client-side Rendering" source={examples_source} code="" preview={(<Examples.Client />)} />
+                    <CodeWindow title="counter.zx" snippet={Snippet.example("Client-side Rendering")} preview={(<Examples.Client />)} />
                 </div>
                 <p class="deck-note">Rendered on the server, hydrated to WASM. Click the button, it's live.</p>
             </Slide>
@@ -66,10 +43,10 @@ pub fn Page(page: zx.Page) zx.Component {
             <Slide n={6}>
                 <Heading title="Components, routes and caching" />
                 <div class="feature-examples deck-examples deck-examples--pair">
-                    <home.CodeWindowTabs id="components-tabs" name="components" title="" tabs={component_tabs[0..]} video_url="" source={examples_source} />
-                    <home.CodeWindowTabs id="control-flow-tabs" name="control-flow" title="" tabs={control_tabs[0..]} video_url="" source={examples_source} />
-                    <home.CodeWindowTabs id="fs-routing-tabs" name="fs-routing" title="" tabs={fs_tabs[0..]} video_url="" source={examples_source} />
-                    <home.CodeWindowTabs id="caching-tabs" name="caching" title="" tabs={caching_tabs[0..]} video_url="" source={examples_source} />
+                    <CodeTabs id="components-tabs" tabs={&component_tabs} />
+                    <CodeTabs id="control-flow-tabs" tabs={&control_tabs} />
+                    <CodeTabs id="fs-routing-tabs" tabs={&fs_tabs} />
+                    <CodeTabs id="caching-tabs" tabs={&caching_tabs} />
                 </div>
             </Slide>
 
@@ -88,7 +65,7 @@ pub fn Page(page: zx.Page) zx.Component {
             <FeatureSlide n={9} id="tooling" />
 
             <Slide n={10} class="slide--flush">
-                <home.BenchmarksSection eyebrow="" title="Competitive performance and efficiency" subtitle=`<a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>Methodology →</a>` tabs={home.benchmark_tabs[0..]} run_url={bench.run.url} run_date={bench.run.date} run_cpu={bench.run.cpu} />
+                <Benchmarks title="Competitive performance and efficiency" subtitle=`<a href='{zx.info.repository}/tree/main/bench' target='_blank' class='bench-label-link'>Methodology →</a>` />
             </Slide>
 
             <FeatureSlide n={11} id="deploy" />
@@ -132,8 +109,8 @@ pub fn Page(page: zx.Page) zx.Component {
                 <div class="deck-thanks">
                 <div class="deck-start">
                     <div class="hero-install">
-                        <VersionMeta />
-                        <InstallCLI show_init={true} />
+                        <version.Meta />
+                        <InstallCli show_init={true} />
                     </div>
                     <ul class="deck-links">
                         {for (links, 0..) |l, i| (
@@ -165,10 +142,33 @@ pub fn Page(page: zx.Page) zx.Component {
             </div>
             <div class="deck-progress"><span></span></div>
 
-            <DeckScripts @client />
+            <Scripts @client />
         </div>
     );
 }
+
+const control_tabs = [_]CodeTabs.Tab{
+    .{ .id = "control-tab-if", .label = "If", .snippet = .example("Control Flow: if") },
+    .{ .id = "control-tab-if-opt", .label = "If Optional", .snippet = .example("Control Flow: if optional capture") },
+    .{ .id = "control-tab-if-err", .label = "If Error", .snippet = .example("Control Flow: if error capture") },
+    .{ .id = "control-tab-for", .label = "For", .snippet = .example("Control Flow: for") },
+    .{ .id = "control-tab-while", .label = "While", .snippet = .example("Control Flow: while") },
+};
+const component_tabs = [_]CodeTabs.Tab{
+    .{ .id = "component-tab-basics", .label = "Basics", .snippet = .example("Component: basics") },
+    .{ .id = "component-tab-props", .label = "Props", .snippet = .example("Component: props") },
+    .{ .id = "component-tab-attr", .label = "Attributes", .snippet = .example("Component: attr") },
+};
+const fs_tabs = [_]CodeTabs.Tab{
+    .{ .id = "fs-tab-page", .label = "Page", .snippet = .example("File System Routing: page") },
+    .{ .id = "fs-tab-layout", .label = "Layout", .snippet = .example("File System Routing: layout") },
+    .{ .id = "fs-tab-api", .label = "API", .snippet = .example("API Route") },
+    .{ .id = "fs-tab-ws", .label = "WebSocket", .snippet = .example("WebSocket") },
+};
+const caching_tabs = [_]CodeTabs.Tab{
+    .{ .id = "caching-tab-component", .label = "Component", .snippet = .example("Caching: component") },
+    .{ .id = "caching-tab-page", .label = "Page", .snippet = .example("Caching: page") },
+};
 
 const SlideProps = struct { n: u8, class: []const u8 = "", children: zx.Component };
 fn Slide(allocator: zx.Allocator, props: SlideProps) zx.Component {
@@ -196,13 +196,12 @@ fn SceneCanvas(allocator: zx.Allocator, props: struct { id: []const u8 }) zx.Com
     );
 }
 
-// One of the home page's feature panels, with its animated canvas or code.
 fn FeatureSlide(allocator: zx.Allocator, props: struct { n: u8, id: []const u8 }) zx.Component {
-    for (home.features) |f| {
+    for (Feature.all) |f| {
         if (!std.mem.eql(u8, f.id, props.id)) continue;
         return (
             <Slide @{allocator} n={props.n}>
-                <home.FeaturePanel id={f.id} label={f.label} title={f.title} description={f.description} links={f.links} index={0} show_code={false} code_source={examples_source} code_section="Control Flow: if" />
+                <FeaturePanel feature={f} />
             </Slide>
         );
     }
@@ -231,18 +230,17 @@ const links = [_]Link{
     .{ .label = "GitHub", .href = zx.info.repository, .icon_fn = icons.GitHub },
 };
 
-// Readable on a recording: "ziex.dev/learn", "github.com/...".
 fn displayUrl(allocator: zx.Allocator, href: []const u8) []const u8 {
     const full = if (href.len > 0 and href[0] == '/') allocator.print("{s}{s}", .{ zx.info.homepage, href }) catch href else href;
     const scheme = std.mem.indexOf(u8, full, "://") orelse return full;
     return std.mem.trimEnd(u8, full[scheme + 3 ..], "/");
 }
 
-const Release = @import("../components/version.zx").Versions.Release;
+const Release = version.Versions.Release;
 
 // versions.zon lists newest first; the roadmap reads oldest to newest.
 fn chronological(allocator: zx.Allocator) []const Release {
-    const out = allocator.dupe(Release, versions.releases) catch return versions.releases;
+    const out = allocator.dupe(Release, version.versions.releases) catch return version.versions.releases;
     std.mem.reverse(Release, out);
     return out;
 }
@@ -263,17 +261,19 @@ const demos = [_]Demo{
     .{ .id = "kv", .label = "KV" },
 };
 
-const examples_source = @embedFile("../examples/feature_examples.zx");
-
-const home = @import("../page.zx");
 const Examples = @import("../examples/feature_examples.zx");
-const InstallCLI = @import("../components/install_guide.zx").InstallCLI;
-const VersionMeta = @import("../components/version.zx").VersionMeta;
-pub const DeckScripts = @import("scripts.zx").DeckScripts;
+pub const Scripts = @import("Scripts.zx");
+const Benchmarks = @import("../home/Benchmarks.zx");
+const CodeTabs = @import("../home/CodeTabs.zx");
+const CodeWindow = @import("../home/CodeWindow.zx");
+const Feature = @import("../home/Feature.zx");
+const FeaturePanel = @import("../home/FeaturePanel.zx");
+const Hero = @import("../home/Hero.zx");
+const InstallCli = @import("../components/InstallCli.zx");
+const Snippet = @import("../reference/Snippet.zig");
+const version = @import("../components/version.zx");
 const icons = @import("../components/icons.zx");
 const github = @import("../components/github.zig");
-const bench = @import("../bench.zon");
-const versions = @import("../components/version.zx").versions;
 
 const std = @import("std");
 const zx = @import("zx");

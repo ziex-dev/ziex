@@ -1,7 +1,7 @@
-const SidebarProps = @import("../components/sidebar.zx").SidebarProps;
-const experimental = @import("../components/experimental.zx");
+const Sidebar = @import("../components/Sidebar.zx");
+const Experimental = @import("../components/Experimental.zx");
 
-pub const fundamentals = [_]SidebarProps.Section{
+pub const fundamentals = [_]Sidebar.Section{
     .{ .title = "Counter", .href = "/examples/counter", .tags = &.{ "zx.State", "State.bind" } },
     .{ .title = "Todo List", .href = "/examples/todo", .tags = &.{ "zx.State", "hooks.bind" } },
     .{ .title = "Events", .href = "/examples/event", .tags = &.{ "zx.client.Event", "zx.event" } },
@@ -10,39 +10,39 @@ pub const fundamentals = [_]SidebarProps.Section{
     .{ .title = "Routing", .href = "/examples/routing", .tags = &.{ "[param]", "zx.Layout", "options.static" } },
 };
 
-pub const forms_and_actions = [_]SidebarProps.Section{
+pub const forms_and_actions = [_]Sidebar.Section{
     .{ .title = "Forms", .href = "/examples/form", .tags = &.{ "request.query", "zx.kv" } },
     .{ .title = "File Upload", .href = "/examples/form/file", .tags = &.{ "request.form", "multipart" } },
     .{ .title = "Auth", .href = "/examples/auth", .tags = &.{ "zx.Proxy", "cookies" } },
     .{ .title = "Client Actions", .href = "/examples/client-action", .tags = &.{ "zx.client.Action", "Action.form" } },
-    .{ .title = "Server Actions", .href = "/examples/server-form", .tags = &.{ "zx.server.Action", "zx.server.Event", experimental.label } },
-    .{ .title = "Validation", .href = "/examples/server-form-validation", .tags = &.{ "zx.server.Action", "zx.State", experimental.label } },
+    .{ .title = "Server Actions", .href = "/examples/server-form", .tags = &.{ "zx.server.Action", "zx.server.Event", Experimental.label } },
+    .{ .title = "Validation", .href = "/examples/server-form-validation", .tags = &.{ "zx.server.Action", "zx.State", Experimental.label } },
 };
 
-pub const data = [_]SidebarProps.Section{
+pub const data = [_]Sidebar.Section{
     .{ .title = "SQLite", .href = "/examples/sqlite/client", .tags = &.{ "zx.Db.Sqlite", "zx.client.Worker" } },
     .{ .title = "KV", .href = "/examples/kv", .tags = &.{ "zx.kv", "Kv.putAs" } },
-    .{ .title = "CRUD", .href = "/examples/crud", .tags = &.{ "zx.db", "zx.server.Action", experimental.label } },
-    .{ .title = "Feature Flags", .href = "/examples/flag", .tags = &.{ "zx.flag", "OpenFeature", experimental.label } },
+    .{ .title = "CRUD", .href = "/examples/crud", .tags = &.{ "zx.db", "zx.server.Action", Experimental.label } },
+    .{ .title = "Feature Flags", .href = "/examples/flag", .tags = &.{ "zx.flag", "OpenFeature", Experimental.label } },
 };
 
-pub const browser = [_]SidebarProps.Section{
+pub const browser = [_]Sidebar.Section{
     .{ .title = "Timers & Fetch", .href = "/examples/async", .tags = &.{ "zx.client.web", "fetchThen" } },
     .{ .title = "std.Io", .href = "/examples/io", .tags = &.{ "io.sleep", "io.concurrent", "std.Io.Dir" } },
-    .{ .title = "Web Workers", .href = "/examples/worker", .tags = &.{ "zx.client.Worker", "OPFS", experimental.label } },
-    .{ .title = "Web APIs", .href = "/examples/web", .tags = &.{ "zx.client.web", "canvas", "drag and drop", experimental.label } },
+    .{ .title = "Web Workers", .href = "/examples/worker", .tags = &.{ "zx.client.Worker", "OPFS", Experimental.label } },
+    .{ .title = "Web APIs", .href = "/examples/web", .tags = &.{ "zx.client.web", "canvas", "drag and drop", Experimental.label } },
     .{ .title = "WebGPU", .href = "/examples/webgpu", .tags = &.{ "zx.client.web", "@embedFile", "WGSL" } },
-    .{ .title = "JSX", .href = "/examples/jsx", .tags = &.{ "zx.client.jsx", "React", "Vue", experimental.label } },
+    .{ .title = "JSX", .href = "/examples/jsx", .tags = &.{ "zx.client.jsx", "React", "Vue", Experimental.label } },
 };
 
-pub const realtime_and_ai = [_]SidebarProps.Section{
+pub const realtime_and_ai = [_]Sidebar.Section{
     .{ .title = "WebSocket Chat", .href = "/examples/realtime", .tags = &.{ "zx.websocket", "zx.kv" } },
     .{ .title = "AI Chat", .href = "/examples/ai", .tags = &.{ "zx.ai.gen.text", "zx.ai.gen.image" } },
 };
 
 // Unlisted works in progress: telemetry, email, sqlite/server, postgres, mysql, virtual-list,
 // leak, comptime, streaming/native. Fixtures for tests go in test/e2e/app.
-pub const categories = [_]SidebarProps.Category{
+pub const categories = [_]Sidebar.Category{
     .{ .title = "Fundamentals", .sections = &fundamentals },
     .{ .title = "Forms & Actions", .sections = &forms_and_actions },
     .{ .title = "Data", .sections = &data },

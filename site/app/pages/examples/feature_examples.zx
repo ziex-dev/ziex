@@ -134,10 +134,10 @@ pub const CachingPage__options = zx.Page.Options{
 
 // --- File System Routing: page ---
 pub fn Routing__Page(
-    ctx: zx.Page,
+    page: zx.Page,
 ) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
+        <div @allocator={page.arena}>
             <h1>Home</h1>
         </div>
     );
@@ -145,11 +145,11 @@ pub fn Routing__Page(
 
 // --- File System Routing: layout ---
 pub fn Layout(
-    ctx: zx.Layout,
+    layout: zx.Layout,
     children: zx.Component,
 ) zx.Component {
     return (
-        <html @allocator={ctx.arena}>
+        <html @allocator={layout.arena}>
             <body>
                 {children}
             </body>
@@ -750,7 +750,7 @@ pub fn RefInlineNoProps__Container(allocator: zx.Allocator, children: zx.Compone
     );
 }
 
-// --- Reference Inline: component ctx props ---
+// --- Reference Inline: component page props ---
 pub const RefInline__CardProps = struct { title: []const u8 };
 pub fn RefInline__Card(allocator: zx.Allocator, props: RefInline__CardProps, children: zx.Component) zx.Component {
     return (
@@ -787,7 +787,7 @@ pub fn unwrap__ref_comments() void {
     );
 }
 
-// --- Reference Inline: route ctx ---
+// --- Reference Inline: route ---
 pub fn RefInline__GET(route: zx.Route) !void {
     _ = route.request; // Request details
     _ = route.response; // Set headers, body, json, etc.
@@ -795,7 +795,7 @@ pub fn RefInline__GET(route: zx.Route) !void {
     _ = route.arena; // Request-scoped allocator
 }
 
-// --- Reference Inline: socket ctx ---
+// --- Reference Inline: socket ---
 const Member = struct { id: u32 };
 
 pub fn RefInline__Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message, member: Member) !void {

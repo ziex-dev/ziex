@@ -12,4 +12,4 @@ pub fn Page(page: zx.Page, _: void, auth: AuthState) zx.Component {
 
 const AuthState = @import("../proxy.zig").AuthState;
 const zx = @import("zx");
-const Header = @import("../../header.zx").Header;
+const Header = @import("../../Header.zx");

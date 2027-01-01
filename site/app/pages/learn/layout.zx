@@ -8,15 +8,15 @@ pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     );
 }
 
-const tabs = [_]SidebarProps.Tab{
+const tabs = [_]Sidebar.Tab{
     .{ .label = "Learn", .href = "/learn", .active = true },
     .{ .label = "Reference", .href = "/reference", .active = false },
 };
 
-pub const categories = [_]SidebarProps.Category{
+pub const categories = [_]Sidebar.Category{
     .{
         .title = "Get Started",
-        .sections = &[_]SidebarProps.Section{
+        .sections = &[_]Sidebar.Section{
             .{ .title = "Quick Start", .href = "/learn" },
             .{ .title = "Installation", .href = "/learn#installation" },
             .{ .title = "Create a Project", .href = "/learn#create-project" },
@@ -24,7 +24,7 @@ pub const categories = [_]SidebarProps.Category{
             .{
                 .title = "Developer Tools",
                 .href = "/learn#devtools",
-                .items = &[_]SidebarProps.Link{
+                .items = &[_]Sidebar.Link{
                     .{ .href = "/learn#editor-setup", .text = "Editors" },
                     .{ .href = "/learn#language-server", .text = "Language Server" },
                     .{ .href = "/learn#browser-devtools", .text = "Browser DevTools" },
@@ -34,7 +34,7 @@ pub const categories = [_]SidebarProps.Category{
     },
     .{
         .title = "Building UI",
-        .sections = &[_]SidebarProps.Section{
+        .sections = &[_]Sidebar.Section{
             .{ .title = "Components", .href = "/learn#creating-components" },
             .{ .title = "Markup", .href = "/learn#writing-markup" },
             .{ .title = "Fragments", .href = "/learn#fragments" },
@@ -44,38 +44,38 @@ pub const categories = [_]SidebarProps.Category{
             .{ .title = "Children", .href = "/learn#children" },
             .{ .title = "Conditional Rendering", .href = "/learn#conditional-rendering" },
             .{ .title = "Lists", .href = "/learn#rendering-lists" },
-            .{ .title = "Styling", .href = "/learn#styling", .tags = &.{experimental.label} },
+            .{ .title = "Styling", .href = "/learn#styling", .tags = &.{Experimental.label} },
         },
     },
     .{
         .title = "Interactivity",
-        .sections = &[_]SidebarProps.Section{
+        .sections = &[_]Sidebar.Section{
             .{ .title = "Event Handlers", .href = "/learn#event-handlers" },
             .{ .title = "State", .href = "/learn#binding-state" },
             .{ .title = "Form Actions", .href = "/learn#form-actions" },
-            .{ .title = "Server Actions", .href = "/learn#server-actions", .tags = &.{experimental.label} },
+            .{ .title = "Server Actions", .href = "/learn#server-actions", .tags = &.{Experimental.label} },
         },
     },
     .{
         .title = "Routing",
-        .sections = &[_]SidebarProps.Section{
+        .sections = &[_]Sidebar.Section{
             .{ .title = "Pages", .href = "/learn#pages-layouts" },
             .{ .title = "Dynamic Routes", .href = "/learn#dynamic-routes" },
             .{ .title = "Layouts", .href = "/learn#layouts" },
             .{ .title = "Context", .href = "/learn#page-context" },
             .{ .title = "Request Flow", .href = "/learn#request-flow" },
-            .{ .title = "Markdown Pages", .href = "/learn#markdown-pages", .tags = &.{experimental.label} },
+            .{ .title = "Markdown Pages", .href = "/learn#markdown-pages", .tags = &.{Experimental.label} },
             .{ .title = "Streaming", .href = "/learn#streaming" },
             .{ .title = "API Routes", .href = "/learn#api-routes" },
         },
     },
     .{
         .title = "Data",
-        .sections = &[_]SidebarProps.Section{
+        .sections = &[_]Sidebar.Section{
             .{
                 .title = "Key-Value",
                 .href = "/learn#kv",
-                .items = &[_]SidebarProps.Link{
+                .items = &[_]Sidebar.Link{
                     .{ .href = "/learn#kv-setup", .text = "Setup" },
                     .{ .href = "/learn#kv-typed", .text = "Typed Values" },
                     .{ .href = "/learn#kv-scoped", .text = "Namespaces and Expiry" },
@@ -84,7 +84,7 @@ pub const categories = [_]SidebarProps.Category{
             .{
                 .title = "Database",
                 .href = "/learn#database",
-                .items = &[_]SidebarProps.Link{
+                .items = &[_]Sidebar.Link{
                     .{ .href = "/learn#db-setup", .text = "Setup" },
                     .{ .href = "/learn#db-connect", .text = "Connecting" },
                     .{ .href = "/learn#db-queries", .text = "Queries" },
@@ -98,11 +98,11 @@ pub const categories = [_]SidebarProps.Category{
     },
     .{
         .title = "Deployment",
-        .sections = &[_]SidebarProps.Section{
+        .sections = &[_]Sidebar.Section{
             .{
                 .title = "Standalone",
                 .href = "/learn#deployment-standalone",
-                .items = &[_]SidebarProps.Link{
+                .items = &[_]Sidebar.Link{
                     .{ .href = "/learn#deployment-docker", .text = "Docker" },
                     .{ .href = "/learn#deployment-railway", .text = "Railway" },
                     .{ .href = "/learn#deployment-render", .text = "Render" },
@@ -112,7 +112,7 @@ pub const categories = [_]SidebarProps.Category{
             .{
                 .title = "Edge",
                 .href = "/learn#deployment-edge",
-                .items = &[_]SidebarProps.Link{
+                .items = &[_]Sidebar.Link{
                     .{ .href = "/learn#deployment-cloudflare", .text = "Cloudflare" },
                     .{ .href = "/learn#deployment-vercel", .text = "Vercel" },
                     .{ .href = "/learn#deployment-prerender", .text = "Pre-rendering" },
@@ -125,9 +125,8 @@ pub const categories = [_]SidebarProps.Category{
 
 const toc_links = docs_nav.toc(&categories);
 
-const Sidebar = @import("../components/sidebar.zx").Sidebar;
-const SidebarProps = @import("../components/sidebar.zx").SidebarProps;
+const Sidebar = @import("../components/Sidebar.zx");
 const docs_nav = @import("../components/docs_nav.zx");
-const experimental = @import("../components/experimental.zx");
+const Experimental = @import("../components/Experimental.zx");
 
 const zx = @import("zx");

@@ -2133,9 +2133,9 @@ fn starterFor(name: []const u8) []const u8 {
 }
 
 const starter_page =
-    \\pub fn Page(ctx: zx.Page) zx.Component {
+    \\pub fn Page(page: zx.Page) zx.Component {
     \\    return (
-    \\        <main @allocator={ctx.arena}>
+    \\        <main @allocator={page.arena}>
     \\            <h1>New page</h1>
     \\        </main>
     \\    );
@@ -2146,9 +2146,9 @@ const starter_page =
 ;
 
 const starter_layout =
-    \\pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
+    \\pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     \\    return (
-    \\        <section @allocator={ctx.arena}>
+    \\        <section @allocator={layout.arena}>
     \\            {children}
     \\        </section>
     \\    );
@@ -2159,8 +2159,8 @@ const starter_layout =
 ;
 
 const starter_route =
-    \\pub fn GET(ctx: zx.Route) !void {
-    \\    try ctx.response.json(.{ .status = "ok" }, .{});
+    \\pub fn GET(route: zx.Route) !void {
+    \\    try route.response.json(.{ .status = "ok" }, .{});
     \\}
     \\
     \\const zx = @import("zx");
