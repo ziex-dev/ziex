@@ -6,8 +6,8 @@
     .dependencies = .{
         .ziex = .{ .path = "../ziex-dev/ziex" },
         .kit = .{
-            .url = "git+https://github.com/ziex-dev/kit#a324cb1774a2f3f56494fef2750956137c2ed141",
-            .hash = "kit-0.1.0-qdhAz_dLIQCdi70yo6ewYppXQBUHmJp5szUN-WHZj4fi",
+            .url = "git+https://github.com/ziex-dev/kit.git?ref=zig/0.18.x#5ac17b405a2d6284f02f69bd8106016e14a2da8f",
+            .hash = "kit-0.1.0-qdhAzxwTIgAW8LFA-EQJ2wCwEbMU9KTKFo-FOXe9HeVM",
         },
     },
     .paths = .{""},
