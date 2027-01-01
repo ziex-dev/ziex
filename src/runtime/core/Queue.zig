@@ -34,6 +34,7 @@ pub const Error = error{
     TooLarge,
     // Cloudflare delays a job for a day at most.
     DelayTooLong,
+    TransactionUnsupported,
     SendFailed,
 } || std.mem.Allocator.Error || Io.Cancelable;
 
@@ -42,6 +43,7 @@ pub const max_body_len = 128_000;
 
 pub const VTable = struct {
     send: *const fn (userdata: ?*anyopaque, io: Io, message: Message) Error!void,
+    transactional: bool = false,
     // Null where the platform keeps the jobs and delivers them itself, as Cloudflare does.
     store: ?*const Store = null,
     // Frees what the driver's `open` made.
@@ -51,7 +53,7 @@ pub const VTable = struct {
 // How `Runner` takes jobs out. Times are Unix milliseconds. A claim is a lease: past its end the
 // job can be claimed again, and calls with the old claim must then do nothing.
 pub const Store = struct {
-    claim: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, io: Io, now: i64, lease: i64) anyerror!Claim,
+    claim: *const fn (userdata: ?*anyopaque, gpa: std.mem.Allocator, io: Io, now: i64, lease: i64, into: []Claimed) anyerror!Claim,
     // False when the claim was lost.
     renew: *const fn (userdata: ?*anyopaque, io: Io, job: Claimed, lease: i64) anyerror!bool,
     remove: *const fn (userdata: ?*anyopaque, io: Io, job: Claimed) anyerror!void,
@@ -60,10 +62,10 @@ pub const Store = struct {
     bury: *const fn (userdata: ?*anyopaque, io: Io, job: Claimed, err: anyerror) anyerror!void,
 };
 
-pub const Claim = union(enum) {
-    job: Claimed,
-    // When the next is due, if there is one.
-    none: ?i64,
+pub const Claim = struct {
+    len: usize = 0,
+    // When the next job is due; unused when `into` is full.
+    next: ?i64 = null,
 };
 
 pub const Claimed = struct {
@@ -96,6 +98,7 @@ pub const Message = struct {
     body: []const u8,
     delay: Io.Duration = .zero,
     binding: ?[]const u8 = null,
+    tx: ?zx.Db = null,
 };
 
 pub const Options = struct {
@@ -117,6 +120,8 @@ pub const Options = struct {
 
 pub const SendOptions = struct {
     delay: Io.Duration = .zero,
+    // In a transaction, its handle: the job is sent if it commits.
+    db: ?zx.Db = null,
 };
 
 pub const Job = struct {
@@ -146,8 +151,14 @@ pub fn deinit(q: Queue) void {
 
 pub fn send(q: Queue, io: Io, message: Message) Error!void {
     if (message.body.len > max_body_len) return error.TooLarge;
+    if (message.tx) |tx| {
+        if (!q.vtable.transactional or !tx.in_transaction) return error.TransactionUnsupported;
+    }
     try q.vtable.send(q.userdata, io, message);
-    if (q.wake) |wake| wake.set(io);
+    const wake = q.wake orelse return;
+    if (message.tx) |tx| {
+        if (tx.after_commit) |after| after.wake = .{ .event = wake, .io = io };
+    } else wake.set(io);
 }
 
 pub const Id = [32]u8;
@@ -169,10 +180,12 @@ pub fn of(comptime M: type) type {
             const gpa = zx.allocator;
             const body = try jobs.encode(gpa, M, job, args);
             defer gpa.free(body);
+            const tx = if (options.db) |db| (if (db.in_transaction) db else null) else null;
             return zx.queue.send(io, .{
                 .body = body,
                 .delay = options.delay,
                 .binding = jobs.optionsOf(M).binding,
+                .tx = tx,
             });
         }
     };

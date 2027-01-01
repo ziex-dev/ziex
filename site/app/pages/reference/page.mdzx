@@ -1055,6 +1055,24 @@ Send it with its arguments:
 | `db:jobs` | The `jobs` table of `zx.db`, created for you and shared by all servers |
 | `binding://JOBS` | The Cloudflare queue bound as `JOBS`, on edge only |
 
+With `db:`, a job can be sent in a transaction, so that it runs only if your own changes are saved:
+
+```zig
+const SignUp = struct {
+    io: std.Io,
+    email: []const u8,
+
+    fn save(s: SignUp, tx: zx.Db) !void {
+        _ = try tx.run("INSERT INTO users (email) VALUES (:email)", .{ .email = s.email });
+        try emails.send(s.io, jobs.welcome, .{s.email}, .{ .db = tx });
+    }
+};
+
+try zx.db.transaction(.{}, SignUp{ .io = route.io, .email = email }, SignUp.save);
+```
+
+Outside a transaction, `.db` changes nothing, so a function that takes a `zx.Db` can always pass it on. In one, the other queues return `error.TransactionUnsupported`.
+
 To keep them somewhere else, declare a `zx.Queue.Driver` in your store and pass it to the app. This one opens for a `redis://` URL:
 
 ```zig

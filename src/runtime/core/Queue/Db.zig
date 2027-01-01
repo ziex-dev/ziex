@@ -49,7 +49,7 @@ pub fn deinit(d: *Db) void {
 }
 
 pub fn queue(d: *Db) Queue {
-    return .{ .userdata = d, .vtable = &.{ .send = &send, .store = &.{
+    return .{ .userdata = d, .vtable = &.{ .send = &send, .transactional = true, .store = &.{
         .claim = &claim,
         .renew = &renew,
         .remove = &remove,
@@ -60,6 +60,7 @@ pub fn queue(d: *Db) Queue {
 
 fn send(userdata: ?*anyopaque, io: Io, message: Queue.Message) Queue.Error!void {
     const d: *Db = @ptrCast(@alignCast(userdata));
+    if (message.tx) |tx| if (tx.backend != d.db.backend) return error.TransactionUnsupported;
     d.insert(io, message) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Canceled => return error.Canceled,
@@ -71,58 +72,91 @@ fn send(userdata: ?*anyopaque, io: Io, message: Queue.Message) Queue.Error!void 
 }
 
 fn insert(d: *Db, io: Io, message: Queue.Message) !void {
-    try d.ensureTable();
+    const db = message.tx orelse d.db;
+    try d.ensureTable(db);
     const id = Queue.newId(io);
-    _ = try d.db.run(d.sql.insert, .{ @as([]const u8, &id), message.body, Queue.dueAt(io, message.delay) });
+    _ = try db.run(d.sql.insert, .{
+        .id = @as([]const u8, &id),
+        .body = message.body,
+        .run_at = Queue.dueAt(io, message.delay),
+    });
 }
 
-fn ensureTable(d: *Db) !void {
+fn ensureTable(d: *Db, db: zx.Db) !void {
     if (d.created.load(.acquire)) return;
-    for (d.sql.create) |statement| _ = try d.db.run(statement, .{});
-    d.created.store(true, .release);
+    // MySQL commits the transaction on DDL.
+    const on = if (d.db.backend == .mysql) d.db else db;
+    for (d.sql.create) |statement| _ = try on.run(statement, .{});
+    if (!on.in_transaction) d.created.store(true, .release);
 }
 
 // `run_at` is also the lease: claiming a job moves it ahead, so a job whose server died comes
-// back once it passes. Each write names the `run_at` it expects, so one server wins.
-fn claim(userdata: ?*anyopaque, gpa: Allocator, _: Io, now: i64, lease: i64) !Queue.Claim {
+// back once it passes.
+fn claim(userdata: ?*anyopaque, gpa: Allocator, _: Io, now: i64, lease: i64, into: []Queue.Claimed) !Queue.Claim {
     const d: *Db = @ptrCast(@alignCast(userdata));
-    try d.ensureTable();
+    try d.ensureTable(d.db);
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    while (true) : (_ = arena_state.reset(.retain_capacity)) {
-        const row = try d.db.get(arena, d.sql.next, .{}) orelse return .{ .none = null };
-        const run_at = row.int("run_at");
-        if (run_at > now) return .{ .none = run_at };
+    const due = try d.nextDue(arena) orelse return .{};
+    if (due > now) return .{ .next = due };
 
-        const attempt: u32 = std.math.lossyCast(u32, row.int("attempts") +| 1);
+    const max: i64 = @intCast(into.len);
+    const rows = if (d.sql.take == null)
+        try d.db.all(arena, d.sql.claim, .{ .now = now, .lease = lease, .max = max })
+    else
+        try d.db.all(arena, d.sql.claim, .{ .now = now, .max = max });
+
+    var len: usize = 0;
+    errdefer for (into[0..len]) |job| job.deinit(gpa);
+    for (rows) |row| {
         const id = row.text("id");
-        const taken = try d.db.run(d.sql.take, .{ lease, attempt, id, run_at });
-        if (taken.changes == 0) continue;
-        return .{ .job = try .init(gpa, .{ .id = id, .body = row.text("body"), .attempt = attempt, .lease = lease }) };
+        if (d.sql.take) |take| {
+            const taken = try d.db.run(take, .{ .lease = lease, .id = id, .run_at = row.int("run_at") });
+            if (taken.changes == 0) continue;
+        }
+        into[len] = try .init(gpa, .{
+            .id = id,
+            .body = row.text("body"),
+            .attempt = std.math.lossyCast(u32, row.int("attempts")),
+            .lease = lease,
+        });
+        len += 1;
     }
+    return .{ .len = len, .next = if (len < into.len) try d.nextDue(arena) else null };
+}
+
+fn nextDue(d: *Db, arena: Allocator) !?i64 {
+    const row = try d.db.get(arena, d.sql.next, .{}) orelse return null;
+    return row.int("run_at");
 }
 
 fn renew(userdata: ?*anyopaque, _: Io, job: Queue.Claimed, lease: i64) !bool {
     const d: *Db = @ptrCast(@alignCast(userdata));
-    const result = try d.db.run(d.sql.renew, .{ lease, job.id, job.lease });
+    const result = try d.db.run(d.sql.renew, .{ .run_at = lease, .id = job.id, .lease = job.lease });
     return result.changes > 0;
 }
 
 fn release(userdata: ?*anyopaque, _: Io, job: Queue.Claimed, next: Queue.Release) !void {
     const d: *Db = @ptrCast(@alignCast(userdata));
-    _ = try d.db.run(d.sql.release, .{ next.run_at, next.attempts, errorName(next.err), job.id, job.lease });
+    _ = try d.db.run(d.sql.release, .{
+        .run_at = next.run_at,
+        .attempts = next.attempts,
+        .@"error" = errorName(next.err),
+        .id = job.id,
+        .lease = job.lease,
+    });
 }
 
 fn remove(userdata: ?*anyopaque, _: Io, job: Queue.Claimed) !void {
     const d: *Db = @ptrCast(@alignCast(userdata));
-    _ = try d.db.run(d.sql.remove, .{ job.id, job.lease });
+    _ = try d.db.run(d.sql.remove, .{ .id = job.id, .lease = job.lease });
 }
 
 fn bury(userdata: ?*anyopaque, _: Io, job: Queue.Claimed, err: anyerror) !void {
     const d: *Db = @ptrCast(@alignCast(userdata));
-    _ = try d.db.run(d.sql.bury, .{ errorName(err), job.id, job.lease });
+    _ = try d.db.run(d.sql.bury, .{ .@"error" = errorName(err), .id = job.id, .lease = job.lease });
 }
 
 fn errorName(err: ?anyerror) ?[]const u8 {

@@ -69,33 +69,40 @@ fn advance(r: *Runner) i64 {
 
     const store = r.queue.vtable.store.?;
     r.renewLeases(store);
-    while (r.freeSlot()) |slot| {
+    while (true) {
+        var free: [max_running]usize = undefined;
+        const slots = r.freeSlots(&free);
+        if (slots.len == 0) return poll_ms;
+        var claimed: [max_running]Queue.Claimed = undefined;
         const at = r.now();
-        const claim = store.claim(r.queue.userdata, r.gpa, r.io, at, at + lease_ms) catch |err| {
+        const claim = store.claim(r.queue.userdata, r.gpa, r.io, at, at + lease_ms, claimed[0..slots.len]) catch |err| {
             if (!r.failing) log.err("can't read the jobs: {t}", .{err});
             r.failing = true;
             return poll_ms;
         };
         r.failing = false;
-        const job = switch (claim) {
-            .job => |job| job,
-            .none => |due| return if (due) |d| std.math.clamp(d - at, 1, poll_ms) else poll_ms,
-        };
+        const jobs = claimed[0..claim.len];
         {
             r.mutex.lockUncancelable(r.io);
             defer r.mutex.unlock(r.io);
-            r.slots[slot] = job;
+            for (jobs, slots[0..jobs.len]) |job, slot| r.slots[slot] = job;
         }
-        r.running.concurrent(r.io, run, .{ r, store, slot, job }) catch r.run(store, slot, job);
+        for (jobs, slots[0..jobs.len]) |job, slot| {
+            r.running.concurrent(r.io, run, .{ r, store, slot, job }) catch r.run(store, slot, job);
+        }
+        if (jobs.len < slots.len) return if (claim.next) |due| std.math.clamp(due - at, 1, poll_ms) else poll_ms;
     }
-    return poll_ms;
 }
 
-fn freeSlot(r: *Runner) ?usize {
+fn freeSlots(r: *Runner, buf: *[max_running]usize) []usize {
     r.mutex.lockUncancelable(r.io);
     defer r.mutex.unlock(r.io);
-    for (r.slots, 0..) |slot, i| if (slot == null) return i;
-    return null;
+    var n: usize = 0;
+    for (r.slots, 0..) |slot, i| if (slot == null) {
+        buf[n] = i;
+        n += 1;
+    };
+    return buf[0..n];
 }
 
 fn renewLeases(r: *Runner, store: *const Queue.Store) void {

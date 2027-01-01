@@ -86,8 +86,9 @@ test.describe('Ziex Playground', () => {
     await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: 30_000 });
   });
 
-  test('Shared links keep their own projects', async ({ page, context }) => {
+  test('Shared links keep their own projects', async ({ page, context, browserName }) => {
     test.skip(skipOnRemoteStatic, 'needs the docs page');
+    test.skip(browserName === 'webkit', "WebKit doesn't keep the playground's OPFS storage across reloads");
     const links = page.getByRole('link', { name: 'Open in playground' });
     await page.goto('/learn');
     const [first, second] = [await links.nth(0).getAttribute('href'), await links.nth(1).getAttribute('href')];

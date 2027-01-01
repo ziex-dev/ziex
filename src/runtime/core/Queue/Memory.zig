@@ -66,9 +66,9 @@ pub fn count(m: *Memory, io: Io) usize {
 pub fn run(m: *Memory, comptime queues: type, io: Io) !void {
     var left = m.count(io);
     while (left > 0) : (left -= 1) {
-        const claimed = try claim(m, m.gpa, io, std.math.maxInt(i64) - 1, std.math.maxInt(i64));
-        if (claimed != .job) return;
-        const job = claimed.job;
+        var claimed: [1]Queue.Claimed = undefined;
+        if ((try claim(m, m.gpa, io, std.math.maxInt(i64) - 1, std.math.maxInt(i64), &claimed)).len == 0) return;
+        const job = claimed[0];
         defer job.deinit(m.gpa);
         try remove(m, io, job);
         switch (Queue.jobs.execute(queues, m.gpa, io, job.id, job.attempt, job.body)) {
@@ -92,20 +92,28 @@ fn send(userdata: ?*anyopaque, io: Io, message: Queue.Message) Queue.Error!void 
     });
 }
 
-fn claim(userdata: ?*anyopaque, gpa: Allocator, io: Io, now: i64, lease: i64) !Queue.Claim {
+fn claim(userdata: ?*anyopaque, gpa: Allocator, io: Io, now: i64, lease: i64, into: []Queue.Claimed) !Queue.Claim {
     const m: *Memory = @ptrCast(@alignCast(userdata));
     try m.mutex.lock(io);
     defer m.mutex.unlock(io);
-    var first: ?*Stored = null;
-    for (m.jobs.items) |*job| {
-        if (first == null or job.run_at < first.?.run_at) first = job;
+    var len: usize = 0;
+    errdefer for (into[0..len]) |job| job.deinit(gpa);
+    while (len < into.len) : (len += 1) {
+        const job = m.first() orelse return .{ .len = len };
+        if (job.run_at > now) return .{ .len = len, .next = job.run_at };
+        into[len] = try .init(gpa, .{ .id = &job.id, .body = job.body, .attempt = job.attempts + 1, .lease = lease });
+        job.attempts += 1;
+        job.run_at = lease;
     }
-    const job = first orelse return .{ .none = null };
-    if (job.run_at > now) return .{ .none = job.run_at };
-    const claimed: Queue.Claimed = try .init(gpa, .{ .id = &job.id, .body = job.body, .attempt = job.attempts + 1, .lease = lease });
-    job.attempts = claimed.attempt;
-    job.run_at = lease;
-    return .{ .job = claimed };
+    return .{ .len = len };
+}
+
+fn first(m: *Memory) ?*Stored {
+    var found: ?*Stored = null;
+    for (m.jobs.items) |*job| {
+        if (found == null or job.run_at < found.?.run_at) found = job;
+    }
+    return found;
 }
 
 fn renew(userdata: ?*anyopaque, io: Io, job: Queue.Claimed, lease: i64) !bool {
