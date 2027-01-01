@@ -1,0 +1,7 @@
+.{
+    .name = .db_sqlite,
+    .version = "0.1.0",
+    .fingerprint = 0xa9acddbf8d97456d,
+    .minimum_zig_version = "0.17.0",
+    .paths = .{""},
+}

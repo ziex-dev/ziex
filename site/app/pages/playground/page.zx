@@ -217,15 +217,15 @@ pub fn Ide(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
                                                     onclick={hooks.bind(onTemplate, .{})}
                                                 >{t.label}</button>
                                             )}
-                                            {if (model.has_shared) (
+                                            {for (sharedProjects()) |id| (
                                                 <button
                                                     type="button"
                                                     role="option"
                                                     class="pg-template-option"
-                                                    aria-selected={if (std.mem.eql(u8, shared_id, model.template)) "true" else "false"}
-                                                    value={shared_id}
+                                                    aria-selected={if (std.mem.eql(u8, id, model.template)) "true" else "false"}
+                                                    value={id}
                                                     onclick={hooks.bind(onTemplate, .{})}
-                                                >Shared link</button>
+                                                >Shared: {sharedLabel(id)}</button>
                                             )}
                                         </div>
                                     )}
@@ -752,9 +752,7 @@ const Model = struct {
     presenting: enum { off, starting, on } = .off,
     /// The share control hidden (H), so it stays out of a recording.
     controls_hidden: bool = false,
-    // A project opened from a share link is saved; it's listed with the templates.
-    has_shared: bool = false,
-    /// Ids of saved projects: templates opened before, `shared`, and ones the user named.
+    /// Ids of saved projects: templates opened before, shared links, and ones the user named.
     projects: std.ArrayList([]const u8) = .empty,
     preview_owned: bool = false,
     editor_mounted: bool = false,
@@ -806,6 +804,7 @@ fn setFiles(files: []const File, template: []const u8) void {
     }
     if (model.files.items.len == 0) model.files.append(gpa, .{ .name = gpa.dupe(u8, "Playground.zx") catch "", .content = gpa.dupe(u8, "") catch "" }) catch {};
     model.template = template;
+    rememberTab(template);
     model.active = firstEditable(model.files.items);
     // A fresh session; `restore` puts a saved one back.
     freePreview();
@@ -885,10 +884,7 @@ fn start(_: []const js.Value) void {
     };
     if (saved) |s| {
         model.settings = s.settings;
-        for (s.projects) |id| {
-            if (std.mem.eql(u8, id, shared_id)) model.has_shared = true;
-            model.projects.append(gpa, id) catch {};
-        }
+        model.projects.appendSlice(gpa, s.projects) catch {};
     }
 
     var rerun = false;
@@ -897,15 +893,17 @@ fn start(_: []const js.Value) void {
         clearHash();
     } else if (sharedFromHash()) |data| {
         clearHash();
-        // A project of its own, so the one open before stays as it was.
         if (store.openShare(gpa, data)) |files| {
-            setFiles(files, shared_id);
-            model.has_shared = true;
-            saveStructure();
+            openLink(files);
             rerun = true;
         } else |_| setMessage("Couldn't open the shared link");
     } else if (saved) |s| if (model.settings.persist) {
-        if (s.project) |p| rerun = restore(s.current, p);
+        // What this browser tab had open; for a new one, what was open last.
+        const own = tabProject();
+        const project = if (own) |id| store.loadProject(gpa, io, id) catch null else null;
+        if (project) |p| {
+            rerun = restore(own.?, p);
+        } else if (s.project) |p| rerun = restore(s.current, p);
     };
     showFiles();
     if (linked == null) mountEditor();
@@ -914,7 +912,7 @@ fn start(_: []const js.Value) void {
     // Opened like a share, so the saved project of the same template stays as it was.
     if (linked) |id| if (findTemplate(id)) |t| {
         setFiles(t.files, shared_id);
-        model.has_shared = true;
+        listProject(shared_id);
         saveStructure();
         rerun = true;
     } else setMessage("Couldn't find that template");
@@ -999,9 +997,88 @@ fn clearHash() void {
     history.replaceState(null, "", "/playground");
 }
 
-// --- Projects (one per template, plus `shared`) ---
+// --- Projects (one per template and shared link, and the user's own) ---
 
+// For `#template=` links, which always start afresh.
 const shared_id = "shared";
+
+/// The link opened in this visit, to reset to.
+var opened_link: ?struct { id: []const u8, files: []const File } = null;
+
+// Each link has its own project, so it opens with the edits made to it before.
+fn openLink(files: []const File) void {
+    const id = sharedId(files) catch return setMessage("Couldn't open the shared link");
+    opened_link = .{ .id = id, .files = files };
+    const io = zx.io.default();
+    const saved = if (persisting()) store.loadProject(gpa, io, id) catch null else null;
+    if (saved) |p| {
+        _ = restore(id, p);
+        saveSessionSoon();
+        if (tpl.hash(p.files) != tpl.hash(files)) setMessage("Opened with your earlier edits");
+    } else {
+        setFiles(files, id);
+        saveStructure();
+    }
+    if (persisting()) if (store.pruneShared(gpa, io, id)) |left| {
+        model.projects.clearRetainingCapacity();
+        model.projects.appendSlice(gpa, left) catch {};
+    } else |_| {};
+    listProject(id);
+}
+
+fn sharedId(files: []const File) ![]const u8 {
+    const slug = projectSlug(linkName(files)) orelse try gpa.dupe(u8, "link");
+    defer gpa.free(slug);
+    return gpa.print("{s}{s}-{x:0>16}", .{ tpl.shared_prefix, slug, tpl.hash(files) });
+}
+
+// What to call a link by: its route, component or page.
+fn linkName(files: []const File) []const u8 {
+    const dirname = std.Io.Dir.path.dirnamePosix;
+    const basename = std.Io.Dir.path.basenamePosix;
+    for (files) |f| if (std.mem.endsWith(u8, f.name, "/route.zig")) return basename(dirname(f.name).?);
+    for (files) |f| if (std.mem.endsWith(u8, f.name, "/Playground.zx")) {
+        const at = std.mem.find(u8, f.content, "pub fn ") orelse continue;
+        const rest = f.content[at + "pub fn ".len ..];
+        return rest[0 .. std.mem.findScalar(u8, rest, '(') orelse continue];
+    };
+    for (files) |f| if (std.mem.endsWith(u8, f.name, "/page.zx")) {
+        const dir = dirname(f.name).?;
+        if (!std.mem.eql(u8, dir, "app/pages")) return basename(dir);
+    };
+    return "link";
+}
+
+fn isShared(id: []const u8) bool {
+    return std.mem.eql(u8, id, shared_id) or std.mem.startsWith(u8, id, tpl.shared_prefix);
+}
+
+// `shared-counter-9af3…` is `counter-9af3`: links can have the same name.
+fn sharedLabel(id: []const u8) []const u8 {
+    const name = std.mem.cutPrefix(u8, id, tpl.shared_prefix) orelse return "link";
+    return name[0 .. name.len -| 12];
+}
+
+fn listProject(id: []const u8) void {
+    for (model.projects.items) |p| if (std.mem.eql(u8, p, id)) return;
+    model.projects.append(gpa, id) catch {};
+}
+
+// Every browser tab reopens its own project.
+const tab_key = "playground-project";
+
+fn rememberTab(id: []const u8) void {
+    if (zx.platform.role != .client) return;
+    const storage = js.global.get(js.Object, "sessionStorage") catch return;
+    defer storage.deinit();
+    storage.call(void, "setItem", .{ js.string(tab_key), js.string(id) }) catch {};
+}
+
+fn tabProject() ?[]const u8 {
+    const storage = js.global.get(js.Object, "sessionStorage") catch return null;
+    defer storage.deinit();
+    return storage.callAlloc(?js.String, gpa, "getItem", .{js.string(tab_key)}) catch null;
+}
 
 // Returns whether the preview has to be built again.
 fn restore(id: []const u8, project: Store.Project) bool {
@@ -1225,8 +1302,8 @@ fn onPersist(ev: *zx.client.Event) void {
     files_pending = false;
     session_pending = false;
     for (model.files.items) |*f| f.dirty = false;
-    model.has_shared = std.mem.eql(u8, model.template, shared_id);
     model.projects.clearRetainingCapacity();
+    if (isShared(model.template)) listProject(model.template);
     store.clear(gpa, io) catch {};
     refresh();
 }
@@ -2158,7 +2235,7 @@ fn onTemplateMenu(_: *zx.client.Event) void {
 }
 
 fn templateLabel() []const u8 {
-    if (std.mem.eql(u8, model.template, shared_id)) return "Shared link";
+    if (isShared(model.template)) return sharedLabel(model.template);
     for (templateList()) |t| if (std.mem.eql(u8, t.id, model.template)) return t.label;
     // A project the user named is labeled with its name.
     return model.template;
@@ -2166,14 +2243,22 @@ fn templateLabel() []const u8 {
 
 var user_projects: std.ArrayList([]const u8) = .empty;
 
-// Saved projects that aren't a template's or the shared link's: the ones the user named.
+// Saved projects that aren't a template's or a shared link's: the ones the user named.
 fn userProjects() []const []const u8 {
     user_projects.clearRetainingCapacity();
     for (model.projects.items) |id| {
-        if (std.mem.eql(u8, id, shared_id) or findTemplate(id) != null) continue;
+        if (isShared(id) or findTemplate(id) != null) continue;
         user_projects.append(gpa, id) catch break;
     }
     return user_projects.items;
+}
+
+var shared_projects: std.ArrayList([]const u8) = .empty;
+
+fn sharedProjects() []const []const u8 {
+    shared_projects.clearRetainingCapacity();
+    for (model.projects.items) |id| if (isShared(id)) shared_projects.append(gpa, id) catch break;
+    return shared_projects.items;
 }
 
 // A named project, started from the default template.
@@ -2183,9 +2268,9 @@ fn onNewProject(_: *zx.client.Event) void {
     const raw = (web.window().prompt(gpa, "Project name", "my-app") catch null) orelse return;
     defer gpa.free(raw);
     const id = projectSlug(raw) orelse return setMessage("Use letters, digits, - or _ in the name");
-    if (std.mem.eql(u8, id, shared_id) or findTemplate(id) != null) {
+    if (isShared(id) or findTemplate(id) != null) {
         gpa.free(id);
-        return setMessage("That name is taken by a template");
+        return setMessage("That name is taken");
     }
     for (model.projects.items) |p| if (std.mem.eql(u8, p, id)) {
         gpa.free(id);
@@ -2238,7 +2323,12 @@ fn onDocumentClick(args: []const js.Value) void {
 
 // Back to the template's files; a named project goes back to the default template's.
 fn onResetTemplate(_: *zx.client.Event) void {
-    if (std.mem.eql(u8, model.template, shared_id)) return setMessage("A shared link has no template to reset to");
+    if (isShared(model.template)) {
+        const link = opened_link orelse return setMessage("Open the link again to reset to it");
+        if (!std.mem.eql(u8, link.id, model.template)) return setMessage("Open the link again to reset to it");
+        setFiles(link.files, link.id);
+        return saveStructure();
+    }
     const t = findTemplate(model.template) orelse findTemplate(tpl.default_id) orelse return;
     setFiles(t.files, model.template);
     saveStructure();
@@ -2303,9 +2393,10 @@ fn go(target: Target) void {
 
     // Redirects are followed, as a browser would, unless HTTP mode asks for the raw response.
     var hops: u8 = 0;
+    const channel = previewChannel(arena);
     const res = while (true) : (hops += 1) {
         const t0 = nowMs();
-        const res = engine.serve(arena, projectId(), .{ .path = req.path, .method = req.method, .headers = req.headers, .body = req.body }) catch |err| {
+        const res = engine.serve(arena, zx.io.default(), projectId(), channel, .{ .path = req.path, .method = req.method, .headers = req.headers, .body = req.body }) catch |err| {
             log.writer.print("The playground worker stopped ({t}).\n", .{err}) catch {};
             return showFailure(log.written());
         };
@@ -2319,7 +2410,7 @@ fn go(target: Target) void {
         req = .{ .path = location orelse break res };
     };
     model.running = false;
-    model.log = gpa.dupe(u8, log.written()) catch "";
+    setRunOutput(log.written());
     const content_type = headerValue(res.headers, "content-type") orelse "";
     const page = !model.http and (content_type.len == 0 or std.ascii.findIgnoreCase(content_type, "html") != null);
     freePreview();
@@ -2359,7 +2450,7 @@ fn copyTarget(a: std.mem.Allocator, t: Target) !Target {
 
 fn showFailure(log: []const u8) void {
     model.running = false;
-    model.log = gpa.dupe(u8, log) catch "";
+    setRunOutput(log);
     model.failed = true;
     model.panel_open = true;
 }
@@ -2367,7 +2458,9 @@ fn showFailure(log: []const u8) void {
 // --- Builds: compiled in the workers; the engine worker serves the server side ---
 
 /// What the preview runs: the client wasm (a blob URL) and its glue. The server wasm is in the engine worker.
-const Loaded = struct { key: u64, client_url: []u8, glue: []u8 };
+const Loaded = struct { key: u64, client_url: []u8, glue: []u8, assets: []const AssetUrl };
+// A static file of the app, and the blob URL that stands in for its path.
+const AssetUrl = struct { path: []const u8, url: []const u8 };
 var loaded: ?Loaded = null;
 
 /// Builds the server and the client, unless the files are built already.
@@ -2382,8 +2475,11 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
     };
     const project = projectId();
     if (engine.loadSaved(gpa, zx.io.default(), files, project) catch null) |client| {
-        defer gpa.free(client);
-        if (install(client, key)) |_| {
+        defer {
+            gpa.free(client.wasm);
+            freeAssets(client.assets);
+        }
+        if (install(client.wasm, client.assets, key)) |_| {
             w.writeAll("\x1b[2mbuild\x1b[0m \x1b[32mreused\x1b[0m\n") catch {};
             return true;
         } else |_| {}
@@ -2397,13 +2493,16 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
         ziggyReact(.failure, "");
         return workerError(w, err);
     };
-    defer if (built.client.len > 0) gpa.free(built.client);
+    defer {
+        if (built.client.len > 0) gpa.free(built.client);
+        freeAssets(built.assets);
+    }
     w.writeAll(built.log) catch {};
     if (!built.ok) {
         ziggyReact(.failure, "");
         return false;
     }
-    install(built.client, key) catch |err| {
+    install(built.client, built.assets, key) catch |err| {
         ziggyReact(.failure, "");
         w.print("Couldn't load the build ({t})\n", .{err}) catch {};
         return false;
@@ -2415,16 +2514,53 @@ fn build(arena: std.mem.Allocator, w: *std.Io.Writer) bool {
 }
 
 // Keeps the client wasm for the preview; the server's is in the engine worker.
-fn install(client: []const u8, key: u64) !void {
+fn install(client: []const u8, static: []const Engine.Asset, key: u64) !void {
     const glue = try zx.Build.webglue.generate(gpa, client);
     errdefer gpa.free(glue);
-    const client_url = try blobUrl(client);
+    const client_url = try blobUrl(client, "application/wasm");
+    errdefer gpa.free(client_url);
+    const urls = try gpa.alloc(AssetUrl, static.len);
+    for (static, urls) |file, *u| {
+        const mime = if (zx.http.ContentType.fromPath(file.path)) |t| @tagName(t) else "application/octet-stream";
+        u.* = .{ .path = try gpa.dupe(u8, file.path), .url = try blobUrl(file.data, mime) };
+    }
     if (loaded) |l| {
         revokeUrl(l.client_url);
         gpa.free(l.client_url);
         gpa.free(l.glue);
+        for (l.assets) |file| {
+            revokeUrl(file.url);
+            gpa.free(file.path);
+            gpa.free(file.url);
+        }
+        gpa.free(l.assets);
     }
-    loaded = .{ .key = key, .client_url = client_url, .glue = glue };
+    loaded = .{ .key = key, .client_url = client_url, .glue = glue, .assets = urls };
+    shareAssets(urls) catch {};
+}
+
+fn freeAssets(static: []const Engine.Asset) void {
+    for (static) |file| {
+        gpa.free(file.path);
+        gpa.free(file.data);
+    }
+    gpa.free(static);
+}
+
+// For preview.ts, which finds them for the app's `fetch`es and workers.
+fn shareAssets(urls: []const AssetUrl) !void {
+    var out: std.Io.Writer.Allocating = .init(gpa);
+    defer out.deinit();
+    var json: std.json.Stringify = .{ .writer = &out.writer };
+    try json.beginObject();
+    for (urls) |file| {
+        try json.objectField(file.path);
+        try json.write(file.url);
+    }
+    try json.endObject();
+    const preview = (try js.global.get(?js.Object, "PlaygroundPreview")) orelse return;
+    defer preview.deinit();
+    try preview.call(void, "setAssets", .{js.string(out.written())});
 }
 
 /// Tells the language server what the project can `@import`, once the page is idle.
@@ -2461,13 +2597,14 @@ fn snapshot(a: std.mem.Allocator) ![]const File {
 
 // --- The preview's own requests (preview/preview.ts) ---
 
-/// `PlaygroundHooks`, which preview.ts calls: `serve` answers a `fetch`, `navigate` opens a link or form.
+/// `PlaygroundHooks`, which preview.ts calls: `navigate` opens a link or form, the others log.
 fn connectPreview() void {
     const Object = js.global.get(js.Object, "Object") catch return;
     defer Object.deinit();
     const hooks = Object.new(.{}) catch return;
     defer hooks.deinit();
-    hooks.set("serve", js.Callback.fromFn(onPreviewServe, .{})) catch return;
+    hooks.set("serverLog", js.Callback.fromFn(onPreviewServerLog, .{})) catch return;
+    hooks.set("access", js.Callback.fromFn(onPreviewAccess, .{})) catch return;
     hooks.set("navigate", js.Callback.fromFn(onPreviewNavigate, .{})) catch return;
     hooks.set("log", js.Callback.fromFn(onPreviewLog, .{})) catch return;
     js.global.set("PlaygroundHooks", hooks) catch {};
@@ -2477,6 +2614,13 @@ fn setPreviewPath(path: []const u8) void {
     const preview = (js.global.get(?js.Object, "PlaygroundPreview") catch null) orelse return;
     defer preview.deinit();
     preview.call(void, "setPath", .{path}) catch {};
+}
+
+// Where the preview reaches the app's server by itself.
+fn previewChannel(a: std.mem.Allocator) []const u8 {
+    const preview = (js.global.get(?js.Object, "PlaygroundPreview") catch null) orelse return "";
+    defer preview.deinit();
+    return preview.getAlloc(js.String, a, "channel") catch "";
 }
 
 // A `Target` from preview.ts; strings in `a`.
@@ -2493,33 +2637,48 @@ fn targetOf(a: std.mem.Allocator, v: js.Value) ?Target {
     };
 }
 
-// The app's `fetch` to itself, answered through the `reply` function preview.ts passes.
-fn onPreviewServe(args: []const js.Value) void {
+// `{ method, path, status, ms }` of a request that the preview made itself.
+fn onPreviewAccess(args: []const js.Value) void {
+    if (args.len == 0) return;
+    const request: js.Object = .{ .value = args[0] };
+    var line: std.Io.Writer.Allocating = .init(gpa);
+    defer line.deinit();
+    const method = request.getAlloc(js.String, gpa, "method") catch return;
+    defer gpa.free(method);
+    const path = request.getAlloc(js.String, gpa, "path") catch return;
+    defer gpa.free(path);
+    writeAccess(&line.writer, method, path, request.get(u16, "status") catch return, request.get(f64, "ms") catch 0);
+    addOutput(line.written());
+}
+
+// What the server logs outside the run's own request: `(text, failed)`.
+fn onPreviewServerLog(args: []const js.Value) void {
     if (args.len < 2) return;
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    const t = targetOf(arena, args[0]) orelse return;
-    const t0 = nowMs();
-    const res: Engine.Served = engine.serve(arena, projectId(), .{ .path = t.path, .method = t.method, .headers = t.headers, .body = t.body }) catch |err| .{
-        .ok = false,
-        .log = arena.print("The playground worker stopped ({t}).\n", .{err}) catch "",
-    };
-    // Into the Terminal, after the run's: server logs, then the access line.
-    var log: std.Io.Writer.Allocating = .init(arena);
-    log.writer.print("{s}{s}", .{ model.log, res.log }) catch {};
-    if (res.ok) writeAccess(&log.writer, t.method, t.path, res.status, nowMs() - t0) else {
+    const text = args[0].string(gpa) catch return;
+    defer gpa.free(text);
+    if (args[1].boolean() catch false) {
         model.failed = true;
         model.panel_open = true;
     }
-    model.log = gpa.dupe(u8, log.written()) catch model.log;
+    var out: std.Io.Writer.Allocating = .init(gpa);
+    defer out.deinit();
+    var lines = std.mem.splitScalar(u8, std.mem.trimEnd(u8, text, "\n"), '\n');
+    while (lines.next()) |line| out.writer.print("\x1b[36m[server]\x1b[0m {s}\n", .{line}) catch return;
+    addOutput(out.written());
+}
+
+// Lines that came while a run, which writes the Output at its end, was going on.
+var held_output: std.ArrayList(u8) = .empty;
+
+fn addOutput(lines: []const u8) void {
+    if (model.running) return held_output.appendSlice(gpa, lines) catch {};
+    model.log = std.mem.concat(gpa, u8, &.{ model.log, lines }) catch return;
     refresh();
-    const reply: js.Object = .{ .value = args[1] };
-    reply.call(void, "call", .{ null, .{
-        .status = if (res.ok) res.status else 500,
-        .headers = res.headers,
-        .body = js.bytes(res.body),
-    } }) catch {};
+}
+
+fn setRunOutput(log: []const u8) void {
+    model.log = std.mem.concat(gpa, u8, &.{ log, held_output.items }) catch "";
+    held_output.clearRetainingCapacity();
 }
 
 // Runtime notices that say nothing about the user's app.
@@ -2538,8 +2697,7 @@ fn onPreviewLog(args: []const js.Value) void {
     const color = if (std.mem.eql(u8, level, "error")) "\x1b[31m" else if (std.mem.eql(u8, level, "warning")) "\x1b[33m" else "\x1b[0m";
     const line = gpa.print("\x1b[35m[client]\x1b[0m {s}{s}: {s}\x1b[0m\n", .{ color, level, text }) catch return;
     defer gpa.free(line);
-    model.log = std.mem.concat(gpa, u8, &.{ model.log, line }) catch return;
-    refresh();
+    addOutput(line);
 }
 
 // A link or form in the preview opens like in a browser.
@@ -2594,8 +2752,17 @@ fn previewDocument(path: []const u8, html: []const u8) ![]const u8 {
     defer gpa.free(origin);
     const wasm_href = try gpa.print("href=\"{s}\"", .{l.client_url});
     defer gpa.free(wasm_href);
-    const with_wasm = try std.mem.replaceOwned(u8, gpa, html, "href=\"" ++ client_wasm_path ++ "\"", wasm_href);
+    var with_wasm = try std.mem.replaceOwned(u8, gpa, html, "href=\"" ++ client_wasm_path ++ "\"", wasm_href);
     defer gpa.free(with_wasm);
+    for (l.assets) |file| for ([_][]const u8{ "src", "href" }) |attribute| {
+        const from = try gpa.print("{s}=\"{s}\"", .{ attribute, file.path });
+        defer gpa.free(from);
+        const to = try gpa.print("{s}=\"{s}\"", .{ attribute, file.url });
+        defer gpa.free(to);
+        const replaced = try std.mem.replaceOwned(u8, gpa, with_wasm, from, to);
+        gpa.free(with_wasm);
+        with_wasm = replaced;
+    };
     // The server adds the client runtime (`init.js`, the wasm preload) to `<head>`; a page
     // without a layout has none, so it goes here instead.
     const wasm_id = comptime zx.Build.AddElementOptions.Id.app_wasm.domId();
@@ -2616,11 +2783,11 @@ fn previewDocument(path: []const u8, html: []const u8) ![]const u8 {
 // The wasm preload href the build puts in the page, swapped for the blob URL.
 const client_wasm_path = tpl.client_url;
 
-fn blobUrl(bytes: []const u8) ![]u8 {
+fn blobUrl(bytes: []const u8, mime: []const u8) ![]u8 {
     const parts = [_]js.Bytes{js.bytes(bytes)};
     const Blob = try js.global.get(js.Object, "Blob");
     defer Blob.deinit();
-    const blob = try Blob.new(.{ parts, .{ .type = "application/wasm" } });
+    const blob = try Blob.new(.{ parts, .{ .type = mime } });
     defer blob.deinit();
     const Url = try js.global.get(js.Object, "URL");
     defer Url.deinit();
@@ -2708,10 +2875,14 @@ fn formattable(name: []const u8) bool {
 var copied_timer: ?std.Io.Future(void) = null;
 
 fn onShare(ev: *zx.client.Event) void {
+    // `.env` files are for secrets.
+    var shared: std.ArrayList(File) = .empty;
+    defer shared.deinit(gpa);
+    for (projectFiles()) |f| if (!tpl.isEnv(f.name)) shared.append(gpa, f) catch return;
     model.sharing = true;
     refresh();
     defer refresh();
-    const result = store.shareData(gpa, projectFiles());
+    const result = store.shareData(gpa, shared.items);
     model.sharing = false;
     const data = result catch return setMessage("Couldn't create a link");
     defer gpa.free(data);

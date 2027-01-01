@@ -6,6 +6,7 @@ pub const components = [_]zx.client.ComponentMeta{
     island("counter", "Counter", @import("counter").Counter),
     island("rows", "Rows", @import("rows").Rows),
     island("toggle", "Toggle", @import("toggle").Toggle),
+    island("lifecycle", "Lifecycle", @import("lifecycle").Lifecycle),
     island("jsx", "Jsx", @import("jsx").Jsx),
 };
 

@@ -125,7 +125,7 @@ fn buildFromSource(b: *std.Build, dist_files: *std.Build.Step.WriteFile, opts: F
             .minify = true,
             .define = try mergeDefines(b, &.{
                 .{ .key = "__DEV__", .value = "false" },
-            }, featureDefines(b, false, true, false, false, false)),
+            }, featureDefines(b, false, true, false, true, false)),
         },
     });
 

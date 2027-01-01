@@ -1,0 +1,12 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Chat</h1>
+            <ChatRoom name="Ada" url="/ws" @client />
+            <ChatRoom name="Linus" url="/ws" @client />
+        </main>
+    );
+}
+
+const zx = @import("zx");
+pub const ChatRoom = @import("ChatRoom.zx");

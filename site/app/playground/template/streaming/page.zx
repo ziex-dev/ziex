@@ -1,0 +1,44 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Streaming</h1>
+            <Ticks @client />
+        </main>
+    );
+}
+
+pub fn Ticks(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const last = hooks.state([]const u8, "nothing yet");
+    return (
+        <section @{allocator}>
+            <button onclick={hooks.bind(start, .{last})}>Start</button>
+            <p>From the server: {last}</p>
+        </section>
+    );
+}
+
+var shown: ?*zx.State([]const u8) = null;
+
+fn start(last: *zx.State([]const u8)) void {
+    if (zx.platform.role != .client or shown != null) return;
+    shown = last;
+    listen() catch |err| std.log.err("listen: {t}", .{err});
+}
+
+fn listen() !void {
+    const EventSource = try js.global.get(js.Object, "EventSource");
+    defer EventSource.deinit();
+    const source = try EventSource.new(.{js.string("/ticks")});
+    defer source.deinit();
+    try source.set("onmessage", js.Callback.fromFn(onTick, .{}));
+}
+
+fn onTick(args: []const js.Value) void {
+    const event: js.Object = .{ .value = args[0] };
+    const data = event.getAlloc(js.String, zx.allocator, "data") catch return;
+    shown.?.set(data);
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const js = zx.client.js;

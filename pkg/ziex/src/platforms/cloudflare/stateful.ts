@@ -1,6 +1,9 @@
 import { textEncoder } from "../../runtime/mem";
 import { newHttpState, toResponse } from "../../runtime/http";
-import { BROADCAST_HEADER, stickyBroadcast, type StickyNamespace, type WsState } from "../../runtime/ws";
+import {
+    BROADCAST_HEADER, EventKind, MAX_TOPICS, frameFor, socketEvents, stickyBroadcast, validTopic,
+    type SocketEvents, type StickyNamespace, type WsState,
+} from "../../runtime/ws";
 import type { Bindings, ImportsFactory } from "../../runtime/instance";
 import { createReusable } from "../../runtime/reuse";
 import { hasJspi } from "../../runtime/jspi";
@@ -24,14 +27,12 @@ export type StatefulFetchOptions = SocketOptions & {
     boot?: (request: Request, env: any, ws: Partial<WsState>, storage: ObjectStorage) => Promise<Guest>;
 };
 
-/** `SocketEvent` in `src/runtime/core/App/Server/Wasm.zig`. */
-export const EventKind = { open: 0, text: 1, binary: 2, close: 3 } as const;
-type EventKind = (typeof EventKind)[keyof typeof EventKind];
+export { EventKind } from "../../runtime/ws";
 
 export type Guest = {
     /** Not reentrant: call one at a time. */
     upgrade(request: Request): Promise<{ accepted: Uint8Array | null; response: () => Promise<Response> }>;
-    event(kind: EventKind, id: number, path: string, data: Uint8Array, message: Uint8Array): Promise<unknown>;
+    event: SocketEvents;
     memoryBytes(): number;
 };
 
@@ -47,25 +48,13 @@ type Connection = {
 /** At most 16 KiB. */
 type Attachment = { path: string; data: Uint8Array; topics: string[]; publishToSelf: boolean };
 
-const MAX_TOPICS = 128;
-const MAX_TOPIC_LENGTH = 256;
 // Each suspended handler holds a 1 MiB wasm stack, of the isolate's 128 MB.
 const MAX_RUNNING_EVENTS = 16;
 // Wasm memory never shrinks, so an idle instance past this is replaced.
 const MAX_INSTANCE_MEMORY = 64 * 1024 * 1024;
 const MAX_MESSAGE_SIZE = 1024 * 1024;
 
-const textDecoder = new TextDecoder("utf-8", { fatal: true });
 const nothing = new Uint8Array();
-
-/** Text frame when payload is valid UTF-8; otherwise a binary frame. */
-function frameFor(data: Uint8Array): string | Uint8Array {
-    try {
-        return textDecoder.decode(data);
-    } catch {
-        return data;
-    }
-}
 
 function send(socket: WebSocket, payload: string | Uint8Array): boolean {
     try {
@@ -74,10 +63,6 @@ function send(socket: WebSocket, payload: string | Uint8Array): boolean {
     } catch {
         return false;
     }
-}
-
-function validTopic(topic: string): boolean {
-    return topic.length > 0 && topic.length <= MAX_TOPIC_LENGTH;
 }
 
 export function broadcastFrom(
@@ -317,10 +302,7 @@ async function bootGuest(
         db: { ...bindings?.db, ...(options.binding && { [options.binding]: objectDatabase(storage) }) },
         imports: options.imports,
     });
-    const exports = inst.instance.exports;
-    if (!exports.__zx_ws_event) throw new Error("this wasm was built with an older Ziex: rebuild it with the version of the JS package");
-    const event = inst.promising(exports.__zx_ws_event as (...args: number[]) => void);
-    const alloc = exports.__zx_alloc as (size: number) => number;
+    const event = socketEvents(inst);
 
     let accepted: Uint8Array | null = null;
     Object.assign(inst.ws, ws, { accept: (data: Uint8Array) => { accepted = data; } });
@@ -334,16 +316,7 @@ async function bootGuest(
             await done;
             return { accepted, response: () => toResponse(inst.http, done) };
         },
-        event(kind, id, path, data, message) {
-            const name = textEncoder.encode(path);
-            const ptr = alloc(name.length + data.length + message.length) >>> 0;
-            if (!ptr) throw new Error("out of memory for a socket message");
-            const at = new Uint8Array(inst.memory().buffer, ptr);
-            at.set(name);
-            at.set(data, name.length);
-            at.set(message, name.length + data.length);
-            return event(kind, id, ptr, name.length, data.length, message.length);
-        },
+        event,
         memoryBytes: () => inst.memory().buffer.byteLength,
     };
 }

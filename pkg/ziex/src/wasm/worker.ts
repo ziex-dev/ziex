@@ -229,7 +229,7 @@ export function createWorkerHandlers(
             console.error("zx: zx.client.Worker needs the bindings script URL (InitOptions.workerScript)");
             return null;
         }
-        const url = new URL(href, location.href).href;
+        const url = new URL(href, document.baseURI).href;
         let client = workers.get(url);
         if (!client) {
             if (instances === 1 && hasTabLocks()) {

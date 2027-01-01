@@ -7,13 +7,17 @@ declare const __zx_web: WebShims | false | undefined;
 
 export const loadedGlue = () => (typeof __zx_web === "undefined" ? undefined : __zx_web);
 
+// Set by a host that has the app's assets at other URLs (the playground).
+const assetUrl = (url: string): string =>
+    (globalThis as { __zx_asset_url?: (url: string) => string }).__zx_asset_url?.(url) ?? url;
+
 /** Loads `<wasm>.web.js`, written beside the wasm, which exports the glue. */
 export async function loadGlue(wasmUrl: string): Promise<WebShims | false | undefined> {
     const glue = new URL(wasmUrl, location.href);
     if (!glue.pathname.endsWith(".wasm")) return undefined;
     glue.pathname = glue.pathname.replace(/\.wasm$/, ".web.js");
     try {
-        return (await import(/* @vite-ignore */ glue.href)).default;
+        return (await import(/* @vite-ignore */ assetUrl(glue.href))).default;
     } catch (error) {
         console.error(`ziex: failed to load browser bindings from ${glue.href}`, error);
     }

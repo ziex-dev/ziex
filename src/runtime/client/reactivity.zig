@@ -67,44 +67,103 @@ var component_states: std.StringHashMapUnmanaged(std.ArrayList(StateKey)) = .emp
 /// render or event instead (`freeRetired`).
 var retired: std.ArrayList(struct { key: StateKey, entry: StateEntry }) = .empty;
 
-/// `ctx.onUnmount` callbacks per component instance; keys are owned copies.
-var unmount_hooks: std.StringHashMapUnmanaged(std.ArrayList(*const fn () void)) = .empty;
+// A function and its arguments, boxed until it runs.
+const Call = struct {
+    args: *anyopaque,
+    run: *const fn (args: *anyopaque) void,
+    destroy: *const fn (args: *anyopaque) void,
 
-/// Runs `hook` once when `component_id` unmounts; repeat registrations are ignored.
-pub fn onUnmount(component_id: []const u8, hook: *const fn () void) void {
-    if (!is_client) return;
-    const gpa = zx.allocator;
-    if (unmount_hooks.getPtr(component_id)) |hooks| {
-        for (hooks.items) |h| if (h == hook) return;
-        hooks.append(gpa, hook) catch {};
-        return;
+    fn init(comptime function: anytype, args: std.meta.ArgsTuple(@TypeOf(function))) Call {
+        const Args = @TypeOf(args);
+        const boxed = zx.allocator.create(Args) catch @panic("OOM");
+        boxed.* = args;
+        return .{
+            .args = @ptrCast(boxed),
+            .run = &struct {
+                fn run(ptr: *anyopaque) void {
+                    const result = @call(.auto, function, @as(*Args, @ptrCast(@alignCast(ptr))).*);
+                    if (@typeInfo(@TypeOf(result)) == .error_union) {
+                        _ = result catch |err| Client.report(&.{"zx: component hook"}, err);
+                    }
+                }
+            }.run,
+            .destroy = &struct {
+                fn destroy(ptr: *anyopaque) void {
+                    zx.allocator.destroy(@as(*Args, @ptrCast(@alignCast(ptr))));
+                }
+            }.destroy,
+        };
     }
-    const id = gpa.dupe(u8, component_id) catch return;
-    var hooks: std.ArrayList(*const fn () void) = .empty;
-    hooks.append(gpa, hook) catch {
-        gpa.free(id);
-        return;
-    };
-    unmount_hooks.put(gpa, id, hooks) catch {
-        hooks.deinit(gpa);
-        gpa.free(id);
-    };
+
+    fn finish(self: Call) void {
+        defer self.destroy(self.args);
+        self.run(self.args);
+    }
+};
+
+const Lifecycle = struct {
+    // `once` calls made so far; later renders repeat them.
+    once: u32 = 0,
+    cleanups: std.ArrayList(Call) = .empty,
+};
+
+// Per component instance; keys are owned copies.
+var lifecycles: std.StringHashMapUnmanaged(Lifecycle) = .empty;
+
+// `once` calls waiting for their render to reach the page; ids are `lifecycles` keys.
+var pending_once: std.ArrayList(struct { component_id: []const u8, call: Call }) = .empty;
+
+fn lifecycle(component_id: []const u8) std.StringHashMapUnmanaged(Lifecycle).Entry {
+    if (lifecycles.getEntry(component_id)) |entry| return entry;
+    const id = zx.allocator.dupe(u8, component_id) catch @panic("OOM");
+    lifecycles.put(zx.allocator, id, .{}) catch @panic("OOM");
+    return lifecycles.getEntry(id).?;
 }
 
-fn runUnmountHooks(component_id: []const u8) void {
+pub fn once(component_id: []const u8, slot: u32, comptime function: anytype, args: std.meta.ArgsTuple(@TypeOf(function))) void {
+    const entry = lifecycle(component_id);
+    if (slot < entry.value_ptr.once) return;
+    entry.value_ptr.once = slot + 1;
+    pending_once.append(zx.allocator, .{ .component_id = entry.key_ptr.*, .call = .init(function, args) }) catch @panic("OOM");
+}
+
+// Replaces the slot's call each render, so its arguments stay current.
+pub fn cleanup(component_id: []const u8, slot: u32, comptime function: anytype, args: std.meta.ArgsTuple(@TypeOf(function))) void {
+    const cleanups = &lifecycle(component_id).value_ptr.cleanups;
+    const call: Call = .init(function, args);
+    if (slot < cleanups.items.len) {
+        const old = cleanups.items[slot];
+        old.destroy(old.args);
+        cleanups.items[slot] = call;
+    } else cleanups.append(zx.allocator, call) catch @panic("OOM");
+}
+
+/// Runs the `once` calls of finished renders. A call may render and queue more.
+pub fn runOnce() void {
+    while (pending_once.items.len > 0) pending_once.orderedRemove(0).call.finish();
+}
+
+fn endLifecycle(component_id: []const u8) void {
     const gpa = zx.allocator;
-    var kv = unmount_hooks.fetchRemove(component_id) orelse return;
+    var kv = lifecycles.fetchRemove(component_id) orelse return;
     defer {
-        kv.value.deinit(gpa);
+        kv.value.cleanups.deinit(gpa);
         gpa.free(kv.key);
     }
-    for (kv.value.items) |hook| hook();
+    var i: usize = 0;
+    while (i < pending_once.items.len) {
+        if (pending_once.items[i].component_id.ptr == kv.key.ptr) {
+            const call = pending_once.orderedRemove(i).call;
+            call.destroy(call.args);
+        } else i += 1;
+    }
+    while (kv.value.cleanups.pop()) |call| call.finish();
 }
 
-/// Retire the states of an unmounted component instance and run its unmount hooks.
+/// Retire the states of an unmounted component instance and run its cleanups.
 pub fn dropComponentState(component_id: []const u8) void {
     if (!is_client) return;
-    runUnmountHooks(component_id);
+    endLifecycle(component_id);
     const gpa = zx.allocator;
     var kv = component_states.fetchRemove(component_id) orelse return;
     defer kv.value.deinit(gpa);

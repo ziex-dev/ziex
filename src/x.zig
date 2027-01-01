@@ -622,7 +622,7 @@ fn ContextType(comptime static: ?InitOptions) type {
 
         pub fn cmp(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, props: anytype) Checked(func, @TypeOf(props)) {
             comptime checkOptions(copts);
-            if (@TypeOf(func) == type) return self.cmp(StructComponent(func).call, copts, props);
+            if (@TypeOf(func) == type) return self.cmp(comptime structRender(func), copts, props);
             if (comptime isComptimeComponent(func)) return cmpComptime(self, func, copts, props);
             if (@inComptime()) @compileError(std.fmt.comptimePrint(
                 "comptime components can only render elements and other comptime components, found runtime component `{s}`{s}",
@@ -634,7 +634,7 @@ fn ContextType(comptime static: ?InitOptions) type {
         /// `cmp` for a component with `@async` or `@fallback`.
         pub fn cmpAsync(self: *Self, comptime func: anytype, comptime copts: ComptimeOptions, options: AsyncOptions, props: anytype) Checked(func, @TypeOf(props)) {
             comptime checkOptions(copts);
-            if (@TypeOf(func) == type) return self.cmpAsync(StructComponent(func).call, copts, options, props);
+            if (@TypeOf(func) == type) return self.cmpAsync(comptime structRender(func), copts, options, props);
             if (comptime isComptimeComponent(func)) @compileError(std.fmt.comptimePrint(
                 "`{s}` is a comptime component, so there's nothing to wait for: remove `@async` and `@fallback`{s}",
                 .{ @typeName(@TypeOf(func)), callSite(copts) },
@@ -787,21 +787,20 @@ fn comptimeSlots(comptime len: usize) []Component {
 // A component taking only props runs at compile time:
 // `fn ()`, `fn (Props)` or `fn (comptime Props)`.
 /// A struct type with `render` (e.g. an MDZX file) is a component: attributes
-/// fill its fields. `render(self)` makes it a comptime component.
-fn StructComponent(comptime T: type) type {
-    if (!@hasDecl(T, "render")) @compileError("`" ++ @typeName(T) ++ "` is used as a component but has no `render` method");
-    const comptime_render = @typeInfo(@TypeOf(T.render)).@"fn".param_types.len == 1;
+/// fill its fields. `render(self)` makes it a comptime component; otherwise it
+/// takes `allocator, io, hooks` after `self`, like a function component.
+fn structRender(comptime T: type) if (isComptimeRender(T)) fn (T) Component else @TypeOf(T.render) {
+    if (!isComptimeRender(T)) return T.render;
     return struct {
-        pub const call = if (comptime_render) built else perInstance;
-
         fn built(props: T) Component {
             return props.render();
         }
+    }.built;
+}
 
-        fn perInstance(allocator: std.mem.Allocator, props: T) Component {
-            return props.render(allocator);
-        }
-    };
+fn isComptimeRender(comptime T: type) bool {
+    if (!@hasDecl(T, "render")) @compileError("`" ++ @typeName(T) ++ "` is used as a component but has no `render` method");
+    return @typeInfo(@TypeOf(T.render)).@"fn".param_types.len == 1;
 }
 
 fn isComptimeComponent(comptime func: anytype) bool {

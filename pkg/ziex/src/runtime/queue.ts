@@ -1,5 +1,6 @@
 import { textEncoder } from "./mem";
 import { hasJspi } from "./jspi";
+import type { Instance } from "./instance";
 import { borrow, giveBack, type ReusableInstance, type ServeOptions } from "./reuse";
 
 /** One message of a {@link QueueBatch}. */
@@ -21,7 +22,8 @@ export interface QueueBatch {
 // Each suspended job holds a 1 MiB wasm stack, of the isolate's 128 MB.
 const MAX_RUNNING_JOBS = 10;
 
-type Runner = (message: QueueMessage) => Promise<number>;
+/** Resolves to -1 once the job is done, else to the seconds to wait before trying again. */
+export type JobRunner = (message: Pick<QueueMessage, "id" | "body" | "attempts">) => Promise<number>;
 
 /** Runs a batch's jobs, acknowledging each once it is done. */
 export async function runBatch(batch: QueueBatch, opts: Omit<ServeOptions, "request">): Promise<void> {
@@ -51,7 +53,7 @@ export async function runBatch(batch: QueueBatch, opts: Omit<ServeOptions, "requ
     if (current) giveBack(opts.module, await current);
 }
 
-function jobRunner(inst: ReusableInstance): Runner {
+export function jobRunner(inst: Instance): JobRunner {
     const exports = inst.instance.exports;
     if (!exports.__zx_job) throw new Error("this wasm was built with an older Ziex: rebuild it with the version of the JS package");
     const alloc = exports.__zx_alloc as (size: number) => number;

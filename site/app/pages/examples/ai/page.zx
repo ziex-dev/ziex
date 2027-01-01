@@ -23,7 +23,7 @@ pub fn AiChat(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { server_
     server_ai = props.server_ai;
 
     if (zx.platform.role == .client) {
-        hooks.onUnmount(unmount);
+        hooks.cleanup(unmount, .{});
         if (!key_loaded) {
             key_loaded = true;
             loadClientKey();

@@ -11,12 +11,16 @@ const gpa = zx.allocator;
 
 pub const File = tpl.File;
 
+// A static file by its URL path.
+pub const Asset = struct { path: []const u8, data: []const u8 };
+
 /// The build's log, and both sides' wasm when it worked.
 pub const Built = struct {
     ok: bool,
     log: []const u8,
     ssr: []const u8 = "",
     client: []const u8 = "",
+    assets: []const Asset = &.{},
 };
 
 /// Runs the `zig build` of `files`, which compiles both sides of the app.
@@ -38,10 +42,10 @@ pub fn build(a: std.mem.Allocator, files: []const File) !Built {
             return .{ .ok = false, .log = log.written() };
         },
     };
-    return .{ .ok = true, .log = log.written(), .ssr = out.ssr, .client = out.client };
+    return .{ .ok = true, .log = log.written(), .ssr = out.ssr, .client = out.client, .assets = out.assets };
 }
 
-pub const Output = struct { ssr: []const u8, client: []const u8 };
+pub const Output = struct { ssr: []const u8, client: []const u8, assets: []const Asset };
 
 fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File) !Output {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -53,7 +57,9 @@ fn run(a: std.mem.Allocator, w: *std.Io.Writer, files: []const File) !Output {
     for (files) |f| try project.writePath(f.name, f.content);
     for (tpl.defaults) |f| if (project.readPath(f.name) == null) try project.writePath(f.name, f.content);
     const out = try host.build(arena, project, w);
-    return .{ .ssr = try a.dupe(u8, out.ssr), .client = try a.dupe(u8, out.client) };
+    const kept = try a.alloc(Asset, out.assets.len);
+    for (out.assets, kept) |asset, *k| k.* = .{ .path = try a.dupe(u8, asset.path), .data = try a.dupe(u8, asset.data) };
+    return .{ .ssr = try a.dupe(u8, out.ssr), .client = try a.dupe(u8, out.client), .assets = kept };
 }
 
 /// zig's errors as `zx diagnose --format zig` puts them: at the `.zx` locations. zig's

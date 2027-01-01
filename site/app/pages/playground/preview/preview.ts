@@ -1,25 +1,59 @@
+import type { FromApp, ToApp } from "../../../../../pkg/ziex/src/runtime/sandbox/protocol";
+import { bytesIn, type Link } from "./link";
+import { eventSourceIn, webSocketIn } from "./sockets";
+import { workerIn } from "./worker";
+
 /**
  * The preview is a `srcdoc` iframe, so the app's own requests (`fetch`, as server actions
- * and events use; links; form posts) would go to the real site. `install` sends them to
- * the playground page instead, which answers with the app's server (see page.zx).
+ * and events use; WebSockets; links; form posts) would go to the real site. `install` sends
+ * them to the app's server instead: navigations through the playground page (see page.zx),
+ * the rest straight to the sandbox in the engine worker (`pkg/ziex/src/runtime/sandbox.ts`).
  */
 
-/** A request; `headers` are `Name: value` lines. */
+/** A navigation; `headers` are `Name: value` lines. */
 export type Target = { path: string; method: string; headers: string; body: Uint8Array | null };
 
-export type Served = { status: number; headers: string; body: Uint8Array };
-
 /**
- * Set by the page (`PlaygroundHooks`): `serve` answers a request through `reply`,
- * `navigate` opens one in the preview, `log` puts a line of the app's client logs in the Terminal.
+ * Set by the page (`PlaygroundHooks`): `navigate` opens a request in the preview, `log` puts a
+ * line of the app's client logs in the Terminal, `serverLog` the server's, and `access` a
+ * request it answered.
  */
 type Hooks = {
-    serve(target: Target, reply: (served: Served) => void): void;
     navigate(target: Target): void;
     log(level: string, text: string): void;
+    serverLog(text: string, failed: boolean): void;
+    access(request: { method: string; path: string; status: number; ms: number }): void;
 };
 
 const hooks = (): Hooks => (globalThis as unknown as { PlaygroundHooks: Hooks }).PlaygroundHooks;
+
+// This tab's own, which the engine worker is told (see `serve` in worker.zig).
+const channelName = `ziex-playground-${crypto.randomUUID()}`;
+const channel = new BroadcastChannel(channelName);
+const listeners = new Map<number, (message: FromApp) => void>();
+let lastId = 0;
+
+channel.onmessage = ({ data }: MessageEvent<FromApp>) => {
+    if (data.type === "log") hooks().serverLog(data.text, data.failed);
+    else if (data.type === "access") hooks().access(data);
+    else listeners.get(data.id)?.(data);
+};
+
+const link: Link = {
+    send: (message: ToApp) => channel.postMessage(message),
+    listen(listener) {
+        listeners.set(++lastId, listener);
+        return lastId;
+    },
+    drop: (id) => void listeners.delete(id),
+};
+
+// The app's built files by path, as blob URLs: nothing serves them.
+let assets: Record<string, string> = {};
+
+function setAssets(json: string): void {
+    assets = JSON.parse(json);
+}
 
 // The path of the page in the preview, for requests to `""` (the current page).
 let currentPath = "/";
@@ -30,6 +64,10 @@ function setPath(path: string): void {
 
 /** Called by `bridge.js` in the preview, before the app's scripts run. */
 function install(win: Window & typeof globalThis): void {
+    // The document before is gone, with its requests and sockets.
+    listeners.clear();
+    link.send({ type: "reset" });
+
     const realFetch = win.fetch.bind(win);
 
     // The app's console (ziex's client logs land there) also goes to the Terminal,
@@ -52,17 +90,23 @@ function install(win: Window & typeof globalThis): void {
         return url.origin === location.origin && !url.pathname.startsWith("/assets/") ? url : null;
     };
 
+    const isOwnSocket = (url: URL) => url.host === location.host || url.host === "";
     win.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const isRequest = input instanceof win.Request;
-        const url = local(isRequest ? (input as Request).url : String(input));
+        const raw = isRequest ? (input as Request).url : String(input);
+        const asset = assets[pathOf(raw)];
+        if (asset) return realFetch(asset);
+        const url = local(raw);
         if (!url) return realFetch(input, init);
-        const req = isRequest ? (input as Request) : new win.Request(url, init);
-        const target = await targetOf(url, req);
-        const served = await new Promise<Served>((reply) => hooks().serve(target, reply));
-        const status = served.status >= 200 && served.status <= 599 ? served.status : 200;
-        const empty = status === 204 || status === 205 || status === 304;
-        return new win.Response(empty ? null : served.body, { status, headers: parseHeaders(served.headers) });
+        const req = isRequest ? new win.Request(input as Request, init) : new win.Request(url, init);
+        return request(win, await targetOf(url, req), req.signal);
     };
+    win.WebSocket = webSocketIn(win, link, (raw) => {
+        const url = new URL(raw, new URL(currentPath, location.origin));
+        return isOwnSocket(url) ? url : null;
+    });
+    win.EventSource = eventSourceIn(win, (raw) => local(raw) !== null);
+    win.Worker = workerIn(win, () => assets);
 
     // On window, so the app's own handlers (delegated on the body) run first.
     win.addEventListener("click", (e) => {
@@ -99,6 +143,56 @@ function navigate(target: Target): void {
     hooks().navigate(target);
 }
 
+const nullBodyStatuses = [204, 205, 304];
+
+// Resolves once the head arrives; the body streams in as the server writes it.
+function request(win: Window & typeof globalThis, target: Target, signal: AbortSignal): Promise<Response> {
+    return new Promise((resolve, reject) => {
+        if (signal.aborted) return reject(signal.reason);
+        let body: ReadableStreamDefaultController<Uint8Array>;
+        const stop = () => {
+            link.drop(id);
+            link.send({ type: "abort", id });
+        };
+        const stream = new win.ReadableStream<Uint8Array>({
+            start: (controller) => { body = controller; },
+            cancel: stop,
+        });
+        const onAbort = () => {
+            stop();
+            body.error(signal.reason);
+            reject(signal.reason);
+        };
+        const id = link.listen((message) => {
+            switch (message.type) {
+                case "head": {
+                    const status = message.status >= 200 && message.status <= 599 ? message.status : 200;
+                    const init = { status, headers: parseHeaders(message.headers) };
+                    resolve(new win.Response(nullBodyStatuses.includes(status) ? null : stream, init));
+                    break;
+                }
+                case "chunk": if (message.data.length > 0) body.enqueue(bytesIn(win, message.data)); break;
+                case "end":
+                    link.drop(id);
+                    signal.removeEventListener("abort", onAbort);
+                    body.close();
+                    break;
+            }
+        });
+        signal.addEventListener("abort", onAbort);
+        link.send({ type: "fetch", id, ...target });
+    });
+}
+
+function pathOf(raw: string): string {
+    try {
+        const url = new URL(raw, new URL(currentPath, location.origin));
+        return url.origin === location.origin ? url.pathname : "";
+    } catch {
+        return "";
+    }
+}
+
 async function targetOf(url: URL, req: Request): Promise<Target> {
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
     return {
@@ -126,4 +220,4 @@ function parseHeaders(text: string): [string, string][] {
     });
 }
 
-(globalThis as { PlaygroundPreview?: unknown }).PlaygroundPreview = { setPath, install };
+(globalThis as { PlaygroundPreview?: unknown }).PlaygroundPreview = { channel: channelName, setPath, setAssets, install };

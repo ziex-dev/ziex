@@ -303,11 +303,13 @@ pub fn Socket(
     socket: zx.Route.Socket,
     message: zx.Route.Socket.Message,
 ) !void {
+    _ = socket.publish("room", message.bytes());
     try socket.send(message);
 }
 
 pub fn SocketOpen(socket: zx.Route.Socket) !void {
-    try socket.send(.{ .text = "Opened!" });
+    socket.subscribe("room");
+    try socket.send(.{ .text = "Welcome!" });
 }
 
 // --- Client-side Rendering ---

@@ -301,7 +301,7 @@ Take only the parameters you need, in this order. They are matched by type, so n
 |---|---|---|
 | `allocator` | `zx.Allocator` | Allocator for this render; the request arena on the server. Pass it to the root element with `@{allocator}`. |
 | `io` | `std.Io` | The request's `Io` on the server, the browser's in `@client` components. |
-| `hooks` | `*zx.Hooks` | State, handlers and lifecycle: `state`, `states`, `bind`, `action`, `onUnmount`, `flush`. |
+| `hooks` | `*zx.Hooks` | State, handlers and lifecycle: `state`, `states`, `bind`, `action`, `once`, `cleanup`, `flush`. |
 | `props` | your struct | The attributes passed to the component. |
 | `children` | `zx.Component` | Content between the tags, or `.none`. |
 
@@ -488,7 +488,8 @@ Layouts and `options` work as in `page.zx`.
 | `state.get()` | Reads the value. In markup, `{count}` is enough. |
 | `state.set(value)` | Sets it and re-renders. |
 | `state.update(fn (T) T)` | Sets it from the current value. |
-| `hooks.onUnmount(fn () void)` | Runs once when the component leaves the page. Stop timers and listeners here. |
+| `hooks.once(f, .{args})` | Calls `f` once, in the browser, after the first render is on the page. Connect or start things here. |
+| `hooks.cleanup(f, .{args})` | Calls `f` with the latest render's `args` when the component leaves the page. Several run last to first. |
 
 State belongs to one component instance. On the server it always holds the initial value.
 

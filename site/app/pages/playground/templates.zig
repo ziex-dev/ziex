@@ -17,6 +17,14 @@ pub const Template = struct {
     files: []const File,
 };
 
+// The id of a shared link's project: this, a name and the `hash` of the link's files.
+pub const shared_prefix = "shared-";
+
+// `.env`, `.env.local`, ...: at the top of a project, as the server reads them.
+pub fn isEnv(name: []const u8) bool {
+    return std.mem.eql(u8, name, ".env") or std.mem.startsWith(u8, name, ".env.") and std.mem.findScalar(u8, name, '/') == null;
+}
+
 /// Identifies a project's contents, so a build is reused only for the same files.
 pub fn hash(items: []const File) u64 {
     var h = std.hash.Wyhash.init(0);
@@ -70,6 +78,26 @@ pub fn all(a: std.mem.Allocator) ![]const Template {
     }));
     try list.append(a, try example(a, "kv", "KV", &.{
         .{ .name = "page.zx", .content = @embedFile("../../playground/template/kv/pages/page.zx") },
+    }));
+    try list.append(a, try example(a, "database", "Database", &.{
+        .{ .name = "page.zx", .content = @embedFile("../../playground/template/database/page.zx") },
+    }));
+    try list.append(a, .{ .id = "websocket", .label = "WebSocket", .files = &.{
+        .{ .name = "app/pages/page.zx", .content = @embedFile("../../playground/template/websocket/page.zx") },
+        .{ .name = "app/pages/ChatRoom.zx", .content = @embedFile("../../playground/template/websocket/ChatRoom.zx") },
+        .{ .name = "app/routes/ws/route.zig", .content = @embedFile("../../playground/template/websocket/route.zig") },
+    } });
+    try list.append(a, .{ .id = "streaming", .label = "Streaming", .files = &.{
+        .{ .name = "app/pages/page.zx", .content = @embedFile("../../playground/template/streaming/page.zx") },
+        .{ .name = "app/routes/ticks/route.zig", .content = @embedFile("../../playground/template/streaming/route.zig") },
+    } });
+    try list.append(a, try example(a, "queue", "Queue", &.{
+        .{ .name = "page.zx", .content = @embedFile("../../playground/template/queue/page.zx") },
+        .{ .name = "queue.zig", .content = @embedFile("../../playground/template/queue/queue.zig") },
+    }));
+    try list.append(a, try example(a, "worker", "Web Worker", &.{
+        .{ .name = "page.zx", .content = @embedFile("../../playground/template/worker/page.zx") },
+        .{ .name = "worker.zig", .content = @embedFile("../../playground/template/worker/worker.zig") },
     }));
     try list.append(a, .{ .id = "build", .label = "Build", .files = &.{
         .{ .name = "app/pages/layout.zx", .content = @embedFile("../../playground/template/build/pages/layout.zx") },

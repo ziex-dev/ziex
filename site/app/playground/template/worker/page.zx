@@ -1,0 +1,33 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Web Worker</h1>
+            <Primes @client />
+        </main>
+    );
+}
+
+pub fn Primes(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const result = hooks.state([]const u8, "");
+    return (
+        <section @{allocator}>
+            <form action={hooks.bind(count, .{result})}>
+                <input name="limit" type="number" value="2000000" required />
+                <button type="submit">Count primes</button>
+            </form>
+            <p>{result}</p>
+        </section>
+    );
+}
+
+const worker = zx.client.Worker.of(@import("worker.zig"));
+
+// The page stays responsive: the loop runs on the worker's thread.
+fn count(action: *zx.client.Action, result: *zx.State([]const u8)) void {
+    const data = action.form(struct { limit: u32 });
+    result.set("Counting…");
+    const primes = worker.countPrimes(zx.allocator, data.limit) catch |err| return result.set(@errorName(err));
+    result.set(zx.allocator.print("{d} primes below {d}", .{ primes, data.limit }) catch return);
+}
+
+const zx = @import("zx");

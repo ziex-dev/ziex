@@ -5,7 +5,8 @@
 //   playground/projects/<id>/.files.zon     tab order
 //   playground/projects/<id>/.session.zon   requests, output, preview
 //   playground/projects/<id>/zig-out/       the last build (written by ../worker.zig)
-// A project's id is its template's, or `shared` for an opened link. ZON, so fields can be
+// A project's id is its template's, `shared-<name>-<hash>` for an opened link, or its name.
+// ZON, so fields can be
 // added or dropped without breaking old saves.
 const std = @import("std");
 const zx = @import("zx");
@@ -266,6 +267,39 @@ fn listProjects(a: std.mem.Allocator, io: std.Io) ![]const []const u8 {
     return ids.items;
 }
 
+const kept_links = 10;
+
+// Deletes the links opened longest ago, but none the user edited. Returns the projects left.
+pub fn pruneShared(a: std.mem.Allocator, io: std.Io, current: []const u8) error{LoadFailed}![]const []const u8 {
+    return dropLinks(a, io, current) catch |err| {
+        std.log.err("prune: {t}", .{err});
+        return error.LoadFailed;
+    };
+}
+
+fn dropLinks(a: std.mem.Allocator, io: std.Io, current: []const u8) ![]const []const u8 {
+    const Link = struct {
+        id: []const u8,
+        opened: std.Io.Timestamp,
+
+        fn newer(_: void, x: @This(), y: @This()) bool {
+            return x.opened.nanoseconds > y.opened.nanoseconds;
+        }
+    };
+    var links: std.ArrayList(Link) = .empty;
+    for (try listProjects(a, io)) |id| {
+        if (!std.mem.startsWith(u8, id, tpl.shared_prefix) or std.mem.eql(u8, id, current)) continue;
+        const project = (try readProject(a, io, id)) orelse continue;
+        if (!std.mem.endsWith(u8, id, try a.print("-{x:0>16}", .{tpl.hash(project.files)}))) continue;
+        const session = std.Io.Dir.cwd().statFile(io, try projectPath(a, id, ".session.zon"), .{}) catch continue;
+        try links.append(a, .{ .id = id, .opened = session.mtime });
+    }
+    std.mem.sort(Link, links.items, {}, Link.newer);
+    for (links.items[@min(links.items.len, kept_links - 1)..]) |link|
+        try removeTree(a, io, try std.mem.concat(a, u8, &.{ projects_dir, "/", link.id }));
+    return listProjects(a, io);
+}
+
 // Drops the project's files that are no longer tabs (closed or renamed), then the
 // directories left empty. Metadata and `zig-out` stay.
 fn prune(a: std.mem.Allocator, io: std.Io, root: []const u8, keep: []const []const u8) !void {
@@ -351,11 +385,11 @@ fn validId(id: []const u8) bool {
     return std.mem.findAny(u8, id, "/\\") == null;
 }
 
-// Project files only: no metadata (`.x`), build output or escaping the project.
+// Project files only: no metadata (`.x`, but `.env*` is the user's), build output or escaping the project.
 fn validName(name: []const u8) bool {
     if (name.len == 0 or name[0] == '/' or std.mem.find(u8, name, "..") != null) return false;
     if (std.mem.eql(u8, name, "zig-out") or std.mem.startsWith(u8, name, "zig-out/")) return false;
     var it = std.mem.splitScalar(u8, name, '/');
-    while (it.next()) |seg| if (seg.len > 0 and seg[0] == '.') return false;
+    while (it.next()) |seg| if (seg.len > 0 and seg[0] == '.' and !tpl.isEnv(name)) return false;
     return true;
 }

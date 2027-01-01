@@ -348,6 +348,8 @@ fn wrapComponentAsPage(a: Allocator, code: []const u8) ![]const u8 {
 
 // --- Preview: a component with props ---
 
+const chat_room = @embedFile("../../playground/template/websocket/ChatRoom.zx");
+
 const preview_page =
     \\pub fn Page(page: zx.Page) zx.Component {
     \\    return (
@@ -732,6 +734,8 @@ fn collectExampleLinks(a: Allocator, files: Files) ![]Link {
     std.mem.sort([]const u8, paths, {}, lessStr);
     var links: std.ArrayList(Link) = .empty;
     outer: for (paths) |path| {
+        // A link can't open a socket.
+        if (isSocketRoute(path, files.get(path).?)) continue;
         const pattern = (try urlFromAppPath(a, path)) orelse continue;
         if (std.mem.eql(u8, pattern, "/")) continue;
         const href = try concreteExampleHref(a, pattern);
@@ -741,25 +745,18 @@ fn collectExampleLinks(a: Allocator, files: Files) ![]Link {
     return links.items;
 }
 
-const Unsupported = struct { websocket: bool, non_get: []const []const u8 };
+fn isSocketRoute(path: []const u8, code: []const u8) bool {
+    return std.mem.endsWith(u8, path, "route.zig") and hasWord(code, ".socket.upgrade");
+}
 
-fn detectUnsupported(a: Allocator, files: Files) !Unsupported {
-    var all: std.ArrayList(u8) = .empty;
-    for (files.values(), 0..) |v, i| {
-        if (i > 0) try all.append(a, '\n');
-        try all.appendSlice(a, v);
+fn collectSocketUrls(a: Allocator, files: Files) ![]const []const u8 {
+    var urls: std.ArrayList([]const u8) = .empty;
+    for (files.keys(), files.values()) |path, code| {
+        if (!isSocketRoute(path, code)) continue;
+        const pattern = (try urlFromAppPath(a, path)) orelse continue;
+        try urls.append(a, try concreteExampleHref(a, pattern));
     }
-    const code = all.items;
-    var non_get: std.ArrayList([]const u8) = .empty;
-    for ([_][]const u8{ "POST", "PUT", "DELETE", "PATCH" }) |m| {
-        if (hasPubFn(code, m)) try non_get.append(a, m);
-    }
-    return .{
-        .websocket = hasPubFn(code, "Socket") or hasPubFn(code, "SocketOpen") or
-            hasWord(code, "zx.Route.Socket") or
-            hasWord(code, ".socket.upgrade") or hasWord(code, "zx.websocket"),
-        .non_get = non_get.items,
-    };
+    return urls.items;
 }
 
 fn escapeZigString(a: Allocator, s: []const u8) ![]const u8 {
@@ -769,7 +766,7 @@ fn escapeZigString(a: Allocator, s: []const u8) ![]const u8 {
 
 fn buildSampleHomePage(a: Allocator, files: Files) ![]const u8 {
     const links = try collectExampleLinks(a, files);
-    const unsupported = try detectUnsupported(a, files);
+    const sockets = try collectSocketUrls(a, files);
 
     var w: std.Io.Writer.Allocating = .init(a);
     const out = &w.writer;
@@ -778,9 +775,9 @@ fn buildSampleHomePage(a: Allocator, files: Files) ![]const u8 {
         \\    return (
         \\        <main @allocator={ctx.arena}>
         \\            <h1>Playground</h1>
-        \\            <p>Minimal app shell for this snippet.</p>
         \\
     );
+    if (sockets.len == 0) try out.writeAll("            <p>Minimal app shell for this snippet.</p>\n");
     if (links.len > 0) {
         try out.writeAll("\n            <div>\n                <h2>Try these paths</h2>\n                <ul>\n");
         for (links, 0..) |l, i| {
@@ -789,42 +786,36 @@ fn buildSampleHomePage(a: Allocator, files: Files) ![]const u8 {
             try out.print("                <li><a href=\"{s}\">{s}</a> → <code>{s}</code></li>", .{ href, try escapeZigString(a, l.label), href });
         }
         try out.writeAll("\n                </ul>\n            </div>\n");
-    } else {
+    } else if (sockets.len == 0) {
         try out.writeAll("\n            <p>Edit files under <code>app/</code> and run to preview.</p>\n");
     }
 
-    var notices: std.ArrayList([]const u8) = .empty;
-    if (unsupported.websocket) try notices.append(a, "WebSockets are not supported in the playground.");
-    if (unsupported.non_get.len > 0) {
-        const methods = try std.mem.join(a, "/", unsupported.non_get);
-        try notices.append(a, try a.print("{s} route handlers are not supported in the playground (GET only).", .{methods}));
+    for (sockets) |raw| {
+        const href = try escapeZigString(a, raw);
+        for ([_][]const u8{ "Ada", "Linus" }) |name|
+            try out.print("            <ChatRoom name=\"{s}\" url=\"{s}\" @client />\n", .{ name, href });
     }
-    if (notices.items.len > 0) {
-        try out.writeAll("\n            <div>\n                <h2>Not supported here</h2>\n                <ul>\n");
-        for (notices.items, 0..) |n, i| {
-            if (i > 0) try out.writeAll("\n");
-            try out.print("                    <li>{s}</li>", .{try escapeZigString(a, n)});
-        }
-        try out.writeAll("\n                </ul>\n            </div>");
-    }
-    try out.writeAll("\n        </main>\n    );\n}\n\nconst zx = @import(\"zx\");\n");
+    if (sockets.len == 0) try out.writeAll("\n");
+    try out.writeAll("        </main>\n    );\n}\n\nconst zx = @import(\"zx\");\n");
+    if (sockets.len > 0) try out.writeAll("pub const ChatRoom = @import(\"ChatRoom.zx\");\n");
     return w.written();
 }
 
 fn ensureMinimalAppShell(a: Allocator, files: *Files) !void {
     if (!files.contains("app/pages/layout.zx")) try files.put(a, "app/pages/layout.zx", minimal_layout);
 
-    const unsupported = try detectUnsupported(a, files.*);
     const links = try collectExampleLinks(a, files.*);
-    const has_unsupported = unsupported.websocket or unsupported.non_get.len > 0;
-    const needs_home = !files.contains("app/pages/page.zx") or links.len > 0 or has_unsupported;
+    const sockets = try collectSocketUrls(a, files.*);
+    const needs_home = !files.contains("app/pages/page.zx") or links.len > 0 or sockets.len > 0;
 
     // A snippet that owns `/` moves to /demo so the generated home can link to it.
     if (needs_home) if (files.get("app/pages/page.zx")) |home| {
         if (!files.contains("app/pages/demo/page.zx")) try files.put(a, "app/pages/demo/page.zx", home);
         _ = files.orderedRemove("app/pages/page.zx");
     };
-    if (!files.contains("app/pages/page.zx")) try files.put(a, "app/pages/page.zx", try buildSampleHomePage(a, files.*));
+    if (files.contains("app/pages/page.zx")) return;
+    try files.put(a, "app/pages/page.zx", try buildSampleHomePage(a, files.*));
+    if (sockets.len > 0) try files.put(a, "app/pages/ChatRoom.zx", chat_room);
 }
 
 fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
@@ -941,6 +932,19 @@ test "markdown pages keep their path and companions" {
         .{ .code = "# About", .filename = "app/pages/about/page.mdzx" },
         .{ .code = "pub fn Card() zx.Component {}", .filename = "app/pages/about/card.zx", .companion = true },
     }, &.{ "app/pages/about/page.mdzx", "app/pages/about/card.zx", "app/pages/layout.zx", "app/pages/page.zx" });
+}
+
+test "a WebSocket route opens with a page that connects to it" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const files = try filesFromEntries(arena.allocator(), &.{.{
+        .code = "pub fn GET(route: zx.Route) !void { try route.socket.upgrade({}); }",
+        .filename = "routes/ws/route.zig",
+    }});
+    try std.testing.expect(files.contains("app/pages/ChatRoom.zx"));
+    const home = files.get("app/pages/page.zx").?;
+    try std.testing.expect(std.mem.find(u8, home, "url=\"/ws\" @client") != null);
+    try std.testing.expect(std.mem.find(u8, home, "<a href") == null);
 }
 
 test "snippets with nothing to show don't open" {

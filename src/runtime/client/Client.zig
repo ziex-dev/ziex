@@ -38,6 +38,7 @@ pub const ComponentMeta = struct {
     import: *const fn (allocator: std.mem.Allocator, cmp_name: []const u8, data_zon: ?[]const u8) anyerror!zx.Component,
 
     pub fn init(comptime func: anytype) *const fn (std.mem.Allocator, []const u8, ?[]const u8) anyerror!zx.Component {
+        if (@TypeOf(func) == type) return ComponentMeta.init(func.render);
         const sig = comptime zx.Component.Fn.Signature.of(func);
         return &struct {
             fn wrapper(allocator: std.mem.Allocator, cmp_name: []const u8, props_zon: ?[]const u8) anyerror!zx.Component {
@@ -342,6 +343,12 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
     if (rendering or batch_depth > 0) {
         inst.dirty = true;
         return;
+    }
+    // Last, so a `once` call may render or wait.
+    defer {
+        dispatch_depth += 1;
+        defer dispatch_depth -= 1;
+        reactivity.runOnce();
     }
     rendering = true;
     defer rendering = false;

@@ -17,6 +17,9 @@ id: []const u8 = "",
 // `state` / `action` calls so far this render.
 slots: u32 = 0,
 actions: u32 = 0,
+// `once` / `cleanup` calls so far this render.
+onces: u32 = 0,
+cleanups: u32 = 0,
 // The enclosing `@async={.stream}` section, for `flush`.
 section: ?*zx.server.render.Section = null,
 
@@ -49,11 +52,25 @@ pub fn states(self: *Hooks, comptime T: type) zx.States(T) {
     return out;
 }
 
-/// Runs `hook` when this component instance leaves the page (client only), e.g.
-/// after client navigation. Stop loops, timers and listeners it started here.
-pub fn onUnmount(self: *Hooks, comptime hook: fn () void) void {
+// Runs `function` with `args` once per component instance, in the browser,
+// after its first render is on the page. Matched by call order, like `state`.
+pub fn once(self: *Hooks, comptime function: anytype, args: std.meta.ArgsTuple(@TypeOf(function))) void {
     if (zx.platform.role != .client) return;
-    reactivity.onUnmount(self.id, &hook);
+    defer self.onces += 1;
+    reactivity.once(self.id, self.onces, function, args);
+}
+
+// Runs `function` with the latest render's `args` when this component instance
+// leaves the page. Several run last to first, like `defer`.
+pub fn cleanup(self: *Hooks, comptime function: anytype, args: std.meta.ArgsTuple(@TypeOf(function))) void {
+    if (zx.platform.role != .client) return;
+    defer self.cleanups += 1;
+    reactivity.cleanup(self.id, self.cleanups, function, args);
+}
+
+// Old name of `cleanup`, until kit has moved.
+pub fn onUnmount(self: *Hooks, comptime hook: fn () void) void {
+    self.cleanup(hook, .{});
 }
 
 /// `handler` with `args` passed after its event, like `std.Thread.spawn`.

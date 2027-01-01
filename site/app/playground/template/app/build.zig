@@ -11,6 +11,14 @@ pub fn build(b: *std.Build) !void {
         }),
     });
     _ = try ziex.init(b, exe, .{
-        .app = .{ .features = .{ .kv = .{ .server = .{} }, .cache = .{ .server = .{} } } },
+        .app = .{ .features = .{
+            .sqlite = .{ .server = .{} },
+            .kv = .{ .server = .{} },
+            .cache = .{ .server = .{} },
+            .bucket = .{ .server = .{ .provider = .wasm } },
+            .queue = .{ .server = .{} },
+            .email = .{ .server = .{ .provider = .wasm } },
+            .flag = .{ .server = .{ .provider = .kv } },
+        } },
     });
 }

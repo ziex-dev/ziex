@@ -86,6 +86,7 @@ pub fn build(b: *std.Build) !void {
         _ = sources.addCopyFile(b.path("app/playground/maker/cli.zig"), ziex_dir ++ "/src/cli.zig");
         _ = sources.addCopyFile(b.path("app/playground/maker/ziex_js.zig"), ziex_dir ++ "/pkg/ziex/build.zig");
         _ = sources.addCopyFile(b.path("app/playground/maker/ziex_js.zon"), ziex_dir ++ "/pkg/ziex/build.zig.zon");
+        _ = sources.addCopyDirectory(b.path("app/playground/maker/db_sqlite"), ziex_dir ++ "/pkg/db-sqlite", .{});
         _ = sources.add(ziex_dir ++ "/templates/Template.zig", "pub const sources = [_]struct { dir: []const u8, path: []const u8 }{};\n");
 
         const ziex_js_files = ziex_js_dep.namedWriteFiles("ziex_js");

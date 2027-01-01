@@ -430,6 +430,36 @@ test "struct component > runtime render gets fields from attributes" {
     try testing.expectEqualStrings("<p>Ziex!</p>", try render(a, c));
 }
 
+const Counter = struct {
+    label: []const u8,
+
+    pub fn render(self: *const @This(), allocator: std.mem.Allocator, _: std.Io, hooks: *zx.Hooks) Component {
+        const count = hooks.state(u32, 3);
+        var _zx = x.allocInit(allocator, .{});
+        return _zx.ele(.p, .{ .children = _zx.chs(.{ _zx.expr(self.label), _zx.expr(count.get()) }) });
+    }
+};
+
+test "struct component > render takes io and hooks" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var ctx = x.allocInit(a, .{});
+
+    const c = ctx.cmp(Counter, .{}, .{ .label = "n" });
+    try testing.expectEqualStrings("<p>n3</p>", try render(a, c));
+}
+
+test "struct component > works as a client component" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    const import = zx.client.ComponentMeta.init(Greeting);
+    const c = try import(a, "Greeting", null);
+    try testing.expectEqualStrings("<p></p>", try render(a, c));
+}
+
 test "struct component > render(self) builds at comptime" {
     var fa: std.testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });
     var ctx = x.allocInit(fa.allocator(), .{});
