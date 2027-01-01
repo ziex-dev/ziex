@@ -8,7 +8,7 @@ const zx_info = @import("zx_info");
 const html_hover = @import("features/hover.zig");
 const html_complete = @import("features/autocomplete.zig");
 const props = @import("features/props.zig");
-const styles = @import("features/styles.zig");
+const shadow = @import("features/shadow.zig");
 const text = @import("text.zig");
 const markup_tokens = @import("features/markup_tokens.zig");
 const mdzx = @import("mdzx.zig");
@@ -162,9 +162,9 @@ allocator: std.mem.Allocator,
 transport: *lsp.Transport,
 io: std.Io,
 offset_encoding: lsp.offsets.Encoding,
-documents: std.hash_map.String(Document),
-// The version ZLS has of the fields of each `style.zig`, by the URI of the latter.
-sheets: std.StringHashMapUnmanaged(i32) = .empty,
+documents: std.StringHashMapUnmanaged(Document),
+// The version ZLS has of each shadow, by the URI of its original.
+shadows: std.StringHashMapUnmanaged(i32) = .empty,
 checker: Checker,
 ptr: *anyopaque,
 vtable: *const VTable,
@@ -203,9 +203,9 @@ pub fn deinit(handler: *Handler) void {
         entry.value_ptr.deinit(handler.allocator);
     }
     handler.documents.deinit(handler.allocator);
-    var sheets = handler.sheets.keyIterator();
-    while (sheets.next()) |uri| handler.allocator.free(uri.*);
-    handler.sheets.deinit(handler.allocator);
+    var shadows = handler.shadows.keyIterator();
+    while (shadows.next()) |uri| handler.allocator.free(uri.*);
+    handler.shadows.deinit(handler.allocator);
     if (handler.ptr != noop_ptr) {
         handler.vtable.destroy(handler.ptr);
     }
@@ -230,7 +230,7 @@ fn request(
     const Result = lsp.ResultType(method);
     var result: Result = emptyResult(Result);
     handler.vtable.request(handler.ptr, arena, method, @ptrCast(&params), @ptrCast(&result)) catch return emptyResult(Result);
-    styles.toSheet(arena, &result) catch return emptyResult(Result);
+    shadow.toOriginal(arena, &result) catch return emptyResult(Result);
     return result;
 }
 
@@ -280,21 +280,22 @@ fn openImports(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, sou
     while (std.mem.cut(u8, rest, "@import(\"")) |import| {
         const name, rest = std.mem.cut(u8, import[1], "\")") orelse return;
         if (isZxUri(name)) handler.openImport(arena, dir, name);
-        if (styles.isSheet(name)) {
-            const sheet = importUri(handler, arena, dir, name) orelse continue;
-            handler.updateSheet(arena, sheet) catch |err| std.log.warn("could not read {s}: {t}", .{ sheet, err });
+        if (shadow.Kind.of(name) != null) {
+            const original = importUri(handler, arena, dir, name) orelse continue;
+            handler.updateShadow(arena, original) catch |err| std.log.warn("could not read {s}: {t}", .{ original, err });
         }
     }
 }
 
-// Gives ZLS the fields of the `style.zig` at `uri`.
-fn updateSheet(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) !void {
+// Gives ZLS the shadow of the original at `uri`.
+fn updateShadow(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) !void {
     const source = handler.vtable.openSource(handler.ptr, arena, uri) orelse
         try std.Io.Dir.cwd().readFileAlloc(handler.io, uriToPath(uri).?, arena, .limited(4 << 20));
-    const fields = try styles.fields(arena, source);
-    const fields_uri = try styles.fieldsPath(arena, uri);
+    const kind = shadow.Kind.of(uri).?;
+    const fields = try kind.shadow(arena, source);
+    const fields_uri = try kind.shadowPath(arena, uri);
 
-    if (handler.sheets.getPtr(uri)) |version| {
+    if (handler.shadows.getPtr(uri)) |version| {
         version.* += 1;
         return handler.notify(arena, "textDocument/didChange", .{
             .textDocument = .{ .uri = fields_uri, .version = version.* },
@@ -303,7 +304,7 @@ fn updateSheet(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) !vo
     }
     const key = try handler.allocator.dupe(u8, uri);
     errdefer handler.allocator.free(key);
-    try handler.sheets.put(handler.allocator, key, 0);
+    try handler.shadows.put(handler.allocator, key, 0);
     handler.notify(arena, "textDocument/didOpen", .{ .textDocument = .{
         .uri = fields_uri,
         .languageId = .{ .custom_value = "zig" },
@@ -313,9 +314,9 @@ fn updateSheet(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) !vo
 }
 
 // After ZLS has a change to the file at `uri`.
-fn sheetChanged(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) void {
-    if (!handler.sheets.contains(uri)) return;
-    handler.updateSheet(arena, uri) catch |err| std.log.warn("could not read {s}: {t}", .{ uri, err });
+fn shadowChanged(handler: *Handler, arena: std.mem.Allocator, uri: []const u8) void {
+    if (!handler.shadows.contains(uri)) return;
+    handler.updateShadow(arena, uri) catch |err| std.log.warn("could not read {s}: {t}", .{ uri, err });
 }
 
 fn importUri(handler: *Handler, arena: std.mem.Allocator, dir: []const u8, name: []const u8) ?[]const u8 {
@@ -657,7 +658,7 @@ pub fn @"textDocument/didOpen"(
     const document = params.textDocument;
     if (!isZxUri(document.uri)) {
         handler.notify(arena, "textDocument/didOpen", params);
-        return handler.sheetChanged(arena, document.uri);
+        return handler.shadowChanged(arena, document.uri);
     }
     handler.notify(arena, "textDocument/didOpen", .{ .textDocument = .{
         .uri = document.uri,
@@ -675,7 +676,7 @@ pub fn @"textDocument/didChange"(
     const uri = params.textDocument.uri;
     if (!isZxUri(uri)) {
         handler.notify(arena, "textDocument/didChange", params);
-        return handler.sheetChanged(arena, uri);
+        return handler.shadowChanged(arena, uri);
     }
 
     var source: []const u8 = if (handler.documents.get(uri)) |doc| doc.source else "";
@@ -726,7 +727,7 @@ pub fn @"textDocument/didClose"(
         doc.deinit(handler.allocator);
     }
     handler.notify(arena, "textDocument/didClose", params);
-    handler.sheetChanged(arena, params.textDocument.uri);
+    handler.shadowChanged(arena, params.textDocument.uri);
 }
 
 // -- Request handlers --
@@ -1023,7 +1024,7 @@ pub fn @"workspace/didChangeWatchedFiles"(
     params: lsp.types.flat.DidChangeWatchedFilesParams,
 ) !void {
     handler.notify(arena, "workspace/didChangeWatchedFiles", params);
-    for (params.changes) |change| handler.sheetChanged(arena, change.uri);
+    for (params.changes) |change| handler.shadowChanged(arena, change.uri);
 }
 
 pub fn @"workspace/didChangeWorkspaceFolders"(

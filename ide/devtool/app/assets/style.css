@@ -96,6 +96,19 @@
     --badge-fg: #e5e7eb;
     --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    /* The kit's components take these colors. */
+    --kit-background: var(--bg-base);
+    --kit-foreground: var(--text-base);
+    --kit-popover: var(--bg-elevated);
+    --kit-primary: var(--zx-primary);
+    --kit-primary-foreground: var(--bg-base);
+    --kit-muted-foreground: var(--text-muted);
+    --kit-accent: var(--bg-hover);
+    --kit-destructive: #d14343;
+    --kit-success: var(--zx-primary);
+    --kit-warning: #d97706;
+    --kit-border: var(--border-color);
+    --kit-font-mono: var(--font-mono);
     --tabbar-height: 28px;
     --toolbar-height: 32px;
 }
@@ -1380,7 +1393,7 @@ button.waterfall-row {
     font-size: 11px;
 }
 
-/* --- Storage panel (pkg/ui's studio.css has the rest) ---------------------------- */
+/* --- Storage panel (the kit's styles have the rest) ---------------------------- */
 
 .storage-page {
     display: flex;

@@ -1,5 +1,5 @@
 const db = @import("db.zig");
-const P = @import("ui").studio.Server(db);
+const P = @import("kit").studio.Server(db);
 
 pub const Studio = P.Studio;
 pub const onCall = P.onCall;

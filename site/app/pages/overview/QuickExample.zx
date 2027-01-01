@@ -1,0 +1,51 @@
+const QuickExample = @This();
+
+const zx = @import("zx");
+
+pub fn render(_: QuickExample, allocator: zx.Allocator) zx.Component {
+    const is_loading = true;
+    const chars = "Hello, Ziex Dev!";
+    var i: usize = 0;
+    return (
+        <div @{allocator} class="example-test-list">
+            <section class="example-test">
+                {if (is_loading) (<h1>Loading...</h1>) else (<h1>Loaded</h1>)}
+            </section>
+
+            <section class="example-test">
+                {for (chars) |char| (<span>{char}</span>)}
+            </section>
+
+            <section class="example-test">
+                {for (users) |user| (
+                    <Profile name={user.name} age={user.age} role={user.role} />
+                )}
+            </section>
+
+            <section class="example-test">
+                {while (i < 10) : (i += 1) (<p>{i}</p>)}
+            </section>
+        </div>
+    );
+}
+
+fn Profile(allocator: zx.Allocator, user: User) zx.Component {
+    return (
+        <div @{allocator}>
+            <h1>{user.name}</h1>
+            <p>{user.age}</p>
+            {switch (user.role) {
+                .admin => (<p>Admin</p>),
+                .member => (<p>Member</p>),
+            }}
+        </div>
+    );
+}
+
+const UserRole = enum { admin, member };
+const User = struct { name: []const u8, age: u32, role: UserRole };
+
+const users = [_]User{
+    .{ .name = "John", .age = 20, .role = .admin },
+    .{ .name = "Jane", .age = 21, .role = .member },
+};

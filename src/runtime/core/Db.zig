@@ -11,8 +11,11 @@ vtable: *const VTable,
 // Where this handle's operations go as `db` spans; set by `traced`/`OpenOptions.telemetry`
 // and carried to statements, sessions and transaction handles.
 trace: ?Telemetry.Trace = null,
+// Set by `open`.
+backend: ?Backend = null,
 // Set on the handle a transaction callback gets.
 in_transaction: bool = false,
+after_commit: ?*AfterCommit = null,
 
 pub const Sqlite = @import("Db/Sqlite.zig");
 pub const Wasm = @import("Db/Wasm.zig");
@@ -87,12 +90,15 @@ pub fn open(allocator: std.mem.Allocator, io: std.Io, uri: std.Uri, options: Ope
     const backend = Backend.fromScheme(uri.scheme) orelse return Error.UnsupportedScheme;
     switch (backend) {
         inline else => |b| {
-            if (comptime !b.enabled()) return Error.BackendNotEnabled else return switch (b) {
+            if (comptime !b.enabled()) return Error.BackendNotEnabled;
+            var db: Db = try switch (b) {
                 .sqlite => Sqlite.open(allocator, io, uri, .fromGeneric(options)),
                 .postgres => Postgres.open(allocator, io, uri, options),
                 .mysql => Mysql.open(allocator, io, uri, options),
                 .binding => Wasm.open(allocator, io, uri, options),
             };
+            db.backend = b;
+            return db;
         },
     }
 }
@@ -129,6 +135,10 @@ pub const TransactionMode = enum {
 
 pub const TransactionOptions = struct {
     mode: TransactionMode = .deferred,
+};
+
+pub const AfterCommit = struct {
+    wake: ?struct { event: *std.Io.Event, io: std.Io } = null,
 };
 
 pub const ColumnType = enum {
@@ -466,21 +476,24 @@ pub fn rows(self: Db, allocator: std.mem.Allocator, comptime T: type, sql: []con
 pub fn transaction(self: Db, options: TransactionOptions, ctx: anytype, comptime cb: fn (@TypeOf(ctx), Db) anyerror!void) !void {
     const Ctx = @TypeOf(ctx);
     const Trampoline = struct {
-        const State = struct { ctx: Ctx, trace: ?Telemetry.Trace };
+        const State = struct { ctx: Ctx, trace: ?Telemetry.Trace, backend: ?Backend, after_commit: AfterCommit = .{} };
         fn call(raw: *anyopaque, handle: *Db) anyerror!void {
-            const state: *const State = @ptrCast(@alignCast(raw));
+            const state: *State = @ptrCast(@alignCast(raw));
             var tx = handle.*;
             tx.trace = state.trace;
+            tx.backend = state.backend;
             tx.in_transaction = true;
+            tx.after_commit = &state.after_commit;
             return cb(state.ctx, tx);
         }
     };
     var span = Spans.start(self.trace, .transaction, "");
     // Statements inside the transaction are children of its span.
-    var state: Trampoline.State = .{ .ctx = ctx, .trace = if (self.trace != null) span.trace() else null };
+    var state: Trampoline.State = .{ .ctx = ctx, .trace = if (self.trace != null) span.trace() else null, .backend = self.backend };
     const result = self.vtable.transaction(self.userdata, options.mode, @ptrCast(&state), &Trampoline.call);
     Spans.finish(&span, .{ .err = if (result) |_| null else |e| e });
-    return result;
+    try result;
+    if (state.after_commit.wake) |wake| wake.event.set(wake.io);
 }
 
 /// Like `deinit`, but returns the error if closing fails.

@@ -181,6 +181,8 @@ pub const Init = struct {
     version: Version = .@"HTTP/1.1",
     arena: std.mem.Allocator,
     cookie_header: []const u8 = "",
+    // Set once the app reads a cookie, there or not.
+    cookies_read: ?*bool = null,
     transport: Transport = .{},
 };
 
@@ -196,7 +198,7 @@ pub fn init(options: Init) Request {
         .arena = options.arena,
         .transport = options.transport,
         .headers = .{ .transport = options.transport },
-        .cookies = .{ .header_value = options.cookie_header },
+        .cookies = .{ .header_value = options.cookie_header, .read = options.cookies_read },
         .query = .{ .transport = options.transport },
         .params = .{ .transport = options.transport },
     };
@@ -207,8 +209,10 @@ pub fn init(options: Init) Request {
 /// In browsers, cookies are accessed via `document.cookie`.
 pub const Cookies = struct {
     header_value: []const u8,
+    read: ?*bool = null,
 
     pub fn get(self: Cookies, name: []const u8) ?[]const u8 {
+        if (self.read) |read| read.* = true;
         var it = std.mem.splitScalar(u8, self.header_value, ';');
         while (it.next()) |kv| {
             const trimmed = std.mem.trimStart(u8, kv, " ");
@@ -227,6 +231,7 @@ pub const Cookies = struct {
 
     // The raw `Cookie` header.
     pub fn format(self: Cookies, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        if (self.read) |read| read.* = true;
         try w.writeAll(self.header_value);
     }
 };

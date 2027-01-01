@@ -2,7 +2,7 @@ const std = @import("std");
 const constant = @import("../shared/constant.zig");
 const transpile = @import("../transpile.zig");
 const Manifest = @import("../../build/Manifest.zig");
-const WorkerName = @import("../../runtime/core/Worker/name.zig");
+const WorkerName = @import("../../runtime/client/Worker/name.zig");
 
 const Files = transpile.Files;
 const Route = Manifest.RouteEntry;
@@ -59,6 +59,7 @@ pub fn generate(arena: Allocator, files: *Files, options: Options) !void {
     try writeRoutes(arena, w, options.routes);
     try writeModules(w, options, .all);
     try writeWorkers(arena, w, files, paths);
+    try writeQueues(w, paths);
     try files.put(arena, constant.app_filename, try render(arena, &out));
 
     try writeModules(w, options, .client);
@@ -206,6 +207,16 @@ fn writeWorkers(arena: Allocator, w: *Writer, files: *Files, paths: []const []co
         const asset = WorkerName.asset(try arena.alloc(u8, type_name.len), type_name);
         const source = try std.mem.concat(arena, u8, &.{ "pub const workers = struct {\n", decl, "};\n" });
         try files.put(arena, try WorkerName.appFile(arena, asset), source);
+    }
+    try w.writeAll("};\n\n");
+}
+
+// Every `queue.zig`, for `zx.Queue` to find a stored job's function in.
+fn writeQueues(w: *Writer, paths: []const []const u8) !void {
+    try w.writeAll("pub const queues = struct {\n");
+    for (paths) |file| {
+        if (!std.mem.eql(u8, path.basenamePosix(file), "queue.zig")) continue;
+        try w.print("    pub const @\"{f}\" = @import(\"{f}\");\n", .{ std.zig.fmtString(file), std.zig.fmtString(file) });
     }
     try w.writeAll("};\n\n");
 }

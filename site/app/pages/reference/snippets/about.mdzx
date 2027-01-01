@@ -2,10 +2,10 @@
 const zx = @import("zx");
 const Card = @import("card.zx").Card;
 
-ctx: zx.Page,
+page: zx.Page,
 
 pub fn init(page: zx.Page) @This() {
-    return .{ .ctx = page };
+    return .{ .page = page };
 }
 ---
 
@@ -13,6 +13,6 @@ pub fn init(page: zx.Page) @This() {
 
 You are on:
 
-<>{ctx.request.pathname}</>
+<>{page.request.pathname}</>
 
 <Card title="Hello" />

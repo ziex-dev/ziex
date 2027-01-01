@@ -22,10 +22,8 @@ pub fn VirtualGrid(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const sort = hooks.state(Sort, .id);
     const sort_ms = hooks.state(f64, -1);
     const tick = hooks.state(u32, 0);
-    if (zx.platform.isClient()) {
-        startLoop(tick);
-        hooks.onUnmount(stopLoop);
-    }
+    hooks.once(startLoop, .{tick});
+    hooks.cleanup(stopLoop, .{});
 
     const virtual_top = scroll_px * scroll_scale;
     const first: u32 = @intFromFloat(virtual_top / row_h);
@@ -229,5 +227,5 @@ fn now() f64 {
 const web = zx.client.web;
 const zx = @import("zx");
 const std = @import("std");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");
 const asset = @import("../../asset.zig");

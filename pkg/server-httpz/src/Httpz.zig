@@ -46,14 +46,12 @@ pub fn Backend(comptime H: type) type {
                     .io = io,
                     .config = config,
                     .app_ctx = if (H == void) null else @ptrCast(@as(*Ctx, if (@typeInfo(H) == .pointer) app_ctx else &self.app_ctx)),
-                    .page_cache = try Pipeline.pageCache(io, allocator, config),
                     .pinger = .{ .interval = config.server.websocket.ping_interval orelse Pipeline.Pinger.default_interval },
                 },
                 .inner = undefined,
                 .inner_port = Pipeline.net.port(allocator, inita, .inner),
                 .outer_port = Pipeline.net.port(allocator, inita, .outer),
             };
-            errdefer if (self.handler.page_cache) |*cache| cache.deinit();
 
             var inner_config = mapStruct(httpz.Config, config.server);
             // Under the dev proxy, which owns the user-facing port.
@@ -66,7 +64,6 @@ pub fn Backend(comptime H: type) type {
             self.stop();
             self.inner.deinit();
             self.handler.pinger.deinit(self.handler.io);
-            if (self.handler.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
 
@@ -109,7 +106,6 @@ const Handler = struct {
     io: std.Io,
     config: Pipeline.Config,
     app_ctx: ?*anyopaque,
-    page_cache: ?Pipeline.PageCache,
     pinger: Pipeline.Pinger,
 
     // httpz looks this up here.
@@ -139,7 +135,6 @@ const Handler = struct {
             .io = self.io,
             .config = self.config,
             .app_ctx = self.app_ctx,
-            .page_cache = if (self.page_cache) |*cache| cache else null,
         }, .{
             .method = method(req.method),
             .method_name = req.method_string,

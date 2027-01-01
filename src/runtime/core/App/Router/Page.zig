@@ -114,6 +114,7 @@ pub const Options = struct {
     rendering: ?Rendering = null,
     /// Inherits from the nearest layout when null, else `.native`.
     navigation: ?Navigation = null,
+    /// Inherits from the nearest layout when null, unless `rendering` is dynamic.
     caching: ?zx.attr.Caching = null,
     methods: []const Method = &.{.GET},
     static: ?Static.Fn = null,

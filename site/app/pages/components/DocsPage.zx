@@ -1,0 +1,22 @@
+const DocsPage = @This();
+
+const zx = @import("zx");
+const symbols = @import("../reference/symbols.zig");
+
+category: []const u8,
+title: []const u8,
+lead: []const u8,
+children: zx.Component,
+
+pub fn render(self: DocsPage, allocator: zx.Allocator) zx.Component {
+    return (
+        <fragment @{allocator}>
+            <section class="section docs-page-header">
+                <p class="section-category">{self.category}</p>
+                <h1>{self.title}</h1>
+                <p class="lead">{self.lead}</p>
+            </section>
+            <div class="section docs-prose">{symbols.link(allocator, self.children)}</div>
+        </fragment>
+    );
+}

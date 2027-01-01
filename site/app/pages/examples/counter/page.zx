@@ -7,11 +7,11 @@ pub fn Page(page: zx.Page) zx.Component {
     );
 }
 
-pub const Counter = @import("./client_counter.zx").Counter;
+pub const Counter = @import("Counter.zx");
 
 pub const options: zx.Page.Options = .{
     .caching = .tag("2m"),
 };
 
 const zx = @import("zx");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

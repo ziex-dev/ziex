@@ -1,0 +1,56 @@
+const FeaturePanel = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const Feature = @import("Feature.zx");
+const Snippet = @import("../reference/Snippet.zig");
+const util = @import("../reference/util.zig");
+
+feature: Feature,
+index: usize = 0,
+
+pub fn render(self: FeaturePanel, allocator: zx.Allocator) zx.Component {
+    const f = self.feature;
+    return (
+        <article @{allocator} class={if (self.index == 0) "feature-panel" else "feature-panel feature-panel--bordered"} id=`feature-{f.id}` data-feature={f.id} data-feature-index={self.index}>
+            <div class="feature-panel-copy">
+                <div class="feature-panel-copy-main">
+                    <span class="feature-panel-label">{f.label}</span>
+                    <h3 class="feature-panel-title">{f.title}</h3>
+                    <p class="feature-panel-description">{f.description}</p>
+                </div>
+                <Links links={f.links} />
+            </div>
+            {if (f.snippet) |snippet| (
+                <div class="feature-panel-visual feature-panel-visual--code" aria-hidden="true">
+                    <pre class="feature-syntax"><code class="hljs" @escaping={.none}>{highlight(allocator, snippet)}</code></pre>
+                </div>
+            ) else (
+                <div class="feature-panel-visual" aria-hidden="true">
+                    <canvas class="feature-canvas" data-feature={f.id}></canvas>
+                </div>
+            )}
+        </article>
+    );
+}
+
+fn Links(allocator: zx.Allocator, props: struct { links: []const Feature.Link }) zx.Component {
+    return (
+        <ul @{allocator} class="feature-panel-links">
+            {for (props.links) |link| (
+                <li>
+                    {if (std.mem.startsWith(u8, link.href, "http")) (
+                        <a href={link.href} class="feature-panel-link" target="_blank" rel="noopener noreferrer">{if (link.icon_fn) |icon_fn| (<span class="feature-panel-link-icon">{icon_fn(allocator)}</span>)}{link.label}<span class="feature-panel-link-arrow" aria-hidden="true">↗</span></a>
+                    ) else (
+                        <a href={link.href} class="feature-panel-link">{if (link.icon_fn) |icon_fn| (<span class="feature-panel-link-icon">{icon_fn(allocator)}</span>)}{link.label}<span class="feature-panel-link-arrow" aria-hidden="true">→</span></a>
+                    )}
+                </li>
+            )}
+        </ul>
+    );
+}
+
+fn highlight(allocator: zx.Allocator, snippet: Snippet) []const u8 {
+    const code = snippet.text(allocator);
+    return util.highlightZx(allocator, code) catch code;
+}

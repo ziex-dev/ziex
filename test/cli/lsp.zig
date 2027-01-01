@@ -770,7 +770,7 @@ test "styles > a class is a string field at the same place" {
         \\
         \\
         \\          card: []const u8,
-    , try html.styles.fields(arena_state.allocator(),
+    , try html.shadow.Kind.style.shadow(arena_state.allocator(),
         \\pub const prefix = "kit-";
         \\pub const btn: zx.Style = .{
         \\    .display = .flex,
@@ -784,8 +784,72 @@ test "styles > results name the style.zig" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
     var hover: ?struct { value: []const u8 } = .{ .value = "@import(\"__css.zig\") (__css) [__css](file:///a/__css.zig#L1) block__css" };
-    try html.styles.toSheet(arena_state.allocator(), &hover);
+    try html.shadow.toOriginal(arena_state.allocator(), &hover);
     try testing.expectEqualStrings("@import(\"style.zig\") (style) [style](file:///a/style.zig#L1) block__css", hover.?.value);
+}
+
+test "workers > ZLS sees the functions of a worker.zig given to Worker.of" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    try testing.expectEqualStrings(
+        \\const notes = zx.client.Worker.of(@import("../__work.zig"));
+        \\const Notes = @import("worker.zig");
+        \\const link = zx.client.Worker.preload(@import("worker.zig"));
+        \\const other = start(@import("worker.zig"));
+    , try zlsView(arena_state.allocator(),
+        \\const notes = zx.client.Worker.of(@import("../worker.zig"));
+        \\const Notes = @import("worker.zig");
+        \\const link = zx.client.Worker.preload(@import("worker.zig"));
+        \\const other = start(@import("worker.zig"));
+    ));
+}
+
+test "workers > a function is a field on the same line, as the page calls it" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    try testing.expectEqualStrings(
+        \\const Notes = @This();
+        \\const zx = @import("zx");
+        \\pub const Error = error{SaveFailed};
+        \\
+        \\pub fn init() !Notes {
+        \\    return .{ .db = undefined };
+        \\}
+        \\/// Adds one.
+        \\       add: fn (io: std.Io, body: []const u8) (Error || zx.client.Worker.Error || error{Canceled})!i64,
+        \\
+        \\
+        \\       list: fn (
+        \\
+        \\gpa: Allocator,
+        \\) (error{ A, B } || zx.client.Worker.Error)![]const Note,
+        \\       count: fn () zx.client.Worker.Error!u32,
+        \\       wait: fn (io: std.Io) (zx.client.Worker.Error || error{Canceled})!void,
+        \\
+        \\pub fn generic(x: anytype) void {}
+        \\
+    , try html.shadow.Kind.worker.shadow(arena_state.allocator(),
+        \\const Notes = @This();
+        \\const zx = @import("zx");
+        \\pub const Error = error{SaveFailed};
+        \\db: zx.Db,
+        \\pub fn init() !Notes {
+        \\    return .{ .db = undefined };
+        \\}
+        \\/// Adds one.
+        \\pub fn add(self: *Notes, io: std.Io, body: []const u8) Error!i64 {
+        \\    return self.insert(io, body);
+        \\}
+        \\pub fn list(
+        \\    self: *const Notes,
+        \\    gpa: Allocator,
+        \\) error{ A, B }![]const Note {}
+        \\pub fn count(_: Notes) u32 {}
+        \\pub fn wait(io: std.Io) void {}
+        \\fn insert(self: *Notes) !i64 {}
+        \\pub fn generic(x: anytype) void {}
+        \\
+    ));
 }
 
 test "zlsView of a component parses as Zig" {

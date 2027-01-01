@@ -78,4 +78,4 @@ fn htmlOf(arena: zx.Allocator, message: []const u8) ![]const u8 {
 
 const std = @import("std");
 const zx = @import("zx");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

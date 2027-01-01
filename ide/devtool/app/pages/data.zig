@@ -129,7 +129,7 @@ pub fn saveThemeIsDark(dark: bool) void {
     lsSet(theme_storage_key, if (dark) "1" else "0");
 }
 
-pub const SelectorCounters = std.hash_map.String(usize);
+pub const SelectorCounters = std.StringHashMapUnmanaged(usize);
 
 fn buildSelector(allocator: std.mem.Allocator, tag: zx.Element.Tag, attributes: anytype) []const u8 {
     const tag_name = @tagName(tag);

@@ -273,7 +273,7 @@ pub const Object = struct {
 pub const global: Object = .{ .value = .global };
 
 /// Waits for a JS promise, suspending the caller through JSPI (any page event handler,
-/// callback or `zx.worker` function can), and returns what it resolved to; a plain value
+/// callback or worker function can), and returns what it resolved to; a plain value
 /// comes back as is. Rejections are `error.JsException`. Start several promises before
 /// awaiting the first to have them run concurrently. Release the result with `deinit`.
 pub fn awaitValue(v: Value) Error!Value {
@@ -416,7 +416,7 @@ pub fn freeTemps() void {
 /// A Zig function callable from JS. Args are handles valid for the duration of the call.
 /// Made with `returning`/`bindReturning`, the JS function returns the Zig result: a plain
 /// value, or a Promise of it when the call goes through JSPI (any page callback), so the
-/// Zig side may suspend (e.g. on a `zx.worker` call) before answering.
+/// Zig side may suspend (e.g. on a `zx.client.Worker` call) before answering.
 pub const Callback = struct {
     id: u32,
 

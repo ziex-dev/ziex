@@ -36,6 +36,35 @@
     --syn-type: #7c3aed;
     --syn-variable: #111827;
     --syn-punctuation: #6b7280;
+    /* The kit's components take these colors. */
+    --kit-background: var(--bg-color);
+    --kit-foreground: var(--text-color);
+    --kit-card: var(--panel-bg);
+    --kit-popover: var(--bg-color);
+    --kit-popover-foreground: var(--text-color);
+    --kit-primary: var(--zx-primary-dark);
+    --kit-primary-foreground: #fff;
+    --kit-muted-foreground: var(--subtitle-color);
+    --kit-accent: var(--hover-bg);
+    --kit-accent-foreground: var(--text-color);
+    --kit-destructive: #d14343;
+    --kit-success: var(--success-color);
+    --kit-warning: #d97706;
+    --kit-border: var(--border-color);
+    --kit-input: var(--border-color);
+    --kit-ring: var(--zx-primary);
+    --kit-radius: 10px;
+    --kit-font-sans: var(--font-sans);
+    --kit-font-mono: ui-monospace, SF Mono, Menlo, Monaco, Consolas, monospace;
+    --kit-syntax-keyword: var(--syn-keyword);
+    --kit-syntax-string: var(--syn-string);
+    --kit-syntax-number: var(--syn-number);
+    --kit-syntax-constant: var(--syn-number);
+    --kit-syntax-attribute: var(--syn-number);
+    --kit-syntax-function: var(--syn-function);
+    --kit-syntax-property: var(--syn-function);
+    --kit-syntax-type: var(--syn-type);
+    --kit-syntax-tag: var(--syn-keyword);
     --sidebar-width: 248px;
     --right-sidebar-width: 200px;
     --content-max-width: 860px;
@@ -2576,101 +2605,14 @@ div:has(#tab-editor-emacs:checked) #content-editor-emacs {
     margin: 1.25rem 0 1.5rem;
     padding: .55rem .4rem;
     font-size: .8125rem;
-    line-height: 1.4;
     letter-spacing: -.01em;
     overflow-x: auto;
-}
-
-.project-tree-container {
-    flex-direction: column;
-    gap: 1px;
-    min-width: max-content;
-    display: flex;
-}
-
-.project-tree-row {
-    --depth: 0;
-    white-space: nowrap;
-    border-radius: 6px;
-    align-items: center;
-    gap: .55rem;
-    min-height: 1.85rem;
-    padding: .2rem .55rem .2rem calc(.45rem + var(--depth) * 1.05rem);
-    transition: background .12s;
-    display: flex;
-    position: relative;
-}
-
-.project-tree-indent {
-    display: none;
-}
-
-.project-tree-row:hover {
-    background: var(--hover-bg);
-}
-
-.project-tree-folder,
-.project-tree-file {
-    flex-shrink: 0;
-    align-items: center;
-    gap: .45rem;
-    display: inline-flex;
-}
-
-.project-tree-folder {
-    color: var(--text-color);
-    font-weight: 600;
-}
-
-.project-tree-file {
-    color: var(--prose-color);
-    font-weight: 400;
-}
-
-.project-tree-name {
-    color: inherit;
-}
-
-.project-tree-desc {
-    color: var(--subtitle-color);
-    flex-shrink: 1;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    font-family: var(--font-sans);
-    font-size: .75rem;
-    font-weight: 400;
-    letter-spacing: 0;
-    display: inline;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.project-tree-desc:before {
-    content: "·";
-    color: var(--subtitle-color);
-    margin: 0 .55rem 0 .15rem;
-    opacity: .6;
-}
-
-.project-tree-row:hover .project-tree-desc {
-    color: var(--prose-color);
 }
 
 .project-tree-icon {
     flex-shrink: 0;
     width: 14px;
     height: 14px;
-}
-
-.project-tree-icon-folder {
-    color: #ca8a04;
-}
-
-@media (prefers-color-scheme: dark) {
-    .project-tree-icon-folder {
-        color: #eab308;
-    }
 }
 
 .project-tree-icon-zig {
@@ -2705,23 +2647,9 @@ div:has(#tab-editor-emacs:checked) #content-editor-emacs {
         padding: .4rem .25rem;
         font-size: .75rem;
     }
-
-    .project-tree-row {
-        min-height: 1.7rem;
-        padding-right: .4rem;
-    }
-
-    .project-tree-folder,
-    .project-tree-file {
-        min-width: 0;
-    }
-
-    .project-tree-desc {
-        display: none;
-    }
 }
 
-/* Experimental: a test tube, and its tooltip (components/experimental.zx). */
+/* Experimental: a test tube, and its tooltip (components/Experimental.zx). */
 .experimental {
     display: inline-block;
     position: relative;
@@ -3201,6 +3129,41 @@ div:has(#tab-editor-emacs:checked) #content-editor-emacs {
 
 .diagram-browser::before {
     background: var(--warning-color);
+}
+
+.diagram-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 5rem;
+    margin-bottom: .5rem;
+}
+
+.diagram-button {
+    padding: .4rem .8rem;
+    border: 1px solid var(--link-color);
+    border-radius: 7px;
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.diagram-inert {
+    border: 1px dashed var(--subtitle-color);
+    color: var(--subtitle-color);
+}
+
+.diagram-button mark {
+    padding: .05rem .3rem;
+    border-radius: 4px;
+    background: var(--link-active-bg);
+    color: var(--link-color);
+}
+
+.docs-prose .diagram-stage code {
+    font-size: .6875rem;
 }
 
 /* Frames named on their border, like the files they stand for. */

@@ -1,0 +1,74 @@
+const Feature = @This();
+
+const zx = @import("zx");
+const icons = @import("../components/icons.zx");
+const Snippet = @import("../reference/Snippet.zig");
+
+id: []const u8,
+label: []const u8,
+icon_fn: *const fn (zx.Allocator) zx.Component,
+title: []const u8,
+description: []const u8,
+links: []const Link = &.{},
+snippet: ?Snippet = null,
+
+pub const Link = struct {
+    icon_fn: ?*const fn (zx.Allocator) zx.Component = null,
+    label: []const u8,
+    href: []const u8,
+};
+
+const repo = zx.info.repository;
+
+pub const all = [_]Feature{
+    .{ .id = "performance", .label = "Performance", .icon_fn = icons.Lightning, .title = "Fast Performance", .description = "Significantly faster at SSR than many other frameworks. Optimized for speed and low latency.", .links = &.{
+        .{ .icon_fn = icons.ChartIcon, .label = "Benchmarks", .href = "#benchmarks" },
+        .{ .icon_fn = icons.GitHub, .label = "Methodology", .href = repo ++ "/tree/main/bench" },
+    } },
+    .{ .id = "syntax", .snippet = .example("Control Flow: if"), .label = "Syntax", .icon_fn = icons.Code, .title = "Familiar Syntax", .description = "Familiar plain HTML-style markup, with full access to Zig's control flow.", .links = &.{
+        .{ .icon_fn = icons.BookIcon, .label = "Writing Markup", .href = "/learn#writing-markup" },
+        .{ .icon_fn = icons.BookIcon, .label = "Components", .href = "/learn#creating-components" },
+        .{ .icon_fn = icons.PlayIcon, .label = "Playground", .href = "/playground" },
+    } },
+    .{ .id = "routing", .label = "Routing", .icon_fn = icons.Folder, .title = "File System Routing", .description = "Just files in folders to create routes.", .links = &.{
+        .{ .icon_fn = icons.BookIcon, .label = "Pages & Layouts", .href = "/learn#pages-layouts" },
+    } },
+    .{ .id = "api-routes", .label = "API Routes", .icon_fn = icons.Server, .title = "API Routes", .description = "Drop a route.zig beside your pages. Same file-based routing for GET, POST, and more.", .links = &.{
+        .{ .icon_fn = icons.BookIcon, .label = "API Routes", .href = "/learn#api-routes" },
+        .{ .icon_fn = icons.BookIcon, .label = "Key-Value", .href = "/learn#kv" },
+        .{ .icon_fn = icons.Database, .label = "Database", .href = "/learn#database" },
+    } },
+    .{ .id = "hybrid", .label = "Hybrid", .icon_fn = icons.Monitor, .title = "Hybrid Rendering", .description = "SSR by default. Opt into client rendering where interaction matters.", .links = &.{
+        .{ .icon_fn = icons.BookIcon, .label = "Interactivity", .href = "/learn#interactivity" },
+        .{ .icon_fn = icons.BookIcon, .label = "Server Actions", .href = "/learn#server-actions" },
+        .{ .icon_fn = icons.BookIcon, .label = "Client Actions", .href = "/learn#client-actions" },
+    } },
+    .{ .id = "control-flow", .label = "Control Flow", .icon_fn = icons.Flow, .title = "Control Flow", .description = "Use Zig's if, for, while, and switch directly in your markup, with no template-specific syntax.", .links = &.{
+        .{ .icon_fn = icons.BookIcon, .label = "Conditionals", .href = "/learn#conditional-rendering" },
+        .{ .icon_fn = icons.BookIcon, .label = "Lists", .href = "/learn#rendering-lists" },
+    } },
+    .{ .id = "tooling", .label = "Tooling", .icon_fn = icons.Wrench, .title = "Developer Tooling", .description = "CLI, hot reload, and editor extensions for the best development experience.", .links = &.{
+        .{ .icon_fn = icons.VSCodeLogo, .label = "VS Code", .href = "https://marketplace.visualstudio.com/items?itemName=ziex.ziex" },
+        .{ .icon_fn = icons.Code, .label = "Cursor / Open VSX", .href = "https://open-vsx.org/extension/ziex/ziex" },
+        .{ .icon_fn = icons.ZedLogo, .label = "Zed", .href = repo ++ "/tree/main/ide/zed" },
+        .{ .icon_fn = icons.NeovimLogo, .label = "Neovim", .href = repo ++ "/tree/main/ide/neovim" },
+        .{ .icon_fn = icons.HelixLogo, .label = "Helix", .href = repo ++ "/tree/main/ide/helix" },
+        .{ .icon_fn = icons.EmacsLogo, .label = "Emacs", .href = repo ++ "/tree/main/ide/emacs" },
+        .{ .icon_fn = icons.PlayIcon, .label = "Playground", .href = "/playground" },
+        .{ .icon_fn = icons.ChromeLogo, .label = "Chrome DevTools", .href = "https://chromewebstore.google.com/detail/ziex-devtools/efnedneccooengjfmahlnmicgkalnopj" },
+        .{ .icon_fn = icons.PlugIcon, .label = "Language Server", .href = repo ++ "/tree/main/ide#language-server" },
+    } },
+    .{ .id = "deploy", .label = "Deploy", .icon_fn = icons.Rocket, .title = "Deploy Anywhere", .description = "A native binary for your own server, a WebAssembly module for the edge, or static HTML for any CDN. Pick the artifact that fits the host.", .links = &.{
+        .{ .icon_fn = icons.LinuxLogo, .label = "Standalone", .href = "/learn#deployment-standalone" },
+        .{ .icon_fn = icons.DockerLogo, .label = "Docker", .href = "/learn#deployment-docker" },
+        .{ .icon_fn = icons.RailwayLogo, .label = "Railway", .href = "/learn#deployment-railway" },
+        .{ .icon_fn = icons.RenderLogo, .label = "Render", .href = "/learn#deployment-render" },
+        .{ .icon_fn = icons.CloudflareLogo, .label = "Cloudflare", .href = "/learn#deployment-cloudflare" },
+        .{ .icon_fn = icons.VercelLogo, .label = "Vercel", .href = "/learn#deployment-vercel" },
+        .{ .icon_fn = icons.Globe, .label = "Static", .href = "/learn#deployment-static" },
+    } },
+    .{ .id = "memory", .label = "Memory", .icon_fn = icons.Layers, .title = "Predictable Memory", .description = "Explicit memory management of Zig, no hidden allocations.", .links = &.{
+        .{ .icon_fn = icons.ZigLogo, .label = "Zig Memory", .href = "https://ziglang.org/documentation/master/#Memory" },
+        .{ .icon_fn = icons.BookIcon, .label = "Allocators", .href = "https://ziglang.org/documentation/master/#Choosing-an-Allocator" },
+    } },
+};

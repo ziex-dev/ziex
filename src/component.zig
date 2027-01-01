@@ -58,12 +58,17 @@ pub const Component = union(enum) {
         allocator: Allocator,
         island: ?Island = null,
         caching: ?zx.attr.Caching = null,
+        // Of the props' contents, set with `caching`; null when they can't be hashed.
+        props_hash: ?[16]u8 = null,
+        async: zx.attr.Async = .sync,
+        fallback: ?*const Component = null,
 
         name: []const u8,
         key: ?[]const u8 = null,
 
         /// What a component function asks for, in the fixed order
         /// `allocator, io, hooks, props, children`; each is optional.
+        /// A struct component's `render` takes its props first, as `self`.
         pub const Signature = struct {
             pub const Kind = enum { allocator, io, hooks, props, children };
 
@@ -74,6 +79,7 @@ pub const Component = union(enum) {
                 const F = @TypeOf(func);
                 if (@typeInfo(F) != .@"fn") @compileError("a component must be a function, found `" ++ @typeName(F) ++ "`");
                 const params = @typeInfo(F).@"fn".param_types;
+                const Self = if (params.len > 0) SelfOf(params[0]) else null;
                 var kinds: [params.len]Kind = undefined;
                 var Props: ?type = null;
                 for (params, 0..) |maybe_t, i| {
@@ -89,10 +95,12 @@ pub const Component = union(enum) {
                     else if (T == Component)
                         .children
                     else blk: {
-                        Props = T;
+                        if (Self != null and i > 0) @compileError(bad(F, "a struct component's props are its fields"));
+                        Props = Self orelse T;
                         break :blk .props;
                     };
-                    if (i > 0 and @backingInt(kinds[i]) <= @backingInt(kinds[i - 1]))
+                    const after_self = Self != null and i == 1;
+                    if (i > 0 and !after_self and @backingInt(kinds[i]) <= @backingInt(kinds[i - 1]))
                         @compileError(bad(F, "parameters must be in the order `allocator, io, hooks, props, children` (each optional, at most once)"));
                 }
                 const final = kinds;
@@ -101,6 +109,13 @@ pub const Component = union(enum) {
                 if (!sig.has(.allocator)) for ([_]Kind{ .io, .hooks }) |k| if (sig.has(k))
                     @compileError(bad(F, "takes `" ++ @tagName(k) ++ "` but no allocator: add `allocator: zx.Allocator` as the first parameter"));
                 return sig;
+            }
+
+            fn SelfOf(comptime First: ?type) ?type {
+                const T = First orelse return null;
+                const S = if (@typeInfo(T) == .pointer) @typeInfo(T).pointer.child else T;
+                if (S == Component or S == zx.Hooks) return null;
+                return if (@typeInfo(S) == .@"struct" and @hasDecl(S, "render")) S else null;
             }
 
             pub fn has(comptime self: Signature, comptime kind: Kind) bool {
@@ -178,6 +193,11 @@ pub const Component = union(enum) {
             };
         }
 
+        pub fn propsHash(self: Fn, comptime func: anytype) [16]u8 {
+            const sig = comptime Signature.of(func);
+            return if (sig.Props == null) prp.hash({}) else prp.hash(Wrapper(func).dataOf(self.data).props);
+        }
+
         // Normalize any return type (Component, ?Component, !Component, !?Component) to anyerror!Component
         pub fn normalize(result: anytype) anyerror!Component {
             const T = @TypeOf(result);
@@ -217,12 +237,14 @@ pub const Component = union(enum) {
                                 // Reset slot counters on every call so hooks run in stable order.
                                 h.slots = 0;
                                 h.actions = 0;
+                                h.onces = 0;
+                                h.cleanups = 0;
                                 // The caller's id is only valid during the call; handlers keep a pointer to it.
                                 if (owner_id) |oid| h.id = try alloc.dupe(u8, oid);
                                 h.section = section;
                                 break :blk h;
                             },
-                            .props => dataOf(erased).props,
+                            .props => if (comptime @TypeOf(args[i]) == sig.Props.?) dataOf(erased).props else &dataOf(erased).props,
                             .children => dataOf(erased).children,
                         };
                     }

@@ -131,9 +131,9 @@ fn lineY(n: usize) usize {
     return header + n * line_height + font_size;
 }
 
-fn staticParams(ctx: *zx.Static) !void {
-    for (try tpl.all(ctx.arena)) |t| for ([_][]const u8{ "", "light/", "dark/" }) |dir|
-        try ctx.params.add(.{ .@"*" = try std.mem.concat(ctx.arena, u8, &.{ dir, t.id, ".svg" }) });
+fn staticParams(static: *zx.Static) !void {
+    for (try tpl.all(static.arena)) |t| for ([_][]const u8{ "", "light/", "dark/" }) |dir|
+        try static.params.add(.{ .@"*" = try std.mem.concat(static.arena, u8, &.{ dir, t.id, ".svg" }) });
 }
 
 pub const options = zx.Route.Options{ .static = staticParams };

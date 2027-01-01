@@ -1,5 +1,5 @@
 pub const TestFileCache = struct {
-    files: std.hash_map.String([]const u8),
+    files: std.StringHashMapUnmanaged([]const u8),
     allocator: std.mem.Allocator,
     pub const test_files = [_][]const u8{
         // Control Flow

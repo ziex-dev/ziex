@@ -40,7 +40,7 @@ pub const builtin_attrs = std.StaticStringMap(BuiltinAttrDoc).initComptime(.{
         BuiltinAttrDoc{
             .name = "@escaping",
             .description =
-            \\Controls HTML escaping of text content inside the element.
+            \\Controls HTML escaping of text content inside the element. Elements only.
             \\
             \\**Values**
             \\- `.html` - escape HTML special characters (default).
@@ -68,12 +68,13 @@ pub const builtin_attrs = std.StaticStringMap(BuiltinAttrDoc).initComptime(.{
         BuiltinAttrDoc{
             .name = "@caching",
             .description =
-            \\Caches the component output for the given duration.
+            \\Caches the component output for the given duration. Not for elements, or with `@client`.
             \\
             \\Pass a duration string such as `"10s"`, `"5m"`, `"1h"`, `"1d"`,
-            \\optionally followed by `:key` to vary the cache by a key.
+            \\optionally followed by `:key` to invalidate it with `zx.cache.components().delete("key")`.
+            \\Each set of props is cached on its own; with children, a key is required.
             \\
-            \\**Examples**: `"10s"`, `"5m:user_id"`, `"1h"`, `"1d:slug"`
+            \\**Examples**: `"10s"`, `"5m:header"`, `"1h"`
             ,
             .example = "<Article @caching=\"5m\" />",
         },

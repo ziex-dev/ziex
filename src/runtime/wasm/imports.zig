@@ -8,6 +8,7 @@ const app_opts = @import("app_opts");
 
 // Append only: ops are stable so older hosts can answer `unsupported`.
 // Mirrored in `pkg/ziex/src/runtime/host.ts`.
+// `worker_call` is retired: worker calls wait on `worker_post`.
 pub const Op = enum(u32) {
     io_now,
     io_resolution,

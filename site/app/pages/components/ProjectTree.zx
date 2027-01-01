@@ -1,0 +1,51 @@
+const ProjectTree = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const icons = @import("icons.zx");
+
+const files: []const File = &.{
+    .{ .path = "my-app/", .note = "Project root" },
+    .{ .path = "my-app/build.zig", .note = "Build config" },
+    .{ .path = "my-app/build.zig.zon", .note = "Package manifest" },
+    .{ .path = "my-app/README.md", .note = "Overview" },
+    .{ .path = "my-app/app/", .note = "Application source" },
+    .{ .path = "my-app/app/main.zig", .note = "Server entry" },
+    .{ .path = "my-app/app/assets/", .note = "Bundled at /assets" },
+    .{ .path = "my-app/app/assets/style.css", .note = "Global styles" },
+    .{ .path = "my-app/app/pages/", .note = "File-based routes" },
+    .{ .path = "my-app/app/pages/layout.zx", .note = "Root layout" },
+    .{ .path = "my-app/app/pages/page.zx", .note = "Home page" },
+    .{ .path = "my-app/app/pages/client.zx", .note = "Client component" },
+    .{ .path = "my-app/app/pages/about/page.zx", .note = "/about" },
+    .{ .path = "my-app/app/public/", .note = "Static files at /*" },
+    .{ .path = "my-app/app/public/favicon.ico", .note = "Favicon" },
+};
+
+pub fn render(_: ProjectTree, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class="project-tree" translate="no">
+            <link rel="stylesheet" href={zx.style.href("kit")} />
+            <kit.FileTree {files} label="Project structure" icon={&iconOf} />
+        </div>
+    );
+}
+
+fn iconOf(allocator: zx.Allocator, node: kit.files.Node) zx.Component {
+    if (node.file == null) return (<kit.Icon @{allocator} name={.folder} />);
+    const extension = std.fs.path.extension(node.name);
+    for (by_extension) |known| if (std.mem.eql(u8, known[0], extension)) return known[1](allocator);
+    return icons.GenericFileIcon(allocator);
+}
+
+const by_extension = [_]struct { []const u8, *const fn (zx.Allocator) zx.Component }{
+    .{ ".zig", &icons.ZigFileIcon },
+    .{ ".zon", &icons.ZigFileIcon },
+    .{ ".zx", &icons.ZxFileIcon },
+    .{ ".css", &icons.CssFileIcon },
+    .{ ".md", &icons.MdFileIcon },
+    .{ ".ico", &icons.ImageFileIcon },
+};
+
+const File = kit.files.File;

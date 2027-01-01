@@ -10,6 +10,12 @@
         .npm = .{ .path = "../pkg/plugin-npm" },
         .workerd = .{ .path = "../pkg/plugin-workerd" },
         .ui = .{ .path = "../pkg/ui" },
+        .kit = .{
+            .url = "git+https://github.com/ziex-dev/kit.git#e6b5e24d5ae68fe88523808e2c81ba49511a4461",
+            .hash = "kit-0.1.0-qdhAz6tVIQDVtLyjNzfJiqMJ0WvmsRUxAO0enYgg60q2",
+        },
+        .tree_sitter_zx = .{ .path = "../pkg/tree-sitter-zx" },
+        .tree_sitter_mdzx = .{ .path = "../pkg/tree-sitter-mdzx" },
         .ziex_js = .{ .path = "../pkg/ziex" },
 
         .branding = .{

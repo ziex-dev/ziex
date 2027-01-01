@@ -48,4 +48,4 @@ pub fn increment(_: *zx.server.Event, count: *zx.State(i32)) void {
 }
 
 const zx = @import("zx");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

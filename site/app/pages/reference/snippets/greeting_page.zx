@@ -1,0 +1,11 @@
+const Greeting = @import("greeting.mdzx");
+
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <Greeting name="Ada" />
+        </main>
+    );
+}
+
+const zx = @import("zx");

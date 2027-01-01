@@ -20,6 +20,7 @@ pub fn build(b: *std.Build) !void {
                 .sqlite = .{ .server = .enabled },
                 .kv = .enabled,
                 .cache = .enabled,
+                .queue = .enabled,
             },
             // The edge spec loads the bindings from zig-out.
             .client = .{ .bindings = .{ .install_subdir = "pkg/ziex", .build = .enabled } },

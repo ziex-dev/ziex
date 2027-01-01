@@ -54,5 +54,5 @@ pub const PreactCounter = zx.client.jsx("PreactCounter", Props);
 pub const VueCounter = zx.client.jsx("VueCounter", Props);
 
 const zx = @import("zx");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");
 const asset = @import("../../asset.zig");

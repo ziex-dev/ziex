@@ -2,5 +2,5 @@ pub fn Page(page: zx.Page) zx.Component {
     return (<Redirect link="https://discord.gg/QyFBARPD5v" @allocator={page.arena} />);
 }
 
-const Redirect = @import("../component.zx").Redirect;
+const Redirect = @import("../Redirect.zx");
 const zx = @import("zx");

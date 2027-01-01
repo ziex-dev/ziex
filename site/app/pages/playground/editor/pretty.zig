@@ -105,7 +105,7 @@ fn piece(src: []const u8, at: usize) Piece {
     };
     var buf: [8]u8 = undefined;
     const is_void = name.len <= buf.len and blk: {
-        std.ascii.lowerString(buf[0..name.len], name);
+        _ = std.ascii.lowerString(buf[0..name.len], name);
         break :blk void_tags.has(buf[0..name.len]);
     };
     return .{ .kind = if (is_void or std.mem.endsWith(u8, tag, "/>")) .leaf else .open, .text = tag, .name = name };

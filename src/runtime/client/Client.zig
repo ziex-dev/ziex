@@ -38,6 +38,7 @@ pub const ComponentMeta = struct {
     import: *const fn (allocator: std.mem.Allocator, cmp_name: []const u8, data_zon: ?[]const u8) anyerror!zx.Component,
 
     pub fn init(comptime func: anytype) *const fn (std.mem.Allocator, []const u8, ?[]const u8) anyerror!zx.Component {
+        if (@TypeOf(func) == type) return ComponentMeta.init(func.render);
         const sig = comptime zx.Component.Fn.Signature.of(func);
         return &struct {
             fn wrapper(allocator: std.mem.Allocator, cmp_name: []const u8, props_zon: ?[]const u8) anyerror!zx.Component {
@@ -71,8 +72,8 @@ const InitOptions = struct {};
 
 allocator: std.mem.Allocator,
 components: []const ComponentMeta,
-vtrees: std.hash_map.String(VTree),
-id_to_velement: std.hash_map.Custom(u64, *vtree_mod.VElement, IdContext, std.hash_map.default_max_load_percentage),
+vtrees: std.StringHashMapUnmanaged(VTree),
+id_to_velement: std.HashMapUnmanaged(u64, *vtree_mod.VElement, IdContext, std.hash_map.default_max_load_percentage),
 /// Reused across renders to retain DomCmd capacity.
 dom_cmds: dom_cmd.Buffer,
 /// Diff patches and their payloads; reset after each render, capacity kept.
@@ -80,7 +81,7 @@ scratch: BlockArena,
 /// Backs every vtree: vnodes, child lists, instance ids.
 vnodes: SlabAllocator,
 // Mounted islands, keyed like `vtrees`.
-instances: std.hash_map.String(*Instance),
+instances: std.StringHashMapUnmanaged(*Instance),
 // Removals leave tombstones that std.HashMap never clears; see `compactMaps`.
 removed_since_rehash: usize = 0,
 
@@ -317,7 +318,7 @@ pub fn renderInstance(self: *Client, cmp: ComponentMeta, occurrence: usize) !voi
 /// Instance for the `occurrence`-th island with `cmp.id`, keyed by the bare id for
 /// the first so single-instance islands keep their keys, then `id#1`, `id#2`, ...
 /// The key scopes state, pending flags and the vtree to one instance. Takes `marker`.
-fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize, marker: Marker) !std.hash_map.String(*Instance).Entry {
+fn mountInstance(self: *Client, cmp: ComponentMeta, occurrence: usize, marker: Marker) !std.StringHashMapUnmanaged(*Instance).Entry {
     errdefer marker.deinit(self.allocator);
     var buf: [128]u8 = undefined;
     const lookup = if (occurrence == 0) cmp.id else try std.mem.print(&buf, "{s}#{d}", .{ cmp.id, occurrence });
@@ -342,6 +343,12 @@ fn renderMounted(self: *Client, key: []const u8, inst: *Instance) !void {
     if (rendering or batch_depth > 0) {
         inst.dirty = true;
         return;
+    }
+    // Last, so a `once` call may render or wait.
+    defer {
+        dispatch_depth += 1;
+        defer dispatch_depth -= 1;
+        reactivity.runOnce();
     }
     rendering = true;
     defer rendering = false;

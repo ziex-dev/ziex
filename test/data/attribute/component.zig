@@ -19,14 +19,12 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     ChildComponent,
-                    .{ .src = @src() },
-                    .{ .name = "ChildComponent" },
+                    .{ .src = @src(), .name = "ChildComponent" },
                     .{ .children = hello_child },
                 ),
                 _zx.cmp(
                     ChildComponent,
-                    .{ .src = @src() },
-                    .{ .name = "ChildComponent" },
+                    .{ .src = @src(), .name = "ChildComponent" },
                     .{ .children = _zx.ele(
                         .div,
                         .{

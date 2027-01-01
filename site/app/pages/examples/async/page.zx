@@ -100,4 +100,4 @@ const zx = @import("zx");
 const std = @import("std");
 const js = zx.client.js;
 const web = zx.client.web;
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

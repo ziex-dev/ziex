@@ -17,17 +17,17 @@ pub const options = zx.Page.Options{
     .static = staticParams,
 };
 
-fn staticParams(ctx: *zx.Static) !void {
-    try ctx.params.add(.{ .slug = "hello-world" });
-    try ctx.params.add(.{ .slug = "intro" });
-    try ctx.params.add(.{ .slug = "start-1" });
-    try ctx.params.add(.{ .slug = "start-2" });
-    try ctx.params.add(.{ .slug = "start-3" });
-    try ctx.params.add(.{ .slug = "start-4" });
+fn staticParams(static: *zx.Static) !void {
+    try static.params.add(.{ .slug = "hello-world" });
+    try static.params.add(.{ .slug = "intro" });
+    try static.params.add(.{ .slug = "start-1" });
+    try static.params.add(.{ .slug = "start-2" });
+    try static.params.add(.{ .slug = "start-3" });
+    try static.params.add(.{ .slug = "start-4" });
 
     // Params can also be added dynamically (e.g. from a database or filesystem).
     const dynamic = [_][]const u8{ "dynamic-1", "dynamic-2", "dynamic-3" };
-    for (dynamic) |slug| try ctx.params.add(.{ .slug = slug });
+    for (dynamic) |slug| try static.params.add(.{ .slug = slug });
 }
 
 const std = @import("std");

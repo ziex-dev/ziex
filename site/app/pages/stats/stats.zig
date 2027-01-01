@@ -124,8 +124,8 @@ fn getTimeline(a: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]const
 
     const log = try gitOutAt(a, io, repo_root, args.items);
 
-    var seen_authors: std.hash_map.String(void) = .empty;
-    var seen_files: std.hash_map.String(void) = .empty;
+    var seen_authors: std.StringHashMapUnmanaged(void) = .empty;
+    var seen_files: std.StringHashMapUnmanaged(void) = .empty;
     var acc = Acc{};
     var cur: ?[]const u8 = null;
     const avg_bytes: i64 = 40; // rough bytes/line for size estimate

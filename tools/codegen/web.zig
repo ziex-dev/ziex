@@ -71,21 +71,21 @@ const Source = struct {
 
 const Gen = struct {
     a: std.mem.Allocator,
-    defs: std.hash_map.String(Def),
-    partials: std.hash_map.String(std.ArrayList(Json)),
-    includes: std.hash_map.String(std.ArrayList([]const u8)),
+    defs: std.StringHashMapUnmanaged(Def),
+    partials: std.StringHashMapUnmanaged(std.ArrayList(Json)),
+    includes: std.StringHashMapUnmanaged(std.ArrayList([]const u8)),
     // "Decl.name" (static prefixed "static ") -> overloads in declaration order.
-    overloads: std.hash_map.String(std.ArrayList(Json)),
-    generated: std.hash_map.String(void),
-    used_enums: std.hash_map.String(void),
-    externs: std.hash_map.String(Extern),
-    file_decls: std.hash_map.String(void),
+    overloads: std.StringHashMapUnmanaged(std.ArrayList(Json)),
+    generated: std.StringHashMapUnmanaged(void),
+    used_enums: std.StringHashMapUnmanaged(void),
+    externs: std.StringHashMapUnmanaged(Extern),
+    file_decls: std.StringHashMapUnmanaged(void),
     // `impl.<Decl>` bodies: one wrapper per member, aliased by every interface that has it.
-    impls: std.hash_map.String(std.Io.Writer.Allocating),
+    impls: std.StringHashMapUnmanaged(std.Io.Writer.Allocating),
     // One call per wrapper for the smoke test.
     smoke: std.ArrayList([]const u8) = .empty,
-    decl_names: std.hash_map.String(std.hash_map.String(void)),
-    failed: std.hash_map.String(void),
+    decl_names: std.StringHashMapUnmanaged(std.StringHashMapUnmanaged(void)),
+    failed: std.StringHashMapUnmanaged(void),
 
     const Extern = struct { params: []const u8, ret: []const u8, shim: []const u8 };
 
@@ -226,7 +226,7 @@ const Gen = struct {
     };
 
     // Zig name -> the spec name that took it.
-    const Taken = std.hash_map.String([]const u8);
+    const Taken = std.StringHashMapUnmanaged([]const u8);
 
     fn flatten(self: *Gen, iface: []const u8, out: *std.ArrayList(Member), taken: *Taken) !void {
         var cur: ?[]const u8 = iface;
@@ -423,7 +423,7 @@ const Gen = struct {
     }
 
     // Decl names in `impl.<Decl>`, which params must not shadow.
-    fn declNames(self: *Gen, decl: []const u8) !*const std.hash_map.String(void) {
+    fn declNames(self: *Gen, decl: []const u8) !*const std.StringHashMapUnmanaged(void) {
         const gop = try self.decl_names.getOrPut(self.a, decl);
         if (gop.found_existing) return gop.value_ptr;
         gop.value_ptr.* = .empty;
@@ -480,7 +480,7 @@ const Gen = struct {
         }
     };
 
-    fn emitMember(self: *Gen, w: *std.Io.Writer, m: Member, members: *const std.hash_map.String(void)) !void {
+    fn emitMember(self: *Gen, w: *std.Io.Writer, m: Member, members: *const std.StringHashMapUnmanaged(void)) !void {
         const a = self.a;
         const o = m.m.object;
         const iface = m.decl;
@@ -661,7 +661,7 @@ const Gen = struct {
         try self.externs.put(self.a, ename, .{ .params = try a.dupe(u8, p.eparams.items), .ret = eret, .shim = shim });
     }
 
-    const Scope = struct { files: *const std.hash_map.String(void), members: *const std.hash_map.String(void) };
+    const Scope = struct { files: *const std.StringHashMapUnmanaged(void), members: *const std.StringHashMapUnmanaged(void) };
 
     const Arg = struct { name: []const u8, ty: Json, optional: bool = false, variadic: bool = false };
 
@@ -817,7 +817,7 @@ const Gen = struct {
         const zig = try self.typeName(name);
         if (eql(zig, name)) try w.writeAll("\n") else try w.print("\n/// `{s}`\n", .{name});
         try w.print("pub const {f} = enum(u32) {{\n", .{ident(zig)});
-        var tags: std.hash_map.String(void) = .empty;
+        var tags: std.StringHashMapUnmanaged(void) = .empty;
         for (values) |v| {
             const s = strField(v.object, "value");
             var tag = if (s.len == 0) "empty" else try names.snake(self.a, s);

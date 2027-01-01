@@ -59,7 +59,7 @@ its other commands, such as `workerd compile`.
 
 - Listens on `PORT` (default 3000) and `HOST` (default `0.0.0.0`).
 - Reads `.env`, then `.env.local`, from beside the config.
-- Passes `--experimental`, which workerd needs for KV, D1, R2 and assets.
+- Passes `--experimental`, which workerd needs for KV, D1, R2, Queues and assets.
 - Keeps their data in `.cloudflare/state/workerd`, apart from wrangler's.
 - Under `zx`, prints Ziex's banner in place of workerd's `Listening on` lines.
 - Under `zx dev`, exports workerd's traces to it, for the request log and the

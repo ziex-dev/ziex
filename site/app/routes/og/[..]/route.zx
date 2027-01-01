@@ -12,7 +12,7 @@ pub fn GET(route: zx.Route) !void {
 
     ensureOgFonts();
 
-    const og_template = OgTemplate(route.arena, og_data);
+    const og_template = og_data.render(route.arena);
     var aw = std.Io.Writer.Allocating.init(route.arena);
 
     try og_template.render(&aw.writer, .{});
@@ -46,7 +46,7 @@ fn ensureOgFonts() void {
 
 var fonts_registered: std.atomic.Value(bool) = .init(false);
 
-fn getOgImageData(path: []const u8) OgTemplateProps {
+fn getOgImageData(path: []const u8) OgTemplate {
     for (og_images) |og_image| {
         if (std.mem.eql(u8, og_image.path, path)) {
             return og_image;
@@ -55,13 +55,13 @@ fn getOgImageData(path: []const u8) OgTemplateProps {
     return default_og_image;
 }
 
-const default_og_image: OgTemplateProps = .{
+const default_og_image: OgTemplate = .{
     .path = "home",
     .title = "Ziex",
     .subtitle = zx.info.description,
 };
 
-const og_images = [_]OgTemplateProps{
+const og_images = [_]OgTemplate{
     default_og_image,
     .{
         .path = "playground",
@@ -85,9 +85,9 @@ const og_images = [_]OgTemplateProps{
     },
 };
 
-fn staticParams(ctx: *zx.Static) !void {
+fn staticParams(static: *zx.Static) !void {
     inline for (og_images) |og_image| {
-        try ctx.params.add(.{ .@"*" = og_image.path ++ ".png" });
+        try static.params.add(.{ .@"*" = og_image.path ++ ".png" });
     }
 }
 
@@ -95,8 +95,7 @@ pub const options = zx.Route.Options{
     .static = staticParams,
 };
 
-const OgTemplate = @import("template.zx").OgTemplate;
-const OgTemplateProps = @import("template.zx").OgTemplateProps;
+const OgTemplate = @import("OgTemplate.zx");
 
 const geist_fonts = @import("geist_fonts");
 const lunasvg = @import("lunasvg");

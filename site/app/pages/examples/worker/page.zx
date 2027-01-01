@@ -27,15 +27,15 @@ pub fn Notes(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
 }
 
 // --- call the worker ---
-const notes = zx.worker(@import("worker.zig"));
+const notes = zx.client.Worker.of(@import("worker.zig"));
 
 fn addNote(a: *zx.client.Action, total: *zx.State(i64), status: *zx.State([]const u8)) void {
     const data = a.form(struct { body: []const u8 });
-    const n = notes.add(data.body) catch |err| return status.set(@errorName(err));
+    const n = notes.add(a.io, data.body) catch |err| return status.set(@errorName(err));
     status.set("");
     total.set(n);
 }
 
 // --- end ---
 const zx = @import("zx");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

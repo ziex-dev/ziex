@@ -1,0 +1,54 @@
+const CliCommands = @This();
+
+const zx = @import("zx");
+const cli_docs = @import("../reference/cli_docs.zig");
+const Command = @import("Command.zx");
+const SectionAnchor = @import("SectionAnchor.zx");
+
+pub fn render(_: CliCommands, allocator: zx.Allocator) zx.Component {
+    return (
+        <fragment @{allocator}>
+            {for (cli_docs.docs) |command| (<CliCommand command={command} />)}
+        </fragment>
+    );
+}
+
+fn CliCommand(allocator: zx.Allocator, props: struct { command: cli_docs.DocCommand }) zx.Component {
+    const command = props.command;
+    return (
+        <div @{allocator}>
+            <h3 id={command.id}><SectionAnchor id={command.id}>{command.name}</SectionAnchor></h3>
+            <p>{command.description}</p>
+
+            <Command text={command.usage} />
+
+            {if (command.arguments.len > 0) (
+                <div>
+                    <h4>Arguments</h4>
+                    <table class="options-table">
+                        <thead><tr><th>Argument</th><th>Description</th></tr></thead>
+                        <tbody>
+                            {for (command.arguments) |arg| (
+                                <tr><td><code>{arg.name}</code></td><td>{arg.description}</td></tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {if (command.flags.len > 0) (
+                <div>
+                    <h4>Flags</h4>
+                    <table class="options-table">
+                        <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+                        <tbody>
+                            {for (command.flags) |flag| (
+                                <tr><td><code>{flag.name}</code></td><td>{flag.description}</td></tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    );
+}

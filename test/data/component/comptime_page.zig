@@ -11,8 +11,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
                     inline for (0..3, 0..) |index, _zx_i_0| {
                         __zx_children_0[_zx_i_0] = _zx.cmp(
                             Row,
-                            .{ .src = @src() },
-                            .{ .name = "Row" },
+                            .{ .src = @src(), .name = "Row" },
                             .{ .index = index },
                         );
                     }
@@ -76,8 +75,7 @@ pub fn StaticPage() zx.Component {
                                             for (0..1000, 0..) |index, _zx_i_1| {
                                                 __zx_children_1[_zx_i_1] = _zx.cmp(
                                                     Row,
-                                                    .{ .src = @src() },
-                                                    .{ .name = "Row" },
+                                                    .{ .src = @src(), .name = "Row" },
                                                     .{ .index = index },
                                                 );
                                             }

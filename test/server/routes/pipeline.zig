@@ -18,6 +18,59 @@ pub const cached = struct {
     }
 };
 
+// /pipeline/cached/*: the layout's `caching` applies to the pages below.
+pub const cached_layout = struct {
+    pub const options: zx.Layout.Options = .{ .caching = .{ .ttl = .fromSeconds(60) } };
+
+    pub fn Layout(_: zx.Layout, children: zx.Component) zx.Component {
+        return children;
+    }
+};
+
+fn Counted(comptime page_options: zx.Page.Options) type {
+    return struct {
+        pub const options = page_options;
+
+        pub fn Page(ctx: zx.Page) !zx.Component {
+            const n = cached.renders.fetchAdd(1, .monotonic);
+            return text(ctx.arena, try std.fmt.allocPrint(ctx.arena, "render {d}", .{n}));
+        }
+    };
+}
+
+pub const inherited = Counted(.{});
+pub const uncached = Counted(.{ .caching = .none });
+pub const dynamic = Counted(.{ .rendering = .request });
+
+// Reads a cookie, sent or not.
+pub const account = struct {
+    pub fn Page(ctx: zx.Page) !zx.Component {
+        return text(ctx.arena, ctx.request.cookies.get("user") orelse "nobody");
+    }
+};
+
+// The proxy decides who gets in; the page itself doesn't look.
+pub const members = struct {
+    pub fn Page(ctx: zx.Page) !zx.Component {
+        return text(ctx.arena, "members only");
+    }
+
+    pub fn PageProxy(ctx: *zx.Proxy) void {
+        if (ctx.request.headers.get("authorization") == null) {
+            ctx.response.setStatus(.unauthorized);
+            ctx.response.text("no");
+            ctx.abort();
+        }
+    }
+};
+
+pub const set_cookie = struct {
+    pub fn Page(ctx: zx.Page) !zx.Component {
+        ctx.response.cookies.set("session", "s", null);
+        return text(ctx.arena, "hello");
+    }
+};
+
 // The page function succeeds; the component fails while rendering.
 fn Failing(comptime err: anyerror) type {
     return struct {
@@ -27,7 +80,7 @@ fn Failing(comptime err: anyerror) type {
 
         pub fn Page(ctx: zx.Page) zx.Component {
             var _zx = zx.x.allocInit(ctx.arena, .{ .src = @src() });
-            return _zx.cmp(Broken, .{ .src = @src() }, .{ .name = "Broken" }, .{});
+            return _zx.cmp(Broken, .{ .src = @src(), .name = "Broken" }, .{});
         }
     };
 }
@@ -71,9 +124,9 @@ pub const nav = struct {
         return _zx.ele(.html, .{ .allocator = ctx.arena, .children = _zx.chs(.{
             _zx.ele(.head, .{ .children = _zx.chs(.{_zx.ele(.title, .{ .children = _zx.chs(.{_zx.txt("Nav")}) })}) }),
             _zx.ele(.body, .{ .children = _zx.chs(.{
-                _zx.cmp(Link, .{ .src = @src() }, .{ .name = "Link" }, .{ .href = "/nav/a", .current = "true" }),
-                _zx.cmp(Link, .{ .src = @src() }, .{ .name = "Link" }, .{ .href = "/nav/a", .current = pageIf(path, "/nav/a") }),
-                _zx.cmp(Link, .{ .src = @src() }, .{ .name = "Link" }, .{ .href = "/nav/b", .current = pageIf(path, "/nav/b") }),
+                _zx.cmp(Link, .{ .src = @src(), .name = "Link" }, .{ .href = "/nav/a", .current = "true" }),
+                _zx.cmp(Link, .{ .src = @src(), .name = "Link" }, .{ .href = "/nav/a", .current = pageIf(path, "/nav/a") }),
+                _zx.cmp(Link, .{ .src = @src(), .name = "Link" }, .{ .href = "/nav/b", .current = pageIf(path, "/nav/b") }),
                 children,
             }) }),
         }) });
@@ -95,8 +148,18 @@ pub const nav = struct {
 pub const nav_page = struct {
     pub fn Page(ctx: zx.Page) zx.Component {
         var _zx = zx.x.allocInit(ctx.arena, .{ .src = @src() });
-        return _zx.cmp(nav.Link, .{ .src = @src() }, .{ .name = "Link" }, .{ .href = "/in-page", .current = "page" });
+        return _zx.cmp(nav.Link, .{ .src = @src(), .name = "Link" }, .{ .href = "/in-page", .current = "page" });
     }
+};
+
+pub const nav_prerendered = struct {
+    pub const options: zx.Page.Options = .{ .rendering = .prerendered };
+    pub const Page = nav_page.Page;
+};
+
+pub const nav_cached = struct {
+    pub const options: zx.Page.Options = .{ .rendering = .prerendered, .caching = .{ .ttl = .fromSeconds(60) } };
+    pub const Page = nav_page.Page;
 };
 
 pub const routed = struct {

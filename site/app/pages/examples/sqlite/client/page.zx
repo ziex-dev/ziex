@@ -28,14 +28,14 @@ const Local = struct {
 
     fn send(_: studio.Remote.Side, id: u32, json: []const u8) void {
         calls.push(id, json) catch return client.receive(id, null);
-        studio.queue.push(&pump);
+        studio.dom.queue.push(&pump);
     }
 
     // Waiting for the worker suspends the page's Zig code, so this runs from the queue.
     fn pump() void {
         while (calls.next()) |call| {
             defer zx.allocator.free(call.json);
-            const body = repl.call(zx.allocator, call.json) catch |err| {
+            const body = repl.call(zx.allocator, zx.io.default(), call.json) catch |err| {
                 std.log.err("sqlite: {t}", .{err});
                 client.receive(call.id, null);
                 continue;
@@ -46,9 +46,9 @@ const Local = struct {
     }
 };
 
-const repl = zx.worker(@import("worker.zig"));
-const studio = @import("ui").studio;
+const repl = zx.client.Worker.of(@import("worker.zig"));
+const studio = @import("kit").studio;
 const backend = @import("../../DbStudio/backend.zig");
 const zx = @import("zx");
 const std = @import("std");
-const Header = @import("../../header.zx").Header;
+const Header = @import("../../Header.zx");

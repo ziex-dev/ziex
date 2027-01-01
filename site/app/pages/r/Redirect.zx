@@ -1,0 +1,23 @@
+const Redirect = @This();
+
+const zx = @import("zx");
+const tags = @import("../components/tags.zx");
+
+link: []const u8,
+
+pub fn render(self: Redirect, allocator: zx.Allocator) zx.Component {
+    return (
+        <html @{allocator} lang="en-US">
+            <head>
+                <meta charset="UTF-8" />
+                <meta http-equiv="refresh" content=`0; url={self.link}` />
+                <tags.GtmHead />
+                <title>Ziex - {self.link}</title>
+            </head>
+            <body>
+                <tags.GtmBody />
+                If you are not redirected automatically, follow this <a href={self.link}>link to the new page</a>.
+            </body>
+        </html>
+    );
+}

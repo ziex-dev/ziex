@@ -83,9 +83,9 @@ module.exports = grammar(zig, {
 
     // Fragment: <>children</>
     zx_fragment: $ => seq(
-      '<>',
+      choice('<>', seq('<', '>')),
       repeat($.zx_child),
-      '</>',
+      choice('</>', seq('</', '>')),
     ),
 
     // HTML tag name (e.g., div, main, button, CustomComponent, icons.GitHub)

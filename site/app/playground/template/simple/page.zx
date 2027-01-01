@@ -12,7 +12,7 @@ fn components(arena: zx.Allocator) []const zx.Component {
     const names = comptime exported();
     const out = arena.alloc(zx.Component, names.len) catch return &.{};
     var x = zx.x.allocInit(arena, .{});
-    inline for (names, out) |name, *c| c.* = x.cmp(@field(playground, name), .{}, .{ .name = name }, .{});
+    inline for (names, out) |name, *c| c.* = x.cmp(@field(playground, name), .{ .name = name }, .{});
     return out;
 }
 

@@ -25,8 +25,8 @@ pub const options = zx.Page.Options{
     .static = staticParams,
 };
 
-fn staticParams(ctx: *zx.Static) !void {
-    for (products.all) |p| try ctx.params.add(.{ .slug = p.slug });
+fn staticParams(static: *zx.Static) !void {
+    for (products.all) |p| try static.params.add(.{ .slug = p.slug });
 }
 
 const products = @import("../products.zig");

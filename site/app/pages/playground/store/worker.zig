@@ -5,7 +5,8 @@
 //   playground/projects/<id>/.files.zon     tab order
 //   playground/projects/<id>/.session.zon   requests, output, preview
 //   playground/projects/<id>/zig-out/       the last build (written by ../worker.zig)
-// A project's id is its template's, or `shared` for an opened link. ZON, so fields can be
+// A project's id is its template's, `shared-<name>-<hash>` for an opened link, or its name.
+// ZON, so fields can be
 // added or dropped without breaking old saves.
 const std = @import("std");
 const zx = @import("zx");
@@ -128,20 +129,32 @@ const state_path = "playground/state.zon";
 const projects_dir = "playground/projects";
 const max_size = 64 << 20;
 
-pub fn load(a: std.mem.Allocator) !Saved {
-    const io = zx.io.Web.io();
+pub fn load(a: std.mem.Allocator, io: std.Io) error{LoadFailed}!Saved {
+    return readSaved(a, io) catch |err| {
+        std.log.err("load: {t}", .{err});
+        return error.LoadFailed;
+    };
+}
+
+fn readSaved(a: std.mem.Allocator, io: std.Io) !Saved {
     const state = readZon(State, a, io, state_path) orelse State{};
     return .{
         .settings = readZon(Settings, a, io, settings_path) orelse .{},
         .current = state.current,
-        .project = if (validId(state.current)) try loadProject(a, state.current) else null,
+        .project = if (validId(state.current)) try readProject(a, io, state.current) else null,
         .projects = try listProjects(a, io),
     };
 }
 
-pub fn loadProject(a: std.mem.Allocator, id: []const u8) !?Project {
+pub fn loadProject(a: std.mem.Allocator, io: std.Io, id: []const u8) error{LoadFailed}!?Project {
+    return readProject(a, io, id) catch |err| {
+        std.log.err("load project: {t}", .{err});
+        return error.LoadFailed;
+    };
+}
+
+fn readProject(a: std.mem.Allocator, io: std.Io, id: []const u8) !?Project {
     if (!validId(id)) return null;
-    const io = zx.io.Web.io();
     var files: std.ArrayList(File) = .empty;
     const order = readZon([]const []const u8, a, io, try projectPath(a, id, ".files.zon")) orelse &.{};
     for (order) |name| {
@@ -158,7 +171,14 @@ pub fn loadProject(a: std.mem.Allocator, id: []const u8) !?Project {
 }
 
 // Files in a `#data=` share payload.
-pub fn openShare(a: std.mem.Allocator, data: []const u8) ![]const File {
+pub fn openShare(a: std.mem.Allocator, data: []const u8) error{InvalidShare}![]const File {
+    return decodeShare(a, data) catch |err| {
+        std.log.err("open share: {t}", .{err});
+        return error.InvalidShare;
+    };
+}
+
+fn decodeShare(a: std.mem.Allocator, data: []const u8) ![]const File {
     const files = try share.decode(a, data);
     const out = try a.alloc(File, files.count());
     for (out, files.keys(), files.values()) |*f, k, v| f.* = .{ .name = k, .content = v };
@@ -166,7 +186,14 @@ pub fn openShare(a: std.mem.Allocator, data: []const u8) ![]const File {
 }
 
 // The `#data=` payload for `files`.
-pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
+pub fn shareData(a: std.mem.Allocator, files: []const File) error{ShareFailed}![]const u8 {
+    return encodeShare(a, files) catch |err| {
+        std.log.err("share: {t}", .{err});
+        return error.ShareFailed;
+    };
+}
+
+fn encodeShare(a: std.mem.Allocator, files: []const File) ![]const u8 {
     const names = try a.alloc([]const u8, files.len);
     const contents = try a.alloc([]const u8, files.len);
     for (files, names, contents) |f, *n, *c| {
@@ -176,22 +203,41 @@ pub fn shareData(a: std.mem.Allocator, files: []const File) ![]const u8 {
     return share.encodePairs(a, names, contents);
 }
 
-pub fn saveSettings(a: std.mem.Allocator, settings: Settings) !void {
-    try writeZon(a, zx.io.Web.io(), settings_path, settings);
+pub fn saveSettings(a: std.mem.Allocator, io: std.Io, settings: Settings) error{SaveFailed}!void {
+    return writeSettings(a, io, settings) catch |err| {
+        std.log.err("save settings: {t}", .{err});
+        return error.SaveFailed;
+    };
+}
+
+fn writeSettings(a: std.mem.Allocator, io: std.Io, settings: Settings) !void {
+    try writeZon(a, io, settings_path, settings);
 }
 
 // Also makes `id` the project the page opens with.
-pub fn saveSession(a: std.mem.Allocator, id: []const u8, session: Session) !void {
+pub fn saveSession(a: std.mem.Allocator, io: std.Io, id: []const u8, session: Session) error{SaveFailed}!void {
+    return writeSession(a, io, id, session) catch |err| {
+        std.log.err("save session: {t}", .{err});
+        return error.SaveFailed;
+    };
+}
+
+fn writeSession(a: std.mem.Allocator, io: std.Io, id: []const u8, session: Session) !void {
     if (!validId(id)) return error.InvalidProject;
-    const io = zx.io.Web.io();
     try writeZon(a, io, try projectPath(a, id, ".session.zon"), session);
     try writeZon(a, io, state_path, State{ .current = id });
 }
 
 /// Also makes `id` the project the page opens with.
-pub fn saveFiles(a: std.mem.Allocator, id: []const u8, files: []const File) !void {
+pub fn saveFiles(a: std.mem.Allocator, io: std.Io, id: []const u8, files: []const File) error{SaveFailed}!void {
+    return writeFiles(a, io, id, files) catch |err| {
+        std.log.err("save files: {t}", .{err});
+        return error.SaveFailed;
+    };
+}
+
+fn writeFiles(a: std.mem.Allocator, io: std.Io, id: []const u8, files: []const File) !void {
     if (!validId(id)) return error.InvalidProject;
-    const io = zx.io.Web.io();
     var names: std.ArrayList([]const u8) = .empty;
     for (files) |f| {
         if (f.readonly or !validName(f.name)) continue;
@@ -205,8 +251,7 @@ pub fn saveFiles(a: std.mem.Allocator, id: []const u8, files: []const File) !voi
 }
 
 // Every project goes; settings stay.
-pub fn clear(a: std.mem.Allocator) void {
-    const io = zx.io.Web.io();
+pub fn clear(a: std.mem.Allocator, io: std.Io) void {
     removeTree(a, io, projects_dir) catch {};
     std.Io.Dir.cwd().deleteFile(io, state_path) catch {};
 }
@@ -220,6 +265,39 @@ fn listProjects(a: std.mem.Allocator, io: std.Io) ![]const []const u8 {
         if (entry.kind == .directory and validId(entry.name)) try ids.append(a, try a.dupe(u8, entry.name));
     }
     return ids.items;
+}
+
+const kept_links = 10;
+
+// Deletes the links opened longest ago, but none the user edited. Returns the projects left.
+pub fn pruneShared(a: std.mem.Allocator, io: std.Io, current: []const u8) error{LoadFailed}![]const []const u8 {
+    return dropLinks(a, io, current) catch |err| {
+        std.log.err("prune: {t}", .{err});
+        return error.LoadFailed;
+    };
+}
+
+fn dropLinks(a: std.mem.Allocator, io: std.Io, current: []const u8) ![]const []const u8 {
+    const Link = struct {
+        id: []const u8,
+        opened: std.Io.Timestamp,
+
+        fn newer(_: void, x: @This(), y: @This()) bool {
+            return x.opened.nanoseconds > y.opened.nanoseconds;
+        }
+    };
+    var links: std.ArrayList(Link) = .empty;
+    for (try listProjects(a, io)) |id| {
+        if (!std.mem.startsWith(u8, id, tpl.shared_prefix) or std.mem.eql(u8, id, current)) continue;
+        const project = (try readProject(a, io, id)) orelse continue;
+        if (!std.mem.endsWith(u8, id, try a.print("-{x:0>16}", .{tpl.hash(project.files)}))) continue;
+        const session = std.Io.Dir.cwd().statFile(io, try projectPath(a, id, ".session.zon"), .{}) catch continue;
+        try links.append(a, .{ .id = id, .opened = session.mtime });
+    }
+    std.mem.sort(Link, links.items, {}, Link.newer);
+    for (links.items[@min(links.items.len, kept_links - 1)..]) |link|
+        try removeTree(a, io, try std.mem.concat(a, u8, &.{ projects_dir, "/", link.id }));
+    return listProjects(a, io);
 }
 
 // Drops the project's files that are no longer tabs (closed or renamed), then the
@@ -307,11 +385,11 @@ fn validId(id: []const u8) bool {
     return std.mem.findAny(u8, id, "/\\") == null;
 }
 
-// Project files only: no metadata (`.x`), build output or escaping the project.
+// Project files only: no metadata (`.x`, but `.env*` is the user's), build output or escaping the project.
 fn validName(name: []const u8) bool {
     if (name.len == 0 or name[0] == '/' or std.mem.find(u8, name, "..") != null) return false;
     if (std.mem.eql(u8, name, "zig-out") or std.mem.startsWith(u8, name, "zig-out/")) return false;
     var it = std.mem.splitScalar(u8, name, '/');
-    while (it.next()) |seg| if (seg.len > 0 and seg[0] == '.') return false;
+    while (it.next()) |seg| if (seg.len > 0 and seg[0] == '.' and !tpl.isEnv(name)) return false;
     return true;
 }

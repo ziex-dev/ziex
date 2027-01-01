@@ -35,51 +35,6 @@
         .ziex = .{
             .path = "../../",
         },
-        .lsp_kit = .{
-            .url = "git+https://github.com/ziex-dev/lsp-kit.git#3e1058db66079911fdde82f833fdce6856e0a706",
-            .hash = "lsp_kit-0.1.0-bi_PL9o2DADHS1PDra3MGz1MXnsboN_ewNvrc419z7Fb",
-        },
-        .tree_sitter = .{
-            .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=zig/0.18.x#853a4a835658c8f63cb7a47376a8a6a9e6704991",
-            .hash = "tree_sitter-0.26.0-8heIfzbHAQDwRNTPQthSzjzxTaP78kz69SsafQhgbdOy",
-            .lazy = true,
-        },
-        .tree_sitter_zx = .{ .path = "../tree-sitter-zx", .lazy = true },
-        .tree_sitter_css = .{
-            .url = "https://github.com/tree-sitter/tree-sitter-css/archive/refs/tags/v0.25.0.tar.gz",
-            .hash = "tree_sitter_css-0.25.0-__8AAAGXCQB2TsZrjyGgGT3mWeHEDDqxHDU8ScXq9v4o",
-            .version = "0.25.0",
-            .paths = .{ "src", "queries", "LICENSE" },
-            .lazy = true,
-        },
-        .tree_sitter_html = .{
-            .url = "https://github.com/tree-sitter/tree-sitter-html/archive/refs/tags/v0.23.2.tar.gz",
-            .hash = "tree_sitter_html-0.23.2-__8AAHfYAQCFeTP-_8lKZa1SI_jocvEtDyNKx5y_o0hL",
-            .version = "0.23.2",
-            .paths = .{ "src", "queries", "LICENSE" },
-            .lazy = true,
-        },
-        .tree_sitter_json = .{
-            .url = "https://github.com/tree-sitter/tree-sitter-json/archive/refs/tags/v0.24.8.tar.gz",
-            .hash = "tree_sitter_json-0.24.8-__8AAP_1AACFHy40VYDimPwX2wf3FGniWd2thD5P6_vT",
-            .version = "0.24.8",
-            .paths = .{ "src", "queries", "LICENSE" },
-            .lazy = true,
-        },
-        .tree_sitter_javascript = .{
-            .url = "https://github.com/tree-sitter/tree-sitter-javascript/archive/refs/tags/v0.25.0.tar.gz",
-            .hash = "tree_sitter_javascript-0.25.0-__8AAJLMLwCTl0j0g_5geiUJ44VfCkWtFC4i37IzjXv3",
-            .version = "0.25.0",
-            .paths = .{ "src", "queries", "LICENSE" },
-            .lazy = true,
-        },
-        .tree_sitter_sql = .{
-            .url = "https://github.com/DerekStride/tree-sitter-sql/releases/download/v0.3.13/tree-sitter-sql-v0.3.13.tar.gz",
-            .hash = "tree_sitter_sql-0.3.13-__8AALFS2wI4VbSgAC4Rb5ss4kR9_sijGNfzqxNnoG3d",
-            .version = "0.3.13",
-            .paths = .{ "src", "queries", "LICENSE" },
-            .lazy = true,
-        },
         // See `zig fetch --save <url>` for a command-line interface for adding dependencies.
         //.example = .{
         //    // When updating this field to a new URL, be sure to delete the corresponding
@@ -122,8 +77,6 @@
         "build.zig",
         "build.zig.zon",
         "component",
-        "editor",
-        "lsp-client",
         // For example...
         //"LICENSE",
         //"README.md",

@@ -6,6 +6,8 @@ const render = @import("../../server/render.zig");
 const Transport = @import("../http/Transport.zig");
 const server = @import("../../server/Server.zig");
 const navigation = @import("Router/navigation.zig");
+const PageCache = @import("../../server/PageCache.zig");
+const Static = @import("Server/Static.zig");
 const routing = @import("Router/routing.zig");
 
 pub const cast = routing.cast;
@@ -611,14 +613,13 @@ fn dispatch(
                 return .response_ready;
             },
             .page_error => |err| return errorOutcome(options, err),
-            .component => |cmp| return .{ .component = .{
-                .component = cmp,
-                .streaming = core_handler.isStreamingEnabled(route),
-            } },
-            .partial => |cmp| return .{ .component = .{
-                .component = cmp,
-                .streaming = core_handler.isStreamingEnabled(route),
-            } },
+            .component, .partial => |cmp| {
+                if (try revalidated(options, route, cmp)) return .response_ready;
+                return .{ .component = .{
+                    .component = cmp,
+                    .streaming = core_handler.isStreamingEnabled(route),
+                } };
+            },
             .not_found => {
                 // Fall through to API route dispatch below.
             },
@@ -651,6 +652,36 @@ fn dispatch(
     // -- Not found --
     const nf_component = core_handler.prepareNotFound(http, pathname, request, response, arena, io, options.app_ctx, matched_route);
     return .{ .not_found = .{ .component = nf_component } };
+}
+
+// A prerendered page this server renders itself: sent with an `ETag`, as its file would be,
+// or as a 304 when the browser has it. False leaves `page` to the backend.
+fn revalidated(options: HandleOptions, route: *const Route, page: Component) !bool {
+    if (comptime zx.platform.isBareMetal()) return false;
+    if (!route.rendering.prerender or route.rendering.stream) return false;
+    if (options.method != .GET and options.method != .HEAD) return false;
+    if (options.http.resGetStatus() != 200) return false;
+    // The dev tools read the component itself.
+    if (options.http.reqHeaderHas("x-zx-devtool")) return false;
+    if (PageCache.routeTtl(route)) |_| return false else |_| {}
+
+    var out: std.Io.Writer.Allocating = .init(options.arena);
+    var component = page;
+    // The backend renders it again to report the error.
+    core_handler.renderHtmlDocument(options.io, &out.writer, &component, options.base_path) catch return false;
+    const body = out.written();
+
+    const http = options.http;
+    const etag = try options.arena.print("\"{x}\"", .{std.hash.Wyhash.hash(0, body)});
+    http.resHeaderSet("ETag", etag);
+    if (http.resHeaderGet("Cache-Control") == null) http.resHeaderSet("Cache-Control", "no-cache");
+    if (http.resHeaderGet("Content-Type") == null) http.resHeaderSet("Content-Type", "text/html");
+    if (http.reqHeaderGet("If-None-Match")) |known| if (Static.etagMatches(known, etag)) {
+        http.resSetStatus(304);
+        return true;
+    };
+    http.resSetBody(body);
+    return true;
 }
 
 pub fn streamComponent(io: std.Io, component: Component, allocator: std.mem.Allocator, writer: *std.Io.Writer, base_path: ?[]const u8) ![]render.AsyncComponent {

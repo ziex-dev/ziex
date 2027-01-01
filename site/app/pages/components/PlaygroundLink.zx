@@ -1,0 +1,20 @@
+const PlaygroundLink = @This();
+
+const zx = @import("zx");
+
+href: ?[]const u8,
+
+pub fn render(self: PlaygroundLink, allocator: zx.Allocator) ?zx.Component {
+    const href = self.href orelse return null;
+    return (
+        <a @{allocator} class="sandbox-open-playground-btn" href={href} target="_blank" rel="noopener noreferrer" title="Open in playground" data-tooltip="Open in playground" aria-label="Open in playground">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 3h7v7" />
+                <path d="M10 14L21 3" />
+                <path d="M21 14v7h-7" />
+                <path d="M3 10V3h7" />
+                <path d="M3 21l11-11" />
+            </svg>
+        </a>
+    );
+}

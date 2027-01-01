@@ -1,13 +1,18 @@
-// Runs in a Web Worker, where `zx.io.Web` has a file system (OPFS behind sync access
+// Runs in a Web Worker, whose `io` has a file system (OPFS behind sync access
 // handles), so plain `std.Io.Dir` works.
 const std = @import("std");
-const zx = @import("zx");
 
 const path = "io-example/notes.txt";
 
 /// Appends `line` to the notes file and returns the whole file.
-pub fn append(gpa: std.mem.Allocator, line: []const u8) ![]const u8 {
-    const io = zx.io.Web.io();
+pub fn append(gpa: std.mem.Allocator, io: std.Io, line: []const u8) error{WriteFailed}![]const u8 {
+    return appendLine(gpa, io, line) catch |err| {
+        std.log.err("append: {t}", .{err});
+        return error.WriteFailed;
+    };
+}
+
+fn appendLine(gpa: std.mem.Allocator, io: std.Io, line: []const u8) ![]const u8 {
     const old = read(gpa, io) catch |err| switch (err) {
         error.FileNotFound => "",
         else => return err,
@@ -21,10 +26,13 @@ pub fn append(gpa: std.mem.Allocator, line: []const u8) ![]const u8 {
     return std.mem.concat(gpa, u8, &.{ old, line, "\n" });
 }
 
-pub fn clear() !void {
-    std.Io.Dir.cwd().deleteFile(zx.io.Web.io(), path) catch |err| switch (err) {
+pub fn clear(io: std.Io) error{DeleteFailed}!void {
+    std.Io.Dir.cwd().deleteFile(io, path) catch |err| switch (err) {
         error.FileNotFound => {},
-        else => return err,
+        else => {
+            std.log.err("clear: {t}", .{err});
+            return error.DeleteFailed;
+        },
     };
 }
 

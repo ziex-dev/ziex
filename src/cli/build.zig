@@ -25,6 +25,11 @@ pub fn run(ctx: Invocation, args: anytype) !void {
         std.process.exit(1);
     }
 
+    if (!args.static and args.@"static-clean-url") {
+        std.log.err("--static-clean-url only applies to --static builds", .{});
+        std.process.exit(1);
+    }
+
     if (args.check) {
         if (args.static or args.prerender) {
             std.log.err("--check can't be combined with --static or --prerender", .{});
@@ -47,6 +52,7 @@ pub fn run(ctx: Invocation, args: anytype) !void {
             .@"build-args" = args.@"build-args",
             .define = args.define,
             .@"prerendered-only" = args.@"prerendered-only",
+            .@"static-clean-url" = args.@"static-clean-url",
         });
     }
 

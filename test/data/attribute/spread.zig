@@ -20,14 +20,12 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     Input,
-                    .{ .src = @src() },
-                    .{ .name = "Input" },
+                    .{ .src = @src(), .name = "Input" },
                     input_props,
                 ),
                 _zx.cmp(
                     Input,
-                    .{ .src = @src() },
-                    .{ .name = "Input" },
+                    .{ .src = @src(), .name = "Input" },
                     _zx.propsM(input_props, .{ .extra = "override" }),
                 ),
             }),

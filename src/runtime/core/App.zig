@@ -96,6 +96,8 @@ pub fn init(inita: zx.Init, alloc: std.mem.Allocator, config: Config, app_ctx: a
 pub fn start(self: *App) !void {
     try self.ensureServer();
     if (comptime zx.platform.role == .server and !zx.platform.isWasmServer() and mode != .static) self.server.info();
+    self.startJobs();
+    defer stopJobs();
 
     const arm_signals = comptime builtin.optimize == .debug and
         zx.platform.os != .freestanding and
@@ -250,7 +252,7 @@ var db: zx.Db = undefined;
 
 var kv_fs: zx.Kv.Fs = undefined;
 var cache_fs: zx.Kv.Fs = undefined;
-var cache_on_kv = false;
+var cache_ready = false;
 
 const AiProvider = if (app_opts.feat_ai_server) std.meta.stringToEnum(zx.Ai.Provider, app_opts.ai_provider).?.Type() else void;
 var ai_provider: AiProvider = undefined;
@@ -276,6 +278,10 @@ else if (wasm_server) .wasm else .fs)) {
 } else void;
 var bucket_backend: BucketBackend = undefined;
 var bucket_env: if (app_opts.feat_bucket_server) std.heap.ArenaAllocator else void = undefined;
+
+// Ours to close, even if the app replaces `zx.queue`.
+var opened_queue: ?zx.Queue = null;
+var queue_runner: if (app_opts.feat_queue_server and !wasm_server) ?zx.Queue.Runner else void = if (app_opts.feat_queue_server and !wasm_server) null else {};
 
 const wasm_server = zx.platform.isWasmServer();
 var secrets_env: ?zx.Secrets.Env = null;
@@ -368,11 +374,11 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
         }
 
         // Feature ==> zx.cache (`@caching`): memory in front of `zx.kv`.
-        if (comptime app_opts.feat_cache_server and wasm_server and wasm_kv_enabled) {
+        if (comptime app_opts.feat_cache_server and wasm_server and wasm_kv_enabled) if (cfg.cache.max_size > 0) {
             cache = try zx.Cache.init(alloc, io, zx.kv, .{ .max_size = cfg.cache.max_size });
             zx.cache = cache;
-            cache_on_kv = true;
-        }
+            cache_ready = true;
+        };
 
         // Feature ==> zx.ai
         if (comptime app_opts.feat_ai_server) {
@@ -394,6 +400,11 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
             if (wasm_server) try initBucket(alloc, io, data_dir);
         }
 
+        // Feature ==> zx.queue
+        if (comptime app_opts.feat_queue_server) {
+            if (wasm_server) try initQueue(alloc, io, cfg);
+        }
+
         if (comptime wasm_server) initDevtoolStorage();
 
         return cfg;
@@ -410,17 +421,17 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
         resolved.kv_subdir = kv_subdir;
     }
 
-    // Feature ==> zx.cache (filesystem backend)
-    if (comptime app_opts.feat_cache_server) {
-        const cache_subdir = try std.Io.Dir.path.join(alloc, &.{ data_dir, "cache" });
-        cache_fs = .{ .io = io, .subdir = cache_subdir };
-        const cache_kv: zx.Kv = cache_fs.kv();
-        cache = try zx.Cache.init(alloc, io, cache_kv, .{
-            .max_size = cfg.cache.max_size,
-        });
+    // Feature ==> zx.cache: memory, in front of the filesystem with `persist`
+    if (comptime app_opts.feat_cache_server) if (cfg.cache.max_size > 0) {
+        if (cfg.cache.persist) {
+            const cache_subdir = try std.Io.Dir.path.join(alloc, &.{ data_dir, "cache" });
+            cache_fs = .{ .io = io, .subdir = cache_subdir };
+            resolved.cache_subdir = cache_subdir;
+        }
+        cache = try zx.Cache.init(alloc, io, if (cfg.cache.persist) cache_fs.kv() else null, .{ .max_size = cfg.cache.max_size });
         zx.cache = cache;
-        resolved.cache_subdir = cache_subdir;
-    }
+        cache_ready = true;
+    };
 
     // Feature ==> zx.db (sqlite, postgres or mysql backend)
     if (comptime app_opts.feat_sqlite_server or app_opts.feat_pg_server or app_opts.feat_mysql_server) {
@@ -438,6 +449,9 @@ fn resolveOptions(alloc: std.mem.Allocator, inita: zx.Init, io: std.Io, config: 
 
     // Feature ==> zx.bucket
     if (comptime app_opts.feat_bucket_server) try initBucket(alloc, io, data_dir);
+
+    // Feature ==> zx.queue
+    if (comptime app_opts.feat_queue_server) try initQueue(alloc, io, cfg);
 
     resolved.data_dir = data_dir;
     resolved.static_dir = static_dir;
@@ -568,6 +582,47 @@ fn initBucket(alloc: std.mem.Allocator, io: std.Io, data_dir: []const u8) !void 
     } else unreachable;
 
     zx.bucket = bucket_backend.bucket();
+}
+
+// QUEUE_URL, else memory (or only the bindings that queue files name, on a wasm server).
+fn initQueue(alloc: std.mem.Allocator, io: std.Io, cfg: Config) !void {
+    const url = envVar(alloc, "QUEUE_URL");
+    defer if (url) |s| alloc.free(s);
+    if (comptime wasm_server) if (url == null) {
+        if (comptime !zx.Queue.jobs.allNameBinding(zx.Queue.jobs.registered())) {
+            std.log.warn("zx.queue: QUEUE_URL is not set; expected binding://<name>", .{});
+        }
+        zx.queue = zx.Queue.Wasm.unbound;
+        return;
+    };
+
+    // Not the URL itself in logs: it may hold a password.
+    const uri = std.Uri.parse(url orelse "memory:") catch return invalidQueueUrl(error.InvalidUrl);
+    zx.queue = zx.Queue.open(alloc, io, uri, cfg.queue.drivers) catch |err| return invalidQueueUrl(err);
+    opened_queue = zx.queue;
+}
+
+fn invalidQueueUrl(err: anyerror) anyerror {
+    const expected = if (wasm_server) "binding://<name>" else "memory: or db:<table>";
+    std.log.err("zx.queue: invalid QUEUE_URL ({t}); expected " ++ expected ++ ", or the scheme of a driver in `.queue.drivers`", .{err});
+    return err;
+}
+
+fn startJobs(self: *App) void {
+    if (comptime !app_opts.feat_queue_server or wasm_server or mode == .static) return;
+    queue_runner = .{
+        .gpa = self.alloc,
+        .io = self.io orelse return,
+        .queue = &zx.queue,
+        .execute = &zx.Queue.jobs.executeRegistered,
+    };
+    queue_runner.?.start();
+}
+
+fn stopJobs() void {
+    if (comptime !app_opts.feat_queue_server or wasm_server) return;
+    if (queue_runner) |*runner| runner.stop();
+    queue_runner = null;
 }
 
 fn initTelemetry(alloc: std.mem.Allocator, io: std.Io, cfg: Config, data_dir: ?[]const u8) void {
@@ -728,6 +783,13 @@ fn freeResolved(alloc: std.mem.Allocator) void {
     Devtool.Storage.env = .{};
     if (comptime mode == .dev and !wasm_server) Devtool.Services.stop();
 
+    // Feature ==> zx.queue; before the database it may use.
+    if (comptime app_opts.feat_queue_server) {
+        zx.queue = .failing;
+        if (opened_queue) |q| q.deinit();
+        opened_queue = null;
+    }
+
     if (resolved.data_dir == null) return;
 
     // Feature ==> zx.db (sqlite, postgres or mysql backend)
@@ -740,14 +802,12 @@ fn freeResolved(alloc: std.mem.Allocator) void {
 
     // Feature ==> zx.cache
     if (comptime app_opts.feat_cache_server) {
-        if (resolved.cache_subdir) |s| {
-            zx.cache.deinit();
-            alloc.free(s);
-        } else if (cache_on_kv) {
+        if (cache_ready) {
             zx.cache.deinit();
             zx.cache = .failing;
-            cache_on_kv = false;
+            cache_ready = false;
         }
+        if (resolved.cache_subdir) |s| alloc.free(s);
     }
 
     // Feature ==> zx.kv

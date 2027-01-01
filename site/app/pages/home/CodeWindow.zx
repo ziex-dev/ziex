@@ -1,0 +1,43 @@
+const CodeWindow = @This();
+
+const zx = @import("zx");
+const Snippet = @import("../reference/Snippet.zig");
+const share = @import("share.zig");
+const util = @import("../reference/util.zig");
+const PlaygroundButton = @import("PlaygroundButton.zx");
+const WindowHeading = @import("WindowHeading.zx");
+
+title: []const u8,
+heading: []const u8 = "",
+snippet: Snippet,
+preview: ?zx.Component = null,
+
+pub fn render(self: CodeWindow, allocator: zx.Allocator) zx.Component {
+    const code = self.snippet.text(allocator);
+    const url = share.url(allocator, &.{.{ .code = code, .filename = self.title }}) catch null;
+    const highlighted = util.highlightZx(allocator, code) catch code;
+    const class = if (self.preview == null) "code-example code-example--compact" else "code-preview-example code-example code-example--compact";
+
+    return (
+        <div @{allocator} {class}>
+            <div class="code-example-header">
+                <WindowHeading heading={self.heading} />
+                <div class="code-example-actions"><PlaygroundButton {url} /></div>
+                <div class="code-example-title">{self.title}</div>
+            </div>
+            {if (self.preview) |preview| (
+                <div class="code-preview-body">
+                    <div class="code-preview-code">
+                        <pre><code class="hljs" @escaping={.none}>{highlighted}</code></pre>
+                    </div>
+                    <div class="code-preview-pane">
+                        <div class="code-preview-pane-header">Preview</div>
+                        <div class="code-preview-pane-content">{preview}</div>
+                    </div>
+                </div>
+            ) else (
+                <pre><code class="hljs" @escaping={.none}>{highlighted}</code></pre>
+            )}
+        </div>
+    );
+}

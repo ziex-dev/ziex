@@ -1,6 +1,6 @@
-pub fn Page(ctx: zx.Page) zx.Component {
+pub fn Page(page: zx.Page) zx.Component {
     return (
-        <main @allocator={ctx.arena}>
+        <main @allocator={page.arena}>
             <h1>Build options</h1>
             <p>Version {config.version}, from build.zig.zon</p>
             <Counter @client />

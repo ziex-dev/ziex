@@ -44,5 +44,6 @@ comptime {
     if (imports.bindings) {
         @export(&WasmServer.serveCurrent, .{ .name = "__zx_serve" });
         @export(&WasmServer.socketEvent, .{ .name = "__zx_ws_event" });
+        @export(&WasmServer.runJob, .{ .name = "__zx_job" });
     }
 }

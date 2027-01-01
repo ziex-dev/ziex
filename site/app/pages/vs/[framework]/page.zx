@@ -32,7 +32,7 @@ const jetzig_comparisons = [_]ComparisonRow{
     .{ .aspect = "Routing", .ziex = "File-system routing for pages/layouts + co-located route handlers", .framework = "File-based view routing to Zig functions + custom routes" },
     .{ .aspect = "HTML Rendering", .ziex = "Component-driven rendering with JSX-like syntax", .framework = "Zmpl templates with layouts/partials and static rendering support" },
     .{ .aspect = "Response Defaults", .ziex = "Page rendering by default; API behavior via route handlers", .framework = "HTML default, with automatic JSON endpoints (.json/Accept header)" },
-    .{ .aspect = "Static Generation", .ziex = "Static export with options.static and ctx.params.add()", .framework = "Static content generation and static param definitions" },
+    .{ .aspect = "Static Generation", .ziex = "Static export with options.static and static.params.add()", .framework = "Static content generation and static param definitions" },
     .{ .aspect = "Middleware", .ziex = "Route/page middleware in app stack", .framework = "Custom middleware chain with built-in htmx middleware" },
     .{ .aspect = "State/Auth", .ziex = "Cookie APIs + proxy state patterns for auth/session flows", .framework = "Built-in cookies and sessions" },
     .{ .aspect = "Database", .ziex = "Bring your own data layer/integration", .framework = "JetQuery integration (PostgreSQL adapter available)" },
@@ -211,9 +211,9 @@ pub const options = zx.Page.Options{
     .static = staticParams,
 };
 
-fn staticParams(ctx: *zx.Static) !void {
+fn staticParams(static: *zx.Static) !void {
     for (frameworks) |framework| {
-        try ctx.params.add(.{ .framework = framework.slug });
+        try static.params.add(.{ .framework = framework.slug });
     }
 }
 const asset = @import("../../asset.zig");

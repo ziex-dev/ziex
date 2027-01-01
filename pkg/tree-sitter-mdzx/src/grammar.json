@@ -6717,8 +6717,26 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "STRING",
-          "value": "<>"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "<>"
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "<"
+                },
+                {
+                  "type": "STRING",
+                  "value": ">"
+                }
+              ]
+            }
+          ]
         },
         {
           "type": "REPEAT",
@@ -6728,8 +6746,26 @@
           }
         },
         {
-          "type": "STRING",
-          "value": "</>"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "</>"
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "</"
+                },
+                {
+                  "type": "STRING",
+                  "value": ">"
+                }
+              ]
+            }
+          ]
         }
       ]
     },

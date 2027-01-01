@@ -1,0 +1,49 @@
+//! A child whose `once` and `cleanup` calls write to its parent's log.
+const Log = zx.State([]const u8);
+
+pub fn Lifecycle(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const shown = hooks.state(bool, false);
+    const version = hooks.state(u32, 1);
+    const log = hooks.state([]const u8, "");
+    return (
+        <div @{allocator}>
+            <button type="button" id="show" onclick={hooks.bind(show, .{shown})}>Show</button>
+            <button type="button" id="bump" onclick={hooks.bind(bump, .{version})}>Bump</button>
+            {if (shown.get()) (<Child version={version.get()} log={log} />)}
+            <output>{log.get()}</output>
+        </div>
+    );
+}
+
+fn Child(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { version: u32, log: *Log }) zx.Component {
+    const text = allocator.print("v{d}", .{props.version}) catch "";
+    hooks.once(mounted, .{ props.log, text });
+    hooks.once(add, .{ props.log, "again" });
+    hooks.cleanup(add, .{ props.log, text });
+    hooks.cleanup(add, .{ props.log, "last" });
+    return (<p id="child" @{allocator}>{text}</p>);
+}
+
+fn show(_: zx.client.Event, shown: *zx.State(bool)) void {
+    shown.set(!shown.get());
+}
+
+fn bump(_: zx.client.Event, version: *zx.State(u32)) void {
+    version.set(version.get() + 1);
+}
+
+// Fails unless the child is already in the document.
+fn mounted(log: *Log, text: []const u8) !void {
+    const js = zx.client.js;
+    const document = try js.global.get(js.Object, "document");
+    defer document.deinit();
+    const child = try document.call(js.Object, "getElementById", .{js.string("child")});
+    defer child.deinit();
+    add(log, text);
+}
+
+fn add(log: *Log, text: []const u8) void {
+    log.set(zx.allocator.print("{s}{s};", .{ log.get(), text }) catch return);
+}
+
+const zx = @import("zx");

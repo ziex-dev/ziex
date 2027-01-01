@@ -13,7 +13,7 @@ const expectEqualStrings = std.testing.expectEqualStrings;
 
 fn send(arena: std.mem.Allocator, request: protocol.Request) !protocol.Response {
     const body = try std.json.Stringify.valueAlloc(arena, request, .{});
-    const json = try Services.handle(arena, io, body, null);
+    const json = try Services.handle(arena, io, body);
     return std.json.parseFromSliceLeaky(protocol.Response, arena, json, .{});
 }
 

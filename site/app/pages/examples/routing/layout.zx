@@ -22,4 +22,4 @@ fn current(path: []const u8, href: []const u8) ?[]const u8 {
 const products = @import("products.zig");
 const zx = @import("zx");
 const std = @import("std");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

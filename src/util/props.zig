@@ -194,6 +194,81 @@ pub fn Merged(comptime Base: type, comptime Override: type) type {
     return @Struct(.auto, null, &field_names, &field_types, &field_attrs);
 }
 
+// The first type in `T` whose contents `hash` can't take, or null: markup, functions,
+// and pointers that may lead back to where they came from.
+pub fn unhashable(comptime T: type) ?type {
+    return unhashableIn(T, &.{});
+}
+
+fn unhashableIn(comptime T: type, comptime visited: []const type) ?type {
+    if (T == zx.Component) return T;
+    const seen = visited ++ [_]type{T};
+    switch (@typeInfo(T)) {
+        .void, .null, .bool, .int, .float, .@"enum", .enum_literal, .comptime_int, .comptime_float => return null,
+        .optional => |o| return unhashableIn(o.child, seen),
+        .array => |a| return unhashableIn(a.child, seen),
+        .pointer => |p| switch (p.size) {
+            .slice => return if (std.mem.findScalar(type, seen, p.child) != null) null else unhashableIn(p.child, seen),
+            .one => return if (std.mem.findScalar(type, seen, p.child) != null) T else unhashableIn(p.child, seen),
+            else => return T,
+        },
+        .@"struct" => |s| {
+            for (s.field_types) |F| if (unhashableIn(F, seen)) |bad| return bad;
+            return null;
+        },
+        .@"union" => |u| {
+            if (u.tag_type == null) return T;
+            for (u.field_types) |F| if (unhashableIn(F, seen)) |bad| return bad;
+            return null;
+        },
+        else => return T,
+    }
+}
+
+// By contents, following slices and pointers. SHA-256, so that no visitor can pick a
+// value that finds another's cached HTML.
+pub fn hash(props: anytype) [16]u8 {
+    var h: std.crypto.hash.sha2.Sha256 = .init(.{});
+    hashValue(&h, props);
+    var out: [32]u8 = undefined;
+    h.final(&out);
+    return out[0..16].*;
+}
+
+fn hashValue(h: *std.crypto.hash.sha2.Sha256, value: anytype) void {
+    const T = @TypeOf(value);
+    switch (@typeInfo(T)) {
+        .void, .null, .comptime_int, .comptime_float, .enum_literal => {},
+        .bool => h.update(&.{@intFromBool(value)}),
+        .int => |i| {
+            // Whole bytes without padding, the same on every target.
+            const Wide = if (i.bits > 128) @compileError("integer too wide to hash") else if (i.signedness == .signed) i128 else u128;
+            var bytes: [16]u8 = undefined;
+            std.mem.writeInt(Wide, &bytes, value, .little);
+            h.update(&bytes);
+        },
+        .float => h.update(std.mem.asBytes(&@as(f128, value))),
+        .@"enum" => hashValue(h, @backingInt(value)),
+        .optional => {
+            h.update(&.{@intFromBool(value != null)});
+            if (value) |v| hashValue(h, v);
+        },
+        .array => for (value) |item| hashValue(h, item),
+        .pointer => |p| if (p.size == .one) hashValue(h, value.*) else {
+            hashValue(h, @as(u64, value.len));
+            if (p.child == u8) h.update(value) else for (value) |item| hashValue(h, item);
+        },
+        .@"struct" => |s| inline for (s.field_names) |name| hashValue(h, @field(value, name)),
+        .@"union" => switch (value) {
+            inline else => |payload, tag| {
+                hashValue(h, tag);
+                hashValue(h, payload);
+            },
+        },
+        else => comptime unreachable,
+    }
+}
+
 fn serializable(comptime T: type) bool {
     return serializableImpl(T, &.{});
 }

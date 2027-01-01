@@ -1,32 +1,20 @@
-// Transport for pkg/ui's storage explorer: HTTP to the dev app for server storage, evals in the
+// Transport for the kit's storage explorer: HTTP to the dev app for server storage, evals in the
 // inspected page for the browser's.
 const std = @import("std");
 const zx = @import("zx");
-const ui = @import("ui");
+const kit = @import("kit");
 const api = @import("../api.zig");
 const data = @import("../data.zig");
 const panel = @import("../panel.zig");
-const highlighting = @import("editor_core").highlight;
 
 const gpa = zx.allocator;
-const Side = ui.studio.Remote.Side;
-const worker = zx.worker(@import("worker.zig"));
+const Side = kit.studio.Remote.Side;
 
-pub const explorer = ui.studio.Explorer(struct {
+pub const explorer = kit.studio.Explorer(struct {
     pub const send = sendRequest;
     pub const unavailable = whyUnavailable;
-    pub const highlighter: ui.studio.Highlighter = .{ .highlight = highlight, .close = close };
+    pub const highlighter = kit.code_editor.highlighter.through(zx.client.Worker.of(@import("worker.zig")));
 });
-
-fn highlight(_: ?*anyopaque, arena: std.mem.Allocator, request: highlighting.Request) anyerror!highlighting.Response {
-    if (comptime !zx.platform.isClient()) return .{};
-    return worker.highlight(arena, request);
-}
-
-fn close(_: ?*anyopaque, id: u32) void {
-    if (comptime !zx.platform.isClient()) return;
-    worker.close(id) catch {};
-}
 
 pub fn invalidate() void {
     explorer.reload();

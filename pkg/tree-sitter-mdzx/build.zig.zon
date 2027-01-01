@@ -12,9 +12,13 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "package.zig",
         "bindings/zig",
         "src",
         "queries",
+        "kit.scm",
+        "tree-sitter-mdzx-inline/src",
+        "tree-sitter-mdzx-inline/queries",
         "LICENSE",
         "README.md",
     },

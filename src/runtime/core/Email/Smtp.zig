@@ -303,7 +303,7 @@ pub const Client = struct {
         var buf: [64]u8 = undefined;
         if (name.len > buf.len) return false;
         const key = buf[0..name.len];
-        std.ascii.upperString(key, name);
+        _ = std.ascii.upperString(key, name);
         return c.ext.contains(key);
     }
 
@@ -312,7 +312,7 @@ pub const Client = struct {
         var buf: [64]u8 = undefined;
         if (name.len > buf.len) return null;
         const key = buf[0..name.len];
-        std.ascii.upperString(key, name);
+        _ = std.ascii.upperString(key, name);
         return c.ext.get(key);
     }
 
@@ -393,7 +393,7 @@ pub const Client = struct {
             const sp = std.mem.findScalar(u8, line, ' ') orelse line.len;
             var key_buf: [64]u8 = undefined;
             if (sp > key_buf.len) continue;
-            std.ascii.upperString(key_buf[0..sp], line[0..sp]);
+            _ = std.ascii.upperString(key_buf[0..sp], line[0..sp]);
             const key = try c.allocator.dupe(u8, key_buf[0..sp]);
             errdefer c.allocator.free(key);
             const param = try c.allocator.dupe(u8, if (sp < line.len) line[sp + 1 ..] else "");

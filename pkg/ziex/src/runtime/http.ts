@@ -32,7 +32,7 @@ function notifyCommitted(http: HttpState): void {
     for (const resolve of waiters) resolve();
 }
 
-function whenCommitted(http: HttpState): Promise<void> {
+export function whenCommitted(http: HttpState): Promise<void> {
     if (http.committed) return Promise.resolve();
     return new Promise((resolve) => {
         http.commitWaiters.push(resolve);

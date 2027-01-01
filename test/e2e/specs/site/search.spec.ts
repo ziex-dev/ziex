@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { waitForIslands } from '../../helpers/islands';
 
-// Docs search is a ziex client component (components/docs_search.zx).
+// Docs search is a ziex client component (components/DocsSearch.zx).
 test.describe('Docs search', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/learn');

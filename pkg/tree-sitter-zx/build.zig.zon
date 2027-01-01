@@ -12,9 +12,11 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "package.zig",
         "bindings/zig",
         "src",
         "queries",
+        "kit.scm",
         "LICENSE",
         "README.md",
     },

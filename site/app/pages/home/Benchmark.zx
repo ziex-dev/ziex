@@ -1,0 +1,190 @@
+const Benchmark = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const bench = @import("../bench.zon");
+const icons = @import("../components/icons.zx");
+const util = @import("../reference/util.zig");
+
+id: []const u8,
+label: []const u8,
+unit: []const u8,
+detail: []const u8,
+rows: []const Row,
+lower_is_better: bool = false,
+under_load: bool = true,
+repeated: bool = true,
+
+pub const run = bench.run;
+
+pub const Row = struct {
+    label: []const u8,
+    value: f64,
+    display: []const u8,
+    share: f64 = 0,
+    ratio: []const u8 = "",
+    versus: []const Versus = &.{},
+    framework: Framework = .{},
+    metrics: []const Metric = &.{},
+};
+
+pub const Metric = struct {
+    label: []const u8,
+    value: []const u8,
+};
+
+pub const Versus = struct {
+    label: []const u8,
+    framework: Framework,
+    text: []const u8,
+    spoken: []const u8,
+    result: []const u8,
+
+    fn init(label: []const u8, other: Framework, gain: f64) Versus {
+        const factor = @max(gain, 1 / gain);
+        if (factor < 1.05) return .{ .label = label, .framework = other, .text = "≈ 1×", .spoken = "about the same", .result = "same" };
+        const ratio = util.formatRatio(factor);
+        if (gain > 1) return .{ .label = label, .framework = other, .text = "▲ " ++ ratio, .spoken = ratio ++ " better", .result = "better" };
+        return .{ .label = label, .framework = other, .text = "▼ " ++ ratio, .spoken = ratio ++ " worse", .result = "worse" };
+    }
+};
+
+pub const all = [_]Benchmark{
+    .{
+        .id = "bench-tab-ssr",
+        .label = "Throughput",
+        .unit = "req/s",
+        .detail = "Server-rendered pages per second",
+        .rows = &buildRows(measures.rps, util.formatLargeNumber, false, &.{ measures.spread, measures.response }),
+    },
+    .{
+        .id = "bench-tab-latency",
+        .label = "Latency",
+        .unit = "p99",
+        .detail = "99% of responses were at least this fast at full load",
+        .rows = &buildRows(measures.p99, util.formatLatency, true, &.{ measures.p50, measures.rps }),
+        .lower_is_better = true,
+    },
+    .{
+        .id = "bench-tab-cpu",
+        .label = "Efficiency",
+        .unit = "CPU / req",
+        .detail = "CPU time spent on each request, across all threads",
+        .rows = &buildRows(measures.cpu_req, util.formatMicros, true, &.{ measures.syscalls, measures.cpu_avg }),
+        .lower_is_better = true,
+    },
+    .{
+        .id = "bench-tab-memory",
+        .label = "Memory",
+        .unit = "peak RSS",
+        .detail = "Highest resident memory of the server under load",
+        .rows = &buildRows(measures.peak, util.formatMemory, true, &.{measures.idle}),
+        .lower_is_better = true,
+    },
+    .{
+        .id = "bench-tab-cold-start",
+        .label = "Cold Start",
+        .unit = "first response",
+        .detail = "From starting the container to its first rendered page",
+        .rows = &buildRows(measures.cold, util.formatColdStart, true, &.{measures.image}),
+        .lower_is_better = true,
+        .under_load = false,
+    },
+    .{
+        .id = "bench-tab-image-size",
+        .label = "Size",
+        .unit = "compressed",
+        .detail = "Docker image, including its Debian or Bun base image",
+        .rows = &buildRows(measures.image, util.formatImageSize, true, &.{measures.binary}),
+        .lower_is_better = true,
+        .under_load = false,
+        .repeated = false,
+    },
+    // TODO: currently it is hard to auto calc build time from inside docker build
+};
+
+pub const Framework = struct {
+    url: []const u8 = "",
+    icon_fn: ?*const fn (allocator: zx.Allocator) zx.Component = null,
+    color: []const u8 = "",
+
+    fn find(comptime id: []const u8) Framework {
+        const known = .{
+            .jetzig = Framework{ .url = "https://jetzig.dev", .icon_fn = &icons.JetzigLogo, .color = "#f7941d" },
+            .leptos = Framework{ .url = "https://leptos.dev", .icon_fn = &icons.LeptosLogo, .color = "#ef3939" },
+            .solidjs = Framework{ .url = "https://start.solidjs.com", .icon_fn = &icons.SolidLogo, .color = "#76b3e1" },
+            .dioxus = Framework{ .url = "https://dioxuslabs.com", .icon_fn = &icons.DioxusLogo, .color = "#00a8d6" },
+            .nextjs = Framework{ .url = "https://nextjs.org", .icon_fn = &icons.NextLogo, .color = "#ffffff" },
+        };
+        return if (@hasField(@TypeOf(known), id)) @field(known, id) else .{};
+    }
+};
+
+const Measure = struct {
+    label: []const u8,
+    field: []const u8,
+    format: fn (f64) []const u8,
+};
+
+fn buildRows(comptime primary: Measure, comptime display: fn (f64) []const u8, comptime lower_is_better: bool, comptime details: []const Measure) [bench_len]Row {
+    @setEvalBranchQuota(1_000_000);
+    var rows: [bench_len]Row = undefined;
+    for (@typeInfo(@TypeOf(bench_results)).@"struct".field_names, 0..) |field_name, i| {
+        const d = @field(bench_results, field_name);
+        var metrics: [details.len + 1]Metric = undefined;
+        for ([_]Measure{primary} ++ details, 0..) |metric, m| {
+            metrics[m] = .{ .label = metric.label, .value = metric.format(@field(d, metric.field)) };
+        }
+        const final = metrics;
+        const value: f64 = @field(d, primary.field);
+        rows[i] = .{
+            .label = d.label,
+            .value = value,
+            .display = display(value),
+            .framework = .find(d.id),
+            .metrics = &final,
+        };
+    }
+    std.sort.insertion(Row, &rows, {}, struct {
+        fn lessThan(_: void, a: Row, b: Row) bool {
+            return if (lower_is_better) a.value < b.value else a.value > b.value;
+        }
+    }.lessThan);
+    const best = rows[0].value;
+    const max = @max(best, rows[bench_len - 1].value);
+    const sorted = rows;
+    for (&rows, 0..) |*row, i| {
+        row.share = if (max == 0) 0 else row.value / max;
+        row.ratio = util.formatRatio(row.value / best);
+        var versus: [bench_len - 1]Versus = undefined;
+        var n: usize = 0;
+        for (sorted, 0..) |other, j| {
+            if (i == j) continue;
+            const gain = if (lower_is_better) other.value / row.value else row.value / other.value;
+            versus[n] = .init(other.label, other.framework, gain);
+            n += 1;
+        }
+        const final = versus;
+        row.versus = &final;
+    }
+    return rows;
+}
+
+const measures = struct {
+    const rps: Measure = .{ .label = "Requests/sec", .field = "requests_per_sec", .format = util.formatRequests };
+    const spread: Measure = .{ .label = "Spread between runs", .field = "rps_spread_pct", .format = util.formatSpread };
+    const response: Measure = .{ .label = "Response size", .field = "response_bytes", .format = util.formatBytes };
+    const p50: Measure = .{ .label = "P50 latency", .field = "p50_latency_ms", .format = util.formatLatency };
+    const p99: Measure = .{ .label = "P99 latency", .field = "p99_latency_ms", .format = util.formatLatency };
+    const cpu_req: Measure = .{ .label = "CPU per request", .field = "cpu_us_per_req", .format = util.formatMicros };
+    const cpu_avg: Measure = .{ .label = "CPU used of 2 cores", .field = "cpu_avg_pct", .format = util.formatCpuPeak };
+    const syscalls: Measure = .{ .label = "Syscalls per request", .field = "syscalls_per_req", .format = util.formatCount };
+    const idle: Measure = .{ .label = "Idle memory", .field = "idle_memory_mb", .format = util.formatMemory };
+    const peak: Measure = .{ .label = "Peak memory", .field = "peak_memory_mb", .format = util.formatMemory };
+    const cold: Measure = .{ .label = "Cold start", .field = "cold_start_ms", .format = util.formatColdStart };
+    const image: Measure = .{ .label = "Image size", .field = "image_mb", .format = util.formatImageSize };
+    const binary: Measure = .{ .label = "Binary size", .field = "binary_mb", .format = util.formatBinarySize };
+};
+
+const bench_results = bench.results;
+const bench_len = @typeInfo(@TypeOf(bench_results)).@"struct".field_types.len;

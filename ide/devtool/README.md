@@ -6,7 +6,7 @@ Chrome, Firefox and Safari, and as a website (devtool.ziex.dev).
 ```
 app/                  panel app, all Zig (panel.zig talks to the inspected page)
   pages/inspected.js  helper the panel evals in the inspected page
-  pages/storage/      Storage panel; the UI is pkg/ui's `studio`
+  pages/storage/      Storage panel; the UI is the kit's `studio`
   pages/services/     Services panel: email, flags, cache, live connections
   pages/bundle/       Bundle panel
 extension/
@@ -36,13 +36,12 @@ Browses and edits what the inspected app stores. Requests and answers are
   IndexedDB, Cache storage): `storage` in `inspected.js`, so it needs the
   extension.
 
-Files open in the editor (`pkg/ui/editor`). Zig, ZX, CSS, HTML, JSON and
-JavaScript are highlighted with tree-sitter in a Web Worker (`storage/worker.zig`);
-other languages get basic colors from `editor/core/lexer.zig`, and so does
-everything when the worker can't run.
+Files open in the kit's code editor. Zig, ZX, CSS, HTML, JSON, JavaScript and
+TypeScript are highlighted with tree-sitter in a Web Worker (`storage/worker.zig`),
+which fetches each language when a file first needs it. Other languages get basic
+colors, and so does everything when the worker can't run.
 
-Databases open in the SQL studio, the one the site's examples use
-(`pkg/ui/component/studio`):
+Databases open in the kit's SQL studio, the one the site's examples use:
 
 - **Editing:** double-click a cell. Changes wait until you apply them, in one
   transaction that fails if a row changed since it was loaded. Results are

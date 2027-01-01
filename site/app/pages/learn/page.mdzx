@@ -1,109 +1,26 @@
 ---
-const std = @import("std");
 const zx = @import("zx");
-const util = @import("../reference/util.zig");
-const examples = @import("../examples/feature_examples.zx");
-const examples_src = @embedFile("../examples/feature_examples.zx");
+const Snippet = @import("../reference/Snippet.zig");
 const api_docs = @import("../reference/api_docs.zig");
-const api_src = @embedFile("../reference/api_examples.zx");
-const build_src = @embedFile("../reference/build_examples.zig");
-const shop_style_src = @embedFile("../reference/snippets/shop/style.zig");
-const shop_src = @embedFile("../reference/snippets/shop/page.zx");
-const symbols = @import("../reference/symbols.zig");
-
-const ExampleBlock = @import("../components/example_block.zx").ExampleBlock;
-const File = @import("../components/example_block.zx").File;
-const CodeBlock = @import("../components/code_block.zx").CodeBlock;
-const ApiTable = @import("../components/api_table.zx").ApiTable;
-const Experimental = @import("../components/experimental.zx").Experimental;
-const ProjectTree = @import("../components/project_tree.zx").ProjectTree;
-const InstallCLI = @import("../components/install_guide.zx").InstallCLI;
-const InstallZig = @import("../components/install_guide.zx").InstallZig;
+const examples = @import("../examples/feature_examples.zx");
 const diagram = @import("../components/diagram.zx");
-const Flow = diagram.Flow;
-const RequestDiagram = diagram.RequestDiagram;
-const TargetsDiagram = diagram.TargetsDiagram;
+const DocsPage = @import("../components/DocsPage.zx");
+const ApiTable = @import("../components/ApiTable.zx");
+const CodeBlock = @import("../components/CodeBlock.zx");
+const CreateProject = @import("../components/CreateProject.zx");
+const EditorSetup = @import("../components/EditorSetup.zx");
+const ExampleBlock = @import("../components/ExampleBlock.zx");
+const Experimental = @import("../components/Experimental.zx");
+const InstallCli = @import("../components/InstallCli.zx");
+const InstallZig = @import("../components/InstallZig.zx");
+const ProjectTree = @import("../components/ProjectTree.zx");
+const version = @import("../components/version.zx");
 
-const ziex_org_url = zx.info.repository[0..(zx.info.repository.len - "/ziex".len)];
-const repo_path = zx.info.repository["https://github.com/".len..];
+page: zx.Page,
 
-const Versions = struct {
-    pub const Release = struct {
-        version: []const u8,
-        minimum_zig_version: []const u8,
-        branch: []const u8,
-        status: ReleaseStatus,
-    };
-
-    pub const ReleaseStatus = enum { current, latest, development, stale };
-
-    releases: []const Release,
-};
-
-const versions: Versions = @import("../versions.zon");
-
-const Learn = @This();
-
-ctx: zx.Page,
-
-pub fn init(page: zx.Page) !Learn {
-    if (page.request.method != .GET) return error.MethodNotAllowed;
-    return .{ .ctx = page };
-}
-
-pub fn Page(page: zx.Page) !zx.Component {
-    const learn = try init(page);
-    return (
-        <fragment @allocator={page.arena}>
-            <section class="section learn-header docs-page-header">
-                <p class="section-category">Learn</p>
-                <h1>Quick Start</h1>
-                <p class="lead">Install Ziex, build a page, and deploy it.</p>
-            </section>
-            <div class="section docs-prose">{symbols.link(page.arena, learn.render(page.arena))}</div>
-        </fragment>
-    );
-}
-
-fn snip(page: zx.Page, comptime name: []const u8) []const u8 {
-    return util.extractSection(page.arena, examples_src, symbols.section("feature_examples.zx", name));
-}
-
-fn unwrapped(page: zx.Page, comptime name: []const u8) []const u8 {
-    return util.extractUnwrapSection(page.arena, examples_src, symbols.section("feature_examples.zx", name));
-}
-
-fn api(page: zx.Page, comptime name: []const u8) []const u8 {
-    return util.extractSection(page.arena, api_src, symbols.section("api_examples.zx", name));
-}
-
-fn buildZig(page: zx.Page, comptime name: []const u8) []const u8 {
-    return util.extractBody(page.arena, build_src, symbols.section("build_examples.zig", name));
-}
-
-const client_steps = diagram.client_steps;
-
-fn html(page: zx.Page, component: zx.Component) []const u8 {
-    return util.renderComponentToHtml(page.arena, component);
-}
-
-fn layoutHtml(page: zx.Page) []const u8 {
-    const layout_ctx = zx.Layout{
-        .request = page.request,
-        .response = page.response,
-        .allocator = page.arena,
-        .arena = page.arena,
-        .io = page.io,
-        .trace = page.trace,
-    };
-    return html(page, examples.Learn__Layout(layout_ctx, examples.Learn__Page(page)));
-}
-
-fn layoutFiles(page: zx.Page) []const File {
-    const files = page.arena.alloc(File, 2) catch unreachable;
-    files[0] = .{ .filename = "layout.zx", .code = snip(page, "Learn: layout") };
-    files[1] = .{ .filename = "page.zx", .code = snip(page, "Learn: page") };
-    return files;
+pub fn Page(page: zx.Page) zx.Component {
+    const content = render(.{ .page = page }, page.arena);
+    return (<DocsPage @allocator={page.arena} category="Learn" title="Quick Start" lead="Install Ziex, build a page, and deploy it.">{content}</DocsPage>);
 }
 ---
 
@@ -111,7 +28,7 @@ fn layoutFiles(page: zx.Page) []const File {
 
 Install the CLI:
 
-<InstallCLI />
+<InstallCli />
 
 The CLI is optional. [Create a Project](#create-project) also covers npm, a template and an existing Zig project.
 
@@ -123,11 +40,7 @@ Ziex <code>{zx.info.version}</code> requires Zig <code>{zx.info.minimum_zig_vers
 
 Other releases:
 
-<ul>
-    {for (versions.releases) |release| (
-        <li><a href=`{zx.info.repository}/releases/tag/v{release.version}` target="_blank" rel="noopener noreferrer">{release.version}</a> (requires Zig {release.minimum_zig_version})</li>
-    )}
-</ul>
+<version.Releases />
 
 ## Create a Project {#create-project}
 
@@ -138,157 +51,7 @@ Other releases:
 | **Manual** | You have a Zig project already |
 | **Node.js** | You use npm or Bun |
 
-<div>
-    <div class="simple-tab-header">
-        <input type="radio" id="tab-cli" name="create-project" class="simple-tab-radio" checked="true" aria-label="CLI setup method" />
-        <input type="radio" id="tab-template" name="create-project" class="simple-tab-radio" aria-label="Template setup method" />
-        <input type="radio" id="tab-manual" name="create-project" class="simple-tab-radio" aria-label="Manual setup method" />
-        <input type="radio" id="tab-nodejs" name="create-project" class="simple-tab-radio" aria-label="Node.js setup method" />
-        <label for="tab-cli" class="simple-tab-label">CLI</label>
-        <label for="tab-template" class="simple-tab-label">Template</label>
-        <label for="tab-manual" class="simple-tab-label">Manual</label>
-        <label for="tab-nodejs" class="simple-tab-label">Node.js</label>
-    </div>
-    <div class="simple-tab-content" id="content-cli">
-        <p>Create the project:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code">
-                    <span class="install-prompt">$ </span>
-                    <span class="hl-function">zx</span>
-                    <span class="hl-operator"> init </span>
-                    <span class="hl-variable">my-app</span>
-                </div>
-            </div>
-        </div>
-
-        <p>Start it. It rebuilds when you save:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="hl-function">cd </span><span class="hl-variable">my-app</span></div>
-                    <div><span class="install-prompt">$ </span><span class="hl-function">zig </span><span class="hl-operator">build </span><span class="hl-variable">dev</span></div>
-                </div>
-            </div>
-        </div>
-
-        <p>Open <code>http://localhost:3000</code>.</p>
-    </div>
-    <div class="simple-tab-content" id="content-template">
-        <p>Clone the template:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="hl-function">git </span><span class="hl-operator">clone </span><span class="hl-variable">{ziex_org_url}/template-starter </span><span class="hl-variable">my-app</span></div>
-                    <div><span class="install-prompt">$ </span><span class="hl-function">cd </span><span class="hl-variable">my-app</span></div>
-                </div>
-            </div>
-        </div>
-
-        <p>Start it. It rebuilds when you save:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code">
-                    <span class="install-prompt">$ </span>
-                    <span class="hl-function">zig </span>
-                    <span class="hl-operator">build </span>
-                    <span class="hl-variable">dev</span>
-                </div>
-            </div>
-        </div>
-
-        <p>Open <code>http://localhost:3000</code>.</p>
-    </div>
-    <div class="simple-tab-content" id="content-manual">
-        <p>Create a Zig project if you don't have one:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code">
-                    <span class="install-prompt">$ </span>
-                    <span class="hl-function">zig</span>
-                    <span class="hl-operator"> init</span>
-                </div>
-            </div>
-        </div>
-
-        <p>Add Ziex:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code">
-                    <span class="install-prompt">$ </span>
-                    <span class="hl-function">zig</span>
-                    <span class="hl-operator"> fetch </span>
-                    <span class="hl-operator">--save </span>
-                    <span class="hl-variable">git+{zx.info.repository}</span>
-                </div>
-            </div>
-        </div>
-
-        <p>Update your <code translate="no">build.zig</code> like this:</p>
-        <CodeBlock code={util.extractSection(ctx.arena, build_src, symbols.section("build_examples.zig", "build manual"))} filename="build.zig" />
-
-        <p>Add the starter files:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code">
-                    <span class="install-prompt">$ </span>
-                    <span class="hl-function">zig</span>
-                    <span class="hl-operator"> build </span>
-                    <span class="hl-variable">zx</span>
-                    <span class="hl-operator"> -- </span>
-                    <span class="hl-function">init</span>
-                    <span class="hl-operator"> --existing</span>
-                </div>
-            </div>
-        </div>
-
-        <p>Start it. It rebuilds when you save:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="hl-function">zig </span><span class="hl-operator">build </span><span class="hl-variable">dev</span></div>
-                </div>
-            </div>
-        </div>
-
-        <p>Open <code>http://localhost:3000</code>.</p>
-    </div>
-    <div class="simple-tab-content" id="content-nodejs">
-        <p>Pick a template when asked. With Bun, run <code>bun create ziex</code>:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code">
-                    <span class="install-prompt">$ </span>
-                    <span class="hl-function">npm</span>
-                    <span class="hl-operator"> init </span>
-                    <span class="hl-variable">ziex</span>
-                </div>
-            </div>
-        </div>
-
-        <p>Start it:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="hl-function">cd </span><span class="hl-variable">my-app</span></div>
-                    <div><span class="install-prompt">$ </span><span class="hl-function">zig </span><span class="hl-operator">build </span><span class="hl-variable">dev</span></div>
-                </div>
-            </div>
-        </div>
-
-        <p>For the <code>node</code> template, use npm instead:</p>
-        <div class="install-box install-box-simple">
-            <div class="install-box-content">
-                <div class="install-code install-code-multiline">
-                    <div><span class="install-prompt">$ </span><span class="hl-function">npm </span><span class="hl-operator">install</span></div>
-                    <div><span class="install-prompt">$ </span><span class="hl-function">npm </span><span class="hl-operator">run </span><span class="hl-variable">dev</span></div>
-                </div>
-            </div>
-        </div>
-
-        <p>Open <code>http://localhost:3000</code>.</p>
-    </div>
-</div>
+<CreateProject />
 
 ### Project Structure {#project-structure}
 
@@ -300,53 +63,7 @@ Each `page.zx` in `app/pages/` becomes a route.
 
 ### Editors {#editor-setup}
 
-<div>
-    <div class="simple-tab-header">
-        <input type="radio" id="tab-editor-vscode" name="editor-setup" class="simple-tab-radio" checked="true" aria-label="VS Code / Cursor" />
-        <input type="radio" id="tab-editor-neovim" name="editor-setup" class="simple-tab-radio" aria-label="Neovim" />
-        <input type="radio" id="tab-editor-helix" name="editor-setup" class="simple-tab-radio" aria-label="Helix" />
-        <input type="radio" id="tab-editor-zed" name="editor-setup" class="simple-tab-radio" aria-label="Zed" />
-        <input type="radio" id="tab-editor-emacs" name="editor-setup" class="simple-tab-radio" aria-label="Emacs" />
-        <label for="tab-editor-vscode" class="simple-tab-label">VS Code</label>
-        <label for="tab-editor-neovim" class="simple-tab-label">Neovim</label>
-        <label for="tab-editor-helix" class="simple-tab-label">Helix</label>
-        <label for="tab-editor-zed" class="simple-tab-label">Zed</label>
-        <label for="tab-editor-emacs" class="simple-tab-label">Emacs</label>
-    </div>
-    <div class="simple-tab-content" id="content-editor-vscode">
-        <p>Install the Ziex extension from:</p>
-        <ul>
-            <li><a href="https://marketplace.visualstudio.com/items?itemName=ziex.ziex" target="_blank" rel="noopener noreferrer">VS Code Marketplace</a></li>
-            <li><a href="https://open-vsx.org/extension/ziex/ziex" target="_blank" rel="noopener noreferrer">Open VSX Registry</a> (for Cursor and other forks)</li>
-        </ul>
-        <p>Or from the command palette: <code>ext install ziex.ziex</code></p>
-        <p><strong>Features:</strong> highlighting, completion, diagnostics, bracket matching, folding.</p>
-    </div>
-    <div class="simple-tab-content" id="content-editor-neovim">
-        <p>With <a href="https://github.com/folke/lazy.nvim" target="_blank" rel="noopener noreferrer">lazy.nvim</a>, add <code>{repo_path}</code> as a plugin with <code>nvim-treesitter</code> as a dependency.</p>
-        <p>See the <a href=`{zx.info.repository}/tree/main/ide/neovim` target="_blank" rel="noopener noreferrer">Neovim setup guide</a> for the full configuration.</p>
-        <p><strong>Features:</strong> highlighting, language server, file icons.</p>
-    </div>
-    <div class="simple-tab-content" id="content-editor-helix">
-        <p>See the <a href=`{zx.info.repository}/tree/main/ide/helix` target="_blank" rel="noopener noreferrer">Helix setup guide</a> for the full configuration.</p>
-        <p><strong>Features:</strong> highlighting, language server.</p>
-    </div>
-    <div class="simple-tab-content" id="content-editor-zed">
-        <p>Not in the Zed marketplace yet. Install it by hand:</p>
-        <ol>
-            <li>Clone: <code>git clone {zx.info.repository}</code></li>
-            <li>Open Extensions panel (Cmd/Ctrl + Shift + P)</li>
-            <li>Select "Install Dev Extension"</li>
-            <li>Navigate to <code>ide/zed</code> in the cloned repo</li>
-        </ol>
-        <p>See the <a href=`{zx.info.repository}/tree/main/ide/zed` target="_blank" rel="noopener noreferrer">Zed setup guide</a> for details.</p>
-    </div>
-    <div class="simple-tab-content" id="content-editor-emacs">
-        <p>Add <code>ide/emacs</code> from a checkout to your <code>load-path</code> and run <code>M-x zx-ts-mode-install-grammar</code> once to build the grammar.</p>
-        <p>See the <a href=`{zx.info.repository}/tree/main/ide/emacs` target="_blank" rel="noopener noreferrer">Emacs setup guide</a> for the full configuration, including the required <code>libtree-sitter</code> version.</p>
-        <p><strong>Features:</strong> highlighting, indentation, imenu, language server through Eglot.</p>
-    </div>
-</div>
+<EditorSetup />
 
 ### Language Server {#language-server}
 
@@ -355,7 +72,7 @@ Every editor uses `zx lsp`, which comes with the CLI:
 - Diagnostics, completion, hover and formatting for `.zx` files
 - Zig code is handled by ZLS
 
-See the <a href=`{zx.info.repository}/tree/main/ide#language-server` target="_blank" rel="noopener noreferrer">setup guide</a>.
+See the [setup guide](https://github.com/ziex-dev/ziex/tree/main/ide#language-server).
 
 ### Browser DevTools {#browser-devtools}
 
@@ -383,7 +100,7 @@ Other agents take the same URL as a Streamable HTTP server.
 
 A component is a function that returns a `zx.Component`. Its name starts with a capital letter, which is how ZX tells `<Greeting />` from an HTML element.
 
-<ExampleBlock id="greeting" zx_code={snip(ctx, "Learn: greeting")} html_code={html(ctx, comptime examples.Learn__HelloWorld())} filename="hello_world.zx" />
+<ExampleBlock id="greeting" snippet={Snippet.example("Learn: greeting")} demo={comptime examples.Learn__HelloWorld()} filename="hello_world.zx" />
 
 > [!NOTE]
 > **Allocators:** a component without parameters is built at compile time. One that renders per request takes `allocator: zx.Allocator` and sets `@{allocator}` on its root element. See [@allocator](/reference#allocator).
@@ -392,7 +109,7 @@ A component is a function that returns a `zx.Component`. Its name starts with a 
 
 ZX is HTML inside Zig, in `.zx` files. Close every tag, including `<br />`.
 
-<ExampleBlock id="markup" zx_code={snip(ctx, "Learn: markup")} html_code={html(ctx, comptime examples.Learn__AboutSection())} filename="about_section.zx" />
+<ExampleBlock id="markup" snippet={Snippet.example("Learn: markup")} demo={comptime examples.Learn__AboutSection()} filename="about_section.zx" />
 
 - Classes use `class`, as in HTML.
 - Text is escaped. For raw HTML, see [@escaping](/reference#escaping).
@@ -401,29 +118,29 @@ ZX is HTML inside Zig, in `.zx` files. Close every tag, including `<br />`.
 
 `<>...</>` returns several elements without a wrapper:
 
-<ExampleBlock id="fragment" zx_code={snip(ctx, "Learn: fragment")} html_code={html(ctx, comptime examples.Learn__FragmentDemo())} filename="fragment_demo.zx" />
+<ExampleBlock id="fragment" snippet={Snippet.example("Learn: fragment")} demo={comptime examples.Learn__FragmentDemo()} filename="fragment_demo.zx" />
 
 ## Displaying Data {#displaying-data}
 
 Put any Zig value in `{ }`:
 
-<ExampleBlock id="text-expr" zx_code={snip(ctx, "Learn: text expression")} html_code={html(ctx, comptime examples.Learn__UserGreeting())} filename="user_greeting.zx" />
+<ExampleBlock id="text-expr" snippet={Snippet.example("Learn: text expression")} demo={comptime examples.Learn__UserGreeting()} filename="user_greeting.zx" />
 
-<ExampleBlock id="format-expr" zx_code={snip(ctx, "Learn: format expression")} html_code={html(ctx, comptime examples.Learn__ProductInfo())} filename="product_info.zx" />
+<ExampleBlock id="format-expr" snippet={Snippet.example("Learn: format expression")} demo={comptime examples.Learn__ProductInfo()} filename="product_info.zx" />
 
 Optionals render their value, or nothing when `null`. See [all types](/reference#expressions).
 
 ## Attributes {#dynamic-attributes}
 
-<ExampleBlock id="dynamic-attr" zx_code={snip(ctx, "Learn: dynamic attributes")} html_code={html(ctx, comptime examples.Learn__DynamicAttrs())} filename="dynamic_attrs.zx" />
+<ExampleBlock id="dynamic-attr" snippet={Snippet.example("Learn: dynamic attributes")} demo={comptime examples.Learn__DynamicAttrs()} filename="dynamic_attrs.zx" />
 
 Backticks mix text and values:
 
-<CodeBlock code={unwrapped(ctx, "Learn: template attrs")} />
+<CodeBlock snippet={Snippet.body("Learn: template attrs")} />
 
 `{..struct}` turns struct fields into attributes:
 
-<CodeBlock code={unwrapped(ctx, "Learn: spread attrs")} />
+<CodeBlock snippet={Snippet.body("Learn: spread attrs")} />
 
 See [Attributes](/reference#attribute-syntax) and the [built-in ones](/reference#builtin-attributes).
 
@@ -431,7 +148,7 @@ See [Attributes](/reference#attribute-syntax) and the [built-in ones](/reference
 
 Take a struct to accept attributes. Fields with a default are optional.
 
-<ExampleBlock id="props" zx_code={snip(ctx, "Learn: props")} html_code={html(ctx, comptime examples.Learn__ButtonDemo())} filename="button_demo.zx" />
+<ExampleBlock id="props" snippet={Snippet.example("Learn: props")} demo={comptime examples.Learn__ButtonDemo()} filename="button_demo.zx" />
 
 Components can also take an allocator, `io`, hooks and children. See [Signatures](/reference#component-signatures).
 
@@ -439,19 +156,19 @@ Components can also take an allocator, `io`, hooks and children. See [Signatures
 
 Content between the tags arrives as `children`:
 
-<ExampleBlock id="children" zx_code={snip(ctx, "Learn: children")} html_code={html(ctx, comptime examples.Learn__CardDemo())} filename="card_demo.zx" />
+<ExampleBlock id="children" snippet={Snippet.example("Learn: children")} demo={comptime examples.Learn__CardDemo()} filename="card_demo.zx" />
 
 ## Conditional Rendering {#conditional-rendering}
 
-<ExampleBlock id="conditional" zx_code={snip(ctx, "Learn: conditional")} html_code={html(ctx, comptime examples.Learn__UserStatus())} filename="user_status.zx" />
+<ExampleBlock id="conditional" snippet={Snippet.example("Learn: conditional")} demo={comptime examples.Learn__UserStatus()} filename="user_status.zx" />
 
 ### Switch
 
-<ExampleBlock id="switch-expr" zx_code={snip(ctx, "Learn: switch")} html_code={html(ctx, comptime examples.Learn__RoleBadge())} filename="role_badge.zx" />
+<ExampleBlock id="switch-expr" snippet={Snippet.example("Learn: switch")} demo={comptime examples.Learn__RoleBadge()} filename="role_badge.zx" />
 
 ## Lists {#rendering-lists}
 
-<ExampleBlock id="list" zx_code={snip(ctx, "Learn: list")} html_code={html(ctx, comptime examples.Learn__ProductList())} filename="product_list.zx" />
+<ExampleBlock id="list" snippet={Snippet.example("Learn: list")} demo={comptime examples.Learn__ProductList()} filename="product_list.zx" />
 
 `while` works too. See [Control Flow](/reference#control-flow).
 
@@ -459,23 +176,23 @@ Content between the tags arrives as `children`:
 
 Put CSS in `app/assets/` and link it from a layout, or write typed styles in a `style.zig` next to the page:
 
-<CodeBlock code={util.withoutImports(shop_style_src)} filename="app/pages/shop/style.zig" />
+<CodeBlock snippet={Snippet.shop_style} filename="app/pages/shop/style.zig" />
 
-<CodeBlock code={util.withoutImports(shop_src)} filename="app/pages/shop/page.zx" />
+<CodeBlock snippet={Snippet.shop_page} filename="app/pages/shop/page.zx" files={&Snippet.shop_files} />
 
 The stylesheet is built and linked for you. See [Styling](/reference#styling) for inline styles and Tailwind CSS.
 
 ## Interactivity {#interactivity}
 
-Add `@client` to a component to run it in the browser.
+Components are plain HTML by default. Add `@client` where you use one, as in `<Counter @client />`, and it also runs in the browser as WebAssembly. Here is what happens to a counter's button:
 
-<Flow label="Life of a @client component" steps={&client_steps} />
+<diagram.ClientDiagram />
 
 ### Event Handlers {#event-handlers}
 
 Pass a function to `onclick`, `oninput`, or any other `on<event>` attribute:
 
-<ExampleBlock id="onclick" zx_code={snip(ctx, "Learn: onclick")} html_code={html(ctx, examples.Learn__Interactivity(ctx.arena))} filename="events.zig" preview_component={examples.Learn__Interactivity(ctx.arena)} />
+<ExampleBlock id="onclick" snippet={Snippet.example("Learn: onclick")} demo={examples.Learn__Interactivity(page.arena)} filename="events.zig" live={true} />
 
 > [!NOTE]
 > **Note:** without `@client` on the component or one around it, these handlers never run.
@@ -484,7 +201,7 @@ Pass a function to `onclick`, `oninput`, or any other `on<event>` attribute:
 
 `hooks.state` holds a value between renders. `hooks.bind` passes it to the handler:
 
-<ExampleBlock id="onclick-state" zx_code={snip(ctx, "Client-side Rendering")} html_code={html(ctx, examples.Client(ctx.arena))} filename="events.zig" preview_component={examples.Client(ctx.arena)} />
+<ExampleBlock id="onclick-state" snippet={Snippet.example("Client-side Rendering")} demo={examples.Client(page.arena)} filename="events.zig" live={true} />
 
 See [State](/reference#client-state) and [Event Handlers](/reference#client-events).
 
@@ -496,13 +213,13 @@ For forms, use `action`. `form(T)` reads the fields into a struct.
 
 Runs in the browser:
 
-<CodeBlock code={snip(ctx, "Learn: client action")} filename="contact_form.zx" />
+<CodeBlock snippet={Snippet.example("Learn: client action")} filename="contact_form.zx" />
 
 #### Server Actions <Experimental /> {#server-actions}
 
 Runs on the server. The handler must be `pub`:
 
-<CodeBlock code={snip(ctx, "Learn: server action")} filename="login_form.zx" />
+<CodeBlock snippet={Snippet.example("Learn: server action")} filename="login_form.zx" />
 
 > [!NOTE]
 > **Security:** any visitor can call a server action. Check who is signed in through `a.request`.
@@ -513,7 +230,7 @@ To show a pending state or reset the form, see [Form Actions](/reference#form-ac
 
 Each `page.zx` in `app/pages/` is a route:
 
-<ExampleBlock id="page-example" zx_code={snip(ctx, "Learn: page")} html_code={html(ctx, examples.Learn__Page(ctx))} filename="page.zx" />
+<ExampleBlock id="page-example" snippet={Snippet.example("Learn: page")} demo={examples.Learn__Page(page)} filename="page.zx" />
 
 | File | URL |
 | --- | --- |
@@ -525,13 +242,13 @@ Each `page.zx` in `app/pages/` is a route:
 
 A folder in brackets matches any value:
 
-<ExampleBlock id="dynamic-route" zx_code={snip(ctx, "Learn: dynamic route")} html_code={html(ctx, examples.Learn__UserProfile(ctx))} filename="pages/user/[id]/page.zx" />
+<ExampleBlock id="dynamic-route" snippet={Snippet.example("Learn: dynamic route")} demo={examples.Learn__UserProfile(page)} filename="pages/user/[id]/page.zx" />
 
 ### Layouts {#layouts}
 
 A `layout.zx` wraps every page at or below its folder:
 
-<ExampleBlock id="layout-example" files={layoutFiles(ctx)} html_code={layoutHtml(ctx)} />
+<ExampleBlock id="layout-example" files={&Snippet.learn_layout_files} demo={examples.Learn__Layout(zx.Router.cast(zx.Layout, page), examples.Learn__Page(page))} />
 
 ### Context {#page-context}
 
@@ -541,7 +258,7 @@ Pages and layouts receive the request, the response and an allocator:
 
 ### Request Flow {#request-flow}
 
-<RequestDiagram />
+<diagram.RequestDiagram />
 
 See [File Conventions](/reference#file-conventions) for every file.
 
@@ -553,7 +270,7 @@ Name the file `page.md` for Markdown, or `page.mdzx` to use components in it too
 
 Send the page right away and fill in slow parts when they are ready:
 
-<CodeBlock code={api(ctx, "streaming")} filename="page.zx" />
+<CodeBlock snippet={Snippet.api("streaming")} filename="page.zx" />
 
 See [Rendering Modes](/reference#rendering-modes) and [Navigation](/reference#navigation).
 
@@ -561,7 +278,7 @@ See [Rendering Modes](/reference#rendering-modes) and [Navigation](/reference#na
 
 A `route.zig` exports one function per HTTP method:
 
-<CodeBlock code={snip(ctx, "Learn: api route")} filename="routes/api/route.zig" />
+<CodeBlock snippet={Snippet.example("Learn: api route")} filename="routes/api/route.zig" />
 
 It handles [WebSockets](/reference#websockets) too. See [Request and Response](/reference#request-response).
 
@@ -571,21 +288,21 @@ It handles [WebSockets](/reference#websockets) too. See [Request and Response](/
 
 ### Setup {#kv-setup}
 
-<CodeBlock code={buildZig(ctx, "enable kv")} filename="build.zig" />
+<CodeBlock snippet={Snippet.build("enable kv")} filename="build.zig" />
 
 This also enables `zx.kv` in the browser. For the server only, use `.kv = .{ .server = .enabled }`.
 
-<CodeBlock code={snip(ctx, "Learn: kv basic")} />
+<CodeBlock snippet={Snippet.example("Learn: kv basic")} />
 
 ### Typed Values {#kv-typed}
 
-<CodeBlock code={snip(ctx, "Learn: kv typed")} />
+<CodeBlock snippet={Snippet.example("Learn: kv typed")} />
 
 Reading a value as another type returns `error.InvalidType`.
 
 ### Namespaces and Expiry {#kv-scoped}
 
-<CodeBlock code={api(ctx, "kv ttl")} />
+<CodeBlock snippet={Snippet.api("kv ttl")} />
 
 | Where | Stored in |
 | --- | --- |
@@ -599,7 +316,7 @@ Reading a value as another type returns `error.InvalidType`.
 
 ### Setup {#db-setup}
 
-<CodeBlock code={buildZig(ctx, "enable db")} filename="build.zig" />
+<CodeBlock snippet={Snippet.build("enable db")} filename="build.zig" />
 
 Or `.postgres = .enabled`, `.mysql = .enabled`.
 
@@ -620,7 +337,7 @@ Without a URL you get SQLite at `data/db/default.db`. Edge hosts need one: on Cl
 
 ### Queries {#db-queries}
 
-<CodeBlock code={snip(ctx, "Learn: db basic")} />
+<CodeBlock snippet={Snippet.example("Learn: db basic")} />
 
 | Call | Returns |
 | --- | --- |
@@ -634,13 +351,13 @@ Pass values as `.empty` for none, a tuple for `?1`, or a struct for `$name`.
 
 Columns fill the fields with the same name:
 
-<CodeBlock code={snip(ctx, "Learn: db typed")} />
+<CodeBlock snippet={Snippet.example("Learn: db typed")} />
 
 ### Transactions {#db-transactions}
 
 An error from the callback rolls everything back:
 
-<CodeBlock code={snip(ctx, "Learn: db transaction")} />
+<CodeBlock snippet={Snippet.example("Learn: db transaction")} />
 
 `.mode` is `.deferred` (default), `.immediate` or `.exclusive`.
 
@@ -676,17 +393,18 @@ Each has a short example in the Reference:
 | --- | --- |
 | Store files and uploads | [`zx.bucket`](/reference#service-bucket) |
 | Send email | [`zx.email`](/reference#service-email) |
+| Run work after the response | [`zx.Queue`](/reference#service-queue) |
 | Generate text and images | [`zx.ai`](/reference#service-ai) |
 | Turn features on per user | [`zx.flag`](/reference#service-flag) |
 | Read API keys and `.env` files | [`zx.secrets`](/reference#service-secrets) |
 | Call other APIs | [`zx.http.Client`](/reference#service-http) |
 | Sign users in | [`zx.Auth`](/reference#auth) |
-| Trace requests | [`ctx.trace`](/reference#telemetry) |
+| Trace requests | [`page.trace`](/reference#telemetry) |
 | Offer tools to AI clients | [`zx.mcp`](/reference#mcp) |
 
 ## Deployment {#deployment}
 
-<TargetsDiagram />
+<diagram.TargetsDiagram />
 
 | Target | Pick it when | Build |
 | --- | --- | --- |
@@ -714,19 +432,20 @@ Both should return `200`, the second as `text/css`.
 
 <CodeBlock code="zx init --template railway" />
 
-<p>The template has a Dockerfile and Railway configuration. Or <a href=`https://railway.com/new/template?template={ziex_org_url}/template-railway` target="_blank" rel="noopener noreferrer">deploy it on Railway</a> from the <a href=`{ziex_org_url}/template-railway` target="_blank" rel="noopener noreferrer">template-railway</a> repo.</p>
+The template has a Dockerfile and Railway configuration. Or [deploy it on Railway](https://railway.com/new/template?template=https://github.com/ziex-dev/template-railway) from the [template-railway](https://github.com/ziex-dev/template-railway) repo.
 
 #### Render {#deployment-render}
 
 <CodeBlock code="zx init --template render" />
 
-<p>The template has a <code>render.yaml</code> with the build and start commands. Or <a href=`https://render.com/deploy?repo={ziex_org_url}/template-render` target="_blank" rel="noopener noreferrer">deploy it to Render</a> from the <a href=`{ziex_org_url}/template-render` target="_blank" rel="noopener noreferrer">template-render</a> repo.</p>
+The template has a `render.yaml` with the build and start commands. Or [deploy it to Render](https://render.com/deploy?repo=https://github.com/ziex-dev/template-render) from the [template-render](https://github.com/ziex-dev/template-render) repo.
 
 ### Static {#deployment-static}
 
 <CodeBlock code="zig build zx -- build --static" />
 
 - Every route is written to `dist/`. Change it with `--outdir`.
+- Use `--static-clean-url` to export extensionless page URLs like `/about` to `about/index.html` instead of `about.html`.
 - Dynamic routes need [static params](/reference#static-params).
 - `.rendering = .request` leaves a route out.
 
@@ -750,7 +469,7 @@ The app compiles to WebAssembly and runs on the JS runtime. It has no OS: files,
 
 Serve some pages as plain files and run the app for the rest. Mark the pages, or a layout to cover all below it:
 
-<CodeBlock code={api(ctx, "prerender")} />
+<CodeBlock snippet={Snippet.api("prerender")} />
 
 <CodeBlock code="zig build zx -- build --target=wasm32-freestanding --release=small --prerender" />
 

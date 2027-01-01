@@ -85,10 +85,10 @@ pub fn Page(page: zx.Page) zx.Component {
     return _zx.ele(.main, .{
         .allocator = page.arena,
         .children = _zx.chs(.{
-            _zx.cmp(ProfileForm, .{ .src = @src() }, .{ .name = "ProfileForm" }, .{}),
-            _zx.cmp(GreetForm, .{ .src = @src() }, .{ .name = "GreetForm" }, .{}),
-            _zx.cmp(AddForm, .{ .src = @src() }, .{ .name = "AddForm" }, .{}),
-            _zx.cmp(DirectForm, .{ .src = @src() }, .{ .name = "DirectForm" }, .{}),
+            _zx.cmp(ProfileForm, .{ .src = @src(), .name = "ProfileForm" }, .{}),
+            _zx.cmp(GreetForm, .{ .src = @src(), .name = "GreetForm" }, .{}),
+            _zx.cmp(AddForm, .{ .src = @src(), .name = "AddForm" }, .{}),
+            _zx.cmp(DirectForm, .{ .src = @src(), .name = "DirectForm" }, .{}),
         }),
     });
 }

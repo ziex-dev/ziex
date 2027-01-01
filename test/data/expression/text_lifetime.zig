@@ -197,20 +197,17 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
                 ),
                 _zx.cmp(
                     Label,
-                    .{ .src = @src() },
-                    .{ .name = "Label" },
+                    .{ .src = @src(), .name = "Label" },
                     .{ .text = "prop-literal" },
                 ),
                 _zx.cmp(
                     Label,
-                    .{ .src = @src() },
-                    .{ .name = "Label" },
+                    .{ .src = @src(), .name = "Label" },
                     .{ .text = arena_str },
                 ),
                 _zx.cmp(
                     Label,
-                    .{ .src = @src() },
-                    .{ .name = "Label" },
+                    .{ .src = @src(), .name = "Label" },
                     .{ .text = duped },
                 ),
                 _zx.ele(

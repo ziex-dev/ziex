@@ -404,7 +404,7 @@ const Diff = struct {
         }
 
         // Pass 2: match the rest by key; keyless children match the old child at the same index.
-        var key_map: std.hash_map.String(usize) = .empty;
+        var key_map: std.StringHashMapUnmanaged(usize) = .empty;
         try key_map.ensureTotalCapacity(d.scratch, @intCast(old_children.len - i));
         for (old_children[i..], i..) |old_child, oi| {
             if (old_child.key) |k| key_map.putAssumeCapacity(k, oi);

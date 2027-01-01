@@ -1,0 +1,51 @@
+const InstallZig = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const icons = @import("icons.zx");
+const InstallCli = @import("InstallCli.zx");
+
+pub fn render(_: InstallZig, allocator: zx.Allocator) zx.Component {
+    return (
+        <div class="install-box" @{allocator}>
+            <div class="install-box-header">
+                <input type="radio" id="tab-zig-mac" name="install-zig" class="install-tab-radio" checked={true} aria-label="Zig installation on macOS" />
+                <input type="radio" id="tab-zig-win" name="install-zig" class="install-tab-radio" aria-label="Zig installation on Windows" />
+                <input type="radio" id="tab-zig-other" name="install-zig" class="install-tab-radio" aria-label="Zig installation on other platforms" />
+                <div class="install-tab-labels">
+                    <label for="tab-zig-mac" class="install-tab-label">{InstallCli.tabIcon(allocator, icons.AppleLogo)}macOS</label>
+                    <label for="tab-zig-win" class="install-tab-label">{InstallCli.tabIcon(allocator, icons.WindowsLogo)}Windows</label>
+                    <label for="tab-zig-other" class="install-tab-label">{InstallCli.tabIcon(allocator, icons.ZigLogo)}Other</label>
+                </div>
+            </div>
+            <div class="install-box-content">
+                <div class="install-tab-content" id="content-zig-mac">
+                    <div class="install-code" translate="no">
+                        <span class="install-prompt">$ </span>
+                        <span class="hl-function">brew</span>
+                        <span class="hl-operator"> install </span>
+                        <span class="hl-variable">zig@{zig_minor}</span>
+                    </div>
+                </div>
+                <div class="install-tab-content" id="content-zig-win">
+                    <div class="install-code" translate="no">
+                        <span class="install-prompt">{"> "}</span>
+                        <span class="hl-function">winget</span>
+                        <span class="hl-operator"> install -e --id </span>
+                        <span class="hl-variable">zig.zig</span>
+                        <span class="hl-operator"> --version </span>
+                        <span class="hl-variable">{zig_version}</span>
+                    </div>
+                </div>
+                <div class="install-tab-content" id="content-zig-other">
+                    <div class="install-other">
+                        Download <a href="https://ziglang.org/download/" target="_blank" rel="noopener noreferrer">Zig {zig_version}</a>, or see the <a href="https://ziglang.org/learn/getting-started/" target="_blank" rel="noopener noreferrer">official Zig installation guide</a>.
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const zig_version = zx.info.minimum_zig_version;
+const zig_minor = zig_version[0..std.mem.findScalarLast(u8, zig_version, '.').?];

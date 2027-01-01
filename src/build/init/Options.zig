@@ -114,7 +114,7 @@ pub const AppOptions = struct {
     };
 
     pub const FeatureOptions = struct {
-        /// Embedded SQLite database, exposed at runtime as `zx.db`. Any `zx.worker` can use
+        /// Embedded SQLite database, exposed at runtime as `zx.db`. Any `zx.client.Worker` can use
         /// `zx.Db.Sqlite` while this is set; only workers that do link it.
         pub const SqliteOptions = struct {
             pub const SqliteServerOptions = struct {
@@ -242,6 +242,16 @@ pub const AppOptions = struct {
             server: ?BucketServerOptions = null,
         };
 
+        // `QUEUE_URL` picks where jobs wait.
+        pub const QueueOptions = struct {
+            pub const QueueServerOptions = struct {
+                pub const enabled: QueueServerOptions = .{};
+            };
+            pub const enabled: QueueOptions = .{ .server = .enabled };
+
+            server: ?QueueServerOptions = null,
+        };
+
         /// Where the spans of `zx.telemetry` can be sent. A transport that is off isn't compiled in.
         pub const TelemetryOptions = struct {
             pub const TelemetryServerOptions = struct {
@@ -270,6 +280,7 @@ pub const AppOptions = struct {
         flag: ?FlagOptions = null,
         email: ?EmailOptions = null,
         bucket: ?BucketOptions = null,
+        queue: ?QueueOptions = null,
         telemetry: ?TelemetryOptions = .enabled,
     };
 

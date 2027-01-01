@@ -78,7 +78,7 @@ pub const SslMode = enum {
         var buf: [16]u8 = undefined;
         if (value.len > buf.len) return null;
         const lower = buf[0..value.len];
-        std.ascii.lowerString(lower, value);
+        _ = std.ascii.lowerString(lower, value);
         return map.get(lower);
     }
 

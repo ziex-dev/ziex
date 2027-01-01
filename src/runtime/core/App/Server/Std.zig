@@ -49,7 +49,6 @@ pub fn Backend(comptime H: type) type {
         queue: Queue = .{},
         connections: Connections = .{},
         pinger: Pipeline.Pinger,
-        page_cache: ?Pipeline.PageCache = null,
 
         const vtable = Server.bind(Self);
 
@@ -81,7 +80,6 @@ pub fn Backend(comptime H: type) type {
                 .outer_port = Pipeline.net.port(allocator, process, .outer),
                 .pinger = .{ .interval = config.server.websocket.ping_interval orelse Pipeline.Pinger.default_interval },
                 .worker_count = @max(config.server.thread_pool.count orelse 1, 1),
-                .page_cache = try Pipeline.pageCache(io, allocator, config),
             };
             return self;
         }
@@ -89,7 +87,6 @@ pub fn Backend(comptime H: type) type {
         pub fn deinit(self: *Self) void {
             self.stop();
             self.pinger.deinit(self.io);
-            if (self.page_cache) |*cache| cache.deinit();
             self.allocator.destroy(self);
         }
 
@@ -402,7 +399,6 @@ pub fn Backend(comptime H: type) type {
                 .io = self.io,
                 .config = self.config,
                 .app_ctx = @ptrCast(self.app_ptr),
-                .page_cache = if (self.page_cache) |*cache| cache else null,
             }, .{
                 .method = head.method,
                 .url = target,
@@ -518,8 +514,7 @@ pub fn Backend(comptime H: type) type {
 
             fn file(ptr: *anyopaque, res: *Pipeline.Conn, found: Pipeline.Static.Response) anyerror!void {
                 const req = of(ptr);
-                var buf: [16 * 1024]u8 = undefined;
-                var body = try req.http.respondStreaming(&buf, .{
+                var body = try req.http.respondStreaming(try req.bodyBuffer(), .{
                     .content_length = found.length,
                     .respond_options = .{
                         .status = found.status,
@@ -579,9 +574,12 @@ pub fn Backend(comptime H: type) type {
                 }
             }
 
+            fn bodyBuffer(req: *Request) ![]u8 {
+                return req.arena.alloc(u8, req.backend.config.server.response.buffer_size orelse (16 * 1024));
+            }
+
             fn respondStreaming(req: *Request, res: *Pipeline.Conn) !std.http.BodyWriter {
-                const size = req.backend.config.server.response.buffer_size orelse (16 * 1024);
-                return req.http.respondStreaming(try req.arena.alloc(u8, size), .{
+                return req.http.respondStreaming(try req.bodyBuffer(), .{
                     .respond_options = .{
                         .status = Pipeline.web.status(res.status),
                         .extra_headers = try response.headers(req.arena, res),

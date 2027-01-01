@@ -1,0 +1,31 @@
+const Counter = @This();
+
+const zx = @import("zx");
+
+initial: i32,
+
+pub fn render(self: Counter, allocator: zx.Allocator, hooks: *zx.Hooks) ?zx.Component {
+    const state_count = hooks.state(i32, self.initial);
+
+    return (
+        <section @{allocator} data-count={state_count}>
+            <h2>Count: {state_count}</h2>
+            <p>Initial prop: {self.initial}. Doubled: {state_count.get() * 2}. Sign: {if (state_count.get() < 0) "negative" else if (state_count.get() > 0) "positive" else "zero"}.</p>
+            <form>
+                <button type="button" onclick={state_count.bind(decrement)}>Decrement</button>
+                <button type="button" onclick={state_count.bind(zero)}>Reset</button>
+                <button class="example-primary" type="button" onclick={state_count.bind(increment)}>Increment</button>
+            </form>
+        </section>
+    );
+}
+
+fn zero(_: i32) i32 {
+    return 0;
+}
+fn increment(x: i32) i32 {
+    return x + 1;
+}
+fn decrement(x: i32) i32 {
+    return x - 1;
+}

@@ -23,7 +23,7 @@ pub fn AiChat(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { server_
     server_ai = props.server_ai;
 
     if (zx.platform.role == .client) {
-        hooks.onUnmount(unmount);
+        hooks.cleanup(unmount, .{});
         if (!key_loaded) {
             key_loaded = true;
             loadClientKey();
@@ -415,4 +415,4 @@ pub const options: zx.Page.Options = .{
 
 const zx = @import("zx");
 const std = @import("std");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

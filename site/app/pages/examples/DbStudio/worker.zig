@@ -1,20 +1,12 @@
-// Tree-sitter for the studio's editor, off the page's main thread (see `zx.worker`).
+// Highlighting for the studio's editor, off the page's main thread (see `zx.client.Worker`).
 const std = @import("std");
-const zx = @import("zx");
-const highlighting = @import("editor_core").highlight;
-const Service = @import("syntax").Service;
+const editor = @import("kit").code_editor;
+const Request = editor.core.highlight.Request;
+const Response = editor.core.highlight.Response;
 
-var made: ?Service = null;
-
-fn service() *Service {
-    if (made == null) made = .init(zx.allocator);
-    return &made.?;
+// Until the kit's own `highlight` names its errors.
+pub fn highlight(arena: std.mem.Allocator, request: Request) error{HighlightFailed}!Response {
+    return editor.highlighter.highlight(arena, request) catch error.HighlightFailed;
 }
 
-pub fn highlight(arena: std.mem.Allocator, request: highlighting.Request) !highlighting.Response {
-    return service().highlight(arena, request);
-}
-
-pub fn close(id: u32) void {
-    service().close(id);
-}
+pub const close = editor.highlighter.close;

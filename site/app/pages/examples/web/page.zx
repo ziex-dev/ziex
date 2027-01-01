@@ -99,8 +99,8 @@ fn clearDropTargets() void {
     }
 }
 
-fn onDragStart(ctx: *zx.client.Event) void {
-    const ev = ctx.native(web.DragEvent);
+fn onDragStart(event: *zx.client.Event) void {
+    const ev = event.native(web.DragEvent);
     const dt = ev.dataTransfer() orelse return;
     defer dt.deinit();
     const target = ev.target() orelse return;
@@ -122,9 +122,9 @@ fn onDragEnd(_: *zx.client.Event) void {
     clearDropTargets();
 }
 
-fn onDragOver(ctx: *zx.client.Event) void {
-    ctx.preventDefault();
-    const ev = ctx.native(web.DragEvent);
+fn onDragOver(event: *zx.client.Event) void {
+    event.preventDefault();
+    const ev = event.native(web.DragEvent);
     if (ev.dataTransfer()) |dt| {
         defer dt.deinit();
         dt.setDropEffect("move");
@@ -139,8 +139,8 @@ fn onDragOver(ctx: *zx.client.Event) void {
     if (!tokens.contains("is-dragging")) tokens.add(.{"is-drop-target"});
 }
 
-fn onDragLeave(ctx: *zx.client.Event) void {
-    const ev = ctx.native(web.DragEvent);
+fn onDragLeave(event: *zx.client.Event) void {
+    const ev = event.native(web.DragEvent);
     const target = ev.target() orelse return;
     defer target.deinit();
     const item = sortItem(target) orelse return;
@@ -150,9 +150,9 @@ fn onDragLeave(ctx: *zx.client.Event) void {
     tokens.remove(.{"is-drop-target"});
 }
 
-fn onDrop(ctx: *zx.client.Event) void {
-    ctx.preventDefault();
-    const ev = ctx.native(web.DragEvent);
+fn onDrop(event: *zx.client.Event) void {
+    event.preventDefault();
+    const ev = event.native(web.DragEvent);
     const dt = ev.dataTransfer() orelse return;
     defer dt.deinit();
     const from_id = dt.getData(zx.allocator, "text/plain") catch return;
@@ -203,4 +203,4 @@ fn onEnter(_: *zx.client.Event) void {
 
 const zx = @import("zx");
 const std = @import("std");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

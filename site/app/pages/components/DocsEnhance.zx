@@ -1,0 +1,9 @@
+const DocsEnhance = @This();
+
+const zx = @import("zx");
+const docs = @import("docs.zig");
+
+pub fn render(_: DocsEnhance, allocator: zx.Allocator) zx.Component {
+    if (zx.platform.role == .client) docs.setup();
+    return (<span @{allocator} hidden="true"></span>);
+}

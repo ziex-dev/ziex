@@ -64,8 +64,7 @@ pub const Response = struct {
             .none => {},
             .bytes => |b| try w.writeAll(b),
             .file => |f| {
-                var buf: [16 * 1024]u8 = undefined;
-                var reader = f.handle.reader(io, &buf);
+                var reader = f.handle.reader(io, &.{});
                 try reader.seekTo(f.offset);
                 try reader.interface.streamExact64(w, f.len);
             },
@@ -303,7 +302,7 @@ pub fn httpDate(arena: std.mem.Allocator, secs: i64) ![]const u8 {
     const weekdays = [_][]const u8{ "Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed" };
     const months = [_][]const u8{ "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
     return std.fmt.allocPrint(arena, "{s}, {d:0>2} {s} {d} {d:0>2}:{d:0>2}:{d:0>2} GMT", .{
-        weekdays[day.day % 7],
+        weekdays[@intCast(day.day % 7)],
         md.day_index + 1,
         months[md.month.numeric() - 1],
         yd.year,

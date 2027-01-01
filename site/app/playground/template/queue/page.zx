@@ -1,0 +1,25 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    return (
+        <main @allocator={page.arena}>
+            <h1>Sign up</h1>
+            <p>The form only queues a job. It runs after the response: see the Output.</p>
+            <form action={signUp}>
+                <input name="name" placeholder="Your name" required />
+                <button type="submit">Sign up</button>
+            </form>
+        </main>
+    );
+}
+
+pub fn signUp(action: zx.server.Action) void {
+    const data = action.form(struct { name: []const u8 });
+    queue.send(action.io, jobs.welcome, .{data.name}, .{ .delay = .fromSeconds(1) }) catch |err| {
+        std.log.err("queue: {t}", .{err});
+    };
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const jobs = @import("queue.zig");
+
+const queue = zx.Queue.of(jobs);

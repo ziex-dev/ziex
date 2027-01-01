@@ -6,7 +6,11 @@
     .dependencies = .{
         .ziex = .{ .path = "../.." },
         .esbuild = .{ .path = "../../pkg/plugin-esbuild" },
-        .ui = .{ .path = "../../pkg/ui" },
+        .kit = .{
+            .url = "git+https://github.com/ziex-dev/kit.git#a324cb1774a2f3f56494fef2750956137c2ed141",
+            .hash = "kit-0.1.0-qdhAz_dLIQCdi70yo6ewYppXQBUHmJp5szUN-WHZj4fi",
+        },
+        .tree_sitter_zx = .{ .path = "../../pkg/tree-sitter-zx" },
         .branding = .{
             .url = "git+https://github.com/ziex-dev/branding.git#d1eea8cd70e9433741d61bc05eaa99d540ff0c60",
             .hash = "branding-0.0.0-__8AAL1wAwCZEAZR74vxxjhGp4RSwtd9wHPepOB4oFeY",

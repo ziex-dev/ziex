@@ -86,6 +86,28 @@ test.describe('Ziex Playground', () => {
     await expect(frame.getByRole('heading', { name: 'Home' })).toBeVisible({ timeout: 30_000 });
   });
 
+  test('Shared links keep their own projects', async ({ page, context, browserName }) => {
+    test.skip(skipOnRemoteStatic, 'needs the docs page');
+    test.skip(browserName === 'webkit', "WebKit doesn't keep the playground's OPFS storage across reloads");
+    const links = page.getByRole('link', { name: 'Open in playground' });
+    await page.goto('/learn');
+    const [first, second] = [await links.nth(0).getAttribute('href'), await links.nth(1).getAttribute('href')];
+    const picker = (tab: Page) => tab.getByRole('button', { name: 'Select template' });
+
+    await page.goto(first!);
+    await expect(picker(page)).toHaveText(/-[0-9a-f]{4}$/, { timeout: 60_000 });
+    const name = (await picker(page).textContent())!;
+    const other = await context.newPage();
+    await other.goto(second!);
+    await expect(picker(other)).toHaveText(/-[0-9a-f]{4}$/, { timeout: 60_000 });
+    await expect(picker(other)).not.toHaveText(name);
+
+    await page.reload();
+    await expect(picker(page)).toHaveText(name, { timeout: 60_000 });
+    await picker(other).click();
+    await expect(other.getByRole('option', { name: `Shared: ${name}` })).toBeVisible();
+  });
+
   // Runs the project's own build.zig in the browser.
   test('Build template', async ({ page }) => {
     const run = await openPlayground(page);
@@ -132,6 +154,65 @@ test.describe('Ziex Playground', () => {
     await expect(frame.getByText('This page was visited 1 times.')).toBeVisible({ timeout: runTimeout });
     await page.getByRole('button', { name: 'Reload' }).click();
     await expect(frame.getByText('This page was visited 2 times.')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('Database template keeps its rows', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Database');
+    await run.click();
+    const frame = preview(page);
+    const text = frame.getByPlaceholder('Write a note');
+    await expect(text).toBeVisible({ timeout: runTimeout });
+    await text.fill('Buy milk');
+    await frame.getByRole('button', { name: 'Add' }).click();
+    await expect(frame.getByText('#1 Buy milk')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Reload' }).click();
+    await expect(frame.getByText('#1 Buy milk')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('WebSocket template', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'WebSocket');
+    await run.click();
+    const frame = preview(page);
+    await expect(frame.getByRole('heading', { name: 'Chat' })).toBeVisible({ timeout: runTimeout });
+    await expect(frame.getByText('Welcome!')).toHaveCount(2, { timeout: 30_000 });
+    await frame.getByPlaceholder('Write a message').first().fill('Hello');
+    await frame.getByRole('button', { name: 'Send' }).first().click();
+    // In both lists: the sender's own, and what the other got.
+    await expect(frame.getByText('Hello')).toHaveCount(2, { timeout: 30_000 });
+  });
+
+  test('Streaming template', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Streaming');
+    await run.click();
+    const frame = preview(page);
+    await expect(frame.getByRole('heading', { name: 'Streaming' })).toBeVisible({ timeout: runTimeout });
+    await clickUntil(frame.getByRole('button', { name: 'Start' }), frame.getByText(/From the server: tick \d+/));
+    await expect(frame.getByText('From the server: tick 4')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('Queue template runs its job after the response', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Queue');
+    await run.click();
+    const frame = preview(page);
+    const name = frame.getByPlaceholder('Your name');
+    await expect(name).toBeVisible({ timeout: runTimeout });
+    await name.fill('Ann');
+    await frame.getByRole('button', { name: 'Sign up' }).click();
+    await openOutput(page);
+    await expect(output(page)).toContainText('email to new@example.com: Welcome, Ann', { timeout: 30_000 });
+  });
+
+  test('Web Worker template', async ({ page }) => {
+    const run = await openPlayground(page);
+    await pickTemplate(page, 'Web Worker');
+    await run.click();
+    const frame = preview(page);
+    await expect(frame.getByRole('heading', { name: 'Web Worker' })).toBeVisible({ timeout: runTimeout });
+    await clickUntil(frame.getByRole('button', { name: 'Count primes' }), frame.getByText('148933 primes below 2000000'));
   });
 
   test('Server event template', async ({ page }) => {

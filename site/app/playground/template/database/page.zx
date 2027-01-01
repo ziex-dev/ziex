@@ -1,0 +1,31 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    try createTable();
+    const notes = try zx.db.rows(page.arena, Note, "SELECT id, text FROM notes ORDER BY id DESC", .{});
+
+    return (
+        <main @allocator={page.arena}>
+            <h1>Notes</h1>
+            <form action={addNote}>
+                <input name="text" placeholder="Write a note" required />
+                <button type="submit">Add</button>
+            </form>
+            <ul>
+                {for (notes) |note| (<li>#{note.id} {note.text}</li>)}
+            </ul>
+        </main>
+    );
+}
+
+pub fn addNote(action: zx.server.Action) void {
+    const data = action.form(struct { text: []const u8 });
+    _ = zx.db.run("INSERT INTO notes (text) VALUES (?)", .{data.text}) catch |err| std.log.err("add note: {t}", .{err});
+}
+
+fn createTable() !void {
+    _ = try zx.db.run("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)", .{});
+}
+
+const Note = struct { id: i64, text: []const u8 };
+
+const zx = @import("zx");
+const std = @import("std");

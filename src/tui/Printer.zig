@@ -10,7 +10,7 @@ pub fn emoji(comptime emoji_str: []const u8) []const u8 {
 }
 
 arena: std.heap.ArenaAllocator,
-printed_dirs: std.hash_map.String(void),
+printed_dirs: std.StringHashMapUnmanaged(void),
 options: Options,
 
 pub const DisplayMode = enum {

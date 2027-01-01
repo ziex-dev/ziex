@@ -222,12 +222,12 @@ test "a cached component is found by its documented key" {
     var arena: std.heap.ArenaAllocator = .init(allocator);
     defer arena.deinit();
     var _zx = zx.x.allocInit(arena.allocator(), .{ .src = @src() });
-    const stamp = _zx.cmp(Stamp, .{ .src = @src() }, .{ .name = "Stamp", .caching = comptime .tag("10s:stamp") }, .{});
-    _ = zx.cache.delete("cmp:stamp") catch false;
+    const stamp = _zx.cmp(Stamp, .{ .src = @src(), .name = "Stamp", .caching = comptime .tag("10s:stamp") }, .{});
+    _ = zx.cache.components().delete("stamp") catch false;
 
     var out: std.Io.Writer.Allocating = .init(arena.allocator());
     for (0..2) |_| try stamp.render(&out.writer, .{});
-    try std.testing.expect(try zx.cache.delete("cmp:stamp"));
+    try std.testing.expect(try zx.cache.components().delete("stamp"));
     try stamp.render(&out.writer, .{});
     try std.testing.expectEqualStrings("112", out.written());
 }
@@ -237,6 +237,211 @@ var stamps: u8 = '0';
 fn Stamp(arena: std.mem.Allocator) !zx.Component {
     stamps += 1;
     return .{ .text = try arena.dupe(u8, &.{stamps}) };
+}
+
+const Greeting = struct { name: []const u8, badge: ?enum { new, old } = null, tags: []const []const u8 = &.{} };
+
+fn Greet(arena: std.mem.Allocator, props: Greeting) !zx.Component {
+    stamps += 1;
+    return .{ .text = try arena.dupe(u8, props.name) };
+}
+
+fn greet(arena: std.mem.Allocator, props: Greeting) zx.Component {
+    var _zx = zx.x.allocInit(arena, .{ .src = @src() });
+    return _zx.cmp(Greet, .{ .src = @src(), .name = "Greet", .caching = comptime .tag("60s") }, props);
+}
+
+fn greetKeyed(arena: std.mem.Allocator, props: Greeting) zx.Component {
+    var _zx = zx.x.allocInit(arena, .{ .src = @src() });
+    return _zx.cmp(Greet, .{ .src = @src(), .name = "Greet", .caching = comptime .tag("60s:greet") }, props);
+}
+
+fn html(component: zx.Component) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    defer out.deinit();
+    try component.render(&out.writer, .{});
+    return out.toOwnedSlice();
+}
+
+fn expectHtml(expected: []const u8, component: zx.Component) !void {
+    const actual = try html(component);
+    defer allocator.free(actual);
+    try std.testing.expectEqualStrings(expected, actual);
+}
+
+const MemoryCache = struct {
+    previous: zx.Cache,
+
+    fn start() !MemoryCache {
+        const previous = zx.cache;
+        zx.cache = try .init(allocator, std.testing.io, null, .{});
+        return .{ .previous = previous };
+    }
+
+    fn stop(self: MemoryCache) void {
+        zx.cache.deinit();
+        zx.cache = self.previous;
+    }
+};
+
+test "cached components: other props never get another's HTML" {
+    const memory: MemoryCache = try .start();
+    defer memory.stop();
+    var arena: std.heap.ArenaAllocator = .init(allocator);
+    defer arena.deinit();
+
+    // Reset in between, so the props are at the same address, as they are across requests.
+    for ([_]*const fn (std.mem.Allocator, Greeting) zx.Component{ greet, greetKeyed }) |site| {
+        for ([_][]const u8{ "alice", "bob", "alice" }) |name| {
+            try expectHtml(name, site(arena.allocator(), .{ .name = try arena.allocator().dupe(u8, name) }));
+            _ = arena.reset(.retain_capacity);
+        }
+    }
+}
+
+test "cached components: equal props share an entry" {
+    const memory: MemoryCache = try .start();
+    defer memory.stop();
+    var arena: std.heap.ArenaAllocator = .init(allocator);
+    defer arena.deinit();
+
+    const before = stamps;
+    for (0..3) |_| {
+        const name = try arena.allocator().dupe(u8, "same");
+        try expectHtml("same", greet(arena.allocator(), .{ .name = name, .badge = .new, .tags = &.{ "a", "b" } }));
+    }
+    try std.testing.expectEqual(before + 1, stamps);
+    try expectHtml("same", greet(arena.allocator(), .{ .name = "same", .badge = .old, .tags = &.{ "a", "b" } }));
+    try expectHtml("same", greet(arena.allocator(), .{ .name = "same", .badge = .new, .tags = &.{"ab"} }));
+    try std.testing.expectEqual(before + 3, stamps);
+    try std.testing.expectEqual(3, try zx.cache.components().deletePrefix(""));
+}
+
+const loading: zx.Component = .{ .text = "LOADING" };
+
+fn Slow(arena: std.mem.Allocator) zx.Component {
+    var _zx = zx.x.allocInit(arena, .{ .src = @src() });
+    return _zx.ele(.p, .{ .allocator = arena, .async = .stream, .fallback = &loading, .children = _zx.chs(.{_zx.txt("DONE")}) });
+}
+
+test "cached components: one with a streamed section is not stored" {
+    const memory: MemoryCache = try .start();
+    defer memory.stop();
+    var arena: std.heap.ArenaAllocator = .init(allocator);
+    defer arena.deinit();
+    var _zx = zx.x.allocInit(arena.allocator(), .{ .src = @src() });
+    const slow = _zx.cmp(Slow, .{ .src = @src(), .name = "Slow", .caching = comptime .tag("60s:slow") }, .{});
+    for (0..2) |_| {
+        var out: std.Io.Writer.Allocating = .init(arena.allocator());
+        const sections = try slow.stream(arena.allocator(), &out.writer, .{});
+        try std.testing.expectEqual(1, sections.len);
+    }
+    try std.testing.expect(!try zx.cache.components().delete("slow"));
+}
+
+test "cached components: render without a cache" {
+    const previous = zx.cache;
+    zx.cache = .failing;
+    defer zx.cache = previous;
+    var arena: std.heap.ArenaAllocator = .init(allocator);
+    defer arena.deinit();
+    try expectHtml("alice", greet(arena.allocator(), .{ .name = "alice" }));
+}
+
+test "rendered entries are only for the stamp that stored them" {
+    try ensureCache();
+    defer cleanupCache();
+    defer _ = cache.delete("rendered-stamp") catch false;
+
+    try cache.putRendered("rendered-stamp", "html", 1, .{ .ttl = .fromSeconds(30) });
+    // From memory, then from the files, as after a restart.
+    for (0..2) |_| {
+        try std.testing.expectEqual(null, try cache.getRendered(allocator, "rendered-stamp", 2));
+        const found = (try cache.getRendered(allocator, "rendered-stamp", 1)).?;
+        defer allocator.free(found.bytes);
+        try std.testing.expectEqualStrings("html", found.bytes);
+        cleanupCache();
+        try ensureCache();
+    }
+}
+
+test "namespaces stay apart from each other and zx.kv in one binding" {
+    // Like Workers KV, where namespaces without a binding of their own share the default one.
+    const Shared = struct {
+        fn get(ptr: ?*anyopaque, _: []const u8, a: std.mem.Allocator, key: []const u8) anyerror!?[]u8 {
+            return kvOf(ptr).get(a, key);
+        }
+        fn put(ptr: ?*anyopaque, _: []const u8, key: []const u8, value: []const u8, options: zx.Kv.PutOptions) anyerror!void {
+            return kvOf(ptr).put(key, value, options);
+        }
+        fn delete(ptr: ?*anyopaque, _: []const u8, key: []const u8) anyerror!void {
+            return kvOf(ptr).delete(key);
+        }
+        fn list(ptr: ?*anyopaque, _: []const u8, a: std.mem.Allocator, prefix: []const u8) anyerror![][]u8 {
+            return kvOf(ptr).list(a, prefix);
+        }
+        fn kvOf(ptr: ?*anyopaque) zx.Kv {
+            const fs: *zx.Kv.Fs = @ptrCast(@alignCast(ptr.?));
+            return fs.kv();
+        }
+    };
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = try std.fmt.allocPrint(allocator, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    defer allocator.free(dir);
+    var fs: zx.Kv.Fs = .{ .io = std.testing.io, .subdir = dir };
+    const kv: zx.Kv = .{ .userdata = &fs, .vtable = &.{ .get = Shared.get, .put = Shared.put, .delete = Shared.delete, .list = Shared.list } };
+
+    try kv.put("same", "kv", .{});
+    {
+        var one: zx.Cache = try .init(allocator, std.testing.io, kv, .{});
+        defer one.deinit();
+        try one.put("same", "app", .{});
+        try one.components().put("same", "component", .{});
+        try one.pages().put("same", "page", .{});
+    }
+    // Another instance, so from the binding.
+    var two: zx.Cache = try .init(allocator, std.testing.io, kv, .{});
+    defer two.deinit();
+    const keys = try two.components().list(allocator, "sa");
+    defer {
+        for (keys) |key| allocator.free(key);
+        allocator.free(keys);
+    }
+    try std.testing.expectEqual(1, keys.len);
+    try std.testing.expectEqualStrings("same", keys[0]);
+    try std.testing.expectEqual(1, try two.components().deletePrefix(""));
+    try std.testing.expectEqual(null, try two.components().get(allocator, "same"));
+    for ([_]zx.Cache{ two, two.pages() }, [_][]const u8{ "app", "page" }) |scope, expected| {
+        const found = (try scope.get(allocator, "same")).?;
+        defer allocator.free(found);
+        try std.testing.expectEqualStrings(expected, found);
+    }
+    const own = (try kv.get(allocator, "same")).?;
+    defer allocator.free(own);
+    try std.testing.expectEqualStrings("kv", own);
+}
+
+test "without a backend, entries are listed and removed from memory" {
+    const memory: MemoryCache = try .start();
+    defer memory.stop();
+    const users = zx.cache.scoped(.users);
+    try users.put("a:1", "1", .{});
+    try users.put("a:2", "2", .{ .ttl = .fromSeconds(30) });
+    try users.put("b:1", "3", .{});
+    try zx.cache.put("a:3", "4", .{});
+
+    const keys = try users.list(allocator, "a:");
+    defer {
+        for (keys) |key| allocator.free(key);
+        allocator.free(keys);
+    }
+    try std.testing.expectEqual(2, keys.len);
+    for (keys) |key| try std.testing.expect(std.mem.startsWith(u8, key, "a:"));
+    try std.testing.expectEqual(2, try users.deletePrefix("a:"));
+    try std.testing.expectEqual(1, try users.deletePrefix(""));
+    try std.testing.expect(try zx.cache.delete("a:3"));
+    try std.testing.expect(!try zx.cache.delete("a:3"));
 }
 
 test "typed roundtrip" {

@@ -1,0 +1,55 @@
+const CodeExamples = @This();
+
+const zx = @import("zx");
+const CodeTabs = @import("CodeTabs.zx");
+const CodeWindow = @import("CodeWindow.zx");
+const Snippet = @import("../reference/Snippet.zig");
+const examples = @import("../examples/feature_examples.zx");
+
+pub fn render(_: CodeExamples, allocator: zx.Allocator) zx.Component {
+    return (
+        <section @{allocator} class="feature-examples">
+            <div class="feature-examples-header section-head">
+                <span class="section-eyebrow">Code examples</span>
+                <h2 class="section-title">Short snippets of real features.</h2>
+            </div>
+            <div class="feature-examples-grid">
+                <div class="feature-example feature-example--wide"><CodeTabs heading="Control Flow" id="control-flow-tabs" tabs={&control_tabs} /></div>
+                <div class="feature-example"><CodeTabs heading="Caching" id="caching-tabs" tabs={&caching_tabs} /></div>
+                <div class="feature-example"><CodeTabs heading="File System Routing" id="fs-routing-tabs" tabs={&fs_tabs} /></div>
+                <div class="feature-example"><CodeTabs heading="Components" id="components-tabs" tabs={&component_tabs} /></div>
+                <div class="feature-example"><CodeWindow heading="Dynamic Path" title="pages/[id]/page.zx" snippet={Snippet.example("Dynamic Path")} /></div>
+                <div class="feature-example"><CodeWindow heading="API Route" title="routes/api/route.zig" snippet={Snippet.example("API Route")} /></div>
+                <div class="feature-example"><CodeWindow heading="WebSocket" title="routes/ws/route.zig" snippet={Snippet.example("WebSocket")} /></div>
+                <div class="feature-example feature-example--wide"><CodeWindow heading="Client-side Rendering" title="counter.zx" snippet={Snippet.example("Client-side Rendering")} preview={(<examples.Client />)} /></div>
+            </div>
+        </section>
+    );
+}
+
+const control_tabs = [_]CodeTabs.Tab{
+    .{ .id = "control-tab-if", .label = "If", .snippet = .example("Control Flow: if") },
+    .{ .id = "control-tab-if-opt", .label = "?If", .snippet = .example("Control Flow: if optional capture") },
+    .{ .id = "control-tab-if-err", .label = "!If", .snippet = .example("Control Flow: if error capture") },
+    .{ .id = "control-tab-for", .label = "For", .snippet = .example("Control Flow: for") },
+    .{ .id = "control-tab-while", .label = "While", .snippet = .example("Control Flow: while") },
+    .{ .id = "control-tab-while-opt", .label = "?While", .snippet = .example("Control Flow: while optional capture") },
+    .{ .id = "control-tab-while-err", .label = "!While", .snippet = .example("Control Flow: while error capture") },
+};
+
+const caching_tabs = [_]CodeTabs.Tab{
+    .{ .id = "caching-tab-component", .label = "Component", .snippet = .example("Caching: component") },
+    .{ .id = "caching-tab-page", .label = "Page", .snippet = .example("Caching: page") },
+};
+
+const fs_tabs = [_]CodeTabs.Tab{
+    .{ .id = "fs-tab-page", .label = "Page", .snippet = .example("File System Routing: page") },
+    .{ .id = "fs-tab-layout", .label = "Layout", .snippet = .example("File System Routing: layout") },
+};
+
+const component_tabs = [_]CodeTabs.Tab{
+    .{ .id = "component-tab-basics", .label = "Basics", .snippet = .example("Component: basics") },
+    .{ .id = "component-tab-frag", .label = "Fragment", .snippet = .example("Component: fragment") },
+    .{ .id = "component-tab-props", .label = "Props", .snippet = .example("Component: props") },
+    .{ .id = "component-tab-attr", .label = "Attributes", .snippet = .example("Component: attr") },
+};

@@ -1,7 +1,8 @@
 // Code blocks as HTML: the framework's highlighter, with SQL inside strings highlighted by
-// tree-sitter (at build time) and `zx.…` names linked to their source. Server only.
+// tree-sitter (at build time), as `.mdzx` files are, and `zx.…` names linked to their source. Server only.
 
 pub fn tokens(gpa: std.mem.Allocator, source: []const u8) ![]Token {
+    if (docs_mdzx.tokens.get(source)) |list| return gpa.dupe(Token, list);
     return sql_strings.tokens(gpa, source, sqlTokens);
 }
 
@@ -58,6 +59,7 @@ fn sqlTokens(arena: std.mem.Allocator, text: []const u8) anyerror![]const Token 
 pub const Token = lang.Highlight.Token;
 
 const lang = @import("lang");
+const docs_mdzx = @import("docs_mdzx");
 const docs_sql = @import("docs_sql");
 const sql_strings = @import("sql_strings.zig");
 const symbols = @import("symbols.zig");

@@ -1,26 +1,14 @@
-// What the studio examples share: sample data, and highlighting with tree-sitter.
+// What the studio examples share: sample data, and highlighting in a worker.
 const std = @import("std");
 const zx = @import("zx");
-const ui = @import("ui");
-const highlighting = @import("editor_core").highlight;
+const kit = @import("kit");
 
-const Engine = ui.studio.Db.Engine;
-const worker = zx.worker(@import("worker.zig"));
+const Engine = kit.studio.Db.Engine;
 
 // For the backends' process-lifetime connection, so it stays off the leak-checked allocator.
 pub const persistent = if (zx.platform.isWasmServer()) zx.allocator else std.heap.smp_allocator;
 
-pub const highlighter: ui.studio.Highlighter = .{ .highlight = highlight, .close = close };
-
-fn highlight(_: ?*anyopaque, arena: std.mem.Allocator, request: highlighting.Request) anyerror!highlighting.Response {
-    if (comptime !zx.platform.isClient()) return .{};
-    return worker.highlight(arena, request);
-}
-
-fn close(_: ?*anyopaque, id: u32) void {
-    if (comptime !zx.platform.isClient()) return;
-    worker.close(id) catch {};
-}
+pub const highlighter = kit.code_editor.highlighter.through(zx.client.Worker.of(@import("worker.zig")));
 
 pub fn seed(engine: Engine, database: *zx.Db) !void {
     const create = "CREATE TABLE IF NOT EXISTS customers (id ";

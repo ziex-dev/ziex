@@ -1,5 +1,8 @@
 const std = @import("std");
 const ziex = @import("ziex");
+const Kit = @import("kit");
+const tree_sitter_zx = @import("tree_sitter_zx");
+const tree_sitter_mdzx = @import("tree_sitter_mdzx");
 
 const build_zon = @import("build.zig.zon");
 
@@ -83,6 +86,7 @@ pub fn build(b: *std.Build) !void {
         _ = sources.addCopyFile(b.path("app/playground/maker/cli.zig"), ziex_dir ++ "/src/cli.zig");
         _ = sources.addCopyFile(b.path("app/playground/maker/ziex_js.zig"), ziex_dir ++ "/pkg/ziex/build.zig");
         _ = sources.addCopyFile(b.path("app/playground/maker/ziex_js.zon"), ziex_dir ++ "/pkg/ziex/build.zig.zon");
+        _ = sources.addCopyDirectory(b.path("app/playground/maker/db_sqlite"), ziex_dir ++ "/pkg/db-sqlite", .{});
         _ = sources.add(ziex_dir ++ "/templates/Template.zig", "pub const sources = [_]struct { dir: []const u8, path: []const u8 }{};\n");
 
         const ziex_js_files = ziex_js_dep.namedWriteFiles("ziex_js");
@@ -190,6 +194,12 @@ pub fn build(b: *std.Build) !void {
     });
     app_exe.step.dependOn(&install_pg.step);
 
+    const kit = Kit.init(b, .{
+        .prefix = "kit-",
+        .languages = tree_sitter_mdzx.languages(b, Kit.Language) ++ &[_]Kit.Language{ tree_sitter_zx.language(b, Kit.Language), .css, .html, .json, .javascript, .typescript, .tsx, .bash, .sql },
+        .lsp = true,
+    });
+
     // --- Ziex setup: wires dependencies and adds `zx`/`dev` build steps --- //
     var zx = try ziex.init(b, app_exe, .{
         .app = .{
@@ -197,6 +207,7 @@ pub fn build(b: *std.Build) !void {
             // .base_path = "/test",
             .features = app_features,
             .client = app_client,
+            .styles = &.{kit.styles()},
         },
         .cli = .{ .build = .enabled, .optimize = .debug, .log_level = log_level },
     });
@@ -212,6 +223,7 @@ pub fn build(b: *std.Build) !void {
     const lang = b.createModule(.{ .root_source_file = ziex_dep.path("src/lang.zig") });
     zx.addImport("lang", lang);
     zx.addImport("docs_sql", addDocsSql(b, lang));
+    zx.addImport("docs_mdzx", addDocsMdzx(b, lang));
     zx.addImport("docs_index", addDocsIndex(b, ziex_dep.path("src"), id));
     // Asset names the playground worker fetches (see app/pages/playground/worker.zig).
     zx.addImport("playground_assets", b.createModule(.{
@@ -225,14 +237,6 @@ pub fn build(b: *std.Build) !void {
     // hash the bytes at comptime for its `?v=`. Generated files are added below.
     const assets_mirror = b.addWriteFiles();
     _ = assets_mirror.addCopyDirectory(b.path("app/assets"), ".", .{});
-    const ui_dep = b.dependency("ui", .{});
-    const studio_css = ui_dep.namedLazyPath("studio.css");
-    _ = assets_mirror.addCopyFile(studio_css, "ui/studio.css");
-    b.package.default_step.dependOn(&b.addInstallFile(studio_css, "static/assets/ui/studio.css").step);
-    const editor_css = ui_dep.namedLazyPath("editor.css");
-    _ = assets_mirror.addCopyFile(editor_css, "ui/editor.css");
-    b.package.default_step.dependOn(&b.addInstallFile(editor_css, "static/assets/ui/editor.css").step);
-    zx.addImport("editor_core", ui_dep.module("editor_core"));
     zx.addImport("static_assets", b.createModule(.{
         .root_source_file = assets_mirror.add("static_assets.zig",
             \\pub fn bytes(comptime path: []const u8) []const u8 {
@@ -247,20 +251,6 @@ pub fn build(b: *std.Build) !void {
 
     // Server only: C libraries and the server runtime.
     const server = zx.platform(.server).?;
-    // Editors highlight with tree-sitter in Web Workers, which link its C.
-    for ([_]struct { []const u8, []const []const u8 }{
-        .{ "pages/playground/syntax", &.{ "zx", "css", "html", "json", "javascript" } },
-        .{ "pages/examples/DbStudio", &.{"sql"} },
-    }) |entry| {
-        const worker = zx.worker(entry[0]) orelse continue;
-        // Parsing takes several times longer unoptimized.
-        const syntax_optimize: std.lang.Optimize = if (worker.optimize == .debug) .safe else worker.optimize;
-        const dep = b.dependency("ui", .{ .target = worker.libcTarget(), .optimize = syntax_optimize, .grammars = entry[1] });
-        const syntax = dep.module("syntax");
-        worker.linkLibc(syntax);
-        worker.addImport("syntax", syntax);
-        worker.addImport("editor_core", dep.module("editor_core"));
-    }
     const lunasvg = b.dependency("lunasvg", .{ .optimize = optimize, .target = server.libcTarget() }).module("lunasvg");
     server.linkLibc(lunasvg);
     server.addImport("lunasvg", lunasvg);
@@ -280,12 +270,10 @@ pub fn build(b: *std.Build) !void {
         // multifile
         zx.addComponentImport("component", .{ .root_source_file = b.path("component/main.zx") });
         // from deps
-        const ui_mod = ui_dep.module("ui");
+        const ui_mod = b.dependency("ui", .{}).module("ui");
         ui_mod.addImport("zx", zx.zx_module);
-        const editor_mod = ui_dep.module("editor");
-        editor_mod.addImport("zx", zx.zx_module);
         zx.addImport("ui", ui_mod);
-        zx.addImport("editor", editor_mod);
+        kit.addImport(zx);
 
         // templates/_base pages, mounted under /template
         const template_path = b.path("../templates/_base/app/pages");
@@ -566,7 +554,7 @@ fn addDocsSql(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
                 .{ .name = "sql", .module = b.createModule(.{
                     .root_source_file = b.path("app/pages/examples/DbStudio/sql.zig"),
                     .imports = &.{
-                        .{ .name = "sql_token", .module = b.dependency("ui", .{}).module("sql_token") },
+                        .{ .name = "sql_token", .module = b.createModule(.{ .root_source_file = b.dependency("kit", .{}).path("src/studio/token.zig") }) },
                         .{ .name = "tree_sitter", .module = b.createNamespace().dependency("tree_sitter", .{ .target = host }).module("tree_sitter") },
                         .{ .name = "tree_sitter_sql", .module = addTreeSitterSqlModule(b, host, .debug) },
                     },
@@ -583,6 +571,27 @@ fn addDocsSql(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
         "examples/telemetry/page.zx",
         "examples/worker/worker.zig",
     }) |path| run.addFileArg(b.path(b.fmt("app/pages/{s}", .{path})));
+    return b.createModule(.{ .root_source_file = out, .imports = &.{.{ .name = "lang", .module = lang }} });
+}
+
+// The `.mdzx` files the docs show, tokenized ahead for reference/highlight.zig.
+fn addDocsMdzx(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
+    const host = b.graph.host;
+    const run = b.addRunArtifact(b.addExecutable(.{
+        .name = "docs_mdzx",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("build/docs_mdzx.zig"),
+            .target = host,
+            .imports = &.{
+                .{ .name = "lang", .module = lang },
+                .{ .name = "tree_sitter", .module = b.dependency("tree_sitter", .{ .target = host }).module("tree_sitter") },
+                .{ .name = "tree_sitter_mdzx", .module = b.dependency("tree_sitter_mdzx", .{ .target = host, .@"build-shared" = false }).module("tree_sitter_mdzx") },
+            },
+        }),
+    }));
+    run.setName("tokenize docs mdzx");
+    const out = run.addOutputFileArg2("docs_mdzx.zig", .{});
+    for ([_][]const u8{ "about.mdzx", "greeting.mdzx" }) |name| run.addFileArg(b.path(b.fmt("app/pages/reference/snippets/{s}", .{name})));
     return b.createModule(.{ .root_source_file = out, .imports = &.{.{ .name = "lang", .module = lang }} });
 }
 

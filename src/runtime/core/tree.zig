@@ -20,6 +20,8 @@ fn find(self: *Component, allocator: std.mem.Allocator, io: std.Io, tag: zx.Elem
                 elem.invalidate();
                 return .{ .found = self };
             }
+            // Components called here lose `@caching` and `@async`, so only go where a match can be.
+            if ((tag == .head or tag == .body) and elem.tag != .html and elem.tag != .fragment) return .{};
             const children = elem.children orelse return .{};
             var copy: ?[]Component = null;
             for (children, 0..) |child, i| {

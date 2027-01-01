@@ -4,7 +4,7 @@ const core = @import("style_core");
 
 const Syntaxes = std.array_hash_map.String([]const u8);
 const Names = std.array_hash_map.String(void);
-const Prose = std.hash_map.String([]const u8);
+const Prose = std.StringHashMapUnmanaged([]const u8);
 
 const Kind = enum { length, percentage, number, color, angle, time, flex };
 const Kinds = std.EnumSet(Kind);
@@ -77,9 +77,9 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
     var by_name: std.array_hash_map.String(std.json.ObjectMap) = .empty;
     for (properties.items) |prop| try by_name.put(a, prop.object.get("name").?.string, prop.object);
 
-    var prose_map: std.hash_map.String([]const u8) = .empty;
+    var prose_map: std.StringHashMapUnmanaged([]const u8) = .empty;
     defer prose_map.deinit(a);
-    var kw_prose_map: std.hash_map.String(std.hash_map.String([]const u8)) = .empty;
+    var kw_prose_map: std.StringHashMapUnmanaged(std.StringHashMapUnmanaged([]const u8)) = .empty;
     defer kw_prose_map.deinit(a);
     var dir = try webref.openDir(io, "ed/css/", .{ .iterate = true });
     defer dir.close(io);
@@ -96,7 +96,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator, webref: std.Io.Dir) ![
                     if (!prose_map.contains(name)) try prose_map.put(a, name, pr.string);
                 }
                 if (prop.object.get("values")) |vals| {
-                    var kmap: std.hash_map.String([]const u8) = kw_prose_map.get(name) orelse .empty;
+                    var kmap: std.StringHashMapUnmanaged([]const u8) = kw_prose_map.get(name) orelse .empty;
                     for (vals.array.items) |val| {
                         const kname = val.object.get("name").?.string;
                         if (val.object.get("prose")) |pr| {

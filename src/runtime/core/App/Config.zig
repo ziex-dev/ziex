@@ -6,6 +6,7 @@ const zx = @import("../../../root.zig");
 server: Server = .{},
 cache: Cache = .{},
 telemetry: Telemetry = .{},
+queue: Queue = .{},
 
 /// The app's `Io`, in place of `zx.io.of(init)`, e.g. another event loop's.
 io: ?std.Io = null,
@@ -26,8 +27,16 @@ pub const Telemetry = struct {
     file: ?[]const u8 = null,
 };
 
+pub const Queue = struct {
+    /// Stores of your own, each for the `QUEUE_URL` scheme it names.
+    drivers: []const zx.Queue.Driver = &.{},
+};
+
 pub const Cache = struct {
+    /// Entries kept in memory, of `zx.cache`, components and pages together; 0 turns caching off.
     max_size: u32 = 1000,
+    /// Also keep entries in the data dir, across restarts. On edge they are always in `zx.kv`.
+    persist: bool = false,
     default_ttl: std.Io.Duration = .fromSeconds(10),
 };
 

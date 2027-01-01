@@ -109,11 +109,16 @@ function database(name: string) {
     return objectDatabase(storage);
 }
 
-export function deploy(vars: { DATABASE_URL?: string } = { DATABASE_URL: "binding://DB" }) {
+type Sent = { body: string; options?: { contentType?: string; delaySeconds?: number } };
+
+export function deploy(vars: { DATABASE_URL?: string; QUEUE_URL?: string | null } = { DATABASE_URL: "binding://DB" }) {
     const app = new Ziex<any>({ module: wasm, reuse: false });
     const Room = stateful(app, { binding: "CHAT_ROOM" });
     const objects = new Map<string, { current: InstanceType<typeof Room>; state: any }>();
+    const sent: Sent[] = [];
     const env: any = {
+        QUEUE_URL: "binding://JOBS",
+        JOBS: { send: async (body: string, options?: Sent["options"]) => void sent.push({ body, options }) },
         ...vars,
         DB: database("DB"),
         REPORTS: database("REPORTS"),
@@ -146,6 +151,20 @@ export function deploy(vars: { DATABASE_URL?: string } = { DATABASE_URL: "bindin
     const fetch = (path: string, init?: RequestInit) => app.fetch(new Request(`https://edge.test${path}`, init), env, { waitUntil() {} } as any);
     return {
         fetch,
+        sent,
+        /** Delivers `bodies` as one batch; each message's outcome, in order. */
+        async consume(bodies: unknown[], attempts = 1): Promise<string[]> {
+            const outcomes: string[] = [];
+            const messages = bodies.map((body, i) => ({
+                id: `m${i}`,
+                body,
+                attempts,
+                ack: () => { outcomes[i] = "done"; },
+                retry: (options?: { delaySeconds?: number }) => { outcomes[i] = `again in ${options?.delaySeconds ?? 0}`; },
+            }));
+            await app.queue({ queue: "jobs", messages }, env);
+            return outcomes;
+        },
         upgrade: (path: string) => fetch(path, { headers: { upgrade: "websocket" } }) as Promise<Response & { webSocket?: Client }>,
         async connect(path: string): Promise<Client> {
             const { webSocket } = await this.upgrade(path);

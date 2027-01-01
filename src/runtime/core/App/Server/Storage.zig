@@ -62,7 +62,7 @@ fn sources(arena: Allocator, io: std.Io) ![]const Source {
             try out.append(arena, .{ .id = try arena.print("kv:{s}", .{ns}), .kind = .kv, .label = ns, .writable = true, .deletable = true });
     }
     if (zx.cache.memory != null) {
-        for (try namespaces(arena, io, env.cache_dir)) |ns|
+        for (if (env.cache_dir != null) try namespaces(arena, io, env.cache_dir) else try cacheNamespaces(arena)) |ns|
             try out.append(arena, .{ .id = try arena.print("cache:{s}", .{ns}), .kind = .cache, .label = ns, .deletable = true });
     }
     if (zx.bucket.vtable != &zx.Bucket.failing_vtable)
@@ -83,6 +83,15 @@ fn namespaces(arena: Allocator, io: std.Io, dir_path: ?[]const u8) ![]const []co
     if (comptime !has_fs) return out.items;
     const root = dir_path orelse return out.items;
     try namespacesIn(arena, io, root, "", &out);
+    std.mem.sort([]const u8, out.items[1..], {}, lessThan);
+    return out.items;
+}
+
+// A cache without a directory: those with an entry in this process.
+fn cacheNamespaces(arena: Allocator) ![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    try out.append(arena, "default");
+    for (try zx.cache.namespaces(arena)) |ns| if (!std.mem.eql(u8, ns, "default")) try out.append(arena, ns);
     std.mem.sort([]const u8, out.items[1..], {}, lessThan);
     return out.items;
 }

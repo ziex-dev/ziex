@@ -16,7 +16,6 @@ on:
       - 'pkg/plugin-esbuild/**'
       - 'pkg/tree-sitter-zx/**'
       - 'pkg/tree-sitter-mdzx/**'
-      - 'pkg/ui/**'
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/ci.yml'
@@ -38,7 +37,6 @@ on:
       - 'pkg/plugin-esbuild/**'
       - 'pkg/tree-sitter-zx/**'
       - 'pkg/tree-sitter-mdzx/**'
-      - 'pkg/ui/**'
       - 'build.zig'
       - 'build.zig.zon'
       - '.github/workflows/ci.yml'
@@ -105,7 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [ tree-sitter-zx, tree-sitter-mdzx, ui ]
+        package: [ tree-sitter-zx, tree-sitter-mdzx ]
 
     steps:
     - name: Checkout code

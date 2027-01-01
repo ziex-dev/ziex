@@ -1,0 +1,31 @@
+const Nav = @This();
+
+const zx = @import("zx");
+const icons = @import("../components/icons.zx");
+
+pub fn render(_: Nav, allocator: zx.Allocator) zx.Component {
+    return (
+        <nav @{allocator} class="nav">
+            <div class="nav-content">
+                <a href="/" class="nav-logo" aria-label="Ziex home">
+                    <img class="nav-logo-mark" src="/favicon.svg" alt="" width="22" height="21" />
+                    <span>Ziex</span>
+                </a>
+                <ul class="nav-links">
+                    <li><a href="/learn" class="nav-link">Docs</a></li>
+                    <li class="nav-link-extra"><a href="#features" class="nav-link">Features</a></li>
+                    <li class="nav-link-extra"><a href="#benchmarks" class="nav-link">Benchmarks</a></li>
+                    <li><a href="/playground" class="nav-link">Playground</a></li>
+                </ul>
+                <div class="nav-actions">
+                    <a href="/r/discord" target="_blank" rel="noopener noreferrer" class="nav-icon-link" aria-label="Discord">
+                        <icons.Discord />
+                    </a>
+                    <a href={zx.info.repository} target="_blank" rel="noopener noreferrer" class="nav-icon-link" aria-label="GitHub">
+                        <icons.GitHub />
+                    </a>
+                </div>
+            </div>
+        </nav>
+    );
+}

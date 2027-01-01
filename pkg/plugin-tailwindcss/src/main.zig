@@ -103,7 +103,7 @@ pub fn main(init: std.process.Init) !void {
     });
     defer progress.end();
 
-    const NodeMap = std.hash_map.String(std.Progress.Node);
+    const NodeMap = std.StringHashMapUnmanaged(std.Progress.Node);
     var nodes: NodeMap = .empty;
     defer {
         var it = nodes.valueIterator();

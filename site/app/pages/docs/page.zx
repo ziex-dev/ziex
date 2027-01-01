@@ -2,5 +2,5 @@ pub fn Page(page: zx.Page) zx.Component {
     return (<Redirect link="/learn" @allocator={page.arena} />);
 }
 
-const Redirect = @import("../r/component.zx").Redirect;
+const Redirect = @import("../r/Redirect.zx");
 const zx = @import("zx");

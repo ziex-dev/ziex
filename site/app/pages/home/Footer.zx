@@ -1,0 +1,30 @@
+const Footer = @This();
+
+const zx = @import("zx");
+const asset = @import("../asset.zig");
+
+pub fn render(_: Footer, allocator: zx.Allocator) zx.Component {
+    return (
+        <footer @{allocator} class="footer">
+            <div class="footer-runner">
+                <div class="footer-runner-wrap">
+                    <div class="footer-runner-bubble">catch me!</div>
+                    <img class="footer-runner-mascot" src={asset.url("/assets/mascot.svg")} alt="Running Ziguana" />
+                </div>
+            </div>
+            <div class="footer-frame">
+                <a href="/" class="footer-brand">
+                    <img src="/favicon.svg" alt="" width="16" height="15" />
+                    <span>Ziex</span>
+                </a>
+                <ul class="footer-links">
+                    <li><a href="/learn">Docs</a></li>
+                    <li><a href="/playground">Playground</a></li>
+                    <li><a href={zx.info.repository} target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                    <li><a href="/r/discord" target="_blank" rel="noopener noreferrer">Discord</a></li>
+                </ul>
+                <p class="footer-copy"><a href={zx.info.repository ++ "/blob/main/LICENSE"} target="_blank" rel="noopener noreferrer">MIT Licensed</a> · © 2025–present Ziex</p>
+            </div>
+        </footer>
+    );
+}

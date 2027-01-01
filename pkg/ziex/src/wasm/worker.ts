@@ -6,16 +6,20 @@ import { ZxBridgeCore, wrapPromisingExport } from "./core";
 import { compileResponse, createWebImports, loadGlue, webImportsOf } from "./glue";
 import { bindCallbacks, fn as jsFunction, webHelpers } from "./js";
 
-// `zx.worker(M)` calls: the page sends encoded arguments to a Worker running M's wasm
-// (`zx.Worker.serve`) and suspends until it replies. One Worker per wasm URL, started on
-// first call or by `zx.Worker.preload`, and shared by every page; the Worker runs this same
+// `zx.client.Worker.of(M)` calls: the page sends encoded arguments to a Worker running M's
+// wasm (`zx.client.Worker.serve`) and suspends until it replies. One Worker per wasm URL,
+// started on first call or by `zx.client.Worker.preload`, and shared by every page; the Worker runs this same
 // script. With `instances: .one`, one Worker serves every tab of the origin (`TabsClient`).
 
 type Request = { id: number; fn: number; args: ArrayBuffer };
-type Reply = { id: number; reply?: ArrayBuffer; error?: string };
+type Reply = { id: number; reply?: ArrayBuffer; error?: string; failed?: number };
 type Init = { init: string };
 // Sent once when the wasm couldn't start, right before the Worker closes itself.
 type Dead = { dead: string };
+
+// The call's result when M's `init` failed (`init_failed` in `Worker.zig`).
+const initFailed = -3;
+class InitError extends Error {}
 
 type Client = {
     /** Starts the Worker now rather than on the first call. */
@@ -31,10 +35,11 @@ class WorkerClient implements Client {
     private nextId = 1;
 
     constructor(scriptUrl: string, wasmUrl: string, onDead: () => void) {
-        // A blob entry lets the bindings come from another origin; they start `runWorker` themselves.
-        // Browser extensions only allow their own files.
+        // The bindings start `runWorker` themselves. From another origin they need a blob entry,
+        // in which relative URLs don't resolve. Browser extensions only allow their own files.
         const source = `importScripts(${JSON.stringify(scriptUrl)});`;
-        this.entry = /^[a-z-]+-extension:/.test(scriptUrl)
+        const isDirect = /^[a-z-]+-extension:/.test(scriptUrl) || new URL(scriptUrl, location.href).origin === location.origin;
+        this.entry = isDirect
             ? scriptUrl
             : URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
         this.worker = new Worker(this.entry);
@@ -50,7 +55,7 @@ class WorkerClient implements Client {
             if (!resolve) return;
             this.pending.delete(data.id);
             if (data.error) console.error(`zx: worker ${wasmUrl}: ${data.error}`);
-            resolve(data.reply ? new Uint8Array(data.reply) : -1);
+            resolve(data.reply ? new Uint8Array(data.reply) : data.failed ?? -1);
         };
         this.worker.onerror = (event) => {
             console.error(`zx: worker ${wasmUrl} failed:`, event.message);
@@ -82,7 +87,7 @@ class WorkerClient implements Client {
     }
 }
 
-// `instances: .one` (`zx.Worker.Options`) across tabs: one worker for the origin, run by
+// `instances: .one` (`zx.client.Worker.Options`) across tabs: one worker for the origin, run by
 // the tab that holds a Web Lock. Other tabs send it their calls over BroadcastChannels and
 // it replies on each tab's own channel. Closing that tab frees the lock; the next tab in
 // line starts a Worker, says so, and every tab resends what it's still waiting on.
@@ -218,13 +223,13 @@ export function createWorkerHandlers(
 ): { handlers: Handlers; startPreloaded(): void; dispose(): void } {
     const workers = new Map<string, Client>();
     const mem = guestIO(getMemory, allocRef);
-    // `instances` is `zx.Worker.Options.Instances`: 1 shares one worker across tabs.
+    // `instances` is `zx.client.Worker.Options.Instances`: 1 shares one worker across tabs.
     const clientFor = (href: string, instances: number): Client | null => {
         if (!scriptUrl) {
-            console.error("zx: zx.worker needs the bindings script URL (InitOptions.workerScript)");
+            console.error("zx: zx.client.Worker needs the bindings script URL (InitOptions.workerScript)");
             return null;
         }
-        const url = new URL(href, location.href).href;
+        const url = new URL(href, document.baseURI).href;
         let client = workers.get(url);
         if (!client) {
             if (instances === 1 && hasTabLocks()) {
@@ -240,16 +245,9 @@ export function createWorkerHandlers(
         return client;
     };
     const handlers: Handlers = {
-        worker_call: (urlPtr, urlLen, fn, argsPtr, argsLen, out, instances) => {
-            if (!hasJspi || typeof Worker === "undefined") return unsupported;
-            const client = clientFor(mem.readString(urlPtr, urlLen), instances);
-            if (!client) return unsupported;
-            return client.call(fn, mem.bytes(argsPtr, argsLen)).then((reply) =>
-                typeof reply === "number" ? reply : mem.writeOut(out, reply));
-        },
-        // `zx.workerPost`: returns at once; the Zig callback gets the reply bytes (or an error code).
+        // The callback gets the reply bytes, or an error code.
         worker_post: (urlPtr, urlLen, fn, argsPtr, argsLen, callback, instances) => {
-            if (typeof Worker === "undefined") return unsupported;
+            if (!hasJspi || typeof Worker === "undefined") return unsupported;
             const client = clientFor(mem.readString(urlPtr, urlLen), instances);
             if (!client) return unsupported;
             void client.call(fn, mem.bytes(argsPtr, argsLen)).then((reply) => jsFunction(callback)?.(reply));
@@ -258,12 +256,10 @@ export function createWorkerHandlers(
     };
     return {
         handlers,
-        // The page's `zx.Worker.preload` links.
+        // The page's `zx.client.Worker.preload` links.
         startPreloaded() {
-            if (typeof Worker === "undefined") return;
+            if (!hasJspi || typeof Worker === "undefined") return;
             for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="zx-worker"]')) {
-                // Without JSPI the page can't call it.
-                if (!hasJspi && link.dataset.calls !== "post") continue;
                 clientFor(link.href, link.dataset.instances === "one" ? 1 : 0)?.start();
             }
         },
@@ -309,11 +305,15 @@ export function runWorker(scope: WorkerScope): void {
         }
         const request = data;
         queue = queue.then(async () => {
+            let failed: number | undefined;
             try {
-                const ex = await ready!;
+                const ex = await ready!.catch((err) => {
+                    failed = err instanceof InitError ? initFailed : unsupported;
+                    throw err;
+                });
                 scope.postMessage(...reply(request.id, await serveCall(ex, request)));
             } catch (err) {
-                scope.postMessage({ id: request.id, error: String(err) } satisfies Reply);
+                scope.postMessage({ id: request.id, error: String(err), failed } satisfies Reply);
             }
         });
     };
@@ -354,7 +354,7 @@ async function start(url: string): Promise<WorkerExports> {
         __zx_worker_init: wrapPromisingExport(raw.__zx_worker_init)!,
         __zx_worker_call: wrapPromisingExport(raw.__zx_worker_call)!,
     };
-    if ((await ex.__zx_worker_init()) < 0) throw new Error(`zx: worker ${url}: init failed`);
+    if ((await ex.__zx_worker_init()) < 0) throw new InitError(`zx: worker ${url}: init failed`);
     return ex;
 }
 

@@ -51,7 +51,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator) ![]const u8 {
     const parsed = try std.json.parseFromSlice(std.json.Value, a, json_bytes, .{});
     const root = parsed.value.object;
 
-    var elements: std.hash_map.String(ElementDoc) = .empty;
+    var elements: std.StringHashMapUnmanaged(ElementDoc) = .empty;
     var attrs: std.ArrayList(AttrDoc) = .empty;
 
     const tags = (root.get("tags") orelse return error.BadHtmlData).array;
@@ -160,7 +160,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator) ![]const u8 {
     try w.writeAll("const global_attributes = AttrMap.initComptime(.{\n");
     {
         var global_keys: std.ArrayList([]const u8) = .empty;
-        var seen: std.hash_map.String(void) = .empty;
+        var seen: std.StringHashMapUnmanaged(void) = .empty;
         for (attrs.items) |at| {
             if (at.element.len != 0) continue;
             if (seen.contains(at.name)) continue;
@@ -182,7 +182,7 @@ pub fn generate(io: std.Io, allocator: std.mem.Allocator) ![]const u8 {
     try w.writeAll("const element_attributes = AttrMap.initComptime(.{\n");
     {
         var keys: std.ArrayList([]const u8) = .empty;
-        var seen: std.hash_map.String(void) = .empty;
+        var seen: std.StringHashMapUnmanaged(void) = .empty;
         for (attrs.items) |at| {
             if (at.element.len == 0) continue;
             const key = try a.print("{s}\t{s}", .{ at.element, at.name });

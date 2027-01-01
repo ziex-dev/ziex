@@ -1,12 +1,12 @@
 const std = @import("std");
 const zx = @import("zx");
-const ui = @import("ui");
+const kit = @import("kit");
 const store = @import("store.zig");
 const connection = @import("../connection.zig");
 const ConnectionFallback = @import("../connection_fallback.zx");
 
 const protocol = zx.util.devtool.services;
-const dom = ui.studio.dom;
+const dom = kit.studio.dom;
 const gpa = zx.allocator;
 
 // Between the parts of a cache row's button value.

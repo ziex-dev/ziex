@@ -1,0 +1,164 @@
+const Benchmarks = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const Benchmark = @import("Benchmark.zx");
+const benchfig = @import("../benchfig.zon");
+const icons = @import("../components/icons.zx");
+const asset = @import("../asset.zig");
+
+eyebrow: []const u8 = "",
+title: []const u8,
+subtitle: []const u8,
+
+pub fn render(self: Benchmarks, allocator: zx.Allocator) zx.Component {
+    return (
+        <section @{allocator} class="benchmarks" id="benchmarks">
+            <div class="benchmarks-header">
+                <span class="benchmarks-eyebrow">{self.eyebrow}</span>
+                <h2 class="section-title">{self.title}</h2>
+                <p class="section-subtitle" @escaping={.none}>{self.subtitle}</p>
+            </div>
+            <div id="benchmarks-tabs" class="benchmarks-card">
+                <style @escaping={.none}>{comptime tabStyles()}</style>
+                <div class="benchmarks-tabs" role="radiogroup" aria-label="Benchmark category">
+                    {for (Benchmark.all, 0..) |tab, i| (
+                        <>
+                            <input type="radio" id={tab.id} name="bench-tabs" class="benchmarks-tab-radio" checked={i == 0} />
+                            <label for={tab.id} class="benchmarks-tab-label">{tab.label}</label>
+                        </>
+                    )}
+                </div>
+                <div class="benchmarks-panels">
+                    {for (Benchmark.all) |tab| (<Panel tab={tab} />)}
+                </div>
+            </div>
+        </section>
+    );
+}
+
+fn tabStyles() []const u8 {
+    var css: []const u8 = "";
+    for (Benchmark.all) |tab| css = css ++ std.fmt.comptimePrint(
+        \\#benchmarks-tabs:has(#{0s}:checked) .benchmarks-panel[data-tab="{0s}"] {{ display: block; }}
+        \\#benchmarks-tabs:has(#{0s}:checked) label[for="{0s}"] {{ color: #ffffff; background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.12); box-shadow: none; }}
+        \\
+    , .{tab.id});
+    return css;
+}
+
+fn Panel(allocator: zx.Allocator, props: struct { tab: Benchmark }) zx.Component {
+    const tab = props.tab;
+    const direction_tip = allocator.print("{s}. {s} is better.", .{ tab.detail, if (tab.lower_is_better) "Lower" else "Higher" }) catch unreachable;
+    return (
+        <div @{allocator} class="benchmarks-panel" data-tab={tab.id} data-lower-is-better={if (tab.lower_is_better) "true" else "false"}>
+            <div class="benchmarks-chart">
+                {for (tab.rows, 0..) |row, i| (
+                    <Row row={row} finder={!tab.lower_is_better and i + 1 == tab.rows.len} />
+                )}
+            </div>
+            <div class="benchmarks-footnote">
+                <div class="bench-facts">
+                    <Fact icon_fn={if (tab.lower_is_better) &icons.ArrowDownIcon else &icons.ArrowUpIcon} text={tab.unit} tip={direction_tip} />
+                    {if (tab.under_load) (<Fact icon_fn={icons.Layers} text="50" tip="50 components rendered per page" />)}
+                    {if (tab.under_load) (<Fact icon_fn={icons.PlugIcon} text={std.fmt.comptimePrint("{d}", .{benchfig.concurrency})} tip={tip_connections} />)}
+                    {if (tab.under_load) (<Fact icon_fn={icons.ClockIcon} text={std.fmt.comptimePrint("{d}s", .{benchfig.duration_s})} tip={tip_duration} />)}
+                    {if (tab.repeated) (<Fact icon_fn={icons.RepeatIcon} text={std.fmt.comptimePrint("×{d}", .{benchfig.runs})} tip={tip_runs} />)}
+                </div>
+                {if (Benchmark.run.url.len > 0) (
+                    <div class="bench-facts bench-facts--run">
+                        {if (Benchmark.run.cpu.len > 0) (<Fact icon_fn={icons.CpuIcon} text={Benchmark.run.cpu} tip="CPU of the GitHub Actions runner" />)}
+                        <Fact icon_fn={icons.CalendarIcon} text={Benchmark.run.date} tip="Date of the last benchmark" />
+                        <a href={Benchmark.run.url} target="_blank" rel="noopener noreferrer" class="benchmarks-run-link">View CI run</a>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+fn FrameworkLogo(allocator: zx.Allocator, props: struct { framework: Benchmark.Framework }) zx.Component {
+    const icon_fn = props.framework.icon_fn orelse
+        return (<img @{allocator} class="bench-logo" src="/favicon.svg" alt="" width="16" height="15" />);
+    return (<span @{allocator} class="bench-logo" style={allocator.print("--brand: {s};", .{props.framework.color}) catch unreachable} aria-hidden="true">{icon_fn(allocator)}</span>);
+}
+
+fn Row(allocator: zx.Allocator, props: struct { row: Benchmark.Row, finder: bool }) zx.Component {
+    const row = props.row;
+    return (
+        <div @{allocator} class="bench-row" tabindex="0" style={allocator.print("--value: {d:.3};", .{row.share}) catch unreachable} data-self={if (row.framework.url.len == 0) "true" else "false"}>
+            <div class="bench-label">
+                <FrameworkLogo framework={row.framework} />
+                {if (row.framework.url.len > 0) (
+                    <a href={row.framework.url} target="_blank" rel="noopener noreferrer" class="bench-label-link">{row.label}</a>
+                ) else (
+                    <span>{row.label}</span>
+                )}
+            </div>
+            <div class="bench-bar">
+                <span class="bench-bar-fill"></span>
+                {if (props.finder) (<BarFinder />)}
+            </div>
+            <div class="bench-value">{row.display}</div>
+            <div class="bench-ratio" tabindex="0">
+                {row.ratio}
+                <div class="bench-tooltip bench-tooltip--versus">
+                    <div class="bench-versus-head">
+                        <FrameworkLogo framework={row.framework} />
+                        <strong>{row.label}</strong>
+                        <span>compared to</span>
+                    </div>
+                    {for (row.versus) |versus| (
+                        <div class="bench-tooltip-row">
+                            <span class="bench-tooltip-label"><FrameworkLogo framework={versus.framework} />{versus.label}</span>
+                            <span class="bench-tooltip-value" data-result={versus.result} role="img" aria-label={versus.spoken}>{versus.text}</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+            <div class="bench-tooltip">
+                {for (row.metrics) |metric| (
+                    <div class="bench-tooltip-row">
+                        <span class="bench-tooltip-label">{metric.label}</span>
+                        <span class="bench-tooltip-value">{metric.value}</span>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+fn BarFinder(allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class="bench-finder" aria-hidden="true">
+            <div class="bench-finder-body">
+                <div class="bench-finder-gait">
+                    <img class="bench-finder-mascot" src={asset.url("/assets/mascot.svg")} alt="" width="44" height="38" loading="lazy" />
+                    <span class="bench-finder-lens"></span>
+                </div>
+            </div>
+            <span class="bench-finder-says bench-finder-says--lost">where did it go?</span>
+            <span class="bench-finder-says bench-finder-says--found">found it!</span>
+            <span class="bench-finder-says bench-finder-says--busy">shh, counting pixels</span>
+        </div>
+    );
+}
+
+const FactProps = struct {
+    icon_fn: *const fn (allocator: zx.Allocator) zx.Component,
+    text: []const u8,
+    tip: []const u8,
+};
+
+fn Fact(allocator: zx.Allocator, props: FactProps) zx.Component {
+    return (
+        <span @{allocator} class="bench-fact" tabindex="0" role="note" aria-label={props.tip} data-tooltip={props.tip}>
+            {props.icon_fn(allocator)}
+            <span>{props.text}</span>
+        </span>
+    );
+}
+
+const tip_connections = std.fmt.comptimePrint("{d} concurrent connections", .{benchfig.concurrency});
+const tip_duration = std.fmt.comptimePrint("{d} seconds of load per run, after a {d} second warm-up", .{ benchfig.duration_s, benchfig.warmup_s });
+const tip_runs = std.fmt.comptimePrint("Median of {d} runs", .{benchfig.runs});

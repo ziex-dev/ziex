@@ -40,6 +40,7 @@ test {
     _ = @import("core/ai.zig");
     _ = @import("core/flag.zig");
     _ = @import("core/email.zig");
+    _ = @import("core/queue.zig");
     _ = @import("core/bucket.zig");
     _ = @import("core/storage.zig");
     _ = @import("core/services.zig");
@@ -57,6 +58,7 @@ test {
     _ = @import("cli/mcp.zig");
     _ = @import("cli/dap.zig");
     _ = @import("util/sig.zig");
+    _ = @import("util/sitemap.zig");
     _ = @import("core/whitespace.zig");
 }
 

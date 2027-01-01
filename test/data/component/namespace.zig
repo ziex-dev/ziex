@@ -7,8 +7,7 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     components.Button,
-                    .{ .src = @src() },
-                    .{ .name = "Button" },
+                    .{ .src = @src(), .name = "Button" },
                     .{ .title = "Custom Button" },
                 ),
             }),

@@ -70,7 +70,6 @@ fn rootOf(comptime name: []const u8, comptime path: []const u8) type {
     return @field(struct {
         const zx = zx_module;
         const std = std_module;
-        const ctx = zx_module.Page;
         const page = zx_module.Page;
         const layout = zx_module.Layout;
         const route = zx_module.Route;

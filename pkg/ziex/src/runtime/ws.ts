@@ -1,6 +1,7 @@
 import { Suspending } from "./jspi";
 import { unsupported, type Handlers } from "./host";
 import { memoryIO, textEncoder } from "./mem";
+import type { Instance } from "./instance";
 
 export type WsState = {
     upgraded: boolean;
@@ -155,6 +156,48 @@ export function createWsHandlers(getMemory: () => WebAssembly.Memory, ws: WsStat
         ws_select: (id) => { ws.select?.(id >>> 0); },
         ws_set_publish_to_self: (value) => { ws.setPublishToSelf?.(value !== 0); },
     };
+}
+
+/** `SocketEvent` in `src/runtime/core/App/Server/Wasm.zig`. */
+export const EventKind = { open: 0, text: 1, binary: 2, close: 3 } as const;
+export type EventKind = (typeof EventKind)[keyof typeof EventKind];
+
+export type SocketEvents = (kind: EventKind, id: number, path: string, data: Uint8Array, message: Uint8Array) => Promise<unknown>;
+
+/** Delivers the events of accepted sockets to `inst`; `path` and `data` are from the upgrade. */
+export function socketEvents(inst: Instance): SocketEvents {
+    const exports = inst.instance.exports;
+    if (!exports.__zx_ws_event) throw new Error("this wasm was built with an older Ziex: rebuild it with the version of the JS package");
+    const event = inst.promising(exports.__zx_ws_event as (...args: number[]) => void);
+    const alloc = exports.__zx_alloc as (size: number) => number;
+    return async (kind, id, path, data, message) => {
+        const name = textEncoder.encode(path);
+        const ptr = alloc(name.length + data.length + message.length) >>> 0;
+        if (!ptr) throw new Error("out of memory for a socket message");
+        const at = new Uint8Array(inst.memory().buffer, ptr);
+        at.set(name);
+        at.set(data, name.length);
+        at.set(message, name.length + data.length);
+        return event(kind, id, ptr, name.length, data.length, message.length);
+    };
+}
+
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+/** Text frame when payload is valid UTF-8; otherwise a binary frame. */
+export function frameFor(data: Uint8Array): string | Uint8Array {
+    try {
+        return utf8.decode(data);
+    } catch {
+        return data;
+    }
+}
+
+export const MAX_TOPICS = 128;
+const MAX_TOPIC_LENGTH = 256;
+
+export function validTopic(topic: string): boolean {
+    return topic.length > 0 && topic.length <= MAX_TOPIC_LENGTH;
 }
 
 type WebSocketPair = { 0: WebSocket; 1: WebSocket & { accept(): void } };

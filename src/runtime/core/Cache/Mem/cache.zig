@@ -91,6 +91,16 @@ pub fn Cache(comptime T: type) type {
             return total;
         }
 
+        pub fn keys(self: *Self, allocator: Allocator, prefix: []const u8) ![][]u8 {
+            var out: std.ArrayList([]u8) = .empty;
+            errdefer {
+                for (out.items) |key| allocator.free(key);
+                out.deinit(allocator);
+            }
+            for (self.segments) |*segment| try segment.keys(allocator, prefix, &out);
+            return out.toOwnedSlice(allocator);
+        }
+
         pub fn fetch(self: *Self, comptime S: type, key: []const u8, loader: *const fn (state: S, key: []const u8) anyerror!?T, state: S, config: PutOptions) !?*Entry(T) {
             return self.getSegment(key).fetch(S, self.allocator, key, loader, state, config);
         }
@@ -100,7 +110,7 @@ pub fn Cache(comptime T: type) type {
         }
 
         fn getSegment(self: *const Self, key: []const u8) *Segment(T) {
-            const hash_code: usize = @intCast(std.hash.Wyhash.hash(0, key));
+            const hash_code: usize = @truncate(std.hash.Wyhash.hash(0, key));
             return &self.segments[hash_code & self.segment_mask];
         }
     };

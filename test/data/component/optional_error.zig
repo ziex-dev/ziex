@@ -8,14 +8,12 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     MaybeContent,
-                    .{ .src = @src() },
-                    .{ .name = "MaybeContent" },
+                    .{ .src = @src(), .name = "MaybeContent" },
                     .{ .show = true },
                 ),
                 _zx.cmp(
                     MaybeContent,
-                    .{ .src = @src() },
-                    .{ .name = "MaybeContent" },
+                    .{ .src = @src(), .name = "MaybeContent" },
                     .{ .show = false },
                 ),
             }),

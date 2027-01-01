@@ -638,6 +638,8 @@ pub const App = struct {
         rendering: zx.Page.Options.Rendering = .default,
         /// Effective navigation after layout inheritance (see `resolveNavigation`).
         navigation: zx.Page.Options.Navigation = .native,
+        /// Effective caching after layout inheritance (see `resolveCaching`).
+        caching: ?zx.attr.Caching = null,
 
         /// Prefer `page_opts.static` over `route_opts.static` when both are set.
         pub fn staticFn(self: *const Route) ?zx.Static.Fn {
@@ -704,6 +706,7 @@ const server_routes = blk: {
             .route_proxies = proxyChain(route.path, if (route.proxy) |proxy| App.routeProxy(proxy) else null),
             .rendering = rendering,
             .navigation = resolveNavigation(route.path, route),
+            .caching = resolveCaching(route, inherited(.caching, route.path), rendering),
         };
     }
 
@@ -716,19 +719,36 @@ fn resolveNavigation(comptime path: []const u8, comptime route: anytype) zx.Page
     const page = route.page orelse return .native;
     if (getOptions(page, zx.Page.Options)) |o| if (o.navigation) |n| return n;
 
-    var best: ?zx.Page.Options.Navigation = null;
+    return inherited(.navigation, path) orelse .native;
+}
+
+/// A page's own `caching`, else the nearest layout's at or above its path unless the page
+/// is `dynamic`. API routes only use their own setting.
+fn resolveCaching(comptime route: anytype, comptime layout: ?zx.attr.Caching, comptime rendering: zx.Page.Options.Rendering) ?zx.attr.Caching {
+    if (route.page) |page| {
+        if (getOptions(page, zx.Page.Options)) |o| if (o.caching) |c| return c;
+        if (!rendering.dynamic) if (layout) |c| return c;
+    }
+    if (route.route) |rt| if (getOptions(rt, zx.Route.Options)) |o| return o.caching;
+    return null;
+}
+
+/// An option of the nearest layout at or above `path` that sets it.
+fn inherited(comptime option: @EnumLiteral(), comptime path: []const u8) @FieldType(zx.Layout.Options, @tagName(option)) {
+    @setEvalBranchQuota(100_000);
+    var best: @FieldType(zx.Layout.Options, @tagName(option)) = null;
     var best_len: usize = 0;
     for (app_module.routes) |ancestor| {
         const layout = ancestor.layout orelse continue;
         const lo = getOptions(layout, zx.Layout.Options) orelse continue;
-        const n = lo.navigation orelse continue;
+        const value = @field(lo, @tagName(option)) orelse continue;
         if (!isPathAncestor(ancestor.path, path)) continue;
         if (best == null or ancestor.path.len > best_len) {
-            best = n;
+            best = value;
             best_len = ancestor.path.len;
         }
     }
-    return best orelse .native;
+    return best;
 }
 
 // Signature checks with route-specific messages (see `validate.zig`).
@@ -753,20 +773,7 @@ fn resolveRendering(comptime path: []const u8, comptime route: anytype) zx.Page.
     @setEvalBranchQuota(100_000);
     if (route.page) |page| {
         if (getOptions(page, zx.Page.Options)) |o| if (o.rendering) |r| return checkRendering(path, r);
-
-        var best: ?zx.Page.Options.Rendering = null;
-        var best_len: usize = 0;
-        for (app_module.routes) |ancestor| {
-            const layout = ancestor.layout orelse continue;
-            const lo = getOptions(layout, zx.Layout.Options) orelse continue;
-            const r = lo.rendering orelse continue;
-            if (!isPathAncestor(ancestor.path, path)) continue;
-            if (best == null or ancestor.path.len > best_len) {
-                best = r;
-                best_len = ancestor.path.len;
-            }
-        }
-        if (best) |r| return checkRendering(path, r);
+        if (inherited(.rendering, path)) |r| return checkRendering(path, r);
     }
     if (route.route) |rt| {
         if (getOptions(rt, zx.Route.Options)) |o| if (o.rendering) |r| return checkRendering(path, r);

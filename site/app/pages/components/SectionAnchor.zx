@@ -1,0 +1,16 @@
+/// Same markup as an MDZX `{#id}` heading.
+const SectionAnchor = @This();
+
+const zx = @import("zx");
+
+id: []const u8,
+children: zx.Component,
+
+pub fn render(self: SectionAnchor, allocator: zx.Allocator) zx.Component {
+    const href = allocator.print("#{s}", .{self.id}) catch "#";
+    return (
+        <a @{allocator} href={href} class="heading-anchor">
+            {self.children}
+        </a>
+    );
+}

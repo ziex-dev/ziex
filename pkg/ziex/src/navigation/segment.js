@@ -7,17 +7,20 @@ const START = /^\??start\s+name="([^"]+)"/;
 const END = /^\??end\b/;
 const OUTLET = /^o[0-9a-f]{8}$/;
 const PREFETCH_TTL = 30000;
-const PREFETCH_MAX = 8;
+// Below the six connections HTTP/1.1 gets, which unfinished replies hold.
+const PREFETCH_MAX = 4;
+const STYLE_WAIT = 3000;
 
 const markerText = (n) => (n.nodeType === 7 ? n.target + " " + n.data : n.data);
 
 // Named `<?start name=…>…<?end>` ranges under `root`: name -> { name, start, end, depth }.
 // Only ranges whose markers share a parent, so they can be cut out. With `only`, stops
-// once that range is found.
-const ranges = (root, only) => {
+// once that range is found; with `within`, looks only inside that range.
+const ranges = (root, only, within) => {
     const found = new Map(), open = [];
     const walk = (root.ownerDocument || root).createTreeWalker(root, SHOW);
-    for (let n; (n = walk.nextNode());) {
+    if (within) walk.currentNode = within.start;
+    for (let n; (n = walk.nextNode()) && n !== within?.end;) {
         const text = markerText(n);
         const m = START.exec(text);
         if (m) open.push({ name: m[1], start: n, depth: open.length });
@@ -65,9 +68,10 @@ const replace = (r, content) => {
     for (const s of scripts) s.replaceWith(live(s, true));
 };
 
-// False when the page has no such range.
-const patch = (name, content) => {
-    const r = range(document, name);
+// Fills the section `name` of the page in `outlet`; a kept layout may have one of the same name.
+const patch = (outlet, name, content) => {
+    const within = range(document, outlet);
+    const r = within && ranges(document, name, within).get(name);
     if (!r) return false;
     replace(r, content);
     return true;
@@ -114,7 +118,8 @@ const mergeHead = (head) => {
         added.push(el);
     }
     return {
-        loaded: Promise.all(loads),
+        // Some never report: disabled, or from a host that hangs.
+        loaded: Promise.race([Promise.all(loads), new Promise((done) => setTimeout(done, loads.length && STYLE_WAIT))]),
         commit() {
             for (const el of added) if (!el.isConnected) document.head.append(el);
             for (const o of old) if (!keep.has(o) && !persistent(o)) o.remove();
@@ -158,17 +163,28 @@ const mark = (name, current) => {
 let outlets = "";
 const scan = () => (outlets = [...ranges(document).keys()].filter((k) => OUTLET.test(k)).join(" "));
 
+const strip = (href) => href.split("#")[0];
+
+// The URL whose content the page shows; differs from `location` while a navigation loads.
+let shown = strip(location.href);
+
 // Swaps the layout range `name` and the head, and marks the `current` links; false when this page lacks the range.
 const swap = async (head, name, content, current, e) => {
-    const target = range(document, name);
-    if (!target) return false;
+    if (!range(document, name)) return false;
     const merge = mergeHead(head);
     await merge.loaded;
     if (e.signal.aborted) return true;
+    let swapped = false;
+    // A view transition calls this later, when a newer navigation may have taken over.
     const update = () => {
+        const target = !e.signal.aborted && range(document, name);
+        if (!target) return;
         merge.commit();
         replace(target, content);
         mark(name, current);
+        scan();
+        shown = strip(location.href);
+        swapped = true;
     };
     if (document.startViewTransition && optedIn()) {
         let vt;
@@ -177,9 +193,11 @@ const swap = async (head, name, content, current, e) => {
         } catch {
             vt = document.startViewTransition(update);
         }
+        // Rejected when a newer transition skips this one.
+        vt.ready.catch(() => {});
         await vt.updateCallbackDone;
     } else update();
-    scan();
+    if (!swapped) return e.signal.aborted;
     // Islands first: what they render counts for the restored scroll position.
     sync();
     try {
@@ -201,9 +219,10 @@ const whole = async (html, e) => {
     const content = document.createDocumentFragment();
     content.append(around(r).extractContents());
     if (!(await swap(doc.head, r.name, content, current, e))) return false;
+    if (e.signal.aborted) return true;
     // Sections a streamed document resolved after its shell.
     let patched = false;
-    for (const t of doc.querySelectorAll("template[for]")) patched = patch(t.getAttribute("for"), t.content) || patched;
+    for (const t of doc.querySelectorAll("template[for]")) patched = patch(r.name, t.getAttribute("for"), t.content) || patched;
     if (patched) sync();
     return true;
 };
@@ -217,7 +236,7 @@ const stream = async (res, e) => {
     if (!/text\/html/.test(res.headers.get("content-type") || "")) return false;
     if (!res.headers.has("preference-applied")) return whole(await res.text(), e);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-    let html = "", scanned = 0, done = false, waiting = false, applied = 0, head = null, swapped = false;
+    let html = "", scanned = 0, done = false, waiting = false, applied = 0, head = null, swapped = "";
     const current = new Map();
     while (!done) {
         let chunk;
@@ -239,6 +258,7 @@ const stream = async (res, e) => {
         waiting = false;
         const templates = parse(html).querySelectorAll("template[for]");
         for (; applied < templates.length; applied++) {
+            if (e.signal.aborted) break;
             const t = templates[applied];
             if (!done && !t.nextSibling) {
                 waiting = true;
@@ -252,12 +272,12 @@ const stream = async (res, e) => {
                 }
             }
             else if (swapped) {
-                if (patch(name, t.content)) sync();
-            } else if (await swap(head, name, t.content, current, e)) swapped = true;
+                if (patch(swapped, name, t.content)) sync();
+            } else if (await swap(head, name, t.content, current, e)) swapped = name;
             else return false;
         }
     }
-    return swapped;
+    return swapped !== "";
 };
 
 // The reply depends only on the URL and `Prefer`, so the HTTP cache can key on both.
@@ -269,7 +289,6 @@ const load = (url, have, signal, priority, cache = "default") =>
         cache,
     });
 
-const strip = (href) => href.split("#")[0];
 const keyOf = (to, have) => strip(to) + "\n" + have;
 
 // Intent prefetch, keyed by target and the outlets it was fetched for; single use, at
@@ -280,16 +299,17 @@ const drop = (key) => {
     cache.get(key)?.ctrl.abort();
     cache.delete(key);
 };
-// Hands a prefetch to the navigation with `signal`, which can then cancel it.
-const take = (key, signal) => {
+const request = (url, have, priority, mode) => {
+    const ctrl = new AbortController();
+    return { at: Date.now(), ctrl, p: load(url, have, ctrl.signal, priority, mode) };
+};
+// The prefetch for a navigation. Drops the others, whose replies could hold every connection.
+const take = (key) => {
     const hit = cache.get(key);
-    if (!hit || !fresh(hit)) {
-        drop(key);
-        return null;
-    }
-    cache.delete(key);
-    signal.addEventListener("abort", () => hit.ctrl.abort(), { once: true });
-    return hit.p;
+    const usable = hit && fresh(hit);
+    if (usable) cache.delete(key);
+    for (const k of [...cache.keys()]) drop(k);
+    return usable ? hit : null;
 };
 const link = (e) => {
     const a = e.target.closest?.("a[href]");
@@ -307,10 +327,9 @@ const prefetch = (url) => {
     for (const [k, h] of cache) if (!fresh(h)) drop(k);
     // Map order is insertion order: oldest first.
     while (cache.size >= PREFETCH_MAX) drop(cache.keys().next().value);
-    const ctrl = new AbortController();
-    const p = load(url.href, outlets, ctrl.signal, "low");
-    p.catch(() => cache.get(key)?.p === p && cache.delete(key));
-    cache.set(key, { at: Date.now(), p, ctrl });
+    const made = request(url.href, outlets, "low");
+    made.p.catch(() => cache.get(key) === made && cache.delete(key));
+    cache.set(key, made);
 };
 
 const init = () => {
@@ -326,41 +345,82 @@ const init = () => {
     document.addEventListener("pointerdown", (e) => prefetch(link(e)), { passive: true });
     document.addEventListener("focusin", (e) => prefetch(link(e)));
 
-    const precommit = "NavigationPrecommitController" in window;
+    const canPrecommit = "NavigationPrecommitController" in window;
+    // The navigation waiting for its reply to commit.
+    let waiting = null;
+    // A reply passed on to the navigation that `replaceState` starts after a redirect.
+    let handoff = null;
 
     navigation.addEventListener("navigate", (e) => {
-        if (!outlets || !e.canIntercept || e.hashChange || e.downloadRequest !== null || e.formData) return;
+        if (!outlets || !e.canIntercept || e.downloadRequest != null || e.formData) return;
         if (e.navigationType === "reload" || e.sourceElement?.closest?.("[data-reload]")) return;
         const url = new URL(e.destination.url);
         if (url.origin !== location.origin) return;
 
-        const have = outlets;
         const traverse = e.navigationType === "traverse";
-        let pending;
-        // Back/Forward reuses any stored reply, however stale, like the bfcache would.
-        const reply = () =>
-            (pending ??= (
-                (!traverse && take(keyOf(url.href, have), e.signal)) ||
-                load(url.href, have, e.signal, "high", traverse ? "force-cache" : "default")
-            ).catch(() => null));
-        const redirectable = !traverse;
+        // With the old content still showing, these cancelled a load that has to finish.
+        if (!handoff && shown === strip(location.href)) {
+            if (e.hashChange) return;
+            // The app's own `pushState` or `replaceState`.
+            if (e.destination.sameDocument && !traverse) {
+                shown = strip(url.href);
+                if (waiting) {
+                    const { href, history } = waiting;
+                    setTimeout(() => {
+                        const again = navigation.navigate(href, { history });
+                        again.committed.catch(() => {});
+                        again.finished.catch(() => {});
+                    });
+                }
+                return;
+            }
+        }
 
+        const have = outlets;
+        const prefetched = take(keyOf(url.href, have));
+        const handed = handoff;
+        // Back/Forward reuses any stored reply, however stale, like the bfcache would.
+        const hit = handed ?? ((!traverse && prefetched) ||
+            request(url.href, have, "high", traverse ? "force-cache" : "default"));
+        if (hit !== prefetched) prefetched?.ctrl.abort();
+        handoff = null;
+        e.signal.addEventListener("abort", () => handoff !== hit && hit.ctrl.abort(), { once: true });
+        const reply = hit.p.catch(() => null);
+        // Where a redirect led; the fragment carries over.
+        const landed = (res) => {
+            if (!res?.redirected || traverse || handed) return null;
+            const to = new URL(res.url);
+            to.hash ||= url.hash;
+            return to;
+        };
+
+        // `intercept` throws when given a precommit handler for a navigation that can't be cancelled.
+        const precommit = canPrecommit && e.cancelable && !traverse;
         e.intercept({
             ...(precommit && {
                 async precommitHandler(controller) {
-                    const res = await reply();
-                    if (res?.redirected && redirectable) controller.redirect(res.url);
+                    const me = (waiting = { href: url.href, history: e.navigationType });
+                    const to = landed(await reply);
+                    if (waiting === me) waiting = null;
+                    if (to?.origin === location.origin && !e.signal.aborted) controller.redirect(to.href);
                 },
             }),
             async handler() {
-                const res = await reply();
+                const res = await reply;
                 if (e.signal.aborted) return;
-                if (res?.redirected && redirectable && !precommit) history.replaceState(history.state, "", res.url);
                 let ok = false;
                 try {
+                    const to = landed(res);
+                    if (to && to.origin !== location.origin) return location.replace(to.href);
+                    if (to && !precommit) {
+                        handoff = hit;
+                        history.replaceState(history.state, "", to.href);
+                        if (!handoff) return;
+                        handoff = null;
+                    }
                     ok = !!res && (await stream(res, e));
                 } catch (err) {
-                    console.error(err);
+                    if (!e.signal.aborted) console.error(err);
                 }
                 if (!ok && !e.signal.aborted) location.reload();
             },

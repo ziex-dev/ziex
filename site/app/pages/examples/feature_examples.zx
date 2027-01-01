@@ -134,10 +134,10 @@ pub const CachingPage__options = zx.Page.Options{
 
 // --- File System Routing: page ---
 pub fn Routing__Page(
-    ctx: zx.Page,
+    page: zx.Page,
 ) zx.Component {
     return (
-        <div @allocator={ctx.arena}>
+        <div @allocator={page.arena}>
             <h1>Home</h1>
         </div>
     );
@@ -145,11 +145,11 @@ pub fn Routing__Page(
 
 // --- File System Routing: layout ---
 pub fn Layout(
-    ctx: zx.Layout,
+    layout: zx.Layout,
     children: zx.Component,
 ) zx.Component {
     return (
-        <html @allocator={ctx.arena}>
+        <html @allocator={layout.arena}>
             <body>
                 {children}
             </body>
@@ -257,16 +257,6 @@ pub fn RawHtml() zx.Component {
     );
 }
 
-// --- Importing ---
-pub fn ImportDemo() zx.Component {
-    return (
-        <main>
-            <ControlIf is_admin={true} />
-            <ControlSwitch role={Role.member} />
-        </main>
-    );
-}
-
 // --- Component: children ---
 const CardChildrenProps = struct { title: []const u8, children: zx.Component };
 pub fn CardDemo() zx.Component {
@@ -313,11 +303,13 @@ pub fn Socket(
     socket: zx.Route.Socket,
     message: zx.Route.Socket.Message,
 ) !void {
+    _ = socket.publish("room", message.bytes());
     try socket.send(message);
 }
 
 pub fn SocketOpen(socket: zx.Route.Socket) !void {
-    try socket.send(.{ .text = "Opened!" });
+    socket.subscribe("room");
+    try socket.send(.{ .text = "Welcome!" });
 }
 
 // --- Client-side Rendering ---
@@ -758,7 +750,7 @@ pub fn RefInlineNoProps__Container(allocator: zx.Allocator, children: zx.Compone
     );
 }
 
-// --- Reference Inline: component ctx props ---
+// --- Reference Inline: component page props ---
 pub const RefInline__CardProps = struct { title: []const u8 };
 pub fn RefInline__Card(allocator: zx.Allocator, props: RefInline__CardProps, children: zx.Component) zx.Component {
     return (
@@ -795,7 +787,7 @@ pub fn unwrap__ref_comments() void {
     );
 }
 
-// --- Reference Inline: route ctx ---
+// --- Reference Inline: route ---
 pub fn RefInline__GET(route: zx.Route) !void {
     _ = route.request; // Request details
     _ = route.response; // Set headers, body, json, etc.
@@ -803,7 +795,7 @@ pub fn RefInline__GET(route: zx.Route) !void {
     _ = route.arena; // Request-scoped allocator
 }
 
-// --- Reference Inline: socket ctx ---
+// --- Reference Inline: socket ---
 const Member = struct { id: u32 };
 
 pub fn RefInline__Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message, member: Member) !void {
@@ -816,25 +808,50 @@ pub fn RefInline__Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Messa
 // --- Reference Inline: component caching basic ---
 pub fn unwrap__ref_component_caching_basic() void {
     // Cache for 10 seconds
-    _ = (<header @caching="10s"></header>);
+    _ = (<Prices @caching="10s" />);
 
     // Cache for 5 minutes
-    _ = (<aside @caching="5m"></aside>);
+    _ = (<Weather city="Dhaka" @caching="5m" />);
 
     // Cache for 1 hour
-    _ = (<footer @caching="1h"></footer>);
+    _ = (<Footer @caching="1h" />);
 
     // Cache for 1 day
-    _ = (<section @caching="1d"></section>);
+    _ = (<Archive year={2025} @caching="1d" />);
 }
 
 // --- Reference Inline: component caching key ---
 pub fn unwrap__ref_component_caching_key() void {
     // Cache with a custom key for manual invalidation
-    _ = (<section @caching="10m:user-profile"></section>);
+    _ = (<Profile @caching="10m:user-profile" />);
 
     // Cache navigation with key
-    _ = (<nav @caching="1h:main-nav"></nav>);
+    _ = (<Navigation @caching="1h:main-nav" />);
+}
+
+// --- Stubs for the caching examples ---
+fn Prices(allocator: zx.Allocator) zx.Component {
+    return (<p @{allocator}>Prices</p>);
+}
+
+fn Weather(allocator: zx.Allocator, props: struct { city: []const u8 }) zx.Component {
+    return (<p @{allocator}>{props.city}</p>);
+}
+
+fn Footer(allocator: zx.Allocator) zx.Component {
+    return (<footer @{allocator}></footer>);
+}
+
+fn Archive(allocator: zx.Allocator, props: struct { year: u16 }) zx.Component {
+    return (<p @{allocator}>{props.year}</p>);
+}
+
+fn Profile(allocator: zx.Allocator) zx.Component {
+    return (<section @{allocator}></section>);
+}
+
+fn Navigation(allocator: zx.Allocator) zx.Component {
+    return (<nav @{allocator}></nav>);
 }
 
 // --- Reference Inline: page caching ---
@@ -863,19 +880,20 @@ pub fn Ref__Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     );
 }
 
-// Cache the entire layout for 1 hour
+// Cache the pages below for 1 hour
 pub const RefLayout__options = zx.Layout.Options{
     .caching = .{ .ttl = .fromSeconds(3600) },
 };
 
 // --- Reference Inline: cache invalidation ---
 pub fn unwrap__ref_cache_invalidation() void {
-    // Delete a specific cache entry by key
-    _ = zx.cache.delete("cmp:user-profile") catch false;
+    // Delete a component by its key, or a page by its path
+    _ = zx.cache.components().delete("user-profile") catch false;
+    _ = zx.cache.pages().delete("/blog") catch false;
 
     // Delete all entries matching a prefix
     // Useful for invalidating related content
-    _ = zx.cache.deletePrefix("cmp:user") catch 0;
+    _ = zx.cache.components().deletePrefix("user") catch 0;
 }
 
 // --- Learn: state management ---

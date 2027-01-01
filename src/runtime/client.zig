@@ -1,5 +1,6 @@
 pub const Event = @import("client/Event.zig");
 pub const Action = @import("client/Action.zig");
+pub const Worker = @import("client/Worker.zig");
 pub const events = @compileError("zx.client.events is gone: use zx.event, e.g. `zx.event.Keyboard`");
 pub const jsx = @import("client/jsx.zig").component;
 /// Typed browser APIs generated from WebIDL (`zig build gen -- web`).

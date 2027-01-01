@@ -3,7 +3,7 @@
 const std = @import("std");
 const zx = @import("zx");
 const js = zx.client.js;
-const wasi = @import("../wasi.zig");
+const wasi = @import("kit").wasi;
 const assets = @import("../assets.zig");
 const compile = @import("../compile.zig");
 const tpl = @import("../templates.zig");
@@ -128,11 +128,35 @@ fn output(arena: std.mem.Allocator, project: *Node, w: *std.Io.Writer) !compile.
         try w.print("error: the build didn't install {s}\n", .{app.exe_path});
         return error.BuildFailed;
     };
-    const client = project.readPath("zig-out/static/assets/_/app.wasm") orelse {
+    const client = project.readPath("zig-out/static" ++ client_path) orelse {
         try w.writeAll("error: the playground needs the app's client: leave `.client.wasm.link` on\n");
         return error.BuildFailed;
     };
-    return .{ .ssr = ssr, .client = client };
+    return .{ .ssr = ssr, .client = client, .assets = try staticFiles(arena, project) };
+}
+
+const client_path = "/assets/_/app.wasm";
+
+// What a server would serve: `public/`, `assets/` and the workers.
+fn staticFiles(arena: std.mem.Allocator, project: *Node) ![]const compile.Asset {
+    var out: std.ArrayList(compile.Asset) = .empty;
+    const installed = project.get("zig-out") orelse return &.{};
+    if (installed.get("static")) |dir| try collect(arena, dir, "", &out);
+    return out.items;
+}
+
+fn collect(arena: std.mem.Allocator, dir: *Node, path: []const u8, out: *std.ArrayList(compile.Asset)) !void {
+    for (dir.children.keys(), dir.children.values()) |name, child| {
+        const child_path = try arena.print("{s}/{s}", .{ path, name });
+        if (child.kind == .dir) {
+            try collect(arena, child, child_path, out);
+            continue;
+        }
+        const data = dir.readPath(name) orelse continue;
+        // The preview has the client already, and ziex's JS is a stub here.
+        if (data.len == 0 or std.mem.eql(u8, child_path, client_path)) continue;
+        try out.append(arena, .{ .path = child_path, .data = data });
+    }
 }
 
 // --- Programs ---

@@ -12,10 +12,8 @@ pub fn Page(page: zx.Page) zx.Component {
 }
 
 pub fn WebGpuDemo(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
-    if (zx.platform.role == .client) {
-        start();
-        hooks.onUnmount(stop);
-    }
+    hooks.once(start, .{});
+    hooks.cleanup(stop, .{});
     return (
         <section @{allocator} class="example-card">
             <canvas id="webgpu-canvas" width="720" height="420" class="webgpu-canvas"></canvas>
@@ -175,4 +173,4 @@ fn frame(args: []const js.Value) void {
 
 const zx = @import("zx");
 const std = @import("std");
-const Header = @import("../header.zx").Header;
+const Header = @import("../Header.zx");

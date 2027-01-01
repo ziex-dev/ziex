@@ -5,7 +5,12 @@ const std = @import("std");
 
 const Allocator = std.mem.Allocator;
 
-pub const Entry = struct { code: []const u8, filename: []const u8 };
+pub const Entry = struct {
+    code: []const u8,
+    filename: []const u8,
+    // A file the others import, kept as it is.
+    companion: bool = false,
+};
 
 pub const Files = std.array_hash_map.String([]const u8);
 
@@ -13,9 +18,9 @@ const zx_import = "const zx = @import(\"zx\");";
 const std_import = "const std = @import(\"std\");";
 
 const minimal_layout =
-    \\pub fn Layout(ctx: zx.Layout, children: zx.Component) zx.Component {
+    \\pub fn Layout(layout: zx.Layout, children: zx.Component) zx.Component {
     \\    return (
-    \\        <html @allocator={ctx.arena} lang="en-US">
+    \\        <html @allocator={layout.arena} lang="en-US">
     \\            <head>
     \\                <meta charset="UTF-8" />
     \\                <title>Playground</title>
@@ -38,10 +43,13 @@ pub fn url(gpa: Allocator, entries: []const Entry) !?[]const u8 {
     const a = arena.allocator();
 
     var open: std.ArrayList(Entry) = .empty;
+    var has_primary = false;
     for (entries) |e| {
-        if (isPlaygroundOpenable(e.filename, e.code)) try open.append(a, e);
+        if (!e.companion and !isPlaygroundOpenable(e.filename, e.code)) continue;
+        try open.append(a, e);
+        has_primary = has_primary or !e.companion;
     }
-    if (open.items.len == 0) return null;
+    if (!has_primary) return null;
 
     const files = try filesFromEntries(a, open.items);
     return try gpa.print("/playground#data={s}", .{try encode(a, files)});
@@ -195,7 +203,7 @@ fn looksLikeRoute(code: []const u8, filename: []const u8) bool {
 fn needsAppMode(code: []const u8, filename: []const u8) bool {
     const name = basename(filename);
     if (looksLikeRoute(code, filename)) return true;
-    if (lowerEql(name, "layout.zx") or lowerEql(name, "page.zx")) return true;
+    if (lowerEql(name, "layout.zx") or lowerEql(name, "page.zx") or lowerEndsWith(name, ".mdzx")) return true;
     if (hasPageExport(code) or hasLayoutExport(code)) return true;
     if (hasWord(code, "@client")) return true;
     if (hasWord(code, "zx.client.")) return true;
@@ -215,7 +223,8 @@ pub fn isPlaygroundOpenable(filename: []const u8, code: []const u8) bool {
     for ([_][]const u8{ ".json", ".sh", ".md", ".css", ".html" }) |ext| {
         if (lowerEndsWith(name, ext)) return false;
     }
-    if (lowerEndsWith(name, ".zx") or lowerEndsWith(name, ".zig")) return true;
+    if (lowerEndsWith(name, ".mdzx")) return true;
+    if (lowerEndsWith(name, ".zx") or lowerEndsWith(name, ".zig")) return showsSomething(trimmed, filename);
     if (needsAppMode(trimmed, filename)) return true;
     // `<[A-Za-z/!]`
     var i: usize = 0;
@@ -223,6 +232,11 @@ pub fn isPlaygroundOpenable(filename: []const u8, code: []const u8) bool {
         if (at + 1 < trimmed.len and (std.ascii.isAlphabetic(trimmed[at + 1]) or trimmed[at + 1] == '/' or trimmed[at + 1] == '!')) return true;
     }
     return false;
+}
+
+// Not only options, styles or helpers.
+fn showsSomething(code: []const u8, filename: []const u8) bool {
+    return hasPageExport(code) or hasLayoutExport(code) or looksLikeRoute(code, filename) or findPrimaryComponentName(code) != null;
 }
 
 // --- Snippet processing ---
@@ -271,7 +285,8 @@ fn findPrimaryComponentName(code: []const u8) ?[]const u8 {
     var found: ?[]const u8 = null;
     pubFns(code, &found, struct {
         fn f(out: *?[]const u8, name: []const u8, _: usize) bool {
-            const skip = [_][]const u8{ "Page", "Layout", "GET", "POST", "PUT", "DELETE", "PATCH", "Socket", "SocketOpen", "main" };
+            const skip = [_][]const u8{ "Page", "Layout", "Proxy", "Route", "GET", "POST", "PUT", "DELETE", "PATCH", "Socket", "SocketOpen" };
+            if (!std.ascii.isUpper(name[0])) return false;
             for (skip) |s| if (std.mem.eql(u8, name, s)) return false;
             out.* = name;
             return true;
@@ -296,14 +311,27 @@ fn componentTakesAllocator(code: []const u8, name: []const u8) bool {
     return yes;
 }
 
+fn takesPage(code: []const u8, name: []const u8) bool {
+    const params = fnParams(code, name) orelse return false;
+    const colon = std.mem.findScalar(u8, params, ':') orelse return false;
+    return std.mem.eql(u8, std.mem.trim(u8, params[colon + 1 ..], ", \t\r\n"), "zx.Page");
+}
+
 fn wrapComponentAsPage(a: Allocator, code: []const u8) ![]const u8 {
     if (hasPageExport(code)) return code;
     const name = findPrimaryComponentName(code) orelse return code;
+    if (takesPage(code, name)) return a.print(
+        \\pub fn Page(page: zx.Page) !zx.Component {{
+        \\    return {s}(page);
+        \\}}
+        \\
+        \\{s}
+    , .{ name, code });
     const wants_client = hasWord(code, "@client") or hasWord(code, "zx.client.");
     return a.print(
-        \\pub fn Page(ctx: zx.Page) !zx.Component {{
+        \\pub fn Page(page: zx.Page) !zx.Component {{
         \\    return (
-        \\        <main @allocator={{ctx.arena}}>
+        \\        <main @allocator={{page.arena}}>
         \\            <{s}{s}{s} />
         \\        </main>
         \\    );
@@ -312,13 +340,15 @@ fn wrapComponentAsPage(a: Allocator, code: []const u8) ![]const u8 {
         \\{s}
     , .{
         name,
-        if (componentTakesAllocator(code, name)) " @allocator={ctx.arena}" else "",
+        if (componentTakesAllocator(code, name)) " @allocator={page.arena}" else "",
         if (wants_client) " @client" else "",
         code,
     });
 }
 
 // --- Preview: a component with props ---
+
+const chat_room = @embedFile("../../playground/template/websocket/ChatRoom.zx");
 
 const preview_page =
     \\pub fn Page(page: zx.Page) zx.Component {
@@ -617,6 +647,11 @@ fn normalizeRouteAppPath(a: Allocator, raw: []const u8) ![]const u8 {
     return a.print("app/{s}", .{path});
 }
 
+fn pagesPath(a: Allocator, raw: []const u8) ![]const u8 {
+    const path = stripAppPrefix(try normalizePath(a, raw));
+    return a.print("app/pages/{s}", .{std.mem.cutPrefix(u8, path, "pages/") orelse path});
+}
+
 fn normalizePageAppPath(a: Allocator, raw: []const u8, code: []const u8) ![]const u8 {
     var path = stripAppPrefix(try normalizePath(a, raw));
     if (std.mem.startsWith(u8, path, "pages/")) path = path["pages/".len..];
@@ -631,6 +666,7 @@ fn normalizePageAppPath(a: Allocator, raw: []const u8, code: []const u8) ![]cons
 
 fn mapEntryToAppPath(a: Allocator, filename: []const u8, code: []const u8) ![]const u8 {
     const raw = try normalizePath(a, filename);
+    if (lowerEndsWith(raw, ".mdzx")) return pagesPath(a, raw);
     if (lowerEql(basename(raw), "layout.zx") or hasLayoutExport(code)) {
         var path = stripAppPrefix(raw);
         if (std.mem.startsWith(u8, path, "pages/")) path = path["pages/".len..];
@@ -647,10 +683,10 @@ const Link = struct { href: []const u8, label: []const u8 };
 
 fn urlFromAppPath(a: Allocator, path: []const u8) !?[]const u8 {
     if (std.mem.eql(u8, path, "app/pages/layout.zx") or std.mem.eql(u8, path, "app/main.zig")) return null;
-    if (std.mem.endsWith(u8, path, "/page.zx")) {
+    if (std.mem.endsWith(u8, path, "/page.zx") or std.mem.endsWith(u8, path, "/page.mdzx")) {
         // "app/pages/page.zx" is the root; "app/pages/x/page.zx" is /x.
         const rest = if (std.mem.startsWith(u8, path, "app/pages/")) path["app/pages/".len..] else path;
-        const route = if (std.mem.endsWith(u8, rest, "/page.zx")) rest[0 .. rest.len - "/page.zx".len] else "";
+        const route = dirname(rest);
         if (route.len == 0) return "/";
         return try a.print("/{s}", .{route});
     }
@@ -698,6 +734,8 @@ fn collectExampleLinks(a: Allocator, files: Files) ![]Link {
     std.mem.sort([]const u8, paths, {}, lessStr);
     var links: std.ArrayList(Link) = .empty;
     outer: for (paths) |path| {
+        // A link can't open a socket.
+        if (isSocketRoute(path, files.get(path).?)) continue;
         const pattern = (try urlFromAppPath(a, path)) orelse continue;
         if (std.mem.eql(u8, pattern, "/")) continue;
         const href = try concreteExampleHref(a, pattern);
@@ -707,44 +745,18 @@ fn collectExampleLinks(a: Allocator, files: Files) ![]Link {
     return links.items;
 }
 
-const Unsupported = struct { caching: bool, websocket: bool, non_get: []const []const u8 };
-
-fn containsAfter(hay: []const u8, word: []const u8, then: []const u8) bool {
-    var i: usize = 0;
-    while (std.mem.findPos(u8, hay, i, word)) |at| : (i = at + 1) {
-        const before_ok = at == 0 or !isWord(hay[at - 1]);
-        const end = at + word.len;
-        const after_ok = end == hay.len or !isWord(hay[end]);
-        if (before_ok and after_ok and std.mem.findPos(u8, hay, end, then) != null) return true;
-    }
-    return false;
+fn isSocketRoute(path: []const u8, code: []const u8) bool {
+    return std.mem.endsWith(u8, path, "route.zig") and hasWord(code, ".socket.upgrade");
 }
 
-fn detectUnsupported(a: Allocator, files: Files) !Unsupported {
-    var all: std.ArrayList(u8) = .empty;
-    for (files.values(), 0..) |v, i| {
-        if (i > 0) try all.append(a, '\n');
-        try all.appendSlice(a, v);
+fn collectSocketUrls(a: Allocator, files: Files) ![]const []const u8 {
+    var urls: std.ArrayList([]const u8) = .empty;
+    for (files.keys(), files.values()) |path, code| {
+        if (!isSocketRoute(path, code)) continue;
+        const pattern = (try urlFromAppPath(a, path)) orelse continue;
+        try urls.append(a, try concreteExampleHref(a, pattern));
     }
-    const code = all.items;
-    var non_get: std.ArrayList([]const u8) = .empty;
-    for ([_][]const u8{ "POST", "PUT", "DELETE", "PATCH" }) |m| {
-        if (hasPubFn(code, m)) try non_get.append(a, m);
-    }
-    var dot_caching = false;
-    var i: usize = 0;
-    while (std.mem.findPos(u8, code, i, ".caching")) |at| : (i = at + 1) {
-        const j = skipWs(code, at + ".caching".len);
-        if (j < code.len and code[j] == '=') dot_caching = true;
-    }
-    return .{
-        .caching = hasWord(code, "@caching") or dot_caching or hasWord(code, "zx.cache.") or
-            containsAfter(code, "Page.Options", "caching") or containsAfter(code, "Layout.Options", "caching"),
-        .websocket = hasPubFn(code, "Socket") or hasPubFn(code, "SocketOpen") or
-            hasWord(code, "zx.Route.Socket") or
-            hasWord(code, ".socket.upgrade") or hasWord(code, "zx.websocket"),
-        .non_get = non_get.items,
-    };
+    return urls.items;
 }
 
 fn escapeZigString(a: Allocator, s: []const u8) ![]const u8 {
@@ -754,18 +766,18 @@ fn escapeZigString(a: Allocator, s: []const u8) ![]const u8 {
 
 fn buildSampleHomePage(a: Allocator, files: Files) ![]const u8 {
     const links = try collectExampleLinks(a, files);
-    const unsupported = try detectUnsupported(a, files);
+    const sockets = try collectSocketUrls(a, files);
 
     var w: std.Io.Writer.Allocating = .init(a);
     const out = &w.writer;
     try out.writeAll(
-        \\pub fn Page(ctx: zx.Page) !zx.Component {
+        \\pub fn Page(page: zx.Page) !zx.Component {
         \\    return (
-        \\        <main @allocator={ctx.arena}>
+        \\        <main @allocator={page.arena}>
         \\            <h1>Playground</h1>
-        \\            <p>Minimal app shell for this snippet.</p>
         \\
     );
+    if (sockets.len == 0) try out.writeAll("            <p>Minimal app shell for this snippet.</p>\n");
     if (links.len > 0) {
         try out.writeAll("\n            <div>\n                <h2>Try these paths</h2>\n                <ul>\n");
         for (links, 0..) |l, i| {
@@ -774,43 +786,36 @@ fn buildSampleHomePage(a: Allocator, files: Files) ![]const u8 {
             try out.print("                <li><a href=\"{s}\">{s}</a> → <code>{s}</code></li>", .{ href, try escapeZigString(a, l.label), href });
         }
         try out.writeAll("\n                </ul>\n            </div>\n");
-    } else {
+    } else if (sockets.len == 0) {
         try out.writeAll("\n            <p>Edit files under <code>app/</code> and run to preview.</p>\n");
     }
 
-    var notices: std.ArrayList([]const u8) = .empty;
-    if (unsupported.caching) try notices.append(a, "Caching is not supported in the playground.");
-    if (unsupported.websocket) try notices.append(a, "WebSockets are not supported in the playground.");
-    if (unsupported.non_get.len > 0) {
-        const methods = try std.mem.join(a, "/", unsupported.non_get);
-        try notices.append(a, try a.print("{s} route handlers are not supported in the playground (GET only).", .{methods}));
+    for (sockets) |raw| {
+        const href = try escapeZigString(a, raw);
+        for ([_][]const u8{ "Ada", "Linus" }) |name|
+            try out.print("            <ChatRoom name=\"{s}\" url=\"{s}\" @client />\n", .{ name, href });
     }
-    if (notices.items.len > 0) {
-        try out.writeAll("\n            <div>\n                <h2>Not supported here</h2>\n                <ul>\n");
-        for (notices.items, 0..) |n, i| {
-            if (i > 0) try out.writeAll("\n");
-            try out.print("                    <li>{s}</li>", .{try escapeZigString(a, n)});
-        }
-        try out.writeAll("\n                </ul>\n            </div>");
-    }
-    try out.writeAll("\n        </main>\n    );\n}\n\nconst zx = @import(\"zx\");\n");
+    if (sockets.len == 0) try out.writeAll("\n");
+    try out.writeAll("        </main>\n    );\n}\n\nconst zx = @import(\"zx\");\n");
+    if (sockets.len > 0) try out.writeAll("pub const ChatRoom = @import(\"ChatRoom.zx\");\n");
     return w.written();
 }
 
 fn ensureMinimalAppShell(a: Allocator, files: *Files) !void {
     if (!files.contains("app/pages/layout.zx")) try files.put(a, "app/pages/layout.zx", minimal_layout);
 
-    const unsupported = try detectUnsupported(a, files.*);
     const links = try collectExampleLinks(a, files.*);
-    const has_unsupported = unsupported.caching or unsupported.websocket or unsupported.non_get.len > 0;
-    const needs_home = !files.contains("app/pages/page.zx") or links.len > 0 or has_unsupported;
+    const sockets = try collectSocketUrls(a, files.*);
+    const needs_home = !files.contains("app/pages/page.zx") or links.len > 0 or sockets.len > 0;
 
     // A snippet that owns `/` moves to /demo so the generated home can link to it.
     if (needs_home) if (files.get("app/pages/page.zx")) |home| {
         if (!files.contains("app/pages/demo/page.zx")) try files.put(a, "app/pages/demo/page.zx", home);
         _ = files.orderedRemove("app/pages/page.zx");
     };
-    if (!files.contains("app/pages/page.zx")) try files.put(a, "app/pages/page.zx", try buildSampleHomePage(a, files.*));
+    if (files.contains("app/pages/page.zx")) return;
+    try files.put(a, "app/pages/page.zx", try buildSampleHomePage(a, files.*));
+    if (sockets.len > 0) try files.put(a, "app/pages/ChatRoom.zx", chat_room);
 }
 
 fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
@@ -820,7 +825,7 @@ fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
         const code = std.mem.trim(u8, e.code, &std.ascii.whitespace);
         if (code.len == 0) continue;
         const name = std.mem.trim(u8, e.filename, &std.ascii.whitespace);
-        try cleaned.append(a, .{ .code = code, .filename = if (name.len > 0) name else "Playground.zx" });
+        try cleaned.append(a, .{ .code = code, .filename = if (name.len > 0) name else "Playground.zx", .companion = e.companion });
     }
     if (cleaned.items.len == 0) {
         try files.put(a, "Playground.zx", "");
@@ -828,7 +833,7 @@ fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
     }
 
     const use_app = for (cleaned.items) |e| {
-        if (needsAppMode(e.code, e.filename)) break true;
+        if (!e.companion and needsAppMode(e.code, e.filename)) break true;
     } else false;
     if (!use_app) {
         const code = try processSnippetCode(a, cleaned.items[0].code);
@@ -839,11 +844,16 @@ fn filesFromEntries(a: Allocator, entries: []const Entry) !Files {
         } else {
             try files.put(a, "Playground.zx", code);
         }
+        for (cleaned.items[1..]) |e| try files.put(a, basename(e.filename), try processSnippetCode(a, e.code));
         return files;
     }
 
     for (cleaned.items) |e| {
-        var code = try processSnippetCode(a, e.code);
+        if (e.companion) {
+            try files.put(a, try pagesPath(a, e.filename), e.code);
+            continue;
+        }
+        var code = if (lowerEndsWith(e.filename, ".mdzx")) e.code else try processSnippetCode(a, e.code);
         const path = try mapEntryToAppPath(a, e.filename, code);
         if (std.mem.endsWith(u8, path, "/page.zx") and !hasPageExport(code) and !looksLikeRoute(code, e.filename)) {
             code = try processSnippetCode(a, try wrapComponentAsPage(a, code));
@@ -907,6 +917,44 @@ test "share payload decodes back to the same files" {
     const files = try decode(a, data);
     try std.testing.expectEqual(@as(usize, 2), files.count());
     try std.testing.expectEqualStrings("body{}", files.get("style.css").?);
+}
+
+fn expectFiles(entries: []const Entry, names: []const []const u8) !void {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const files = try filesFromEntries(arena.allocator(), entries);
+    try std.testing.expectEqual(names.len, files.count());
+    for (names) |name| try std.testing.expect(files.contains(name));
+}
+
+test "markdown pages keep their path and companions" {
+    try expectFiles(&.{
+        .{ .code = "# About", .filename = "app/pages/about/page.mdzx" },
+        .{ .code = "pub fn Card() zx.Component {}", .filename = "app/pages/about/card.zx", .companion = true },
+    }, &.{ "app/pages/about/page.mdzx", "app/pages/about/card.zx", "app/pages/layout.zx", "app/pages/page.zx" });
+}
+
+test "a WebSocket route opens with a page that connects to it" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const files = try filesFromEntries(arena.allocator(), &.{.{
+        .code = "pub fn GET(route: zx.Route) !void { try route.socket.upgrade({}); }",
+        .filename = "routes/ws/route.zig",
+    }});
+    try std.testing.expect(files.contains("app/pages/ChatRoom.zx"));
+    const home = files.get("app/pages/page.zx").?;
+    try std.testing.expect(std.mem.find(u8, home, "url=\"/ws\" @client") != null);
+    try std.testing.expect(std.mem.find(u8, home, "<a href") == null);
+}
+
+test "snippets with nothing to show don't open" {
+    for ([_][]const u8{
+        "pub const options = zx.Layout.Options{ .navigation = .segment };",
+        "pub fn main(init: zx.Init) !void {}",
+        "pub fn auth(req: anytype) !zx.Auth {}",
+        "pub const card: zx.Style = .{};",
+    }) |code| try std.testing.expect(!isPlaygroundOpenable("a.zx", code));
+    try std.testing.expect(isPlaygroundOpenable("a.zx", "pub fn Card() zx.Component {}"));
 }
 
 test "preview gives a component with required props a Preview.zx" {

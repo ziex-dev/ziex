@@ -1,6 +1,9 @@
 const std = @import("std");
 const zx = @import("../../root.zig");
 const html_util = zx.util.html;
+const handlers = @import("handlers.zig");
+const app_opts = @import("app_opts");
+const feat_cache = app_opts.feat_cache_server;
 
 /// Applies streamed `<template for>` sections where the parser doesn't (Declarative
 /// Partial Updates): a template replaces its `<?start name=…>…<?end>` range, markers
@@ -151,12 +154,13 @@ pub fn render(self: zx.Component, writer: *std.Io.Writer, options: Options) anye
         .none => {},
         .text => |text| try renderText(text, writer, options),
         .@"fn" => |func| {
+            if (options.async_components != null and func.async == .stream) return renderStreamed(self, func.fallback, writer, options);
             if (func.island != null) return renderIsland(func, writer, options);
-            if (func.caching) |caching| if (caching.ttl.nanoseconds > 0) return renderCached(func, writer, options);
+            if (comptime feat_cache) if (func.caching) |caching| if (caching.ttl.nanoseconds > 0) return renderCached(func, writer, options);
             try render(try call(func, options), writer, options);
         },
         .element => |elem| {
-            if (options.async_components != null and elem.async == .stream) return renderStreamed(self, writer, options);
+            if (options.async_components != null and elem.async == .stream) return renderStreamed(self, elem.fallback, writer, options);
             if (elem.baked) |baked| if (baked.fits(options.base_path)) return writer.writeAll(baked.markup);
 
             // <><div>...</div></> => <div>...</div>
@@ -203,56 +207,51 @@ noinline fn renderIsland(func: *const zx.Component.Fn, writer: *std.Io.Writer, o
     try writer.writeAll("-->");
 }
 
-// Component-level caching.
+// On edge, one entry per set of props would be a paid KV write each, and nothing can delete
+// them by name: they stay in memory. A one-shot process has only the files.
+const unkeyed_in_memory = zx.platform.isWasmServer() and !app_opts.server_wasi_stdio;
+
+// Component-level caching, by the key given or else by call site and props.
 noinline fn renderCached(func: *const zx.Component.Fn, writer: *std.Io.Writer, options: Options) anyerror!void {
     const caching = func.caching.?;
-    const cache = zx.cache;
+    var cache = zx.cache.components();
+    if (unkeyed_in_memory and caching.key == null) cache.backend = null;
+    // `:` first, to stay apart from the keys given.
+    var buf: [64]u8 = undefined;
+    const key = caching.key orelse (std.mem.print(&buf, ":{x}:{x}", .{ func.id.asU64(), func.props_hash.? }) catch unreachable);
+    // Another build's HTML, or other props' under a shared key, is a miss.
+    const props = func.props_hash orelse @as([16]u8, @splat(0));
+    const stamp = std.mem.readInt(u64, props[0..8], .little) ^ handlers.build_id;
 
-    // A custom key is used as-is (documented as `cmp:<key>`, for invalidation);
-    // otherwise the call site's id (stable across builds) and props.
-    var key_buf: [128]u8 = undefined;
-    const generated_key = if (caching.key) |custom_key|
-        try std.mem.print(&key_buf, "cmp:{s}", .{custom_key})
-    else
-        try std.mem.print(&key_buf, "cmp:{x}:{x}", .{
-            if (func.id != .undef) func.id.asU64() else @intFromPtr(func.vtable.call),
-            @intFromPtr(func.data),
-        });
-
-    const cached = cache.get(func.allocator, generated_key) catch |err| switch (err) {
-        error.Unavailable => null,
-        else => return err,
-    };
-    if (cached) |cached_html| {
-        defer func.allocator.free(cached_html);
-        try writer.writeAll(cached_html);
-        return;
+    // The cache failing never fails the page.
+    if (cache.getRendered(func.allocator, key, stamp) catch null) |cached| {
+        defer func.allocator.free(cached.bytes);
+        return writer.writeAll(cached.bytes);
     }
 
-    // Render to buffer for caching
-    var buf_writer = std.Io.Writer.Allocating.init(func.allocator);
-    try render(try call(func, options), &buf_writer.writer, options);
+    const sections = if (options.async_counter) |counter| counter.* else 0;
+    var html: std.Io.Writer.Allocating = .init(func.allocator);
+    defer html.deinit();
+    try render(try call(func, options), &html.writer, options);
 
-    const rendered = buf_writer.written();
-    cache.put(generated_key, rendered, .{ .ttl = caching.ttl }) catch |err| switch (err) {
-        error.Unavailable => {},
-        else => return err,
+    // With a streamed section inside, this holds its fallback, which nothing would replace on a hit.
+    const streamed = if (options.async_counter) |counter| counter.* != sections else false;
+    if (!streamed) cache.putRendered(key, html.written(), stamp, .{ .ttl = caching.ttl }) catch |err| {
+        if (err != error.Unavailable) std.log.warn("caching component {s}: {t}", .{ func.name, err });
     };
-
-    try writer.writeAll(rendered);
+    try writer.writeAll(html.written());
 }
 
-// An `@async={.stream}` element: its fallback now, and the element collected to
-// render in a section of its own.
-noinline fn renderStreamed(self: zx.Component, writer: *std.Io.Writer, options: Options) anyerror!void {
-    const elem = self.element;
+// With `@async={.stream}`: the fallback now, and `self` collected to render in a
+// section of its own.
+noinline fn renderStreamed(self: zx.Component, fallback: ?*const zx.Component, writer: *std.Io.Writer, options: Options) anyerror!void {
     const async_id = options.async_counter.?.*;
     options.async_counter.?.* += 1;
 
     // Range the section's `<template for="sN">` replaces, holding the fallback.
     try writer.print("<?start name=\"s{d}\">", .{async_id});
-    if (elem.fallback) |fallback| {
-        try render(fallback.*, writer, .{
+    if (fallback) |shown| {
+        try render(shown.*, writer, .{
             .escaping = options.escaping,
         });
     }

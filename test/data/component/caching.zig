@@ -7,14 +7,12 @@ pub fn Page(allocator: zx.Allocator) zx.Component {
             .children = _zx.chs(.{
                 _zx.cmp(
                     Button,
-                    .{ .src = @src() },
-                    .{ .name = "Button", .caching = comptime .tag("10s:button") },
+                    .{ .src = @src(), .name = "Button", .caching = comptime .tag("10s:button") },
                     .{ .title = "Custom Button" },
                 ),
                 _zx.cmp(
                     Button,
-                    .{ .src = @src() },
-                    .{ .name = "Button", .caching = comptime .tag("10s") },
+                    .{ .src = @src(), .name = "Button", .caching = comptime .tag("10s") },
                     .{ .title = "Custom Button" },
                 ),
             }),

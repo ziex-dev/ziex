@@ -1,0 +1,13 @@
+const PlaygroundButton = @This();
+
+const zx = @import("zx");
+
+url: ?[]const u8 = null,
+
+pub fn render(self: PlaygroundButton, allocator: zx.Allocator) zx.Component {
+    return (
+        <button @{allocator} class="code-example-open-playground" data-playground-url={self.url} data-tooltip="Open in playground" aria-label="Open in playground">
+            ▶
+        </button>
+    );
+}

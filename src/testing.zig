@@ -70,6 +70,8 @@ pub const Harness = struct {
     io: std.Io,
     allocator: Allocator,
     tcp: ?Tcp = null,
+    // `zx.cache` is this harness's, as no `zx.App` set it up.
+    owns_cache: bool = false,
 
     const Tcp = struct {
         server: zx.App.Server,
@@ -93,8 +95,13 @@ pub const Harness = struct {
             .allocator = allocator,
         };
         const create = backend.create orelse return harness;
+        if (app_opts.feat_cache_server and zx.cache.memory == null) {
+            zx.cache = try .init(allocator, io, null, .{});
+            harness.owns_cache = true;
+        }
+        errdefer harness.dropCache();
 
-        const listen_port = next_harness_port.fetchAdd(1, .monotonic);
+        const listen_port = nextFreePort(io);
         const config: zx.App.Config = .{
             .server = .{
                 .port = listen_port,
@@ -134,6 +141,14 @@ pub const Harness = struct {
             tcp.server.deinit();
             self.tcp = null;
         }
+        self.dropCache();
+    }
+
+    fn dropCache(self: *Harness) void {
+        if (!self.owns_cache) return;
+        zx.cache.deinit();
+        zx.cache = .failing;
+        self.owns_cache = false;
     }
 
     pub fn connect(self: *const Harness) !std.Io.net.Stream {
@@ -301,6 +316,15 @@ fn splitPath(path: []const u8) struct { []const u8, []const u8 } {
         return .{ path[0..q], path[q..] };
     }
     return .{ path, "" };
+}
+
+// Skips ports another process listens on, which would answer in our server's place.
+fn nextFreePort(io: std.Io) u16 {
+    while (true) {
+        const port = next_harness_port.fetchAdd(1, .monotonic);
+        const stream = connectPort(io, port) catch return port;
+        stream.close(io);
+    }
 }
 
 pub fn connectPort(io: std.Io, port: u16) !std.Io.net.Stream {

@@ -1,5 +1,19 @@
 const std = @import("std");
 
+// For `kit.init`. The grammar also covers Zig, so one file colors both.
+pub fn language(b: *std.Build, comptime Language: type) Language {
+    const package = @import("package.zig").dependencyFromBuildZig(b, @This(), .{});
+    return .{
+        .name = "zx",
+        .aliases = &.{ "zig", "zon" },
+        .grammar = .{
+            .src = package.path("src"),
+            .highlights = b.allocator.dupe(std.Build.LazyPath, &.{ package.path("queries/highlights.scm"), package.path("kit.scm") }) catch @panic("OOM"),
+            .injections = b.allocator.dupe(std.Build.LazyPath, &.{package.path("queries/injections.scm")}) catch @panic("OOM"),
+        },
+    };
+}
+
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -67,6 +81,8 @@ pub fn build(b: *std.Build) !void {
         }),
     });
     tests.root_module.addImport(library_name, module);
+    // The compiler's parser, to compare with.
+    tests.root_module.addAnonymousImport("lang", .{ .root_source_file = b.path("../../src/lang.zig") });
 
     if (!b.package.isRoot()) return;
     if (b.dependencyStep(&tests.step, "tree_sitter", .{})) |dep| tests.root_module.addImport("tree_sitter", dep.module("tree_sitter"));

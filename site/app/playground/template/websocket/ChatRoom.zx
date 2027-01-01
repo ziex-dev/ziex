@@ -1,0 +1,46 @@
+const ChatRoom = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+
+const Messages = []const []const u8;
+const Socket = zx.websocket.Client;
+
+name: []const u8,
+url: []const u8,
+
+pub fn render(
+    self: ChatRoom,
+    allocator: zx.Allocator,
+    io: std.Io,
+    hooks: *zx.Hooks,
+) zx.Component {
+    const messages = hooks.state(Messages, &.{});
+    const socket = hooks.state(Socket, .{
+        .io = io,
+        .allocator = zx.allocator,
+        .onmessage = &onMessage,
+    });
+    hooks.once(Socket.connect, .{ &socket.value, .{ .url = self.url, .userdata = messages } });
+    hooks.cleanup(Socket.deinit, .{&socket.value});
+
+    return (
+        <form @{allocator} action={hooks.bind(send, .{socket})}>
+            <h2>{self.name}</h2>
+            <input name="text" placeholder="Write a message" required />
+            <button type="submit">Send</button>
+            {for (messages.get()) |message| (<p>{message}</p>)}
+        </form>
+    );
+}
+
+fn send(action: zx.client.Action, socket: *zx.State(Socket)) void {
+    const data = action.form(struct { text: []const u8 });
+    socket.value.send(.{ .text = data.text }) catch {};
+}
+
+fn onMessage(socket: *Socket, event: zx.websocket.MessageEvent) void {
+    const messages = socket.userData(zx.State(Messages)) orelse return;
+    const text = socket.allocator.dupe(u8, event.data.bytes()) catch return;
+    messages.set(std.mem.concat(socket.allocator, []const u8, &.{ messages.get(), &.{text} }) catch return);
+}
