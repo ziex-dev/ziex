@@ -371,7 +371,7 @@ pub fn Backend(comptime H: type) type {
             }
             const body: []const u8 = if (ws_key != null or !has_body) "" else body: {
                 const max = self.maxBody();
-                if (head.content_length orelse 0 <= max) {
+                if ((head.content_length orelse 0) <= max) {
                     const size = self.config.server.request.buffer_size orelse 8192;
                     const reader = try request.readerExpectContinue(try arena.alloc(u8, size));
                     if (reader.allocRemaining(arena, .limited(max))) |bytes| {
@@ -575,7 +575,7 @@ pub fn Backend(comptime H: type) type {
             }
 
             fn bodyBuffer(req: *Request) ![]u8 {
-                return req.arena.alloc(u8, req.backend.config.server.response.buffer_size orelse 16 * 1024);
+                return req.arena.alloc(u8, req.backend.config.server.response.buffer_size orelse (16 * 1024));
             }
 
             fn respondStreaming(req: *Request, res: *Pipeline.Conn) !std.http.BodyWriter {

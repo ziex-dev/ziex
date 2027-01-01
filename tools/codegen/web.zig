@@ -71,21 +71,21 @@ const Source = struct {
 
 const Gen = struct {
     a: std.mem.Allocator,
-    defs: std.StringHashMap(Def),
-    partials: std.StringHashMap(std.ArrayList(Json)),
-    includes: std.StringHashMap(std.ArrayList([]const u8)),
+    defs: std.StringHashMapUnmanaged(Def),
+    partials: std.StringHashMapUnmanaged(std.ArrayList(Json)),
+    includes: std.StringHashMapUnmanaged(std.ArrayList([]const u8)),
     // "Decl.name" (static prefixed "static ") -> overloads in declaration order.
-    overloads: std.StringHashMap(std.ArrayList(Json)),
-    generated: std.StringHashMap(void),
-    used_enums: std.StringHashMap(void),
-    externs: std.StringHashMap(Extern),
-    file_decls: std.StringHashMap(void),
+    overloads: std.StringHashMapUnmanaged(std.ArrayList(Json)),
+    generated: std.StringHashMapUnmanaged(void),
+    used_enums: std.StringHashMapUnmanaged(void),
+    externs: std.StringHashMapUnmanaged(Extern),
+    file_decls: std.StringHashMapUnmanaged(void),
     // `impl.<Decl>` bodies: one wrapper per member, aliased by every interface that has it.
-    impls: std.StringHashMap(std.Io.Writer.Allocating),
+    impls: std.StringHashMapUnmanaged(std.Io.Writer.Allocating),
     // One call per wrapper for the smoke test.
     smoke: std.ArrayList([]const u8) = .empty,
-    decl_names: std.StringHashMap(std.StringHashMap(void)),
-    failed: std.StringHashMap(void),
+    decl_names: std.StringHashMapUnmanaged(std.StringHashMapUnmanaged(void)),
+    failed: std.StringHashMapUnmanaged(void),
 
     const Extern = struct { params: []const u8, ret: []const u8, shim: []const u8 };
 
@@ -201,7 +201,7 @@ const Gen = struct {
                     try self.a.print("{s}{s}.{s}", .{ if (isStatic(s.m)) "static " else "", s.decl, strField(s.m.object, "name") })
                 else
                     continue;
-                const gop = try self.overloads.getOrPut(key);
+                const gop = try self.overloads.getOrPut(self.a, key);
                 if (!gop.found_existing) gop.value_ptr.* = .empty;
                 // Mixins are included by several interfaces; keep one copy.
                 for (gop.value_ptr.items) |prev| {
@@ -226,7 +226,7 @@ const Gen = struct {
     };
 
     // Zig name -> the spec name that took it.
-    const Taken = std.StringHashMap([]const u8);
+    const Taken = std.StringHashMapUnmanaged([]const u8);
 
     fn flatten(self: *Gen, iface: []const u8, out: *std.ArrayList(Member), taken: *Taken) !void {
         var cur: ?[]const u8 = iface;
@@ -310,7 +310,7 @@ const Gen = struct {
             if (eql(by, spec)) return;
             mm.zig = try self.a.print("{s}_", .{mm.zig});
         }
-        try taken.put(mm.zig, spec);
+        try taken.put(self.a, mm.zig, spec);
         try out.append(self.a, mm);
     }
 
@@ -363,8 +363,8 @@ const Gen = struct {
 
     fn emitInterface(self: *Gen, w: *std.Io.Writer, name: []const u8, namespace: bool) !void {
         var members: std.ArrayList(Member) = .empty;
-        var taken: Taken = .init(self.a);
-        for ([_][]const u8{ "h", "deinit", "as", "object" }) |r| try taken.put(r, "");
+        var taken: Taken = .empty;
+        for ([_][]const u8{ "h", "deinit", "as", "object" }) |r| try taken.put(self.a, r, "");
         try self.flatten(name, &members, &taken);
 
         const d = self.def(name).?;
@@ -409,12 +409,12 @@ const Gen = struct {
     fn ensureImpl(self: *Gen, m: Member) !bool {
         if (self.externs.contains(m.extern_name)) return true;
         if (self.failed.contains(m.extern_name)) return false;
-        const gop = try self.impls.getOrPut(m.decl);
+        const gop = try self.impls.getOrPut(self.a, m.decl);
         if (!gop.found_existing) gop.value_ptr.* = .init(self.a);
         const members = try self.declNames(m.decl);
         self.emitMember(&gop.value_ptr.writer, m, members) catch |err| switch (err) {
             error.Unsupported => {
-                try self.failed.put(m.extern_name, {});
+                try self.failed.put(self.a, m.extern_name, {});
                 return false;
             },
             else => return err,
@@ -423,19 +423,19 @@ const Gen = struct {
     }
 
     // Decl names in `impl.<Decl>`, which params must not shadow.
-    fn declNames(self: *Gen, decl: []const u8) !*const std.StringHashMap(void) {
-        const gop = try self.decl_names.getOrPut(decl);
+    fn declNames(self: *Gen, decl: []const u8) !*const std.StringHashMapUnmanaged(void) {
+        const gop = try self.decl_names.getOrPut(self.a, decl);
         if (gop.found_existing) return gop.value_ptr;
-        gop.value_ptr.* = .init(self.a);
+        gop.value_ptr.* = .empty;
         var srcs: std.ArrayList(Source) = .empty;
         const d = self.def(decl) orelse return gop.value_ptr;
         try self.appendMembers(decl, d.json, &srcs);
         if (self.partials.get(decl)) |ps| for (ps.items) |p| try self.appendMembers(decl, p, &srcs);
         for (srcs.items) |src| {
             const n = strField(src.m.object, "name");
-            if (n.len > 0) try gop.value_ptr.put(n, {});
+            if (n.len > 0) try gop.value_ptr.put(self.a, n, {});
         }
-        try gop.value_ptr.put("new", {});
+        try gop.value_ptr.put(self.a, "new", {});
         return gop.value_ptr;
     }
 
@@ -480,7 +480,7 @@ const Gen = struct {
         }
     };
 
-    fn emitMember(self: *Gen, w: *std.Io.Writer, m: Member, members: *const std.StringHashMap(void)) !void {
+    fn emitMember(self: *Gen, w: *std.Io.Writer, m: Member, members: *const std.StringHashMapUnmanaged(void)) !void {
         const a = self.a;
         const o = m.m.object;
         const iface = m.decl;
@@ -561,7 +561,7 @@ const Gen = struct {
                 body = try a.print("W({s},o)", .{expr});
             },
             .@"enum" => {
-                try self.used_enums.put(ret.name, {});
+                try self.used_enums.put(self.a, ret.name, {});
                 zret = try a.print("{s}web.{f}", .{ if (ret.nullable) "?" else "", ident(try self.typeName(ret.name)) });
                 eret = "i32";
                 body = try a.print("E_{s}.indexOf({s})", .{ ret.name, expr });
@@ -658,10 +658,10 @@ const Gen = struct {
             try a.print("    _ = {s};", .{call.written()}));
 
         const shim = try a.print("({s})=>{s}", .{ p.sparams.items, body });
-        try self.externs.put(ename, .{ .params = try a.dupe(u8, p.eparams.items), .ret = eret, .shim = shim });
+        try self.externs.put(self.a, ename, .{ .params = try a.dupe(u8, p.eparams.items), .ret = eret, .shim = shim });
     }
 
-    const Scope = struct { files: *const std.StringHashMap(void), members: *const std.StringHashMap(void) };
+    const Scope = struct { files: *const std.StringHashMapUnmanaged(void), members: *const std.StringHashMapUnmanaged(void) };
 
     const Arg = struct { name: []const u8, ty: Json, optional: bool = false, variadic: bool = false };
 
@@ -729,7 +729,7 @@ const Gen = struct {
             try p.eparams.appendSlice(a, "*const js.Raw");
             try p.sparams.appendSlice(a, try a.print("p{d}", .{i}));
             try p.sargs.appendSlice(a, try a.print("V(p{d})", .{i}));
-            if (ty.kind == .@"enum") try self.used_enums.put(ty.name, {});
+            if (ty.kind == .@"enum") try self.used_enums.put(self.a, ty.name, {});
             p.temps = true;
             return;
         }
@@ -763,7 +763,7 @@ const Gen = struct {
                 try p.sparams.appendSlice(a, try a.print("p{d},l{d}", .{ i, i }));
             },
             .@"enum" => {
-                try self.used_enums.put(ty.name, {});
+                try self.used_enums.put(self.a, ty.name, {});
                 try p.zparams.appendSlice(a, try a.print("{f}: web.{f}", .{ ident(pname), ident(try self.typeName(ty.name)) }));
                 try p.cargs.appendSlice(a, try a.print("@backingInt({f})", .{ident(pname)}));
                 try p.eparams.appendSlice(a, "u32");
@@ -817,12 +817,12 @@ const Gen = struct {
         const zig = try self.typeName(name);
         if (eql(zig, name)) try w.writeAll("\n") else try w.print("\n/// `{s}`\n", .{name});
         try w.print("pub const {f} = enum(u32) {{\n", .{ident(zig)});
-        var tags = std.StringHashMap(void).init(self.a);
+        var tags: std.StringHashMapUnmanaged(void) = .empty;
         for (values) |v| {
             const s = strField(v.object, "value");
             var tag = if (s.len == 0) "empty" else try names.snake(self.a, s);
             while (tags.contains(tag)) tag = try self.a.print("{s}_", .{tag});
-            try tags.put(tag, {});
+            try tags.put(self.a, tag, {});
             try w.print("    {f},\n", .{ident(tag)});
         }
         try w.writeAll("    _,\n\n    const strs = [_][]const u8{ ");
@@ -847,17 +847,17 @@ pub fn main(init: std.process.Init) !void {
 
     var g: Gen = .{
         .a = a,
-        .defs = .init(a),
-        .partials = .init(a),
-        .includes = .init(a),
-        .overloads = .init(a),
-        .generated = .init(a),
-        .used_enums = .init(a),
-        .externs = .init(a),
-        .file_decls = .init(a),
-        .impls = .init(a),
-        .decl_names = .init(a),
-        .failed = .init(a),
+        .defs = .empty,
+        .partials = .empty,
+        .includes = .empty,
+        .overloads = .empty,
+        .generated = .empty,
+        .used_enums = .empty,
+        .externs = .empty,
+        .file_decls = .empty,
+        .impls = .empty,
+        .decl_names = .empty,
+        .failed = .empty,
     };
 
     // Load every spec so types from outside the allowlist still resolve.
@@ -880,7 +880,7 @@ pub fn main(init: std.process.Init) !void {
         const idl_names = idlp.object.get("idlNames").?.object;
         for (idl_names.keys(), idl_names.values()) |name, d| {
             const kind = strField(d.object, "type");
-            const gop = try g.defs.getOrPut(name);
+            const gop = try g.defs.getOrPut(a, name);
             if (!gop.found_existing or (allowed and !gop.value_ptr.allowed)) {
                 gop.value_ptr.* = .{ .kind = kind, .json = d, .allowed = allowed };
             }
@@ -891,11 +891,11 @@ pub fn main(init: std.process.Init) !void {
             for (list.array.items) |x| {
                 const kind = strField(x.object, "type");
                 if (eql(kind, "includes")) {
-                    const gop = try g.includes.getOrPut(name);
+                    const gop = try g.includes.getOrPut(a, name);
                     if (!gop.found_existing) gop.value_ptr.* = .empty;
                     try gop.value_ptr.append(a, strField(x.object, "includes"));
                 } else {
-                    const gop = try g.partials.getOrPut(name);
+                    const gop = try g.partials.getOrPut(a, name);
                     if (!gop.found_existing) gop.value_ptr.* = .empty;
                     try gop.value_ptr.append(a, x);
                 }
@@ -911,12 +911,12 @@ pub fn main(init: std.process.Init) !void {
         if (!d.allowed) continue;
         if (!eql(d.kind, "interface") and !eql(d.kind, "namespace")) continue;
         if (!exposedOnWindow(d.json)) continue;
-        try g.generated.put(e.key_ptr.*, {});
+        try g.generated.put(a, e.key_ptr.*, {});
         try ifaces.append(a, e.key_ptr.*);
     }
     std.mem.sort([]const u8, ifaces.items, {}, lessStr);
-    for (ifaces.items) |n| try g.file_decls.put(n, {});
-    for ([_][]const u8{ "std", "js", "rt", "ext", "web" }) |n| try g.file_decls.put(n, {});
+    for (ifaces.items) |n| try g.file_decls.put(a, n, {});
+    for ([_][]const u8{ "std", "js", "rt", "ext", "web" }) |n| try g.file_decls.put(a, n, {});
     try g.collectOverloads();
 
     // Interfaces.

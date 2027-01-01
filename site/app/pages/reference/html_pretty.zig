@@ -37,15 +37,15 @@ const Parser = struct {
         while (p.i < p.src.len) {
             const rest = p.src[p.i..];
             if (std.mem.startsWith(u8, rest, "<!--")) {
-                const end = std.mem.findPos(u8, p.src, p.i + 4, "-->") orelse p.src.len - 3;
+                const end = std.mem.findPos(u8, p.src, p.i + 4, "-->") orelse (p.src.len - 3);
                 try list.append(p.a, .{ .comment = p.src[p.i .. end + 3] });
                 p.i = end + 3;
             } else if (std.mem.startsWith(u8, rest, "<!")) {
-                const end = std.mem.findScalarPos(u8, p.src, p.i, '>') orelse p.src.len - 1;
+                const end = std.mem.findScalarPos(u8, p.src, p.i, '>') orelse (p.src.len - 1);
                 try list.append(p.a, .{ .doctype = p.src[p.i .. end + 1] });
                 p.i = end + 1;
             } else if (std.mem.startsWith(u8, rest, "</")) {
-                const end = std.mem.findScalarPos(u8, p.src, p.i, '>') orelse p.src.len - 1;
+                const end = std.mem.findScalarPos(u8, p.src, p.i, '>') orelse (p.src.len - 1);
                 const name = std.mem.trim(u8, p.src[p.i + 2 .. end], " \t\n");
                 p.i = end + 1;
                 // Closes us (or an ancestor): stop either way.
@@ -176,7 +176,7 @@ fn openTag(w: *Writer, name: []const u8, attrs: []const u8) !void {
             const vstart = i;
             if (i < attrs.len and (attrs[i] == '"' or attrs[i] == '\'')) {
                 const q = attrs[i];
-                i = (std.mem.findScalarPos(u8, attrs, i + 1, q) orelse attrs.len - 1) + 1;
+                i = (std.mem.findScalarPos(u8, attrs, i + 1, q) orelse (attrs.len - 1)) + 1;
             } else {
                 while (i < attrs.len and !std.ascii.isWhitespace(attrs[i])) i += 1;
             }

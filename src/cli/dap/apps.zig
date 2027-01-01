@@ -27,11 +27,11 @@ pub const Processes = struct {
             const process = parseLine(line) orelse continue;
             try pids.append(arena, process.pid);
             if (!isAppCopy(process.args)) continue;
-            const cwd = workingDir(arena, io, process.pid) catch |err| switch (err) {
+            const cwd = (workingDir(arena, io, process.pid) catch |err| switch (err) {
                 error.OutOfMemory => |e| return e,
                 // It has exited.
                 else => continue,
-            } orelse continue;
+            }) orelse continue;
             const exe = try Dir.path.resolveAlloc(arena, &.{ cwd, process.args });
             Dir.cwd().access(io, exe, .{}) catch continue;
             try apps.append(arena, .{ .pid = process.pid, .parent = process.parent, .exe = exe, .cwd = cwd });

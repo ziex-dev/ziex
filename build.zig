@@ -17,8 +17,9 @@ pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const enable_lsp = b.option(bool, "lsp", "Enable zx lsp (backed by ZLS)") orelse true;
+    const enable_lsp = b.option(bool, "lsp", "Enable zx lsp (backed by ZLS)") orelse b.isRoot();
     const enable_sqlite = b.option(bool, "feature-sqlite", "Enabled sqlite support") orelse false;
+    const sqlite_system = b.option(bool, "sqlite-system", "Link the system's SQLite unless -fno-sys=sqlite3 is given");
     const enable_postgres = b.option(bool, "feature-postgres", "Enabled postgres support") orelse false;
     const enable_mysql = b.option(bool, "feature-mysql", "Enabled mysql support") orelse false;
     const log_level = b.option(std.log.Level, "cli-log-level", "Log level for the CLI") orelse .info;
@@ -44,7 +45,7 @@ pub fn build(b: *std.Build) !void {
     // Imports (zx)
     {
         if (enable_sqlite) {
-            const db_sqlite_dep = b.dependency("db_sqlite", .{ .target = target, .optimize = optimize });
+            const db_sqlite_dep = b.dependency("db_sqlite", .{ .target = target, .optimize = optimize, .system = sqlite_system });
             mod.addImport("db_sqlite", db_sqlite_dep.module("sqlite"));
         }
         if (!is_client) {

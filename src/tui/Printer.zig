@@ -10,7 +10,7 @@ pub fn emoji(comptime emoji_str: []const u8) []const u8 {
 }
 
 arena: std.heap.ArenaAllocator,
-printed_dirs: std.StringHashMap(void),
+printed_dirs: std.StringHashMapUnmanaged(void),
 options: Options,
 
 pub const DisplayMode = enum {
@@ -26,13 +26,13 @@ pub const Options = struct {
 pub fn init(allocator: std.mem.Allocator, options: Options) Printer {
     return Printer{
         .arena = std.heap.ArenaAllocator.init(allocator),
-        .printed_dirs = std.StringHashMap(void).init(allocator),
+        .printed_dirs = .empty,
         .options = options,
     };
 }
 
 pub fn deinit(self: *Printer) void {
-    self.printed_dirs.deinit();
+    self.printed_dirs.deinit(self.arena.child_allocator);
     self.arena.deinit();
 }
 
@@ -121,7 +121,7 @@ pub fn filepathKind(self: *Printer, file_path: []const u8, kind: FilePathKind) v
                         std.debug.print("    ", .{});
                     }
                     std.debug.print("- \x1b[90m{s}\x1b[0m\n", .{dir});
-                    self.printed_dirs.put(key, {}) catch return;
+                    self.printed_dirs.put(self.arena.child_allocator, key, {}) catch return;
                 }
             }
 

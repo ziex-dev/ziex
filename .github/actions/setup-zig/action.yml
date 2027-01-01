@@ -15,9 +15,12 @@ runs:
       with:
         version: 0.17.0
         use-cache: false
+        # A fixed install path: the default one is random per job, which misses the cache for steps that
+        # embed it, and Zig's cached build configuration would point at the previous job's zig.
+        use-tool-cache: true
 
     # One entry per build-file state: an exact hit is never re-saved, so the cache can't grow run over run.
-    # Package tarballs live in .zig-cache/p, so zig-pkg/ is re-extracted without network.
+    # zig-pkg/ is cached too: re-extracting it from the tarballs in .zig-cache/p takes over a minute.
     - id: cfg
       shell: bash
       run: |
@@ -33,7 +36,9 @@ runs:
       if: steps.cfg.outputs.save == 'true'
       uses: actions/cache@v4
       with:
-        path: .zig-cache
+        path: |
+          .zig-cache
+          **/zig-pkg
         key: ${{ steps.cfg.outputs.key }}
         restore-keys: ${{ steps.cfg.outputs.prefix }}
 
@@ -41,7 +46,9 @@ runs:
       if: steps.cfg.outputs.save != 'true'
       uses: actions/cache/restore@v4
       with:
-        path: .zig-cache
+        path: |
+          .zig-cache
+          **/zig-pkg
         key: ${{ steps.cfg.outputs.key }}
         restore-keys: ${{ steps.cfg.outputs.prefix }}
 
@@ -52,3 +59,4 @@ runs:
         if [ -d .zig-cache ]; then
           find .zig-cache -mindepth 1 -maxdepth 1 ! -name p -exec rm -rf {} +
         fi
+        find . -type d -name zig-pkg -prune -exec rm -rf {} +

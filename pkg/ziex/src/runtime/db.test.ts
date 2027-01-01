@@ -39,11 +39,11 @@ function buildFixture(): Uint8Array | null {
     writeFileSync(join(dir, "build.zig"), `const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
-    const sqlite = b.dependency("db_sqlite", .{ .target = target, .optimize = .ReleaseSmall }).module("sqlite");
+    const sqlite = b.dependency("db_sqlite", .{ .target = target, .optimize = .small }).module("sqlite");
     const exe = b.addExecutable(.{ .name = "db", .root_module = b.createModule(.{
         .root_source_file = b.path("src/fixture.zig"),
         .target = target,
-        .optimize = .ReleaseSmall,
+        .optimize = .small,
         .imports = &.{
             .{ .name = "db_sqlite", .module = sqlite },
             .{ .name = "app_opts", .module = b.createModule(.{ .root_source_file = b.path("app_opts.zig") }) },

@@ -103,12 +103,12 @@ pub fn main(init: std.process.Init) !void {
     });
     defer progress.end();
 
-    const NodeMap = std.StringHashMap(std.Progress.Node);
-    var nodes = NodeMap.init(allocator);
+    const NodeMap = std.StringHashMapUnmanaged(std.Progress.Node);
+    var nodes: NodeMap = .empty;
     defer {
         var it = nodes.valueIterator();
         while (it.next()) |n| n.end();
-        nodes.deinit();
+        nodes.deinit(allocator);
     }
 
     var failed: usize = 0;
@@ -143,7 +143,7 @@ pub fn main(init: std.process.Init) !void {
             switch (ev.type) {
                 .start => {
                     const node = progress.start(ev_name, 0);
-                    try nodes.put(ev_name, node);
+                    try nodes.put(allocator, ev_name, node);
                 },
                 .result => {
                     if (ev.success == false) failed += 1;

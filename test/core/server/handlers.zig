@@ -580,7 +580,7 @@ fn idStr(arena: Allocator, comptime handler: anytype) []const u8 {
 
 /// An id of this build for `key`.
 fn thisBuild(key: u32) u64 {
-    return @as(u64, handlers.build_id) << 32 | key;
+    return (@as(u64, handlers.build_id) << 32) | key;
 }
 
 /// `handler`'s id as a page from another build sends it.

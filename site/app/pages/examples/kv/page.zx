@@ -22,7 +22,7 @@ pub fn BrowserCounter(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
     const loaded = hooks.state(bool, false);
     if (zx.platform.isClient() and !loaded.value) {
         loaded.value = true;
-        clicks.value = store().as(zx.allocator, "clicks", u64) catch null orelse 0;
+        clicks.value = (store().as(zx.allocator, "clicks", u64) catch null) orelse 0;
     }
 
     return (

@@ -122,7 +122,7 @@ fn chatKv() zx.Kv {
 
 fn loadHistory() void {
     const msgs_state = messages orelse return;
-    const saved = chatKv().as(zx.allocator, history_key, []chat.Message) catch null orelse return;
+    const saved = (chatKv().as(zx.allocator, history_key, []chat.Message) catch null) orelse return;
     // Re-derive sides so history follows whoever is signed in now.
     for (saved) |*m| m.kind = if (std.mem.eql(u8, m.author, current_username)) .user else .peer;
     msgs_state.set(saved);

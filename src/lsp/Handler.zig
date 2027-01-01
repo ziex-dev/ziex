@@ -162,7 +162,7 @@ allocator: std.mem.Allocator,
 transport: *lsp.Transport,
 io: std.Io,
 offset_encoding: lsp.offsets.Encoding,
-documents: std.StringHashMap(Document),
+documents: std.StringHashMapUnmanaged(Document),
 // The version ZLS has of each shadow, by the URI of its original.
 shadows: std.StringHashMapUnmanaged(i32) = .empty,
 checker: Checker,
@@ -179,7 +179,7 @@ pub fn init(
         .transport = transport,
         .io = io,
         .offset_encoding = .@"utf-16",
-        .documents = std.StringHashMap(Document).init(allocator),
+        .documents = .empty,
         .checker = .init(allocator, io, transport),
         .ptr = noop_ptr,
         .vtable = &noop_vtable,
@@ -202,7 +202,7 @@ pub fn deinit(handler: *Handler) void {
         handler.allocator.free(entry.key_ptr.*);
         entry.value_ptr.deinit(handler.allocator);
     }
-    handler.documents.deinit();
+    handler.documents.deinit(handler.allocator);
     var shadows = handler.shadows.keyIterator();
     while (shadows.next()) |uri| handler.allocator.free(uri.*);
     handler.shadows.deinit(handler.allocator);
@@ -264,7 +264,7 @@ fn update(handler: *Handler, arena: std.mem.Allocator, uri: []const u8, source: 
     } else {
         const key = try handler.allocator.dupe(u8, uri);
         errdefer handler.allocator.free(key);
-        try handler.documents.put(key, doc);
+        try handler.documents.put(handler.allocator, key, doc);
     }
 
     handler.diagnose(uri, &doc) catch |err| std.log.warn("could not diagnose {s}: {t}", .{ uri, err });

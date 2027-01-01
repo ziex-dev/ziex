@@ -303,7 +303,7 @@ pub fn deletePrefix(self: Cache, prefix: []const u8) !usize {
 /// Namespaces with entries in memory, unsorted.
 pub fn namespaces(self: Cache, arena: std.mem.Allocator) ![]const []const u8 {
     const memory = self.memory orelse return error.Unavailable;
-    var out: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var out: std.array_hash_map.String(void) = .empty;
     for (try memory.keys(arena, "")) |key| {
         try out.put(arena, key[0 .. std.mem.findScalar(u8, key, separator) orelse continue], {});
     }

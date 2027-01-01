@@ -36,7 +36,7 @@ const children = struct {
     /// Lock-free copies for `forceKill`, which runs in signal context.
     var force_groups: [2]std.atomic.Value(i32) = .{ .init(0), .init(0) };
 
-    fn onSignal(signal: std.posix.SIG) void {
+    fn onSignal(signal: sig.Signal) void {
         mutex.lockUncancelable(io);
         std.debug.print("\n{s}Stopping dev server...{s}\n", .{ Colors.gray, Colors.reset });
         if (runner) |id| {

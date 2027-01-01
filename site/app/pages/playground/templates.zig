@@ -22,7 +22,7 @@ pub const shared_prefix = "shared-";
 
 // `.env`, `.env.local`, ...: at the top of a project, as the server reads them.
 pub fn isEnv(name: []const u8) bool {
-    return std.mem.eql(u8, name, ".env") or std.mem.startsWith(u8, name, ".env.") and std.mem.findScalar(u8, name, '/') == null;
+    return std.mem.eql(u8, name, ".env") or (std.mem.startsWith(u8, name, ".env.") and std.mem.findScalar(u8, name, '/') == null);
 }
 
 /// Identifies a project's contents, so a build is reused only for the same files.

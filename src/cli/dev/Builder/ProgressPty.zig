@@ -105,7 +105,7 @@ pub fn feed(pty: *ProgressPty, gpa: Allocator, r: *Io.Reader) Allocator.Error!bo
     const buffered = r.buffered();
     const end = std.mem.findLast(u8, buffered, end_sync) orelse {
         // Keep an unfinished frame, or a tail that may begin one; drop the rest.
-        const keep_from = std.mem.findLast(u8, buffered, begin_sync) orelse buffered.len -| (begin_sync.len - 1);
+        const keep_from = std.mem.findLast(u8, buffered, begin_sync) orelse (buffered.len -| (begin_sync.len - 1));
         r.toss(keep_from);
         return false;
     };

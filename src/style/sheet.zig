@@ -46,7 +46,7 @@ pub fn className(comptime M: type, comptime decl: []const u8) []const u8 {
 fn pathPrefix(comptime type_name: []const u8) []const u8 {
     comptime {
         const path = std.mem.cutPrefix(u8, type_name, "pages.") orelse type_name;
-        const dir = std.mem.cutSuffix(u8, path, "style") orelse path ++ ".";
+        const dir = std.mem.cutSuffix(u8, path, "style") orelse (path ++ ".");
         var out: []const u8 = "";
         for (dir) |c| switch (c) {
             'a'...'z', 'A'...'Z', '0'...'9', '_' => out = out ++ .{c},

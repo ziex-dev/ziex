@@ -49,7 +49,7 @@ pub const max_items = 30;
 
 gpa: Allocator,
 // The last measured build of each file, and the different one before it.
-files: std.StringArrayHashMapUnmanaged(History) = .empty,
+files: std.array_hash_map.String(History) = .empty,
 at: i64 = 0,
 
 const History = struct { hash: u64, now: *Sizes, before: ?*Sizes = null };
@@ -60,9 +60,9 @@ const Sizes = struct {
     code: u64 = 0,
     data: u64 = 0,
     debug: u64 = 0,
-    modules: std.StringArrayHashMapUnmanaged(Group) = .empty,
+    modules: std.array_hash_map.String(Group) = .empty,
 
-    const Group = struct { size: u64 = 0, items: std.StringArrayHashMapUnmanaged(u64) = .empty };
+    const Group = struct { size: u64 = 0, items: std.array_hash_map.String(u64) = .empty };
 
     fn destroy(self: *Sizes, gpa: Allocator) void {
         self.arena.deinit();

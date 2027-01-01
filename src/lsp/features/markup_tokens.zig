@@ -41,7 +41,7 @@ pub fn markupTokens(arena: std.mem.Allocator, tree: *const lang.Parse) ![]Token 
     var out: std.ArrayList(Token) = .empty;
     for (try lang.Highlight.treeTokens(arena, tree)) |token| {
         const code = tree.codeAt(@intCast(token.start));
-        if (code == tree.root or code == null and token.kind != .comment) continue;
+        if (code == tree.root or (code == null and token.kind != .comment)) continue;
         const kind = tokenType(token.kind) orelse continue;
         try out.append(arena, .{ .start = token.start, .end = token.end, .kind = kind });
     }

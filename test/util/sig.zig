@@ -8,7 +8,7 @@ const is_posix = switch (builtin.os.tag) {
     else => false,
 };
 
-fn noop(_: posix.SIG) void {}
+fn noop(_: sig.Signal) void {}
 
 fn sleepMs(ms: u32) void {
     var req: posix.timespec = .{ .sec = @intCast(ms / 1000), .nsec = @intCast((ms % 1000) * std.time.ns_per_ms) };
@@ -35,7 +35,7 @@ test "signal > runs handler" {
 
     const Hit = struct {
         var signal: std.atomic.Value(u8) = .init(0);
-        fn handler(s: posix.SIG) void {
+        fn handler(s: sig.Signal) void {
             signal.store(@intCast(@backingInt(s)), .release);
         }
     };
@@ -69,7 +69,7 @@ test "signal > second signal force-exits" {
     if (comptime !is_posix) return error.SkipZigTest;
 
     const status = try forkStatus(struct {
-        fn stuck(_: posix.SIG) void {
+        fn stuck(_: sig.Signal) void {
             while (true) sleepMs(1000);
         }
         fn body() void {
@@ -90,7 +90,7 @@ test "signal > force handler" {
     if (comptime !is_posix) return error.SkipZigTest;
 
     const status = try forkStatus(struct {
-        fn stuck(_: posix.SIG) void {
+        fn stuck(_: sig.Signal) void {
             while (true) sleepMs(1000);
         }
         fn force() void {

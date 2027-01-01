@@ -61,7 +61,7 @@ pub fn parseId(wire: []const u8) ?u32 {
 // Stricter than `std.fmt.parseInt`: exactly lowercase hex digits.
 fn parseHex(digits: *const [8]u8) ?u32 {
     var value: u32 = 0;
-    for (digits) |c| value = value << 4 | switch (c) {
+    for (digits) |c| value = (value << 4) | switch (c) {
         '0'...'9' => c - '0',
         'a'...'f' => c - 'a' + 10,
         else => return null,
@@ -140,7 +140,7 @@ fn isFormData(comptime T: type) bool {
 
 /// The id of `handler`: this build in the high half, its `key` in the low half.
 pub fn id(comptime handler: anytype) u64 {
-    return comptime @as(u64, build_id) << 32 | key(handler);
+    return comptime (@as(u64, build_id) << 32) | key(handler);
 }
 
 /// The registered key of `handler`; a compile error when it is not registered.
