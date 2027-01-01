@@ -10,10 +10,10 @@ inputs:
 runs:
   using: composite
   steps:
+    # Installs the `minimum_zig_version` of build.zig.zon.
     # setup-zig still points the global and local cache at .zig-cache; we cache that dir ourselves.
     - uses: mlugg/setup-zig@v2
       with:
-        version: 0.17.0
         use-cache: false
         # A fixed install path: the default one is random per job, which misses the cache for steps that
         # embed it, and Zig's cached build configuration would point at the previous job's zig.
@@ -24,7 +24,7 @@ runs:
     - id: cfg
       shell: bash
       run: |
-        prefix="zig-0.17.0-${RUNNER_OS}-${RUNNER_ARCH}-${{ github.workflow }}-${{ github.job }}-${{ inputs.cache-key }}-"
+        prefix="zig-$(zig version)-${RUNNER_OS}-${RUNNER_ARCH}-${{ github.workflow }}-${{ github.job }}-${{ inputs.cache-key }}-"
         echo "prefix=${prefix}" >> "$GITHUB_OUTPUT"
         echo "key=${prefix}${{ hashFiles('**/build.zig', '**/build.zig.zon') }}" >> "$GITHUB_OUTPUT"
         # A tag's cache is only visible to that tag, so it would never be reused
