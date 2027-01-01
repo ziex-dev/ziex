@@ -14,6 +14,6 @@ pub fn build(b: *std.Build) !void {
     const outputs = tailwindcss.addBuilds(b, builds);
     for (outputs, 0..) |output, i| {
         const install = b.addInstallFile(output.file, b.fmt("dist/output-{d}.css", .{i}));
-        b.default_step.dependOn(&install.step);
+        b.package.default_step.dependOn(&install.step);
     }
 }

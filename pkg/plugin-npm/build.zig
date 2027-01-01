@@ -40,8 +40,8 @@ pub fn setNpmCliPath(path: std.Build.LazyPath) void {
 /// Zig-managed Node.js binary (or the `setNodePath` override); null on unsupported hosts.
 pub fn nodePath(b: *std.Build) ?std.Build.LazyPath {
     if (node_path) |p| return p;
-    const dep = b.dependencyFromBuildZig(@This(), .{});
-    const host = resolveHostNode(dep) orelse return null;
+    const dep = plugin_system.dependencyFromBuildZig(b, @This(), .{});
+    const host = resolveHostNode(dep, null) orelse return null;
     return host.path(host_node.node_exe);
 }
 
@@ -50,7 +50,7 @@ pub fn addInstall(b: *std.Build, item: Install) Output {
 }
 
 fn innerInit(b: *std.Build, item: Install) !Output {
-    const dep = b.dependencyFromBuildZig(@This(), .{});
+    const dep = plugin_system.dependencyFromBuildZig(b, @This(), .{});
     const plugin_exe = dep.artifact("npm");
     const cfg = item.config;
 
@@ -65,8 +65,8 @@ fn innerInit(b: *std.Build, item: Install) !Output {
     run.addArg(name);
 
     // Without these the runner falls back to `npm` on PATH.
-    const host = resolveHostNode(dep);
-    if (nodePath(b)) |p| {
+    const host = if (node_path == null or npm_cli_path == null) resolveHostNode(dep, &run.step) else null;
+    if (node_path orelse if (host) |h| h.path(host_node.node_exe) else null) |p| {
         run.addArg("--node");
         run.addFileArg(p);
     }
@@ -89,16 +89,16 @@ fn innerInit(b: *std.Build, item: Install) !Output {
     };
 }
 
-fn resolveHostNode(plugin_dep: *std.Build.Dependency) ?*std.Build.Dependency {
+fn resolveHostNode(plugin_dep: *std.Build.Dependency, step: ?*std.Build.Step) ?*std.Build.Dependency {
     const name = host_node.depName() orelse return null;
-    return plugin_dep.builder.dependencyLazy(name, .{}) catch null;
+    return plugin_system.toolDependency(plugin_dep, name, step);
 }
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const sync_deps = b.option(bool, "sync-deps", "Sync Node.js dist archives via zig fetch") orelse false;
+    const sync_deps = b.option(bool, "sync-deps", "Sync Node.js dist archives and their hashes") orelse false;
 
     const plugin_system_dep = b.dependency("plugin_system", .{ .target = target, .optimize = optimize });
     const plugin_system_mod = plugin_system_dep.module("plugin_system");
@@ -125,13 +125,15 @@ pub fn build(b: *std.Build) void {
     }
 
     if (sync_deps) {
-        var items: [host_node.platforms.len]plugin_system.UrlFetch = undefined;
+        var items: [host_node.platforms.len]plugin_system.Dep = undefined;
         for (host_node.platforms, 0..) |p, i| {
             items[i] = .{
-                .dep_name = p.dep_name,
+                .name = p.dep_name,
                 .url = b.fmt("https://nodejs.org/dist/v{0s}/node-v{0s}-{1s}.{2s}", .{ node_version, p.dist, p.ext }),
+                .version = node_version,
+                .paths = host_node.paths(p),
             };
         }
-        plugin_system.addUrlFetches(b, b.getInstallStep(), &items);
+        plugin_system.addSyncDeps(b, b.getInstallStep(), &items);
     }
 }

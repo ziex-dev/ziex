@@ -47,13 +47,14 @@ pub fn build(b: *std.Build) void {
     if (libpq_prefix) |prefix| {
         const include = b.pathJoin(&.{ prefix, "include" });
         const lib = b.pathJoin(&.{ prefix, "lib" });
-        const translate = b.addTranslateC(.{
-            .root_source_file = .{ .cwd_relative = b.pathJoin(&.{ include, "libpq-fe.h" }) },
+        const translate = @import("translate_c").Translator.init(b, b.dependency("translate_c", .{}), .{
+            .c_source_file = .{ .cwd_relative = b.pathJoin(&.{ include, "libpq-fe.h" }) },
             .target = target,
             .optimize = optimize,
+            .default_init = true,
         });
         translate.addIncludePath(.{ .cwd_relative = include });
-        mod.addImport("libpq", translate.createModule());
+        mod.addImport("libpq", translate.mod);
         mod.addLibraryPath(.{ .cwd_relative = lib });
         mod.addRPath(.{ .cwd_relative = lib });
         mod.linkSystemLibrary("pq", .{});

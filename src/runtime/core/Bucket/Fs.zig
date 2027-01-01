@@ -243,7 +243,7 @@ fn list(userdata: ?*anyopaque, allocator: std.mem.Allocator, options: Bucket.Lis
         var dir = std.Io.Dir.cwd().openDir(fs.io, base.dir, .{ .iterate = true }) catch break :walk;
         defer dir.close(fs.io);
         var walker = try dir.walk(allocator);
-        defer walker.deinit();
+        defer walker.deinit(fs.io);
         while (walker.next(fs.io) catch return error.StorageFailed) |entry| {
             if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, object_ext)) continue;
             const key = decodeKey(a, base.key, entry.path[0 .. entry.path.len - object_ext.len]) catch continue;

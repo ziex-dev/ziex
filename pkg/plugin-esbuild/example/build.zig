@@ -22,6 +22,6 @@ pub fn build(b: *std.Build) !void {
             .install_dir = .prefix,
             .install_subdir = b.fmt("dist-{d}", .{i}),
         });
-        b.default_step.dependOn(&install.step);
+        b.package.default_step.dependOn(&install.step);
     }
 }

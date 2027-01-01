@@ -2,10 +2,13 @@
     .name = .db_sqlite,
     .version = "0.1.0",
     .fingerprint = 0xa9acddbf8d97456d,
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         .sqlite = .{
             .url = "https://sqlite.org/2026/sqlite-amalgamation-3540100.zip",
-            .hash = "N-V-__8AAETTsABEodUZZFAyfdAm9hEyqBXuLw9pRSO0vFh9",
+            .hash = "sqlite-3.54.1-__8AAGrVnADqkdaKrsf96QAsafDpGmAaviSsjVmBDLHo",
+            .version = "3.54.1",
+            .paths = .{ "sqlite3.c", "sqlite3.h" },
             .lazy = true,
         },
         .wasm_libc = .{ .path = "../wasm-libc", .lazy = true },

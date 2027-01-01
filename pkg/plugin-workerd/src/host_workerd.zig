@@ -1,3 +1,4 @@
+const std = @import("std");
 const builtin = @import("builtin");
 
 // build.zig.zon dependency name for the host's workerd, null if unsupported.
@@ -23,3 +24,8 @@ pub fn depName() ?[]const u8 {
 }
 
 pub const exe_name = if (builtin.os.tag == .windows) "bin/workerd.exe" else "bin/workerd";
+
+// The files of a platform's package that are needed.
+pub fn paths(dep_name: []const u8) []const []const u8 {
+    return if (std.mem.find(u8, dep_name, "windows") != null) &.{"bin/workerd.exe"} else &.{"bin/workerd"};
+}

@@ -45,3 +45,11 @@ pub const npm_cli = if (builtin.os.tag == .windows)
     "node_modules/npm/bin/npm-cli.js"
 else
     "lib/node_modules/npm/bin/npm-cli.js";
+
+// The files of a platform's archive that are needed. npm and npx are for lifecycle scripts.
+pub fn paths(p: Platform) []const []const u8 {
+    return if (std.mem.startsWith(u8, p.dist, "win"))
+        &.{ "node.exe", "npm", "npm.cmd", "npx", "npx.cmd", "node_modules/npm", "LICENSE" }
+    else
+        &.{ "bin", "lib/node_modules/npm", "LICENSE" };
+}

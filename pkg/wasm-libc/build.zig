@@ -90,6 +90,8 @@ pub fn useHeaders(b: *std.Build, include: std.Build.LazyPath, lib: *std.Build.St
         // Zig sets libc++ up, for musl, but has no libc to put under it.
         mod.resolved_target = retarget(b, target, .freestanding, .musl);
         lib.setLibCFile(noLibc(b));
+        // Before libc++'s own headers, to replace some.
+        mod.addIncludePath(include.path(b, "libcxx"));
     } else {
         mod.resolved_target = target;
         mod.link_libc = null;

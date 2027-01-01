@@ -92,7 +92,7 @@ fn copy(arena: Allocator, io: std.Io, path: []const u8, kind: std.Io.File.Kind, 
         var dir = try Dir.cwd().openDir(io, path, .{ .iterate = true });
         defer dir.close(io);
         var walker = try dir.walk(arena);
-        defer walker.deinit();
+        defer walker.deinit(io);
         while (try walker.next(io)) |entry| {
             if (entry.kind != .file) continue;
             try files.put(arena, try arena.dupe(u8, entry.path), try dir.readFileAlloc(io, entry.path, arena, .unlimited));
@@ -278,7 +278,7 @@ fn walkRoots(
     var dir = try Dir.cwd().openDir(io, dir_path, .{ .iterate = true });
     defer dir.close(io);
     var walker = try dir.walkSelectively(arena);
-    defer walker.deinit();
+    defer walker.deinit(io);
     while (try walker.next(io)) |entry| switch (entry.kind) {
         .directory => {
             const path = try workingPath(arena, io, try Dir.path.join(arena, &.{ dir_path, entry.path }));
@@ -442,7 +442,7 @@ fn pruneDir(arena: Allocator, io: std.Io, outdir: []const u8, files: Files) !voi
     var stale: std.ArrayList([]const u8) = .empty;
     var dirs: std.ArrayList([]const u8) = .empty;
     var walker = try dir.walk(arena);
-    defer walker.deinit();
+    defer walker.deinit(io);
     while (true) {
         const next = walker.next(io) catch |err| switch (err) {
             error.FileNotFound => continue,

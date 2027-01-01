@@ -1,14 +1,13 @@
-// The default backend: `std.crypto.tls`, patched by `tls.patch`.
+// The default backend: `std.crypto.tls`.
 const std = @import("std");
 const tls = @import("tls");
-const patched = @import("std_tls");
 const Io = std.Io;
 const Bundle = std.crypto.Certificate.Bundle;
 
 const log = std.log.scoped(.tls);
 
-pub const buffer_len = patched.Client.min_buffer_len;
-pub const Client = patched.Client;
+pub const buffer_len = std.crypto.tls.Client.min_buffer_len;
+pub const Client = std.crypto.tls.Client;
 
 pub const Context = struct {
     gpa: std.mem.Allocator,

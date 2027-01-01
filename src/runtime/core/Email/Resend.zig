@@ -93,7 +93,7 @@ fn send(userdata: ?*anyopaque, allocator: std.mem.Allocator, m: Email.Message) E
         return switch (res.status) {
             .unauthorized, .forbidden => error.Unauthorized,
             .too_many_requests => error.RateLimited,
-            .bad_request, .unprocessable_entity => error.Rejected,
+            .bad_request, .unprocessable_content => error.Rejected,
             else => error.ApiError,
         };
     }

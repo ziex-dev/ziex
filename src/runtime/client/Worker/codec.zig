@@ -105,7 +105,7 @@ pub fn isPlain(comptime T: type) bool {
         .void, .bool, .int, .float, .@"enum" => true,
         .array => |a| isPlain(a.child),
         .@"struct" => |s| {
-            if (s.layout == .@"packed") return true;
+            if (s.layout == .@"bitpack") return true;
             for (s.field_types, s.field_attrs) |FT, attr| if (attr.@"comptime" or !isPlain(FT)) return false;
             return true;
         },

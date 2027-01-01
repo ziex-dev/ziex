@@ -2,8 +2,9 @@
 //! root (two levels up), so run them from the root via `zig build gen -- <step>...`.
 
 const std = @import("std");
+const Translator = @import("translate_c").Translator;
 
-const usage = "usage: zig build gen -- <css|events|web|html|tags|mcp|all|transpile-only|syncbench>...";
+const usage = "usage: zig build gen -- <css|events|web|html|tags|mcp|sqlite|all|transpile-only|syncbench>...";
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -61,6 +62,28 @@ pub fn build(b: *std.Build) void {
     }
 
     {
+        const step = b.step("sqlite", "pkg/db-sqlite/src/c.zig from sqlite3.h");
+        const translated: Translator = .init(b, b.dependency("translate_c", .{}), .{
+            .c_source_file = b.dependency("db_sqlite", .{}).namedLazyPath("sqlite3.h"),
+            .target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding }),
+            .optimize = null,
+            .default_init = true,
+        });
+        const run = b.addRunArtifact(b.addExecutable(.{
+            .name = "sqlite",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("sqlite.zig"),
+                .target = b.graph.host,
+            }),
+        }));
+        run.addFileArg(translated.output_file);
+        const update = b.addUpdateSourceFiles();
+        update.addCopyFileToSource(run.captureStdOut(.{}), "../../pkg/db-sqlite/src/c.zig");
+        step.dependOn(&update.step);
+        all.dependOn(step);
+    }
+
+    {
         const ziex = b.dependency("ziex", .{ .target = target, .optimize = optimize });
         const exe = b.addExecutable(.{
             .name = "transpile-only",
@@ -93,8 +116,9 @@ pub fn build(b: *std.Build) void {
         b.step("syncbench", "Run synchronization benchmark from GH actions").dependOn(&run.step);
     }
 
-    b.default_step = b.step("usage", "Print usage");
-    b.default_step.dependOn(&b.addFail(usage).step);
+    const usage_step = b.step("usage", "Print usage");
+    usage_step.dependOn(&b.addFail(usage).step);
+    b.setDefaultStep(usage_step);
 }
 
 fn addGenerator(

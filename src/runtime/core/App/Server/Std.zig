@@ -379,7 +379,7 @@ pub fn Backend(comptime H: type) type {
                     } else |err| if (err != error.StreamTooLong) return err;
                 }
                 try request.respond("Payload Too Large", .{
-                    .status = .payload_too_large,
+                    .status = .content_too_large,
                     .keep_alive = false,
                 });
                 return .close;

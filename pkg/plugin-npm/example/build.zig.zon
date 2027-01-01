@@ -6,7 +6,7 @@
             .path = "../",
         },
     },
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .paths = .{""},
     .fingerprint = 0x4dc64a32dc4001fd,
 }

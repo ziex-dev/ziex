@@ -88,7 +88,7 @@ pub fn findLldbDap(arena: Allocator, io: std.Io, environ_map: *const std.process
             else => break :xcode,
         };
         const path = std.mem.trim(u8, result.stdout, " \n");
-        if (result.term.success() and path.len > 0) return path;
+        if (result.term.eql(.success) and path.len > 0) return path;
     }
     var dirs: std.ArrayList([]const u8) = .empty;
     var path = std.mem.tokenizeScalar(u8, environ_map.get("PATH") orelse "", ':');

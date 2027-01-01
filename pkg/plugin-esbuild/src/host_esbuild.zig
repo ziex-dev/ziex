@@ -55,6 +55,15 @@ pub fn exeName() []const u8 {
     return if (builtin.os.tag == .windows) "esbuild.exe" else "bin/esbuild";
 }
 
+// The files of a platform's package that are needed.
+pub fn paths(dep_name: []const u8) []const []const u8 {
+    if (std.mem.startsWith(u8, dep_name, "esbuild_win32")) return &.{"esbuild.exe"};
+    // These run esbuild.wasm with Node.js.
+    for ([_][]const u8{ "esbuild_android_arm", "esbuild_android_x64", "esbuild_openharmony_arm64" }) |name|
+        if (std.mem.eql(u8, dep_name, name)) return &.{};
+    return &.{"bin/esbuild"};
+}
+
 fn unsupported() noreturn {
     @compileError(std.fmt.comptimePrint(
         "esbuild binary not available for host {s}-{s}",

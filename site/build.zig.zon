@@ -2,7 +2,7 @@
     .name = .ziex_dev,
     .version = "0.0.0",
     .fingerprint = 0xaa5b5903916bf206,
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         .ziex = .{ .path = "../" },
         .esbuild = .{ .path = "../pkg/plugin-esbuild" },
@@ -11,8 +11,8 @@
         .workerd = .{ .path = "../pkg/plugin-workerd" },
         .ui = .{ .path = "../pkg/ui" },
         .kit = .{
-            .url = "git+https://github.com/ziex-dev/kit.git#e6b5e24d5ae68fe88523808e2c81ba49511a4461",
-            .hash = "kit-0.1.0-qdhAz6tVIQDVtLyjNzfJiqMJ0WvmsRUxAO0enYgg60q2",
+            .url = "git+https://github.com/ziex-dev/kit.git?ref=zig/0.18.x#5ac17b405a2d6284f02f69bd8106016e14a2da8f",
+            .hash = "kit-0.1.0-qdhAzxwTIgAW8LFA-EQJ2wCwEbMU9KTKFo-FOXe9HeVM",
         },
         .tree_sitter_zx = .{ .path = "../pkg/tree-sitter-zx" },
         .tree_sitter_mdzx = .{ .path = "../pkg/tree-sitter-mdzx" },
@@ -20,39 +20,49 @@
 
         .branding = .{
             .url = "git+https://github.com/ziex-dev/branding.git#8b69c2b9a8bdc0df51f9c6bbf355a6d554abcf8e",
-            .hash = "N-V-__8AAJDEmwB8B9O8-1uodR0qzWUXCApvBQ88kO9jwFfO",
+            .hash = "branding-0.0.0-__8AAJDEmwB8B9O8-1uodR0qzWUXCApvBQ88kO9jwFfO",
+            .version = "0.0.0",
         },
         .lunasvg = .{
-            .url = "git+https://github.com/ziex-dev/lunasvg.git#bc202a699db5eb4c52490eee61a95971ff2240d4",
-            .hash = "lunasvg-0.0.0-9mEwLi0SFgB6wluo8kf-7y_xnF0OsgKckKkDQZlbFwcO",
+            .url = "git+https://github.com/ziex-dev/lunasvg.git?ref=zig/0.18.x#7e13ba4a564de1e64860ce04148cdac580c67355",
+            .hash = "lunasvg-0.0.0-9mEwLoQTFgDxUOxGydpB4O5XC_A5QLDgnpDriFZ_JxhX",
         },
         .geist_font = .{
             .url = "https://github.com/vercel/geist-font/releases/download/v1.7.2/geist-font-v1.7.2.zip",
-            .hash = "N-V-__8AAGcfRgGYQdv3bwuRkqz__9kZOc9D4-NZYcK7sDdn",
+            .hash = "geist_font-1.7.2-__8AALf0AwCOnRfMGrbUMDbh76ZCCBdfGGViFKyBbzM7",
+            .version = "1.7.2",
+            .paths = .{ "Geist/ttf/Geist-Regular.ttf", "Geist/ttf/Geist-Bold.ttf", "OFL.txt" },
         },
         .zig = .{
-            .url = "git+https://codeberg.org/ziglang/zig.git?ref=0.17.0#7647adab80dd088f4de3610fd245915a912eb6ad",
-            .hash = "zig-0.0.0-Fp4XJNPbSg7JHi19U9bkBViqpw1CEGENf1JhYBLHWjMq",
+            .url = "https://codeberg.org/ziglang/zig/archive/82a9aa7f718e7e299a0ebf52e3770620e010a27f.tar.gz",
+            .hash = "zig-0.0.0-Fp4XJC8a4w3bhDCIz-lYzzM7kQozrJg9FTje6XmL-MJP",
             .lazy = true,
         },
         .zigc_wasm = .{
-            .url = "https://registry.npmjs.org/@zigc/wasm32-wasi/-/wasm32-wasi-0.17.0.tgz",
-            .hash = "N-V-__8AAA5jzQAZuYKAtMEaUqGIwyDNUHoI_dPmGw3O21Vi",
+            .url = "https://registry.npmjs.org/@zigc/wasm32-wasi/-/wasm32-wasi-0.18.0-dev.2031.tgz",
+            .hash = "zigc_wasm-0.18.0-dev.2031-__8AALMc0gACKdBZKXc9UtfawGOFBlEzBpGmjKbR2vTK",
+            .version = "0.18.0-dev.2031",
+            .paths = .{ "bin/zig.wasm", "LICENSE" },
             .lazy = true,
         },
         .zigc_lib = .{
-            .url = "https://registry.npmjs.org/@zigc/lib/-/lib-0.17.0.tgz",
-            .hash = "N-V-__8AAC0wLwsc69gvTRq_9HRPPPrTrNegJ2Ow5ODcQvBE",
+            .url = "https://registry.npmjs.org/@zigc/lib/-/lib-0.18.0-dev.2031.tgz",
+            .hash = "zigc_lib-0.18.0-dev.2031-__8AAOJMNgF7x0j4n79NiTd5y7QAKA49BpYkVZ0czOpq",
+            .version = "0.18.0-dev.2031",
+            .paths = .{ "std", "compiler", "compiler_rt", "c.zig", "compiler_rt.zig", "fuzzer.zig", "ubsan_rt.zig", "zig.h", "LICENSE" },
             .lazy = true,
         },
-        .server_dusty = .{ .path = "../pkg/server-dusty", .lazy = true },
+        // Off until dusty builds on Zig 0.18: `-Dtransport=dusty` needs it.
+        // .server_dusty = .{ .path = "../pkg/server-dusty", .lazy = true },
         .tree_sitter = .{
-            .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=ziex#05faec41f255149e2ad106f30968f7a1ed5fe83d",
-            .hash = "tree_sitter-0.26.0-8heIf_HEAQDneRiLr0jnBWMRc5aFEBdSXpYZb_iG7xo1",
+            .url = "git+https://github.com/ziex-dev/zig-tree-sitter.git?ref=zig/0.18.x#853a4a835658c8f63cb7a47376a8a6a9e6704991",
+            .hash = "tree_sitter-0.26.0-8heIfzbHAQDwRNTPQthSzjzxTaP78kz69SsafQhgbdOy",
         },
         .tree_sitter_sql = .{
             .url = "https://github.com/DerekStride/tree-sitter-sql/releases/download/v0.3.13/tree-sitter-sql-v0.3.13.tar.gz",
-            .hash = "N-V-__8AAFJ13QI-GmmJ6y3Xrf2grq3VaQbIpxM0eVwVjVNL",
+            .hash = "tree_sitter_sql-0.3.13-__8AALFS2wI4VbSgAC4Rb5ss4kR9_sijGNfzqxNnoG3d",
+            .version = "0.3.13",
+            .paths = .{ "src", "queries", "LICENSE" },
         },
     },
     .paths = .{

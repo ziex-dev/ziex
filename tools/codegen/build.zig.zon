@@ -2,16 +2,25 @@
     .name = .ziex_codegen,
     .version = "0.0.0",
     .fingerprint = 0xb22c7b87e163d3f9,
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         .ziex = .{ .path = "../.." },
+        .db_sqlite = .{ .path = "../../pkg/db-sqlite" },
+        .translate_c = .{
+            .url = "https://codeberg.org/ziglang/translate-c/archive/97e75c54c6a70c7edd0f80ed138c7501f7e6bfdb.tar.gz",
+            .hash = "translate_c-3.0.0-dev.5-Q_BUWrNrBwAUdJRx9GiviM-EpTLd5J3WfRCBdKTnevvD",
+        },
         .mcp_spec = .{
             .url = "git+https://github.com/modelcontextprotocol/modelcontextprotocol?ref=2026-07-28#5f5440bb26a62e2cf3440b92da5a667efa03b267",
-            .hash = "N-V-__8AACfanwK1l2qJCox_t7b7Sz55K3btMW19mNl2BBFD",
+            .hash = "mcp_spec-2026.7.28-__8AANVtBQBQwBy1xgmbv0kqmrPBtKhlnkPlCm0UiiLI",
+            .version = "2026.7.28",
+            .paths = .{ "schema/2026-07-28/schema.json", "schema/2025-11-25/schema.json" },
         },
         .webref = .{
             .url = "git+https://github.com/w3c/webref?ref=curated#910a40b6538d261cc93b5f32e19ef0f5b08a245d",
-            .hash = "N-V-__8AAE5VIgwQymjAmtbpP-A9v_U9DrPQEOFVcg2JqIL1",
+            .hash = "webref-0.0.0-__8AAGhU6ACyQO5BWRVCz54M-sbqpKkYbLjB7kNCZ3XL",
+            .version = "0.0.0",
+            .paths = .{ "ed/css", "ed/css.json", "ed/events.json", "ed/idlparsed" },
         },
     },
     .paths = .{
@@ -24,6 +33,7 @@
         "html_docs.zig",
         "mcp.zig",
         "names.zig",
+        "sqlite.zig",
         "web.zig",
     },
 }

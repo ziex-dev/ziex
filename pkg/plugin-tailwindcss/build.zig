@@ -38,7 +38,7 @@ pub fn addBuilds(b: *std.Build, builds: []const Build) []const Output {
 }
 
 fn innerInitSingle(b: *std.Build, build_item: Build) !Output {
-    const dep = b.dependencyFromBuildZig(@This(), .{});
+    const dep = plugin_system.dependencyFromBuildZig(b, @This(), .{});
     const plugin_exe = dep.artifact("tailwindcss");
 
     var arena = std.heap.ArenaAllocator.init(b.allocator);

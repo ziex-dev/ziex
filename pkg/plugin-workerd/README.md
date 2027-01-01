@@ -69,8 +69,8 @@ its other commands, such as `workerd compile`.
 Supported hosts: macOS and Linux on arm64/x64, and Windows. Override the binary
 with `workerd.setWorkerdPath(...)`.
 
-Bump workerd: update `.version` and the `workerd` url in `build.zig.zon`, remove
-the `cloudflare_workerd_*` dependencies, then run `zig build -Dsync-deps` and
-re-add `.lazy = true` to each.
+Bump workerd: in `build.zig.zon`, update `.version` and the `workerd` dependency
+(`zig build` prints its new hash), then run `zig build -Dsync-deps`, which updates
+the `cloudflare_workerd_*` ones.
 
 See `example/` and [Using build plugins](https://github.com/ziex-dev/ziex/blob/main/pkg/PLUGINS.md).

@@ -17,7 +17,7 @@ pub fn GET(route: zx.Route) !void {
     }) catch return fail(route, .bad_gateway, "Couldn't reach the host");
     if (res.status == .not_found) return fail(route, .not_found, "No such package");
     if (res.status.class() != .success) return fail(route, .bad_gateway, "The host refused");
-    if (res.body.len > max_size) return fail(route, .payload_too_large, "Package too large");
+    if (res.body.len > max_size) return fail(route, .content_too_large, "Package too large");
     // Gzip only, so this can't serve pages from here.
     if (!std.mem.startsWith(u8, res.body, "\x1f\x8b")) return fail(route, .unsupported_media_type, "Not a .tar.gz");
 

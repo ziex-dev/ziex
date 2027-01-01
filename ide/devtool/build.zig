@@ -64,7 +64,7 @@ pub fn build(b: *std.Build) !void {
         .install_subdir = "static/assets/branding",
         .include_extensions = &.{"png"},
     });
-    b.default_step.dependOn(&install_branding.step);
+    b.package.default_step.dependOn(&install_branding.step);
 
     // Panel pages, exported once and shared by every browser
     const pages_export = b.addRunArtifact(ziex_b.cli.exe orelse @panic("ziex: cli.build requires a from-source zx artifact"));

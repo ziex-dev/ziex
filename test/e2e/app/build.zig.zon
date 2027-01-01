@@ -2,7 +2,7 @@
     .name = .ziex_e2e,
     .version = "0.0.0",
     .fingerprint = 0xdaddb97979adfef6,
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         .ziex = .{ .path = "../../.." },
     },

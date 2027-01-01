@@ -258,7 +258,7 @@ fn makePublishBuildZigZon(b: *std.Build) !std.Build.LazyPath {
 }
 
 fn makePublishPackageJson(b: *std.Build, version: []const u8) !std.Build.LazyPath {
-    const src = try b.root.root_dir.handle.readFileAlloc(b.graph.io, "package.json", b.allocator, .unlimited);
+    const src = try b.root().root_dir.handle.readFileAlloc(b.graph.io, "package.json", b.allocator, .unlimited);
     defer b.allocator.free(src);
 
     var parsed = try std.json.parseFromSlice(std.json.Value, b.allocator, src, .{});

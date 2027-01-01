@@ -63,14 +63,14 @@ pub fn build(b: *std.Build) !void {
     });
 
     const pg_step = b.step("pg", "Install playground assets");
-    const playground_zig_version = "0.17.0";
+    const playground_zig_version = "0.18.0-dev.2031";
 
     // --- Playground Assets --- //
     const install_pg = pg: {
         const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
         const wasm_optimize: std.lang.Optimize = .small;
 
-        const zx_wasm_dep = b.dependency("ziex", .{ .target = wasm_target, .optimize = wasm_optimize, .lsp = true });
+        const zx_wasm_dep = b.createNamespace().dependency("ziex", .{ .target = wasm_target, .optimize = wasm_optimize, .lsp = true });
         const zx_exe = zx_wasm_dep.artifact("zx");
 
         // -- sources.tar.gz: Zig's lib/ and the packages that come with the playground, always
@@ -113,6 +113,8 @@ pub fn build(b: *std.Build) !void {
                     .root_source_file = zig_dep.path("lib/compiler_rt.zig"),
                     .target = wasm_target,
                     .optimize = wasm_optimize,
+                    // zig.wasm's linker can't link PIC, the default for a library.
+                    .pic = false,
                 }),
             });
             const zig_exe = zig_dep.artifact("zig");
@@ -126,12 +128,11 @@ pub fn build(b: *std.Build) !void {
 
             _ = playground_assets.addCopyFile(growsInSteps(b, zig_exe.getEmittedBin()), b.fmt("zig-{s}-grow.wasm", .{playground_zig_version}));
             _ = playground_assets.addCopyFile(lib_compiler_rt.getEmittedBin(), b.fmt("libcompiler_rt-{s}.a", .{playground_zig_version}));
-        } else zigc: {
-            // Don't return early on a cold cache: later options (-Dziex-config) must still be declared.
-            const zigc_wasm_dep = b.lazyDependency("zigc_wasm", .{});
-            const zigc_lib_dep = b.lazyDependency("zigc_lib", .{});
-            const zigc_wasm = zigc_wasm_dep orelse break :zigc;
-            const zigc_lib = zigc_lib_dep orelse break :zigc;
+        } else {
+            // Fetches both at once.
+            for ([_][]const u8{ "zigc_wasm", "zigc_lib" }) |name| b.declareDependency(name);
+            const zigc_wasm = b.dependency("zigc_wasm", .{});
+            const zigc_lib = b.dependency("zigc_lib", .{});
 
             const lib_compiler_rt = b.addLibrary(.{
                 .linkage = .static,
@@ -140,6 +141,8 @@ pub fn build(b: *std.Build) !void {
                     .root_source_file = zigc_lib.path("compiler_rt.zig"),
                     .target = wasm_target,
                     .optimize = wasm_optimize,
+                    // zig.wasm's linker can't link PIC, the default for a library.
+                    .pic = false,
                 }),
             });
 
@@ -159,15 +162,9 @@ pub fn build(b: *std.Build) !void {
             );
         }
 
-        const run_tar = b.addSystemCommand(&.{ "tar", "-czf" });
-        run_tar.setName("pack playground sources");
-        const sources_tar = run_tar.addOutputFileArg2("sources.tar.gz", .{});
-        // ziex's build.zig uses src/cli/shared, so not all of src/cli.
-        for ([_][]const u8{ "app", "dev", "init", "transpile" }) |dir| run_tar.addArgs(&.{ "--exclude", b.fmt("{s}/src/cli/{s}", .{ ziex_dir, dir }) });
-        run_tar.addArgs(&.{ "--exclude", ziex_dir ++ "/src/lsp", "--exclude", ziex_dir ++ "/src/tui", "--exclude", ziex_dir ++ "/src/main.zig", "-C" });
-        run_tar.addDirectoryArg2(sources.getDirectory(), .{});
-        run_tar.addArgs(&.{ "lib", "packages" });
-        _ = playground_assets.addCopyFile(sources_tar, b.fmt("sources-{s}-{s}.tar.gz", .{ ziex.info.version, id }));
+        const sources_tar = b.addArchive(.{ .sub_path = "sources.tar.gz" });
+        sources_tar.addDirectory("", sources.getDirectory(), .{ .detect_executables = false });
+        _ = playground_assets.addCopyFile(sources_tar.generatedFile(), b.fmt("sources-{s}-{s}.tar.gz", .{ ziex.info.version, id }));
 
         const install = b.addInstallDirectory(.{
             .source_dir = playground_assets.getDirectory(),
@@ -295,7 +292,7 @@ pub fn build(b: *std.Build) !void {
         }
         // Template stylesheet, at the /assets/style.css path its layout links to
         const template_css = b.addInstallFile(b.path("../templates/_base/app/assets/style.css"), "static/assets/style.css");
-        b.default_step.dependOn(&template_css.step);
+        b.package.default_step.dependOn(&template_css.step);
 
         // /bench: CSR js-framework-benchmark from bench/ziex
         const bench_csr_mod = zx.addComponent(.{
@@ -320,7 +317,7 @@ pub fn build(b: *std.Build) !void {
         npm_install.dependOn(&tailwindcss_b.run.step);
         const css_install = b.addInstallFile(tailwindcss_b.file, "static/assets/_/tailwind.css");
         css_install.step.name = "install tailwind.css";
-        b.default_step.dependOn(&css_install.step);
+        b.package.default_step.dependOn(&css_install.step);
     }
 
     if (true) {
@@ -345,7 +342,7 @@ pub fn build(b: *std.Build) !void {
             .install_subdir = "static/assets/playground",
         });
         install_preview.step.name = "install playground preview";
-        b.default_step.dependOn(&install_preview.step);
+        b.package.default_step.dependOn(&install_preview.step);
     }
 
     // React twins of the /bench benchmarks (CSR rows at /bench/react, table at /bench/table/reactjs),
@@ -380,7 +377,7 @@ pub fn build(b: *std.Build) !void {
         });
         install_react_bench.step.name = "install react bench";
         _ = assets_mirror.addCopyDirectory(react_bench.dir, entry[1]["static/assets/".len..], .{});
-        b.default_step.dependOn(&install_react_bench.step);
+        b.package.default_step.dependOn(&install_react_bench.step);
     }
 
     if (true) {
@@ -394,7 +391,7 @@ pub fn build(b: *std.Build) !void {
         });
         _ = assets_mirror.addCopyDirectory(branding_dep.path("."), "branding", .{ .include_extensions = branding_exts });
         install_branding.step.name = "install branding";
-        b.default_step.dependOn(&install_branding.step);
+        b.package.default_step.dependOn(&install_branding.step);
     }
 
     // `zig build workerd -- serve` or `-- dev`
@@ -462,14 +459,14 @@ fn assetId(b: *std.Build, _: std.lang.Optimize) []const u8 {
     const dirs = [_][]const u8{ "../src", "../pkg/ziex/src", "../pkg/wasm-libc", "app/playground/maker", "app/pages/playground/build" };
     var hasher = std.hash.Wyhash.init(0);
     for (dirs) |sub| {
-        var dir = b.root.openDir(io, sub, .{ .iterate = true }) catch |err|
+        var dir = b.root().openDir(io, sub, .{ .iterate = true }) catch |err|
             std.debug.panic("unable to open {s}: {t}", .{ sub, err });
         defer dir.close(io);
         b.dependOnDirectoryContents(b.path(sub));
 
         var files: std.ArrayList([]const u8) = .empty;
         var walker = dir.walk(b.allocator) catch @panic("OOM");
-        defer walker.deinit();
+        defer walker.deinit(io);
         while (walker.next(io) catch |err| std.debug.panic("unable to walk {s}: {t}", .{ sub, err })) |entry| switch (entry.kind) {
             .directory => b.dependOnDirectoryContents(b.path(b.pathJoin(&.{ sub, entry.path }))),
             .file => files.append(b.allocator, b.graph.dupeString(entry.path)) catch @panic("OOM"),
@@ -492,7 +489,7 @@ fn assetId(b: *std.Build, _: std.lang.Optimize) []const u8 {
             b.allocator.free(data);
         }
     }
-    var parent = b.root.openDir(io, "..", .{}) catch |err| std.debug.panic("unable to open ..: {t}", .{err});
+    var parent = b.root().openDir(io, "..", .{}) catch |err| std.debug.panic("unable to open ..: {t}", .{err});
     defer parent.close(io);
     for ([_][]const u8{ "build.zig", "build.zig.zon" }) |name| {
         hasher.update(parent.readFileAlloc(io, name, b.allocator, .unlimited) catch |err|
@@ -557,8 +554,8 @@ fn addDocsSql(b: *std.Build, lang: *std.Build.Module) *std.Build.Module {
                 .{ .name = "sql", .module = b.createModule(.{
                     .root_source_file = b.path("app/pages/examples/DbStudio/sql.zig"),
                     .imports = &.{
-                        .{ .name = "sql_token", .module = b.createModule(.{ .root_source_file = b.dependencyFromBuildZig(Kit, .{}).path("src/studio/token.zig") }) },
-                        .{ .name = "tree_sitter", .module = b.dependency("tree_sitter", .{ .target = host }).module("tree_sitter") },
+                        .{ .name = "sql_token", .module = b.createModule(.{ .root_source_file = b.dependency("kit", .{}).path("src/studio/token.zig") }) },
+                        .{ .name = "tree_sitter", .module = b.createNamespace().dependency("tree_sitter", .{ .target = host }).module("tree_sitter") },
                         .{ .name = "tree_sitter_sql", .module = addTreeSitterSqlModule(b, host, .debug) },
                     },
                 }) },

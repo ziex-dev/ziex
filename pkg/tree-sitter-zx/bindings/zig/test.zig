@@ -124,7 +124,7 @@ test "agrees with the compiler on every .zx file of the repo" {
     var repo = try std.Io.Dir.cwd().openDir(io, "../..", .{ .iterate = true });
     defer repo.close(io);
     var walker = try repo.walkSelectively(testing.allocator);
-    defer walker.deinit();
+    defer walker.deinit(io);
 
     var count: usize = 0;
     var failed: usize = 0;

@@ -53,7 +53,7 @@ pub fn main(init: std.process.Init) !void {
             var dir = try cwd.openDir(io, args[i + 2], .{ .iterate = true });
             defer dir.close(io);
             var walker = try dir.walk(arena);
-            defer walker.deinit();
+            defer walker.deinit(io);
             while (try walker.next(io)) |entry| {
                 if (entry.kind != .file) continue;
                 const rel = try std.mem.replaceOwned(u8, arena, entry.path, "\\", "/");

@@ -465,7 +465,7 @@ pub fn registerVElementOnly(self: *Client, velement: *vtree_mod.VElement) void {
 // Rehash once tombstones outnumber live entries, else probes grow unbounded.
 fn compactMaps(self: *Client) void {
     if (self.removed_since_rehash <= self.id_to_velement.count()) return;
-    self.id_to_velement.rehash(IdContext{});
+    self.id_to_velement.rehash();
     self.removed_since_rehash = 0;
 }
 

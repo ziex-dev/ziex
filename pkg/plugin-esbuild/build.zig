@@ -24,7 +24,7 @@ pub fn setEsbuildPath(path: std.Build.LazyPath) void {
 
 // Zig-managed host esbuild binary (or the `setEsbuildPath` override).
 pub fn esbuildPath(b: *std.Build) ?std.Build.LazyPath {
-    return esbuild_path orelse resolveHostEsbuild(b.dependencyFromBuildZig(@This(), .{}));
+    return esbuild_path orelse resolveHostEsbuild(plugin_system.dependencyFromBuildZig(b, @This(), .{}), null);
 }
 
 pub fn addBuild(b: *std.Build, build_item: Build) Output {
@@ -40,7 +40,7 @@ pub fn addBuilds(b: *std.Build, builds: []const Build) []const Output {
 }
 
 fn innerInitSingle(b: *std.Build, build_item: Build) !Output {
-    const dep = b.dependencyFromBuildZig(@This(), .{});
+    const dep = plugin_system.dependencyFromBuildZig(b, @This(), .{});
     const plugin_exe = dep.artifact("esbuild");
 
     var arena = std.heap.ArenaAllocator.init(b.allocator);
@@ -66,7 +66,7 @@ fn innerInitSingle(b: *std.Build, build_item: Build) !Output {
     _ = run.addDepFileOutputArg2("dist.d", .{});
 
     // Prefer an explicit path; otherwise the host @esbuild/* binary from this package's lazy deps.
-    if (esbuild_path orelse resolveHostEsbuild(dep)) |bin| {
+    if (esbuild_path orelse resolveHostEsbuild(dep, &run.step)) |bin| {
         run.addArg("--esbuild-path");
         run.addFileArg(bin);
     }
@@ -83,10 +83,10 @@ fn innerInitSingle(b: *std.Build, build_item: Build) !Output {
     return .{ .dir = outdir, .run = run };
 }
 
-fn resolveHostEsbuild(plugin_dep: *std.Build.Dependency) ?std.Build.LazyPath {
-    const host_dep = plugin_dep.builder.dependencyLazy(host_esbuild.depName(), .{}) catch return null;
+fn resolveHostEsbuild(plugin_dep: *std.Build.Dependency, step: ?*std.Build.Step) ?std.Build.LazyPath {
+    const host_dep = plugin_system.toolDependency(plugin_dep, host_esbuild.depName(), step) orelse return null;
     // zig fetch strips the npm tarball's top-level `package/` directory.
-    return host_dep.path(plugin_dep.builder.fmt("{s}", .{host_esbuild.exeName()}));
+    return host_dep.path(host_esbuild.exeName());
 }
 
 fn deriveName(b: *std.Build, self: Build, step: *std.Build.Step) []const u8 {
@@ -108,7 +108,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const sync_deps_step = b.option(bool, "sync-deps", "Sync optionalDependencies via zig fetch") orelse false;
+    const sync_deps_step = b.option(bool, "sync-deps", "Sync optionalDependencies and their hashes") orelse false;
 
     const plugin_system_dep = b.dependency("plugin_system", .{ .target = target, .optimize = optimize });
     const plugin_system_mod = plugin_system_dep.module("plugin_system");
@@ -137,6 +137,6 @@ pub fn build(b: *std.Build) void {
     if (sync_deps_step) {
         const default_step = b.getInstallStep();
         const esbuild_dep = b.dependency("esbuild", .{});
-        plugin_system.addOptionalDependencyFetches(b, default_step, plugin_system.readNpmPackageJson(b, esbuild_dep));
+        plugin_system.addSyncOptionalDeps(b, default_step, plugin_system.readNpmPackageJson(b, esbuild_dep), host_esbuild.paths);
     }
 }

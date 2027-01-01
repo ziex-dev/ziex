@@ -2,7 +2,7 @@ const std = @import("std");
 
 // For `kit.init`. The grammar also covers Zig, so one file colors both.
 pub fn language(b: *std.Build, comptime Language: type) Language {
-    const package = b.dependencyFromBuildZig(@This(), .{});
+    const package = @import("package.zig").dependencyFromBuildZig(b, @This(), .{});
     return .{
         .name = "zx",
         .aliases = &.{ "zig", "zon" },
@@ -84,8 +84,8 @@ pub fn build(b: *std.Build) !void {
     // The compiler's parser, to compare with.
     tests.root_module.addAnonymousImport("lang", .{ .root_source_file = b.path("../../src/lang.zig") });
 
-    if (!b.isRoot()) return;
-    if (b.lazyDependency("tree_sitter", .{})) |dep| tests.root_module.addImport("tree_sitter", dep.module("tree_sitter"));
+    if (!b.package.isRoot()) return;
+    if (b.dependencyStep(&tests.step, "tree_sitter", .{})) |dep| tests.root_module.addImport("tree_sitter", dep.module("tree_sitter"));
 
     const run_tests = b.addRunArtifact(tests);
     const test_step = b.step("test", "Run unit tests");
@@ -93,7 +93,7 @@ pub fn build(b: *std.Build) !void {
 }
 
 inline fn fileExists(b: *std.Build, filename: []const u8) bool {
-    const dir = b.root.root_dir.handle;
+    const dir = b.root().root_dir.handle;
     dir.access(b.graph.io, filename, .{}) catch return false;
     return true;
 }

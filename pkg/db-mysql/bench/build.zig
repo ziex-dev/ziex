@@ -44,14 +44,15 @@ pub fn build(b: *std.Build) void {
         // brew mysql-client ships headers under include/mysql/
         const include = b.pathJoin(&.{ prefix, "include", "mysql" });
         const lib = b.pathJoin(&.{ prefix, "lib" });
-        const translate = b.addTranslateC(.{
-            .root_source_file = .{ .cwd_relative = b.pathJoin(&.{ include, "mysql.h" }) },
+        const translate = @import("translate_c").Translator.init(b, b.dependency("translate_c", .{}), .{
+            .c_source_file = .{ .cwd_relative = b.pathJoin(&.{ include, "mysql.h" }) },
             .target = target,
             .optimize = optimize,
+            .default_init = true,
         });
         translate.addIncludePath(.{ .cwd_relative = include });
         translate.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ prefix, "include" }) });
-        mod.addImport("libmysql", translate.createModule());
+        mod.addImport("libmysql", translate.mod);
         mod.addLibraryPath(.{ .cwd_relative = lib });
         mod.addRPath(.{ .cwd_relative = lib });
         mod.linkSystemLibrary("mysqlclient", .{});
